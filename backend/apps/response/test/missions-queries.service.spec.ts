@@ -36,6 +36,18 @@ const coordinatorGrant = {
 };
 
 describe('MissionsQueriesService can_manage_mission', () => {
+  it('returns mission-scoped external-team contact to engaged sub-coordinators without global TEAM_READ', async () => {
+    const row = { ...missionRow(missionId, ledTeamId, 'ACTIVE', 'COORDINATOR'), campaign_id: 'campaign-a', external_contact_note: 'Liên hệ qua bộ đàm' };
+    const grant = { role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: 'campaign-a', engaged: true };
+    const detail = await build({ grants: [grant], rows: [row] }).detail(missionId, request);
+    expect(detail.can_record_on_behalf).toBe(true);
+    expect(detail.team).toMatchObject({ reporting_mode: 'COORDINATOR', external_contact_note: 'Liên hệ qua bộ đàm' });
+    await expect(build({ grants: [{ ...grant, campaign_id: 'campaign-b' }], rows: [row] }).detail(missionId, request))
+      .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    const member = await build({ memberRole: 'MEMBER', rows: [row] }).detail(missionId, request);
+    expect(member.can_record_on_behalf).toBe(false);
+    expect(member.team).not.toHaveProperty('external_contact_note');
+  });
   it('keeps assignment history and separately allowlists latest approved facts without leaking contacts', async () => {
     const row = { ...missionRow(missionId, memberTeamId), approved_facts: { people_affected: 12, description: 'Tình huống cũ' },
       current_approved_facts: { people_affected: 14, description: 'Đi vào phía sau nhà', reporter_contact_phone: 'private', reporter_name: 'private', reporter_declared_danger: true },

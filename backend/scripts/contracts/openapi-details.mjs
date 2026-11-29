@@ -498,6 +498,7 @@ const responseDetails = {
     response: response(teamPageSchema),
   },
   responseTeamsCreate: {
+    description: 'TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.',
     request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
     response: response(teamViewSchema),
   },
@@ -505,7 +506,8 @@ const responseDetails = {
     response: response(teamViewSchema),
   },
   responseTeamsUpdate: {
-    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text }, ['expected_version'])),
+    description: 'TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.',
+    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 } }, ['expected_version'])),
     response: response(teamViewSchema),
   },
   responseTeamsListMembers: {
@@ -1497,6 +1499,18 @@ export function applyOpenApiDetails(document, service) {
     }
   }
   if (service === 'response') {
+    const missionDetail = document.components.schemas.MissionDetail?.allOf?.[1] ?? document.components.schemas.MissionDetail;
+    if (missionDetail) {
+      const missionView = document.components.schemas.MissionView;
+      document.components.schemas.MissionDetail = {
+        ...object({ ...missionView.properties, ...missionDetail.properties,
+          can_record_on_behalf: boolean(),
+          team: object({ id, name: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] },
+            external_contact_note: { anyOf: [text, { type: 'null' }], description: 'External contact returned only to staff authorized for this mission request.' } }, ['id', 'name', 'reporting_mode']),
+        }, [...new Set([...missionView.required, ...missionDetail.required, 'can_record_on_behalf', 'team'])]),
+        additionalProperties: false,
+      };
+    }
     const countFields = {
       children_count: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
       elderly_count: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },

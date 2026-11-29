@@ -343,29 +343,17 @@ function localDateTimeValue(): string {
 function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onStale }: {
   missionId: string; teamId: string; revision: number; onSuccess: () => void; onStale: () => void;
 }) {
-  const [mission, setMission] = useState<{ status: string; version: number } | null>(null);
-  const [reportingMode, setReportingMode] = useState('');
-  const [contactNote, setContactNote] = useState('');
+  const [mission, setMission] = useState<{ status: string; version: number; can_record_on_behalf: boolean; team: { reporting_mode: string; external_contact_note?: string | null } } | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [teamError, setTeamError] = useState('');
-  const [teamRestricted, setTeamRestricted] = useState(false);
   const [loadRevision, setLoadRevision] = useState(0);
   useEffect(() => {
     let live = true;
     // Keep the mounted form during polling; its version key resets stale drafts.
-    Promise.allSettled([
-      api<{ status: string; version: number }>('response', `/missions/${missionId}`),
-      api<{ reporting_mode: string; external_contact_note?: string | null }>('response', `/teams/${teamId}`),
-    ]).then(([missionResult, teamResult]) => {
+    api<NonNullable<typeof mission>>('response', `/missions/${missionId}`).then((value) => {
       if (!live) return;
-      setMission(missionResult.status === 'fulfilled' ? missionResult.value : null);
-      setLoadError(missionResult.status === 'rejected'
-        ? missionResult.reason instanceof Error ? missionResult.reason.message : 'Không thể tải nhiệm vụ.' : '');
-      setReportingMode(teamResult.status === 'fulfilled' ? teamResult.value.reporting_mode : '');
-      setTeamRestricted(teamResult.status === 'rejected' && teamResult.reason instanceof ApiError && teamResult.reason.status === 403);
-      setContactNote(teamResult.status === 'fulfilled' ? teamResult.value.external_contact_note?.trim() ?? '' : '');
-      setTeamError(teamResult.status === 'rejected'
-        ? teamResult.reason instanceof Error ? teamResult.reason.message : 'Không thể tải đội cứu hộ.' : '');
+      setMission(value); setLoadError('');
+    }).catch((cause) => {
+      if (live) { setMission(null); setLoadError(cause instanceof Error ? cause.message : 'Không thể tải nhiệm vụ.'); }
     });
     return () => { live = false; };
   }, [missionId, teamId, revision, loadRevision]);
@@ -380,13 +368,12 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
       fields: [{ name: 'reason', label: 'Lý do hủy nhiệm vụ', type: 'textarea', required: true, maxLength: 2000 }] }}
     onSuccess={onSuccess} onStale={onStale}
   />;
-  if (teamRestricted) return <><p className="notice" role="status"><strong>Đội đang thực hiện nhiệm vụ · {label(mission.status)}</strong><br />Tiến độ được theo dõi theo cập nhật của đội. Hồ sơ chi tiết của đội nằm ngoài phạm vi tài khoản này.</p>{cancel}</>;
-  if (teamError) return <><p role="alert" className="notice warning">Không tải được chế độ báo cáo của đội: {teamError} Chưa thể ghi tiến độ thay đội.</p>{retry}{cancel}</>;
-  if (!reportingMode) return <p role="status">Đang tải thông tin đội…</p>;
-  if (reportingMode !== 'COORDINATOR') return cancel;
+  if (!mission.can_record_on_behalf) return cancel;
+  const contactNote = mission.team.external_contact_note?.trim();
   const next = { OFFERED: 'ACCEPTED', ACCEPTED: 'EN_ROUTE', EN_ROUTE: 'ON_SCENE', ON_SCENE: 'COMPLETED' }[mission.status];
   if (!next) return cancel;
-  return <>{contactNote && <p className="notice"><strong>Đầu mối liên hệ của đội:</strong> {contactNote}</p>}<CommandForm
+  return <><OptionalFold fold={mission.team.reporting_mode !== 'COORDINATOR'} summary="Ghi tiến độ thay đội khi không dùng được ứng dụng">
+    {contactNote && <p className="notice"><strong>Đầu mối liên hệ của đội:</strong> {contactNote}</p>}<CommandForm
     key={`${missionId}-${mission.version}`}
     spec={{
       title: 'Ghi tiến độ qua liên lạc',
@@ -412,7 +399,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
         ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) }),
     }}
     onSuccess={onSuccess} onStale={onStale}
-  />{cancel}</>;
+  /></OptionalFold>{cancel}</>;
 }
 const priorities = ['P1', 'P2', 'P3', 'P4'].map((value) => ({ value, label: value }));
 const stateFilter: Record<string, string> = {
@@ -1282,7 +1269,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               const rule = detail.priority_advisory;
               const ai = detail.ai_priority_advisory;
               const aiDone = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
-              const aiStatus = ai?.status;
+              const aiStatus = ai?.status ?? detail.ai_advisory?.status;
               const urgentMedicalReview = ft.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED');
               const hasPrioritySuggestion = ft.suggestion_confidence !== 'LOW' && ft.sources.length > 0;
               return (
@@ -1356,7 +1343,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </>}
                   {!ft.eligible && aiDone && <p className="sos-decision__hint">Hãy đối chiếu thông tin, bắt đầu xác minh rồi chọn mức ưu tiên theo đánh giá của bạn.</p>}
                 </div>
-                <div className="sos-decision__ai-tools">{aiResubmitAction(aiStatus)}</div>
                 {aiDone && aiNeedsMismatch && <p className="sos-alert sos-alert--warning" role="status">AI ghi nhận nhu cầu cứu hộ khác với hồ sơ. Hãy đối chiếu thông tin người báo trước khi quyết định.</p>}
                 {aiDone && aiCountMismatches.length > 0 && <div className="sos-alert sos-alert--warning" role="status">
                   <strong>Cần đối chiếu số người:</strong>
@@ -1714,7 +1700,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <div className="dispatch-empty__body">
                         <strong>Chưa có đội phù hợp</strong>
                         {canReportTeamPosition && candidates.unknown_position.some((candidate) => candidate.team.reporting_mode === 'COORDINATOR')
-                          ? <p>Có đội ngoài hệ thống chưa có vị trí: bấm “Báo vị trí” ở bảng bên dưới.</p>
+                          ? <p>Có đội ngoài hệ thống chưa có vị trí hoặc vị trí đã cũ: bấm “Báo vị trí” ở bảng bên dưới.</p>
                           : <ul>
                             <li>Đội đang tạm ngưng hoạt động</li>
                             <li>Đội đang làm nhiệm vụ khác</li>

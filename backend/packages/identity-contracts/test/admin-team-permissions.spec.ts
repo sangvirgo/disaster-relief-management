@@ -12,9 +12,12 @@ describe('team setup authorization', () => {
     expect(hasPermission([admin], 'MISSION_ASSIGN', { campaignId: 'campaign-a' })).toBe(false);
   });
 
-  it('keeps a system coordinator read-only on teams and confines campaign grants to their campaign', () => {
+  it('allows system coordinators to manage external teams only and confines campaign grants', () => {
     expect(hasPermission([coordinator], 'TEAM_READ', {})).toBe(true);
     expect(hasPermission([coordinator], 'TEAM_MANAGE_ANY', {})).toBe(false);
+    expect(hasPermission([coordinator], 'TEAM_MANAGE_EXTERNAL', {})).toBe(true);
+    expect(hasPermission([campaignCoordinator], 'TEAM_MANAGE_EXTERNAL', {})).toBe(false);
+    expect(hasPermission([{ ...campaignCoordinator, engaged: true }], 'TEAM_MANAGE_EXTERNAL', { campaignId: 'campaign-a' })).toBe(false);
     expect(hasPermission([campaignCoordinator], 'REQUEST_DETAIL_READ', { campaignId: 'campaign-a' })).toBe(true);
     expect(hasPermission([campaignCoordinator], 'REQUEST_DETAIL_READ', { campaignId: 'campaign-b' })).toBe(false);
     expect(hasPermission([campaignCoordinator], 'REQUEST_DETAIL_READ', { campaignId: null })).toBe(false);

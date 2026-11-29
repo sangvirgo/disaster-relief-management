@@ -11,7 +11,8 @@
  * it to act on behalf of a team; a VOLUNTEER holds it too but may only act for a live mission of a team they belong to.
  * SUPPLY_REQUEST_HANDOVER reads the warehouse queue and hands goods over against the team's pickup code; only
  * OPERATIONS_MANAGER holds it. The queue never shows SOS location, description, people or the mission.
- * TEAM_MANAGE_ANY (team setup, roster and skills, readiness recording on behalf) is held by ADMIN only. COORDINATOR keeps TEAM_READ and sees team readiness (user decision 2026-11-22).
+ * TEAM_MANAGE_ANY (all team setup, roster and skills) is held by ADMIN only. SYSTEM COORDINATOR has TEAM_MANAGE_EXTERNAL
+ * for COORDINATOR-mode team setup, skills, contact, availability and archive/restore only (owner decision 2026-11-28).
  * ADJUSTMENT_REVIEW (approve or reject a stock adjustment) is held by OPERATIONS_MANAGER only (user decision 2026-11-22).
  * Distribution slips, handoffs, loss review, pickup tickets and close-out were removed on 2026-11-26 with their permissions.
  */
@@ -22,7 +23,7 @@ export const ROLE_PERMISSIONS = {
     'REQUEST_CREATE_PROXY', 'REQUEST_QUEUE_READ', 'REQUEST_DETAIL_READ', 'TEAM_READ', 'MISSION_OVERDUE_READ',
     'CAMPAIGN_READ', 'CAMPAIGN_SETUP_MANAGE', 'REQUEST_VERIFY', 'REQUEST_TRIAGE', 'REQUEST_CANCEL', 'REQUEST_REOPEN', 'REQUEST_RESOLVE',
     'REQUEST_UNASSIGNED_QUEUE', 'MISSION_ASSIGN', 'MISSION_RECORD_ON_BEHALF',
-    'TEAM_POSITION_SET_ANY', 'MAP_READ', 'CAMPAIGN_MANAGE', 'REPORT_READ', 'RESPONSE_REPORT_READ', 'NEED_MANAGE',
+    'TEAM_POSITION_SET_ANY', 'TEAM_MANAGE_EXTERNAL', 'MAP_READ', 'CAMPAIGN_MANAGE', 'REPORT_READ', 'RESPONSE_REPORT_READ', 'NEED_MANAGE',
     'NEED_ESTIMATE_CONFIRM', 'CAMPAIGN_WAREHOUSE_VIEW', 'SUPPLY_REQUEST_CREATE',
   ],
   OPERATIONS_MANAGER: [

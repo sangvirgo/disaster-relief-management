@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { fetchAll } from '../../api/fetchAll';
 import { useCursorPages } from '../../api/useCursorPages';
 import { Pager } from '../../components/ui/Pager';
+import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
+import { Dropdown } from '../../components/ui/Dropdown';
+import { CommandForm } from '../../components/CommandForm';
+import { CoordinatorTeamPositionForm } from './CoordinatorTeamPositionForm';
 import { label } from '../../i18n/labels';
 import type { Me } from '../../auth/session';
 import { TeamMembers } from '../volunteer/TeamMembers';
@@ -27,8 +31,7 @@ const POSITION_SOURCE: Record<string, string> = { GPS: 'GPS của đội', MANUA
 /** At-a-glance facts for the team dialog: availability, how it reports, where it was last seen. */
 function TeamFacts({ team }: { team: Team }) {
   const ready = team.status === 'ACTIVE' && team.availability === 'AVAILABLE';
-  const minutes = team.position ? Math.round(team.position.age_s / 60) : null;
-  const fresh = minutes != null && minutes <= 30;
+  const fresh = team.position != null && team.position.age_s <= 1800;
   return <section className="team-facts" aria-label="Tình trạng đội">
     <div className="team-facts__badges">
       <span className={`team-chip ${ready ? 'team-chip--ok' : 'team-chip--off'}`}>{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}</span>
@@ -49,14 +52,18 @@ function TeamFacts({ team }: { team: Team }) {
 function positionAge(ageSeconds: number): string {
   const minutes = Math.max(0, Math.round(ageSeconds / 60));
   const age = minutes < 60 ? `${minutes} phút` : minutes < 1440 ? `${Math.round(minutes / 60)} giờ` : `${Math.round(minutes / 1440)} ngày`;
-  return `${minutes > 30 ? 'Vị trí cũ' : 'Vị trí mới cập nhật'} · ${age} trước`;
+  return `${ageSeconds > 1800 ? 'Vị trí cũ' : 'Vị trí mới cập nhật'} · ${age} trước`;
 }
 
 export function CoordinatorTeams({ user }: { user: Me }) {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState('');
-  const teamPages = useCursorPages<Team>('response', '/teams', 10);
+  const [mode, setMode] = useState('');
+  const [status, setStatus] = useState('ACTIVE');
+  const [externalCreate, setExternalCreate] = useState(false);
+  const [message, setMessage] = useState('');
+  const teamPages = useCursorPages<Team>('response', `/teams?status=${status}${mode ? `&reporting_mode=${mode}` : ''}`, LIST_PAGE_SIZE);
   const teams = teamPages.items;
 
   const [addMemberOpen, setAddMemberOpen] = useState(false);
@@ -67,6 +74,9 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const selected = teams.find((team) => team.id === selectedId);
   const visibleTeams = teams;
   const isAdmin = user.grants.some((grant) => grant.role_code === 'ADMIN');
+  const canManageExternal = isAdmin || user.grants.some((grant) => grant.role_code === 'COORDINATOR' && grant.scope_type === 'SYSTEM');
+  const canReportPosition = user.grants.some((grant) => grant.role_code === 'COORDINATOR' && grant.scope_type === 'SYSTEM');
+  const external = selected?.reporting_mode === 'COORDINATOR';
 
   useEffect(() => {
     let live = true;
@@ -82,34 +92,68 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
       <div className="section-header"><h2>Quản lý đội cứu hộ</h2><div className="team-header-actions">
-        {isAdmin && <Button type="button" onClick={() => setShowCreate(true)}>Tạo đội</Button>}
+        {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
+        {canManageExternal && <Button type="button" onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
         <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button></div></div>
       <p>Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
+      <div className="team-list-filters">
+        <label>Cách cập nhật<Dropdown value={mode} onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
+          <option value="">Tất cả đội</option><option value="COORDINATOR">Đội ngoài hệ thống</option><option value="APP">Đội dùng ứng dụng</option>
+        </Dropdown></label>
+        <label>Trạng thái<Dropdown value={status} onChange={(event) => { setStatus(event.target.value); closeDetail(); }}>
+          <option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Ngừng sử dụng</option>
+        </Dropdown></label>
+      </div>
+      {message && <p className="notice success" role="status">{message}</p>}
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">
-        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th></tr></thead>
-        <tbody>{visibleTeams.map((team) => <tr key={team.id} tabIndex={0} className="team-table-row"
-          aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}
-          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(team.id); } }}>
-          <th scope="row">{team.name}</th>
+        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
+          <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
           <td><div className="team-skill-tags">{team.skills.length ? team.skills.map(code => <span className="chip" key={code}>{skills.find(item => item.code === code)?.display_name || label(code)}</span>) : 'Chưa gắn kỹ năng'}</div></td>
           <td><span className={`team-status-dot${team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? ' is-inactive' : ''}`} />{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}
             <small>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</small></td>
+          <td><Button type="button" variant="secondary" aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}>Chi tiết</Button></td>
         </tr>)}</tbody>
       </table></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}
       {!loading && !teams.length && !error && teamPages.page === 0 && <EmptyState title="Chưa có đội cứu hộ" description="Hiện chưa có đội trong phạm vi quản lý của bạn." />}
     </Card>
-    {isAdmin && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label="Tạo đội cứu hộ" className="team-create-dialog">
-      {showCreate && <TeamCreateForm skills={skills} onSuccess={(id) => { setShowCreate(false); setSelectedId(id); refresh(); }} />}
+    {canManageExternal && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label={externalCreate ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'} className="team-create-dialog">
+      {showCreate && <TeamCreateForm externalOnly={externalCreate || !isAdmin} skills={skills} onSuccess={() => { setShowCreate(false); setMessage('Đã thêm đội.'); refresh(); }} />}
     </DetailSurface>}
     {selected && <DetailSurface key={selected.id} modal open onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
       <TeamFacts team={selected} />
-      {isAdmin ? <TeamSkillsForm key={`skills-${selected.id}-${selected.version}`} teamId={selected.id} version={selected.version} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
-      <section className="team-member-section" aria-label="Thành viên đội">
+      {external && canManageExternal && <CommandForm key={`profile-${selected.id}-${selected.version}`} spec={{
+        title: 'Cập nhật đội ngoài hệ thống', service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
+        fields: [
+          { name: 'name', label: 'Tên đội', required: true, maxLength: 200, initialValue: selected.name },
+          { name: 'external_contact_note', label: 'Đầu mối liên hệ', type: 'textarea', required: true, maxLength: 1000, initialValue: selected.external_contact_note ?? '' },
+          { name: 'availability', label: 'Khả năng nhận nhiệm vụ', type: 'select', required: true, initialValue: selected.availability,
+            options: [{ value: 'AVAILABLE', label: 'Sẵn sàng' }, { value: 'UNAVAILABLE', label: 'Tạm ngưng nhận nhiệm vụ' }] },
+        ], warning: 'Xác nhận cập nhật thông tin đội ngoài hệ thống?',
+        build: (values) => ({ name: values.name.trim().normalize('NFC'), external_contact_note: values.external_contact_note.trim().normalize('NFC'),
+          ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
+        }),
+      }} onSuccess={refresh} onStale={refresh} />}
+      {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selected.version}`} teamId={selected.id} version={selected.version} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
+      {external && canReportPosition && selected.status === 'ACTIVE' && <details className="team-member-section"><summary>Báo vị trí đội</summary>
+        <CoordinatorTeamPositionForm teamId={selected.id} teamName={selected.name} onSuccess={refresh} />
+      </details>}
+      {external && canManageExternal && <section className="team-member-section">
+        <p>Ngừng sử dụng sẽ gỡ đội khỏi danh sách giao mới và giữ nguyên lịch sử. Đội còn nhiệm vụ đang mở phải được xử lý trước.</p>
+        <CommandForm key={`status-${selected.id}-${selected.version}`} spec={{
+          title: selected.status === 'ACTIVE' ? 'Ngừng sử dụng đội' : 'Khôi phục đội',
+          tone: selected.status === 'ACTIVE' ? 'danger' : 'secondary', hideTitle: true,
+          service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
+          warning: selected.status === 'ACTIVE' ? `Ngừng sử dụng đội ${selected.name}? Lịch sử vẫn được giữ lại.` : `Khôi phục đội ${selected.name}?`,
+          build: () => ({ status: selected.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
+        }} onSuccess={() => { setMessage('Đã cập nhật trạng thái đội.'); closeDetail(); refresh(); }} onStale={refresh} />
+      </section>}
+      {isAdmin && <section className="team-member-section" aria-label="Thành viên đội">
         <TeamMembers key={`${selected.id}-${revision}`} teamId={selected.id} readOnly={!isAdmin} onManageChange={ignoreManageChange} addOpen={addMemberOpen}
           onOpenAdd={() => setAddMemberOpen(true)} onCloseAdd={() => { setAddMemberOpen(false); refresh(); }} />
-      </section>
+      </section>}
     </DetailSurface>}
   </div>;
 }

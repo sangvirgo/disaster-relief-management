@@ -17,6 +17,7 @@ interface MissionRow extends Record<string, unknown> {
   team_name: string;
   team_status: string;
   team_reporting_mode: 'APP' | 'COORDINATOR';
+  external_contact_note?: string | null;
   work_cycle: number;
   status: string;
   mission_kind: string;
@@ -176,6 +177,12 @@ export class MissionsQueriesService {
     ]);
     return {
       ...missionView(row, includeContacts, isLeader && row.team_status === 'ACTIVE' && row.team_reporting_mode === 'APP'),
+      can_record_on_behalf: canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', row),
+      team: {
+        id: row.team_id, name: row.team_name, reporting_mode: row.team_reporting_mode,
+        ...(staffAllowed && row.team_reporting_mode === 'COORDINATOR'
+          ? { external_contact_note: row.external_contact_note ?? null } : {}),
+      },
       timeline: { items: events.map((event) => ({
         id: event.id, actor_user_id: event.actor_user_id, from_status: event.from_status, to_status: event.to_status,
         recorded_basis: event.recorded_basis, reported_by: event.reported_by, reason: event.reason,
@@ -225,7 +232,7 @@ export class MissionsQueriesService {
 
   async findMission(queryable: Pick<DataSource, 'query'>, missionId: string): Promise<MissionRow | undefined> {
     const rows = await queryable.query(
-      `SELECT m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
+      `SELECT m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
               r.campaign_id,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,

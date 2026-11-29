@@ -230,3 +230,11 @@ TC-01..14, TC-20, TC-21, TC-30, TC-BE-02/03/04/08/11/12/13/16/17/18/22/24/25/27/
 - Errors: `UNAUTHENTICATED` (401) without a valid service token.
 - Schema: `relief_items_text` added to the intake (migration `AddReliefItemsText1795824000000`, nullable column with a 500-character check). Rows created before the migration keep `NULL`, and their need proposal uses the default bundle.
 - Tests: `apps/response/test/supply-candidates.service.spec.ts` (fake database; checks the filters, projection, cursor and absence of write SQL).
+
+### External-team coordination alignment — 2026-11-28
+
+Owner-authorized extension: `TEAM_MANAGE_EXTERNAL` belongs to SYSTEM coordinators only; it is not part of sub-coordinator engagement permissions. It permits creating COORDINATOR-mode teams without a leader account, editing name/contact/skills/availability, and archiving/restoring external teams through versioned, idempotent `PATCH /teams/{id}` (`status: INACTIVE|ACTIVE`). It does not permit changing reporting_mode, managing APP teams, or editing rosters. ADMIN retains TEAM_MANAGE_ANY. Archives preserve missions, events, stock references and audit; status changes are blocked by any OFFERED/ACCEPTED/EN_ROUTE/ON_SCENE mission. Contact changes require a nonblank value. No hard delete or database migration is introduced.
+
+`GET /missions/{id}` returns `team.reporting_mode`, `can_record_on_behalf`, and (only for authorized request staff and COORDINATOR teams) `team.external_contact_note`. The mission-scoped projection lets sub-coordinators record progress without reading the global team directory; out-of-scope requests remain forbidden. Web uses this projection and also exposes an optional record-on-behalf form for APP teams when communication is external. Existing transition, reported-time, version, scope and result guards remain.
+
+Explicit COORDINATOR_REPORTED positions bypass GPS suppression (15 seconds and 25 metres), persist the submitted fix, source and actor, and append the note to TEAM_POSITION_SET audit. GPS/MANUAL_PIN suppression is unchanged. This prevents a successful manual save from silently discarding the chosen fix or note. The 30-minute candidate freshness rule is unchanged. The external-team list distinguishes missing and stale positions.

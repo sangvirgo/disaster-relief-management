@@ -40,7 +40,7 @@ export function ExternalTeamsPanel({ onChanged }: { onChanged: () => void }) {
     {message && <p className="notice success" role="status">{message}</p>}
     {list.error && <p className="notice error" role="alert">{list.error}</p>}
     {list.loading && !list.items.length && <p role="status">Đang tải…</p>}
-    {!list.loading && !list.error && !list.items.length && <p className="external-teams__empty">Chưa có đội ngoài hệ thống. Tạo đội với kiểu báo cáo “Qua điều phối viên” ở trang Đội cứu hộ.</p>}
+    {!list.loading && !list.error && !list.items.length && <p className="external-teams__empty">Chưa có đội ngoài hệ thống. Mở trang Đội cứu hộ và chọn “Thêm đội ngoài hệ thống”.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
         <thead><tr><th scope="col">Đội</th><th scope="col">Trạng thái</th><th scope="col">Vị trí</th><th scope="col">Thao tác</th></tr></thead>

@@ -1220,7 +1220,7 @@ export interface paths {
         put?: never;
         /**
          * TeamsController.create
-         * @description Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.create. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         * @description TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.
          */
         post: operations["responseTeamsCreate"];
         delete?: never;
@@ -1248,7 +1248,7 @@ export interface paths {
         head?: never;
         /**
          * TeamsController.update
-         * @description Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.update. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         * @description TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.
          */
         patch: operations["responseTeamsUpdate"];
         trace?: never;
@@ -2656,7 +2656,54 @@ export interface components {
                 elderly_count: number | null;
             };
         };
-        MissionDetail: components["schemas"]["MissionView"] & {
+        MissionDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            request_id: string;
+            team: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                reporting_mode: "APP" | "COORDINATOR";
+                /** @description External contact returned only to staff authorized for this mission request. */
+                external_contact_note?: string | null;
+            };
+            status: components["schemas"]["MissionStatus"];
+            version: number;
+            work_cycle: number;
+            /** Format: date-time */
+            created_at: string;
+            category: string | null;
+            description: string | null;
+            people_affected: number | null;
+            location: {
+                [key: string]: unknown;
+            } | null;
+            declared_danger: boolean;
+            /** @description True only for an active leader of the mission's team, who alone may accept, decline, and advance the mission. Clients may use it to show or hide those controls; the server remains the authority. */
+            can_manage_mission: boolean;
+            /** @description Leader-only. */
+            reporter_contact_phone?: string | null;
+            /** @description Leader-only. */
+            beneficiary_contact_phone?: string | null;
+            /** @description Leader-only. */
+            alternate_contact?: Record<string, never> | null;
+            /** @description Latest human-approved facts in the mission work cycle. Assignment fields remain the historical snapshot. No contact data. */
+            current_situation?: {
+                description: string | null;
+                people_affected: number | null;
+                declared_danger: boolean;
+                location: {
+                    [key: string]: unknown;
+                } | null;
+                /** Format: date-time */
+                approved_at: string;
+                changed_since_assignment: boolean;
+                children_count: number | null;
+                elderly_count: number | null;
+            };
             timeline: {
                 items: {
                     [key: string]: unknown;
@@ -2665,6 +2712,7 @@ export interface components {
             evidence: {
                 items: components["schemas"]["Evidence"][];
             };
+            can_record_on_behalf: boolean;
         };
         Campaign: {
             /** Format: uuid */
@@ -7242,6 +7290,9 @@ export interface operations {
                     name?: string;
                     skill_codes?: string[];
                     availability?: string;
+                    /** @enum {string} */
+                    status?: "ACTIVE" | "INACTIVE";
+                    external_contact_note?: string;
                 };
             };
         };

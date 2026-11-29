@@ -74,11 +74,12 @@ export class TeamsPositionService {
       ) as TeamPositionRow[];
       const current = currentRows[0];
       // shortcut: captured_at is the only stored position time; use a server receive timestamp if device clock skew must not affect suppression.
-      if (current?.within_window) return;
+      const coordinatorReport = dto.location.source === 'COORDINATOR_REPORTED';
+      if (current?.within_window && !coordinatorReport) return;
       // A team that has not moved keeps its stored location, accuracy, source and owner but still refreshes captured_at,
       // because team candidates treat a fix older than 30 minutes as an unknown position. It writes no audit row.
       const stationary = current !== undefined && Number(current.distance_m) < 25;
-      if (current && stationary) {
+      if (current && stationary && !coordinatorReport) {
         if (new Date(dto.captured_at).getTime() > new Date(current.captured_at).getTime()) {
           await manager.query('UPDATE team_position SET captured_at=$2 WHERE team_id=$1', [teamId, dto.captured_at]);
         }

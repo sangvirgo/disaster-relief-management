@@ -69,6 +69,12 @@ export class UpdateTeamDto {
 
   @IsOptional() @IsIn(['AVAILABLE', 'UNAVAILABLE'])
   declare availability?: 'AVAILABLE' | 'UNAVAILABLE';
+
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE'])
+  declare status?: 'ACTIVE' | 'INACTIVE';
+
+  @IsOptional() @IsString() @MaxLength(1_000) @Matches(/\S/u)
+  declare external_contact_note?: string;
 }
 
 export class AddTeamMemberDto {

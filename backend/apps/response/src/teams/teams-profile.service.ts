@@ -35,6 +35,7 @@ function auditState(team: TeamRow): Record<string, unknown> {
     status: team.status,
     version: Number(team.version),
     skills: team.skills ?? [],
+    external_contact_note: team.external_contact_note ?? null,
   };
 }
 
@@ -49,7 +50,9 @@ export class TeamsProfileService {
 
   async create(dto: CreateTeamDto, key: string, request: TeamCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
-    if (!hasPermission(session.grants, 'TEAM_MANAGE_ANY', { campaignId: null })) {
+    const manageAny = hasPermission(session.grants, 'TEAM_MANAGE_ANY', { campaignId: null });
+    const manageExternal = hasPermission(session.grants, 'TEAM_MANAGE_EXTERNAL', { campaignId: null });
+    if (!manageAny && !(manageExternal && dto.reporting_mode === 'COORDINATOR' && !dto.leader_user_id)) {
       throw new AppError('FORBIDDEN', { status: 403 });
     }
 
@@ -90,13 +93,13 @@ export class TeamsProfileService {
         const team = await this.queries.findTeam(manager, teamId);
         if (!team) throw new AppError('INTERNAL_ERROR', { status: 500 });
         await this.audit(manager, session.userId, 'TEAM_CREATED', teamId, null, auditState(team));
-        return { status: 201, value: teamView(team), resource: { type: 'rescue_team', id: teamId } };
+        return { status: 201, value: teamView(team, true, true), resource: { type: 'rescue_team', id: teamId } };
       },
       replay: async (manager, resource) => {
         if (resource?.type !== 'rescue_team') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const team = await this.queries.findTeam(manager, resource.id);
         if (!team) throw new AppError('NOT_FOUND', { status: 404 });
-        return teamView(team);
+        return teamView(team, true, true);
       },
     });
   }
@@ -106,7 +109,7 @@ export class TeamsProfileService {
     const current = await this.queries.findTeam(this.dataSource, teamId);
     if (!current) throw new AppError('NOT_FOUND', { status: 404 });
     await this.assertCanManage(current, session);
-    if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined) {
+    if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined && dto.status === undefined && dto.external_contact_note === undefined) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
     const name = dto.name === undefined ? undefined : cleanName(dto.name);
@@ -123,6 +126,18 @@ export class TeamsProfileService {
         if (!row) throw new AppError('NOT_FOUND', { status: 404 });
         await this.assertCanManage(row, session, manager);
         validateExpectedVersion(Number(row.version), dto.expected_version);
+        if ((dto.status !== undefined || dto.external_contact_note !== undefined) &&
+            (row.reporting_mode !== 'COORDINATOR' ||
+             !(hasPermission(session.grants, 'TEAM_MANAGE_ANY', { campaignId: null }) ||
+               hasPermission(session.grants, 'TEAM_MANAGE_EXTERNAL', { campaignId: null })))) {
+          throw new AppError('FORBIDDEN', { status: 403 });
+        }
+        if (dto.status !== undefined) {
+          const active = await manager.query(
+            `SELECT 1 FROM mission WHERE team_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`, [teamId],
+          ) as unknown[];
+          if (active.length) throw new AppError('TEAM_BUSY', { status: 409 });
+        }
         if (dto.availability === 'AVAILABLE' || dto.availability === 'UNAVAILABLE') {
           const activeStatuses = dto.availability === 'UNAVAILABLE'
             ? "status='OFFERED'"
@@ -136,23 +151,25 @@ export class TeamsProfileService {
         const before = auditState(row);
         const [updated] = await manager.query(
           `UPDATE rescue_team
-              SET name=COALESCE($3,name),availability=COALESCE($4,availability),version=version+1
+              SET name=COALESCE($3,name),availability=COALESCE($4,availability),
+                  status=COALESCE($5,status),external_contact_note=COALESCE($6,external_contact_note),version=version+1
             WHERE id=$1 AND version=$2
             RETURNING id`,
-          [teamId, dto.expected_version, name ?? null, dto.availability ?? null],
+          [teamId, dto.expected_version, name ?? null, dto.availability ?? null, dto.status ?? null,
+            dto.external_contact_note === undefined ? null : dto.external_contact_note.trim()],
         ) as [Array<{ id: string }>, number];
         if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
         if (skillCodes) await this.replaceSkills(manager, teamId, skillCodes);
         const next = await this.queries.findTeam(manager, teamId);
         if (!next) throw new AppError('INTERNAL_ERROR', { status: 500 });
         await this.audit(manager, session.userId, 'TEAM_UPDATED', teamId, before, auditState(next));
-        return { status: 200, value: teamView(next), resource: { type: 'rescue_team', id: teamId } };
+        return { status: 200, value: teamView(next, true, true), resource: { type: 'rescue_team', id: teamId } };
       },
       replay: async (manager, resource) => {
         if (resource?.type !== 'rescue_team') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const team = await this.queries.findTeam(manager, resource.id);
         if (!team) throw new AppError('NOT_FOUND', { status: 404 });
-        return teamView(team);
+        return teamView(team, true, true);
       },
     });
   }
@@ -175,6 +192,7 @@ export class TeamsProfileService {
 
   private async assertCanManage(team: TeamRow, session: ReporterSession, queryable: Pick<DataSource | EntityManager, 'query'> = this.dataSource): Promise<void> {
     if (hasPermission(session.grants, 'TEAM_MANAGE_ANY', { campaignId: null })) return;
+    if (team.reporting_mode === 'COORDINATOR' && hasPermission(session.grants, 'TEAM_MANAGE_EXTERNAL', { campaignId: null })) return;
     const leaders = await queryable.query(
       `SELECT 1 FROM team_member WHERE team_id=$1 AND user_id=$2 AND member_role='LEADER' AND left_at IS NULL LIMIT 1`,
       [team.id, session.userId],

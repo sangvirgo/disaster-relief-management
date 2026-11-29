@@ -54,12 +54,13 @@ export function TeamSkillsForm({ teamId, version, current, skills, onSuccess }: 
 type UserDetail = { grants?: { role_code: string; scope_type: string; revoked_at: string | null }[] };
 
 /** Build the selector from active volunteer grants and current team memberships. */
-function useLeaderCandidates() {
+function useLeaderCandidates(enabled = true) {
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
+    if (!enabled) { setLoading(false); return; }
     let live = true;
     setLoading(true);
     setError('');
@@ -92,19 +93,20 @@ function useLeaderCandidates() {
       }
     })();
     return () => { live = false; };
-  }, [revision]);
+  }, [revision, enabled]);
   return { options, loading, error, reload: () => setRevision((value) => value + 1) };
 }
 
-export function TeamCreateForm({ skills, onSuccess }: {
+export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
   skills: Skill[];
   onSuccess: (id: string) => void;
+  externalOnly?: boolean;
 }) {
   const [name, setName] = useState('');
-  const [teamKind, setTeamKind] = useState('VOLUNTEER');
-  const [reportingMode, setReportingMode] = useState('APP');
+  const [teamKind, setTeamKind] = useState(externalOnly ? 'GOVERNMENT' : 'VOLUNTEER');
+  const [reportingMode, setReportingMode] = useState(externalOnly ? 'COORDINATOR' : 'APP');
   const [leaderId, setLeaderId] = useState('');
-  const leaders = useLeaderCandidates();
+  const leaders = useLeaderCandidates(!externalOnly);
   const [contactNote, setContactNote] = useState('');
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -137,12 +139,13 @@ export function TeamCreateForm({ skills, onSuccess }: {
       : !contactNote.trim() || contactNote.length > 1000)
     || Object.keys(fieldErrors).length > 0;
   return <form className="form-stack command-form" onSubmit={submit}>
-    <h3>Tạo đội cứu hộ</h3>
+    <h3>{externalOnly ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'}</h3>
+    {externalOnly && <p>Đội liên lạc qua điện thoại, bộ đàm hoặc trực tiếp. Điều phối viên ghi vị trí và tiến độ thay đội.</p>}
     <label>Tên đội *<input required maxLength={200} value={name} onChange={(e) => { setName(e.target.value); changed(); }} />{fieldError('name') && <small className="field-error">{fieldError('name')}</small>}</label>
     <label>Loại đội *<Dropdown value={teamKind} onChange={(e) => { setTeamKind(e.target.value); changed(); }}><option value="VOLUNTEER">Tình nguyện</option>
       <option value="MILITARY">Lực lượng vũ trang</option><option value="GOVERNMENT">Cơ quan nhà nước</option><option value="OTHER">Khác</option></Dropdown></label>
-    <label>Chế độ báo cáo *<Dropdown value={reportingMode} onChange={(e) => { setReportingMode(e.target.value); changed(); }}><option value="APP">Qua ứng dụng</option>
-      <option value="COORDINATOR">Điều phối viên ghi nhận</option></Dropdown></label>
+    {!externalOnly && <label>Chế độ báo cáo *<Dropdown value={reportingMode} onChange={(e) => { setReportingMode(e.target.value); changed(); }}><option value="APP">Qua ứng dụng</option>
+      <option value="COORDINATOR">Điều phối viên ghi nhận</option></Dropdown></label>}
     {reportingMode === 'APP' ? <label>Đội trưởng *
       <Dropdown required value={leaderId} disabled={leaders.loading || Boolean(leaders.error)} onChange={(event) => { setLeaderId(event.target.value); changed(); }}>
         <option value="">{leaders.loading ? 'Đang tải tình nguyện viên…' : 'Chọn tình nguyện viên'}</option>
@@ -158,6 +161,6 @@ export function TeamCreateForm({ skills, onSuccess }: {
     </div>
     {fieldError('skill_codes') && <p className="field-error">{fieldError('skill_codes')}</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
-    <button type="submit" className="button" disabled={busy || hasInvalidFields}>{busy ? 'Đang tạo…' : 'Tạo đội cứu hộ'}</button>
+    <button type="submit" className="button" disabled={busy || hasInvalidFields}>{busy ? 'Đang tạo…' : externalOnly ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'}</button>
   </form>;
 }

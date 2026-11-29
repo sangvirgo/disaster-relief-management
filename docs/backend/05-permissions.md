@@ -121,3 +121,7 @@ Coordinator teams need no account or leader; scoped coordinators record sourced 
 - **Stock scope.** Warehouse balances are shared resources. Whether `STOCK_ADJUST_REQUEST`, `SUPPLY_REQUEST_HANDOVER` and `ADJUSTMENT_REVIEW` on a shared balance are allowed with a CAMPAIGN grant is not decided. Until it is, the demo  confirm this against the Logistics service before the demo.
 - **Aggregate reads.** `MAP_READ`, `REPORT_READ` and `RESPONSE_REPORT_READ` with a CAMPAIGN grant: whether results are filtered to the grant's campaign is an implementation detail to confirm in each service.
 - **Adjustment separation.** Enforced in code (`assertIndependentAdjustmentReviewer`): the approver must differ from the requester. Open policy: whether a single manager should be allowed to approve their own adjustment (currently refused).
+
+## External-team management — owner decision 2026-11-28
+
+SYSTEM COORDINATOR has TEAM_MANAGE_EXTERNAL: create/edit/archive/restore only teams whose reporting_mode is COORDINATOR. It grants no APP-team administration and no roster changes. Sub-coordinators do not hold this global permission; their MISSION_RECORD_ON_BEHALF remains limited to engaged campaigns. Mission detail supplies the minimal authorized team reporting/contact projection so recording progress does not require global TEAM_READ. TEAM_MANAGE_ANY remains with ADMIN.

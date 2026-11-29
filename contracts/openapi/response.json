@@ -10697,7 +10697,7 @@
       "post": {
         "operationId": "responseTeamsCreate",
         "summary": "TeamsController.create",
-        "description": "Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.create. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "description": "TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.",
         "responses": {
           "201": {
             "description": "Documented response shape.",
@@ -11170,7 +11170,7 @@
       "patch": {
         "operationId": "responseTeamsUpdate",
         "summary": "TeamsController.update",
-        "description": "Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.update. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "description": "TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.",
         "parameters": [
           {
             "in": "path",
@@ -11400,6 +11400,18 @@
                   },
                   "availability": {
                     "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE"
+                    ]
+                  },
+                  "external_contact_note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
                   }
                 },
                 "required": [
@@ -20994,52 +21006,228 @@
         "additionalProperties": false
       },
       "MissionDetail": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/MissionView"
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "team": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "reporting_mode": {
+                "type": "string",
+                "enum": [
+                  "APP",
+                  "COORDINATOR"
+                ]
+              },
+              "external_contact_note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "External contact returned only to staff authorized for this mission request."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "reporting_mode"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissionStatus"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "work_cycle": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "people_affected": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "location": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "declared_danger": {
+            "type": "boolean"
+          },
+          "can_manage_mission": {
+            "type": "boolean",
+            "description": "True only for an active leader of the mission's team, who alone may accept, decline, and advance the mission. Clients may use it to show or hide those controls; the server remains the authority."
+          },
+          "reporter_contact_phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Leader-only."
+          },
+          "beneficiary_contact_phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Leader-only."
+          },
+          "alternate_contact": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Leader-only."
+          },
+          "current_situation": {
+            "type": "object",
+            "description": "Latest human-approved facts in the mission work cycle. Assignment fields remain the historical snapshot. No contact data.",
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "people_affected": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "declared_danger": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              },
+              "approved_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "changed_since_assignment": {
+                "type": "boolean"
+              },
+              "children_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "elderly_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "description",
+              "people_affected",
+              "declared_danger",
+              "location",
+              "approved_at",
+              "changed_since_assignment",
+              "children_count",
+              "elderly_count"
+            ]
+          },
+          "timeline": {
             "type": "object",
             "required": [
-              "timeline",
-              "evidence"
+              "items"
             ],
             "properties": {
-              "timeline": {
-                "type": "object",
-                "required": [
-                  "items"
-                ],
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": true
-                    }
-                  }
-                },
-                "additionalProperties": false
-              },
-              "evidence": {
-                "type": "object",
-                "required": [
-                  "items"
-                ],
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/Evidence"
-                    }
-                  }
-                },
-                "additionalProperties": false
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
               }
             },
             "additionalProperties": false
+          },
+          "evidence": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Evidence"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "can_record_on_behalf": {
+            "type": "boolean"
           }
-        ]
+        },
+        "required": [
+          "id",
+          "request_id",
+          "team",
+          "status",
+          "version",
+          "work_cycle",
+          "created_at",
+          "category",
+          "description",
+          "people_affected",
+          "location",
+          "declared_danger",
+          "can_manage_mission",
+          "timeline",
+          "evidence",
+          "can_record_on_behalf"
+        ],
+        "additionalProperties": false
       },
       "Campaign": {
         "type": "object",

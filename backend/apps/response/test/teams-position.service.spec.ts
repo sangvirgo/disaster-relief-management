@@ -19,7 +19,7 @@ const stored = (overrides: Partial<Current> = {}): Current => ({
   within_window: false, distance_m: 10, ...overrides,
 });
 
-function build(current?: Current) {
+function build(current?: Current, coordinator = false) {
   const query = jest.fn(async (sql: string) => {
     if (sql.includes('FROM rescue_team')) return [{ reporting_mode: 'APP', status: 'ACTIVE' }];
     if (sql.includes('FROM team_member')) return [{ '?column?': 1 }];
@@ -27,7 +27,7 @@ function build(current?: Current) {
     return [];
   });
   const dataSource = { transaction: (work: (manager: { query: typeof query }) => Promise<unknown>) => work({ query }) } as unknown as DataSource;
-  const sessions = { require: jest.fn(async () => ({ userId: leaderId, grants: [] })) } as unknown as ReporterSessionService;
+  const sessions = { require: jest.fn(async () => ({ userId: leaderId, grants: coordinator ? [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }] : [] })) } as unknown as ReporterSessionService;
   return { service: new TeamsPositionService(dataSource, sessions), query };
 }
 const dto = (overrides: Partial<{ source: 'GPS' | 'MANUAL_PIN'; capturedAt: string; longitude: number; latitude: number }> = {}) => ({
@@ -38,6 +38,14 @@ const writes = (query: jest.Mock) => query.mock.calls.map(([sql]) => String(sql)
 const request = {} as Request;
 
 describe('TeamsPositionService.set', () => {
+  it.each([5, 400])('persists explicit coordinator fixes and note even inside suppression window (%i m)', async (distance) => {
+    const { service, query } = build(stored({ within_window: true, distance_m: distance }), true);
+    const position = { ...dto(), location: { ...dto().location, source: 'COORDINATOR_REPORTED' as const }, note: 'Trưởng đội báo qua điện thoại' };
+    await service.set(teamId, position, request);
+    expect(writes(query)[0]).toContain('UPDATE team_position');
+    expect(writes(query).some(sql => sql.includes('INSERT INTO audit_log'))).toBe(true);
+    expect(JSON.stringify(query.mock.calls)).toContain('Trưởng đội báo qua điện thoại');
+  });
   it('inserts the first position', async () => {
     const { service, query } = build();
     await service.set(teamId, dto(), request);

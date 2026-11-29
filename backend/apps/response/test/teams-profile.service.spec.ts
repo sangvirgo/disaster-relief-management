@@ -29,8 +29,8 @@ const team: TeamRow = {
   latitude: null,
 };
 
-function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team) {
-  const dataSource = { query: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue([{ ok: 1 }]) } as unknown as DataSource;
+function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team, role: 'ADMIN' | 'COORDINATOR' = 'ADMIN') {
+  const dataSource = { query: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue([]) } as unknown as DataSource;
   const managerQuery = jest.fn<(...args: unknown[]) => Promise<unknown>>().mockImplementation(async (...args) => {
     if (String(args[0]).includes('FROM mission WHERE team_id=$1')) return activeMissions;
     return [[], 0];
@@ -45,7 +45,7 @@ function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team) {
   const sessions = {
     require: jest.fn<(...args: unknown[]) => Promise<ReporterSession>>().mockResolvedValue({
       userId,
-      grants: [{ role_code: 'ADMIN', scope_type: 'SYSTEM',}],
+      grants: [{ role_code: role, scope_type: 'SYSTEM',}],
     }),
   } as unknown as ReporterSessionService;
   const idempotency = {
@@ -62,6 +62,36 @@ function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team) {
 }
 
 describe('TeamsProfileService', () => {
+  it('refuses coordinator creation of an APP team or an external team with a leader account', async () => {
+    const { service, managerQuery } = fixture([], team, 'COORDINATOR');
+    for (const dto of [
+      { name: 'Đội ứng dụng', team_kind: 'OTHER' as const, reporting_mode: 'APP' as const, leader_user_id: userId },
+      { name: 'Đội bên ngoài', team_kind: 'OTHER' as const, reporting_mode: 'COORDINATOR' as const, leader_user_id: userId, external_contact_note: 'Điện thoại' },
+    ]) await expect(service.create(dto, idempotencyKey, request)).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    expect(managerQuery).not.toHaveBeenCalled();
+  });
+
+  it('refuses coordinator updates to an APP team', async () => {
+    const { service, managerQuery } = fixture([], team, 'COORDINATOR');
+    await expect(service.update(teamId, { expected_version: 4, name: 'Đổi tên' }, idempotencyKey, request))
+      .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    expect(managerQuery).not.toHaveBeenCalled();
+  });
+
+  it('allows coordinator edits to external contact and archives with audit, preserving the team row', async () => {
+    const external = { ...team, reporting_mode: 'COORDINATOR' as const, external_contact_note: 'Bộ đàm' };
+    const { service, managerQuery } = fixture([], external, 'COORDINATOR');
+    managerQuery.mockImplementation(async (...args) => String(args[0]).includes('UPDATE rescue_team') ? [[{ id: teamId }], 1] : []);
+    await expect(service.update(teamId, { expected_version: 4, status: 'INACTIVE', external_contact_note: 'Điện thoại mới' }, idempotencyKey, request)).resolves.toMatchObject({ status: 200 });
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO audit_log'))).toBe(true);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('DELETE FROM rescue_team'))).toBe(false);
+  });
+
+  it('blocks archiving an external team with any active mission', async () => {
+    const { service } = fixture([{ status: 'ON_SCENE' }], { ...team, reporting_mode: 'COORDINATOR' }, 'COORDINATOR');
+    await expect(service.update(teamId, { expected_version: 4, status: 'INACTIVE' }, idempotencyKey, request))
+      .rejects.toMatchObject({ code: 'TEAM_BUSY', status: 409 });
+  });
   it('returns a version conflict when UPDATE RETURNING affects no team rows', async () => {
     const { service, managerQuery } = fixture();
 

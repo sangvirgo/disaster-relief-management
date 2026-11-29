@@ -82,12 +82,6 @@
 .sos-decision__actions--single > :is(.command-form, .sos-ai-resubmit) { max-width: min(100%, 340px); }
 .sos-decision__actions > .secondary-command > .sos-action-entry { width: 100%; height: 100%; }
 .sos-decision__actions > :is(.command-form, .secondary-command, .sos-action-entry) .button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; height: 100%; padding: 10px 12px; font: 700 var(--text-body) var(--font-family); text-align: center; white-space: normal; }
-.sos-decision__ai-tools { border-top: 1px solid var(--color-surface-border); padding-top: 10px; }
-.sos-decision__ai-tools:empty { display: none; }
-.sos-decision__ai-tools .command-form { margin: 0; padding: 0; border: 0; }
-.sos-decision__ai-tools .button { min-height: 36px; padding: 6px 10px; font-size: 13px; background: transparent; color: var(--color-text-secondary); border-color: var(--color-surface-border); box-shadow: none; }
-.sos-decision__ai-tools .sos-ai-resubmit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.sos-decision__ai-tools .sos-ai-resubmit small { flex: 1 1 200px; }
 .dispatch-completed-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; background: var(--color-primary-bg); border: 1px solid var(--color-primary-border); border-radius: 10px; color: var(--color-primary-dark); }
 .dispatch-completed-bar .button { min-height: 36px; padding: 6px 12px; }
 .dispatch-candidates:has(> :is(.dispatch-completed-bar, .mission-done-card):only-child) { padding: 0; border: 0; background: transparent; box-shadow: none; }
@@ -441,12 +435,12 @@
 .sos-detail-split__map { position: sticky; top: 84px; min-width: 0; }
 .sos-detail-split__map .sos-location-map { margin: 0; }
 .sos-detail-split__map .heatmap-panel-compact .heatmap-canvas { height: calc(100vh - 220px); min-height: 420px; max-height: 820px; }
-/* The overview's two columns stack inside the narrower main column. */
-.sos-detail-split .sos-detail-content { grid-template-columns: minmax(0, 1fr); }
-.sos-detail-split .sos-detail-content > .sos-tab-group,
-.sos-detail-split .sos-detail-content[data-tab='overview'] > .sos-tab-group:nth-child(1),
-.sos-detail-split .sos-detail-content[data-tab='overview'] > .sos-tab-group:nth-child(2),
-.sos-detail-split .sos-detail-content[data-tab='overview'] > .sos-actions-guard { grid-column: 1; grid-row: auto; }
+/* Stack beside the map; hiding it restores the overview's equal columns. */
+.sos-detail-split:not(.sos-detail-split--map-hidden) .sos-detail-content { grid-template-columns: minmax(0, 1fr); }
+.sos-detail-split:not(.sos-detail-split--map-hidden) .sos-detail-content > .sos-tab-group,
+.sos-detail-split:not(.sos-detail-split--map-hidden) .sos-detail-content[data-tab='overview'] > .sos-tab-group:nth-child(1),
+.sos-detail-split:not(.sos-detail-split--map-hidden) .sos-detail-content[data-tab='overview'] > .sos-tab-group:nth-child(2),
+.sos-detail-split:not(.sos-detail-split--map-hidden) .sos-detail-content[data-tab='overview'] > .sos-actions-guard { grid-column: 1; grid-row: auto; }
 .sos-detail-split .weather-bar .weather-chip { padding: 6px 10px; font-size: 12px; }
 @media (max-width: 1100px) {
   .sos-detail-split { grid-template-columns: minmax(0, 1fr); }

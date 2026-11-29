@@ -64,6 +64,9 @@
 @media (max-width: 720px) { .team-table-pagination, .team-table-pagination > div { flex-wrap: wrap; } }
 
 /* Team detail dialog (2026-11-28). */
+.team-list-filters { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-block: var(--space-4); }
+.team-list-filters > label { display: grid; gap: var(--space-2); min-width: 210px; }
+.team-table-row th small { display: block; margin-top: .35rem; font-weight: 400; color: var(--color-text-secondary); }
 .team-facts { display: grid; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
 .team-facts__badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .team-chip { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 700; color: #334155; }

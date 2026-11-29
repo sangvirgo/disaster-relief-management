@@ -2677,3 +2677,7 @@ The guest-facing tracking screen supports either the existing SOS tracking code 
 ### A.9 Owner decision — guest phone lookup removed (2026-11-26)
 
 The owner removed the guest phone lookup of Appendix A.8 from Backend (`POST /requests/track/by-phone`), Web, Mobile and the OpenAPI contract. A phone number is not a secret: anyone who knew it could read that person's newest guest SOS, including its location-bearing timeline and tracking code. Guest tracking is again code-only as in Appendix A.7. Staff search by phone (coordinator queue) and a signed-in reporter's search of their own requests are unchanged, because both are authenticated and scoped. A guest who lost the code contacts a coordinator, who finds the SOS by phone and uses the existing staff-assisted recovery.
+
+### A.10 Owner decision — external-team coordination management (2026-11-28)
+
+SYSTEM coordinators may manage external teams through the separate TEAM_MANAGE_EXTERNAL permission, limited to COORDINATOR reporting mode (including government, military and local groups). APP-team and roster administration remain with existing owners. Removal archives the external team and preserves all history; active missions block archiving. Sub-coordinators retain mission-scoped record-on-behalf access without global team-directory management. See backend/03-response-api.md and backend/05-permissions.md for the contracts.
