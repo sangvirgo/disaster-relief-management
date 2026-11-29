@@ -793,7 +793,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return () => {
       live = false;
     };
-  }, [selected, detail]);
+  }, [selected, detail, detailRevision, revision]);
   useEffect(() => {
     if (!selected || detail?.status !== 'VERIFYING') {
       setDuplicates([]);
@@ -1758,10 +1758,19 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </table></div>
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
-                  {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)}
+                  <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
                     sosMissions={detail.active_missions?.items ?? []}
+                    renderAssign={(team, onSuccess) => command({
+                      title: `Giao nhiệm vụ cho ${team.name}`,
+                      service: 'response',
+                      path: `/requests/${detail.id}/missions`,
+                      version: detail.version,
+                      warning: `Xác nhận giao yêu cầu ${detail.tracking_code} cho ${team.name}?`,
+                      fields: [{ name: 'override_reason', label: 'Lý do chọn đội ngoài hệ thống', type: 'textarea', required: true, maxLength: 2000 }],
+                      build: (values) => ({ team_id: team.id, override_reason: values.override_reason.trim() }),
+                    }, onSuccess)}
                     renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
-                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
+                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />
                   </>}
                 </section>
               )}

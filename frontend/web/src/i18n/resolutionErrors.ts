@@ -10,7 +10,20 @@ const reasons: Record<string, string> = {
 };
 
 /** Only known machine codes become UI copy; never echo arbitrary error details. */
+const teamReasons: Record<string, string> = {
+  INACTIVE: 'Đội đang tạm ngưng hoạt động.',
+  UNAVAILABLE: 'Đội đang tạm không sẵn sàng hoặc làm nhiệm vụ khác.',
+  SKILL_MISSING: 'Đội thiếu kỹ năng mà loại sự cố này yêu cầu.',
+  SCOPE_MISMATCH: 'Đội nằm ngoài phạm vi chiến dịch này.',
+  CONTACT_MISSING: 'Đội ngoài hệ thống chưa có đầu mối liên lạc. Cập nhật đầu mối trong mục Đội cứu hộ.',
+};
+
 export function resolutionErrorCopy(code: string, details: unknown): string | undefined {
+  if (code === 'TEAM_NOT_ELIGIBLE') {
+    const reason = details && typeof details === 'object' ? (details as Record<string, unknown>).reason : undefined;
+    const text = typeof reason === 'string' ? teamReasons[reason] : undefined;
+    return text ? `Đội không đủ điều kiện nhận nhiệm vụ này. ${text}` : undefined;
+  }
   if (!['RESOLUTION_BLOCKED', 'CYCLE_NOT_SETTLED'].includes(code) || !details || typeof details !== 'object') return undefined;
   const codes = (details as Record<string, unknown>).reasons;
   if (!Array.isArray(codes)) return undefined;

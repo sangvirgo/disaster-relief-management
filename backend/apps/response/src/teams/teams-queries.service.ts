@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
-import { hasPermission, ROLE_PERMISSIONS } from '@c48/identity-contracts/permissions';
+import { hasPermission, isSubCoordinatorGrant, ROLE_PERMISSIONS, type Grant } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { TeamPageQueryDto } from './teams.dto';
 import { teamView, TeamRow } from './teams.helpers';
@@ -27,9 +27,11 @@ function listFilters(route: string, userId: string, grants: unknown[], query: ob
   return { route, user_id: userId, grants, query: queryFilters };
 }
 
-function readScopeSql(grants: readonly { role_code: keyof typeof ROLE_PERMISSIONS; scope_type: string }[], userId: string, values: unknown[], alias = 't'): string {
+function readScopeSql(grants: readonly Pick<Grant, 'role_code' | 'scope_type' | 'campaign_id'>[], userId: string, values: unknown[], alias = 't'): string {
   const branches: string[] = [];
   for (const grant of grants) {
+    // A sub-coordinator reads the external (coordinator-reported) teams, so the panel can show them; nothing else.
+    if (isSubCoordinatorGrant(grant)) branches.push(`${alias}.reporting_mode='COORDINATOR'`);
     const permissions: readonly string[] = ROLE_PERMISSIONS[grant.role_code];
     if (grant.scope_type === 'SYSTEM' && permissions.includes('TEAM_READ')) {
       branches.push('TRUE');

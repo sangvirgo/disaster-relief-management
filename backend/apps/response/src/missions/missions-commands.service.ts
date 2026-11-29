@@ -156,7 +156,7 @@ export class MissionsCommandsService {
     if (!team) throw new AppError('NOT_FOUND', { status: 404 });
     if (team.status !== 'ACTIVE') throw this.teamNotEligible('INACTIVE');
     if (team.availability !== 'AVAILABLE') throw this.teamNotEligible('UNAVAILABLE');
-    if (team.reporting_mode === 'COORDINATOR' && !team.external_contact_note?.trim()) throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
+    if (team.reporting_mode === 'COORDINATOR' && !team.external_contact_note?.trim()) throw this.teamNotEligible('CONTACT_MISSING');
 
     const missingSkills = await manager.query(
       `SELECT 1 FROM incident_category_skill required
@@ -410,7 +410,7 @@ export class MissionsCommandsService {
     };
   }
 
-  private teamNotEligible(reason: 'INACTIVE' | 'UNAVAILABLE' | 'SCOPE_MISMATCH' | 'SKILL_MISSING'): AppError {
+  private teamNotEligible(reason: 'INACTIVE' | 'UNAVAILABLE' | 'SCOPE_MISMATCH' | 'SKILL_MISSING' | 'CONTACT_MISSING'): AppError {
     return new AppError('TEAM_NOT_ELIGIBLE', { status: 409, details: { reason } });
   }
 }
