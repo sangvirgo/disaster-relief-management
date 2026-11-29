@@ -1010,15 +1010,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   return (
     <div className="coordinator-layout coordinator-sos-layout">
       {!selected && <section className="card">
-        <div className="queue-header">
-          <div>
-            <h2>{title[page] || title.queue}</h2>
-            {queue && <p className="muted">Cập nhật lúc {timeLabel(queue.generated_at)}</p>}
-          </div>
-        </div>
-        <form className="filter-bar queue-filter-bar" onSubmit={submitQueueSearch} role="search" aria-label="Tìm và lọc SOS">
+        <form className="filter-bar queue-filter-bar" onSubmit={submitQueueSearch} role="search" aria-label={`Tìm và lọc ${title[page] || title.queue}`}>
           <span className="filter-search">
-            <span className="filter-search__icon" aria-hidden="true">⌕</span>
+            <svg className="filter-search__icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
             <input id="coordinator-sos-search" type="search" value={queueSearch} maxLength={32} autoComplete="off"
               aria-label="Tìm SOS theo mã SOS hoặc số điện thoại" placeholder="Mã SOS hoặc số điện thoại"
               onChange={(event) => setQueueSearch(event.target.value)} />
@@ -1047,7 +1041,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               setQueueSearch(''); setQueueSearchTerm(''); setQueueStatus(''); setReviewLane('NORMAL'); setOverdue(false); setUnassignedOnly(false);
               setCursor(''); setSelected(null); setDetail(null);
             }}>Xóa bộ lọc</button>}
-          <span className="filter-bar__summary" role="status">{queue ? <><strong>{queue.items.length}</strong> SOS trên trang</> : 'Đang tải…'}</span>
+          <span className="filter-bar__summary" role="status" title={queue ? `Cập nhật lúc ${timeLabel(queue.generated_at)}` : undefined}>{queue ? <><strong>{queue.items.length}</strong> SOS trên trang · cập nhật {timeLabel(queue.generated_at)}</> : 'Đang tải…'}</span>
           <button type="button" className="icon-button" title="Làm mới danh sách SOS" aria-label="Làm mới danh sách SOS" disabled={loading}
             onClick={() => setRevision((value) => value + 1)}><span aria-hidden="true">↻</span></button>
         </form>

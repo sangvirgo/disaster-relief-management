@@ -99,21 +99,22 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
-      <div className="section-header"><h2>Quản lý đội cứu hộ</h2><div className="team-header-actions">
-        {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
-        {canManageExternal && <Button type="button" onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
-        <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button></div></div>
-      <p>Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
       <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên hoặc đầu mối liên hệ"
         searchPlaceholder="Tên đội hoặc đầu mối liên hệ" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
         statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
-        extraActive={Boolean(mode)} onClear={() => setMode('')} summary={<><strong>{teams.length}</strong> đội trên trang</>}>
+        extraActive={Boolean(mode)} onClear={() => setMode('')} summary={<><strong>{teams.length}</strong> đội trên trang</>}
+        actions={<>
+          <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button>
+          {canManageExternal && <Button type="button" variant={isAdmin ? 'secondary' : 'primary'} onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
+          {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
+        </>}>
         <span className="filter-bar__select" data-static-label>
           <Dropdown value={mode} aria-label="Cách cập nhật" onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
             <option value="">Mọi cách cập nhật</option><option value="COORDINATOR">Đội ngoài hệ thống</option><option value="APP">Đội dùng ứng dụng</option>
           </Dropdown>
         </span>
       </ListFilters>
+      <p className="muted">Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">

@@ -422,24 +422,31 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   }
   const createTitle = page === 'drives' ? 'Tạo đợt quyên góp' : 'Thêm kho';
   useEffect(() => { setShowCreate(false); }, [page, asset]);
+  const pageActions = <>
+    <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision((value) => value + 1); }}>Làm mới</button>
+    {canCreatePage && <button type="button" className="button primary list-create-button" onClick={() => {
+      if (page === 'drives') {
+        const url = new URL(window.location.href);
+        url.search = new URLSearchParams({ workspace: 'operations', page: 'assets', view: 'warehouses', create: 'drive' }).toString();
+        window.history.pushState(null, '', url);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        return;
+      }
+      setSelected(null); setDetail(null); setShowCreate(true);
+    }}>{createTitle}</button>}
+  </>;
   return (
     <div className={`operations-workspace${page === 'assets' && asset === 'warehouses' ? ' operations-workspace--warehouse-map' : ''}`}>
       <section className="card">
-        {!(page === 'assets' && asset === 'warehouses') && <div className="section-header list-action-header">
-          <h2>{page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}</h2>
-          <div className="list-header-actions">
-            <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision((value) => value + 1); }}>Làm mới</button>
-            {canCreatePage && <button type="button" className="button primary list-create-button" onClick={() => {
-              if (page === 'drives') {
-                const url = new URL(window.location.href);
-                url.search = new URLSearchParams({ workspace: 'operations', page: 'assets', view: 'warehouses', create: 'drive' }).toString();
-                window.history.pushState(null, '', url);
-                window.dispatchEvent(new PopStateEvent('popstate'));
-                return;
-              }
-              setSelected(null); setDetail(null); setShowCreate(true);
-            }}>{createTitle}</button>}
-          </div>
+        {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
+          searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
+          {...(listFilter.statuses ? {
+            status: listStatus, statuses: listFilter.statuses, statusLabel: listFilter.statusLabel,
+            onStatus: (value: string) => { setListStatus(value); setCursor(''); setSelected(null); setDetail(null); },
+          } : {})}
+          summary={<><strong>{items.length}</strong> mục trên trang</>} actions={pageActions} />}
+        {!listFilter && !(page === 'assets' && asset === 'warehouses') && <div className="list-toolbar" aria-label={page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}>
+          <div className="list-toolbar__actions">{pageActions}</div>
         </div>}
         {page === 'assets' && asset === 'warehouses' && <WarehouseMapManager
           canManage={rights.has('OPERATIONS_MANAGER')} canManageDrives={rights.has('OPERATIONS_MANAGER') || rights.has('COORDINATOR')}
@@ -502,13 +509,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {page === 'review' && <p className="receipt-filter-hint" role="status">{reviewWorkOptions.find(option => option.value === receiptStatus)?.hint || 'Lọc theo trạng thái phiếu trong phạm vi bạn được phép xem.'}</p>}
           </div>
         )}
-        {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
-          searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
-          {...(listFilter.statuses ? {
-            status: listStatus, statuses: listFilter.statuses, statusLabel: listFilter.statusLabel,
-            onStatus: (value: string) => { setListStatus(value); setCursor(''); setSelected(null); setDetail(null); },
-          } : {})}
-          summary={<><strong>{items.length}</strong> mục trên trang</>} />}
         {page === 'reports' && (
           <>
             <div className="tabs">

@@ -194,23 +194,16 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   return (
     <div className="campaign-layout campaign-table-layout">
       <section className="card campaign-list-panel">
-        <div className="section-header">
-          <div>
-            <span className="eyebrow">Vận hành cứu trợ</span>
-            <h2>Danh sách chiến dịch</h2>
-          </div>
-          <div className="list-header-actions">
-            <span className="chip">Đã tải {items.length} chiến dịch</span>
-            <button type="button" className="button secondary refresh-action" disabled={loading} onClick={done}>Làm mới</button>
-            {canSetup && <button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button>}
-          </div>
-        </div>
-        <p>Chọn chiến dịch để xem mục tiêu, thời gian và thao tác được cấp quyền.</p>
-        {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm chiến dịch theo tên hoặc mục tiêu"
           searchPlaceholder="Tên hoặc mục tiêu chiến dịch" status={statusFilter} onStatus={changeStatusFilter}
           statusLabel="Trạng thái chiến dịch" statuses={CAMPAIGN_STATUSES.map((status) => [status, label(status)] as const)}
-          loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>} />
+          loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>}
+          actions={<>
+            <button type="button" className="button secondary refresh-action" disabled={loading} onClick={done}>Làm mới</button>
+            {canSetup && <button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button>}
+          </>} />
+        <p className="muted">Chọn chiến dịch để xem mục tiêu, thời gian và thao tác được cấp quyền.</p>
+        {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         {loading && <p role="status">Đang tải chiến dịch…</p>}
         {error && (
           <p className="notice error" role="alert">

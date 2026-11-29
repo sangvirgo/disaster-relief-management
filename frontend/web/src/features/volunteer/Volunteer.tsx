@@ -173,34 +173,13 @@ export function Notices({ onOpenMission, onOpenRequest }: {
 
   return (
     <section className="card volunteer-notices">
-      <div className="section-header notice-page-header">
-        <h2>Thông báo của tôi</h2>
-        <div className="notice-header-actions">
-          <button type="button" className="button secondary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
-            {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
-          </button>
-          <div className="tabs notice-filter-tabs" role="group" aria-label="Lọc thông báo">
-            <button
-              type="button"
-              className={filter === 'all' ? 'active' : ''}
-              aria-pressed={filter === 'all'}
-              disabled={markingAll || readingIds.length > 0}
-              onClick={() => { setFilter('all'); setCursor(''); }}
-            >Tất cả</button>
-            <button
-              type="button"
-              className={filter === 'unread' ? 'active' : ''}
-              aria-pressed={filter === 'unread'}
-              disabled={markingAll || readingIds.length > 0}
-              onClick={() => { setFilter('unread'); setCursor(''); }}
-            >Chưa đọc</button>
-          </div>
-        </div>
-      </div>
       <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
         searchPlaceholder="Mã SOS liên quan" status={filter === 'unread' ? 'unread' : ''} statusLabel="Trạng thái đọc"
         allLabel="Tất cả thông báo" statuses={[['unread', 'Chưa đọc']]} onStatus={(value) => { setFilter(value === 'unread' ? 'unread' : 'all'); setCursor(''); }}
-        loading={loading} />
+        loading={loading || markingAll || readingIds.length > 0}
+        actions={<button type="button" className="button secondary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
+          {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
+        </button>} />
       {error && (
         <p role="alert" className="notice error">
           {error}
@@ -497,7 +476,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     window.requestAnimationFrame(() => {
       const firstMission = missionListRef.current?.querySelector<HTMLElement>('.mission-table-open');
       if (firstMission) firstMission.focus();
-      else missionListRef.current?.querySelector<HTMLElement>('.section-header button')?.focus();
+      else missionListRef.current?.querySelector<HTMLElement>('.list-toolbar__actions button')?.focus();
     });
   }
 
@@ -747,7 +726,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     window.requestAnimationFrame(() => {
       const firstTeam = missionListRef.current?.querySelector<HTMLElement>('.volunteer-team-table-open');
       if (firstTeam) firstTeam.focus();
-      else missionListRef.current?.querySelector<HTMLElement>('.section-header button')?.focus();
+      else missionListRef.current?.querySelector<HTMLElement>('.list-toolbar__actions button')?.focus();
     });
   }
 
@@ -761,7 +740,16 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         {actionMessage && <button type="button" className="button" disabled={missionLoading} onClick={() => setRevision(value => value + 1)}>Thử tải lại</button>}
       </section>}
       {(isTeam ? !selectedTeam && !loading : !missionId) && <section className={`card ${isTeam ? 'volunteer-team-list-card' : 'mission-list-panel'}`} ref={missionListRef}>
-        <div className="section-header"><h2>{isTeam ? 'Đội của tôi' : 'Danh sách nhiệm vụ'}</h2><button type="button" className="button secondary refresh-action" disabled={loading || busy} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button></div>
+        <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
+          searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
+          searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
+          extraActive={!isTeam && missionFilter !== 'all'} onClear={() => { if (!isTeam) changeMissionFilter('all'); }}
+          actions={<button type="button" className="button secondary refresh-action" disabled={loading || busy} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button>}>
+          {!isTeam && <div className="segmented mission-filters" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
+            {([['all', 'Tất cả'], ['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const).map(([value, text]) =>
+              <button type="button" aria-pressed={missionFilter === value} disabled={busy || evidencePending || missionLoading} key={value} onClick={() => changeMissionFilter(value)}>{text}</button>)}
+          </div>}
+        </ListFilters>
         <p className="mission-list-intro">{isTeam ? 'Chọn một đội để xem hồ sơ và các thao tác quản lý.' : 'Chọn một nhiệm vụ trong bảng để xem tình huống, tiến độ và minh chứng.'}</p>
         {error && (
           <p role="alert" className="notice error">
@@ -769,15 +757,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
           </p>
         )}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
-        <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
-          searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
-          searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
-          extraActive={!isTeam && missionFilter !== 'all'} onClear={() => { if (!isTeam) changeMissionFilter('all'); }}>
-          {!isTeam && <div className="segmented mission-filters" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
-            {([['all', 'Tất cả'], ['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const).map(([value, text]) =>
-              <button type="button" aria-pressed={missionFilter === value} disabled={busy || evidencePending || missionLoading} key={value} onClick={() => changeMissionFilter(value)}>{text}</button>)}
-          </div>}
-        </ListFilters>
         {!loading && !items.length && !error && (
           <div className="empty">{listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
         )}

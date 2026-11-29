@@ -329,19 +329,6 @@ export function Admin({ page }: { page: string }) {
   return (
     <div className="grid-two admin-list-layout">
       <section className="card">
-        <div className="section-header list-action-header">
-          <h2>
-            {page === 'audit'
-              ? 'Các thay đổi gần đây'
-              : 'Danh sách người dùng'}
-          </h2>
-          {page === 'users' && (
-            <button type="button" className="button primary list-create-button" onClick={() => { setSelected(null); setShowCreate(true); }}>
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M10 3v14M3 10h14" /></svg>
-              {createTitle}
-            </button>
-          )}
-        </div>
         {page === 'audit' && (
           <form
             className="admin-audit-filters"
@@ -424,7 +411,11 @@ export function Admin({ page }: { page: string }) {
             searchLabel="Tìm người dùng theo tiền tố tên đăng nhập hoặc tên hiển thị" searchPlaceholder="Tên đăng nhập hoặc tên hiển thị"
             status={userStatus} onStatus={(value) => { setUserStatus(value); setCursor(''); }} statusLabel="Trạng thái tài khoản"
             statuses={[['ACTIVE', 'Đang hoạt động'], ['DISABLED', 'Đã vô hiệu hóa']]} loading={loading}
-            summary={<><strong>{items.length}</strong> người dùng trên trang</>} />
+            summary={<><strong>{items.length}</strong> người dùng trên trang</>}
+            actions={page === 'users' && <button type="button" className="button primary list-create-button" onClick={() => { setSelected(null); setShowCreate(true); }}>
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M10 3v14M3 10h14" /></svg>
+              {createTitle}
+            </button>} />
           {queryError && <small className="field-error" id="admin-search-error" role="alert">{queryError}</small>}
         </>}
         {loading && <p role="status">Đang tải…</p>}

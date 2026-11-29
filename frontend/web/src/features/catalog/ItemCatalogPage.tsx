@@ -80,18 +80,15 @@ export function ItemCatalogPage({ user }: { user: Me }) {
   </section>;
 
   return <div className="catalog-items">
-    <section className="card catalog-items__header" aria-labelledby="catalog-items-title">
-      <div className="section-header list-action-header">
-        <div><span className="eyebrow">Quản lý vận hành</span><h2 id="catalog-items-title">Danh mục vật phẩm</h2></div>
-        <div className="list-header-actions">
-          <Button size="sm" aria-haspopup="dialog" onClick={() => { setNotice(''); setCreating(true); }}>Thêm vật phẩm</Button>
-          <Button variant="secondary" size="sm" className="refresh-action" disabled={pages.loading} onClick={pages.reload}>Làm mới</Button>
-        </div>
-      </div>
-      <p className="muted">Chọn dấu ba chấm trên từng dòng để sửa vật phẩm, sửa từ khóa hoặc xóa vật phẩm chưa được sử dụng. Nhóm hàng và đơn vị tính không thay đổi sau khi tạo.</p>
+    <section className="card catalog-items__header" aria-label="Danh mục vật phẩm">
       <ListFilters search={search} onSearch={setSearch} searchLabel="Tìm vật phẩm theo tên hoặc từ khóa" searchPlaceholder="Tên vật phẩm hoặc từ khóa"
         status={status} onStatus={setStatus} statusLabel="Trạng thái vật phẩm" statuses={[['ACTIVE', 'Đang dùng'], ['INACTIVE', 'Ngừng dùng']]}
-        loading={pages.loading} summary={<><strong>{pages.items.length}</strong> vật phẩm trên trang</>} />
+        loading={pages.loading} summary={<><strong>{pages.items.length}</strong> vật phẩm trên trang</>}
+        actions={<>
+          <Button variant="secondary" className="refresh-action" disabled={pages.loading} onClick={pages.reload}>Làm mới</Button>
+          <Button aria-haspopup="dialog" onClick={() => { setNotice(''); setCreating(true); }}>Thêm vật phẩm</Button>
+        </>} />
+      <p className="muted">Chọn dấu ba chấm trên từng dòng để sửa vật phẩm, sửa từ khóa hoặc xóa vật phẩm chưa được sử dụng. Nhóm hàng và đơn vị tính không thay đổi sau khi tạo.</p>
       {notice && <p className="notice warning" role="status">{notice}</p>}
       {actionError && <p className="notice error" role="alert">{actionError}</p>}
       {pages.error && <div className="notice error" role="alert"><p>{pages.error}</p><Button variant="secondary" size="sm" onClick={pages.reload}>Thử lại</Button></div>}

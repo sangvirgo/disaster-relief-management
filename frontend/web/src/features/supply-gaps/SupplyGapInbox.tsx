@@ -207,17 +207,12 @@ export function SupplyGapInbox({ user }: { user: Me }) {
   const yellowOpen = Boolean(selectedRow && selectedRow.status === 'OPEN' && selectedRow.severity === 'YELLOW');
 
   return (
-    <section className="card supply-inbox" aria-labelledby="supply-inbox-title">
-      <div className="supply-inbox__toolbar">
-        <div><h2 id="supply-inbox-title">Đề xuất bổ sung vật tư</h2><p className="muted">Theo dõi hàng còn thiếu tại từng kho.</p></div>
-        <div className="supply-inbox__filters">
-          <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>
-        </div>
-      </div>
+    <section className="card supply-inbox" aria-label="Đề xuất bổ sung vật tư">
       <ListFilters search={search} onSearch={(value) => { setSearch(value); setCursor(''); setNotice(''); }} searchLabel="Tìm đề xuất theo vật phẩm hoặc kho"
         searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
-        summary={<><strong>{items.length}</strong> đề xuất trên trang</>} />
+        summary={<><strong>{items.length}</strong> đề xuất trên trang</>}
+        actions={<button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>} />
       <details className="supply-inbox__help"><summary>Cách xử lý đề xuất</summary>
         <p>Quản lý vận hành có thể mở đợt quyên góp từ đề xuất thiếu hàng mức đỏ. Nhu cầu cập nhật khoảng 5 phút/lần, đề xuất khoảng 15 phút/lần. Làm mới lấy kết quả gần nhất.</p>
       </details>

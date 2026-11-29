@@ -102,16 +102,6 @@ export function CitizenRequests({
 
   return (
     <section className="card account-requests">
-      <div className="section-header">
-        <div>
-          <span className="eyebrow">SOS cá nhân</span>
-          <h2>Danh sách yêu cầu</h2>
-        </div>
-        <button className="button secondary refresh-action" type="button" onClick={refresh} disabled={loading}>
-          Làm mới danh sách
-        </button>
-      </div>
-      <p>Chọn một yêu cầu để xem tiến độ. Những SOS đã gắn với tài khoản không cần nhập mã.</p>
       <form className="account-request-search" onSubmit={submitSearch} role="search">
         <label htmlFor="account-request-search-input">Tìm SOS theo mã SOS</label>
         <div className="account-request-search-row">
@@ -127,9 +117,11 @@ export function CitizenRequests({
           </span>
           {(searchTerm || statusFilter) && <button type="button" className="button secondary" disabled={loading}
             onClick={() => { setSearch(''); setItems([]); setNext(''); setCursor(''); setSearchTerm(''); setStatusFilter(''); }}>Xóa lọc</button>}
+          <button className="button secondary refresh-action" type="button" onClick={refresh} disabled={loading}>Làm mới</button>
         </div>
         {searchError && <small className="field-error" role="alert">{searchError}</small>}
       </form>
+      <p className="muted">Chọn một yêu cầu để xem tiến độ. Những SOS đã gắn với tài khoản không cần nhập mã.</p>
       {loading && <p role="status">Đang tải yêu cầu…</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {!loading && !error && !items.length && (
