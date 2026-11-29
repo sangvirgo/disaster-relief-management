@@ -15,6 +15,40 @@ import { confirmAction } from '../../components/confirmAction';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
+type EditableReport = {
+  description: string;
+  people: number | null;
+  children: number | null;
+  elderly: number | null;
+  danger: boolean;
+  location: Point | null;
+};
+
+function editableReport(tracking: Tracking): EditableReport {
+  const coordinates = tracking.current_location?.coordinates;
+  const location = coordinates?.length === 2 && Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1])
+    ? { longitude: coordinates[0]!, latitude: coordinates[1]! }
+    : null;
+  return {
+    description: tracking.current_description ?? '',
+    people: tracking.current_people_affected ?? null,
+    children: tracking.current_children_count ?? null,
+    elderly: tracking.current_elderly_count ?? null,
+    danger: tracking.current_reporter_declared_danger ?? false,
+    location,
+  };
+}
+
+function countInput(value: number | null): string {
+  return value == null ? '' : String(value);
+}
+
+function countChanged(value: string, current: number | null): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return current !== null;
+  return current === null || Number(trimmed) !== current;
+}
+
 const headers = (code: string) => ({
   'X-Tracking-Code': code.trim(),
 });
@@ -36,11 +70,14 @@ export function TrackingActions({
 }) {
   const [locationOpen, setLocationOpen] = useState(false);
   const [activity, setActivity] = useState('history');
-  const [descriptionDraft, setDescription] = useState<string | null>(null);
-  const description = descriptionDraft ?? tracking.current_description ?? '';
-  const [people, setPeople] = useState('');
-  const [danger, setDanger] = useState(false);
-  const [supplementPoint, setSupplementPoint] = useState<Point | null>(null);
+  const [baseline, setBaseline] = useState(() => editableReport(tracking));
+  const [description, setDescription] = useState(baseline.description);
+  const [people, setPeople] = useState(countInput(baseline.people));
+  const [children, setChildren] = useState(countInput(baseline.children));
+  const [elderly, setElderly] = useState(countInput(baseline.elderly));
+  const [danger, setDanger] = useState(baseline.danger);
+  const [supplementPoint, setSupplementPoint] = useState<Point | null>(baseline.location);
+  const [locationTouched, setLocationTouched] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsCapturedAt, setGpsCapturedAt] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -57,15 +94,27 @@ export function TrackingActions({
   useEffect(() => () => { locationAttempt.current++; }, []);
   useEffect(() => { setEvidence(tracking.evidence ?? []); }, [tracking.evidence]);
   const descriptionError = description.length > 2000 ? 'Mô tả mới không được vượt quá 2.000 ký tự.'
-    : tracking.current_description?.trim() && !description.trim() ? 'Mô tả tình hình không được để trống.' : '';
+    : baseline.description.trim() && !description.trim() ? 'Mô tả tình hình không được để trống.' : '';
   const peopleError = people && (!Number.isInteger(Number(people)) || Number(people) < 1 || Number(people) > 10000)
     ? 'Số người cần hỗ trợ phải là số nguyên từ 1 đến 10.000.' : '';
-  const descriptionChanged = Boolean(description.trim() && description.trim() !== tracking.current_description?.trim());
-  const hasSupplementChanges = Boolean(descriptionChanged || people || danger || supplementPoint);
+  const childrenError = children && (!Number.isInteger(Number(children)) || Number(children) < 0 || Number(children) > 10000)
+    ? 'Số trẻ em phải là số nguyên từ 0 đến 10.000.' : '';
+  const elderlyError = elderly && (!Number.isInteger(Number(elderly)) || Number(elderly) < 0 || Number(elderly) > 10000)
+    ? 'Số người cao tuổi phải là số nguyên từ 0 đến 10.000.' : '';
+  const nextPeople = people.trim() ? Number(people) : null;
+  const nextChildren = children.trim() ? Number(children) : null;
+  const nextElderly = elderly.trim() ? Number(elderly) : null;
+  const vulnerableTotalError = nextPeople !== null && (nextChildren ?? 0) + (nextElderly ?? 0) > nextPeople
+    ? 'Tổng số trẻ em và người cao tuổi không được lớn hơn tổng số người cần hỗ trợ.' : '';
+  const descriptionChanged = Boolean(description.trim() && description.trim() !== baseline.description.trim());
+  const peopleChanged = countChanged(people, baseline.people);
+  const childrenChanged = countChanged(children, baseline.children);
+  const elderlyChanged = countChanged(elderly, baseline.elderly);
+  const dangerChanged = danger !== baseline.danger;
+  const hasSupplementChanges = Boolean(descriptionChanged || peopleChanged || childrenChanged || elderlyChanged || dangerChanged || locationTouched);
   const hasSubmission = hasSupplementChanges || Boolean(file);
-  const supplementInvalid = Boolean(descriptionError || peopleError);
-  const descriptionDirty = descriptionDraft !== null && description.trim() !== (tracking.current_description ?? '').trim();
-  useUnsavedWork(hasSubmission || descriptionDirty, 'Có thông tin SOS chưa gửi. Rời trang có thể làm mất nội dung này. Bạn vẫn muốn rời đi?');
+  const supplementInvalid = Boolean(descriptionError || peopleError || childrenError || elderlyError || vulnerableTotalError);
+  useUnsavedWork(hasSubmission, 'Có thông tin SOS chưa gửi. Rời trang có thể làm mất nội dung này. Bạn vẫn muốn rời đi?');
   async function supplement(event: FormEvent) {
     event.preventDefault();
     setSupplementAttempted(true);
@@ -76,16 +125,18 @@ export function TrackingActions({
     try {
       if (hasSupplementChanges) {
         supplementKey.current ||= newCommandKey();
-        await api('response', `/requests/${tracking.id}/supplements`, {
-          method: 'POST',
+        await api<{ id: string; version: number }>('response', `/requests/${tracking.id}/report`, {
+          method: 'PUT',
           headers: headers(code),
           idempotencyKey: supplementKey.current,
           body: {
             expected_version: tracking.version,
             ...(descriptionChanged ? { description: description.trim() } : {}),
-            ...(people ? { people_affected: Number(people) } : {}),
-            ...(danger ? { reporter_declared_danger: true } : {}),
-            ...(supplementPoint ? { location: {
+            ...(peopleChanged ? { people_affected: nextPeople } : {}),
+            ...(childrenChanged ? { children_count: nextChildren } : {}),
+            ...(elderlyChanged ? { elderly_count: nextElderly } : {}),
+            ...(dangerChanged ? { reporter_declared_danger: danger } : {}),
+            ...(locationTouched && supplementPoint ? { location: {
               type: 'Point', coordinates: [supplementPoint.longitude, supplementPoint.latitude],
               source: gpsCapturedAt ? 'GPS' : 'MANUAL_PIN',
               ...(gpsCapturedAt ? { accuracy_m: gpsAccuracy, captured_at: gpsCapturedAt } : {}),
@@ -94,11 +145,16 @@ export function TrackingActions({
         });
         informationSaved = true;
         supplementKey.current = null;
-        setDescription(null);
-        setPeople('');
-        setDanger(false);
+        setBaseline({
+          description: descriptionChanged ? description.trim() : baseline.description,
+          people: peopleChanged ? nextPeople : baseline.people,
+          children: childrenChanged ? nextChildren : baseline.children,
+          elderly: elderlyChanged ? nextElderly : baseline.elderly,
+          danger,
+          location: locationTouched && supplementPoint ? supplementPoint : baseline.location,
+        });
+        setLocationTouched(false);
         locationAttempt.current++;
-        setSupplementPoint(null);
         setGpsAccuracy(null);
         setGpsCapturedAt(null);
       }
@@ -144,6 +200,7 @@ export function TrackingActions({
       ({ coords, timestamp }) => {
         if (attempt !== locationAttempt.current) return;
         setSupplementPoint({ longitude: coords.longitude, latitude: coords.latitude });
+        setLocationTouched(true);
         setGpsAccuracy(coords.accuracy);
         setGpsCapturedAt(new Date(timestamp).toISOString());
         supplementKey.current = null;
@@ -204,26 +261,75 @@ export function TrackingActions({
               }}
               onBlur={() => setSupplementTouched((current) => ({ ...current, description: true }))}
             />
-            <small>Giữ lại các chi tiết còn đúng. Mô tả sau chỉnh sửa sẽ được áp dụng khi điều phối viên chấp nhận.</small>
+            <small>Mô tả đã ghi nhận được điền sẵn. Nội dung gửi mới sẽ thay thế mô tả hiện tại; nếu để trống, mô tả cũ được giữ nguyên. Hãy giữ lại các chi tiết còn đúng như người mắc kẹt, người cần dìu và lối tiếp cận.</small>
             {(supplementAttempted || supplementTouched.description) && descriptionError && <small className="field-error" role="alert">{descriptionError}</small>}
           </label>
-          <div className="tracking-update-facts"><label>
-            Số người cần hỗ trợ
-            <input
-              type="number"
-              min="1"
-              max="10000"
-              aria-invalid={Boolean((supplementAttempted || supplementTouched.people) && peopleError)}
-              value={people}
-              onChange={(event) => {
-                setPeople(event.target.value);
-                setSupplementTouched((current) => ({ ...current, people: true }));
-                supplementKey.current = null;
-              }}
-              onBlur={() => setSupplementTouched((current) => ({ ...current, people: true }))}
-            />
-            {(supplementAttempted || supplementTouched.people) && peopleError && <small className="field-error" role="alert">{peopleError}</small>}
-          </label>
+          <div className="sos-people-counts">
+            <label className="sos-people-counts__total">
+              Số người cần hỗ trợ
+              <input
+                type="number"
+                inputMode="numeric"
+                step="1"
+                min="1"
+                max="10000"
+                onKeyDown={(event) => { if (['e', 'E', '+', '-', '.', ','].includes(event.key)) event.preventDefault(); }}
+                aria-invalid={Boolean((supplementAttempted || supplementTouched.people) && peopleError)}
+                value={people}
+                onChange={(event) => {
+                  setPeople(event.target.value);
+                  setSupplementTouched((current) => ({ ...current, people: true }));
+                  supplementKey.current = null;
+                }}
+                onBlur={() => setSupplementTouched((current) => ({ ...current, people: true }))}
+              />
+              {(supplementAttempted || supplementTouched.people) && peopleError && <small className="field-error" role="alert">{peopleError}</small>}
+            </label>
+            <div className="sos-demographic-counts">
+              <label>
+                Số trẻ em
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="0"
+                  max="10000"
+                  onKeyDown={(event) => { if (['e', 'E', '+', '-', '.', ','].includes(event.key)) event.preventDefault(); }}
+                  aria-invalid={Boolean((supplementAttempted || supplementTouched.children) && childrenError)}
+                  value={children}
+                  onChange={(event) => {
+                    setChildren(event.target.value);
+                    setSupplementTouched((current) => ({ ...current, children: true }));
+                    supplementKey.current = null;
+                  }}
+                  onBlur={() => setSupplementTouched((current) => ({ ...current, children: true }))}
+                />
+                {(supplementAttempted || supplementTouched.children) && childrenError && <small className="field-error" role="alert">{childrenError}</small>}
+              </label>
+              <label>
+                Số người cao tuổi
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="0"
+                  max="10000"
+                  onKeyDown={(event) => { if (['e', 'E', '+', '-', '.', ','].includes(event.key)) event.preventDefault(); }}
+                  aria-invalid={Boolean((supplementAttempted || supplementTouched.elderly) && elderlyError)}
+                  value={elderly}
+                  onChange={(event) => {
+                    setElderly(event.target.value);
+                    setSupplementTouched((current) => ({ ...current, elderly: true }));
+                    supplementKey.current = null;
+                  }}
+                  onBlur={() => setSupplementTouched((current) => ({ ...current, elderly: true }))}
+                />
+                {(supplementAttempted || supplementTouched.elderly) && elderlyError && <small className="field-error" role="alert">{elderlyError}</small>}
+              </label>
+            </div>
+            <small>Số liệu hiện tại đã điền sẵn. Sửa số cần cập nhật; xóa ô để đánh dấu chưa rõ.</small>
+            {(supplementAttempted || vulnerableTotalError) && vulnerableTotalError && <small className="field-error" role="alert">{vulnerableTotalError}</small>}
+          </div>
           <label className="tracking-danger-toggle">
             <input
               type="checkbox"
@@ -235,7 +341,6 @@ export function TrackingActions({
             />
             <span>Có nguy hiểm tính mạng cần báo ngay</span>
           </label>
-          </div>
           <details className="tracking-location-edit" open={locationOpen} onToggle={event => setLocationOpen(event.currentTarget.open)}>
             <summary>Thay đổi vị trí cần hỗ trợ{supplementPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
             <p>Chỉ dùng vị trí hiện tại nếu bạn đang ở nơi cần hỗ trợ. Khi báo hộ, chọn vị trí của người cần hỗ trợ trên bản đồ.</p>
@@ -247,7 +352,8 @@ export function TrackingActions({
               value={supplementPoint}
               onSelect={(point) => {
                 locationAttempt.current++;
-                setSupplementPoint(point);
+                setSupplementPoint(point ?? baseline.location);
+                setLocationTouched(Boolean(point));
                 setGpsAccuracy(null);
                 setGpsCapturedAt(null);
                 supplementKey.current = null;
@@ -255,7 +361,7 @@ export function TrackingActions({
             />}
             {supplementPoint && (
               <p role="status">
-                Tọa độ đã chọn: {supplementPoint.latitude.toFixed(6)},{' '}
+                {locationTouched ? 'Vị trí mới đã chọn' : 'Vị trí đang ghi nhận'}: {supplementPoint.latitude.toFixed(6)},{' '}
                 {supplementPoint.longitude.toFixed(6)}
               </p>
             )}

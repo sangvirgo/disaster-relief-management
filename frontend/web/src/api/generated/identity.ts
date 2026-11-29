@@ -1762,6 +1762,8 @@ export interface operations {
                 entity_id?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

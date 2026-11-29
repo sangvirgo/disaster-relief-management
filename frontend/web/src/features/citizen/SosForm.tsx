@@ -520,12 +520,12 @@ export function SosForm({
           </Card>
           <Card className="sos-step-card" aria-labelledby="sos-detail-title">
             <h2 id="sos-detail-title" className="visually-hidden">Chi tiết thêm</h2>
-            <div className="form-grid sos-grid-3">
-              <label>
-                Tổng số người
+            <div className="sos-people-counts">
+              <label className="sos-people-counts__total">
+                Số người cần hỗ trợ
                 <input
                   data-sos-field="people"
-                  aria-label="Tổng số người cần hỗ trợ"
+                  aria-label="Số người cần hỗ trợ"
                   aria-invalid={fieldInvalid('people')}
                   inputMode="numeric"
                   step="1"
@@ -542,46 +542,48 @@ export function SosForm({
                 />
                 {fieldMessage('people')}
               </label>
-              <label>
-                Trẻ em
-                <input
-                  data-sos-field="children"
-                  aria-invalid={fieldInvalid('children')}
-                  inputMode="numeric"
-                  step="1"
-                  onKeyDown={blockNonInteger}
-                  type="number"
-                  min="0"
-                  max="10000"
-                  placeholder="Từ 0 đến 10.000"
-                  value={children}
-                  onChange={(e) => {
-                    setChildren(e.target.value);
-                    pending.current = null;
-                  }}
-                />
-                {fieldMessage('children')}
-              </label>
-              <label>
-                Người cao tuổi
-                <input
-                  data-sos-field="elderly"
-                  aria-invalid={fieldInvalid('elderly')}
-                  inputMode="numeric"
-                  step="1"
-                  onKeyDown={blockNonInteger}
-                  type="number"
-                  min="0"
-                  max="10000"
-                  placeholder="Từ 0 đến 10.000"
-                  value={elderly}
-                  onChange={(e) => {
-                    setElderly(e.target.value);
-                    pending.current = null;
-                  }}
-                />
-                {fieldMessage('elderly')}
-              </label>
+              <div className="sos-demographic-counts">
+                <label>
+                  Trẻ em
+                  <input
+                    data-sos-field="children"
+                    aria-invalid={fieldInvalid('children')}
+                    inputMode="numeric"
+                    step="1"
+                    onKeyDown={blockNonInteger}
+                    type="number"
+                    min="0"
+                    max="10000"
+                    placeholder="Từ 0 đến 10.000"
+                    value={children}
+                    onChange={(e) => {
+                      setChildren(e.target.value);
+                      pending.current = null;
+                    }}
+                  />
+                  {fieldMessage('children')}
+                </label>
+                <label>
+                  Người cao tuổi
+                  <input
+                    data-sos-field="elderly"
+                    aria-invalid={fieldInvalid('elderly')}
+                    inputMode="numeric"
+                    step="1"
+                    onKeyDown={blockNonInteger}
+                    type="number"
+                    min="0"
+                    max="10000"
+                    placeholder="Từ 0 đến 10.000"
+                    value={elderly}
+                    onChange={(e) => {
+                      setElderly(e.target.value);
+                      pending.current = null;
+                    }}
+                  />
+                  {fieldMessage('elderly')}
+                </label>
+              </div>
             </div>
             <label>
               Mô tả tình hình
@@ -745,7 +747,13 @@ export function SosForm({
         </ul>
       </div>}
       <div className={`sos-submit-bar${busy || (Object.keys(clientErrors).length === 0 && !fieldError) ? ' is-ready' : ''}`}>
-      <Button type="submit" variant="emergency" size="lg" disabled={busy} loading={busy}>
+      <Button
+        type="submit"
+        variant="emergency"
+        size="lg"
+        disabled={busy || Object.keys(clientErrors).length > 0 || Boolean(fieldError)}
+        loading={busy}
+      >
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
       </Button>
       </div>

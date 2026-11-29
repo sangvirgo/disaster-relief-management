@@ -1968,8 +1968,12 @@ export interface components {
             description?: string;
             household_reference_note?: string;
             people_affected?: number | null;
+            children_count?: number | null;
+            elderly_count?: number | null;
             location?: components["schemas"]["RequestLocation"];
             reporter_declared_danger?: boolean;
+            needs_rescue?: boolean;
+            needs_relief_supplies?: boolean;
         };
         ReporterEvent: {
             event_type: string;
@@ -2007,6 +2011,14 @@ export interface components {
                 created_at: string;
             }[];
             current_description?: string | null;
+            current_household_reference_note?: string | null;
+            current_people_affected?: number | null;
+            current_children_count?: number | null;
+            current_elderly_count?: number | null;
+            current_reporter_declared_danger?: boolean;
+            current_needs_rescue?: boolean;
+            current_needs_relief_supplies?: boolean;
+            current_location?: components["schemas"]["RequestLocation"];
             /** @description Narrative at first human verification, not necessarily original intake. */
             first_verified_description?: string | null;
             /** @description Current-work-cycle mission counts; does not imply SOS resolution or relief-goods delivery. */

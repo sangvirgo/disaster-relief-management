@@ -53,7 +53,7 @@ Throttling (Nginx + app), keyed per client (an IPv4 address exactly, an IPv6 add
 | `POST /users/{id}/grants` (Idem) | `{ role_code, scope_type, campaign_id?, reason }` → `201 grant` | Grant shape is validated in Identity; campaign validated via Response `GET /internal/campaigns/{id}` (service token, outside any DB transaction); duplicate live grant → `GRANT_EXISTS` 409; `ADMIN`, `CITIZEN`, and `VOLUNTEER` require `SYSTEM` scope; self-grant of any role → `FORBIDDEN`. Revokes target's sessions |
 | `POST /grants/{id}/revoke` (Idem) | `{ reason }` → `200 grant` | Soft revoke; `LAST_ADMIN` guard |
 | `GET /users/{id}/grants?include_revoked=&cursor=` | → paged grants (live first) | |
-| `GET /audit-logs?entity_type=&entity_id=&cursor=` | → paged audit rows | `entity_type` is required; `AUDIT_READ`; no password/token/secret ever stored |
+| `GET /audit-logs?entity_type=&entity_id=&from=&to=&cursor=` | → paged audit rows | `entity_type` is required; optional UTC `from` (inclusive) and `to` (exclusive) date-time bounds; cursors are bound to the selected filters; `AUDIT_READ`; no password/token/secret ever stored |
 | `GET /dashboard/admin` | → account/access snapshot | `USER_MANAGE` (system admin). Users by status, pending email verification, must-change-password, active in 24 h, active users per role, and 10 latest audit actions (action/entity type/time only). `no-store`. |
 
 Every admin write inserts an `audit_log` row (actor, action, entity, before/after, reason, correlation id) in the same transaction.

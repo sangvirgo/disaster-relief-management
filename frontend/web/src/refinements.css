@@ -1117,6 +1117,8 @@
 .donation-action:active:not(:disabled) {
   transform: translateY(0);
 }
+.created-donation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.created-donation-actions .button { width: fit-content; max-width: 100%; min-height: 40px; }
 .donation-dispute-form {
   gap: 20px;
 }
@@ -1274,6 +1276,7 @@
 .campaign-dialog-header h2 { margin: 7px 0 0; font-size: clamp(19px, 3vw, 24px); line-height: 1.25; }
 .campaign-dialog-header .modal-close-button { position: static; flex-shrink: 0; }
 .campaign-dialog-objective { margin: 0; padding: 22px 26px 10px; line-height: 1.6; }
+.campaign-dialog-schedule-note { margin: 0 26px 14px; padding: 10px 12px; border: 1px solid #bfdbfe; border-radius: var(--radius-sm); background: #eff6ff; color: #1e3a8a; font-size: var(--text-caption); line-height: 1.5; }
 .campaign-public-dialog .fact-list { margin: 0; padding: 0 26px 26px; }
 @keyframes reliefReveal { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes reliefFade { from { opacity: 0; } to { opacity: 1; } }
@@ -1287,6 +1290,7 @@
 .donation-nav .button { min-width: 170px; }
 @media (max-width: 900px) { .donation-nav .button { flex: 1 1 0; min-width: 0; } }
 @media (max-width: 520px) { .donation-drive-detail > .donation-drive-actions .button { flex: 1 1 100%; } .campaign-dialog-header { padding: 20px; } .campaign-dialog-objective { padding: 18px 20px 8px; } .campaign-public-dialog .fact-list { padding: 0 20px 20px; } }
+@media (max-width: 600px) { .campaign-dialog-schedule-note { margin-inline: 20px; } .created-donation-actions { align-items: stretch; flex-direction: column; } .created-donation-actions .button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .donation-drive-card, .donation-drive-detail, .campaign-public-dialog, .campaign-public-dialog::backdrop { animation: none; transition: none; } .donation-drive-card:hover { transform: none; } }
 .donation-modal-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; overflow: hidden; overscroll-behavior: contain; padding: 20px; background: rgba(15, 23, 42, .55); backdrop-filter: blur(4px); }
 .donation-modal { width: min(680px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 18px; box-shadow: 0 25px 60px rgba(15, 23, 42, .3); padding: 0 24px 24px; }

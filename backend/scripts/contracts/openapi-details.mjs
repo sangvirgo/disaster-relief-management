@@ -71,6 +71,14 @@ const requestClaimViewSchema = object({
   handled_at: { anyOf: [dateTime, { type: 'null' }] },
 }, ['id', 'status', 'version', 'campaign_id', 'handled_by', 'handled_at']);
 const identityDetails = {
+  listIdentityAuditLogs: {
+    summary: 'Search append-only audit records.',
+    description: 'Filters by entity type and optional UTC date-time bounds. `from` is inclusive and `to` is exclusive. Keyset cursors are bound to all active filters.',
+    query: [
+      { name: 'from', in: 'query', schema: { ...dateTime, description: 'Inclusive UTC lower bound for created_at.' } },
+      { name: 'to', in: 'query', schema: { ...dateTime, description: 'Exclusive UTC upper bound for created_at.' } },
+    ],
+  },
   getIdentityUser: {
     summary: 'Get a user profile.',
   },
@@ -1523,6 +1531,29 @@ export function applyOpenApiDetails(document, service) {
     for (const name of ['CreateSelfRequest', 'CreateProxyRequest']) {
       const schema = document.components.schemas[name];
       if (schema) schema.properties = { ...schema.properties, ...countFields, ...needsFields };
+    }
+    const reporterSupplement = document.components.schemas.RequestSupplement;
+    if (reporterSupplement) {
+      reporterSupplement.properties = {
+        ...reporterSupplement.properties,
+        ...countFields,
+        needs_rescue: boolean(),
+        needs_relief_supplies: boolean(),
+      };
+    }
+    const reporterTracking = document.components.schemas.ReporterTracking;
+    if (reporterTracking) {
+      reporterTracking.properties = {
+        ...reporterTracking.properties,
+        current_household_reference_note: { anyOf: [text, { type: 'null' }] },
+        current_people_affected: { type: ['integer', 'null'], minimum: 1, maximum: 10000 },
+        current_children_count: countFields.children_count,
+        current_elderly_count: countFields.elderly_count,
+        current_reporter_declared_danger: boolean(),
+        current_needs_rescue: boolean(),
+        current_needs_relief_supplies: boolean(),
+        current_location: { $ref: '#/components/schemas/RequestLocation' },
+      };
     }
     const nullableAdvisory = (schema) => ({ anyOf: [schema, { type: 'null' }] });
     const priorityAdvisory = object({

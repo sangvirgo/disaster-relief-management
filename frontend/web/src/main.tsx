@@ -1236,14 +1236,34 @@ function DetailPanel({
 }
 
 function PublicCampaignDialog({ campaign, onClose }: { campaign: Record<string, unknown>; onClose: () => void }) {
-  return <DetailSurface modal open onClose={onClose} label="Chi tiết chiến dịch" heading={text(campaign.title) || 'Chiến dịch cứu trợ'} className="public-campaign-detail">
-    <p className="public-campaign-detail__objective">{text(campaign.objective) || 'Chưa có mô tả mục tiêu.'}</p>
-    <dl className="fact-list">
-      <div><dt>Trạng thái</dt><dd><StatusBadge status={text(campaign.status) || ''} /></dd></div>
-      <div><dt>Bắt đầu</dt><dd>{campaign.starts_at ? timeLabel(campaign.starts_at) : 'Chưa ấn định'}</dd></div>
-      <div><dt>Kết thúc</dt><dd>{campaign.ends_at ? timeLabel(campaign.ends_at) : 'Chưa ấn định'}</dd></div>
-    </dl>
-  </DetailSurface>;
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [closing, setClosing] = useState(false);
+  function closeDialog() { setClosing(true); window.setTimeout(() => dialogRef.current?.close(), 180); }
+  useModalScrollLock(true);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  return (
+    <dialog ref={dialogRef} className={`campaign-public-dialog ${closing ? 'is-closing' : ''}`} aria-label="Chi tiết chiến dịch" onClose={onClose} onCancel={(event) => { event.preventDefault(); closeDialog(); }}>
+      <div className="campaign-dialog-header">
+        <div><span className="eyebrow">CHIẾN DỊCH CỨU TRỢ</span><h2>{text(campaign.title) || 'Chiến dịch cứu trợ'}</h2></div>
+        <button type="button" className="modal-close-button" aria-label="Đóng chi tiết chiến dịch" onClick={closeDialog}>×</button>
+      </div>
+      <p className="campaign-dialog-objective">{text(campaign.objective) || 'Chưa có mô tả mục tiêu.'}</p>
+      {(!campaign.starts_at || !campaign.ends_at) && (
+        <p className="campaign-dialog-schedule-note">
+          Chiến dịch được công khai theo trạng thái hiện tại (đang hoạt động hoặc tạm dừng); lịch bắt đầu hoặc kết thúc có thể chưa được ấn định.
+        </p>
+      )}
+      <dl className="fact-list">
+        <div><dt>Trạng thái</dt><dd><StatusBadge status={text(campaign.status) || ''} /></dd></div>
+        <div><dt>Bắt đầu</dt><dd>{campaign.starts_at ? timeLabel(campaign.starts_at) : 'Chưa ấn định'}</dd></div>
+        <div><dt>Kết thúc</dt><dd>{campaign.ends_at ? timeLabel(campaign.ends_at) : 'Chưa ấn định'}</dd></div>
+      </dl>
+    </dialog>
+  );
 }
 
 function LivePage({ page, user }: { page: Page; user: Me | null }) {
