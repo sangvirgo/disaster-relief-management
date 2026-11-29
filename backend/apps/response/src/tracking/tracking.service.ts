@@ -405,6 +405,24 @@ export class TrackingService {
 
   private async trackingView(row: ReporterRequestRow): Promise<Record<string, unknown>> {
     const timeline = await this.readEvents(this.dataSource, row.id, undefined, 50);
+    const subjectRows = await this.dataSource.query(
+      `SELECT people_affected,children_count,elderly_count,household_reference_note,location_source,
+              location_accuracy_m,location_captured_at,ST_X(location::geometry) AS longitude,
+              ST_Y(location::geometry) AS latitude
+         FROM request_subject WHERE request_id=$1`,
+      [row.id],
+    ) as Array<{
+      people_affected: number | string | null;
+      children_count: number | string | null;
+      elderly_count: number | string | null;
+      household_reference_note: string | null;
+      location_source: 'GPS' | 'MANUAL_PIN';
+      location_accuracy_m: number | string | null;
+      location_captured_at: Date | string | null;
+      longitude: number | string | null;
+      latitude: number | string | null;
+    }>;
+    const subject = subjectRows[0];
     const extra = await this.dataSource.query(
       `SELECT decision.reason AS rejection_reason, canonical.tracking_code AS duplicate_of_code,
               (SELECT e.payload->'approved_facts'->>'description' FROM request_event e
@@ -434,6 +452,22 @@ export class TrackingService {
       status: row.status,
       version: Number(row.version),
       current_description: row.description,
+      current_household_reference_note: subject?.household_reference_note ?? null,
+      current_people_affected: subject?.people_affected == null ? null : Number(subject.people_affected),
+      current_children_count: subject?.children_count == null ? null : Number(subject.children_count),
+      current_elderly_count: subject?.elderly_count == null ? null : Number(subject.elderly_count),
+      current_reporter_declared_danger: row.reporter_declared_danger,
+      current_needs_rescue: row.needs_rescue,
+      current_needs_relief_supplies: row.needs_relief_supplies,
+      ...(subject?.longitude != null && subject.latitude != null ? {
+        current_location: {
+          type: 'Point',
+          coordinates: [Number(subject.longitude), Number(subject.latitude)],
+          source: subject.location_source,
+          ...(subject.location_accuracy_m == null ? {} : { accuracy_m: Number(subject.location_accuracy_m) }),
+          ...(subject.location_captured_at == null ? {} : { captured_at: toIso(subject.location_captured_at) }),
+        },
+      } : {}),
       first_verified_description: extra[0]?.first_verified_description ?? null,
       ...(extra[0]?.rescue_progress ? { rescue_progress: extra[0].rescue_progress } : {}),
       priority_visible: false,

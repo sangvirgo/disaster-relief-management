@@ -87,7 +87,7 @@ export interface GeoLocation {
   coordinates: [number, number]; // [longitude, latitude]
   source: 'GPS' | 'MANUAL_PIN';
   accuracy_m?: number;
-  captured_at: string;
+  captured_at?: string;
 }
 
 export interface CreateSOSPayload {
@@ -144,6 +144,15 @@ export interface RequestTrackingDetail {
   rejection_reason?: string;
   duplicate_of_code?: string;
   can_supplement: boolean;
+  current_description?: string | null;
+  current_household_reference_note?: string | null;
+  current_people_affected?: number | null;
+  current_children_count?: number | null;
+  current_elderly_count?: number | null;
+  current_reporter_declared_danger?: boolean;
+  current_needs_rescue?: boolean;
+  current_needs_relief_supplies?: boolean;
+  current_location?: GeoLocation;
   /** The reporter's own READY files, newest first (at most 6). */
   evidence?: RequestEvidenceReference[];
 }
@@ -158,6 +167,10 @@ interface ReporterUpdateFields {
 
 export interface RequestSupplementPayload extends ReporterUpdateFields {
   description?: string;
+  children_count?: number | null;
+  elderly_count?: number | null;
+  needs_rescue?: boolean;
+  needs_relief_supplies?: boolean;
 }
 
 export interface RequestReportUpdatePayload extends ReporterUpdateFields {

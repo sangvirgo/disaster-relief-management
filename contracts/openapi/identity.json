@@ -2224,6 +2224,26 @@
           },
           {
             "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive UTC lower bound for created_at."
+            },
+            "required": false
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive UTC upper bound for created_at."
+            },
+            "required": false
           }
         ],
         "responses": {

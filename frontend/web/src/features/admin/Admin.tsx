@@ -11,6 +11,7 @@ import { label, timeLabel } from '../../i18n/labels';
 import { useUrlView } from '../../app/useUrlView';
 import { auditTypes } from '../../app/routeViews';
 import { fetchAll } from '../../api/fetchAll';
+import { AuditDateRangePicker, type DateRangeValue } from './AuditDateRangePicker';
 import './admin-audit.css';
 
 type Row = Record<string, unknown> & {
@@ -33,6 +34,7 @@ type Detail = Row & {
   }[];
 };
 const roles = [
+  'CITIZEN',
   'VOLUNTEER',
   'COORDINATOR',
   'OPERATIONS_MANAGER',
@@ -47,6 +49,7 @@ function grantScopeLabel(grant: { role_code: string; scope_type: string; campaig
 }
 const systemOperationsWarning = 'Phạm vi toàn hệ thống cho quản lý vận hành: người này sẽ điều khiển TẤT CẢ chiến dịch (tiếp nhận quyên góp, giao hàng cho đội cứu hộ và đối soát), cùng danh mục và kho. Chỉ chọn khi thật sự cần; nên chọn phạm vi chiến dịch.';
 const roleHints: Record<string, string> = {
+  CITIZEN: 'Gửi SOS, theo dõi tiến độ và đóng góp hàng cứu trợ.',
   VOLUNTEER: 'Nhận nhiệm vụ cứu hộ; có thể được chọn làm đội trưởng khi tạo đội.',
   COORDINATOR: 'Xác minh, ưu tiên SOS và giao đội cứu hộ.',
   OPERATIONS_MANAGER: 'Quản lý kho, đợt quyên góp và giao hàng cho đội.',
@@ -61,12 +64,142 @@ const types: Record<string, string> = {
   app_user: 'Người dùng',
   role_grant: 'Quyền truy cập',
 };
+const auditFieldLabels: Record<string, string> = {
+  username: 'Tên đăng nhập',
+  display_name: 'Tên hiển thị',
+  status: 'Trạng thái',
+  must_change_password: 'Bắt buộc đổi mật khẩu',
+  version: 'Phiên bản',
+  user_id: 'Mã người dùng',
+  role_code: 'Vai trò',
+  scope_type: 'Phạm vi quyền',
+  campaign_id: 'Mã chiến dịch',
+  created_at: 'Thời điểm cấp quyền',
+  revoked_at: 'Thời điểm thu hồi',
+};
+
+function auditState(value: unknown): Record<string, unknown> | null {
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, unknown>
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function auditValue(field: string, value: unknown): string {
+  if (value == null || value === '') return field === 'revoked_at' ? 'Chưa thu hồi' : 'Chưa có';
+  if (field === 'status' || field === 'role_code' || field === 'scope_type') return label(value);
+  if (field === 'must_change_password') return value === true ? 'Có' : 'Không';
+  if (field.endsWith('_at')) return timeLabel(value);
+  if (typeof value === 'boolean') return value ? 'Có' : 'Không';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+type AuditChange = {
+  field: string;
+  before?: unknown;
+  after?: unknown;
+  hadBefore: boolean;
+  hadAfter: boolean;
+};
+
+function auditChanges(beforeValue: unknown, afterValue: unknown): AuditChange[] {
+  const before = auditState(beforeValue);
+  const after = auditState(afterValue);
+  const fields = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  return [...fields].flatMap((field) => {
+    if (field === 'id' || field === 'reason' || field === 'created_at') return [];
+    const hadBefore = Boolean(before && Object.hasOwn(before, field));
+    const hadAfter = Boolean(after && Object.hasOwn(after, field));
+    const previous = hadBefore ? before![field] : undefined;
+    const next = hadAfter ? after![field] : undefined;
+    if (hadBefore && hadAfter && JSON.stringify(previous) === JSON.stringify(next)) return [];
+    if ((!hadBefore || previous == null) && (!hadAfter || next == null)) return [];
+    return [{ field, before: previous, after: next, hadBefore, hadAfter }];
+  });
+}
+
+function localDayStartIso(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date!).toISOString();
+}
+
+function localDayAfterIso(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + 1).toISOString();
+}
+
+type AuditDatePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'custom';
+type AuditDateRange = DateRangeValue;
+
+function localDateValue(date: Date): string {
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function auditPresetRange(preset: Exclude<AuditDatePreset, 'custom'>, now = new Date()): AuditDateRange {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let from = today;
+  let to = today;
+  if (preset === 'yesterday') {
+    from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    to = from;
+  } else if (preset === 'this_week') {
+    from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  } else if (preset === 'last_week') {
+    from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) - 7);
+    to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+  } else if (preset === 'this_month') {
+    from = new Date(today.getFullYear(), today.getMonth(), 1);
+  } else if (preset === 'last_month') {
+    from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    to = new Date(today.getFullYear(), today.getMonth(), 0);
+  }
+  return { from: localDateValue(from), to: localDateValue(to) };
+}
+
+function displayAuditDate(day: string): string {
+  const [year, month, date] = day.split('-');
+  return `${date}/${month}/${year}`;
+}
+
+function AuditChanges({ changes }: { changes: AuditChange[] }) {
+  if (!changes.length) return <p className="admin-audit-entry__empty-state">Không ghi nhận trường nào thay đổi.</p>;
+  return (
+    <dl className="admin-audit-entry__fields">
+      {changes.map(({ field, before, after, hadBefore, hadAfter }) => (
+        <div className="admin-audit-entry__field" key={field}>
+          <dt>{auditFieldLabels[field] || 'Thông tin khác'}</dt>
+          <dd>
+            {hadBefore && <span>{auditValue(field, before)}</span>}
+            {hadBefore && hadAfter && <span className="admin-audit-entry__arrow" aria-label="thành">→</span>}
+            {hadAfter
+              ? <strong>{auditValue(field, after)}</strong>
+              : <strong>Đã xóa</strong>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function Admin({ page }: { page: string }) {
   const [items, setItems] = useState<Row[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [next, setNext] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedAudit, setSelectedAudit] = useState<Row | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'revoke' | 'grant' | null>(null);
@@ -92,12 +225,25 @@ export function Admin({ page }: { page: string }) {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [auditType, setAuditType] = useUrlView('audit_type', auditTypes, 'app_user');
+  const [auditDatePreset, setAuditDatePreset] = useState<AuditDatePreset>('today');
+  const [auditDateDraft, setAuditDateDraft] = useState<AuditDateRange>(() => auditPresetRange('today'));
+  const [auditDateFilter, setAuditDateFilter] = useState<AuditDateRange>(() => auditPresetRange('today'));
+  const [auditDateError, setAuditDateError] = useState('');
   useEffect(() => { setCursor(''); }, [auditType]);
   const [query, setQuery] = useState('');
   const searchTerm = query.trim();
   const queryError = page === 'users' && searchTerm.length > 64 ? 'Từ khóa tìm kiếm không được vượt quá 64 ký tự.' : '';
-  const listPath =
-    page === 'audit' ? `/audit-logs?entity_type=${auditType}` : '/users';
+  const auditParams = new URLSearchParams({ entity_type: auditType });
+  if (auditDateFilter.from) auditParams.set('from', localDayStartIso(auditDateFilter.from));
+  if (auditDateFilter.to) auditParams.set('to', localDayAfterIso(auditDateFilter.to));
+  const listPath = page === 'audit' ? `/audit-logs?${auditParams}` : '/users';
+  const auditDateLabel = auditDateFilter.from && auditDateFilter.to
+    ? `từ ${displayAuditDate(auditDateFilter.from)} đến hết ngày ${displayAuditDate(auditDateFilter.to)}`
+    : auditDateFilter.from
+      ? `từ ngày ${displayAuditDate(auditDateFilter.from)}`
+      : auditDateFilter.to
+        ? `đến hết ngày ${displayAuditDate(auditDateFilter.to)}`
+        : 'trong toàn bộ thời gian';
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -167,7 +313,16 @@ export function Admin({ page }: { page: string }) {
     ],
   };
   const createTitle = 'Thêm người dùng';
-  useEffect(() => { setShowCreate(false); setSelected(null); }, [page]);
+  useEffect(() => {
+    setShowCreate(false);
+    setSelected(null);
+    setSelectedAudit(null);
+    const today = auditPresetRange('today');
+    setAuditDatePreset('today');
+    setAuditDateDraft(today);
+    setAuditDateFilter(today);
+    setAuditDateError('');
+  }, [page]);
   return (
     <div className="grid-two admin-list-layout">
       <section className="card">
@@ -185,19 +340,81 @@ export function Admin({ page }: { page: string }) {
           )}
         </div>
         {page === 'audit' && (
-          <label className="filter">
-            Loại đối tượng
-            <Dropdown
-              value={auditType}
-              onChange={(event) => {
-                setAuditType(event.target.value as typeof auditTypes[number]);
-                setCursor('');
-              }}
-            >
-              <option value="app_user">Người dùng</option>
-              <option value="role_grant">Quyền truy cập</option>
-            </Dropdown>
-          </label>
+          <form
+            className="admin-audit-filters"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (auditDatePreset !== 'custom') return;
+              if (!auditDateDraft.from || !auditDateDraft.to) {
+                setAuditDateError('Vui lòng chọn ngày bắt đầu và ngày kết thúc.');
+                return;
+              }
+              if (auditDateDraft.from > auditDateDraft.to) {
+                setAuditDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.');
+                return;
+              }
+              setAuditDateError('');
+              setAuditDateFilter(auditDateDraft);
+              setCursor('');
+            }}
+          >
+            <label className="filter admin-audit-type-filter">
+              Loại đối tượng
+              <Dropdown
+                value={auditType}
+                onChange={(event) => {
+                  setAuditType(event.target.value as typeof auditTypes[number]);
+                  setCursor('');
+                }}
+              >
+                <option value="app_user">Người dùng</option>
+                <option value="role_grant">Quyền truy cập</option>
+              </Dropdown>
+            </label>
+            <div className="admin-audit-period-filter">
+              <label className="filter">
+                Khoảng thời gian
+                <Dropdown
+                  value={auditDatePreset}
+                  onChange={(event) => {
+                    const preset = event.target.value as AuditDatePreset;
+                    setAuditDatePreset(preset);
+                    setAuditDateError('');
+                    if (preset !== 'custom') {
+                      const range = auditPresetRange(preset);
+                      setAuditDateDraft(range);
+                      setAuditDateFilter(range);
+                      setCursor('');
+                    }
+                  }}
+                >
+                  <option value="today">Hôm nay</option>
+                  <option value="yesterday">Hôm qua</option>
+                  <option value="this_week">Tuần này</option>
+                  <option value="last_week">Tuần trước</option>
+                  <option value="this_month">Tháng này</option>
+                  <option value="last_month">Tháng trước</option>
+                  <option value="custom">Tùy chỉnh</option>
+                </Dropdown>
+              </label>
+              <AuditDateRangePicker
+                value={auditDateDraft}
+                disabled={auditDatePreset !== 'custom'}
+                invalid={Boolean(auditDateError)}
+                describedBy={auditDateError ? 'admin-audit-date-error' : undefined}
+                onChange={(range) => { setAuditDateDraft(range); setAuditDateError(''); }}
+              />
+              {auditDatePreset === 'custom' && <button type="submit" className="button primary admin-audit-apply">Áp dụng</button>}
+              {auditDateError && <p className="field-error admin-audit-date-error" id="admin-audit-date-error" role="alert">{auditDateError}</p>}
+            </div>
+          </form>
+        )}
+        {page === 'audit' && !loading && !error && (
+          <p className="admin-audit-list-hint">
+            Nhật ký {types[auditType].toLowerCase()} được xếp từ mới đến cũ, {auditDateLabel}. {next
+              ? 'Dùng nút Trang sau bên dưới để xem các bản ghi cũ hơn.'
+              : 'Không còn bản ghi phù hợp ở các trang cũ hơn.'}
+          </p>
         )}
         {['users', 'grants'].includes(page) && (
           <label className="filter">
@@ -224,16 +441,59 @@ export function Admin({ page }: { page: string }) {
           </p>
         )}
         {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
-        {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
-          <thead><tr>{page === 'audit' ? <><th scope="col">Thao tác</th><th scope="col">Đối tượng</th><th scope="col">Lý do</th><th scope="col">Thời điểm</th></> : <><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></>}</tr></thead>
-          <tbody>{items.map((item,index) => page === 'audit' ? <tr key={item.id || index}>
-            <th scope="row">{label(item.action)}</th><td>{types[String(item.entity_type)] || 'Đối tượng'}<small><code>{String(item.entity_id || '')}</code></small></td><td>{String(item.reason || '—')}</td><td className="workspace-table__time">{timeLabel(item.created_at)}</td>
-          </tr> : <tr key={item.id || index}>
-            <th scope="row">{String(item.display_name || item.name || item.username || 'Người dùng')}</th><td>{item.username || '—'}</td><td>{item.status && <StatusBadge status={item.status} />}</td><td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td><td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={`Xem người dùng ${String(item.display_name || item.username)}`}>Chi tiết</button></td>
+        {items.length > 0 && page === 'audit' && (
+          <div className="record-list admin-audit-list">
+            {items.map((item, index) => (
+              <button
+                type="button"
+                className="admin-audit-entry"
+                key={item.id || index}
+                aria-haspopup="dialog"
+                aria-label={String(label(item.action)) + ', ' + (types[String(item.entity_type)] || 'Đối tượng') + ', mở nội dung thay đổi'}
+                onClick={() => setSelectedAudit(item)}
+              >
+                <span className="admin-audit-entry__marker" aria-hidden="true" />
+                <span className="admin-audit-entry__body">
+                  <span className="admin-audit-entry__head">
+                    <strong>{label(item.action)}</strong>
+                    {Boolean(item.created_at) && <time dateTime={String(item.created_at)}>{timeLabel(item.created_at)}</time>}
+                  </span>
+                  <span className="admin-audit-entry__subject">
+                    <span>{types[String(item.entity_type)] || 'Đối tượng'}</span>
+                    <code title={String(item.entity_id || '')}>{String(item.entity_id || '')}</code>
+                  </span>
+                  {Boolean(item.reason) && <span className="admin-audit-entry__reason"><strong>Lý do:</strong> {String(item.reason)}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><table className="workspace-table">
+          <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
+          <tbody>{items.map((item, index) => <tr key={item.id || index}>
+            <th scope="row">{String(item.display_name || item.name || item.username || 'Người dùng')}</th>
+            <td>{item.username || '—'}</td>
+            <td>{item.status && <StatusBadge status={item.status} />}</td>
+            <td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td>
+            <td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={'Xem người dùng ' + String(item.display_name || item.username)}>Chi tiết</button></td>
           </tr>)}</tbody>
         </table></div>}
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />
       </section>
+      {page === 'audit' && selectedAudit && (
+        <DetailSurface
+          modal
+          open
+          label="Nội dung thay đổi"
+          heading={label(selectedAudit.action)}
+          className="admin-audit-dialog"
+          onClose={() => setSelectedAudit(null)}
+        >
+          <div className="admin-audit-dialog__body">
+            <AuditChanges changes={auditChanges(selectedAudit.before_state, selectedAudit.after_state)} />
+          </div>
+        </DetailSurface>
+      )}
       <DetailSurface modal open={Boolean(selected) || showCreate} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
         headerActions={selected && ['users', 'grants', 'overview'].includes(page) && detail ? (<details className="admin-action-menu" key={detail.id}>
           <summary aria-label="Tác vụ người dùng" title="Tác vụ người dùng">⋯</summary>
@@ -263,6 +523,7 @@ export function Admin({ page }: { page: string }) {
                 <div className="admin-record-meta">
                   {detail.status && <StatusBadge status={detail.status} />}
                   {detail.must_change_password === true && <span className="admin-flag">Chờ đổi mật khẩu tạm</span>}
+                  {typeof detail.version === 'number' && <span className="admin-version-badge" title="Phiên bản bản ghi, dùng để tránh ghi đè thay đổi của người khác">Phiên bản {detail.version}</span>}
                 </div>
                 {typeof detail.created_at === 'string' && <small className="muted">Tạo lúc {timeLabel(detail.created_at)}</small>}
               </div>
@@ -366,7 +627,7 @@ export function Admin({ page }: { page: string }) {
                         // COORDINATOR at CAMPAIGN scope without a campaign. Same role, fewer rights; no campaign code to enter.
                         optionsFor: (values) => values.role_code === 'COORDINATOR'
                           ? [{ value: 'SYSTEM', label: 'Toàn hệ thống (điều phối viên chính)' }, { value: SUB_COORDINATOR_SCOPE, label: subCoordinatorLabel }]
-                          : (['ADMIN', 'VOLUNTEER'].includes(values.role_code)
+                          : (['ADMIN', 'CITIZEN', 'VOLUNTEER'].includes(values.role_code)
                             ? ['SYSTEM']
                             : values.role_code ? ['SYSTEM', 'CAMPAIGN'] : []
                           ).map((value) => ({ value, label: label(value) })),

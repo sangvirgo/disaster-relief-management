@@ -17983,10 +17983,32 @@
             "minimum": 1,
             "maximum": 10000
           },
+          "children_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "elderly_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
           "location": {
             "$ref": "#/components/schemas/RequestLocation"
           },
           "reporter_declared_danger": {
+            "type": "boolean"
+          },
+          "needs_rescue": {
+            "type": "boolean"
+          },
+          "needs_relief_supplies": {
             "type": "boolean"
           }
         },
@@ -18119,6 +18141,52 @@
               "string",
               "null"
             ]
+          },
+          "current_household_reference_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_people_affected": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "current_children_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "current_elderly_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "current_reporter_declared_danger": {
+            "type": "boolean"
+          },
+          "current_needs_rescue": {
+            "type": "boolean"
+          },
+          "current_needs_relief_supplies": {
+            "type": "boolean"
+          },
+          "current_location": {
+            "$ref": "#/components/schemas/RequestLocation"
           },
           "first_verified_description": {
             "type": [

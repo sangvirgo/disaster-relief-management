@@ -23,7 +23,22 @@ export class AuditService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async list(dto: AuditListQueryDto): Promise<Record<string, unknown>> {
-    const filters = { entity_type: dto.entity_type, entity_id: dto.entity_id ?? null };
+    if (dto.from && dto.to && Date.parse(dto.from) >= Date.parse(dto.to)) {
+      throw new AppError('VALIDATION_FAILED', {
+        status: 400,
+        userMessage: 'Ngày bắt đầu phải trước ngày kết thúc.',
+        fieldErrors: {
+          from: ['Ngày bắt đầu phải trước ngày kết thúc.'],
+          to: ['Ngày bắt đầu phải trước ngày kết thúc.'],
+        },
+      });
+    }
+    const filters = {
+      entity_type: dto.entity_type,
+      entity_id: dto.entity_id ?? null,
+      from: dto.from ?? null,
+      to: dto.to ?? null,
+    };
     const cursor = dto.cursor ? decodeKeysetCursor(dto.cursor, filters) : null;
     if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string')) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [dto.entity_type];
@@ -31,6 +46,14 @@ export class AuditService {
     if (dto.entity_id !== undefined) {
       values.push(dto.entity_id);
       where += ` AND entity_id = $${values.length}`;
+    }
+    if (dto.from) {
+      values.push(dto.from);
+      where += ` AND created_at >= $${values.length}::timestamptz`;
+    }
+    if (dto.to) {
+      values.push(dto.to);
+      where += ` AND created_at < $${values.length}::timestamptz`;
     }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);
