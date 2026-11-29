@@ -30,10 +30,14 @@ function ageText(seconds: number): string {
  * always report the position; the status action appears only for a team with an active mission in this SOS and reuses the
  * mission control that the dispatch tab uses, so transitions keep their server-side guards.
  */
-export function ExternalTeamsPanel({ onChanged, sosMissions = [], renderMissionControl }: {
+export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign }: {
+  /** Only a system-wide coordinator may set a team position; everyone else sees the table read-only. */
+  canReportPosition: boolean;
   onChanged: () => void;
   sosMissions?: SosMission[];
   renderMissionControl?: (missionId: string, teamId: string, onSuccess: () => void) => ReactNode;
+  /** Assignment dialog for this SOS; shown only for a team with no mission here yet. */
+  renderAssign?: (team: ExternalTeam, onSuccess: () => void) => ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('');
@@ -78,10 +82,11 @@ export function ExternalTeamsPanel({ onChanged, sosMissions = [], renderMissionC
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
                 : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
               <td className="external-teams__actions">
+                {!mission && renderAssign && team.availability === 'AVAILABLE' && renderAssign(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}
                 {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
-                <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
-                  onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>
+                {canReportPosition && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
+                  onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>}
               </td>
             </tr>,
             positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={5}>
