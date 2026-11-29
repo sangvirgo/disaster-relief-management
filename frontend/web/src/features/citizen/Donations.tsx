@@ -109,7 +109,7 @@ export function Donations({ user }: { user: Me | null }) {
   const [closingDeclaration, setClosingDeclaration] = useState(false);
   function closeDeclaration() {
     setClosingDeclaration(true);
-    window.setTimeout(() => { setShowDeclaration(false); setClosingDeclaration(false); }, 180);
+    window.setTimeout(() => { setShowDeclaration(false); setSelected(null); setClosingDeclaration(false); }, 180);
   }
   const [dialogOffset, setDialogOffset] = useState({ x: 0, y: 0 });
   const dragStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -352,6 +352,7 @@ export function Donations({ user }: { user: Me | null }) {
       );
       setCreated(result);
       setShowDeclaration(false);
+      setSelected(null);
       window.scrollTo({ top: 0, behavior: 'instant' });
       rememberDonation(result, selected.title);
       if (user) setOwnedRevision((current) => current + 1);

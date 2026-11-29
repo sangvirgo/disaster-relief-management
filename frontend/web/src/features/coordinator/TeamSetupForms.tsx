@@ -2,6 +2,7 @@ import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
+import { useUnsavedWork } from '../../app/useUnsavedWork';
 
 export type Skill = { code: string; display_name: string };
 export type SelectOption = { value: string; label: string };
@@ -22,6 +23,8 @@ export function TeamSkillsForm({ teamId, version, current, skills, onSuccess }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef<{ key: string; codes: string[] } | null>(null);
+  const dirty = selected.slice().sort().join(',') !== current.slice().sort().join(',');
+  useUnsavedWork(dirty, 'Có thay đổi kỹ năng chưa lưu. Bạn vẫn muốn rời trang?');
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError('');
@@ -41,9 +44,9 @@ export function TeamSkillsForm({ teamId, version, current, skills, onSuccess }: 
   return <form className="team-skills-panel" onSubmit={submit}>
     <div className="team-skills-heading"><div><h3>Kỹ năng của đội</h3><p>Chọn kỹ năng đội hiện có; bỏ chọn để gỡ kỹ năng.</p></div>
       <span className="chip">{selected.length} kỹ năng</span></div>
-    <SkillChoices skills={skills} selected={selected} onChange={(codes) => {
+    <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}><SkillChoices skills={skills} selected={selected} onChange={(codes) => {
       setSelected(codes); setError(''); pending.current = null;
-    }} />
+    }} /></fieldset>
     {error && <p className="notice error" role="alert">{error}</p>}
     <button type="submit" className="button team-skills-save" disabled={busy || !skills.length || selected.slice().sort().join(',') === current.slice().sort().join(',')}>
       {busy ? 'Đang lưu…' : 'Lưu kỹ năng'}

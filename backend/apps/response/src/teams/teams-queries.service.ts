@@ -91,14 +91,16 @@ export class TeamsQueriesService {
     const row = await this.findTeam(this.dataSource, teamId);
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     const coordinatorRead = hasPermission(session.grants, 'TEAM_READ', { campaignId: null });
+    let ownLeader = false;
     if (!coordinatorRead) {
       const members = await this.dataSource.query(
-        'SELECT 1 FROM team_member WHERE team_id=$1 AND user_id=$2 AND left_at IS NULL LIMIT 1',
+        'SELECT member_role FROM team_member WHERE team_id=$1 AND user_id=$2 AND left_at IS NULL LIMIT 1',
         [teamId, session.userId],
-      ) as unknown[];
+      ) as { member_role: string }[];
       if (!members.length) throw new AppError('FORBIDDEN', { status: 403 });
+      ownLeader = members[0]?.member_role === 'LEADER';
     }
-    return teamView(row, coordinatorRead, coordinatorRead);
+    return teamView(row, coordinatorRead || ownLeader, coordinatorRead);
   }
 
   async findTeam(queryable: Pick<DataSource | EntityManager, 'query'>, teamId: string, lock = false): Promise<TeamRow | undefined> {

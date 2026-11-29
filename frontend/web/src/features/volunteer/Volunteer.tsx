@@ -19,6 +19,9 @@ import { readMissionDraft, writeMissionDraft, clearMissionDraft } from './missio
 import { missionViews, noticeViews } from '../../app/routeViews';
 import { TeamMembers } from './TeamMembers';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
+import { TeamSkillsForm, type Skill } from '../coordinator/TeamSetupForms';
+import { useApproximateAddress } from '../../maps/useApproximateAddress';
+import '../coordinator/teams-page.css';
 import './volunteer-missions.css';
 import './mission-refinements.css';
 import './volunteer-team.css';
@@ -293,6 +296,16 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const [teamLoading, setTeamLoading] = useState(false);
   const [canManageTeam, setCanManageTeam] = useState(false);
   const [manageableTeamIds, setManageableTeamIds] = useState<Set<string>>(new Set());
+  const [teamSkillsCatalog, setTeamSkillsCatalog] = useState<Skill[]>([]);
+  const [teamSkillsError, setTeamSkillsError] = useState('');
+  useEffect(() => {
+    if (!isTeam) return;
+    let live = true;
+    setTeamSkillsError('');
+    fetchAll<Skill>('response', '/skills').then(skills => { if (live) setTeamSkillsCatalog(skills); })
+      .catch(cause => { if (live) setTeamSkillsError(cause instanceof Error ? cause.message : 'Chưa tải được danh mục kỹ năng.'); });
+    return () => { live = false; };
+  }, [isTeam, revision]);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [teamPoint, setTeamPoint] = useState<Point | null>(null);
   const [teamAccuracy, setTeamAccuracy] = useState<number | null>(null);
@@ -698,6 +711,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const directionsUrl = activeMission && googleMapsDirectionsUrl(situationLocation);
   const selectedTeamCanBeManaged = Boolean(selectedTeam &&
     (canManageTeam || manageableTeamIds.has(selectedTeam.id)));
+  const selectedTeamAddress = useApproximateAddress(selectedTeam?.position?.location?.coordinates);
   const hasSingleTeam = isTeam && items.length === 1 && !next;
 
   function selectTeam(team: Team, tab: TeamDetailTab = 'overview', openAdd = false) {
@@ -906,15 +920,21 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                         <div><dt>Tình trạng nhiệm vụ</dt><dd>{!teamActivityLoaded ? 'Chưa cập nhật được nhiệm vụ' : busyTeamIds.has(selectedTeam.id) ? 'Đang có nhiệm vụ' : 'Không có nhiệm vụ đang hoạt động'}</dd></div>
                         <div><dt>Chế độ báo cáo</dt><dd>{label(selectedTeam.reporting_mode)}</dd></div>
                         <div><dt>Trạng thái hồ sơ</dt><dd>{selectedTeam.status === 'ACTIVE' ? 'Đang hoạt động' : label(selectedTeam.status)}</dd></div>
-                        <div><dt>Vị trí gần nhất</dt><dd>{selectedTeam.position ? `${positionAge(selectedTeam.position.age_s)} trước · ${label(selectedTeam.position.source)}` : 'Chưa có dữ liệu tọa độ'}</dd></div>
+                        <div><dt>Vị trí gần nhất</dt><dd>{selectedTeamAddress}{selectedTeam.position && <small style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Cập nhật {positionAge(selectedTeam.position.age_s)} trước · {label(selectedTeam.position.source)}</small>}</dd></div>
                       </dl>
                       <div className="volunteer-team-skills">
+                        {selectedTeamCanBeManaged ? <>
+                          {teamSkillsError && <p className="notice error" role="alert">{teamSkillsError} <button type="button" className="button secondary" onClick={refreshAll}>Thử lại</button></p>}
+                          <TeamSkillsForm key={`skills-${selectedTeam.id}-${selectedTeam.version}`} teamId={selectedTeam.id} version={selectedTeam.version} current={selectedTeam.skills} skills={teamSkillsCatalog}
+                            onSuccess={() => { setTeamMessage('Đã cập nhật kỹ năng của đội.'); refreshAll(); }} />
+                        </> : <>
                         <h4>Kỹ năng chuyên môn</h4>
                         {selectedTeam.skills.length ? (
                           <div className="volunteer-team-skill-list">
                             {selectedTeam.skills.map(skill => <span className="chip" key={skill}>{label(skill)}</span>)}
                           </div>
                         ) : <p className="muted">Đội chưa khai báo kỹ năng.</p>}
+                        </>}
                       </div>
                       <p className="muted team-availability-help">Để nhận nhiệm vụ, đội cần đang sẵn sàng, không có nhiệm vụ đang hoạt động và có vị trí đủ mới. Điều phối viên còn kiểm tra khu vực và kỹ năng phù hợp.</p>
                     </div>

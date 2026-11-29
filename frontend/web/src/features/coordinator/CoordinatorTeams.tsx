@@ -1,4 +1,5 @@
 import { Tabs } from '../../components/ui/Tabs';
+import { useApproximateAddress } from '../../maps/useApproximateAddress';
 import { useEffect, useState } from 'react';
 import { fetchAll } from '../../api/fetchAll';
 import { useCursorPages } from '../../api/useCursorPages';
@@ -23,7 +24,7 @@ const ignoreManageChange = () => {};
 type Team = {
   id: string; name: string; availability: string; status: string; version: number; skills: string[];
   kind?: string; reporting_mode?: string; external_contact_note?: string | null;
-  position: { age_s: number; accuracy_m?: number | null; source?: string } | null;
+  position: { age_s: number; accuracy_m?: number | null; source?: string; location?: { coordinates: [number, number] } } | null;
 };
 const TEAM_KIND: Record<string, string> = { VOLUNTEER: 'Đội tình nguyện', MILITARY: 'Lực lượng vũ trang', GOVERNMENT: 'Lực lượng chính quyền', OTHER: 'Đơn vị khác' };
 const REPORTING: Record<string, string> = { APP: 'Đội tự cập nhật trên ứng dụng', COORDINATOR: 'Điều phối viên cập nhật thay đội' };
@@ -31,6 +32,7 @@ const POSITION_SOURCE: Record<string, string> = { GPS: 'GPS của đội', MANUA
 
 /** At-a-glance facts for the team dialog: availability, how it reports, where it was last seen. */
 function TeamFacts({ team }: { team: Team }) {
+  const address = useApproximateAddress(team.position?.location?.coordinates);
   const ready = team.status === 'ACTIVE' && team.availability === 'AVAILABLE';
   const fresh = team.position != null && team.position.age_s <= 1800;
   return <section className="team-facts" aria-label="Tình trạng đội">
@@ -41,7 +43,8 @@ function TeamFacts({ team }: { team: Team }) {
     <dl className="team-facts__grid">
       <div><dt>Cách cập nhật</dt><dd>{team.reporting_mode ? REPORTING[team.reporting_mode] ?? 'Chưa rõ' : 'Chưa rõ'}</dd></div>
       <div><dt>Vị trí gần nhất</dt><dd className={team.position ? (fresh ? 'is-fresh' : 'is-stale') : 'is-stale'}>
-        {team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}
+        {address}
+        {team.position && <small>{positionAge(team.position.age_s)}</small>}
         {team.position?.source && <small>{POSITION_SOURCE[team.position.source] ?? 'Nguồn khác'}{team.position.accuracy_m ? ` · sai số ~${Math.round(team.position.accuracy_m)} m` : ''}</small>}
       </dd></div>
       {team.external_contact_note && <div className="team-facts__wide"><dt>Đầu mối liên lạc</dt><dd>{team.external_contact_note}</dd></div>}
