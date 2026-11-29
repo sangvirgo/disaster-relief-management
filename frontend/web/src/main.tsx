@@ -1,4 +1,5 @@
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
+import { useSupplyGapCount } from './app/useSupplyGapCount';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, newCommandKey } from './api/client';
@@ -1572,6 +1573,7 @@ function App() {
   }, []);
   const [user, setUser] = useState<Me | null>(null);
   const noticeCount = useUnreadNoticeCount(user && (roles(user).has('VOLUNTEER') || roles(user).has('COORDINATOR')) ? user.id : null);
+  const supplyGapCount = useSupplyGapCount(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
   );
@@ -1985,6 +1987,7 @@ function App() {
                 {icon(page.icon)}
                 <span>{page.title}</span>
                 {page.id === 'notices' && noticeCount > 0 && <span className="nav-notice-count" aria-label={`${noticeCount} thông báo chưa đọc`}>{noticeCount}</span>}
+                {workspace === 'operations' && page.id === 'supply' && supplyGapCount > 0 && <span className="nav-notice-count" aria-label={`${supplyGapCount} đề xuất thiếu hàng mới chưa xem`}>{supplyGapCount}</span>}
               </button>
             ))}
           </nav>

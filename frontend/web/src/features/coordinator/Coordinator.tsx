@@ -17,6 +17,7 @@ import { ExternalTeamsPanel } from './ExternalTeamsPanel';
 import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionOperationPanel';
 import { RequestTimeline } from './RequestTimeline';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
+import { VerifyPriorityAction } from './VerifyPriorityAction';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
@@ -200,7 +201,7 @@ type Detail = QueueItem & {
   evidence?: { items: { id: string; state: string; size_bytes: number; detected_mime?: string; created_at: string }[] };
 };
 type Candidate = {
-  team: { id: string; name: string; reporting_mode: 'APP' | 'COORDINATOR'; external_contact_note?: string | null };
+  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; external_contact_note?: string | null };
   distance_m: number | null;
   position_age_s: number | null;
   recent_missions_24h: number;
@@ -366,7 +367,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
       fields: [{ name: 'reason', label: 'Lý do hủy nhiệm vụ', type: 'textarea', required: true, maxLength: 2000 }] }}
     onSuccess={onSuccess} onStale={onStale}
   />;
-  if (!mission.can_record_on_behalf) return cancel;
+  if (!mission.can_record_on_behalf || (mission.team.reporting_mode === 'APP' && mission.status === 'OFFERED')) return cancel;
   const contactNote = mission.team.external_contact_note?.trim();
   const next = { OFFERED: 'ACCEPTED', ACCEPTED: 'EN_ROUTE', EN_ROUTE: 'ON_SCENE', ON_SCENE: 'COMPLETED' }[mission.status];
   if (!next) return cancel;
@@ -375,6 +376,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
     key={`${missionId}-${mission.version}`}
     spec={{
       title: 'Ghi tiến độ qua liên lạc',
+      hideTitle: true,
       service: 'response', path: `/missions/${missionId}/record-on-behalf`, version: mission.version,
       fields: [
         { name: 'to', label: 'Trạng thái được đội báo', type: 'select', required: true,
@@ -396,7 +398,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
         reason: values.reason, occurred_at: new Date(values.occurred_at).toISOString(),
         ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) }),
     }}
-    onSuccess={onSuccess} onStale={onStale}
+    onSuccess={() => { setProgressOpen(false); onSuccess(); }} onStale={() => { setProgressOpen(false); onStale(); }}
   /></DetailSurface>{cancel}</>;
 }
 const priorities = ['P1', 'P2', 'P3', 'P4'].map((value) => ({ value, label: value }));
@@ -1247,7 +1249,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               ) : <p>Không có thông tin hồ sơ gốc trong phạm vi truy cập hiện tại.</p>}</div>}
               {detail.subject.household_reference_note && <p className="sos-profile__note"><strong>Ghi chú nhận diện nơi ở:</strong> {detail.subject.household_reference_note}</p>}
             </section>
-            {detail.status === 'SUBMITTED' && <div className="sos-start-verification">
+            {detail.status === 'SUBMITTED' && !detail.fast_track && <div className="sos-start-verification">
               <p><strong>Bước tiếp theo:</strong> bắt đầu xác minh để nhận xử lý SOS này, sau đó liên hệ người báo và đối chiếu thông tin.</p>
               {command({
                 title: 'Bắt đầu xác minh',
@@ -1299,11 +1301,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {aiDone && detail.ai_advisory?.extracted_json?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
                     <span className="sos-decision__ai-status">{aiDone ? 'Đã đánh giá' : (advisoryStatusLabels[aiStatus ?? ''] ?? 'Chưa có đánh giá')}</span>
                   </div>
+                  {aiDone && ai?.score != null && <p className="sos-decision__meta">Điểm nguy cơ <b>{ai.score}</b>/100</p>}
                   {aiDone && detail.ai_advisory?.extracted_json?.summary
                     ? <p className="sos-decision__ai-summary">{detail.ai_advisory.extracted_json.summary}</p>
                     : (aiStatus === 'QUEUED' || aiStatus === 'PROCESSING')
                       ? <p className="sos-decision__ai-summary muted">AI đang đánh giá, kết quả tự cập nhật sau ít phút.</p>
                       : !aiDone && <p className="sos-decision__ai-summary muted">Chưa có đánh giá AI dùng được. Hãy xác minh thủ công.</p>}
+                  {aiDone && ai.reasons.length > 0 && <p className="muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
                   {aiDone && weatherImpactText(detail.ai_advisory?.extracted_json?.weather_impact) && <p className="sos-decision__ai-weather">
                     <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weatherImpactText(detail.ai_advisory?.extracted_json?.weather_impact)}</span>
                   </p>}
@@ -1337,7 +1341,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       build: (values) => ({ confirmed: true, priority: values.priority, note: values.note }),
                     })}
                   </>}
-                  {!ft.eligible && aiDone && <p className="sos-decision__hint">Hãy đối chiếu thông tin, bắt đầu xác minh rồi chọn mức ưu tiên theo đánh giá của bạn.</p>}
+                  {!ft.eligible && <VerifyPriorityAction requestId={detail.id} suggested={aiDone && ai.suggested_priority ? ai.suggested_priority : hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                    basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
+                    proxy={detail.report_mode === 'PROXY'} disabled={claimBlockedBy(detail, currentUserId)}
+                    concurrences={detail.timeline.items.filter(event => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId).map(event => ({ id: event.id, label: timeLabel(event.occurred_at) }))}
+                    onSuccess={() => { done(); changeTab('dispatch'); }} />}
                 </div>
                 {aiDone && aiNeedsMismatch && <p className="sos-alert sos-alert--warning" role="status">AI ghi nhận nhu cầu cứu hộ khác với hồ sơ. Hãy đối chiếu thông tin người báo trước khi quyết định.</p>}
                 {aiDone && aiCountMismatches.length > 0 && <div className="sos-alert sos-alert--warning" role="status">
@@ -1443,7 +1451,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <fieldset className="claim-guard sos-actions-guard" disabled={claimBlockedBy(detail, currentUserId)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <div className="action-grid sos-actions" id="request-actions" tabIndex={-1} hidden={activeTab !== 'overview' && activeTab !== 'dispatch'}>
               <div className="sos-tab-group sos-action-row" hidden={activeTab !== 'dispatch'}>
-              {canSeeUnassigned && !detail.campaign_id && <div className="dispatch-campaign-bar">
+              {canSeeUnassigned && !detail.campaign_id && !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <div className="dispatch-campaign-bar">
                 <span><span aria-hidden="true">⚑</span> SOS chưa thuộc chiến dịch nào</span>
                 {secondaryCommand({
                   title: 'Gắn vào chiến dịch cứu trợ',
@@ -1697,7 +1705,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <div className="dispatch-empty__body">
                         <strong>Chưa có đội phù hợp</strong>
                         {canReportTeamPosition && candidates.unknown_position.some((candidate) => candidate.team.reporting_mode === 'COORDINATOR')
-                          ? <p>Có đội ngoài hệ thống chưa có vị trí hoặc vị trí đã cũ: bấm “Báo vị trí” ở bảng bên dưới.</p>
+                          ? <p>Có đội chưa có vị trí mới. Cập nhật trong trang Đội cứu hộ để kiểm tra lại điều kiện giao nhiệm vụ.</p>
                           : <ul>
                             <li>Đội đang tạm ngưng hoạt động</li>
                             <li>Đội đang làm nhiệm vụ khác</li>
@@ -1759,9 +1767,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
                   <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
+                    candidatesLoading={candidateLoading}
+                    eligibleTeams={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => ({ ...candidate.team, position: candidate.position_age_s === null ? null : { age_s: candidate.position_age_s } }))}
                     sosMissions={detail.active_missions?.items ?? []}
                     renderAssign={(team, onSuccess) => command({
-                      title: `Giao nhiệm vụ cho ${team.name}`,
+                      title: 'Giao nhiệm vụ',
+                      hideTitle: true,
                       service: 'response',
                       path: `/requests/${detail.id}/missions`,
                       version: detail.version,

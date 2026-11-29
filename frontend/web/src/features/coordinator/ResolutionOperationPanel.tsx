@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../../api/client';
+import { api, newCommandKey } from '../../api/client';
 import { CommandForm } from '../../components/CommandForm';
+import { closeResolvedRequest } from './verificationPriority';
 
 type ResolutionOperation = {
   operation_id: string;
@@ -47,6 +48,7 @@ export function ResolutionOperationPanel({
   const [operation, setOperation] = useState<ResolutionOperation | null>(null);
   const [error, setError] = useState('');
   const finished = useRef(false);
+  const closeKey = useRef(newCommandKey());
   const [recovery, setRecovery] = useState<'adopt' | 'abort' | null>(null);
 
   useEffect(() => {
@@ -62,9 +64,14 @@ export function ResolutionOperationPanel({
         setOperation(result);
         setError('');
         if (['COMPLETED', 'ABORTED'].includes(result.state)) {
-          if (timer !== undefined) window.clearInterval(timer);
           if (!finished.current) {
+            if (result.state === 'COMPLETED' && result.kind === 'RESOLUTION') {
+              await closeResolvedRequest(<T,>(path: string, body?: Record<string, unknown>) => api<T>('response', path,
+                body ? { method: 'POST', body, idempotencyKey: closeKey.current } : undefined), result.request_id);
+              if (!active) return;
+            }
             finished.current = true;
+            if (timer !== undefined) window.clearInterval(timer);
             if (result.state === 'ABORTED') onStale();
             else onChanged();
           }

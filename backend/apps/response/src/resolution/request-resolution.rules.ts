@@ -55,6 +55,9 @@ export function assertResolutionReady(input: ResolutionReadiness): void {
       if (!completedMissions.some(({ hasOutcomeEvidence }) => hasOutcomeEvidence)) {
         block(['NO_COMPLETED_MISSION_EVIDENCE']);
       }
+      if (reserved || input.needs.some(({ unsettledIssued }) => isPositiveQuantity(unsettledIssued))) {
+        block(['UNSETTLED_ISSUE']);
+      }
       return;
     case 'SUPPLY_ONLY': {
       if (completedMissions.length > 0 || !delivered) {

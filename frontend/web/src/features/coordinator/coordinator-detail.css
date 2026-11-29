@@ -562,3 +562,17 @@
  .sos-head .sos-head__meta { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 12px; }
  .sos-head__fact:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
 }
+
+/* Dispatch actions share one baseline; the table owns the row border. */
+.external-teams__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.external-teams__actions .command-form { border: 0; margin: 0; padding: 0; background: transparent; }
+.external-teams__actions .button { min-height: 38px; margin: 0; white-space: nowrap; }
+.external-teams__actions .command-form > .button { width: auto; }
+.sos-actions .candidate { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 14px; }
+.sos-actions .candidate > strong, .sos-actions .candidate > p { grid-column: 1 / -1; margin: 0; }
+.sos-actions .candidate > .form-stack { margin: 0; }
+.sos-actions .candidate .button { width: 100%; height: 100%; min-height: 44px; padding: 10px 12px; }
+.sos-actions .candidate > .form-stack:has(section) { grid-column: 1 / -1; }
+.sos-actions .sos-action-row > .sos-action-entry > .button, .sos-actions .sos-action-row > .secondary-command .button { min-height: 44px; padding: 10px 16px; }
+.sos-decision__actions > .button { flex: 1 1 200px; min-height: 44px; }
+@media (max-width: 540px) { .sos-actions .candidate { grid-template-columns: minmax(0,1fr); } }

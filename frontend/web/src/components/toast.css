@@ -14,15 +14,14 @@
   --toast-accent-dark: var(--color-success-dark, #047857);
   --toast-bg: var(--color-success-bg, #ecfdf5);
   display: grid;
-  grid-template-columns: 28px 1fr 28px;
-  align-items: start;
+  grid-template-columns: 18px 1fr 28px;
+  align-items: center;
   gap: 10px;
   padding: 12px 12px 12px 14px;
   background: var(--color-surface-card, #fff);
   border: 1px solid var(--color-surface-border, #e2e8f0);
-  border-left: 4px solid var(--toast-accent);
-  border-radius: var(--radius-md, 12px);
-  box-shadow: var(--shadow-lg, 0 16px 40px rgba(15, 23, 42, 0.16));
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
   color: #0f172a;
   pointer-events: auto;
   animation: toast-in 180ms ease-out;
@@ -33,10 +32,8 @@
 .toast__icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--toast-bg);
+  width: 18px;
+  height: 18px;
   color: var(--toast-accent-dark);
   font-weight: 800;
   font-size: 15px;

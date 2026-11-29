@@ -1,7 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
+import { waitForResolution } from './waitForResolution';
+import { closeResolvedRequest } from './verificationPriority';
 
 type Kind = 'cancel' | 'resolve';
 export type ResolveBasis = 'RESCUE_COMPLETED' | 'SUPPLY_ONLY' | 'NO_ACTION_REQUIRED';
@@ -42,6 +44,10 @@ export function AsyncRequestForm({
   const [message, setMessage] = useState('');
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const key = useRef<string | null>(null);
+  const operation = useRef<{ operation_id: string; state: string } | null>(null);
+  const tracking = useRef<AbortController | null>(null);
+  const closing = useRef<{ version: unknown; key: string } | null>(null);
+  useEffect(() => () => tracking.current?.abort(), []);
   const reasonError = !reason.trim()
     ? 'Lý do là bắt buộc.'
     : reason.length > 2000
@@ -50,20 +56,15 @@ export function AsyncRequestForm({
   const basisError = kind === 'resolve' && !basis ? 'Căn cứ kết thúc là bắt buộc.' : '';
   const invalid = Boolean(reasonError || basisError);
 
-  // One request, one outcome: the server answers with the operation state at that moment. A terminal state is
-  // announced here. Anything else is left to the server; the SOS is reloaded, and its stored status is what the
-  // coordinator sees next. No polling loop.
+  // A pending intent stays in this dialog until the server confirms its terminal result.
   function finish(state: string) {
     if (state === 'COMPLETED') {
-      toast.success(kind === 'cancel' ? 'Đã hủy yêu cầu.' : 'Đã kết thúc xử lý SOS.');
+      toast.success(kind === 'cancel' ? 'Đã hủy yêu cầu.' : 'Đã hoàn tất và đóng hồ sơ SOS.');
       onCompleted();
     } else if (state === 'ABORTED') {
       toast.warning('Thao tác đã được hủy; hồ sơ trở về trạng thái trước đó.');
       if (onStale) onStale();
       else onCompleted();
-    } else {
-      toast.success(kind === 'cancel' ? 'Đã gửi lệnh hủy yêu cầu.' : 'Đã gửi lệnh kết thúc xử lý SOS.');
-      onCompleted();
     }
   }
 
@@ -75,7 +76,7 @@ export function AsyncRequestForm({
       !(await confirmAction(
         kind === 'cancel'
           ? 'Xác nhận hủy yêu cầu này?'
-          : 'Xác nhận đề nghị kết thúc xử lý yêu cầu này?'
+          : 'Xác nhận hoàn tất xử lý và đóng hồ sơ SOS này?'
       ))
     )
       return;
@@ -83,7 +84,7 @@ export function AsyncRequestForm({
     setMessage('');
     try {
       key.current ||= newCommandKey();
-      const result = await api<{ operation_id: string; state: string }>(
+      const result = operation.current ?? await api<{ operation_id: string; state: string }>(
         'response',
         `/requests/${requestId}/${kind}`,
         {
@@ -99,9 +100,25 @@ export function AsyncRequestForm({
                 },
         }
       );
+      operation.current = result;
+      tracking.current = new AbortController();
+      const state = ['COMPLETED', 'ABORTED'].includes(result.state) ? result.state : await waitForResolution(
+        () => api('response', `/operations/${result.operation_id}`),
+        () => new Promise(resolve => window.setTimeout(resolve, 2000)), tracking.current.signal);
+      if (tracking.current.signal.aborted) return;
+      operation.current = { ...result, state };
+      if (kind === 'resolve' && state === 'COMPLETED') {
+        await closeResolvedRequest(async <T,>(path: string, body?: Record<string, unknown>) => {
+          if (!body) return api<T>('response', path);
+          if (closing.current?.version !== body.expected_version) closing.current = { version: body.expected_version, key: newCommandKey() };
+          return api<T>('response', path, { method: 'POST', body, idempotencyKey: closing.current!.key });
+        }, requestId);
+      }
       key.current = null;
-      finish(result.state);
+      operation.current = null;
+      finish(state);
     } catch (cause) {
+      if (tracking.current?.signal.aborted) return;
       setMessage(cause instanceof Error ? cause.message : 'Lệnh chưa được xác nhận.');
       if (cause instanceof ApiError && ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'].includes(cause.code)) {
         key.current = null;
@@ -158,7 +175,7 @@ export function AsyncRequestForm({
         <small className="muted resolve-reason__count">{reason.length}/2000</small>
       </div>
       <button className="button async-request-form__submit" disabled={busy || invalid || blockers.length > 0}>
-        {busy ? 'Đang gửi lệnh…' : kind === 'cancel' ? 'Xác nhận hủy' : 'Kết thúc xử lý SOS'}
+        {busy ? 'Đang chờ máy chủ hoàn tất…' : kind === 'cancel' ? 'Xác nhận hủy' : 'Kết thúc xử lý SOS'}
       </button>
       {message && (
         <p className="notice" role="status">

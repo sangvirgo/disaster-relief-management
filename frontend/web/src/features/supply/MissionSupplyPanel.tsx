@@ -199,7 +199,7 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
           </li>
         ))}
       </ul>
-      {request.has_shortfall && <p className="notice">Kho chưa đủ một số mặt hàng. Phần thiếu đã được ghi nhận để điều phối viên và kho bổ sung.</p>}
+      {request.has_shortfall && <p className="notice">Quản lý vận hành sẽ xử lý nhu cầu còn thiếu và phối hợp với kho để bổ sung.</p>}
       {canCancel && !cancelling && <div className="supply-open__actions"><Button variant="ghost" size="sm" onClick={() => setCancelling(true)}>Hủy yêu cầu</Button></div>}
       {cancelling && (
         <form className="supply-inline-form" onSubmit={cancel}>
@@ -277,7 +277,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
 
   const scaleOf = (itemId: string) => catalog.find((item) => item.id === itemId)?.scale ?? -1;
   const quantityError = (line: DraftLine) => scaleOf(line.item_id) < 0 ? 'Chưa tải được đơn vị vật phẩm. Hãy thử tải lại danh mục.'
-    : validSupplyQuantity(line.quantity, scaleOf(line.item_id)) ? '' : `Nhập số lớn hơn 0, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
+    : validSupplyQuantity(line.quantity, scaleOf(line.item_id)) ? '' : scaleOf(line.item_id) === 0 ? 'Nhập số nguyên lớn hơn 0.' : `Nhập số lớn hơn 0, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
   const available = catalog.filter((item) => !lines.some((line) => line.item_id === item.id));
 
   function update(index: number, quantity: string) {
@@ -308,7 +308,9 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
       clearSupplyDraft(userId, missionId);
       onCreated();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không gửi được yêu cầu hàng.');
+      setError(cause instanceof ApiError && cause.code === 'SUPPLY_NO_STOCK'
+        ? 'Hiện không kho nào đủ các mặt hàng này. Quản lý vận hành sẽ xử lý nhu cầu bổ sung.'
+        : cause instanceof Error ? cause.message : 'Không gửi được yêu cầu hàng.');
     } finally {
       setBusy(false);
     }
@@ -333,15 +335,15 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
                 {line.basis && <small className="muted">{suggestionBasisLabels[line.basis]}</small>}
               </div>
               <label className="supply-form__qty" data-static-label>
-                <span className="supply-form__qty-label">Số lượng</span>
+                <span className="supply-form__qty-label">Số lượng <span className="required-mark" aria-hidden="true">*</span></span>
                 <div className="supply-form__qty-control">
-                  <input aria-label={`Số lượng ${line.item_name}`} inputMode="decimal" value={line.quantity} aria-invalid={Boolean(quantityError(line))} aria-describedby={quantityError(line) ? `${addId}-${line.item_id}-error` : undefined} onChange={(event) => update(index, event.target.value)} />
+                  <input required aria-label={`Số lượng ${line.item_name}`} inputMode="decimal" value={line.quantity} aria-invalid={Boolean(quantityError(line))} aria-describedby={quantityError(line) ? `${addId}-${line.item_id}-error` : undefined} onChange={(event) => update(index, event.target.value)} />
                   <span>{line.unit_name}</span>
                 </div>
-                {quantityError(line) && <small id={`${addId}-${line.item_id}-error`} className="field-error">{quantityError(line)}</small>}
               </label>
-              <Button type="button" variant="ghost" size="sm" aria-label={`Bỏ ${line.item_name}`}
-                onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>Bỏ</Button>
+              <Button type="button" variant="ghost" size="sm" aria-label={`Xóa ${line.item_name}`}
+                onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>Xóa</Button>
+              {quantityError(line) && <small id={`${addId}-${line.item_id}-error`} className="field-error supply-form__line-error">{quantityError(line)}</small>}
             </li>
           ))}
         </ul>

@@ -59,10 +59,11 @@ function popCardStyle(point: { x: number; y: number; width: number; height: numb
     : { left, bottom: Math.max(10, point.height - point.y - 24), width, maxHeight: Math.max(160, point.y + 14) };
 }
 
-export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, error = false, selectedId, onSelectWarehouse, onEditWarehouse, onSelectDrive, onHover, onEmptyClick, toolbar, hoverCard, placing = false, onMapClick, banner, creatingWarehouse = false, editingWarehouse = false, draft, onDraftChange, searchPoint, cardTarget, onHoverEnd, keepDetailsOpen = false }: {
+export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, error = false, selectedId, onSelectWarehouse, onEditWarehouse, onSelectDrive, onHover, onEmptyClick, toolbar, hoverCard, placing = false, onMapClick, banner, creatingWarehouse = false, editingWarehouse = false, draft, onDraftChange, searchPoint, focusPoint, cardTarget, onHoverEnd, keepDetailsOpen = false }: {
   /** The warehouse or drive whose hover card is shown; the card is drawn beside its pin. */
   cardTarget?: HoverTarget | null; onHoverEnd?: () => void; keepDetailsOpen?: boolean;
   searchPoint?: { latitude: number; longitude: number } | null;
+  focusPoint?: { id: string; latitude: number; longitude: number } | null;
   placing?: boolean; onMapClick?: (lat: number, lng: number) => void; banner?: React.ReactNode;
   rows: Coverage[]; campaigns?: MapCampaign[]; loading?: boolean; error?: boolean; selectedId?: string | null;
   onSelectWarehouse?: (warehouseId: string) => void; onEditWarehouse?: (warehouseId: string) => void; onSelectDrive?: (driveId: string, warehouseId: string) => void; onHover?: (target: HoverTarget) => void; onEmptyClick?: () => void;
@@ -102,6 +103,9 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
   // The hover card shows only while the pointer is on a pin or on the card itself (short grace period between them).
   const [hovering, setHovering] = useState(false);
   const [viewTick, setViewTick] = useState(0);
+  const initialViewRef = useRef(false);
+  const focusedWarehouseRef = useRef<string | null>(null);
+  const focusedPointRef = useRef<string | null>(null);
   const hideTimer = useRef<number | null>(null);
   const hoverEndRef = useRef(onHoverEnd);
   hoverEndRef.current = onHoverEnd;
@@ -127,6 +131,8 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     if (tileUrl) L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
     else maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     mapRef.current = map;
+    map.getContainer().addEventListener('pointerdown', () => { initialViewRef.current = true; }, { passive: true });
+    map.getContainer().addEventListener('wheel', () => { initialViewRef.current = true; }, { passive: true });
     setWeatherMap(map);
     layerRef.current = L.layerGroup().addTo(map);
     draftLayerRef.current = L.layerGroup().addTo(map);
@@ -249,9 +255,9 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !rows.length || selectedId || creatingWarehouse || editingWarehouse) return;
+    if (!map || initialViewRef.current || !rows.length || selectedId || creatingWarehouse || editingWarehouse) return;
     const bounds = L.latLngBounds(rows.map(row => [row.lat, row.lng] as L.LatLngTuple));
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [80, 80], maxZoom: 9, animate: false });
+    if (bounds.isValid()) { map.fitBounds(bounds, { padding: [80, 80], maxZoom: 9, animate: false }); initialViewRef.current = true; }
   }, [rows, creatingWarehouse, editingWarehouse]);
 
   useEffect(() => {
@@ -308,9 +314,18 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
   useEffect(() => {
     const map = mapRef.current;
     const row = rows.find((candidate) => candidate.id === selectedId);
-    if (!map || !row || editingWarehouse) return;
+    if (!map || !row || editingWarehouse || focusedWarehouseRef.current === row.id) return;
+    focusedWarehouseRef.current = row.id;
     focusWarehouse(map, row);
   }, [selectedId, rows, editingWarehouse]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || loading || !focusPoint || focusedPointRef.current === focusPoint.id) return;
+    focusedPointRef.current = focusPoint.id;
+    initialViewRef.current = true;
+    map.setView([focusPoint.latitude, focusPoint.longitude], 13, { animate: false });
+  }, [focusPoint, loading, rows]);
 
   const drafting = creatingWarehouse || editingWarehouse;
   const cardRow = cardTarget ? rows.find((row) => row.id === cardTarget.warehouseId) : undefined;

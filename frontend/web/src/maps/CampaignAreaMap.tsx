@@ -11,6 +11,7 @@ import { WeatherLayers } from './WeatherLayers';
 setWorkerUrl(workerUrl);
 
 const tileUrl = (import.meta.env.VITE_OSM_TILE_URL as string | undefined)?.trim() || '';
+const savedViews = new Map<string, { lat: number; lng: number; zoom: number }>();
 const mapStyleUrl =
   (import.meta.env.VITE_OPENFREEMAP_STYLE_URL as string | undefined)?.trim() ||
   'https://tiles.openfreemap.org/styles/liberty';
@@ -112,7 +113,9 @@ export function CampaignAreaMap({
   ariaLabel = 'Bản đồ chiến dịch và SOS cần quyết định',
   showLegend = true,
   highlightCampaignIds,
+  viewKey,
 }: {
+  viewKey?: string;
   requests: AreaMapRequest[];
   campaigns: AreaMapCampaign[];
   onSelect?: (requestId: string) => void;
@@ -157,12 +160,18 @@ export function CampaignAreaMap({
   const animationCompleteRef = useRef(onAnimationComplete);
   animationCompleteRef.current = onAnimationComplete;
   const focusedRef = useRef(false);
+  const viewChosenRef = useRef(false);
+  const initialFitRef = useRef(false);
+  const selectedViewRef = useRef<string | undefined>(undefined);
   const markersRef = useRef(new Map<string, L.CircleMarker>());
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const map = L.map(containerRef.current, { center: [16.1, 107.7], zoom: 6, zoomControl: false });
+    const saved = viewKey ? savedViews.get(viewKey) : undefined;
+    if (saved) { initialFitRef.current = true; viewChosenRef.current = true; }
+    const map = L.map(containerRef.current, { center: saved ? [saved.lat, saved.lng] : [16.1, 107.7], zoom: saved?.zoom ?? 6, zoomControl: false, doubleClickZoom: false });
+    map.on('moveend', () => { if (viewKey) { const at = map.getCenter(); savedViews.set(viewKey, { lat: at.lat, lng: at.lng, zoom: map.getZoom() }); } });
     L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
     if (tileUrl) {
       L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
@@ -179,28 +188,32 @@ export function CampaignAreaMap({
       if (!current) return;
       const center = { lat: event.latlng.lat, lng: event.latlng.lng };
       current.onChange(center, current.radiusM);
-      const bounds = L.latLng(center.lat, center.lng).toBounds(current.radiusM * 2);
-      map.stop();
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14, animate: true });
+      viewChosenRef.current = true;
     });
     // The container may still be laying out when the first fit runs, so size is re-read and the view re-fitted once.
     const timer = window.setTimeout(() => {
-      map.invalidateSize();
-      if (boundsRef.current.length && !focusedRef.current) map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
+      map.invalidateSize({ pan: false });
+      if (boundsRef.current.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current) {
+        map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
+        initialFitRef.current = true;
+      }
     }, 250);
     // A map laid out in a grid column can start with zero width; any fit made then lands far away (e.g. the North Pacific).
     // Re-fit to the data whenever the container first gets, or changes, its real size, until the person moves the map.
     let userMoved = false;
-    map.on('dragstart zoomstart', (event) => { if ((event as L.LeafletEvent & { originalEvent?: Event }).originalEvent) userMoved = true; });
-    map.getContainer().addEventListener('wheel', () => { userMoved = true; }, { passive: true });
+    const chooseView = () => { userMoved = true; viewChosenRef.current = true; };
+    map.on('dragstart', chooseView);
+    map.getContainer().addEventListener('wheel', chooseView, { passive: true });
+    map.getContainer().addEventListener('pointerdown', chooseView, { passive: true });
     let lastWidth = 0;
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
       const width = Math.round(entries[0]?.contentRect.width ?? 0);
       if (!width || width === lastWidth) return;
       lastWidth = width;
-      map.invalidateSize();
-      if (!userMoved && boundsRef.current.length && !focusedRef.current && !editorRef.current) {
+      map.invalidateSize({ pan: false });
+      if (!userMoved && !initialFitRef.current && boundsRef.current.length && !focusedRef.current && !editorRef.current) {
         map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
+        initialFitRef.current = true;
       }
     });
     resize?.observe(containerRef.current);
@@ -328,8 +341,11 @@ export function CampaignAreaMap({
       bounds.push(position);
     }
     boundsRef.current = bounds;
-    map.invalidateSize();
-    if (bounds.length && !focusedRef.current && !editing) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12, animate: false });
+    map.invalidateSize({ pan: false });
+    if (bounds.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current && !editing && map.getSize().x > 0) {
+      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12, animate: false });
+      initialFitRef.current = true;
+    }
   }, [requests, campaigns, hideId, expandingId, editing, highlightCampaignIds]);
 
   useEffect(() => {
@@ -338,9 +354,12 @@ export function CampaignAreaMap({
     const selected = campaigns.find((campaign) => campaign.id === selectedCampaignId);
     if (!selected) {
       focusedRef.current = false;
-      if (!editing && boundsRef.current.length) map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
+      selectedViewRef.current = undefined;
       return;
     }
+    if (selectedViewRef.current === selected.id) return;
+    selectedViewRef.current = selected.id;
+    viewChosenRef.current = true;
     focusedRef.current = true;
     map.invalidateSize();
     // Circle.getBounds() needs a circle already mounted on the map. Derive the

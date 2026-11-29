@@ -6,3 +6,11 @@
 .warehouse-detail__location { border-left: 4px solid #2563eb; }
 .warehouse-detail__location h3 { margin: 0 0 8px; }
 .warehouse-detail__location p { margin: 0; font-size: 1.1rem; font-weight: 600; }
+
+/* The form scrolls below a separate header, so labels and maps cannot slide over its title. */
+dialog.record-detail-dialog.operations-management-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog.record-detail-dialog.operations-management-dialog > .detail-surface-header { position: static; flex: 0 0 auto; margin: 0 0 12px; padding: 0 0 12px; background: #fff; z-index: auto; }
+.operations-management-dialog__body { overflow-y: auto; min-height: 0; min-width: 0; padding: 4px 4px 0; }
+.operations-management-dialog .drive-create-form .form-actions { position: static; margin-top: 8px; }
+.drive-location-summary { display: grid; gap: 4px; padding: 10px 12px; margin: 10px 0; border: 1px solid #cbd9e9; border-radius: 10px; background: #f4f8ff; }
+.drive-location-summary small { color: #526379; }

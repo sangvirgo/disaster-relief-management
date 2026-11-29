@@ -339,6 +339,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
       {message && <p className="notice" role="status">{message}</p>}
 
       <CampaignAreaMap
+        viewKey="coordinator-sos-campaigns"
         height="clamp(540px, 76dvh, 880px)"
         focusRequestId={mapFocus}
         focusPoint={searchPoint}

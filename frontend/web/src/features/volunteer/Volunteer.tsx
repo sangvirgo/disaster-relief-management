@@ -28,6 +28,7 @@ import './volunteer-missions.css';
 import './mission-refinements.css';
 import './mission-field-layout.css';
 import './volunteer-team.css';
+import './notices.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
 
@@ -131,7 +132,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
   }, [cursor, filter, noticeSearch, revision]);
 
   async function markRead(id: string) {
-    if (pendingReads.current.has(id)) return;
+    if (pendingReads.current.has(id)) return false;
     pendingReads.current.add(id);
     setReadingIds(current => [...current, id]);
     setError('');
@@ -144,12 +145,18 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       setItems(current => activeFilter.current === 'unread'
         ? current.filter(item => item.id !== result.id)
         : current.map(item => item.id === result.id ? { ...item, read_at: result.read_at } : item));
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể đánh dấu đã đọc.');
+      return false;
     } finally {
       pendingReads.current.delete(id);
       setReadingIds(current => current.filter(value => value !== id));
     }
+  }
+
+  async function openNotice(item: Notice, open: () => void) {
+    if (item.read_at || await markRead(item.id)) open();
   }
 
   async function markAllRead() {
@@ -198,11 +205,11 @@ export function Notices({ onOpenMission, onOpenRequest }: {
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
           <th scope="row">{noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.tracking_code === 'string' ? item.payload.tracking_code : typeof item.payload.mission_id === 'string' ? `NV-${item.payload.mission_id.replaceAll('-', '').slice(-6).toUpperCase()}` : typeof item.payload.request_id === 'string' ? 'Hồ sơ SOS' : ''}</small></th>
-          <td>{item.read_at ? 'Đã đọc' : <span className="notice-unread-badge">Chưa đọc</span>}</td>
+          <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
-            {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" onClick={() => onOpenRequest(item.payload.request_id as string)}>Mở hồ sơ SOS</button>}
-            {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" onClick={() => onOpenMission(item.payload.mission_id as string)}>Xem nhiệm vụ</button>}
+            {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenRequest(item.payload.request_id as string))}>Mở hồ sơ SOS</button>}
+            {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenMission(item.payload.mission_id as string))}>Xem nhiệm vụ</button>}
             {!item.read_at && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
           </div></td>
         </tr>)}</tbody>
@@ -1141,6 +1148,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 )}
 
                 {/* 2. Trạng thái ACCEPTED: Bắt đầu di chuyển */}
+                {canManageMission && ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) && <div className="mission-progress-buttons">
                 {canManageMission && activeMission.status === 'ACCEPTED' && (
                   <div className="action-grid">
                     <button
@@ -1194,6 +1202,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   </div>
                 )}
 
+                </div>}
                 {canManageMission && showCompleteForm && activeMission.status === 'ON_SCENE' && (
                   <form
                     className="form-stack command-form"

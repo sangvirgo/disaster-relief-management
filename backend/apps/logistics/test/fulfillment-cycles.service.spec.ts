@@ -13,7 +13,7 @@ function setup(options: {
   cycleState?: 'OPEN' | 'FROZEN' | 'SEALED';
   sameIntent?: { intent_id: string; cycle_id: string; kind: string; state: string } | null;
   liveIntent?: { intent_id: string; kind: string; state: string } | null;
-  settlement?: { has_open_needs: boolean; has_reserved: boolean; has_delivered: boolean };
+  settlement?: { has_open_needs: boolean; has_reserved: boolean; has_delivered: boolean; has_unsettled_issued?: boolean };
 } = {}) {
   const order: string[] = [];
   const sqlCalls: string[] = [];
@@ -73,6 +73,22 @@ function setup(options: {
 }
 
 describe('FulfillmentCyclesService', () => {
+  it('finishes rescue while preserving unmet aid for operations supply gaps', async () => {
+    const { service, sqlCalls } = setup({ settlement: { has_open_needs: true, has_reserved: false, has_delivered: true } });
+    await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' })).resolves.toMatchObject({ cycle_state: 'SEALED' });
+    expect(sqlCalls.some(sql => /(?:UPDATE|DELETE FROM) relief_need/u.test(sql))).toBe(false);
+    expect(sqlCalls.find(sql => sql.includes('has_unsettled_issued'))).not.toMatch(/returned_quantity|lost_quantity/u);
+  });
+
+  it('keeps the reservation and physical settlement guards for rescue closure', async () => {
+    for (const settlement of [
+      { has_open_needs: true, has_reserved: true, has_delivered: true },
+      { has_open_needs: true, has_reserved: false, has_delivered: true, has_unsettled_issued: true },
+    ]) {
+      const { service } = setup({ settlement });
+      await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' })).rejects.toMatchObject({ code: 'CYCLE_NOT_SETTLED' });
+    }
+  });
   it('prechecks Response before opening a transaction, then freezes the locked cycle', async () => {
     const { service, order, sqlCalls, dataSource } = setup({ intent: { kind: 'CANCELLATION' } });
 
@@ -119,15 +135,15 @@ describe('FulfillmentCyclesService', () => {
       .rejects.toMatchObject({ code: 'CYCLE_NOT_SETTLED', status: 409 });
   });
 
-  it('reports open needs, reservations, and unsettled issues as seal blockers', async () => {
+  it('reports open needs and reservations as seal blockers for supply-only closure', async () => {
     const blockers = [
       { settlement: { has_open_needs: true, has_reserved: false, has_delivered: true }, reason: 'OPEN_NEED' },
       { settlement: { has_open_needs: false, has_reserved: true, has_delivered: true }, reason: 'RESERVED_QUANTITY' },
     ] as const;
 
     for (const blocker of blockers) {
-      const { service } = setup({ settlement: blocker.settlement });
-      await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' }))
+      const { service } = setup({ intent: { outcome_basis: 'SUPPLY_ONLY' }, settlement: blocker.settlement });
+      await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'SUPPLY_ONLY' }))
         .rejects.toMatchObject({ code: 'CYCLE_NOT_SETTLED', status: 409, details: { reasons: [blocker.reason] } });
     }
   });

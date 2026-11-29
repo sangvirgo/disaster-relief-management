@@ -61,3 +61,8 @@
 .mission-result-summary--neutral .mission-result-summary__icon { color: #64748b; background: #e4e9ef; }
 .mission-emergency-view .mission-quick-actions__buttons .mission-quick-actions__directions:is(:hover,:focus-visible,:active) { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .mission-emergency-view .mission-quick-actions__buttons .mission-quick-actions__call:is(:hover,:focus-visible,:active) { background: #dcf1e4; border-color: #90c8a7; color: #14532d; }
+
+.mission-progress-buttons { display: flex; align-items: stretch; flex-wrap: wrap; gap: 10px; }
+.mission-progress-buttons > .action-grid { display: contents; }
+.mission-progress-buttons .button { min-height: 44px; flex: 0 1 auto; }
+@media (max-width: 540px) { .mission-progress-buttons .button { flex: 1 1 calc((100% - 10px) / 2); min-width: 0; padding: 10px 8px; white-space: normal; font-size: 13px; } }

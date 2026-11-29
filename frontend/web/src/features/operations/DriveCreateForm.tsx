@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { quantityInput } from '../../i18n/quantity';
+import { useApproximateAddress } from '../../maps/useApproximateAddress';
 
 type Option = { value: string; label: string };
 type DriveItem = { item_id: string; target_quantity: string; acceptance_note: string };
@@ -40,6 +41,15 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
   const [location, setLocation] = useState<Point | null>(edit?.initial.location ?? initialLocation ?? null);
   const [locationNote, setLocationNote] = useState(edit?.initial.locationNote ?? '');
   const area = warehouseId ? areaFor(warehouseId) : null;
+  const locationInitialized = useRef(Boolean(edit?.initial.location || initialLocation));
+  const [suggestedLocation, setSuggestedLocation] = useState(false);
+  useEffect(() => {
+    if (!edit || !area || location || locationInitialized.current) return;
+    locationInitialized.current = true;
+    setSuggestedLocation(true);
+    setLocation({ latitude: area.latitude, longitude: area.longitude });
+  }, [edit, area, location]);
+  const approximateAddress = useApproximateAddress(location ? [location.longitude, location.latitude] : undefined);
   const locationError = !warehouseId ? '' : !area ? 'Kho này chưa có vùng phục vụ. Hãy sửa kho để chọn vị trí và bán kính trước.'
     : !location ? 'Hãy chọn vị trí điểm quyên góp trên bản đồ.'
     : distanceMetres(area, location) > area.radiusM ? `Vị trí phải nằm trong vùng phục vụ của ${area.name} (bán kính ${(area.radiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km).` : '';
@@ -143,10 +153,11 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
     </fieldset>
     <fieldset className="drive-location-field"><legend>Điểm quyên góp trên bản đồ *</legend>
       <small className="muted">Chọn nơi người dân mang hàng đến. Vòng tròn trên bản đồ là vùng phục vụ của kho; điểm phải nằm trong vòng đó. Người quyên góp sẽ được gợi ý đợt gần họ nhất.</small>
-      <LocationPicker value={location} initiallyOpen={Boolean(warehouseId) && !location} toggleLabel={location ? 'Đổi điểm quyên góp' : undefined}
+      {location && <p className="drive-location-summary"><strong>{approximateAddress}</strong>{suggestedLocation && <small>Vị trí gợi ý tại {area?.name}. Bạn có thể điều chỉnh trong vùng phục vụ.</small>}</p>}
+      <LocationPicker key={edit?.id ?? warehouseId} value={location} initiallyOpen={Boolean(warehouseId)} toggleLabel={location ? 'Đổi điểm quyên góp' : undefined}
         validatePoint={point => !area ? 'Chọn kho có vùng phục vụ trước khi đặt điểm quyên góp.' : distanceMetres(area, point) > area.radiusM ? `Điểm này nằm ngoài vùng phục vụ của ${area.name}. Hãy chọn bên trong vòng tròn.` : ''}
         overlay={area ? { areas: [{ id: 'warehouse-area', label: `Vùng phục vụ ${area.name}`, latitude: area.latitude, longitude: area.longitude, radiusM: area.radiusM }] } : undefined}
-        onSelect={(point, address) => { setLocation(point); if (point && address && !locationNote) setLocationNote(address); pending.current = null; setError(''); }} />
+        onSelect={(point, address) => { setLocation(point); setSuggestedLocation(false); if (point && address && !locationNote) setLocationNote(address); pending.current = null; setError(''); }} />
       {location && !locationError && <small>Điểm quyên góp nằm trong vùng phục vụ của kho.</small>}
       {warehouseId && locationError && <small className="field-error" role="alert">{locationError}</small>}
       <label><span>Chỉ dẫn tìm điểm (nếu có)</span><input maxLength={501} value={locationNote} onChange={event => { setLocationNote(event.target.value); pending.current = null; }} placeholder="Ví dụ: cổng chính nhà văn hóa, sảnh tầng 1" /></label>

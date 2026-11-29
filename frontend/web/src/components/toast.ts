@@ -4,12 +4,6 @@ export type ToastTone = 'success' | 'info' | 'warning' | 'error';
 export type ToastOptions = { tone?: ToastTone; title?: string; duration?: number };
 
 const MAX_VISIBLE = 4;
-const defaultTitle: Record<ToastTone, string> = {
-  success: 'Thành công',
-  info: 'Thông báo',
-  warning: 'Lưu ý',
-  error: 'Chưa thực hiện được',
-};
 const icon: Record<ToastTone, string> = { success: '✓', info: 'i', warning: '!', error: '!' };
 
 let region: HTMLElement | null = null;
@@ -42,11 +36,14 @@ export function showToast(message: string, options: ToastOptions = {}) {
   mark.textContent = icon[tone];
   const body = document.createElement('div');
   body.className = 'toast__body';
-  const title = document.createElement('strong');
-  title.textContent = options.title ?? defaultTitle[tone];
+  if (options.title) {
+    const title = document.createElement('strong');
+    title.textContent = options.title;
+    body.append(title);
+  }
   const text = document.createElement('p');
   text.textContent = message;
-  body.append(title, text);
+  body.append(text);
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'toast__close';

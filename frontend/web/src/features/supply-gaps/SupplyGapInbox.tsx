@@ -23,6 +23,8 @@ import {
 } from './supplyModel';
 import { SeverityBadge } from './SupplyBadges';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { useSeenSupplyGaps } from '../../app/useSupplyGapCount';
+import { markSupplyGapSeen } from '../../app/supplyGapSeen';
 
 type Named = { id?: string; name?: string; title?: string; unit?: { display_name?: string } | null };
 type StockRow = { item_id?: string; available?: string; warehouse_id?: string };
@@ -37,6 +39,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 
 /** Manager inbox for supply gap suggestions. Accept and dismiss are shown only to OPERATIONS_MANAGER. */
 export function SupplyGapInbox({ user }: { user: Me }) {
+  const seenProposals = useSeenSupplyGaps(user.id);
   const canManage = canManageSupplyGaps(roles(user));
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -54,6 +57,14 @@ export function SupplyGapInbox({ user }: { user: Me }) {
   const [detailError, setDetailError] = useState('');
   const [backupStock, setBackupStock] = useState<Map<string, string>>(new Map());
   const [action, setAction] = useState<'accept' | 'dismiss' | null>(null);
+
+  useEffect(() => {
+    if (selectedId) return;
+    const update = () => { if (document.visibilityState !== 'hidden') setRevision(value => value + 1); };
+    const timer = window.setInterval(update, 30_000);
+    window.addEventListener('focus', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); };
+  }, [selectedId]);
 
   // Catalog names are bounded lookups. A failed lookup only changes the display text, never the data.
   useEffect(() => {
@@ -103,10 +114,10 @@ export function SupplyGapInbox({ user }: { user: Me }) {
     setDetail(null);
     setDetailError('');
     api<SupplyGap>('logistics', `/supply-gaps/${selectedId}`)
-      .then((value) => { if (live) setDetail(value); })
+      .then((value) => { if (live) { setDetail(value); markSupplyGapSeen(user.id, value.id); } })
       .catch((cause) => { if (live) setDetailError(cause instanceof Error ? cause.message : 'Không thể tải chi tiết đề xuất.'); });
     return () => { live = false; };
-  }, [selectedId, revision]);
+  }, [selectedId, revision, user.id]);
 
   // Backup stock is informational. Nothing is transferred from a backup warehouse automatically.
   useEffect(() => {
@@ -238,9 +249,10 @@ export function SupplyGapInbox({ user }: { user: Me }) {
               {items.map((gap) => {
                 const unit = unitFor(gap);
                 return (
-                  <tr key={gap.id}>
+                  <tr key={gap.id} className={gap.status === 'OPEN' && !seenProposals.has(gap.id) ? 'supply-gap-row--new' : undefined}>
                     <th scope="row">
                       {gap.warehouse_name} · {gap.item_name}
+                      {gap.status === 'OPEN' && !seenProposals.has(gap.id) && <span className="supply-gap-new-label">Mới</span>}
                     </th>
                     <td><SeverityBadge severity={gap.severity} /></td>
                     <td>{quantityText(gap.demand, unit)}</td>
@@ -252,7 +264,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                         {labelFor(supplyGapStatusLabels, gap.status, 'Chưa rõ trạng thái')}
                       </Badge>
                     </td>
-                    <td><button type="button" className="button secondary" aria-label={`Xem đề xuất ${gap.item_name} tại ${gap.warehouse_name}`} onClick={() => { setAction(null); setNotice(''); setSelectedId(gap.id); }}>Chi tiết</button></td>
+                    <td><div className="workspace-table__actions"><button type="button" className="button secondary" aria-label={`Xem đề xuất ${gap.item_name} tại ${gap.warehouse_name}`} onClick={() => { setAction(null); setNotice(''); setSelectedId(gap.id); }}>Chi tiết</button>
+                    </div></td>
                   </tr>
                 );
               })}
@@ -293,6 +306,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 const driveId = (result as SupplyGap | undefined)?.drive_id;
                 setCreatedDriveId(driveId || '');
                 reloadAfterChange(driveId ? `Đã tạo đợt quyên góp nháp (mã ${shortId(driveId)}). Đề xuất đã được chuyển sang trạng thái đã tạo đợt quyên góp.` : 'Đã tạo đợt quyên góp nháp.');
+                if (driveId) window.location.assign(`?workspace=operations&page=assets&view=warehouses&focus_drive=${encodeURIComponent(driveId)}`);
               }}
               onDismissed={() => reloadAfterChange('Đã bỏ qua đề xuất. Đề xuất sẽ không hiện lại trong thời gian làm nguội.')}
               onStale={() => reloadAfterChange('Đề xuất đã thay đổi hoặc không còn mở. Dữ liệu đã được tải lại; hãy kiểm tra trạng thái mới trước khi thao tác tiếp.')}

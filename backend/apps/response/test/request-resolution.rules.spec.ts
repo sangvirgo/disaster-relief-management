@@ -5,6 +5,17 @@ const emptyNeeds: ResolutionNeedEvidence[] = [];
 const noMissions: ResolutionMissionEvidence[] = [];
 
 describe('assertResolutionReady', () => {
+  it('allows rescue completion with unmet aid, but blocks reserved or unsettled goods before creating an intent', () => {
+    const input = {
+      basis: 'RESCUE_COMPLETED' as const, reason: 'Đã hoàn tất cứu hộ; vận hành tiếp tục xử lý phần hàng còn thiếu.', hasPendingSupplement: false,
+      missions: [{ status: 'COMPLETED', hasOutcomeEvidence: true, failureReviewed: false }],
+      needs: [{ status: 'PARTIALLY_FULFILLED', delivered: '4', reserved: '0', unsettledIssued: '0' }],
+    };
+    expect(() => assertResolutionReady(input)).not.toThrow();
+    for (const patch of [{ reserved: '1' }, { unsettledIssued: '1' }]) {
+      expect(() => assertResolutionReady({ ...input, needs: [{ ...input.needs[0], ...patch }] })).toThrow(expect.objectContaining({ code: 'RESOLUTION_BLOCKED' }));
+    }
+  });
   it('allows a completed rescue with current-cycle completion evidence', () => {
     expect(() => assertResolutionReady({
       basis: 'RESCUE_COMPLETED',

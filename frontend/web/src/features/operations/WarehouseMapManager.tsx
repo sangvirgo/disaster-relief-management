@@ -9,6 +9,7 @@ import { DriveCreateForm, distanceMetres, type DriveEdit, type WarehouseArea } f
 import { MapHoverDetails } from './MapHoverDetails';
 import { OpeningStockForm } from './OpeningStockForm';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
+import './warehouse-detail.css';
 
 type Option = { value: string; label: string };
 type Warehouse = {
@@ -66,12 +67,40 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   const [hovered, setHovered] = useState<HoverTarget | null>(null);
   const addMenuRef = useRef<HTMLDetailsElement>(null);
   const [requestedEditDrive] = useState(() => new URL(window.location.href).searchParams.get('edit_drive'));
+  const [requestedFocusDrive] = useState(() => new URL(window.location.href).searchParams.get('focus_drive'));
+  const placementKey = useRef(newCommandKey());
   useEffect(() => {
-    const url = new URL(window.location.href);
+    if (!canManageDrives || !requestedFocusDrive || !/^[0-9a-f-]{36}$/i.test(requestedFocusDrive)) return;
+    let live = true;
+    async function placeAndFocus() {
+      const drive = await loadStaffDrive<Drive>(requestedFocusDrive!);
+      let coordinates = drive.location?.coordinates;
+      if (!coordinates && drive.status === 'DRAFT') {
+        const warehouse = await api<Warehouse>('logistics', `/warehouses/${drive.intake_warehouse_id}`);
+        coordinates = warehouse.location?.coordinates;
+        if (!coordinates || coordinates.length !== 2 || !coordinates.every(Number.isFinite) || !warehouse.service_radius_m || warehouse.service_radius_m <= 0) {
+          throw new Error('Đã tạo bản nháp nhưng kho chưa có vị trí hoặc vùng phục vụ hợp lệ để đặt điểm quyên góp.');
+        }
+        await api('logistics', `/donation-drives/${drive.id}`, {
+          method: 'PATCH', idempotencyKey: placementKey.current,
+          body: { expected_version: drive.version, location: { type: 'Point', coordinates }, location_note: warehouse.address_note || `Tại ${warehouse.name || 'kho tiếp nhận'}` },
+        });
+      }
+      if (!live) return;
+      if (!coordinates) throw new Error('Đợt quyên góp chưa có vị trí trên bản đồ.');
+      setSelectedId(drive.intake_warehouse_id);
+      setFocusedDrive({ id: drive.id, latitude: coordinates[1], longitude: coordinates[0] });
+      setPinnedDetails(true);
+      setHovered({ kind: 'drive', id: drive.id, warehouseId: drive.intake_warehouse_id });
+      setRevision(value => value + 1);
+    }
+    void placeAndFocus().catch(error => { if (live) setActionError(error instanceof Error ? error.message : 'Chưa định vị được đợt quyên góp.'); });
+    return () => { live = false; };
+  }, [canManageDrives, requestedFocusDrive]);
+  const [focusedDrive, setFocusedDrive] = useState<{ id: string; latitude: number; longitude: number } | null>(null);
+  useEffect(() => {
     const driveId = requestedEditDrive;
     if (!canManageDrives || !driveId || !/^[0-9a-f-]{36}$/i.test(driveId)) return;
-    url.searchParams.delete('edit_drive');
-    window.history.replaceState(null, '', url);
     setActionError('');
     let live = true;
     void loadStaffDrive<Drive>(driveId).then(drive => {
@@ -144,7 +173,15 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
     setSelectedId(id);
     setHovered(driveId ? { kind: 'drive', id: driveId, warehouseId: id } : { kind: 'warehouse', id, warehouseId: id });
   }
-  const refresh = useCallback(() => { setDialog(null); setRevision((value) => value + 1); onChanged(); }, [onChanged]);
+  const closeManagement = useCallback(() => {
+    setDialog(null); setDriveDirty(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('edit_drive')) {
+      url.searchParams.delete('edit_drive');
+      window.history.replaceState(null, '', url);
+    }
+  }, []);
+  const refresh = useCallback(() => { closeManagement(); setRevision((value) => value + 1); onChanged(); }, [onChanged, closeManagement]);
 
   function cancelWarehouseDraft() {
     setCreatingWarehouse(false);
@@ -311,7 +348,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   </> : null;
   const hoverCard = hovered && hoveredWarehouse?.id && hoveredWarehouse.name
     ? <MapHoverDetails key={`${hovered.kind}:${hovered.id}`} warehouse={{ id: hoveredWarehouse.id, name: hoveredWarehouse.name, service_radius_m: hoveredWarehouse.service_radius_m, address_note: hoveredWarehouse.address_note, location: hoveredWarehouse.location }} drive={hoveredDrive}
-        actions={selectedId === hoveredWarehouse.id && <>{hoverActions}{actionError && <p className="notice error" role="alert">{actionError}</p>}</>} onClose={() => { setHovered(null); setPinnedDetails(false); }} />
+        actions={selectedId === hoveredWarehouse.id && <>{hoverActions}</>} onClose={() => { setHovered(null); setPinnedDetails(false); }} />
     : null;
   const radiusKm = draft ? (draft.radiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '0';
   const radiusInvalid = Boolean(draft && (draft.radiusM < 500 || draft.radiusM > 200_000));
@@ -336,17 +373,19 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
     </div>
   </form>;
   return <div className="warehouse-manager">
+    {actionError && <p className="notice error" role="alert">{actionError}</p>}
     {creatingWarehouse && <LocationPicker initiallyOpen hideMap hideToggle selectOnPick value={searchedPoint} onSelect={setSearchedPoint} />}
     <div className="warehouse-manager__layout">
       <div className="warehouse-manager__map">
         <WarehouseCoverageMap placing={placing} onMapClick={placeAt} banner={creatingWarehouse ? (draft ? undefined : 'Chạm vào bản đồ để đặt kho.') : editingWarehouseId ? 'Đang chỉnh kho trên bản đồ. Kéo tâm hoặc nút ở mép vòng tròn, rồi bấm “Lưu thay đổi”.' : placing ? (placeMessage || 'Chạm vào bản đồ, bên trong vòng tròn của một kho, để đặt điểm quyên góp. Nhấn Esc để hủy.') : undefined} rows={rows} campaigns={showCampaigns ? campaignRows : []} loading={state === 'loading'} error={state === 'error'} selectedId={selectedId}
           onSelectWarehouse={(id) => select(id)} onEditWarehouse={canManage ? beginWarehouseMapEdit : undefined} onSelectDrive={(driveId, warehouseId) => select(warehouseId, driveId)} onHover={target => { if (!pinnedDetails && !creatingWarehouse && !editingWarehouseId && !placing) setHovered(target); }} onEmptyClick={() => { if (!editingWarehouseId) { setHovered(null); setPinnedDetails(false); setSelectedId(null); } }} toolbar={toolbar} cardTarget={hovered} keepDetailsOpen={pinnedDetails} onHoverEnd={() => { if (!pinnedDetails) setHovered(null); }} hoverCard={creatingWarehouse ? draftEditor : editingWarehouseId ? editEditor : hoverCard}
-          searchPoint={searchedPoint} creatingWarehouse={creatingWarehouse} editingWarehouse={Boolean(editingWarehouseId)} draft={draft} onDraftChange={next => { setDraft(next); setDraftError(''); draftKey.current = null; }} />
+          searchPoint={searchedPoint} focusPoint={focusedDrive} creatingWarehouse={creatingWarehouse} editingWarehouse={Boolean(editingWarehouseId)} draft={draft} onDraftChange={next => { setDraft(next); setDraftError(''); draftKey.current = null; }} />
       </div>
     </div>
-    {dialog && <DetailSurface modal open protectUnsaved={dialog.kind === 'new-drive' || dialog.kind === 'edit-drive'} hasUnsavedChanges={driveDirty} onClose={() => setDialog(null)} className="operations-management-dialog"
+    {dialog && <DetailSurface modal open protectUnsaved={dialog.kind === 'new-drive' || dialog.kind === 'edit-drive'} hasUnsavedChanges={driveDirty} onClose={closeManagement} className="operations-management-dialog"
       heading={dialog.kind === 'edit-warehouse' ? 'Sửa kho' : dialog.kind === 'opening-stock' ? 'Khai báo tồn đầu kỳ' : dialog.kind === 'new-drive' ? 'Thêm đợt quyên góp' : dialog.kind === 'edit-drive' ? 'Sửa đợt quyên góp' : dialog.action === 'pause' ? 'Tạm dừng đợt quyên góp' : 'Đóng đợt quyên góp'}
       label="Quản lý kho và đợt quyên góp">
+      <div className="operations-management-dialog__body">
       {dialog.kind === 'edit-warehouse' && <><button type="button" className="button secondary" onClick={() => setDialog({ kind: 'opening-stock', warehouse: dialog.warehouse })}>Quản lý tồn đầu kỳ</button><CommandForm key={`wh-${dialog.warehouse.id}-${dialog.warehouse.version}`} spec={warehouseSpec(dialog.warehouse)} onSuccess={refresh} onStale={refresh} /></>}
       {dialog.kind === 'opening-stock' && dialog.warehouse.id && <OpeningStockForm key={`opening-${dialog.warehouse.id}`}
         warehouse={{ id: dialog.warehouse.id, name: dialog.warehouse.name || 'kho' }} items={items} itemScales={itemScales} itemUnits={itemUnits} onSuccess={refresh} />}
@@ -356,6 +395,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
         spec={{ title: dialog.action === 'pause' ? 'Tạm dừng đợt' : 'Đóng đợt', hideTitle: true, service: 'logistics', path: `/donation-drives/${dialog.drive.id}/${dialog.action}`, version: dialog.drive.version,
           fields: [{ name: 'reason', label: dialog.action === 'pause' ? 'Lý do tạm dừng' : 'Lý do đóng', required: true, maxLength: 500 }],
           warning: dialog.action === 'pause' ? 'Tạm dừng tiếp nhận đóng góp?' : 'Đóng đợt quyên góp này?' }} />}
+      </div>
     </DetailSurface>}
   </div>;
 }

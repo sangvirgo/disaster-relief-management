@@ -1,0 +1,31 @@
+.notice-table th[scope='row'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.notice-table .notice-read-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 82px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.notice-table .notice-read-status--read { background: #f1f5f9; border-color: #e2e8f0; color: #52627a; }
+.notice-table .notice-read-status--unread { background: #edf4ff; border-color: #d5e4ff; color: #2458b5; }
+
+.notice-table th[scope='row'] > small {
+  display: block;
+  margin-top: 6px;
+  color: #52627a;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+}

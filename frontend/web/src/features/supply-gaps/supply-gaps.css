@@ -186,6 +186,10 @@
   padding: 0;
   margin: 0;
 }
+.supply-inbox .supply-gap-row--new > :is(th, td) { background: #eef5ff; }
+.supply-inbox .supply-gap-row--new > th:first-child { box-shadow: inset 3px 0 #2563eb; }
+.supply-gap-new-label { display: inline-block; margin-left: 8px; color: #1d4ed8; font-size: 12px; font-weight: 700; }
+
 .norm-editor-dialog .command-checkbox .field-hint {
   grid-column: 1 / -1;
 }
