@@ -3,6 +3,8 @@ import { useCursorPages } from '../../api/useCursorPages';
 import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { CoordinatorTeamPositionForm } from './CoordinatorTeamPositionForm';
+import { toast } from '../../components/toast';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type ExternalTeam = {
   id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE';
@@ -24,10 +26,12 @@ function ageText(seconds: number): string {
  * longer depends on the team appearing in the candidate list.
  */
 export function ExternalTeamsPanel({ onChanged }: { onChanged: () => void }) {
-  const list = useCursorPages<ExternalTeam>('response', '/teams?status=ACTIVE&reporting_mode=COORDINATOR', LIST_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [availability, setAvailability] = useState('');
+  const list = useCursorPages<ExternalTeam>('response', `/teams?${new URLSearchParams({ status: 'ACTIVE', reporting_mode: 'COORDINATOR',
+    ...(availability ? { availability } : {}), ...(search ? { q: search } : {}) })}`, LIST_PAGE_SIZE);
   const [open, setOpen] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
-  const done = (text: string) => { setOpen(null); setMessage(text); list.reload(); onChanged(); };
+  const done = (text: string) => { setOpen(null); toast.success(text); list.reload(); onChanged(); };
 
   return <section className="external-teams" aria-labelledby="external-teams-title">
     <div className="external-teams__head">
@@ -37,10 +41,13 @@ export function ExternalTeamsPanel({ onChanged }: { onChanged: () => void }) {
       </div>
       <button type="button" className="icon-button" title="Tải lại" aria-label="Tải lại đội ngoài hệ thống" disabled={list.loading} onClick={list.reload}><span aria-hidden="true">↻</span></button>
     </div>
-    {message && <p className="notice success" role="status">{message}</p>}
+    <ListFilters search={search} onSearch={setSearch} searchLabel="Tìm đội ngoài hệ thống" searchPlaceholder="Tên đội hoặc đầu mối liên hệ"
+      status={availability} onStatus={setAvailability} statusLabel="Tình trạng đội" allLabel="Mọi tình trạng"
+      statuses={[['AVAILABLE', 'Sẵn sàng'], ['UNAVAILABLE', 'Tạm ngưng']]} loading={list.loading} />
     {list.error && <p className="notice error" role="alert">{list.error}</p>}
     {list.loading && !list.items.length && <p role="status">Đang tải…</p>}
-    {!list.loading && !list.error && !list.items.length && <p className="external-teams__empty">Chưa có đội ngoài hệ thống. Mở trang Đội cứu hộ và chọn “Thêm đội ngoài hệ thống”.</p>}
+    {!list.loading && !list.error && !list.items.length && (search || availability) && <p className="external-teams__empty">Không có đội ngoài hệ thống phù hợp với bộ lọc.</p>}
+    {!list.loading && !list.error && !list.items.length && !search && !availability && <p className="external-teams__empty">Chưa có đội ngoài hệ thống. Mở trang Đội cứu hộ và chọn “Thêm đội ngoài hệ thống”.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
         <thead><tr><th scope="col">Đội</th><th scope="col">Trạng thái</th><th scope="col">Vị trí</th><th scope="col">Thao tác</th></tr></thead>

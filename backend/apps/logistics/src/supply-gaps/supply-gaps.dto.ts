@@ -4,10 +4,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DriveItemDto } from '../drives/drives.dto';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 export class SupplyGapQueryDto {
   @IsOptional() @IsIn(['OPEN', 'ACCEPTED', 'DISMISSED', 'EXPIRED'])
   status?: 'OPEN' | 'ACCEPTED' | 'DISMISSED' | 'EXPIRED';
+
+  /** Matches the item or warehouse name. */
+  @SearchTerm()
+  q?: string;
 
   @IsOptional() @IsUUID('all')
   warehouse_id?: string;

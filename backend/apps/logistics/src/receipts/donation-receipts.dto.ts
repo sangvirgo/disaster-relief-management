@@ -3,12 +3,17 @@ import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID,
   Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const decimalValue = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
 export class DonationDisputePageQueryDto {
   @IsOptional() @IsIn(['OPEN', 'RESOLVED'])
   status?: 'OPEN' | 'RESOLVED';
+
+  /** Matches the delivery public code, the drive title or the dispute reason. */
+  @SearchTerm()
+  q?: string;
 
   @IsOptional() @IsString() @MaxLength(2_048)
   cursor?: string;

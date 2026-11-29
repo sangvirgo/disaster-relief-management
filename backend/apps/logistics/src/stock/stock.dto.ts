@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const decimalValue = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
@@ -19,6 +20,14 @@ export class StockListQueryDto extends StockPageQueryDto {
 
   @IsOptional() @IsUUID('all')
   declare item_id?: string;
+
+  /** IN_STOCK: something available; OUT_OF_STOCK: nothing available; RESERVED: part of the stock is held for supply requests. */
+  @IsOptional() @IsIn(['IN_STOCK', 'OUT_OF_STOCK', 'RESERVED'])
+  declare status?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'RESERVED';
+
+  /** Matches the item name or item type. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class StockAdjustmentListQueryDto extends StockPageQueryDto {

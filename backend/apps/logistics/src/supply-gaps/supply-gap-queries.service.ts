@@ -9,6 +9,7 @@ import { SupplyGapQueryDto } from './supply-gaps.dto';
 import {
   readSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_VIEW_SQL, SupplyGapViewRow, supplyGapView, supplyGapViewParams,
 } from './supply-gaps.helpers';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 function validCursor(cursor: ReturnType<typeof decodeKeysetCursor>): boolean {
   const [sort] = cursor.sort;
@@ -28,7 +29,8 @@ export class SupplyGapQueriesService {
   async list(query: SupplyGapQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
-    const filters = { route: 'logistics.supply-gaps', status: query.status ?? null, warehouse_id: query.warehouse_id ?? null };
+    const filters = { route: 'logistics.supply-gaps', status: query.status ?? null, warehouse_id: query.warehouse_id ?? null,
+      ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
 
@@ -41,6 +43,11 @@ export class SupplyGapQueriesService {
     if (query.warehouse_id) {
       values.push(query.warehouse_id);
       conditions.push(`g.warehouse_id=$${values.length}::uuid`);
+    }
+    const pattern = searchPattern(query.q);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      conditions.push(`(i.name ILIKE ${parameter} ESCAPE '!' OR w.name ILIKE ${parameter} ESCAPE '!')`);
     }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);

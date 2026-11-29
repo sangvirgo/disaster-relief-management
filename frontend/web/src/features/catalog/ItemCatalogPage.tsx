@@ -17,6 +17,8 @@ import { AliasEditor } from './AliasEditor';
 import { ItemActionsMenu } from './ItemActionsMenu';
 import { ALIAS_MAX_COUNT } from './itemAliasModel';
 import './catalog-items.css';
+import { toast } from '../../components/toast';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 interface CatalogItem {
   id: string; name: string; version: number; status: 'ACTIVE' | 'INACTIVE'; created_at: string;
@@ -27,7 +29,7 @@ interface CatalogItem {
 
 function editSpec(item: CatalogItem): CommandSpec {
   return {
-    title: 'Lưu thay đổi', hideTitle: true, service: 'logistics', method: 'PATCH',
+    title: 'Lưu thay đổi', hideTitle: true, successMessage: null, service: 'logistics', method: 'PATCH',
     path: `/items/${item.id}`, version: item.version,
     fields: [
       { name: 'name', label: 'Tên vật phẩm', type: 'text', required: true, maxLength: 200, initialValue: item.name },
@@ -39,7 +41,9 @@ function editSpec(item: CatalogItem): CommandSpec {
 /** Server-paged catalog; historical stock retains its original item type and unit. */
 export function ItemCatalogPage({ user }: { user: Me }) {
   const canManage = roles(user).has('OPERATIONS_MANAGER');
-  const pages = useCursorPages<CatalogItem>('logistics', '/items', 10, canManage);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const pages = useCursorPages<CatalogItem>('logistics', `/items?${new URLSearchParams({ ...(search ? { query: search } : {}), ...(status ? { status } : {}) })}`, 10, canManage);
   const [selected, setSelected] = useState<CatalogItem | null>(null);
   const [mode, setMode] = useState<'edit' | 'aliases'>('edit');
   const [creating, setCreating] = useState(false);
@@ -61,7 +65,7 @@ export function ItemCatalogPage({ user }: { user: Me }) {
       await api('logistics', `/items/${item.id}`, {
         method: 'DELETE', body: { expected_version: item.version }, idempotencyKey: newCommandKey(),
       });
-      setSelected(null); setNotice(`Đã xóa vật phẩm ${item.name}.`); pages.reload();
+      setSelected(null); toast.success(`Đã xóa vật phẩm ${item.name}.`); pages.reload();
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') stale();
       else setActionError(cause instanceof ApiError && cause.code === 'ITEM_IN_USE'
@@ -85,13 +89,16 @@ export function ItemCatalogPage({ user }: { user: Me }) {
         </div>
       </div>
       <p className="muted">Chọn dấu ba chấm trên từng dòng để sửa vật phẩm, sửa từ khóa hoặc xóa vật phẩm chưa được sử dụng. Nhóm hàng và đơn vị tính không thay đổi sau khi tạo.</p>
-      {notice && <p className="notice" role="status">{notice}</p>}
+      <ListFilters search={search} onSearch={setSearch} searchLabel="Tìm vật phẩm theo tên hoặc từ khóa" searchPlaceholder="Tên vật phẩm hoặc từ khóa"
+        status={status} onStatus={setStatus} statusLabel="Trạng thái vật phẩm" statuses={[['ACTIVE', 'Đang dùng'], ['INACTIVE', 'Ngừng dùng']]}
+        loading={pages.loading} summary={<><strong>{pages.items.length}</strong> vật phẩm trên trang</>} />
+      {notice && <p className="notice warning" role="status">{notice}</p>}
       {actionError && <p className="notice error" role="alert">{actionError}</p>}
       {pages.error && <div className="notice error" role="alert"><p>{pages.error}</p><Button variant="secondary" size="sm" onClick={pages.reload}>Thử lại</Button></div>}
     </section>
 
     {pages.loading && !pages.items.length && <Skeleton rows={5} label="Đang tải danh mục vật phẩm…" />}
-    {!pages.loading && !pages.error && !pages.items.length && <EmptyState title="Chưa có vật phẩm" description="Danh mục vật phẩm chưa có dòng nào." />}
+    {!pages.loading && !pages.error && !pages.items.length && (search || status ? <EmptyState title="Không có vật phẩm phù hợp" description="Không có vật phẩm nào khớp với bộ lọc hiện tại." /> : <EmptyState title="Chưa có vật phẩm" description="Danh mục vật phẩm chưa có dòng nào." />)}
     {pages.items.length > 0 && <section className="card catalog-items__table-card">
       <div className="operations-table-scroll" role="region" aria-label="Bảng vật phẩm" tabIndex={0}>
         <table className="operations-record-table catalog-items__table">
@@ -117,7 +124,7 @@ export function ItemCatalogPage({ user }: { user: Me }) {
     </section>}
 
     {creating && <DetailSurface modal open onClose={() => setCreating(false)} label="Thêm vật phẩm" heading="Thêm vật phẩm" className="campaign-management-dialog">
-      <CreateItemForm onCreated={(name) => { setCreating(false); setNotice(`Đã thêm vật phẩm ${name}.`); pages.first(); }} />
+      <CreateItemForm onCreated={(name) => { setCreating(false); toast.success(`Đã thêm vật phẩm ${name}.`); pages.first(); }} />
     </DetailSurface>}
 
     {selected && <DetailSurface key={`${selected.id}-${selected.version}-${mode}`} modal open onClose={() => setSelected(null)}
@@ -125,9 +132,9 @@ export function ItemCatalogPage({ user }: { user: Me }) {
       heading={`${mode === 'edit' ? 'Sửa vật phẩm' : 'Sửa từ khóa'} ${selected.name}`} className="campaign-management-dialog catalog-item-dialog">
       {mode === 'edit' ? <>
         <p className="muted">Nhóm hàng: {selected.item_type.display_name} · Đơn vị tính: {itemUnitName(selected.id, selected.unit.display_name)}</p>
-        <CommandForm spec={editSpec(selected)} onSuccess={(result) => { setSelected(null); setNotice(`Đã cập nhật vật phẩm ${String((result as { name?: string } | undefined)?.name ?? selected.name)}.`); pages.reload(); }} onStale={stale} />
+        <CommandForm spec={editSpec(selected)} onSuccess={(result) => { setSelected(null); toast.success(`Đã cập nhật vật phẩm ${String((result as { name?: string } | undefined)?.name ?? selected.name)}.`); pages.reload(); }} onStale={stale} />
       </> : <AliasEditor item={{ ...selected, aliases: selected.aliases ?? [] }}
-        onSaved={() => { setSelected(null); setNotice(`Đã lưu từ khóa cho ${selected.name}.`); pages.reload(); }} onStale={stale} />}
+        onSaved={() => { setSelected(null); toast.success(`Đã lưu từ khóa cho ${selected.name}.`); pages.reload(); }} onStale={stale} />}
     </DetailSurface>}
   </div>;
 }

@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const transitionTargets = ['EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED'] as const;
 const onBehalfTargets = ['ACCEPTED', 'DECLINED', ...transitionTargets] as const;
@@ -13,6 +14,25 @@ export class MissionPageQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
   declare limit?: number;
+}
+
+/** Volunteer mission list views; each maps to a fixed set of mission statuses. */
+export const MISSION_VIEW_STATUSES = {
+  new: ['OFFERED'],
+  active: ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'],
+  history: ['COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'],
+} as const;
+
+export class MissionMineQueryDto extends MissionPageQueryDto {
+  @IsOptional() @IsIn(['all', 'new', 'active', 'history'])
+  declare view?: 'all' | keyof typeof MISSION_VIEW_STATUSES;
+
+  @IsOptional() @IsIn(['OFFERED', 'ACCEPTED', 'DECLINED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED', 'CANCELLED'])
+  declare status?: string;
+
+  /** Matches the SOS tracking code, the team name or the mission id. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class MissionVersionDto {

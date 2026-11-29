@@ -6,6 +6,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { NoticePageQueryDto } from './notices.dto';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 interface NoticeRow {
   id: string;
@@ -42,6 +43,7 @@ export class NoticesService {
     const filters = {
       recipient_user_id: session.userId,
       ...(query.unread === undefined ? {} : { unread: query.unread }),
+      ...(query.q ? { q: query.q } : {}),
     };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
@@ -53,8 +55,13 @@ export class NoticesService {
          FROM notice
         WHERE recipient_user_id=$1${unreadClause}
           AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
+          AND ($5::text IS NULL OR EXISTS (
+                SELECT 1 FROM assistance_request r
+                 LEFT JOIN mission m ON m.request_id=r.id AND m.id::text=notice.payload->>'mission_id'
+                 WHERE (r.id::text=notice.payload->>'request_id' OR m.id IS NOT NULL)
+                   AND r.tracking_code ILIKE $5 ESCAPE '!'))
         ORDER BY created_at DESC,id DESC LIMIT $4`,
-      [session.userId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],
+      [session.userId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1, searchPattern(query.q)],
     ) as NoticeRow[];
     const more = rows.length > limit;
     const page = rows.slice(0, limit);

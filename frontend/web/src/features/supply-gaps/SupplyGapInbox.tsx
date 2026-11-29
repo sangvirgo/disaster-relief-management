@@ -1,5 +1,4 @@
 import { itemUnitName } from '../../i18n/units';
-import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -23,6 +22,7 @@ import {
   type SupplyGapList,
 } from './supplyModel';
 import { SeverityBadge } from './SupplyBadges';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type Named = { id?: string; name?: string; title?: string; unit?: { display_name?: string } | null };
 type StockRow = { item_id?: string; available?: string; warehouse_id?: string };
@@ -39,6 +39,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 export function SupplyGapInbox({ user }: { user: Me }) {
   const canManage = canManageSupplyGaps(roles(user));
   const [status, setStatus] = useState('OPEN');
+  const [search, setSearch] = useState('');
   const [items, setItems] = useState<SupplyGap[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [next, setNext] = useState('');
@@ -80,7 +81,11 @@ export function SupplyGapInbox({ user }: { user: Me }) {
     let live = true;
     setLoading(true);
     setError('');
-    api<SupplyGapList>('logistics', `/supply-gaps?status=${encodeURIComponent(status)}&limit=${LIST_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (status) params.set('status', status);
+    if (search) params.set('q', search);
+    if (cursor) params.set('cursor', cursor);
+    api<SupplyGapList>('logistics', `/supply-gaps?${params}`)
       .then((value) => {
         if (!live) return;
         setItems(value.items || []);
@@ -89,7 +94,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       .catch((cause) => { if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải đề xuất quyên góp.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [status, cursor, revision]);
+  }, [status, search, cursor, revision]);
 
   // The detail is re-read so accept and dismiss always use the current version.
   useEffect(() => {
@@ -206,12 +211,13 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       <div className="supply-inbox__toolbar">
         <div><h2 id="supply-inbox-title">Đề xuất bổ sung vật tư</h2><p className="muted">Theo dõi hàng còn thiếu tại từng kho.</p></div>
         <div className="supply-inbox__filters">
-          <Dropdown id="supply-status-filter" aria-label="Trạng thái đề xuất" value={status} onChange={(event) => changeStatus(event.target.value)}>
-            {supplyGapStatusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </Dropdown>
           <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>
         </div>
       </div>
+      <ListFilters search={search} onSearch={(value) => { setSearch(value); setCursor(''); setNotice(''); }} searchLabel="Tìm đề xuất theo vật phẩm hoặc kho"
+        searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
+        statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
+        summary={<><strong>{items.length}</strong> đề xuất trên trang</>} />
       <details className="supply-inbox__help"><summary>Cách xử lý đề xuất</summary>
         <p>Quản lý vận hành có thể mở đợt quyên góp từ đề xuất thiếu hàng mức đỏ. Nhu cầu cập nhật khoảng 5 phút/lần, đề xuất khoảng 15 phút/lần. Làm mới lấy kết quả gần nhất.</p>
       </details>
@@ -219,7 +225,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
       {!loading && !error && !items.length && (
-        <EmptyState title="Chưa có đề xuất nào" description={`Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”.`} />
+        <EmptyState title="Chưa có đề xuất nào" description={search ? 'Không có đề xuất phù hợp với từ khóa đã nhập.'
+          : status ? `Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”.` : 'Chưa có đề xuất bổ sung vật tư.'} />
       )}
       {items.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng đề xuất quyên góp" tabIndex={0}>

@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
-import { CampaignHistoryQueryDto, CampaignActionDto, CampaignAreaDto, CampaignCreateDto, CommonQueueQueryDto, CampaignPageQueryDto, CampaignPatchDto, CampaignReasonActionDto } from './campaigns.dto';
+import { CampaignHistoryQueryDto, CampaignActionDto, CampaignAreaDto, CampaignCreateDto, CommonQueueQueryDto, CampaignListQueryDto, CampaignPageQueryDto, CampaignPatchDto, CampaignReasonActionDto } from './campaigns.dto';
 import { CampaignCommandRequest, CampaignsService } from './campaigns.service';
 import { CampaignCoordinationService } from './campaign-coordination.service';
 import { ResponseServiceTokenGuard } from './service-token.guard';
@@ -84,7 +84,7 @@ export class CampaignsController {
   }
 
   @Get('campaigns')
-  async list(@Query() query: CampaignPageQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  async list(@Query() query: CampaignListQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.campaigns.list(query, request);
   }

@@ -637,13 +637,6 @@ textarea:focus-visible {
   color: var(--color-success-dark) !important;
 }
 
-.success-banner { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; margin-bottom: 18px; border: 1px solid #8bd7a8; border-radius: 16px; background: #ebfff2; color: #14532d; box-shadow: 0 8px 22px #16653414; }
-.success-banner-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; background: #16803c; color: white; font-size: 25px; font-weight: 700; line-height: 1; }
-.success-banner strong { display: block; font-size: 18px; line-height: 1.35; }
-.success-banner p { margin: 5px 0 0; color: #24633f; }
-.campaign-success-toast { position: fixed; top: 24px; right: 24px; width: min(420px, calc(100vw - 32px)); z-index: 1000; }
-.campaign-success-toast .success-banner { margin: 0; box-shadow: 0 18px 50px #173d2a33; }
-@media (max-width: 600px) { .campaign-success-toast { top: 12px; right: 12px; } }
 .drive-item-list { display: grid; gap: 14px; margin: 4px 0; padding: 16px; border: 1px solid var(--color-surface-border); border-radius: 14px; }
 .drive-item-list legend { padding: 0 6px; font-weight: 700; }
 .drive-item-row { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; background: #f8fafc; }

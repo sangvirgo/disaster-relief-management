@@ -6,7 +6,8 @@ import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult, ResourceRef } from '@c48/technical/idempotency/idempotency';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
 import { Grant, hasPermission } from '@c48/identity-contracts/permissions';
-import { CampaignActionDto, CampaignAreaDto, CampaignCreateDto, CampaignPageQueryDto, CampaignPatchDto, CampaignReasonActionDto } from './campaigns.dto';
+import { CampaignActionDto, CampaignAreaDto, CampaignCreateDto, CampaignListQueryDto, CampaignPageQueryDto, CampaignPatchDto, CampaignReasonActionDto } from './campaigns.dto';
+import { searchPattern } from '@c48/technical/pagination/search';
 import { attachUnmatchedInArea } from './campaign-area';
 import {
   campaignNextStatus, campaignScopePredicate, campaignView, cleanCampaignName, CampaignAction, CampaignRow,
@@ -72,17 +73,22 @@ export class CampaignsService {
     });
   }
 
-  async list(query: CampaignPageQueryDto, request: Request): Promise<CampaignPage> {
+  async list(query: CampaignListQueryDto, request: Request): Promise<CampaignPage> {
     const session = await this.sessions.require(request);
-    const filters = { user_id: session.userId, grants: session.grants };
+    const pattern = searchPattern(query.q);
+    const filters = { user_id: session.userId, grants: session.grants,
+      ...(query.status ? { status: query.status } : {}), ...(pattern ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCampaignCursor(cursor.sort, cursor.id)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
-    const scope = campaignScopePredicate(session.grants, 'CAMPAIGN_READ', values);
-    const where = cursor
-      ? `${scope} AND (created_at,id) < ($${values.length + 1}::timestamptz,$${values.length + 2}::uuid)`
-      : scope;
-    if (cursor) values.push(cursor.sort[0], cursor.id);
+    const conditions = [campaignScopePredicate(session.grants, 'CAMPAIGN_READ', values)];
+    if (query.status) conditions.push(`status=$${values.push(query.status)}`);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      conditions.push(`(name ILIKE ${parameter} ESCAPE '!' OR objective ILIKE ${parameter} ESCAPE '!' OR id::text ILIKE ${parameter} ESCAPE '!')`);
+    }
+    if (cursor) conditions.push(`(created_at,id) < ($${values.push(cursor.sort[0])}::timestamptz,$${values.push(cursor.id)}::uuid)`);
+    const where = conditions.join(' AND ');
     return this.page(
       this.dataSource.query(`SELECT ${campaignColumns} FROM campaign WHERE ${where} ORDER BY created_at DESC,id DESC LIMIT $${values.length + 1}`,
         [...values, (query.limit ?? 50) + 1]) as Promise<CampaignRow[]>,

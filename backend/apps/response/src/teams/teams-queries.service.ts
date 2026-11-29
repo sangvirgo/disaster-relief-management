@@ -8,6 +8,7 @@ import { hasPermission, ROLE_PERMISSIONS } from '@c48/identity-contracts/permiss
 import { ReporterSessionService } from '../requests/reporter-session';
 import { TeamPageQueryDto } from './teams.dto';
 import { teamView, TeamRow } from './teams.helpers';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 const teamSelect = `SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,
                            t.availability,t.status,t.version,t.created_at,
@@ -68,6 +69,8 @@ export class TeamsQueriesService {
     if (query.availability) add((index) => `t.availability=$${index}`, query.availability);
     if (query.status) add((index) => `t.status=$${index}`, query.status);
     if (query.reporting_mode) add((index) => `t.reporting_mode=$${index}`, query.reporting_mode);
+    const pattern = searchPattern(query.q);
+    if (pattern) add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
     values.push(cursor?.sort[0] ?? null, cursor?.id ?? null);
     conditions.push(`($${values.length - 1}::uuid IS NULL OR (t.id,t.id)>($${values.length - 1}::uuid,$${values.length}::uuid))`);
     const limit = query.limit ?? 50;

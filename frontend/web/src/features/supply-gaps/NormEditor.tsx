@@ -19,6 +19,7 @@ import {
   normItemTypeLabels,
 } from '../../i18n/supplyLabels';
 import { buildNormPatch, canManageNeedNorms, type NeedNorm } from './supplyModel';
+import { toast } from '../../components/toast';
 
 type ActiveItem = { id: string; name: string; item_type: { code: string; display_name?: string } };
 
@@ -84,6 +85,7 @@ export function NormEditor({ user }: { user: Me }) {
   function normSpec(norm: NeedNorm): CommandSpec {
     return {
       title: 'Sửa định mức',
+      successMessage: null,
       service: 'logistics',
       method: 'PATCH',
       path: `/need-norms/${norm.id}`,
@@ -130,7 +132,7 @@ export function NormEditor({ user }: { user: Me }) {
         </div>
       </div>
       <p className="muted">Định mức dùng để ước tính nhu cầu SOS từ số người, trẻ em và người cao tuổi. Nhu cầu ước tính chỉ được cam kết xuất kho sau khi quản lý vận hành duyệt.</p>
-      {notice && <p className="notice" role="status">{notice}</p>}
+      {notice && <p className="notice warning" role="status">{notice}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {canManage && !loading && !itemsReady && norms.length > 0 && (
         <p className="notice error" role="alert">Chưa tải được danh mục vật phẩm nên chưa thể sửa định mức. Hãy bấm Làm mới để thử lại.</p>
@@ -181,7 +183,7 @@ export function NormEditor({ user }: { user: Me }) {
           <CommandForm
             key={`${editing.id}-${editing.version}`}
             spec={normSpec(editing)}
-            onSuccess={() => { setEditing(null); setNotice('Đã lưu định mức mới.'); setRevision((value) => value + 1); }}
+            onSuccess={() => { setEditing(null); toast.success('Đã lưu định mức mới.'); setRevision((value) => value + 1); }}
             onStale={() => { setEditing(null); setNotice('Định mức đã thay đổi ở nơi khác. Bảng đã được tải lại; hãy kiểm tra trước khi sửa.'); setRevision((value) => value + 1); }}
           />
         </DetailSurface>

@@ -8,6 +8,7 @@ import { SelectedFiles } from './ui/SelectedFiles';
 import { LocationPicker, type LocationOverlay } from '../maps/LocationPicker';
 import { CampaignAreaMap } from '../maps/CampaignAreaMap';
 import { confirmAction, type ConfirmOptions } from './confirmAction';
+import { toast } from './toast';
 
 export type Field = {
   name: string;
@@ -64,6 +65,8 @@ export interface CommandSpec {
   uploadPath?: string;
   uploadLabel?: string;
   build?: (values: Record<string, string>, uploadedEvidenceIds: string[]) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /** Toast shown once the server confirms the command. Defaults to a message naming `title`; `null` when the caller shows its own toast. */
+  successMessage?: string | null;
 }
 const sentenceLabel = (value: string) =>
   value.charAt(0).toLocaleLowerCase('vi-VN') + value.slice(1);
@@ -274,7 +277,8 @@ export function CommandForm({
       pending.current = null;
       uploaded.current = [];
       setFiles([]);
-      setMessage('Thao tác đã được máy chủ xác nhận.');
+      setMessage('');
+      if (spec.successMessage !== null) toast.success(spec.successMessage ?? `Đã hoàn tất: ${sentenceLabel(spec.title)}.`);
       onSuccess(result);
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Thao tác chưa được xác nhận.');
@@ -561,14 +565,7 @@ export function CommandForm({
           {fileError && <small className="field-error" role="alert">{fileError}</small>}
         </div>
       )}
-      {message && (
-        <p
-          role={message.startsWith('Thao tác đã') ? 'status' : 'alert'}
-          className={message.startsWith('Thao tác đã') ? 'notice' : 'notice error'}
-        >
-          {message}
-        </p>
-      )}
+      {message && <p role="alert" className="notice error">{message}</p>}
       <button className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' secondary command-danger' : ''}`} disabled={busy || hasInvalidFields}>
         {busy ? 'Đang xử lý…' : spec.title}
       </button>

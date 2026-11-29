@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { RequestLocationDto } from '../requests/request-intake.dto';
 
 const trackingCode = /^[0-9A-HJKMNP-TV-Z]{10,16}$/;
@@ -20,6 +20,9 @@ export class MineQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
   declare limit?: number;
+
+  @IsOptional() @IsIn(['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS', 'RESOLVING', 'RESOLVED', 'CLOSED', 'REJECTED', 'DUPLICATE', 'CANCELLED'])
+  declare status?: string;
 }
 
 export class MineSearchDto extends MineQueryDto {

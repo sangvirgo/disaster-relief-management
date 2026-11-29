@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const decimalQuantity = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 export const pickupCodePattern = /^[0-9]{6}$/u;
@@ -50,6 +51,10 @@ export class MissionSupplyQueryDto {
 }
 
 export class SupplyQueueQueryDto {
+  /** Matches the team name or warehouse name (never the pickup code). */
+  @SearchTerm()
+  q?: string;
+
   @IsOptional() @IsIn(supplyRequestStatuses)
   status?: SupplyRequestStatus;
 

@@ -19,6 +19,8 @@ import {
 } from './supplyModel';
 import './supply.css';
 import './compact-operations.css';
+import { toast } from '../../components/toast';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 const STATUS_TABS: Array<{ id: SupplyStatus; label: string }> = [
   { id: 'READY', label: 'Chờ nhận hàng' },
@@ -38,6 +40,7 @@ type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
 export function SupplyQueuePage() {
   const filterId = useId();
   const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'READY');
+  const [search, setSearch] = useState('');
   const previousStatus = useRef(status);
   const [warehouseId, setWarehouseId] = useState('');
   const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
@@ -46,7 +49,6 @@ export function SupplyQueuePage() {
   const [next, setNext] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -73,6 +75,7 @@ export function SupplyQueuePage() {
     setError('');
     const params = new URLSearchParams({ status, limit: String(LIST_PAGE_SIZE) });
     if (warehouseId) params.set('warehouse_id', warehouseId);
+    if (search) params.set('q', search);
     if (cursor) params.set('cursor', cursor);
     api<QueuePage>('logistics', `/supply-requests/queue?${params}`)
       .then((page) => {
@@ -83,7 +86,7 @@ export function SupplyQueuePage() {
       .catch((cause) => { if (live) setError(cause instanceof Error ? cause.message : 'Không tải được danh sách giao hàng.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [status, warehouseId, cursor, revision]);
+  }, [status, warehouseId, search, cursor, revision]);
 
   // Teams keep arriving: refresh the waiting list every 30 seconds while nothing is open.
   useEffect(() => {
@@ -98,12 +101,11 @@ export function SupplyQueuePage() {
     setLoading(true);
     setStatus(value as SupplyStatus);
     setCursor('');
-    setNotice('');
   }
 
   function finished(message: string) {
     setDialog(null);
-    setNotice(message);
+    toast.success(message);
     setRevision((value) => value + 1);
   }
 
@@ -126,13 +128,14 @@ export function SupplyQueuePage() {
               onClick={() => setRevision((value) => value + 1)}>Làm mới</button>
           </div>
         </div>
+        <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
+          searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading} />
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}
-        {notice && <p className="notice success" role="status">{notice}</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
         <div id="supply-queue-tabpanel" role="tabpanel" aria-labelledby={`supply-queue-tab-${status}`}>
           {loading && rows.length === 0 ? <Skeleton rows={4} /> : rows.length === 0 && !error ? (
             <EmptyState
-              title={status === 'READY' ? 'Chưa có đội nào chờ nhận hàng' : 'Không có yêu cầu nào'}
+              title={search ? 'Không có yêu cầu phù hợp' : status === 'READY' ? 'Chưa có đội nào chờ nhận hàng' : 'Không có yêu cầu nào'}
               description={status === 'READY'
                 ? 'Khi trưởng đội gửi yêu cầu hàng từ nhiệm vụ, yêu cầu sẽ xuất hiện ở đây kèm danh sách hàng cần soạn.'
                 : 'Thử chọn trạng thái hoặc kho khác.'}

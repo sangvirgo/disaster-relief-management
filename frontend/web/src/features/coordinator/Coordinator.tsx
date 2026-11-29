@@ -363,7 +363,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   if (!['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status)) return <p className="notice">Nhiệm vụ đã chuyển sang {label(mission.status)}. Bấm Làm mới SOS để tải lại hồ sơ.</p>;
   const cancel = <SosCommandPopup
     key={`${missionId}-${mission.version}-cancel`}
-    spec={{ title: 'Hủy giao nhiệm vụ', tone: 'danger', service: 'response', path: `/missions/${missionId}/cancel`,
+    spec={{ title: 'Hủy giao nhiệm vụ', successMessage: 'Đã hủy nhiệm vụ.', tone: 'danger', service: 'response', path: `/missions/${missionId}/cancel`,
       version: mission.version, warning: 'Xác nhận hủy nhiệm vụ này? Đội sẽ không tiếp tục xử lý nhiệm vụ đã hủy.',
       fields: [{ name: 'reason', label: 'Lý do hủy nhiệm vụ', type: 'textarea', required: true, maxLength: 2000 }] }}
     onSuccess={onSuccess} onStale={onStale}
@@ -1617,6 +1617,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   )}
                   {secondaryCommand({
                     title: 'Từ chối yêu cầu',
+                    successMessage: 'Đã từ chối yêu cầu.',
                     service: 'response',
                     path: `/requests/${detail.id}/reject`,
                     version: detail.version,
@@ -1801,6 +1802,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {detail.status === 'RESOLVED' &&
                 command({
                   title: 'Đóng yêu cầu',
+                  successMessage: 'Đã đóng yêu cầu.',
                   hideTitle: true,
                   service: 'response',
                   path: `/requests/${detail.id}/close`,
@@ -1810,6 +1812,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {['RESOLVED', 'CLOSED'].includes(detail.status) &&
                 command({
                   title: 'Mở lại yêu cầu',
+                  successMessage: 'Đã mở lại yêu cầu.',
                   tone: 'secondary',
                   service: 'response',
                   path: `/requests/${detail.id}/reopen`,

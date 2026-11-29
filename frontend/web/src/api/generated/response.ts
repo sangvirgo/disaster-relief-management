@@ -4211,6 +4211,7 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["PageLimit"];
+                status?: string;
             };
             header?: never;
             path?: never;
@@ -4913,6 +4914,9 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["PageLimit"];
+                view?: string;
+                status?: string;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -5550,6 +5554,8 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["PageLimit"];
+                status?: string;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -6277,6 +6283,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["PageLimit"];
                 unread?: boolean;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -7063,6 +7070,7 @@ export interface operations {
                 availability?: string;
                 status?: string;
                 reporting_mode?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };

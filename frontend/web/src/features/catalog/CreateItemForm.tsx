@@ -12,6 +12,7 @@ function createSpec(types: TypeRow[], units: UnitRow[]): CommandSpec {
   return {
     title: 'Thêm vật phẩm',
     hideTitle: true,
+    successMessage: null,
     service: 'logistics',
     method: 'POST',
     path: '/items',

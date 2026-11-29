@@ -1662,7 +1662,10 @@ export interface operations {
         parameters: {
             query?: {
                 drive_id?: string;
+                campaign_id?: string;
+                warehouse_id?: string;
                 status?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -1856,6 +1859,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -1985,6 +1989,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -5555,6 +5560,8 @@ export interface operations {
             query?: {
                 warehouse_id?: string;
                 item_id?: string;
+                status?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -6093,6 +6100,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -7726,6 +7734,7 @@ export interface operations {
             query?: {
                 status?: string;
                 warehouse_id?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -9045,6 +9054,7 @@ export interface operations {
             query?: {
                 status?: string;
                 warehouse_id?: string;
+                q?: string;
                 cursor?: string;
                 limit?: number;
             };

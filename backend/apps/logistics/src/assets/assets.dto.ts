@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 export const WAREHOUSE_SERVICE_RADIUS_MIN_M = 1;
 export const WAREHOUSE_SERVICE_RADIUS_MAX_M = 200_000;
@@ -15,6 +16,10 @@ export class AssetPageQueryDto {
 
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE'])
   declare status?: 'ACTIVE' | 'INACTIVE';
+
+  /** Matches the warehouse name or address note. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class AssetPointDto {

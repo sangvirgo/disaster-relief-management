@@ -7,6 +7,7 @@ import { Pager } from '../../components/ui/Pager';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
 import { timeLabel } from '../../i18n/labels';
 import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
 
 type LatLng = { latitude: number; longitude: number };
 type NearestCampaign = {
@@ -170,7 +171,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
     setMessage('');
     try {
       await action();
-      setMessage(success);
+      toast.success(success);
       setCursor('');
       onChanged();
     } catch (cause) {
@@ -246,7 +247,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
     const attachedMessage = attachedCount > 0
       ? `Đã gắn ${attachedCount} SOS trong vùng mới.`
       : 'Chưa có SOS nào được gắn trong lần mở rộng này.';
-    setMessage(`Đã mở rộng vùng ${areaAnimation.name} đến ${km(areaAnimation.toRadiusM)} km. ${attachedMessage}`);
+    toast.success(`Đã mở rộng vùng ${areaAnimation.name} đến ${km(areaAnimation.toRadiusM)} km. ${attachedMessage}`);
     setCursor('');
     setRevision(value => value + 1);
     onChanged();

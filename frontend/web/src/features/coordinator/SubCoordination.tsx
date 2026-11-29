@@ -10,6 +10,7 @@ import { CampaignHotspots, type HotspotOverview, type HotspotTriage } from './Ca
 import { CampaignHistoryTab, type EngagementItem } from './CampaignHistory';
 import { engagementUrl } from './subCoordinationNavigation';
 import './campaign-coordination.css';
+import { toast } from '../../components/toast';
 
 type Engagement = EngagementItem & { last_active_at?: string };
 const tabs = ['routing', 'workspace', 'history', 'my-history'] as const;
@@ -119,6 +120,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
       const mine = await api<{ items: Engagement[] }>('response', '/me/engagements');
       setEngagements(mine.items);
       selectCampaign(campaignId); setTab('workspace'); setRefresh((value) => value + 1);
+      toast.success('Đã nhận điều phối chiến dịch.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể bắt đầu điều phối chiến dịch.'); }
     finally { setLoading(false); }
   }
@@ -131,6 +133,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
       setEngagements(remaining); selectCampaign(remaining[0]?.campaign_id ?? '');
       if (!remaining.length) setTab('routing');
       setRefresh((value) => value + 1);
+      toast.success('Đã dừng điều phối chiến dịch.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể dừng điều phối chiến dịch.'); }
     finally { setLoading(false); }
   }

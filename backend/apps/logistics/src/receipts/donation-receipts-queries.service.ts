@@ -11,6 +11,7 @@ import { driveScopeSql } from '../drives/drives.helpers';
 import { DonationPageQueryDto } from '../drives/donations.dto';
 import { DonationDisputePageQueryDto } from './donation-receipts.dto';
 import { readReceiptView } from './donation-receipts.read';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 interface TimeRow {
   id: string;
@@ -29,7 +30,7 @@ export class DonationReceiptsQueriesService {
     const permissions: Permission[] = ['DONATION_INTAKE', 'DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-deliveries', user_id: session.userId, grants: session.grants,
       drive_id: query.drive_id ?? null, campaign_id: query.campaign_id ?? null,
-      warehouse_id: query.warehouse_id ?? null, status: query.status ?? null };
+      warehouse_id: query.warehouse_id ?? null, status: query.status ?? null, ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validTimeCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
 
@@ -39,6 +40,12 @@ export class DonationReceiptsQueriesService {
     if (query.campaign_id) conditions.push(`d.campaign_id=$${values.push(query.campaign_id)}`);
     if (query.warehouse_id) conditions.push(`d.intake_warehouse_id=$${values.push(query.warehouse_id)}`);
     if (query.status) conditions.push(`dd.status=$${values.push(query.status)}`);
+    const deliveryPattern = searchPattern(query.q);
+    if (deliveryPattern) {
+      const parameter = `$${values.push(deliveryPattern)}`;
+      // The list masks donor phones, so the phone is not searchable here either.
+      conditions.push(`(dd.public_code ILIKE ${parameter} ESCAPE '!' OR dd.donor_name ILIKE ${parameter} ESCAPE '!' OR d.title ILIKE ${parameter} ESCAPE '!')`);
+    }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);
       conditions.push(`(dd.created_at,dd.id)<($${values.length - 1}::timestamptz,$${values.length}::uuid)`);
@@ -97,13 +104,18 @@ export class DonationReceiptsQueriesService {
     const session = await this.sessions.require(request);
     const permissions: Permission[] = ['DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-disputes', user_id: session.userId, grants: session.grants,
-      status: query.status ?? null };
+      status: query.status ?? null, ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validTimeCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
 
     const values: unknown[] = [];
     const conditions = [driveScopeSql(session.grants, values, permissions, 'd')];
     if (query.status) conditions.push(`dis.status=$${values.push(query.status)}`);
+    const disputePattern = searchPattern(query.q);
+    if (disputePattern) {
+      const parameter = `$${values.push(disputePattern)}`;
+      conditions.push(`(dd.public_code ILIKE ${parameter} ESCAPE '!' OR d.title ILIKE ${parameter} ESCAPE '!' OR dis.reason ILIKE ${parameter} ESCAPE '!')`);
+    }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);
       conditions.push(`(dis.opened_at,dis.id)<($${values.length - 1}::timestamptz,$${values.length}::uuid)`);

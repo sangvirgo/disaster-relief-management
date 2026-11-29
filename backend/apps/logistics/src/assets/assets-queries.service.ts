@@ -11,11 +11,12 @@ import { AssetPageQueryDto } from './assets.dto';
 import {
   assetSelect, assetView, AssetKind, AssetRow, findAsset, requireAnyAssetManage,
 } from './assets.helpers';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
-function filtersFor(kind: AssetKind, userId: string, grants: unknown[], status?: string): Record<string, unknown> {
-  return { route: `logistics.${kind}`, user_id: userId, grants, status: status ?? null };
+function filtersFor(kind: AssetKind, userId: string, grants: unknown[], status?: string, q?: string): Record<string, unknown> {
+  return { route: `logistics.${kind}`, user_id: userId, grants, status: status ?? null, ...(q ? { q } : {}) };
 }
 
 function scopeWhere(grants: readonly Grant[], _values: unknown[]): string {
@@ -33,7 +34,7 @@ export class AssetsQueriesService {
   async list(kind: AssetKind, query: AssetPageQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     requireAnyAssetManage(session);
-    const filters = filtersFor(kind, session.userId, session.grants, query.status);
+    const filters = filtersFor(kind, session.userId, session.grants, query.status, query.q);
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string' || !uuidPattern.test(cursor.id) || cursor.sort[0] !== cursor.id)) {
       throw new AppError('CURSOR_INVALID', { status: 400 });
@@ -44,6 +45,11 @@ export class AssetsQueriesService {
     if (query.status) {
       values.push(query.status);
       conditions.push(`a.status=$${values.length}`);
+    }
+    const pattern = searchPattern(query.q);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      conditions.push(`(a.name ILIKE ${parameter} ESCAPE '!' OR a.address_note ILIKE ${parameter} ESCAPE '!')`);
     }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);

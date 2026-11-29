@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 export class CampaignPageQueryDto {
   @IsOptional() @IsString() @MaxLength(2_000)
@@ -9,6 +10,15 @@ export class CampaignPageQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
   declare limit?: number;
+}
+
+export class CampaignListQueryDto extends CampaignPageQueryDto {
+  @IsOptional() @IsIn(['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'])
+  declare status?: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
+
+  /** Matches the campaign name or objective. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class CampaignHistoryQueryDto extends CampaignPageQueryDto {

@@ -18,6 +18,8 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { TeamCreateForm, TeamSkillsForm, type Skill } from './TeamSetupForms';
 import { DetailSurface } from '../../components/DetailSurface';
 import './teams-page.css';
+import { toast } from '../../components/toast';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 const ignoreManageChange = () => {};
 
@@ -67,9 +69,9 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   useEffect(() => setDetailTab('overview'), [selectedId]);
   const [mode, setMode] = useState('');
   const [status, setStatus] = useState('ACTIVE');
+  const [search, setSearch] = useState('');
   const [externalCreate, setExternalCreate] = useState(false);
-  const [message, setMessage] = useState('');
-  const teamPages = useCursorPages<Team>('response', `/teams?status=${status}${mode ? `&reporting_mode=${mode}` : ''}`, LIST_PAGE_SIZE);
+  const teamPages = useCursorPages<Team>('response', `/teams?${new URLSearchParams({ ...(status ? { status } : {}), ...(mode ? { reporting_mode: mode } : {}), ...(search ? { q: search } : {}) })}`, LIST_PAGE_SIZE);
   const teams = teamPages.items;
 
   const [addMemberOpen, setAddMemberOpen] = useState(false);
@@ -102,15 +104,16 @@ export function CoordinatorTeams({ user }: { user: Me }) {
         {canManageExternal && <Button type="button" onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
         <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button></div></div>
       <p>Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
-      <div className="team-list-filters">
-        <label>Cách cập nhật<Dropdown value={mode} onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
-          <option value="">Tất cả đội</option><option value="COORDINATOR">Đội ngoài hệ thống</option><option value="APP">Đội dùng ứng dụng</option>
-        </Dropdown></label>
-        <label>Trạng thái<Dropdown value={status} onChange={(event) => { setStatus(event.target.value); closeDetail(); }}>
-          <option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Ngừng sử dụng</option>
-        </Dropdown></label>
-      </div>
-      {message && <p className="notice success" role="status">{message}</p>}
+      <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên hoặc đầu mối liên hệ"
+        searchPlaceholder="Tên đội hoặc đầu mối liên hệ" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
+        statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
+        extraActive={Boolean(mode)} onClear={() => setMode('')} summary={<><strong>{teams.length}</strong> đội trên trang</>}>
+        <span className="filter-bar__select" data-static-label>
+          <Dropdown value={mode} aria-label="Cách cập nhật" onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
+            <option value="">Mọi cách cập nhật</option><option value="COORDINATOR">Đội ngoài hệ thống</option><option value="APP">Đội dùng ứng dụng</option>
+          </Dropdown>
+        </span>
+      </ListFilters>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">
@@ -123,10 +126,12 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           <td><Button type="button" variant="secondary" aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}>Chi tiết</Button></td>
         </tr>)}</tbody>
       </table></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}
-      {!loading && !teams.length && !error && teamPages.page === 0 && <EmptyState title="Chưa có đội cứu hộ" description="Hiện chưa có đội trong phạm vi quản lý của bạn." />}
+      {!loading && !teams.length && !error && teamPages.page === 0 && (search || mode || status !== 'ACTIVE'
+        ? <EmptyState title="Không có đội phù hợp" description="Không có đội nào khớp với bộ lọc hiện tại." />
+        : <EmptyState title="Chưa có đội cứu hộ" description="Hiện chưa có đội trong phạm vi quản lý của bạn." />)}
     </Card>
     {canManageExternal && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label={externalCreate ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'} className="team-create-dialog">
-      {showCreate && <TeamCreateForm externalOnly={externalCreate || !isAdmin} skills={skills} onSuccess={() => { setShowCreate(false); setMessage('Đã thêm đội.'); refresh(); }} />}
+      {showCreate && <TeamCreateForm externalOnly={externalCreate || !isAdmin} skills={skills} onSuccess={() => { setShowCreate(false); toast.success('Đã thêm đội.'); refresh(); }} />}
     </DetailSurface>}
     {selected && <DetailSurface key={`${selected.id}:${selected.version}`} modal open protectUnsaved onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
       <Tabs items={[{id: 'overview', label: 'Tổng quan'}, ...((isAdmin || (external && (canManageExternal || canReportPosition))) ? [{id: 'manage', label: 'Cập nhật đội'}] : []), ...(isAdmin ? [{id: 'members', label: 'Thành viên'}] : [])]} value={detailTab} onChange={setDetailTab} ariaLabel="Chi tiết đội cứu hộ" idBase="team-detail" />
@@ -136,7 +141,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       </div>
       <div hidden={detailTab !== 'manage'} role="tabpanel" aria-labelledby="team-detail-tab-manage">
       {external && canManageExternal && <CommandForm key={`profile-${selected.id}-${selected.version}`} spec={{
-        title: 'Cập nhật đội ngoài hệ thống', service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
+        title: 'Cập nhật đội ngoài hệ thống', successMessage: 'Đã cập nhật thông tin đội ngoài hệ thống.', service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
         fields: [
           { name: 'name', label: 'Tên đội', required: true, maxLength: 200, initialValue: selected.name },
           { name: 'external_contact_note', label: 'Đầu mối liên hệ', type: 'textarea', required: true, maxLength: 1000, initialValue: selected.external_contact_note ?? '' },
@@ -154,12 +159,12 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       {external && canManageExternal && <section className="team-member-section">
         <p>Ngừng sử dụng sẽ gỡ đội khỏi danh sách giao mới và giữ nguyên lịch sử. Đội còn nhiệm vụ đang mở phải được xử lý trước.</p>
         <CommandForm key={`status-${selected.id}-${selected.version}`} spec={{
-          title: selected.status === 'ACTIVE' ? 'Ngừng sử dụng đội' : 'Khôi phục đội',
+          title: selected.status === 'ACTIVE' ? 'Ngừng sử dụng đội' : 'Khôi phục đội', successMessage: null,
           tone: selected.status === 'ACTIVE' ? 'danger' : 'secondary', hideTitle: true,
           service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
           warning: selected.status === 'ACTIVE' ? `Ngừng sử dụng đội ${selected.name}? Lịch sử vẫn được giữ lại.` : `Khôi phục đội ${selected.name}?`,
           build: () => ({ status: selected.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
-        }} onSuccess={() => { setMessage('Đã cập nhật trạng thái đội.'); closeDetail(); refresh(); }} onStale={refresh} />
+        }} onSuccess={() => { toast.success('Đã cập nhật trạng thái đội.'); closeDetail(); refresh(); }} onStale={refresh} />
       </section>}
       </div>
       {isAdmin && <section hidden={detailTab !== 'members'} role="tabpanel" aria-labelledby="team-detail-tab-members" className="team-member-section" aria-label="Thành viên đội">

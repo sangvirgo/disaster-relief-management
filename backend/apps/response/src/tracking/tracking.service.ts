@@ -107,7 +107,7 @@ export class TrackingService {
     const searchQuery = 'q' in query ? query.q : undefined;
     const search = searchQuery?.trim().toUpperCase() ?? '';
     const searchTerms = requestSearchTerms(searchQuery);
-    const filters = { reporter_user_id: session.userId, q: search, reporter_phone: searchTerms.reporterPhone };
+    const filters = { reporter_user_id: session.userId, q: search, reporter_phone: searchTerms.reporterPhone, ...(query.status ? { status: query.status } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const rows = await this.dataSource.query(
       `SELECT id, tracking_code, status, received_at,
@@ -120,9 +120,10 @@ export class TrackingService {
         WHERE reporter_user_id = $1
           AND (($2::text IS NULL AND $3::text IS NULL) OR tracking_code ILIKE $2 ESCAPE '!' OR reporter_contact_phone=$3)
           AND ($4::timestamptz IS NULL OR (received_at, id) < ($4::timestamptz, $5::uuid))
+          AND ($7::text IS NULL OR status=$7)
         ORDER BY received_at DESC, id DESC LIMIT $6`,
       [session.userId, searchTerms.trackingCodePattern, searchTerms.reporterPhone,
-        cursor?.sort[0] ?? null, cursor?.id ?? null, (query.limit ?? 50) + 1],
+        cursor?.sort[0] ?? null, cursor?.id ?? null, (query.limit ?? 50) + 1, query.status ?? null],
     ) as Array<{ id: string; tracking_code: string; status: string; received_at: Date | string; cursor_received_at: string; rescue_progress?: { active: number; completed: number } }>;
     const more = rows.length > (query.limit ?? 50);
     const page = rows.slice(0, query.limit ?? 50);

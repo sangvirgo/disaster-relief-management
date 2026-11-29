@@ -7,6 +7,7 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { StockAdjustmentListQueryDto, StockListQueryDto, StockPageQueryDto } from './stock.dto';
 import { hasWarehouseScope, stockWarehouseScopeSql } from './stock.scope';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -36,6 +37,8 @@ export class StockQueriesService {
     const filters = filterHash('logistics.stock', session.userId, session.grants, {
       warehouse_id: query.warehouse_id ?? null,
       item_id: query.item_id ?? null,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.q ? { q: query.q } : {}),
     });
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     if (cursor && !validIdCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
@@ -49,6 +52,14 @@ export class StockQueriesService {
     if (query.item_id) {
       values.push(query.item_id);
       conditions.push(`b.item_id=$${values.length}`);
+    }
+    if (query.status === 'IN_STOCK') conditions.push('b.on_hand-b.reserved>0');
+    if (query.status === 'OUT_OF_STOCK') conditions.push('b.on_hand-b.reserved<=0');
+    if (query.status === 'RESERVED') conditions.push('b.reserved>0');
+    const pattern = searchPattern(query.q);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      conditions.push(`(i.name ILIKE ${parameter} ESCAPE '!' OR it.display_name ILIKE ${parameter} ESCAPE '!')`);
     }
     if (cursor) {
       values.push(cursor.id, cursor.id);

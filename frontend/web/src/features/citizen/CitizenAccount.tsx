@@ -7,6 +7,7 @@ import { fetchAll } from '../../api/fetchAll';
 import { allowedPages, allowedWorkspaces, workspaceLabels } from '../../app/catalog';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
+import { Dropdown } from '../../components/ui/Dropdown';
 
 type OwnedRequest = {
   id: string;
@@ -16,6 +17,9 @@ type OwnedRequest = {
   rescue_progress?: RescueProgress;
 };
 type OwnedPage = { items: OwnedRequest[]; more: boolean; cursor?: string };
+
+const CITIZEN_REQUEST_STATUSES = ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS', 'RESOLVING',
+  'RESOLVED', 'CLOSED', 'REJECTED', 'DUPLICATE', 'CANCELLED'] as const;
 
 export function requestStatusTone(status: string): string {
   if (['REJECTED', 'CANCELLED', 'DUPLICATE'].includes(status)) return 'danger';
@@ -45,6 +49,7 @@ export function CitizenRequests({
   const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [searchError, setSearchError] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -52,6 +57,7 @@ export function CitizenRequests({
     setError('');
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
+    if (statusFilter) params.set('status', statusFilter);
     const request = searchTerm
       ? api<OwnedPage>('response', '/requests/mine/search', {
         method: 'POST',
@@ -72,7 +78,7 @@ export function CitizenRequests({
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [cursor, revision, searchTerm, user.id]);
+  }, [cursor, revision, searchTerm, statusFilter, user.id]);
 
   function refresh() {
     setCursor('');
@@ -112,8 +118,15 @@ export function CitizenRequests({
           <input id="account-request-search-input" type="search" value={search} maxLength={10}
             onChange={(event) => { setSearch(event.target.value.toUpperCase()); setSearchError(''); }} placeholder="Nhập mã SOS" autoComplete="off" aria-invalid={Boolean(searchError)} />
           <button type="submit" className="button secondary" disabled={loading}>Tìm kiếm</button>
-          {searchTerm && <button type="button" className="button secondary" disabled={loading}
-            onClick={() => { setSearch(''); setItems([]); setNext(''); setCursor(''); setSearchTerm(''); }}>Xóa lọc</button>}
+          <span className="filter-bar__select" data-static-label>
+            <Dropdown value={statusFilter} aria-label="Lọc theo trạng thái SOS"
+              onChange={(event) => { setItems([]); setNext(''); setCursor(''); setStatusFilter(event.target.value); }}>
+              <option value="">Tất cả trạng thái</option>
+              {CITIZEN_REQUEST_STATUSES.map((status) => <option key={status} value={status}>{requestStatusLabel(status)}</option>)}
+            </Dropdown>
+          </span>
+          {(searchTerm || statusFilter) && <button type="button" className="button secondary" disabled={loading}
+            onClick={() => { setSearch(''); setItems([]); setNext(''); setCursor(''); setSearchTerm(''); setStatusFilter(''); }}>Xóa lọc</button>}
         </div>
         {searchError && <small className="field-error" role="alert">{searchError}</small>}
       </form>

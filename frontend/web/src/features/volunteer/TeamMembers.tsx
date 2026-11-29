@@ -5,6 +5,7 @@ import { ListNav } from '../../components/ui/Pager';
 import { confirmAction } from '../../components/confirmAction';
 import { DetailSurface } from '../../components/DetailSurface';
 import './team-members.css';
+import { toast } from '../../components/toast';
 
 type Member = { user_id: string; display_name: string; member_role: 'LEADER' | 'MEMBER' };
 type MemberPage = { items: Member[]; can_manage_members: boolean; cursor?: string; more: boolean };
@@ -27,7 +28,6 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const [searchError, setSearchError] = useState('');
-  const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
   const pendingAdd = useRef<{ userId: string; key: string } | null>(null);
   const searchGeneration = useRef(0);
@@ -63,7 +63,6 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     setSelectedCandidate(null);
     setCandidateNext('');
     setCandidateCursor('');
-    setMessage('');
     setSearchError('');
     pendingAdd.current = null;
   }, [teamId]);
@@ -155,7 +154,6 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   async function add(candidate: Candidate) {
     setBusyId(candidate.user_id);
     setSearchError('');
-    setMessage('');
     if (pendingAdd.current?.userId !== candidate.user_id)
       pendingAdd.current = { userId: candidate.user_id, key: newCommandKey() };
     try {
@@ -164,7 +162,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       });
       pendingAdd.current = null;
       setCandidates((current) => current.filter((item) => item.user_id !== candidate.user_id));
-      setMessage(`Đã thêm ${candidate.display_name} vào đội.`);
+      toast.success(`Đã thêm ${candidate.display_name} vào đội.`);
       setMemberCursor('');
       setRevision((value) => value + 1);
       closeAddDialog(true);
@@ -179,12 +177,11 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     if (!(await confirmAction(`Đưa ${member.display_name} ra khỏi đội?`))) return;
     setBusyId(member.user_id);
     setError('');
-    setMessage('');
     try {
       await api('response', `/teams/${teamId}/members/${member.user_id}/remove`, {
         method: 'POST', idempotencyKey: newCommandKey(),
       });
-      setMessage(`Đã đưa ${member.display_name} ra khỏi đội.`);
+      toast.success(`Đã đưa ${member.display_name} ra khỏi đội.`);
       setMemberCursor('');
       setRevision((value) => value + 1);
     } catch (cause) {
@@ -213,7 +210,6 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       </article>)}
     </div>
     <ListNav page={memberPage} hasNext={Boolean(memberNext)} loading={loading} onPrev={prevMembers} onNext={() => memberNext && setMemberCursor(memberNext)} count={members.length} noun="thành viên" />
-    {message && <p className="notice success" role="status">{message}</p>}
     {addOpen && <DetailSurface modal open canClose={() => !busyId} onClose={closeAddDialog} label="Thêm thành viên vào đội" heading="Thêm thành viên" className="team-member-dialog"><div className="team-member-add">
       {!loading && !canManage && <p className="notice error" role="alert">Bạn không có quyền thêm thành viên vào đội này.</p>}
       {canManage && <>

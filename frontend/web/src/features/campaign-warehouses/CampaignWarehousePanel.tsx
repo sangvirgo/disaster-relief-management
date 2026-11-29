@@ -14,6 +14,7 @@ import {
 } from '../../i18n/supplyLabels';
 import { distanceLabel, type CampaignWarehouseRow, type CampaignWarehouseView } from '../supply-gaps/supplyModel';
 import '../supply-gaps/supply-gaps.css';
+import { toast } from '../../components/toast';
 
 type Named = { id?: string; name?: string };
 
@@ -26,7 +27,6 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
   const [warehouseNames, setWarehouseNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
   const [action, setAction] = useState<'primary' | 'reevaluate' | null>(null);
 
@@ -50,9 +50,9 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
     return () => { live = false; };
   }, []);
 
-  function reload(message: string) {
+  function reload(message: string, tone: 'success' | 'warning' = 'success') {
     setAction(null);
-    setNotice(message);
+    toast[tone](message);
     setRevision((value) => value + 1);
   }
 
@@ -64,6 +64,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
 
   const primarySpec = (current: CampaignWarehouseView): CommandSpec => ({
     title: 'Đổi kho chính',
+    successMessage: null,
     service: 'logistics',
     method: 'PUT',
     path: `/campaigns/${encodeURIComponent(campaignId)}/primary-warehouse`,
@@ -85,6 +86,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
 
   const reevaluateSpec: CommandSpec = {
     title: 'Tính lại kho phục vụ',
+    successMessage: null,
     service: 'logistics',
     path: `/campaigns/${encodeURIComponent(campaignId)}/warehouses/reevaluate`,
     warning: 'Xác nhận tính lại kho phục vụ cho chiến dịch này?',
@@ -107,7 +109,6 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
   return (
     <section className="campaign-warehouse-panel" aria-labelledby={`campaign-warehouse-title-${campaignId}`}>
       <h3 id={`campaign-warehouse-title-${campaignId}`}>Kho phục vụ chiến dịch</h3>
-      {notice && <p className="notice" role="status">{notice}</p>}
       {loading && <Skeleton rows={2} label="Đang tải kho phục vụ…" />}
       {error && <p className="notice error" role="alert">{error}</p>}
       {view && !loading && (
@@ -186,7 +187,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
               key={`primary-${view.assignment_version}`}
               spec={primarySpec(view)}
               onSuccess={() => reload('Đã đổi kho chính của chiến dịch.')}
-              onStale={() => reload('Kho phục vụ đã thay đổi. Dữ liệu đã được tải lại; hãy kiểm tra trước khi đổi.')}
+              onStale={() => reload('Kho phục vụ đã thay đổi. Dữ liệu đã được tải lại; hãy kiểm tra trước khi đổi.', 'warning')}
             />
           )}
           {canManage && action === 'reevaluate' && (
@@ -194,7 +195,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
               key={`reevaluate-${view.assignment_version}`}
               spec={reevaluateSpec}
               onSuccess={() => reload('Đã tính lại kho phục vụ.')}
-              onStale={() => reload('Kho phục vụ đã thay đổi. Dữ liệu đã được tải lại.')}
+              onStale={() => reload('Kho phục vụ đã thay đổi. Dữ liệu đã được tải lại.', 'warning')}
             />
           )}
         </>

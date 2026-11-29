@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const skillCodePattern = /^[A-Z0-9_]{2,40}$/u;
 
@@ -21,6 +22,10 @@ export class TeamPageQueryDto {
   /** COORDINATOR lists teams without accounts (police, army, local groups) whose updates a coordinator records. */
   @IsOptional() @IsIn(['APP', 'COORDINATOR'])
   declare reporting_mode?: 'APP' | 'COORDINATOR';
+
+  /** Matches the team name or the external contact note. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class TeamMembersPageQueryDto {

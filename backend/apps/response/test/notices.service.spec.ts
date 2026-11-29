@@ -32,7 +32,7 @@ describe('NoticesService', () => {
     expect(decodeKeysetCursor(page.cursor!, { recipient_user_id: userId }).sort).toEqual([exactTime]);
     expect(dataSource.query.mock.calls[0]?.[0]).toContain('recipient_user_id=$1');
     expect(dataSource.query.mock.calls[0]?.[0]).toContain('ORDER BY created_at DESC,id DESC');
-    expect(dataSource.query.mock.calls[0]?.[1]).toEqual([userId, null, null, 2]);
+    expect(dataSource.query.mock.calls[0]?.[1]).toEqual([userId, null, null, 2, null]);
   });
 
   it('filters unread notices without accepting another recipient cursor', async () => {

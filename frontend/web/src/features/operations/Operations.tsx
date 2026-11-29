@@ -21,6 +21,7 @@ import { useUrlView } from '../../app/useUrlView';
 import { useUrlRecord } from '../../app/useUrlRecord';
 import { canNavigateAway } from '../../app/navigationGuard';
 import { assetViews, reportViews, reviewViews } from '../../app/routeViews';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type Row = Record<string, unknown> & {
   id?: string;
@@ -127,6 +128,27 @@ function CountDisclosure({ held, children }: { held: boolean; children: ReactNod
   return held ? <details className="receipt-count-disclosure"><summary>Xem xét hàng đang tạm giữ</summary>{children}</details> : <>{children}</>;
 }
 
+type OperationListFilter = { label: string; placeholder: string; statusLabel?: string; statuses?: readonly (readonly [string, string])[] };
+/** Server-side keyword (and, where the list has no other status control, status) filters per operations list. */
+function operationListFilter(page: string, reviewTab: string): OperationListFilter | null {
+  if (page === 'drives') return {
+    label: 'Tìm đợt quyên góp theo tên, mô tả hoặc kho', placeholder: 'Tên đợt, mô tả hoặc kho', statusLabel: 'Trạng thái đợt',
+    statuses: [['DRAFT', 'Bản nháp'], ['OPEN', 'Đang mở'], ['PAUSED', 'Tạm dừng'], ['CLOSED', 'Đã đóng']],
+  };
+  if (page === 'intake' || (page === 'review' && reviewTab === 'receipts')) return {
+    label: 'Tìm phiếu theo mã phiếu, tên người gửi hoặc đợt', placeholder: 'Mã phiếu, tên người gửi hoặc đợt',
+  };
+  if (page === 'review' && reviewTab === 'disputes') return {
+    label: 'Tìm khiếu nại theo mã phiếu, đợt hoặc lý do', placeholder: 'Mã phiếu, đợt hoặc lý do', statusLabel: 'Trạng thái khiếu nại',
+    statuses: [['OPEN', 'Đang mở'], ['RESOLVED', 'Đã giải quyết']],
+  };
+  if (page === 'stock') return {
+    label: 'Tìm tồn kho theo vật phẩm hoặc nhóm hàng', placeholder: 'Tên vật phẩm hoặc nhóm hàng', statusLabel: 'Tình trạng tồn',
+    statuses: [['IN_STOCK', 'Còn hàng'], ['OUT_OF_STOCK', 'Hết hàng'], ['RESERVED', 'Có hàng đang giữ']],
+  };
+  return null;
+}
+
 export function Operations({ page, user }: { page: string; user: Me }) {
   const rights = roles(user);
   const [asset] = useUrlView('view', assetViews, 'warehouses');
@@ -140,6 +162,16 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const initialReportFilters = useRef({ warehouse: false });
   const [items, setItems] = useState<Row[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
+  // Keyword and status filters for the record lists; reset whenever the list itself changes.
+  const [listSearch, setListSearch] = useState('');
+  const [listStatus, setListStatus] = useState('');
+  const listKey = `${page}:${reviewTab}:${report}`;
+  const previousListKey = useRef(listKey);
+  if (previousListKey.current !== listKey) {
+    previousListKey.current = listKey;
+    if (listSearch) setListSearch('');
+    if (listStatus) setListStatus('');
+  }
   useEffect(() => {
     try { sessionStorage.setItem(`operations-filters:${user.id}`, JSON.stringify({ warehouse })); }
     catch { /* Filtering remains available when browser storage is disabled. */ }
@@ -263,6 +295,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   if ((page === 'stock' || (page === 'reports' && report === 'stock-summary')) && warehouse)
     params.set('warehouse_id', warehouse);
   if (cursor) params.set('cursor', cursor);
+  const listFilter = operationListFilter(page, reviewTab);
+  if (listFilter && listSearch) params.set('q', listSearch);
+  if (listFilter?.statuses && listStatus) params.set('status', listStatus);
   if (page === 'intake' || (page === 'review' && reviewTab === 'receipts')) {
     if (receiptCampaign) params.set('campaign_id', receiptCampaign);
     if (receiptWarehouse) params.set('warehouse_id', receiptWarehouse);
@@ -467,6 +502,13 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {page === 'review' && <p className="receipt-filter-hint" role="status">{reviewWorkOptions.find(option => option.value === receiptStatus)?.hint || 'Lọc theo trạng thái phiếu trong phạm vi bạn được phép xem.'}</p>}
           </div>
         )}
+        {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
+          searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
+          {...(listFilter.statuses ? {
+            status: listStatus, statuses: listFilter.statuses, statusLabel: listFilter.statusLabel,
+            onStatus: (value: string) => { setListStatus(value); setCursor(''); setSelected(null); setDetail(null); },
+          } : {})}
+          summary={<><strong>{items.length}</strong> mục trên trang</>} />}
         {page === 'reports' && (
           <>
             <div className="tabs">

@@ -4,6 +4,7 @@ import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID,
   Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const decimalPattern = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
@@ -16,6 +17,10 @@ export class DrivePageQueryDto {
 
   @IsOptional() @IsIn(['DRAFT', 'OPEN', 'PAUSED', 'CLOSED'])
   status?: 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';
+
+  /** Matches the drive title, description or intake warehouse name (staff list only). */
+  @SearchTerm()
+  q?: string;
 
   /** Public list only: the caller's position. When both are present, drives are ordered nearest first. */
   @IsOptional() @Type(() => Number) @IsNumber() @Min(-90) @Max(90)

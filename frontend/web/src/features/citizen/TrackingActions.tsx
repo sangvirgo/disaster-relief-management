@@ -12,6 +12,7 @@ import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import type { components as ResponseComponents } from '../../api/generated/response';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
@@ -174,7 +175,7 @@ export function TrackingActions({
           return;
         }
       }
-      setMessage(hasSupplementChanges ? 'Thông tin bổ sung đã được máy chủ tiếp nhận.' : 'Ảnh hoặc video hiện trường đã được máy chủ tiếp nhận.');
+      toast.success(hasSupplementChanges ? 'Thông tin bổ sung đã được máy chủ tiếp nhận.' : 'Ảnh hoặc video hiện trường đã được máy chủ tiếp nhận.');
       try {
         await onUpdated();
       } catch {
@@ -204,7 +205,7 @@ export function TrackingActions({
         setGpsAccuracy(coords.accuracy);
         setGpsCapturedAt(new Date(timestamp).toISOString());
         supplementKey.current = null;
-        setMessage('Đã lấy vị trí hiện tại. Hãy kiểm tra trước khi gửi.');
+        toast.info('Đã lấy vị trí hiện tại. Hãy kiểm tra trước khi gửi.');
       },
       () => { if (attempt === locationAttempt.current) setMessage('Không thể lấy vị trí hiện tại. Hãy thử tìm trên bản đồ.'); },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -225,9 +226,7 @@ export function TrackingActions({
         body: { tracking_code: code.trim() },
         idempotencyKey: newCommandKey(),
       });
-      setMessage(
-        'Yêu cầu đã được gắn với tài khoản. Từ lần tra cứu tiếp theo, hãy dùng tài khoản của bạn.'
-      );
+      toast.success('Yêu cầu đã được gắn với tài khoản. Từ lần tra cứu tiếp theo, hãy dùng tài khoản của bạn.');
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Chưa gắn được yêu cầu với tài khoản.');
     } finally {

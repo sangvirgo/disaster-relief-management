@@ -13,6 +13,7 @@ import { auditTypes } from '../../app/routeViews';
 import { fetchAll } from '../../api/fetchAll';
 import { AuditDateRangePicker, type DateRangeValue } from './AuditDateRangePicker';
 import './admin-audit.css';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type Row = Record<string, unknown> & {
   id?: string;
@@ -231,6 +232,7 @@ export function Admin({ page }: { page: string }) {
   const [auditDateError, setAuditDateError] = useState('');
   useEffect(() => { setCursor(''); }, [auditType]);
   const [query, setQuery] = useState('');
+  const [userStatus, setUserStatus] = useState('');
   const searchTerm = query.trim();
   const queryError = page === 'users' && searchTerm.length > 64 ? 'Từ khóa tìm kiếm không được vượt quá 64 ký tự.' : '';
   const auditParams = new URLSearchParams({ entity_type: auditType });
@@ -256,6 +258,7 @@ export function Admin({ page }: { page: string }) {
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
     if (searchTerm && listPath === '/users') params.set('query', searchTerm);
+    if (userStatus && listPath === '/users') params.set('status', userStatus);
     const path = listPath + (params.size ? `${listPath.includes('?') ? '&' : '?'}${params}` : '');
     api<Page>('identity', path)
       .then((value) => {
@@ -273,7 +276,7 @@ export function Admin({ page }: { page: string }) {
     return () => {
       live = false;
     };
-  }, [listPath, cursor, searchTerm, queryError, revision]);
+  }, [listPath, cursor, searchTerm, userStatus, queryError, revision]);
   useEffect(() => {
     if (!selected) return;
     if (!['users', 'grants', 'overview'].includes(page)) {
@@ -416,31 +419,21 @@ export function Admin({ page }: { page: string }) {
               : 'Không còn bản ghi phù hợp ở các trang cũ hơn.'}
           </p>
         )}
-        {['users', 'grants'].includes(page) && (
-          <label className="filter">
-            Tìm theo tiền tố tên
-            <input
-              aria-label="Tìm theo tiền tố tên"
-              maxLength={65}
-              aria-invalid={Boolean(queryError)}
-              aria-describedby={queryError ? 'admin-search-error' : undefined}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setCursor('');
-              }}
-              placeholder="Tên đăng nhập hoặc tên hiển thị"
-            />
-            {queryError && <small className="field-error" id="admin-search-error" role="alert">{queryError}</small>}
-          </label>
-        )}
+        {['users', 'grants'].includes(page) && <>
+          <ListFilters search={query} onSearch={(value) => { setQuery(value); setCursor(''); }} maxLength={65}
+            searchLabel="Tìm người dùng theo tiền tố tên đăng nhập hoặc tên hiển thị" searchPlaceholder="Tên đăng nhập hoặc tên hiển thị"
+            status={userStatus} onStatus={(value) => { setUserStatus(value); setCursor(''); }} statusLabel="Trạng thái tài khoản"
+            statuses={[['ACTIVE', 'Đang hoạt động'], ['DISABLED', 'Đã vô hiệu hóa']]} loading={loading}
+            summary={<><strong>{items.length}</strong> người dùng trên trang</>} />
+          {queryError && <small className="field-error" id="admin-search-error" role="alert">{queryError}</small>}
+        </>}
         {loading && <p role="status">Đang tải…</p>}
         {error && (
           <p role="alert" className="notice error">
             {error}
           </p>
         )}
-        {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
+        {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : searchTerm || userStatus ? 'Không có người dùng phù hợp với bộ lọc.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
         {items.length > 0 && page === 'audit' && (
           <div className="record-list admin-audit-list">
             {items.map((item, index) => (

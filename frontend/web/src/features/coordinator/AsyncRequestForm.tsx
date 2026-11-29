@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { label } from '../../i18n/labels';
 import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
 
 type Kind = 'cancel' | 'resolve';
 export type ResolveBasis = 'RESCUE_COMPLETED' | 'SUPPLY_ONLY' | 'NO_ACTION_REQUIRED';
@@ -40,6 +41,10 @@ export function AsyncRequestForm({
   const [basis, setBasis] = useState<string>(kind === 'resolve' ? suggestedBasis ?? '' : '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const announceTerminal = (finalState: string) => {
+    if (finalState === 'COMPLETED') toast.success(kind === 'cancel' ? 'Đã hủy yêu cầu.' : 'Đã kết thúc xử lý SOS.');
+    else toast.warning('Thao tác đã được hủy; hồ sơ trở về trạng thái trước đó.');
+  };
   const [operationId, setOperationId] = useState('');
   const [state, setState] = useState('');
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -66,6 +71,7 @@ export function AsyncRequestForm({
           if (['COMPLETED', 'ABORTED'].includes(result.state) && !terminalHandled.current) {
             terminalHandled.current = true;
             key.current = null;
+            announceTerminal(result.state);
             if (result.state === 'ABORTED' && onStale) onStale();
             else onCompleted();
           }
@@ -123,6 +129,7 @@ export function AsyncRequestForm({
       if (['COMPLETED', 'ABORTED'].includes(result.state)) {
         terminalHandled.current = true;
         key.current = null;
+        announceTerminal(result.state);
         if (result.state === 'ABORTED' && onStale) onStale();
         else onCompleted();
       }

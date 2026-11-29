@@ -3,6 +3,7 @@ import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength,
   Min, MinLength, ValidateNested,
 } from 'class-validator';
+import { SearchTerm } from '@c48/technical/pagination/search';
 
 const decimalPattern = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
@@ -69,6 +70,10 @@ export class DonationPageQueryDto {
 
   @IsOptional() @IsIn(['DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED', 'CANCELLED'])
   status?: string;
+
+  /** Matches the public code, donor name or drive title (not the masked phone). */
+  @SearchTerm()
+  q?: string;
 
   @IsOptional() @IsString() @MaxLength(2048)
   cursor?: string;

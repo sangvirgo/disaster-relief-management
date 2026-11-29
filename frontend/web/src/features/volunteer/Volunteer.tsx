@@ -25,6 +25,8 @@ import '../coordinator/teams-page.css';
 import './volunteer-missions.css';
 import './mission-refinements.css';
 import './volunteer-team.css';
+import { toast } from '../../components/toast';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type Mission = ResponseComponents['schemas']['MissionView'];
 type MissionDetail = ResponseComponents['schemas']['MissionDetail'];
@@ -88,11 +90,11 @@ export function Notices({ onOpenMission, onOpenRequest }: {
   const [next, setNext] = useState('');
   const [error, setError] = useState('');
   const [filter, setFilter] = useUrlView('view', noticeViews, 'all');
+  const [noticeSearch, setNoticeSearch] = useState('');
   const activeFilter = useRef(filter);
   activeFilter.current = filter;
   const [revision, setRevision] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
-  const [markAllMessage, setMarkAllMessage] = useState('');
   const pendingReads = useRef(new Set<string>());
   const [readingIds, setReadingIds] = useState<string[]>([]);
 
@@ -104,6 +106,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
     if (filter === 'unread') params.set('unread', 'true');
+    if (noticeSearch) params.set('q', noticeSearch);
     const path = `/notices${params.size ? `?${params}` : ''}`;
 
     api<{ items: Notice[]; cursor?: string }>('response', path)
@@ -122,7 +125,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
     return () => {
       live = false;
     };
-  }, [cursor, filter, revision]);
+  }, [cursor, filter, noticeSearch, revision]);
 
   async function markRead(id: string) {
     if (pendingReads.current.has(id)) return;
@@ -147,7 +150,6 @@ export function Notices({ onOpenMission, onOpenRequest }: {
 
   async function markAllRead() {
     setError('');
-    setMarkAllMessage('');
     setMarkingAll(true);
     let completed = 0;
     try {
@@ -159,7 +161,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
         });
         completed += 1;
       }
-      setMarkAllMessage(unread.length ? `Đã đánh dấu đã đọc ${unread.length} thông báo.` : 'Không còn thông báo chưa đọc.');
+      if (unread.length) toast.success(`Đã đánh dấu đã đọc ${unread.length} thông báo.`); else toast.info('Không còn thông báo chưa đọc.');
     } catch (cause) {
       setError(`${completed ? `Đã xử lý ${completed} thông báo. ` : ''}${cause instanceof Error ? cause.message : 'Chưa thể đánh dấu tất cả đã đọc.'}`);
     } finally {
@@ -195,7 +197,10 @@ export function Notices({ onOpenMission, onOpenRequest }: {
           </div>
         </div>
       </div>
-      {markAllMessage && <p className="notice success" role="status">{markAllMessage}</p>}
+      <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
+        searchPlaceholder="Mã SOS liên quan" status={filter === 'unread' ? 'unread' : ''} statusLabel="Trạng thái đọc"
+        allLabel="Tất cả thông báo" statuses={[['unread', 'Chưa đọc']]} onStatus={(value) => { setFilter(value === 'unread' ? 'unread' : 'all'); setCursor(''); }}
+        loading={loading} />
       {error && (
         <p role="alert" className="notice error">
           {error}
@@ -311,6 +316,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const [teamAccuracy, setTeamAccuracy] = useState<number | null>(null);
   const [teamMessage, setTeamMessage] = useState('');
   const [teamDetailTab, setTeamDetailTab] = useUrlView('team_tab', teamDetailViews, 'overview');
+  const [missionFilter, setMissionFilter] = useUrlView('view', missionViews, 'all');
+  const [listSearch, setListSearch] = useState('');
 
   useEffect(() => {
     if (!isTeam || !selectedTeam?.id) return;
@@ -348,10 +355,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     setError('');
     if (!cursor) setItems([]);
     const path = isTeam ? '/teams' : '/missions/mine';
-    api<{ items: Mission[] | Team[]; cursor?: string }>(
-      'response',
-      `${path}?limit=${LIST_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
-    )
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (!isTeam && missionFilter !== 'all') params.set('view', missionFilter);
+    if (listSearch) params.set('q', listSearch);
+    if (cursor) params.set('cursor', cursor);
+    api<{ items: Mission[] | Team[]; cursor?: string }>('response', `${path}?${params}`)
       .then((value) => {
         if (live) {
           if (isTeam) {
@@ -381,7 +389,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     return () => {
       live = false;
     };
-  }, [isTeam, cursor, revision]);
+  }, [isTeam, cursor, revision, missionFilter, listSearch]);
 
   useEffect(() => {
     if (!isTeam) return;
@@ -505,7 +513,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         body: { expected_version: mission.version },
         idempotencyKey: commandKeyRef.current,
       });
-      setActionMessage('Đã tiếp nhận nhiệm vụ thành công.');
+      toast.success('Đã tiếp nhận nhiệm vụ thành công.');
       clearMissionForm();
       refreshAll();
     } catch (cause) {
@@ -528,7 +536,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         body: { expected_version: mission.version, reason: declineReason.trim() },
         idempotencyKey: commandKeyRef.current,
       });
-      setActionMessage('Đã từ chối nhiệm vụ.');
+      toast.success('Đã từ chối nhiệm vụ.');
       clearMissionForm();
       refreshAll();
     } catch (cause) {
@@ -561,7 +569,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         body,
         idempotencyKey: commandKeyRef.current,
       });
-      setActionMessage(`Đã cập nhật tiến độ: ${label(to)}.`);
+      toast.success(`Đã cập nhật tiến độ: ${label(to)}.`);
       clearMissionForm();
       refreshAll();
     } catch (cause) {
@@ -595,7 +603,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         body: { expected_version: team.version, availability: nextAvailability },
         idempotencyKey: newCommandKey(),
       });
-      setTeamMessage(`${team.name} đã chuyển sang ${label(nextAvailability)}.`);
+      toast.success(`${team.name} đã chuyển sang ${label(nextAvailability)}.`);
       refreshAll();
     } catch (cause) {
       setTeamMessage(cause instanceof ApiError && cause.code === 'TEAM_NOT_ELIGIBLE' && nextAvailability === 'AVAILABLE'
@@ -616,7 +624,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       ({ coords }) => {
         setTeamPoint({ longitude: coords.longitude, latitude: coords.latitude });
         setTeamAccuracy(coords.accuracy);
-        setTeamMessage('Đã lấy vị trí hiện tại của thiết bị. Bấm "Cập nhật vị trí" để lưu.');
+        toast.info('Đã lấy vị trí hiện tại của thiết bị. Bấm "Cập nhật vị trí" để lưu.');
       },
       () => setTeamMessage('Không thể lấy vị trí hiện tại. Hãy chọn trực tiếp trên bản đồ.'),
       { enableHighAccuracy: true, timeout: 10000 }
@@ -643,7 +651,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
           accuracy_m: teamAccuracy,
         },
       });
-      setTeamMessage(`Đã cập nhật vị trí của ${team.name} lúc ${timeLabel(new Date().toISOString())}.`);
+      toast.success(`Đã cập nhật vị trí của ${team.name} lúc ${timeLabel(new Date().toISOString())}.`);
       setTeamPoint(null);
       setTeamAccuracy(null);
       refreshAll();
@@ -654,12 +662,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     }
   }
 
-  const [missionFilter, setMissionFilter] = useUrlView('view', missionViews, 'all');
   const matchesMissionFilter = (mission: Pick<Mission, 'status'>, filter: string) => filter === 'all' || (filter === 'new'
     ? mission.status === 'OFFERED' : filter === 'active'
       ? ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status)
       : ['COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'].includes(mission.status));
-  const visibleMissions = (items as Mission[]).filter(mission => matchesMissionFilter(mission, missionFilter));
+  const visibleMissions = items as Mission[];
   const previousMissionFilter = useRef(missionFilter);
   useEffect(() => {
     if (previousMissionFilter.current === missionFilter) return;
@@ -674,6 +681,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   }, [missionFilter, missionDetail, selectedMission]);
   function changeMissionFilter(value: typeof missionViews[number]) {
     setMissionFilter(value);
+    setCursor('');
   }
   const activeMission = !missionId ? null : missionDetail?.id === missionId ? missionDetail : selectedMission?.id === missionId ? selectedMission : null;
   const canManageMission = activeMission?.can_manage_mission === true;
@@ -761,15 +769,18 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
           </p>
         )}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
+        <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
+          searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
+          searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
+          extraActive={!isTeam && missionFilter !== 'all'} onClear={() => { if (!isTeam) changeMissionFilter('all'); }}>
+          {!isTeam && <div className="segmented mission-filters" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
+            {([['all', 'Tất cả'], ['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const).map(([value, text]) =>
+              <button type="button" aria-pressed={missionFilter === value} disabled={busy || evidencePending || missionLoading} key={value} onClick={() => changeMissionFilter(value)}>{text}</button>)}
+          </div>}
+        </ListFilters>
         {!loading && !items.length && !error && (
-          <div className="empty">Chưa có dữ liệu trong phạm vi của bạn.</div>
+          <div className="empty">{listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
         )}
-
-        {!isTeam && <div className="mission-filters" role="group" aria-label="Lọc nhiệm vụ">
-          {([['all', 'Tất cả'], ['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const).map(([value, text]) =>
-            <button type="button" className="button secondary" aria-pressed={missionFilter === value} disabled={busy || evidencePending || missionLoading} key={value} onClick={() => changeMissionFilter(value)}>{text}</button>)}
-        </div>}
-        {!isTeam && !loading && !error && items.length > 0 && !visibleMissions.length && <p>Chưa có nhiệm vụ trong nhóm này trên các trang đã tải. Hãy tải thêm nếu còn dữ liệu.</p>}
         {isTeam ? (
           (items as Team[]).length > 0 &&
           <div className="mission-table-scroll">
@@ -898,7 +909,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     </div>
                   </div>
                 </div>
-                {teamMessage && <p className="notice" role="status">{teamMessage}</p>}
+                {teamMessage && <p className="notice error" role="alert">{teamMessage}</p>}
                 <Tabs
                   items={teamDetailTabs}
                   value={teamDetailTab}
@@ -926,7 +937,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                         {selectedTeamCanBeManaged ? <>
                           {teamSkillsError && <p className="notice error" role="alert">{teamSkillsError} <button type="button" className="button secondary" onClick={refreshAll}>Thử lại</button></p>}
                           <TeamSkillsForm key={`skills-${selectedTeam.id}-${selectedTeam.version}`} teamId={selectedTeam.id} version={selectedTeam.version} current={selectedTeam.skills} skills={teamSkillsCatalog}
-                            onSuccess={() => { setTeamMessage('Đã cập nhật kỹ năng của đội.'); refreshAll(); }} />
+                            onSuccess={() => { toast.success('Đã cập nhật kỹ năng của đội.'); refreshAll(); }} />
                         </> : <>
                         <h4>Kỹ năng chuyên môn</h4>
                         {selectedTeam.skills.length ? (
@@ -1029,7 +1040,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   </div>
                   <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
                 </div>
-                {actionMessage && <p className="notice" role="status">{actionMessage}</p>}
+                {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {canManageMission && hasMissionDraft && <div className="mission-draft-notice" role="status">
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>
                   <button type="button" className="button secondary small" disabled={busy} onClick={async () => { if (await confirmAction('Bỏ ghi chú nhiệm vụ chưa gửi?')) clearMissionForm(); }}>Bỏ bản nháp</button>

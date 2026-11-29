@@ -6,9 +6,10 @@ import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { asObject, filtersHash, scopeSql, toIso } from '../operations/request-operations.helpers';
-import { MissionPageQueryDto } from './missions.dto';
+import { MISSION_VIEW_STATUSES, MissionMineQueryDto, MissionPageQueryDto } from './missions.dto';
 import { MISSIONS_CONFIG, MissionsConfig } from './missions.config';
 import { canAccessRequest } from '../requests/request-scope';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 interface MissionRow extends Record<string, unknown> {
   id: string;
@@ -109,7 +110,7 @@ export class MissionsQueriesService {
     };
   }
 
-  async mine(query: MissionPageQueryDto, request: Request): Promise<Record<string, unknown>> {
+  async mine(query: MissionMineQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const teams = await this.dataSource.query(
       `SELECT team_id,member_role FROM team_member WHERE user_id=$1 AND left_at IS NULL ORDER BY team_id`, [session.userId],
@@ -136,8 +137,12 @@ export class MissionsQueriesService {
          JOIN team_member tm ON tm.team_id=m.team_id AND tm.user_id=$1 AND tm.left_at IS NULL
         WHERE m.team_id=ANY($2::uuid[])
           AND ($3::timestamptz IS NULL OR (m.created_at,m.id)>($3::timestamptz,$4::uuid))
+          AND ($6::text[] IS NULL OR m.status=ANY($6::text[]))
+          AND ($7::text IS NULL OR r.tracking_code ILIKE $7 ESCAPE '!' OR t.name ILIKE $7 ESCAPE '!' OR m.id::text ILIKE $7 ESCAPE '!')
         ORDER BY m.created_at,m.id LIMIT $5`,
-      [session.userId, teamIds, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],
+      [session.userId, teamIds, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1,
+        query.status ? [query.status] : query.view && query.view !== 'all' ? [...MISSION_VIEW_STATUSES[query.view]] : null,
+        searchPattern(query.q)],
     ) as MissionRow[];
     const more = rows.length > limit;
     const page = rows.slice(0, limit);

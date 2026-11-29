@@ -8,6 +8,7 @@ import { Permission } from '@c48/identity-contracts/permissions';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { DrivePageQueryDto } from './drives.dto';
 import { driveScopeSql } from './drives.helpers';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 interface PublicDriveRow extends Record<string, unknown> {
   id: string;
@@ -142,7 +143,8 @@ export class DriveQueriesService {
   async list(query: DrivePageQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const permissions: Permission[] = ['DONATION_DRIVE_MANAGE', 'DONATION_INTAKE', 'DONATION_REVIEW'];
-    const filters = { route: 'logistics.donation-drives', user_id: session.userId, grants: session.grants, status: query.status ?? null };
+    const filters = { route: 'logistics.donation-drives', user_id: session.userId, grants: session.grants, status: query.status ?? null,
+      ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
@@ -151,6 +153,11 @@ export class DriveQueriesService {
     if (query.status) {
       values.push(query.status);
       conditions.push(`d.status=$${values.length}`);
+    }
+    const pattern = searchPattern(query.q);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      conditions.push(`(d.title ILIKE ${parameter} ESCAPE '!' OR d.description ILIKE ${parameter} ESCAPE '!' OR w.name ILIKE ${parameter} ESCAPE '!')`);
     }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);

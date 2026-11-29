@@ -17,6 +17,8 @@ import { DetailSurface } from '../../components/DetailSurface';
 import { useModalScrollLock } from '../../components/modalScrollLock';
 import { canNavigateAway } from '../../app/navigationGuard';
 import './donation-detail.css';
+import { toast } from '../../components/toast';
+import { Dropdown } from '../../components/ui/Dropdown';
 
 type DriveItem = {
   item_id: string;
@@ -103,6 +105,11 @@ function DonationLookupCode({ id }: { id: string }) {
   </div>;
 }
 
+const DONATION_STATUSES = [
+  ['DECLARED', 'Đã khai báo'], ['COUNTING', 'Đang kiểm đếm'], ['PENDING_REVIEW', 'Chờ duyệt kiểm đếm'],
+  ['APPROVED', 'Đã duyệt'], ['POSTED', 'Đã nhập kho'], ['REJECTED', 'Bị từ chối'], ['CANCELLED', 'Đã hủy'],
+] as const;
+
 export function Donations({ user }: { user: Me | null }) {
   const [view, setView] = useUrlView('view', donationViews, 'drives');
   const [showDeclaration, setShowDeclaration] = useState(false);
@@ -148,6 +155,7 @@ export function Donations({ user }: { user: Me | null }) {
   const trackIdInput = useRef<HTMLInputElement>(null);
   const [ownedSearch, setOwnedSearch] = useState('');
   const [ownedSearchTerm, setOwnedSearchTerm] = useState('');
+  const [ownedStatus, setOwnedStatus] = useState('');
   const [tracking, setTracking] = useState<Tracking | null>(null);
   const [trackingFor, setTrackingFor] = useState<string | null>(null);
   const [ownedDonations, setOwnedDonations] = useState<OwnedDonation[]>([]);
@@ -211,7 +219,7 @@ export function Donations({ user }: { user: Me | null }) {
   const guestCredentials = user ? ('include' as const) : ('omit' as const);
   const [showCreatedTracking, setShowCreatedTracking] = useState(false);
   const accountKey = user?.id ?? 'guest';
-  useEffect(() => { setOwnedCursor(''); }, [accountKey, ownedSearchTerm, setOwnedCursor]);
+  useEffect(() => { setOwnedCursor(''); }, [accountKey, ownedSearchTerm, ownedStatus, setOwnedCursor]);
 
   const previousAccountKey = useRef(accountKey);
   useEffect(() => {
@@ -243,8 +251,8 @@ export function Donations({ user }: { user: Me | null }) {
     if (ownedCursor) setOwnedDonations([]);
     const refresh = async () => {
       const normalizedSearch = ownedSearchTerm.trim().toLocaleLowerCase('vi');
-      const matchesSearch = (item: OwnedDonation) => !normalizedSearch ||
-        [item.id, item.public_code, item.drive_title].some((value) => value?.toLocaleLowerCase('vi').includes(normalizedSearch));
+      const matchesSearch = (item: OwnedDonation) => (!ownedStatus || item.status === ownedStatus) && (!normalizedSearch ||
+        [item.id, item.public_code, item.drive_title].some((value) => value?.toLocaleLowerCase('vi').includes(normalizedSearch)));
       let saved: unknown = [];
       try { saved = JSON.parse(localStorage.getItem('reliva.donation-history.' + accountKey) || '[]'); } catch { /* Browser history is optional; server pagination remains available. */ }
       const records: OwnedDonation[] = Array.isArray(saved) ? saved.filter((item): item is OwnedDonation => Boolean(item && typeof item.id === 'string' && typeof item.public_code === 'string' && typeof item.status === 'string' && typeof item.created_at === 'string')).slice(0, 10) : [];
@@ -254,6 +262,7 @@ export function Donations({ user }: { user: Me | null }) {
         const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
         if (ownedCursor) params.set('cursor', ownedCursor);
         if (ownedSearchTerm.trim()) params.set('q', ownedSearchTerm.trim());
+        if (ownedStatus) params.set('status', ownedStatus);
         const page = await api<{ items: OwnedDonation[]; more?: boolean; cursor?: string | null }>('logistics', `/public/donations/mine?${params}`);
         if (!live) return;
         const updated = page.items.map((item) => ({ id: item.id, public_code: item.public_code, status: item.status,
@@ -268,7 +277,7 @@ export function Donations({ user }: { user: Me | null }) {
     void refresh().catch(() => { if (live) setOwnedError('Không đọc được lịch sử trên trình duyệt này. Bạn vẫn có thể tra cứu bằng định danh.'); })
       .finally(() => { if (live) setOwnedLoading(false); });
     return () => { live = false; };
-  }, [accountKey, ownedRevision, ownedSearchTerm, view, ownedCursor]);
+  }, [accountKey, ownedRevision, ownedSearchTerm, ownedStatus, view, ownedCursor]);
   function rememberDonation(value: Declaration, driveTitle?: string, hasCountResult = false) {
     if (!user) return;
     try {
@@ -429,7 +438,7 @@ export function Donations({ user }: { user: Me | null }) {
       setDisputeReason('');
       setDisputeTouched(false);
       setDisputeAttempted(false);
-      setActionMessage('Máy chủ đã tiếp nhận khiếu nại của bạn.');
+      toast.success('Máy chủ đã tiếp nhận khiếu nại của bạn.');
       try {
         setTracking(
           await api('logistics', `/public/donations/${encodeURIComponent(tracking.id)}`, {
@@ -465,7 +474,7 @@ export function Donations({ user }: { user: Me | null }) {
         headers: { 'X-Donation-Secret': verifiedSecret },
       });
       setVerifiedSecret('');
-      setActionMessage('Bản khai đã được gắn với tài khoản của bạn.');
+      toast.success('Bản khai đã được gắn với tài khoản của bạn.');
       rememberDonation(tracking, undefined, Boolean(tracking.receipt));
       setOwnedRevision((current) => current + 1);
     } catch (cause) {
@@ -513,13 +522,19 @@ export function Donations({ user }: { user: Me | null }) {
             <div className="donation-lookup-code-row">
               <input id="donation-history-search" type="search" value={ownedSearch} maxLength={120} disabled={ownedLoading}
                 onChange={(event) => setOwnedSearch(event.target.value)} placeholder="Nhập từ khóa cần tìm" />
-              {ownedSearchTerm && <button type="button" className="button secondary" disabled={ownedLoading} onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); }}>Xóa lọc</button>}
+              <span className="filter-bar__select" data-static-label>
+                <Dropdown value={ownedStatus} aria-label="Lọc phiếu theo trạng thái" disabled={ownedLoading} onChange={(event) => setOwnedStatus(event.target.value)}>
+                  <option value="">Tất cả trạng thái</option>
+                  {DONATION_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                </Dropdown>
+              </span>
+              {(ownedSearchTerm || ownedStatus) && <button type="button" className="button secondary" disabled={ownedLoading} onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); setOwnedStatus(''); }}>Xóa lọc</button>}
             </div>
           </form>
           {ownedLoading && <p role="status">Đang tải đóng góp của bạn…</p>}
           {ownedError && <p className="notice error" role="alert">{ownedError}</p>}
           {!ownedLoading && !ownedError && ownedFor === accountKey && !ownedDonations.length && <div className="donation-history-empty">
-            {ownedSearchTerm ? <><p>Không tìm thấy phiếu quyên góp phù hợp.</p><button type="button" className="button secondary" onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); }}>Xóa từ khóa tìm kiếm</button></>
+            {ownedSearchTerm || ownedStatus ? <><p>Không tìm thấy phiếu quyên góp phù hợp.</p><button type="button" className="button secondary" onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); setOwnedStatus(''); }}>Xóa bộ lọc</button></>
               : <><p>Chưa có phiếu quyên góp nào gắn với tài khoản này.</p><button type="button" className="button secondary" onClick={() => trackIdInput.current?.focus()}>Tra cứu phiếu đã có</button></>}
           </div>}
           {ownedFor === accountKey && ownedDonations.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">

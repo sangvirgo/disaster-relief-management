@@ -6,9 +6,10 @@ import { CommandForm, type CommandSpec } from '../../components/CommandForm';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Tabs } from '../../components/ui/Tabs';
 import { StatusBadge } from '../../components/StatusBadge';
-import { SuccessBanner } from '../../components/SuccessBanner';
+import { toast } from '../../components/toast';
 import { label, timeLabel } from '../../i18n/labels';
 import { CampaignWarehousePanel } from '../campaign-warehouses/CampaignWarehousePanel';
+import { ListFilters } from '../../components/ui/ListFilters';
 
 type Campaign = {
   id: string;
@@ -32,6 +33,8 @@ function centerFromValue(value: string | undefined): { lat: number; lng: number 
 // canSetup: create, activate, edit a draft and change the area (COORDINATOR only).
 // canAssignWarehouse: choose the primary warehouse of a campaign (OPERATIONS_MANAGER only).
 // canManage: pause, resume and close a live campaign (coordinators and operations managers).
+const CAMPAIGN_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'] as const;
+
 export function Campaigns({ canManage = false, canSetup = false, canAssignWarehouse = false }: { canManage?: boolean; canSetup?: boolean; canAssignWarehouse?: boolean }) {
   const [items, setItems] = useState<Campaign[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
@@ -43,21 +46,17 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   const [conflictNotice, setConflictNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [createdName, setCreatedName] = useState('');
-  useEffect(() => {
-    if (!createdName) return;
-    const timer = window.setTimeout(() => setCreatedName(''), 8000);
-    return () => window.clearTimeout(timer);
-  }, [createdName]);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
   useEffect(() => {
     let live = true;
     setError('');
     setLoading(true);
-    api<{ items: Campaign[]; more: boolean; cursor?: string }>(
-      'response',
-      `/campaigns?limit=${LIST_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
-    )
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (statusFilter) params.set('status', statusFilter);
+    if (search) params.set('q', search);
+    if (cursor) params.set('cursor', cursor);
+    api<{ items: Campaign[]; more: boolean; cursor?: string }>('response', `/campaigns?${params}`)
       .then((value) => {
         if (live) {
           setItems(value.items);
@@ -74,7 +73,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
     return () => {
       live = false;
     };
-  }, [cursor, revision]);
+  }, [cursor, revision, statusFilter, search]);
   function done() {
     setCursor('');
     setDetailTab('overview');
@@ -82,7 +81,12 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   }
   function changeStatusFilter(value: string) {
     setStatusFilter(value);
-    setSelected(current => current && value !== 'ALL' && current.status !== value ? null : current);
+    setCursor('');
+    setSelected(current => current && value && current.status !== value ? null : current);
+  }
+  function changeSearch(value: string) {
+    setSearch(value);
+    setCursor('');
   }
   // Other campaigns with a configured area are drawn as dashed context, so overlaps are visible while editing.
   const campaignOverlay = (radiusValue: string | undefined, exceptId?: string) => ({
@@ -93,6 +97,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   });
   const create: CommandSpec = {
     title: 'Tạo chiến dịch',
+    successMessage: null,
     service: 'response',
     path: '/campaigns',
     fields: [
@@ -124,9 +129,8 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
     (canSetup && ['DRAFT', 'ACTIVE', 'PAUSED'].includes(status)) || (canManage && ['ACTIVE', 'PAUSED'].includes(status));
   const id = selected?.id;
   const version = selected?.version;
-  const visibleItems =
-    statusFilter === 'ALL' ? items : items.filter((item) => item.status === statusFilter);
-  const statusOptions = [...new Set(items.map((item) => item.status))];
+  const visibleItems = items;
+  const filtered = Boolean(statusFilter || search);
   const action = (title: string, suffix: string, reason = false) =>
     id &&
     version && (
@@ -150,7 +154,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
       />
     );
   const editSpatialAndDetails = id && version ? <CommandForm key={`${id}-edit-${version}`} spec={{
-    title: 'Sửa thông tin chiến dịch', service: 'response', method: 'PATCH', path: `/campaigns/${id}`, version,
+    title: 'Sửa thông tin chiến dịch', successMessage: 'Đã lưu thông tin chiến dịch.', service: 'response', method: 'PATCH', path: `/campaigns/${id}`, version,
     fields: [
       { name: 'name', label: 'Tên chiến dịch', required: true, initialValue: selected!.name },
       { name: 'objective', label: 'Mục tiêu', type: 'textarea', initialValue: selected!.objective ?? '' },
@@ -170,7 +174,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   }} onSuccess={() => done()} onStale={() => done()} /> : null;
   // Live campaigns keep their name and details, but their area can be changed; the server adopts unmatched SOS inside it.
   const changeArea = selected && id && version && ['ACTIVE', 'PAUSED'].includes(selected.status) ? <CommandForm key={`${id}-area-${version}`} spec={{
-    title: 'Điều chỉnh vùng chiến dịch', service: 'response', method: 'POST', path: `/campaigns/${id}/area`, version,
+    title: 'Điều chỉnh vùng chiến dịch', successMessage: 'Đã cập nhật vùng chiến dịch.', service: 'response', method: 'POST', path: `/campaigns/${id}/area`, version,
     warning: 'Các SOS chưa thuộc vùng nằm trong vùng mới sẽ được gắn vào chiến dịch này. Xác nhận điều chỉnh?',
     fields: [
       { name: 'center', label: 'Tâm vùng (chạm lên bản đồ để chọn)', type: 'location',
@@ -190,7 +194,6 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   return (
     <div className="campaign-layout campaign-table-layout">
       <section className="card campaign-list-panel">
-        {createdName && <div className="campaign-success-toast"><SuccessBanner title="Đã tạo chiến dịch thành công" description={`Chiến dịch “${createdName}” đã được lưu. Bạn có thể chọn trong danh sách để kích hoạt.`} /></div>}
         <div className="section-header">
           <div>
             <span className="eyebrow">Vận hành cứu trợ</span>
@@ -204,27 +207,10 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
         </div>
         <p>Chọn chiến dịch để xem mục tiêu, thời gian và thao tác được cấp quyền.</p>
         {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
-        <div className="campaign-filters" role="group" aria-label="Lọc chiến dịch theo trạng thái">
-          <button
-            type="button"
-            className={statusFilter === 'ALL' ? 'active' : ''}
-            aria-pressed={statusFilter === 'ALL'}
-            onClick={() => changeStatusFilter('ALL')}
-          >
-            Tất cả
-          </button>
-          {statusOptions.map((status) => (
-            <button
-              type="button"
-              key={status}
-              className={statusFilter === status ? 'active' : ''}
-              aria-pressed={statusFilter === status}
-              onClick={() => changeStatusFilter(status)}
-            >
-              {label(status)}
-            </button>
-          ))}
-        </div>
+        <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm chiến dịch theo tên hoặc mục tiêu"
+          searchPlaceholder="Tên hoặc mục tiêu chiến dịch" status={statusFilter} onStatus={changeStatusFilter}
+          statusLabel="Trạng thái chiến dịch" statuses={CAMPAIGN_STATUSES.map((status) => [status, label(status)] as const)}
+          loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>} />
         {loading && <p role="status">Đang tải chiến dịch…</p>}
         {error && (
           <p className="notice error" role="alert">
@@ -232,7 +218,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
           </p>
         )}
         {!loading && !error && !items.length && (
-          <div className="empty">Chưa có chiến dịch trong phạm vi được cấp quyền.</div>
+          <div className="empty">{filtered ? 'Không có chiến dịch phù hợp với bộ lọc.' : 'Chưa có chiến dịch trong phạm vi được cấp quyền.'}</div>
         )}
         {visibleItems.length > 0 && <div className="operations-table-scroll" role="region" aria-label="Bảng chiến dịch" tabIndex={0}>
           <table className="operations-record-table">
@@ -301,7 +287,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
         </div>
       </DetailSurface>}
       {canSetup && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label="Tạo chiến dịch" heading="Tạo chiến dịch" className="campaign-management-dialog">
-        {showCreate && <CommandForm key={revision} spec={create} onSuccess={(result) => { setCreatedName((result as Campaign | undefined)?.name || 'mới'); setShowCreate(false); done(); }} />}
+        {showCreate && <CommandForm key={revision} spec={create} onSuccess={(result) => { toast.success(`Chiến dịch “${(result as Campaign | undefined)?.name || 'mới'}” đã được lưu. Bạn có thể chọn trong danh sách để kích hoạt.`, { title: 'Đã tạo chiến dịch thành công' }); setShowCreate(false); done(); }} />}
       </DetailSurface>}
     </div>
   );

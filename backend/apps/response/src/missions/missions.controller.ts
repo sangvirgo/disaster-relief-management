@@ -7,7 +7,7 @@ import { FailureReviewDto } from '../resolution/request-resolution.dto';
 import { ResponseServiceTokenGuard } from '../campaigns/service-token.guard';
 import { RequestFailureReviewService } from '../resolution/request-failure-review.service';
 import {
-  CreateMissionDto, MissionPageQueryDto, MissionReasonDto, MissionTransitionDto, MissionVersionDto,
+  CreateMissionDto, MissionMineQueryDto, MissionPageQueryDto, MissionReasonDto, MissionTransitionDto, MissionVersionDto,
   RecordMissionOnBehalfDto,
 } from './missions.dto';
 import { MissionsCommandsService } from './missions-commands.service';
@@ -47,7 +47,7 @@ export class MissionsController {
   }
 
   @Get('missions/mine')
-  async mine(@Query() query: MissionPageQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  async mine(@Query() query: MissionMineQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.queries.mine(query, request);
   }

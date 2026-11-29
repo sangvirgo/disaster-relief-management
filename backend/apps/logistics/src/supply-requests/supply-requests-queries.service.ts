@@ -12,6 +12,7 @@ import { MissionSupplyQueryDto, SupplyQueueQueryDto } from './supply-requests.dt
 import {
   loadSupplyLines, supplyActor, SupplyRequestRow, supplyRequestSelect, teamView, warehouseQueueView,
 } from './supply-requests.helpers';
+import { searchPattern } from '@c48/technical/pagination/search';
 
 interface SuggestionRow {
   relief_need_id: string;
@@ -105,7 +106,7 @@ export class SupplyRequestsQueriesService {
     if (!system && campaignIds.length === 0) throw new AppError('FORBIDDEN', { status: 403 });
 
     const status = query.status ?? 'READY';
-    const filters = { status, warehouse_id: query.warehouse_id ?? null };
+    const filters = { status, warehouse_id: query.warehouse_id ?? null, ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const limit = query.limit ?? 20;
     const values: unknown[] = [status];
@@ -117,6 +118,12 @@ export class SupplyRequestsQueriesService {
     if (query.warehouse_id) {
       values.push(query.warehouse_id);
       where.push(`s.warehouse_id=$${values.length}`);
+    }
+    const pattern = searchPattern(query.q);
+    if (pattern) {
+      const parameter = `$${values.push(pattern)}`;
+      // Never search the pickup code: the queue must not reveal or confirm it (the team leader reads it at handover).
+      where.push(`(s.team_name ILIKE ${parameter} ESCAPE '!' OR w.name ILIKE ${parameter} ESCAPE '!')`);
     }
     // Open requests are served oldest first (closest to expiry); history is newest first.
     const ascending = status === 'READY';
