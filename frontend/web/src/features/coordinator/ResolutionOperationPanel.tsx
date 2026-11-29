@@ -47,6 +47,7 @@ export function ResolutionOperationPanel({
   const [operation, setOperation] = useState<ResolutionOperation | null>(null);
   const [error, setError] = useState('');
   const finished = useRef(false);
+  const [recovery, setRecovery] = useState<'adopt' | 'abort' | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -85,48 +86,30 @@ export function ResolutionOperationPanel({
   const open = operation && ['PENDING', 'ABORTING'].includes(operation.state);
   return (
     <section className="notice resolution-operation-panel">
-      <h3>Thao tác kết thúc đang chờ</h3>
-      {!operation ? <p role="status">Đang tải trạng thái thao tác…</p> : (
-        <>
-          <p>
-            Loại thao tác: {operation.kind === 'CANCELLATION' ? 'Hủy yêu cầu' : 'Kết thúc xử lý'}.
-            {' '}Trạng thái: {stateLabels[operation.state]}.
-          </p>
-          {open && (
-            <>
-              <p>Điều phối viên có quyền xử lý có thể tiếp nhận thao tác này sau khi kiểm tra hồ sơ.</p>
-              <CommandForm
-                key={`adopt-${operationId}-${requestVersion}-${operation.state}`}
-                spec={{
-                  title: 'Tiếp nhận xử lý thao tác đang chờ',
-                  service: 'response',
-                  path: `/operations/${operationId}/adopt`,
-                  version: requestVersion,
-                  fields: [{ name: 'reason', label: 'Lý do tiếp nhận', type: 'textarea', required: true }],
-                  warning: 'Tiếp nhận xử lý sẽ yêu cầu máy chủ tiếp tục hoàn tất thao tác. Xác nhận?',
-                }}
-                onSuccess={onChanged}
-                onStale={onStale}
-              />
-              {operation.state === 'PENDING' && (
-                <CommandForm
-                  key={`abort-${operationId}-${requestVersion}`}
-                  spec={{
-                    title: 'Yêu cầu hủy thao tác đang chờ',
-                    service: 'response',
-                    path: `/operations/${operationId}/abort`,
-                    version: requestVersion,
-                    fields: [{ name: 'reason', label: 'Lý do hủy thao tác', type: 'textarea', required: true }],
-                    warning: 'Yêu cầu hủy sẽ đưa hồ sơ về trạng thái trước khi bắt đầu thao tác. Xác nhận?',
-                  }}
-                  onSuccess={onChanged}
-                  onStale={onStale}
-                />
-              )}
-            </>
-          )}
-        </>
-      )}
+      <div className="resolution-operation-panel__status" role="status">
+        <strong>{operation?.kind === 'CANCELLATION' ? 'Đang hủy yêu cầu SOS' : 'Đang hoàn tất SOS'}</strong>
+        <span>{operation ? stateLabels[operation.state] : 'Đang tải trạng thái…'} · Tự cập nhật</span>
+      </div>
+      {open && <details className="resolution-operation-panel__recovery">
+        <summary>Xử lý khi chờ lâu</summary>
+        <p>Chỉ tiếp tục hoặc hủy nếu đã kiểm tra hồ sơ.</p>
+        <div className="resolution-operation-panel__choices">
+          <button type="button" className="button secondary small" aria-pressed={recovery === 'adopt'} onClick={() => setRecovery('adopt')}>Tiếp tục hoàn tất</button>
+          {operation.state === 'PENDING' && <button type="button" className="button secondary small" aria-pressed={recovery === 'abort'} onClick={() => setRecovery('abort')}>Hủy thao tác kết thúc</button>}
+        </div>
+        {recovery && (recovery === 'adopt' || operation.state === 'PENDING') && <CommandForm
+          key={recovery + operationId + requestVersion + operation.state}
+          spec={{
+            title: recovery === 'adopt' ? 'Tiếp tục hoàn tất' : 'Hủy thao tác kết thúc',
+            hideTitle: true,
+            tone: 'secondary',
+            service: 'response',
+            path: '/operations/' + operationId + '/' + recovery,
+            version: requestVersion,
+            fields: [{ name: 'reason', label: recovery === 'adopt' ? 'Lý do tiếp nhận' : 'Lý do hủy thao tác', type: 'textarea', required: true }],
+            warning: recovery === 'adopt' ? 'Tiếp tục hoàn tất thao tác sau khi kiểm tra hồ sơ?' : 'Hủy thao tác và đưa hồ sơ về trạng thái trước đó?',
+          }} onSuccess={onChanged} onStale={onStale} />}
+      </details>}
       {error && (
         <>
           <p className="notice error" role="alert">{error}</p>

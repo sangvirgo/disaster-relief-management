@@ -123,25 +123,24 @@ export function SupplyQueuePage() {
   return (
     <div className="operations-workspace supply-page">
       <section className="card supply-queue">
+        <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
+          searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading}
+          extraActive={Boolean(warehouseId)} onClear={() => { setRows([]); setNext(''); setWarehouseId(''); setCursor(''); }}
+          summary={loading && rows.length === 0 ? 'Đang tải…' : <><strong>{rows.length}</strong> yêu cầu trên trang</>}
+          actions={<button type="button" className="button secondary refresh-action" aria-label="Làm mới danh sách giao hàng" disabled={loading}
+            onClick={() => setRevision((value) => value + 1)}>Làm mới</button>}>
+          {warehouses.length > 1 && (
+            <span className="filter-bar__select supply-queue__filter" data-static-label>
+              <Dropdown id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
+                <option value="">Tất cả kho</option>
+                {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
+              </Dropdown>
+            </span>
+          )}
+        </ListFilters>
         <div className="supply-queue__toolbar">
           <Tabs items={STATUS_TABS} value={status} onChange={changeStatus} ariaLabel="Trạng thái yêu cầu hàng" idBase="supply-queue" />
-          <div className="supply-queue__tools">
-            {warehouses.length > 1 && (
-              <span className="filter-bar__select supply-queue__filter" data-static-label>
-                <Dropdown id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
-                  <option value="">Tất cả kho</option>
-                  {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
-                </Dropdown>
-              </span>
-            )}
-            <span className="supply-queue__summary" role="status">{loading && rows.length === 0 ? 'Đang tải…' : <><strong>{rows.length}</strong> yêu cầu trên trang</>}</span>
-            <button type="button" className="button secondary refresh-action" aria-label="Làm mới danh sách giao hàng" disabled={loading}
-              onClick={() => setRevision((value) => value + 1)}>Làm mới</button>
-          </div>
         </div>
-        <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
-          searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading} />
-        {status === 'all' && <p className="supply-queue__hint">Ưu tiên hàng chờ nhận, sau đó đến các yêu cầu đã giao, hết hạn và đã hủy.</p>}
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
         <div id="supply-queue-tabpanel" role="tabpanel" aria-labelledby={`supply-queue-tab-${status}`}>

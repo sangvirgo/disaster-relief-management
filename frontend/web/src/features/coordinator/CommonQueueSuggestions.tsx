@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
+import { ListFilters } from '../../components/ui/ListFilters';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
 import { timeLabel } from '../../i18n/labels';
 import { confirmAction } from '../../components/confirmAction';
@@ -86,6 +87,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
   const [campaignRequests, setCampaignRequests] = useState<MapPoint[]>([]);
   const [attachedPoints, setAttachedPoints] = useState<MapPoint[]>([]);
   const [filter, setFilter] = useState<MatchFilter>('');
+  const [search, setSearch] = useState('');
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [mapFocus, setMapFocus] = useState<{ id: string; nonce: number } | null>(null);
@@ -105,13 +107,14 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
     setError('');
     const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
     if (filter) params.set('match_state', filter);
+    if (search) params.set('q', search);
     if (cursor) params.set('cursor', cursor);
     api<Suggestions>('response', `/campaigns/common-queue/suggestions?${params}`)
       .then((value) => { if (live) setData(value); })
       .catch((cause) => { if (live) setError(messageOf(cause)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [revision, filter, cursor]);
+  }, [revision, filter, search, cursor]);
 
   // Open SOS already attached to a campaign (blue dots on the overview map).
   useEffect(() => {
@@ -325,6 +328,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
 
   const stamp = () => new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const changeFilter = (value: MatchFilter) => { setFilter(value); setCursor(''); };
+  const changeSearch = (value: string) => { setSearch(value); setCursor(''); };
 
   if (loading && !data) return <p role="status">Đang tải bản đồ chiến dịch…</p>;
   const requests = data?.requests ?? [];
@@ -434,12 +438,16 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
       <div className="suggestion-group" id="sos-unassigned">
         <div className="section-header">
           <h4>SOS chưa có chiến dịch{data ? ` (${data.total})` : ''}</h4>
+        </div>
+        <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm SOS chưa có chiến dịch theo mã SOS"
+          searchPlaceholder="Mã SOS" loading={loading} extraActive={Boolean(filter)} onClear={() => changeFilter('')}
+          summary={data ? <><strong>{requests.length}</strong> SOS trên trang</> : undefined}>
           <div className="campaign-filters" role="group" aria-label="Lọc SOS chưa có chiến dịch">
             {FILTERS.map(([value, title]) => (
               <button key={value || 'all'} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => changeFilter(value)}>{title}</button>
             ))}
           </div>
-        </div>
+        </ListFilters>
         {data && (data.supply_need_total ?? 0) > 0 && (
           <p className="notice" role="status">
             {data.supply_need_total} SOS cần hàng chưa thuộc chiến dịch. Hãy gắn các SOS này vào chiến dịch để hàng cứu trợ được tính vào kho.

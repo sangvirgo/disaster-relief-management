@@ -1012,13 +1012,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   return (
     <div className="coordinator-layout coordinator-sos-layout">
       {!selected && <section className="card">
-        <div className="queue-header">
-          <div>
-            <h2>{title[page] || title.queue}</h2>
-            {queue && <p className="muted">Cập nhật lúc {timeLabel(queue.generated_at)}</p>}
-          </div>
-        </div>
-        <form className="filter-bar queue-filter-bar" onSubmit={submitQueueSearch} role="search" aria-label="Tìm và lọc SOS">
+        <form className="filter-bar queue-filter-bar" onSubmit={submitQueueSearch} role="search" aria-label={`Tìm và lọc ${title[page] || title.queue}`}>
           <span className="filter-search">
             <span className="filter-search__icon" aria-hidden="true">⌕</span>
             <input id="coordinator-sos-search" type="search" value={queueSearch} maxLength={32} autoComplete="off"
@@ -1142,14 +1136,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   : <span className="sos-head__nopriority">Chưa chọn ưu tiên</span>}
               </div>
               <div className="sos-head__buttons">
-              {activeTab !== (detail.status === 'VERIFIED' ? 'overview' : 'dispatch') && !['SUBMITTED', 'VERIFYING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
+              {activeTab !== (detail.status === 'VERIFIED' ? 'overview' : 'dispatch') && !['SUBMITTED', 'VERIFYING', 'RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
                 onClick={() => { const target = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) ? 'overview' : 'dispatch'; changeTab(target); window.requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
               <fieldset className="sos-head__actions" disabled={claimBlockedBy(detail, currentUserId)}>
               {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
                 secondaryCommand({
-                  title: 'Ghi nhận chuyển cơ quan chức năng',
+                  title: 'Chuyển cơ quan chức năng',
                   hideTitle: true,
                   service: 'response',
                   path: `/requests/${detail.id}/authority-referrals`,
@@ -1164,10 +1158,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </fieldset>
               </div>
               {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
-              <p className="sos-head__sub sos-head__meta">
-                <span>{label(detail.category)} · tiếp nhận {timeLabel(detail.received_at)}</span>
-                <span>Chiến dịch: <strong>{detail.campaign_id ? campaignOptions.find(campaign => campaign.value === detail.campaign_id)?.label ?? 'Chiến dịch đã gắn' : 'Chưa có chiến dịch'}</strong>
-                  {detail.campaign_id && canSeeUnassigned && !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
+              <div className="sos-head__sub sos-head__meta">
+                <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{label(detail.category)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
+                <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? campaignOptions.find(campaign => campaign.value === detail.campaign_id)?.label ?? 'Chiến dịch đã gắn' : 'Chưa có chiến dịch'}</strong>
+                  {detail.campaign_id && canSeeUnassigned && !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
                     <fieldset className="sos-strip__action" disabled={claimBlockedBy(detail, currentUserId)}>
                       {secondaryCommand({
                         title: 'Gỡ khỏi chiến dịch',
@@ -1178,8 +1172,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         fields: [],
                         warning: 'Xác nhận gỡ yêu cầu này khỏi chiến dịch?',
                       })}
-                    </fieldset>}</span>
-                {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <span aria-label="Người xử lý hồ sơ" role="status">Người xử lý: <strong>{detail.handled_by && claimActive(detail)
+                    </fieldset>}</div>
+                {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <div className="sos-head__fact" aria-label="Người xử lý hồ sơ" role="status"><small>Người xử lý</small><strong>{detail.handled_by && claimActive(detail)
                   ? detail.handled_by === currentUserId ? 'Bạn' : detail.handled_by_name || 'Điều phối viên khác'
                   : 'Chưa có'}</strong>
                   {detail.handled_by === currentUserId && claimActive(detail)
@@ -1187,8 +1181,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     : !claimBlockedBy(detail, currentUserId) && <button type="button" className="text-action" disabled={claimBusy}
                       title="Bạn cũng tự được ghi nhận khi xác minh, đặt ưu tiên hoặc giao đội." onClick={() => void runClaim('claim')}>Nhận xử lý</button>}
                   {claimBlockedBy(detail, currentUserId) && <em> (bạn chỉ xem)</em>}
-                </span>}
-              </p>
+                </div>}
+              </div>
               {activeTab !== 'dispatch' && completedInCurrentCycle && !detail.active_missions?.items.length &&
                 !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
                   <p className="notice" role="status">Đội đã hoàn thành nhiệm vụ cứu hộ. SOS chưa kết thúc{detail.needs_relief_supplies ? '; nhu cầu vật tư được theo dõi riêng.' : '.'}</p>
@@ -1714,7 +1708,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   )}
                   {Boolean(candidates?.items.length) && <>
                   <div className="workspace-table-scroll dispatch-table-scroll"><table className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Khoảng cách</th><th scope="col">Vị trí cập nhật</th><th scope="col">24 giờ</th><th scope="col">7 ngày</th><th scope="col">Thao tác</th></tr></thead>
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col"><span className="visually-hidden">Thao tác</span></th></tr></thead>
                     <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => <tr key={candidate.team.id} className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row"><strong>{candidate.team.name}</strong><small>{candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}{candidate.team.reporting_mode === 'COORDINATOR' ? ' · Báo qua điều phối' : ''}</small>
                         {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
@@ -1764,7 +1758,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </table></div>
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
-                  {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)} />}
+                  {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)}
+                    sosMissions={detail.active_missions?.items ?? []}
+                    renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
+                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
                   </>}
                 </section>
               )}
@@ -1947,14 +1944,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
 }
 
 export function CoordinatorMap({ embedded = false }: { embedded?: boolean }) {
-  if (embedded) return <section className="card heatmap-embedded" aria-label="Bản đồ nhiệt SOS"><HeatmapPanel /></section>;
+  if (embedded) return <section className="card heatmap-embedded" aria-label="Bản đồ nhiệt SOS"><HeatmapPanel weatherLayers /></section>;
   return (
     <section className="card">
       <h2>Bản đồ nhiệt SOS</h2>
       <p>
         Bản đồ mở ở tầm nhìn Việt Nam. Chấm tròn cho biết vị trí có SOS; phóng gần bằng chuột hoặc nút + để xem vùng nhiệt.
       </p>
-      <HeatmapPanel />
+      <HeatmapPanel weatherLayers />
     </section>
   );
 }

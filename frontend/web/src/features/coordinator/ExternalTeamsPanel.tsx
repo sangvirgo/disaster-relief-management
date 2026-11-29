@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useCursorPages } from '../../api/useCursorPages';
 import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { CoordinatorTeamPositionForm } from './CoordinatorTeamPositionForm';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { label } from '../../i18n/labels';
 
 type ExternalTeam = {
   id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE';
   external_contact_note?: string | null; position: { age_s: number } | null;
 };
+
+/** Missions of the SOS currently open in the coordinator's detail view. */
+export type SosMission = { id: string; team_id: string; status: string };
 
 const FRESH_S = 30 * 60;
 
@@ -22,16 +26,22 @@ function ageText(seconds: number): string {
 
 /**
  * Teams without accounts (police, army, local groups) report through a coordinator. Every such team is listed here with
- * its contact, availability and position age, and the coordinator can always report its position — the action no
- * longer depends on the team appearing in the candidate list.
+ * its contact, availability, position age and — when it is working the open SOS — its mission status. The coordinator can
+ * always report the position; the status action appears only for a team with an active mission in this SOS and reuses the
+ * mission control that the dispatch tab uses, so transitions keep their server-side guards.
  */
-export function ExternalTeamsPanel({ onChanged }: { onChanged: () => void }) {
+export function ExternalTeamsPanel({ onChanged, sosMissions = [], renderMissionControl }: {
+  onChanged: () => void;
+  sosMissions?: SosMission[];
+  renderMissionControl?: (missionId: string, teamId: string, onSuccess: () => void) => ReactNode;
+}) {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('');
   const list = useCursorPages<ExternalTeam>('response', `/teams?${new URLSearchParams({ status: 'ACTIVE', reporting_mode: 'COORDINATOR',
     ...(availability ? { availability } : {}), ...(search ? { q: search } : {}) })}`, LIST_PAGE_SIZE);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ teamId: string; kind: 'position' | 'status' } | null>(null);
   const done = (text: string) => { setOpen(null); toast.success(text); list.reload(); onChanged(); };
+  const missionByTeam = new Map(sosMissions.map((mission) => [mission.team_id, mission]));
 
   return <section className="external-teams" aria-labelledby="external-teams-title">
     <div className="external-teams__head">
@@ -50,25 +60,35 @@ export function ExternalTeamsPanel({ onChanged }: { onChanged: () => void }) {
     {!list.loading && !list.error && !list.items.length && !search && !availability && <p className="external-teams__empty">Chưa có đội ngoài hệ thống. Mở trang Đội cứu hộ và chọn “Thêm đội ngoài hệ thống”.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
-        <thead><tr><th scope="col">Đội</th><th scope="col">Trạng thái</th><th scope="col">Vị trí</th><th scope="col">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{list.items.map((team) => {
           const resting = team.availability === 'UNAVAILABLE';
           const fresh = team.position !== null && team.position.age_s <= FRESH_S;
-          const expanded = open === team.id;
+          const mission = missionByTeam.get(team.id);
+          const positionOpen = open?.teamId === team.id && open.kind === 'position';
+          const statusOpen = open?.teamId === team.id && open.kind === 'status';
+          const canReportStatus = Boolean(mission && renderMissionControl);
           return [
             <tr key={team.id}>
               <th scope="row"><span className="external-teams__name">{team.name}</span>
                 {team.external_contact_note && <small>{team.external_contact_note}</small>}</th>
               <td>{resting ? <span className="ext-pill">Tạm ngưng</span> : <span className="ext-pill ext-pill--ok">Sẵn sàng</span>}</td>
+              <td>{mission ? <span className="ext-pill ext-pill--info">{label(mission.status)}</span>
+                : <span className="external-teams__none">Chưa giao</span>}</td>
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
                 : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
               <td className="external-teams__actions">
-                <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={expanded}
-                  onClick={() => setOpen(expanded ? null : team.id)}>Báo vị trí</button>
+                {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
+                  onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
+                <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
+                  onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>
               </td>
             </tr>,
-            expanded && <tr key={`${team.id}-form`} className="external-teams__form-row"><td colSpan={4}>
+            positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={5}>
               <CoordinatorTeamPositionForm teamId={team.id} teamName={team.name} onSuccess={() => done(`Đã cập nhật vị trí ${team.name}.`)} />
+            </td></tr>,
+            statusOpen && mission && renderMissionControl && <tr key={`${team.id}-status`} className="external-teams__form-row"><td colSpan={5}>
+              {renderMissionControl(mission.id, team.id, () => done(`Đã cập nhật tiến độ ${team.name}.`))}
             </td></tr>,
           ];
         })}</tbody>

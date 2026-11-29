@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Dropdown } from './Dropdown';
+import './ListFilters.css';
 
 export type StatusOption = readonly [value: string, label: string];
 
@@ -13,7 +14,7 @@ const SEARCH_DEBOUNCE_MS = 400;
 export function ListFilters({
   search, onSearch, searchLabel, searchPlaceholder, maxLength = 100,
   status, onStatus, statuses, statusLabel = 'Trạng thái', allLabel = 'Tất cả trạng thái',
-  summary, loading, children, onClear, extraActive = false,
+  summary, loading, children, onClear, extraActive = false, actions,
 }: {
   search?: string;
   onSearch?: (value: string) => void;
@@ -33,6 +34,8 @@ export function ListFilters({
   onClear?: () => void;
   /** True when a caller-owned filter (passed as children) is narrowing the list. */
   extraActive?: boolean;
+  /** Page actions (create, refresh) shown at the right end of the bar, outside the search form. */
+  actions?: ReactNode;
 }) {
   const [draft, setDraft] = useState(search ?? '');
   const applied = useRef(search ?? '');
@@ -54,9 +57,10 @@ export function ListFilters({
     onSearch(term);
   }
   const active = Boolean((search ?? '').trim() || status || extraActive);
-  return <form className="filter-bar list-filters" role="search" aria-label={searchLabel || 'Tìm và lọc danh sách'} onSubmit={submit}>
+  return <div className="list-toolbar">
+  <form className="filter-bar list-filters" role="search" aria-label={searchLabel || 'Tìm và lọc danh sách'} onSubmit={submit}>
     {onSearch && <span className="filter-search">
-      <span className="filter-search__icon" aria-hidden="true">⌕</span>
+      <svg className="filter-search__icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
       <input type="search" value={draft} maxLength={maxLength} autoComplete="off" aria-label={searchLabel || 'Tìm kiếm'}
         placeholder={searchPlaceholder || 'Nhập từ khóa'} onChange={(event) => setDraft(event.target.value)} />
       <button type="submit" disabled={loading}>Tìm</button>
@@ -75,5 +79,7 @@ export function ListFilters({
       onClear?.();
     }}>Xóa bộ lọc</button>}
     {summary !== undefined && <span className="filter-bar__summary" role="status">{summary}</span>}
-  </form>;
+  </form>
+  {actions && <div className="list-toolbar__actions">{actions}</div>}
+  </div>;
 }

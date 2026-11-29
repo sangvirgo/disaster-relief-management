@@ -99,20 +99,22 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
-      <div className="team-list-create-actions"><div className="team-header-actions">
-        {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
-        {canManageExternal && <Button type="button" onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
-        </div></div>
       <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên hoặc đầu mối liên hệ"
         searchPlaceholder="Tên đội hoặc đầu mối liên hệ" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
         statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
-        extraActive={Boolean(mode)} onClear={() => setMode('')} summary={<><strong>{teams.length}</strong> đội trên trang</>}>
+        extraActive={Boolean(mode)} onClear={() => setMode('')}
+        actions={<>
+          <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button>
+          {canManageExternal && <Button type="button" variant={isAdmin ? 'secondary' : 'primary'} onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
+          {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
+        </>}>
         <span className="filter-bar__select" data-static-label>
           <Dropdown value={mode} aria-label="Loại đội" onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
             <option value="">Tất cả loại đội</option><option value="COORDINATOR">Đội báo qua điều phối</option><option value="APP">Đội dùng ứng dụng</option>
           </Dropdown>
         </span>
       </ListFilters>
+      <p className="team-list-intro muted"><span><strong>{teams.length}</strong> đội trên trang</span> Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">
@@ -125,7 +127,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           <td><Button type="button" variant="secondary" aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}>Chi tiết</Button></td>
         </tr>)}</tbody>
       </table></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}
-      {!loading && !teams.length && !error && teamPages.page === 0 && (search || mode || status !== 'ACTIVE'
+      {!loading && !teams.length && !error && teamPages.page === 0 && (search || mode || status
         ? <EmptyState title="Không có đội phù hợp" description="Không có đội nào khớp với bộ lọc hiện tại." />
         : <EmptyState title="Chưa có đội cứu hộ" description="Hiện chưa có đội trong phạm vi quản lý của bạn." />)}
     </Card>

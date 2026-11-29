@@ -32,6 +32,10 @@ export class CampaignHistoryQueryDto extends CampaignPageQueryDto {
 export class CommonQueueQueryDto extends CampaignPageQueryDto {
   @IsOptional() @IsIn(['UNMATCHED', 'CONFLICT'])
   declare match_state?: 'UNMATCHED' | 'CONFLICT';
+
+  /** Matches the SOS tracking code. */
+  @SearchTerm()
+  declare q?: string;
 }
 
 export class CampaignCenterDto {

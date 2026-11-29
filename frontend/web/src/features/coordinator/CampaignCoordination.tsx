@@ -5,6 +5,7 @@ import { useUrlView } from '../../app/useUrlView';
 import { isSubCoordinator, type Me } from '../../auth/session';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Pager } from '../../components/ui/Pager';
+import { ListFilters } from '../../components/ui/ListFilters';
 import { Coordinator, CoordinatorMap } from './Coordinator';
 import { Campaigns } from './Campaigns';
 import { CommonQueueSuggestions } from './CommonQueueSuggestions';
@@ -56,6 +57,8 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
   const [queueRevision, setQueueRevision] = useState(0);
   const [managementOpen, setManagementOpen] = useState(false);
   const [overviewPage, setOverviewPage] = useState(0);
+  const [overviewSearch, setOverviewSearch] = useState('');
+  const [overviewStatus, setOverviewStatus] = useState('');
   const selectedEngagement = engagements.find((item) => item.campaign_id === selectedId) ?? engagements[0];
   const overviewCampaigns = overview;
   const activeCampaignCount = overviewCampaigns.filter((item) => item.status === 'ACTIVE').length;
@@ -63,13 +66,16 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
     .filter(([status]) => !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(status))
     .reduce((count, [, value]) => count + value, 0), 0);
   const unassignedRequestCount = commonQueue.unmatched + commonQueue.conflict;
-  const overviewPageCount = Math.max(1, Math.ceil(overviewCampaigns.length / OVERVIEW_PAGE_SIZE));
+  const overviewTerm = overviewSearch.trim().toLowerCase();
+  const filteredCampaigns = overviewCampaigns.filter((campaign) => (!overviewStatus || campaign.status === overviewStatus)
+    && (!overviewTerm || campaign.name.toLowerCase().includes(overviewTerm)));
+  const overviewPageCount = Math.max(1, Math.ceil(filteredCampaigns.length / OVERVIEW_PAGE_SIZE));
   const currentOverviewPage = Math.min(overviewPage, overviewPageCount - 1);
-  const visibleCampaigns = overviewCampaigns.slice(currentOverviewPage * OVERVIEW_PAGE_SIZE, (currentOverviewPage + 1) * OVERVIEW_PAGE_SIZE);
+  const visibleCampaigns = filteredCampaigns.slice(currentOverviewPage * OVERVIEW_PAGE_SIZE, (currentOverviewPage + 1) * OVERVIEW_PAGE_SIZE);
 
   useEffect(() => {
-    setOverviewPage((page) => Math.min(page, Math.max(0, Math.ceil(overviewCampaigns.length / OVERVIEW_PAGE_SIZE) - 1)));
-  }, [overviewCampaigns.length]);
+    setOverviewPage((page) => Math.min(page, Math.max(0, Math.ceil(filteredCampaigns.length / OVERVIEW_PAGE_SIZE) - 1)));
+  }, [filteredCampaigns.length]);
 
   useEffect(() => {
     let live = true;
@@ -159,15 +165,20 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
               <span className="eyebrow">Tổng quan vận hành</span>
               <h2 id="campaign-overview-title">Chiến dịch đang theo dõi</h2>
             </div>
-            <div className="campaign-overview__header-actions">
-              <span className="campaign-overview__count">{overviewCampaigns.length} chiến dịch</span>
+          </header>
+          <ListFilters search={overviewSearch} onSearch={(value) => { setOverviewSearch(value); setOverviewPage(0); }}
+            searchLabel="Tìm chiến dịch theo tên" searchPlaceholder="Tên chiến dịch"
+            status={overviewStatus} onStatus={(value) => { setOverviewStatus(value); setOverviewPage(0); }}
+            statusLabel="Trạng thái chiến dịch" statuses={[['DRAFT', 'Bản nháp'], ['ACTIVE', 'Đang hoạt động'], ['PAUSED', 'Tạm dừng'], ['CLOSED', 'Đã đóng']]}
+            loading={loading} summary={<><strong>{filteredCampaigns.length}</strong> chiến dịch</>}
+            onClear={() => setOverviewPage(0)}
+            actions={<>
               <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Làm mới</button>
               <button type="button" className="button secondary" aria-expanded={managementOpen} aria-controls="campaign-management-panel"
                 onClick={() => setManagementOpen((value) => !value)}>{managementOpen ? 'Ẩn quản lý' : 'Quản lý chiến dịch'}</button>
-            </div>
-          </header>
+            </>} />
 
-          {overviewCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
+          {filteredCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
             <table className="campaign-overview__table">
               <thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">Cần lưu ý</th><th scope="col"><span className="sr-only">Lịch sử</span></th></tr></thead>
               <tbody>{visibleCampaigns.map((campaign) => {
@@ -188,7 +199,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
                 </tr>;
               })}</tbody>
             </table>
-          </div> : !loading && <p className="empty campaign-overview__empty">Chưa có chiến dịch trong phạm vi được cấp quyền.</p>}
+          </div> : !loading && <p className="empty campaign-overview__empty">{overviewCampaigns.length ? 'Không có chiến dịch phù hợp với bộ lọc.' : 'Chưa có chiến dịch trong phạm vi được cấp quyền.'}</p>}
 
           <Pager page={currentOverviewPage} hasNext={currentOverviewPage < overviewPageCount - 1} loading={loading}
             onPrev={() => setOverviewPage((page) => Math.max(0, page - 1))}

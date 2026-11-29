@@ -1,9 +1,9 @@
 /* Weather layers: horizontal chip row along the top of the map, colour-field legends, storm list. */
 .weather-bar { position: absolute; z-index: 500; top: 10px; left: 54px; right: 10px; display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
 .weather-bar::-webkit-scrollbar { display: none; }
-.weather-bar .weather-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; width: auto; min-height: 0; margin: 0; padding: 7px 13px; border: 0; border-radius: 999px; background: #1b2a3ccc; color: #fff; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap; backdrop-filter: blur(6px); box-shadow: 0 2px 8px #0003; transition: background .15s; }
-.weather-bar .weather-chip:hover { background: #1b2a3ce6; }
-.weather-bar .weather-chip.active { background: #fff; color: #0f2d4a; box-shadow: 0 2px 10px #0004; }
+.weather-bar .weather-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; width: auto; min-height: 0; margin: 0; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 999px; background: #ffffffe6; color: #334155; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px #0002; transition: background .15s, color .15s; }
+.weather-bar .weather-chip:hover { background: #fff; border-color: #94a3b8; }
+.weather-bar .weather-chip.active { background: #2563eb; border-color: #2563eb; color: #fff; box-shadow: 0 1px 4px #1e40af55; }
 .weather-chip__spin { width: 11px; height: 11px; border: 2px solid #8aa; border-top-color: #1d6fd6; border-radius: 50%; animation: weather-spin .8s linear infinite; }
 .weather-chip__err { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #d62828; color: #fff; font-size: 10px; }
 @keyframes weather-spin { to { transform: rotate(360deg); } }
@@ -53,7 +53,7 @@
 
 /* Campaign search stays available independently from drawing a new area. */
 .campaign-area-map-shell--searchable .campaign-area-map__search { position: absolute; z-index: 1100; left: 210px; right: 150px; top: 10px; max-width: 600px; padding: 10px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0003; }
-.campaign-area-map-shell--searchable .weather-bar { top: 90px; left: 10px; right: auto; bottom: auto; display: flex; flex-direction: column; overflow: visible; align-items: stretch; max-width: 175px; }
+.campaign-area-map-shell--searchable .weather-bar { top: 90px; left: 10px; right: auto; bottom: auto; display: flex; flex-direction: column; overflow: visible; align-items: flex-start; max-width: none; gap: 4px; }
 .campaign-area-map-shell--searchable .weather-bar .weather-chip { justify-content: flex-start; }
 .campaign-area-map-shell--searchable .campaign-area-map__note { top: 130px; left: 210px; max-width: min(500px, calc(100% - 240px)); }
 .campaign-area-map-shell--searchable .weather-storms { top: 290px; left: 10px; right: auto; }
@@ -72,7 +72,7 @@
 .campaign-area-map__search .location-search-hint, .campaign-area-map__search .location-selection-status { display: none; }
 .campaign-area-map__search .location-search-status { position: absolute; top: 46px; left: 0; background: white; padding: 6px 10px; border-radius: 8px; }
 .campaign-area-map__search .location-suggestions { top: 48px; max-height: 300px; }
-.campaign-area-map-shell--searchable .campaign-area-map__note { top: 66px; left: 210px; max-width: 340px; font-size: 11px; padding: 6px 10px; }
+.campaign-area-map-shell--searchable .campaign-area-map__note { top: 10px; left: 440px; max-width: 340px; font-size: 11px; padding: 6px 10px; }
 .campaign-area-map-shell--searchable .weather-bar { top: 110px; }
 @media (max-width: 700px) {
  .campaign-area-map-shell--searchable .campaign-area-map__search { left: 54px; top: 64px; width: calc(100% - 64px); }

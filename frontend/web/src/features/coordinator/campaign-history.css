@@ -1,0 +1,95 @@
+/* Lịch sử tab (coordinator). Scoped under .history-tab so it overrides the older global history rules without touching other pages. */
+
+.history-tab { display: grid; gap: 16px; }
+
+/* Toolbar: mode switch, campaign picker and campaign status on one row. */
+.history-tab .history-toolbar { margin: 0; align-items: center; }
+.history-tab .history-toolbar .segmented button { font-weight: 600; }
+.history-tab .history-toolbar__campaign { flex: 1 1 320px; max-width: 460px; }
+
+/* Summary tiles: quiet cards with a coloured accent rule and large figures. */
+.history-tab .history-summary { gap: 14px; margin: 0; }
+.history-tab .history-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.history-tab .history-tile {
+  position: relative; padding: 16px 16px 14px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); overflow: hidden;
+}
+.history-tab .history-tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tile-accent, #cbd5e1); }
+.history-tab .history-tile b { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.history-tab .history-tile span { margin-top: 2px; font-size: 0.85rem; font-weight: 500; }
+.history-tab .history-tile--good { --tile-accent: #10b981; }
+.history-tab .history-tile--warn { --tile-accent: #f59e0b; }
+.history-tab .history-tile--info { --tile-accent: #3b82f6; }
+.history-tab .history-tile--muted { --tile-accent: #94a3b8; }
+.history-tab .history-tile--info b { color: #1d4ed8; }
+.history-tab .history-tile--good b { color: #047857; }
+.history-tab .history-tile--warn b { color: #b45309; }
+.history-tab .history-tile--muted b { color: #475569; }
+
+.history-tab .history-people { gap: 8px; font-size: 0.9rem; color: #475569; }
+.history-tab .history-people > span { font-weight: 600; margin-right: 2px; }
+.history-tab .history-people em { background: #fff; border: 1px solid #e2e8f0; color: #334155; padding: 3px 11px; }
+
+/* Controls: view switch and event filter share one row; the explanation sits below them. */
+.history-tab .history-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc;
+}
+.history-tab .history-segment, .history-tab .history-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.history-tab .history-segment button, .history-tab .history-chips button {
+  min-height: 34px; padding: 4px 14px; border: 1px solid transparent; border-radius: 999px; background: transparent;
+  color: #475569; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.history-tab .history-segment button { background: #e9eef6; }
+.history-tab .history-segment button[aria-pressed="true"] { background: #fff; color: #1d4ed8; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.history-tab .history-chips button { border-color: #e2e8f0; background: #fff; }
+.history-tab .history-chips button:hover, .history-tab .history-segment button:hover { color: #1e293b; }
+.history-tab .history-chips button[aria-pressed="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.history-tab .history-segment button:focus-visible, .history-tab .history-chips button:focus-visible { outline: 3px solid #2563eb55; outline-offset: 2px; }
+.history-tab .history-hint { margin: -4px 2px 0; color: #64748b; font-size: 0.88rem; }
+
+/* Timeline: one card per day group, events separated by hairlines, icon discs on the rail. */
+.history-tab .history-timeline { display: grid; gap: 14px; }
+.history-tab .history-day { padding: 4px 18px 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+.history-tab .history-day h3 {
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 0 10px; background: #fff;
+  font-size: 0.85rem; font-weight: 700; color: #334155; text-transform: capitalize; letter-spacing: 0.01em;
+}
+.history-tab .history-day ol { padding: 0 0 0 18px; border-left: 2px solid #e2e8f0; margin-left: 0; }
+.history-tab .history-event { padding: 10px 0; border-top: 1px solid #f1f5f9; }
+.history-tab .history-event:first-child { border-top: 0; }
+.history-tab .history-event__icon {
+  width: 32px; height: 32px; margin-left: -34px; border-width: 2px; border-style: solid;
+  box-shadow: 0 0 0 4px #fff;
+}
+.history-tab .history-event--sos .history-event__icon { border-color: #fb923c; background: #fff7ed; }
+.history-tab .history-event--mission .history-event__icon { border-color: #34d399; background: #ecfdf5; }
+.history-tab .history-event--coordination .history-event__icon { border-color: #818cf8; background: #eef2ff; }
+.history-tab .history-event__body { gap: 2px 12px; }
+.history-tab .history-event__title { color: #0f172a; font-size: 0.95rem; }
+.history-tab .history-event__meta { font-size: 0.82rem; }
+.history-tab .history-event__note { color: #334155; background: #f8fafc; border-left: 3px solid #e2e8f0; padding: 6px 10px; border-radius: 6px; }
+.history-tab .history-code { font-size: 0.78rem; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+
+/* My sessions: cards with a status pill. */
+.history-tab .history-sessions { gap: 10px; }
+.history-tab .history-sessions li {
+  padding: 14px 16px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.history-tab .history-sessions strong { color: #0f172a; }
+.history-tab .history-sessions p { font-size: 0.85rem; }
+.history-tab .history-badge { padding: 4px 12px; font-weight: 600; font-size: 0.8rem; }
+.history-tab .history-badge--live { background: #d1fae5; color: #065f46; box-shadow: inset 0 0 0 1px #6ee7b7; }
+
+@media (max-width: 640px) {
+  .history-tab .history-controls { padding: 8px; }
+  .history-tab .history-segment, .history-tab .history-chips { width: 100%; }
+  .history-tab .history-segment button, .history-tab .history-chips button { flex: 1 1 auto; text-align: center; }
+  .history-tab .history-day { padding: 2px 12px 8px; }
+  .history-tab .history-day h3 { position: static; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-tab .history-segment button, .history-tab .history-chips button { transition: none; }
+}

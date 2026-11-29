@@ -194,12 +194,15 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   return (
     <div className="campaign-layout campaign-table-layout">
       <section className="card campaign-list-panel">
-        {canSetup && <div className="list-primary-action"><button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button></div>}
-        {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm chiến dịch theo tên hoặc mục tiêu"
           searchPlaceholder="Tên hoặc mục tiêu chiến dịch" status={statusFilter} onStatus={changeStatusFilter}
           statusLabel="Trạng thái chiến dịch" statuses={CAMPAIGN_STATUSES.map((status) => [status, label(status)] as const)}
-          loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>} />
+          loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>}
+          actions={<>
+            <button type="button" className="button secondary refresh-action" disabled={loading} onClick={done}>Làm mới</button>
+            {canSetup && <button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button>}
+          </>} />
+        {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         {loading && <p role="status">Đang tải chiến dịch…</p>}
         {error && (
           <p className="notice error" role="alert">
