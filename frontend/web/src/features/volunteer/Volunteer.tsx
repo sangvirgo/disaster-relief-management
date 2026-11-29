@@ -4,6 +4,7 @@ import { api, ApiError, newCommandKey } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
+import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { label, timeLabel } from '../../i18n/labels';
 import { MissionEvidenceUpload } from './MissionEvidenceUpload';
 import type { components as ResponseComponents } from '../../api/generated/response';
@@ -19,6 +20,7 @@ import { missionViews, noticeViews } from '../../app/routeViews';
 import { TeamMembers } from './TeamMembers';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
 import './volunteer-missions.css';
+import './mission-refinements.css';
 import './volunteer-team.css';
 
 type Mission = ResponseComponents['schemas']['MissionView'];
@@ -200,45 +202,19 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       {!loading && !items.length && !error && (
         <div className="empty">Chưa có thông báo trong mục này.</div>
       )}
-      <div className="record-list notice-record-list">
-        {items.map((item) => (
-          <article className={`record notice-record ${item.read_at ? '' : 'is-unread'}`} key={item.id}>
-            <div className="notice-record-main">
-              <span className="notice-record-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15.5 7.5a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15c0-1.5-2-1.5-2-7.5ZM8 17h4" />
-                </svg>
-              </span>
-              <div className="notice-record-copy">
-                <div className="notice-record-title-row">
-                  <strong>{noticeNames[item.notice_type] || 'Có cập nhật mới'}</strong>
-                  {!item.read_at && <span className="notice-unread-badge">Chưa đọc</span>}
-                </div>
-                <div className="notice-record-references">
-                  {typeof item.payload.request_id === 'string' && <span>Hồ sơ SOS{typeof item.payload.tracking_code === 'string' && <> · <code>{item.payload.tracking_code}</code></>}</span>}
-                  {typeof item.payload.mission_id === 'string' && <span>Nhiệm vụ · <code>NV-{item.payload.mission_id.replaceAll('-', '').slice(-6).toUpperCase()}</code></span>}
-                </div>
-                <div className="notice-record-meta">
-                  <time dateTime={item.created_at}>{timeLabel(item.created_at)}</time>
-                  {item.read_at && <span>Đã đọc lúc {timeLabel(item.read_at)}</span>}
-                </div>
-              </div>
-            </div>
-            <div className="record-actions notice-record-actions">
-              {onOpenRequest && typeof item.payload.request_id === 'string' &&
-                <button className="button secondary" type="button" onClick={() => onOpenRequest(item.payload.request_id as string)}>Mở hồ sơ SOS</button>}
-              {onOpenMission && typeof item.payload.mission_id === 'string' &&
-                <button className="button secondary" type="button"
-                  onClick={() => onOpenMission(item.payload.mission_id as string)}>Xem nhiệm vụ</button>}
-              {!item.read_at && (
-                <button className="button secondary" type="button" onClick={() => markRead(item.id)} disabled={loading || markingAll || readingIds.includes(item.id)}>
-                  Đánh dấu đã đọc
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
+      {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table notice-table">
+        <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
+          <th scope="row">{noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.tracking_code === 'string' ? item.payload.tracking_code : typeof item.payload.mission_id === 'string' ? `NV-${item.payload.mission_id.replaceAll('-', '').slice(-6).toUpperCase()}` : typeof item.payload.request_id === 'string' ? 'Hồ sơ SOS' : ''}</small></th>
+          <td>{item.read_at ? 'Đã đọc' : <span className="notice-unread-badge">Chưa đọc</span>}</td>
+          <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
+          <td><div className="workspace-table__actions">
+            {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" onClick={() => onOpenRequest(item.payload.request_id as string)}>Mở hồ sơ SOS</button>}
+            {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" onClick={() => onOpenMission(item.payload.mission_id as string)}>Xem nhiệm vụ</button>}
+            {!item.read_at && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
+          </div></td>
+        </tr>)}</tbody>
+      </table></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading || markingAll || readingIds.length > 0} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="thông báo" />
     </section>
   );
@@ -835,6 +811,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   <th scope="col">Đội cứu hộ</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Thời điểm giao</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -846,14 +823,13 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   >
                     <td><code className="mission-table-code" title={mission.id}>NV-{mission.id.slice(-6).toUpperCase()}</code></td>
                     <td>
-                      <button type="button" className="mission-table-open" aria-pressed={selectedMission?.id === mission.id} onClick={(event) => { event.stopPropagation(); selectMission(mission); }}>
-                        <strong>{label(mission.category)}</strong>
-                      </button>
+                      <strong>{mission.category ? label(mission.category) : 'Chưa có loại sự cố'}</strong>
                       {(mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
                     </td>
                     <td><span className="mission-table-team">{mission.team.name}</span></td>
                     <td><span className={`chip mission-status mission-status-${mission.status.toLowerCase()}`}>{label(mission.status)}</span></td>
                     <td><time className="mission-table-time" dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time></td>
+                    <td><button type="button" className="button secondary" aria-label={`Xem nhiệm vụ NV-${mission.id.slice(-6).toUpperCase()}`} onClick={event => { event.stopPropagation(); selectMission(mission); }}>Chi tiết</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -931,7 +907,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                         <div><dt>Chế độ báo cáo</dt><dd>{label(selectedTeam.reporting_mode)}</dd></div>
                         <div><dt>Trạng thái hồ sơ</dt><dd>{selectedTeam.status === 'ACTIVE' ? 'Đang hoạt động' : label(selectedTeam.status)}</dd></div>
                         <div><dt>Vị trí gần nhất</dt><dd>{selectedTeam.position ? `${positionAge(selectedTeam.position.age_s)} trước · ${label(selectedTeam.position.source)}` : 'Chưa có dữ liệu tọa độ'}</dd></div>
-                        <div><dt>Phiên bản hồ sơ</dt><dd>{selectedTeam.version}</dd></div>
                       </dl>
                       <div className="volunteer-team-skills">
                         <h4>Kỹ năng chuyên môn</h4>
@@ -1029,7 +1004,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 <div className="volunteer-mission-summary">
                   <div className="volunteer-mission-summary__identity">
                     <small>Mã nhiệm vụ · …{activeMission.id.slice(-12)}</small>
-                    <h3>{label(activeMission.category)}</h3>
+                    <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ NV-${activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()}`}</h3>
                     <p>{activeMission.team.name}</p>
                   </div>
                   <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
@@ -1048,19 +1023,19 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   className="volunteer-mission-tabs"
                 />
                 <section
-                  className="volunteer-mission-panel"
+                  className={`volunteer-mission-panel${missionDetailTab === 'overview' ? ' volunteer-mission-panel--overview' : ''}`}
                   id="volunteer-mission-tabpanel"
                   role="tabpanel"
                   aria-labelledby={`volunteer-mission-tab-${missionDetailTab}`}
                   tabIndex={0}
                 >
-                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content">
+                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-main">
                 <div className="volunteer-mission-facts">
                   <div><small>Số người cần hỗ trợ</small><strong>{currentSituation ? currentSituation.people_affected ?? 'Chưa rõ' : activeMission.people_affected ?? 'Chưa rõ'}</strong></div>
                   {currentSituation?.children_count != null && <div><small>Trẻ em</small><strong>{currentSituation.children_count}</strong></div>}
                   {currentSituation?.elderly_count != null && <div><small>Người cao tuổi</small><strong>{currentSituation.elderly_count}</strong></div>}
 
-                  <div><small>Đội thực hiện</small><strong>{activeMission.team.name}</strong></div>
+                  <div><small>Giao lúc</small><strong>{timeLabel(activeMission.created_at)}</strong></div>
                 </div>
 
                 <div className="volunteer-mission-context">
@@ -1070,7 +1045,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
                     return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
                   })}
-                  {!currentSituation && <small>Đây là thông tin tại thời điểm giao việc. Liên hệ điều phối viên để kiểm tra cập nhật mới.</small>}
+                  {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
                   {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường bên dưới dùng vị trí lúc giao nhiệm vụ.</p>}
                 </div>
 
@@ -1086,7 +1061,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 {['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) ? (
                   <h3>{canManageMission ? 'Thao tác điều hành nhiệm vụ' : 'Theo dõi nhiệm vụ'}</h3>
                 ) : (
-                  <p className="notice">Nhiệm vụ đã kết thúc. Bạn có thể xem lại kết quả và lịch sử bên dưới.</p>
+                  <div className="mission-completed-note"><span>Nhiệm vụ đã kết thúc.</span><button type="button" className="button secondary" onClick={() => setMissionDetailTab('history')}>Xem kết quả và minh chứng →</button></div>
                 )}
                 {!canManageMission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) && (
                   <p className="notice">
@@ -1274,7 +1249,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 </div>
 
-                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content">
+                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
                 {/* Thông tin liên hệ chỉ hiển thị với Đội trưởng */}
                 {(activeMission.reporter_contact_phone ||
                   activeMission.beneficiary_contact_phone) && (
@@ -1329,8 +1304,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     <p className="mission-route-note">Google Maps mở trong tab mới. Kiểm tra lối tiếp cận an toàn trước khi di chuyển.</p>
                   </div>
                 ) : (
-                  <p className="notice">
-                    Chưa nhận được tọa độ hiện trường từ hệ thống. Hãy bấm Làm mới để thử lại; nếu vẫn thiếu, báo điều phối viên bổ sung vị trí trước khi di chuyển.
+                  <p className={['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) ? 'muted mission-location-missing' : 'notice warning mission-location-missing'}>
+                    {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) ? 'Hồ sơ chưa ghi nhận tọa độ hiện trường.' : 'Chưa có tọa độ hiện trường. Liên hệ điều phối viên xác nhận vị trí trước khi di chuyển.'}
                   </p>
                 )}
                 </div>}
@@ -1347,27 +1322,10 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 {/* Timeline nhiệm vụ */}
                 <div className="volunteer-mission-history-section">
                     <div className="volunteer-mission-history-heading"><h3>Lịch sử tiến trình</h3><span>{missionDetail?.timeline?.items.length || 0}</span></div>
-                    {missionDetail?.timeline?.items && missionDetail.timeline.items.length > 0 ? (
-                    <div className="timeline">
-                      {(
-                        missionDetail.timeline.items as Array<{
-                          id?: string;
-                          to_status: string;
-                          outcome_note?: string | null;
-                          reason?: string | null;
-                          occurred_at: string;
-                        }>
-                      ).map((entry, idx) => (
-                        <p className="timeline-item" key={entry.id || idx}>
-                          <strong>{label(entry.to_status)}</strong> ·{' '}
-                          {timeLabel(entry.occurred_at)}
-                          {(entry.outcome_note || entry.reason) && (
-                            <> · {entry.outcome_note || entry.reason}</>
-                          )}
-                        </p>
-                      ))}
-                    </div>
-                    ) : <p className="empty">Chưa có cập nhật tiến trình.</p>}
+                    <DetailRecordTable recordKey={activeMission.id} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']} noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
+                      rows={(missionDetail?.timeline?.items || []).map((entry, index) => ({
+                        id: String(entry.id || index), cells: [label(String(entry.to_status || '')), timeLabel(String(entry.occurred_at || '')), String(entry.outcome_note || entry.reason || '—')],
+                      }))} />
                 </div>
                 </div>}
                 </section>

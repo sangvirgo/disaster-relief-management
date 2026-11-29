@@ -1,86 +1,45 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
+import { Pager } from '../../components/ui/Pager';
 import { label, timeLabel } from '../../i18n/labels';
 
-type Event = {
-  id: string;
-  event_type: string;
-  occurred_at: string;
-  reason?: string | null;
-};
+type Event = { id: string; event_type: string; occurred_at: string; reason?: string | null };
 type EventPage = { items: Event[]; more: boolean; cursor?: string };
 
 export function RequestTimeline({ requestId, initial }: { requestId: string; initial: EventPage }) {
-  const [events, setEvents] = useState(initial.items);
-  const [more, setMore] = useState(initial.more);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [cursorLoading, setCursorLoading] = useState(initial.more);
+  const [cursor, setCursor, prev, page] = useCursorNav<string>('');
+  const [result, setResult] = useState<{ key: string; data: EventPage } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const key = `${requestId}:${cursor}`;
+  const useInitial = !cursor && !initial.more && initial.items.length <= LIST_PAGE_SIZE;
+  const data = useInitial ? initial : result?.key === key ? result.data : null;
+  const events = data?.items ?? [];
 
+  useEffect(() => { setCursor(''); }, [requestId, setCursor]);
   useEffect(() => {
-    if (!initial.more) return;
+    if (useInitial) { setLoading(false); setError(''); return; }
     let live = true;
-    api<EventPage>('response', `/requests/${requestId}/events`)
-      .then((page) => {
-        if (!live) return;
-        setCursor(page.cursor ?? null);
-        setMore(page.more);
-        setEvents((current) => {
-          const known = new Set(current.map((event) => event.id));
-          return [...current, ...page.items.filter((event) => !known.has(event.id))];
-        });
-      })
-      .catch((cause) => {
-        if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải lịch sử hồ sơ.');
-      })
-      .finally(() => {
-        if (live) setCursorLoading(false);
-      });
+    setLoading(true); setError('');
+    const query = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (cursor) query.set('cursor', cursor);
+    api<EventPage>('response', `/requests/${encodeURIComponent(requestId)}/events?${query}`)
+      .then(value => { if (live) setResult({ key, data: value }); })
+      .catch(cause => { if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải lịch sử hồ sơ.'); })
+      .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [initial.more, requestId]);
+  }, [requestId, cursor, key, useInitial, revision]);
 
-  async function loadMore() {
-    if (!cursor || loading) return;
-    setLoading(true);
-    setError('');
-    try {
-      const query = new URLSearchParams({ cursor });
-      const page = await api<EventPage>('response', `/requests/${requestId}/events?${query.toString()}`);
-      setEvents((current) => {
-        const known = new Set(current.map((event) => event.id));
-        return [...current, ...page.items.filter((event) => !known.has(event.id))];
-      });
-      setCursor(page.cursor ?? null);
-      setMore(page.more);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không thể tải lịch sử hồ sơ.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <section className="request-timeline">
-      <h3>Lịch sử hồ sơ</h3>
-      {events.length > 0 ? (
-        <div className="timeline">
-          {events.map((event) => (
-            <article className="timeline-item" key={event.id}>
-              <div className="timeline-event-heading"><strong>{label(event.event_type)}</strong><time dateTime={event.occurred_at}>· {timeLabel(event.occurred_at)}</time>{event.reason && <span className="timeline-event-reason">· {event.reason}</span>}</div>
-            </article>
-          ))}
-        </div>
-      ) : <p className="muted">Chưa có sự kiện trong lịch sử.</p>}
-      {more && (
-        <button type="button" className="button secondary" onClick={() => void loadMore()} disabled={loading || cursorLoading || !cursor}>
-          {cursorLoading ? 'Đang chuẩn bị lịch sử…' : loading ? 'Đang tải lịch sử…' : 'Tải các sự kiện cũ hơn'}
-        </button>
-      )}
-      {more && !cursor && !cursorLoading && !error && (
-        <p className="notice warning">Chưa nhận được mã trang tiếp theo. Hãy tải lại hồ sơ để đồng bộ lịch sử.</p>
-      )}
-      {error && <p className="notice error" role="alert">{error}</p>}
-    </section>
-  );
+  return <section className="request-timeline" aria-label="Lịch sử hồ sơ">
+    {loading && <p role="status">Đang tải lịch sử…</p>}
+    {error && <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
+    {!loading && !error && !events.length && <p className="muted">Chưa có sự kiện trong lịch sử.</p>}
+    {events.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table detail-record-table">
+      <thead><tr><th scope="col">Diễn biến</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
+      <tbody>{events.map(event => <tr key={event.id}><th scope="row">{label(event.event_type)}</th><td className="workspace-table__time">{timeLabel(event.occurred_at)}</td><td>{event.reason || '—'}</td></tr>)}</tbody>
+    </table></div>}
+    <Pager page={page} count={events.length} noun="sự kiện" loading={loading} hasNext={Boolean(data?.more && data.cursor)} onPrev={prev} onNext={() => { if (data?.cursor) setCursor(data.cursor); }} />
+  </section>;
 }

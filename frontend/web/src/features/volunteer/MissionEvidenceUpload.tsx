@@ -1,3 +1,4 @@
+import { LocalMediaPreview } from '../../components/ui/MediaPicker';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, newCommandKey, upload } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -117,7 +118,7 @@ export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChang
     {loading && <p role="status">Đang kiểm tra tệp chờ…</p>}
     {storageWarning && (blocked || loading) && <p className="notice warning" role="alert">{storageWarning}</p>}
     {entries.length > 0 && <ul className="mission-upload-list" aria-live="polite">{shown.map(entry => <li key={entry.key}>
-      <div><strong>{entry.file.name}</strong><small className={entry.state === 'failed' ? 'field-error' : ''}>
+      <LocalMediaPreview file={entry.file} /><div><strong>{entry.file.name}</strong><small className={entry.state === 'failed' ? 'field-error' : ''}>
         {entry.state === 'saved' ? '✓ Đã tải lên' : entry.state === 'uploading' ? 'Đang tải lên…' : entry.state === 'pending' ? 'Đang chờ tải…' : entry.error}
       </small></div>
       {entry.state === 'failed' && <div className="mission-upload-list__actions">

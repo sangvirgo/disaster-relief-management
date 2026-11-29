@@ -364,7 +364,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const status = string(detail?.delivery_status || detail?.status);
   const showActionsTab = page === 'drives'
     ? ['DRAFT', 'OPEN', 'PAUSED'].includes(status) && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'))
-    : page === 'intake' ? rights.has('OPERATIONS_MANAGER')
+    : page === 'intake' ? rights.has('REVIEWER')
       : page === 'review' ? rights.has('REVIEWER') : false;
   const inlineActions = page === 'intake' || page === 'review';
   const stockDetail = page === 'stock' || (page === 'reports' && report === 'stock-summary');
@@ -375,8 +375,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const count = detail?.count as Row | null | undefined;
   const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
-  const canCount = (page === 'intake' && rights.has('OPERATIONS_MANAGER')) ||
-    (page === 'review' && reviewTab === 'receipts' && rights.has('REVIEWER'));
+  const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && reviewTab === 'receipts'));
   const canCreatePage = page === 'drives' && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'));
   function clearReceiptFilters() {
     const url = new URL(window.location.href);
@@ -587,11 +586,11 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             <table className={`operations-record-table${page === 'drives' ? ' operations-record-table--drives' : ''}`}>
               <thead><tr><th scope="col">{page === 'assets' ? 'Kho' : page === 'intake' ? 'Người đóng góp' : page === 'review' ? 'Mã phiếu' : page === 'drives' ? 'Đợt quyên góp' : 'Vật phẩm'}</th>{page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
                 {page === 'drives' && <><th scope="col">Nhu cầu và tiến độ</th><th scope="col">Lượt đóng góp</th></>}
-                <th scope="col">{page === 'drives' ? 'Thời gian mở' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th></tr></thead>
+                <th scope="col">{page === 'drives' ? 'Thời gian mở' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{items.map((item) => <tr key={operationRecordKey(item)}>
                 <th scope="row">{page === 'assets' && asset === 'warehouses' && item.id
                   ? <a className="table-row-link" href={`?workspace=operations&page=assets&view=warehouses&warehouse_id=${encodeURIComponent(item.id)}&warehouse_name=${encodeURIComponent(recordTitle(page, item))}`} aria-label={`Xem tồn kho ${recordTitle(page, item)}`}>{recordTitle(page, item)}</a>
-                  : <button type="button" className="table-row-link" onClick={() => { setDetailTab('overview'); setSelected(item); }}>{recordTitle(page, item)}</button>}
+                  : recordTitle(page, item)}
                   {page === 'drives' && <small className="drive-row__meta">
                     {string(item.warehouse_name) || 'Kho tiếp nhận chưa rõ'}
                     {' · '}{item.campaign_id ? references.campaignNames?.find((option) => option.value === item.campaign_id)?.label || 'Có chiến dịch liên kết' : 'Không liên kết chiến dịch'}
@@ -610,6 +609,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 <td>{page === 'drives' ? <>{item.opens_at ? timeLabel(item.opens_at) : 'Chưa mở'}{item.closes_at && <small className="drive-row__meta">Đóng: {timeLabel(item.closes_at)}</small>}</>
                   : item.created_at ? timeLabel(item.created_at) : '—'}</td>
                 <td>{item.status ? <StatusBadge status={item.status} /> : '—'}</td>
+                <td><button type="button" className="button secondary" aria-label={`Xem chi tiết ${recordTitle(page, item)}`} onClick={() => { setDetailTab('overview'); setSelected(item); }}>Chi tiết</button></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -957,7 +957,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               {canCount &&
                 receiptId &&
                 version != null &&
-                (page === 'intake' || status === 'COUNTING') &&
+                (page === 'intake' || ['COUNTING', 'POSTED'].includes(status)) &&
                 !['REJECTED', 'CANCELLED'].includes(status) &&
                 (status !== 'POSTED' || (Array.isArray(count?.lines) && (count.lines as Row[]).some(line => Number(line.held_quantity) > 0))) && (
                   <CountDisclosure held={status === 'POSTED'}>

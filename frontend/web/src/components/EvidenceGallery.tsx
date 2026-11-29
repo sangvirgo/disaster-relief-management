@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Service } from '../api/client';
+import { api, type RequestOptions, type Service } from '../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../api/useCursorNav';
 import { timeLabel } from '../i18n/labels';
 import { DetailSurface } from './DetailSurface';
@@ -9,18 +9,19 @@ import './evidence-gallery.css';
 export type EvidenceMedia = { id: string; state: string; size_bytes: number; detected_mime?: string; created_at: string };
 
 /** Signed URLs stay in memory. Opening a gallery loads the media; viewing it never requires a separate link command. */
-export function EvidenceGallery({ items, service = 'response' }: { items: EvidenceMedia[]; service?: Service }) {
+export function EvidenceGallery({ items, service = 'response', requestOptions }: { items: EvidenceMedia[]; service?: Service; requestOptions?: Pick<RequestOptions, 'headers' | 'credentials'> }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
   const start = Number(cursor || 0);
   const shown = items.slice(start, start + LIST_PAGE_SIZE);
   useEffect(() => { if (start >= items.length && start > 0) setCursor(''); }, [items.length, start, setCursor]);
   return <div>
-    <div className="evidence-gallery">{shown.map(item => <EvidencePreview key={item.id} item={item} service={service} />)}</div>
+    <div className="evidence-gallery">{shown.map(item => <EvidencePreview key={item.id} item={item} service={service} requestOptions={requestOptions} />)}</div>
     <ListNav page={page} count={shown.length} noun="minh chứng" hasNext={start + LIST_PAGE_SIZE < items.length} onPrev={prev} onNext={() => setCursor(String(start + LIST_PAGE_SIZE))} />
   </div>;
 }
 
-function EvidencePreview({ item, service }: { item: EvidenceMedia; service: Service }) {
+function EvidencePreview({ item, service, requestOptions }: { item: EvidenceMedia; service: Service; requestOptions?: Pick<RequestOptions, 'headers' | 'credentials'> }) {
+  const optionsKey = JSON.stringify(requestOptions);
   const [media, setMedia] = useState<{ url: string; loadedAt: number } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,12 +33,12 @@ function EvidencePreview({ item, service }: { item: EvidenceMedia; service: Serv
     setLoading(true);
     setError('');
     try {
-      const result = await api<{ url: string }>(service, `/evidence/${encodeURIComponent(item.id)}/download`);
+      const result = await api<{ url: string }>(service, `/evidence/${encodeURIComponent(item.id)}/download`, requestOptions);
       if (generation.current === attempt) { setMedia({ url: result.url, loadedAt: Date.now() }); setError(''); }
     } catch (cause) {
       if (generation.current === attempt) setError(cause instanceof Error ? cause.message : 'Chưa tải được minh chứng.');
     } finally { if (generation.current === attempt) setLoading(false); }
-  }, [service, item.id]);
+  }, [service, item.id, optionsKey]);
   useEffect(() => {
     if (item.state === 'READY') void load();
     return () => { generation.current++; };

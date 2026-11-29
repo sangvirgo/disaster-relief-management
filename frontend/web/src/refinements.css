@@ -874,7 +874,7 @@
 .operations-record-table tbody td:nth-child(2) { max-width: 400px; overflow-wrap: anywhere; }
 .operations-record-table .table-row-link { font-weight: 700; text-align: left; }
 .record-detail-dialog.operations-management-dialog, .record-detail-dialog.campaign-management-dialog { width: min(900px, calc(100vw - 32px)); }
-.record-detail-dialog.operations-management-dialog:has(> .ui-tabs), .record-detail-dialog.campaign-management-dialog:has(> .ui-tabs) { max-height: min(640px, calc(100dvh - 40px)); box-sizing: border-box; }
+.record-detail-dialog.operations-management-dialog:has(> .ui-tabs), .record-detail-dialog.campaign-management-dialog:has(> .ui-tabs) { max-height: min(640px, calc((100dvh - 40px) / var(--app-ui-zoom, 1))); box-sizing: border-box; }
 .operations-management-dialog #operations-detail-tabpanel,
 .campaign-management-dialog #campaign-detail-tabpanel { display: grid; grid-template-columns: minmax(0, 1fr); }
 .operations-management-dialog #operations-detail-tabpanel > [role="tabpanel"],

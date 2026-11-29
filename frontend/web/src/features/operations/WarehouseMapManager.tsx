@@ -61,6 +61,8 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   const [draftBusy, setDraftBusy] = useState(false);
   const [draftError, setDraftError] = useState('');
   const draftKey = useRef<string | null>(null);
+  const [pinnedDetails, setPinnedDetails] = useState(false);
+  const [warehouseEditLoading, setWarehouseEditLoading] = useState(false);
   const [hovered, setHovered] = useState<HoverTarget | null>(null);
   const addMenuRef = useRef<HTMLDetailsElement>(null);
   const [requestedEditDrive] = useState(() => new URL(window.location.href).searchParams.get('edit_drive'));
@@ -138,6 +140,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
     return () => window.removeEventListener('keydown', cancel);
   }, [placing]);
   function select(id: string, driveId?: string) {
+    setPinnedDetails(true);
     setSelectedId(id);
     setHovered(driveId ? { kind: 'drive', id: driveId, warehouseId: id } : { kind: 'warehouse', id, warehouseId: id });
   }
@@ -235,9 +238,10 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
       { name: 'name', label: 'Tên kho', required: true, maxLength: 200, initialValue: warehouse.name ?? '' },
       { name: 'location', label: 'Vị trí kho và vùng phục vụ', type: 'service-area', radiusFieldName: 'service_radius_m', addressFieldName: 'address_note', radiusRange: { min: 500, max: 200_000 },
         initialValue: warehouse.location?.coordinates ? warehouse.location.coordinates.join(',') : undefined },
-      { name: 'address_note', label: 'Địa chỉ', maxLength: 500, initialValue: warehouse.address_note ?? undefined, visibleFor: (values) => Boolean(values.location) },
+      { name: 'address_note', label: 'Địa chỉ', maxLength: 500, initialValue: warehouse.address_note ?? undefined },
+      // Keep the radius state for the map editor without a duplicate numeric control.
       { name: 'service_radius_m', label: 'Bán kính phục vụ (mét)', type: 'number', integer: true, min: 500, max: 200_000,
-        initialValue: warehouse.service_radius_m ? String(warehouse.service_radius_m) : undefined, visibleFor: (values) => Boolean(values.location) },
+        initialValue: warehouse.service_radius_m ? String(warehouse.service_radius_m) : undefined, visibleFor: () => false },
       { name: 'location_public', label: 'Công khai vị trí kho để người quyên góp tìm đợt gần nhất', type: 'checkbox', initialValue: warehouse.location_public ? 'true' : 'false' },
     ],
     build: (values) => ({
@@ -251,12 +255,15 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   });
 
   async function openWarehouseEdit(warehouse: Warehouse) {
+    if (warehouseEditLoading) return;
+    setWarehouseEditLoading(true);
+    setActionError('');
     try {
       const full = await api<Warehouse>('logistics', `/warehouses/${encodeURIComponent(warehouse.id!)}`);
       setDialog({ kind: 'edit-warehouse', warehouse: full });
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'Chưa tải được thông tin kho.');
-    }
+    } finally { setWarehouseEditLoading(false); }
   }
 
   const driveEdit = (drive: Drive): DriveEdit => ({
@@ -299,12 +306,12 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
       <button type="button" className="button secondary small" onClick={() => setDialog({ kind: 'drive-action', drive: hoveredDrive, action: 'close' })}>Đóng đợt</button>
     </>}
   </> : hoveredWarehouse?.id ? <>
-    {canManage && <button type="button" className="button secondary small" onClick={() => void openWarehouseEdit(hoveredWarehouse)}>Sửa kho</button>}
+    {canManage && <button type="button" className="button secondary small" disabled={warehouseEditLoading} onClick={() => void openWarehouseEdit(hoveredWarehouse)}>{warehouseEditLoading ? 'Đang mở…' : 'Sửa kho'}</button>}
 
   </> : null;
   const hoverCard = hovered && hoveredWarehouse?.id && hoveredWarehouse.name
     ? <MapHoverDetails key={`${hovered.kind}:${hovered.id}`} warehouse={{ id: hoveredWarehouse.id, name: hoveredWarehouse.name, service_radius_m: hoveredWarehouse.service_radius_m, address_note: hoveredWarehouse.address_note, location: hoveredWarehouse.location }} drive={hoveredDrive}
-        actions={selectedId === hoveredWarehouse.id && <>{hoverActions}{actionError && <p className="notice error" role="alert">{actionError}</p>}</>} onClose={() => setHovered(null)} />
+        actions={selectedId === hoveredWarehouse.id && <>{hoverActions}{actionError && <p className="notice error" role="alert">{actionError}</p>}</>} onClose={() => { setHovered(null); setPinnedDetails(false); }} />
     : null;
   const radiusKm = draft ? (draft.radiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '0';
   const radiusInvalid = Boolean(draft && (draft.radiusM < 500 || draft.radiusM > 200_000));
@@ -333,7 +340,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
     <div className="warehouse-manager__layout">
       <div className="warehouse-manager__map">
         <WarehouseCoverageMap placing={placing} onMapClick={placeAt} banner={creatingWarehouse ? (draft ? undefined : 'Chạm vào bản đồ để đặt kho.') : editingWarehouseId ? 'Đang chỉnh kho trên bản đồ. Kéo tâm hoặc nút ở mép vòng tròn, rồi bấm “Lưu thay đổi”.' : placing ? (placeMessage || 'Chạm vào bản đồ, bên trong vòng tròn của một kho, để đặt điểm quyên góp. Nhấn Esc để hủy.') : undefined} rows={rows} campaigns={showCampaigns ? campaignRows : []} loading={state === 'loading'} error={state === 'error'} selectedId={selectedId}
-          onSelectWarehouse={(id) => select(id)} onEditWarehouse={canManage ? beginWarehouseMapEdit : undefined} onSelectDrive={(driveId, warehouseId) => select(warehouseId, driveId)} onHover={target => { if (!creatingWarehouse && !editingWarehouseId && !placing) setHovered(target); }} onEmptyClick={() => { if (!editingWarehouseId) { setHovered(null); setSelectedId(null); } }} toolbar={toolbar} cardTarget={hovered} onHoverEnd={() => setHovered(null)} hoverCard={creatingWarehouse ? draftEditor : editingWarehouseId ? editEditor : hoverCard}
+          onSelectWarehouse={(id) => select(id)} onEditWarehouse={canManage ? beginWarehouseMapEdit : undefined} onSelectDrive={(driveId, warehouseId) => select(warehouseId, driveId)} onHover={target => { if (!pinnedDetails && !creatingWarehouse && !editingWarehouseId && !placing) setHovered(target); }} onEmptyClick={() => { if (!editingWarehouseId) { setHovered(null); setPinnedDetails(false); setSelectedId(null); } }} toolbar={toolbar} cardTarget={hovered} keepDetailsOpen={pinnedDetails} onHoverEnd={() => { if (!pinnedDetails) setHovered(null); }} hoverCard={creatingWarehouse ? draftEditor : editingWarehouseId ? editEditor : hoverCard}
           searchPoint={searchedPoint} creatingWarehouse={creatingWarehouse} editingWarehouse={Boolean(editingWarehouseId)} draft={draft} onDraftChange={next => { setDraft(next); setDraftError(''); draftKey.current = null; }} />
       </div>
     </div>

@@ -125,22 +125,15 @@ export function CitizenRequests({
             : <><p>Bạn chưa có yêu cầu SOS nào gắn với tài khoản.</p>{onNewSos && <button className="button" type="button" onClick={onNewSos}>Gửi yêu cầu SOS</button>}</>}
         </div>
       )}
-      <div className="account-request-list">
-        {items.map((item) => (
-          <button className="account-request" type="button" key={item.id}
-            onClick={() => onTrack(item.tracking_code)}
-            aria-label={`Xem tiến độ SOS ${item.tracking_code}, ${requestStatusLabel(item.status)}`}>
-            <div>
-              <strong>{item.tracking_code}</strong>
-              <small>Tiếp nhận {timeLabel(item.received_at)}</small>
-            </div>
-            <span className={`chip request-status request-status--${requestStatusTone(item.status)}`}>
-              {rescueProgressMessage(item.status, item.rescue_progress) || requestStatusLabel(item.status)}
-            </span>
-            <span className="account-request-arrow" aria-hidden="true">›</span>
-          </button>
-        ))}
-      </div>
+      {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
+        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tiếp nhận</th><th scope="col">Tiến độ</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>{items.map(item => <tr key={item.id}>
+          <th scope="row"><code>{item.tracking_code}</code></th>
+          <td className="workspace-table__time">{timeLabel(item.received_at)}</td>
+          <td><span className={`chip request-status request-status--${requestStatusTone(item.status)}`}>{rescueProgressMessage(item.status, item.rescue_progress) || requestStatusLabel(item.status)}</span></td>
+          <td><button type="button" className="button secondary" onClick={() => onTrack(item.tracking_code)} aria-label={`Xem tiến độ SOS ${item.tracking_code}, ${requestStatusLabel(item.status)}`}>Theo dõi</button></td>
+        </tr>)}</tbody>
+      </table></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="yêu cầu" />
       {onManualLookup && (
         <button className="text-button account-manual-lookup" type="button" onClick={onManualLookup}>

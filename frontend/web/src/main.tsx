@@ -64,6 +64,7 @@ declare global {
 import './sos.css';
 import './workflow.css';
 import './refinements.css';
+import './workspace-layout.css';
 import './styles/tokens.css';
 import './components/ui/Badge.css';
 import './components/ui/PageHeader.css';
@@ -94,34 +95,10 @@ const RoleDashboard = React.lazy(() => import('./features/dashboard/RoleDashboar
 const SupplyQueuePage = React.lazy(() => import('./features/supply/SupplyQueuePage').then((module) => ({ default: module.SupplyQueuePage })));
 const WarehouseDetailPage = React.lazy(() => import('./features/operations/WarehouseDetailPage').then((module) => ({ default: module.WarehouseDetailPage })));
 
-/** Donation intake: the operations manager counts goods, the reviewer confirms and handles disputes. One page, two tabs. */
+/** Both independent donation counts belong to reviewers. */
 function IntakeReview({ user }: { user: Me }) {
-  const canReview = roles(user).has('REVIEWER');
-  const manages = roles(user).has('OPERATIONS_MANAGER');
-  const [step, setStep] = useUrlView('step', intakeSteps, canReview && !manages ? 'review' : 'intake');
-  function changeStep(next: (typeof intakeSteps)[number]) {
-    if (next === step) return;
-    setStep(next);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('view');
-    window.history.replaceState(null, '', url);
-  }
-  const current = step === 'review' && !canReview ? 'intake' : step === 'intake' && !manages ? 'review' : step;
-  const tabs: Array<[(typeof intakeSteps)[number], string]> = [
-    ...(manages ? [['intake', 'Tiếp nhận và kiểm đếm'] as [(typeof intakeSteps)[number], string]] : []),
-    ...(canReview ? [['review', 'Duyệt và khiếu nại'] as [(typeof intakeSteps)[number], string]] : []),
-  ];
-  return (
-    <div>
-      {tabs.length > 1 && <div className="tabs" role="group" aria-label="Nhập kho quyên góp">
-        {tabs.map(([id, label]) => (
-          <button key={id} type="button" className={current === id ? 'active' : ''}
-            aria-pressed={current === id} onClick={() => changeStep(id)}>{label}</button>
-        ))}
-      </div>}
-      <Operations key={current} page={current} user={user} />
-    </div>
-  );
+  if (!roles(user).has('REVIEWER')) return <p className="notice">Kiểm đếm và xác nhận hàng quyên góp dành cho kiểm duyệt viên.</p>;
+  return <Operations page="review" user={user} />;
 }
 
 /** Warehouses (map, drives) and campaigns share one page; the tab lives in the `view` URL parameter. */
@@ -889,6 +866,8 @@ function Tracking({
 }) {
   const [code, setCode] = useState(initialCode);
   const [data, setData] = useState<ResponseComponents['schemas']['ReporterTracking'] | null>(null);
+  const [updatingSos, setUpdatingSos] = useState(false);
+  useEffect(() => setUpdatingSos(false), [data?.id]);
   const [verified, setVerified] = useState<{ code: string } | null>(null);
   const lookupVersion = useRef(0);
   const [error, setError] = useState('');
@@ -1099,11 +1078,13 @@ function Tracking({
           {error ? <p role="alert" className="notice error">{error}</p> : <p role="status">Đang tải tiến độ SOS…</p>}
         </section>
       )}
-      {data && <TrackingProgress data={data} onBack={user && initialCode ? onBack : undefined} />}
+      {data && <TrackingProgress data={data} onBack={user && initialCode ? onBack : undefined} onUpdate={data.can_supplement && verified ? () => setUpdatingSos(true) : undefined} />}
       {data && verified && (
         <TrackingActions
           key={data.id}
           tracking={data}
+          updating={updatingSos}
+          setUpdating={setUpdatingSos}
           code={verified.code}
           canClaim={Boolean(user) && !initialCode}
           onUpdated={refreshTracking}
@@ -1111,66 +1092,6 @@ function Tracking({
       )}
     </div>
   );
-}
-
-function RecordCard({ item, onOpen, clickable = false }: { item: Record<string, unknown>; onOpen?: () => void; clickable?: boolean }) {
-  const nestedItem =
-    item.item && typeof item.item === 'object' ? (item.item as Record<string, unknown>) : null;
-  const title =
-    text(item.title) ||
-    text(item.name) ||
-    text(item.display_name) ||
-    text(item.tracking_code) ||
-    text(item.public_code) ||
-    text(item.code) ||
-    text(nestedItem?.name) ||
-    'Bản ghi';
-  const subtitle =
-    text(item.objective) ||
-    text(item.description) ||
-    text(item.username) ||
-    text(item.address_note);
-  const status = text(item.status) || text(item.review_lane);
-  const time = item.received_at || item.created_at || item.starts_at || item.generated_at;
-  const content = <>
-      <div>
-        <strong>{title}</strong>
-        {subtitle && <p>{subtitle}</p>}
-        {Boolean(item.team) && typeof item.team === 'object' && (
-          <p>Đội: {text((item.team as Record<string, unknown>).name)}</p>
-        )}
-        {Boolean(item.category) && <p>Loại sự cố: {label(item.category)}</p>}
-        {item.people_affected != null && <p>Số người cần hỗ trợ: {String(item.people_affected)}</p>}
-        {item.on_hand != null && (
-          <p>
-            Tồn thực tế: {String(item.on_hand)} · Khả dụng: {String(item.available ?? '—')} · Tạm
-            giữ: {String(item.held ?? '—')}
-          </p>
-        )}
-        {item.intake_accepted != null && (
-          <p>
-            Đã tiếp nhận: {String(item.intake_accepted)} · Đã giao: {String(item.delivered ?? '—')}{' '}
-            · Đã trả: {String(item.returned ?? '—')}
-          </p>
-        )}
-        {Boolean(time) && <small>{timeLabel(time)}</small>}
-      </div>
-      <div className="record-actions">
-        {status && <StatusBadge status={status} />}
-        {onOpen && !clickable && (
-          <button className="button secondary" onClick={onOpen}>
-            Xem chi tiết
-          </button>
-        )}
-      </div>
-    </>;
-  return clickable && onOpen ? (
-    <article className="record record-clickable" role="button" tabIndex={0} onClick={onOpen}
-      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(); } }}
-      aria-label={`Xem chiến dịch ${title.trim()}`} aria-haspopup="dialog">
-      {content}
-    </article>
-  ) : <article className="record">{content}</article>;
 }
 
 function DetailPanel({
@@ -1315,29 +1236,14 @@ function DetailPanel({
 }
 
 function PublicCampaignDialog({ campaign, onClose }: { campaign: Record<string, unknown>; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [closing, setClosing] = useState(false);
-  function closeDialog() { setClosing(true); window.setTimeout(() => dialogRef.current?.close(), 180); }
-  useModalScrollLock(true);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => { if (dialog?.open) dialog.close(); };
-  }, []);
-  return (
-    <dialog ref={dialogRef} className={`campaign-public-dialog ${closing ? 'is-closing' : ''}`} aria-label="Chi tiết chiến dịch" onClose={onClose} onCancel={(event) => { event.preventDefault(); closeDialog(); }}>
-      <div className="campaign-dialog-header">
-        <div><span className="eyebrow">CHIẾN DỊCH CỨU TRỢ</span><h2>{text(campaign.title) || 'Chiến dịch cứu trợ'}</h2></div>
-        <button type="button" className="modal-close-button" aria-label="Đóng chi tiết chiến dịch" onClick={closeDialog}>×</button>
-      </div>
-      <p className="campaign-dialog-objective">{text(campaign.objective) || 'Chưa có mô tả mục tiêu.'}</p>
-      <dl className="fact-list">
-        <div><dt>Trạng thái</dt><dd><StatusBadge status={text(campaign.status) || ''} /></dd></div>
-        <div><dt>Bắt đầu</dt><dd>{campaign.starts_at ? timeLabel(campaign.starts_at) : 'Chưa ấn định'}</dd></div>
-        <div><dt>Kết thúc</dt><dd>{campaign.ends_at ? timeLabel(campaign.ends_at) : 'Chưa ấn định'}</dd></div>
-      </dl>
-    </dialog>
-  );
+  return <DetailSurface modal open onClose={onClose} label="Chi tiết chiến dịch" heading={text(campaign.title) || 'Chiến dịch cứu trợ'} className="public-campaign-detail">
+    <p className="public-campaign-detail__objective">{text(campaign.objective) || 'Chưa có mô tả mục tiêu.'}</p>
+    <dl className="fact-list">
+      <div><dt>Trạng thái</dt><dd><StatusBadge status={text(campaign.status) || ''} /></dd></div>
+      <div><dt>Bắt đầu</dt><dd>{campaign.starts_at ? timeLabel(campaign.starts_at) : 'Chưa ấn định'}</dd></div>
+      <div><dt>Kết thúc</dt><dd>{campaign.ends_at ? timeLabel(campaign.ends_at) : 'Chưa ấn định'}</dd></div>
+    </dl>
+  </DetailSurface>;
 }
 
 function LivePage({ page, user }: { page: Page; user: Me | null }) {
@@ -1435,16 +1341,16 @@ function LivePage({ page, user }: { page: Page; user: Me | null }) {
         <>
           {Array.isArray(data.items) ? (
             data.items.length ? (
-              <div className="record-list">
-                {data.items.map((item, index) => (
-                  <RecordCard
-                    key={text(item.id) || index}
-                    item={item}
-                    onOpen={canOpen && item.id ? () => openDetail(item) : undefined}
-                    clickable={page.path === '/public/campaigns'}
-                  />
-                ))}
-              </div>
+              <div className="workspace-table-scroll"><table className="workspace-table">
+                <thead><tr><th scope="col">{page.id === 'campaigns' ? 'Chiến dịch' : 'Tên'}</th><th scope="col">Mô tả</th><th scope="col">Bắt đầu</th><th scope="col">Trạng thái</th>{canOpen && <th scope="col">Thao tác</th>}</tr></thead>
+                <tbody>{data.items.map((item, index) => <tr key={text(item.id) || index}>
+                  <th scope="row">{text(item.title) || text(item.name) || text(item.display_name) || text(item.tracking_code) || 'Bản ghi'}</th>
+                  <td><span className="workspace-table__excerpt">{text(item.objective) || text(item.description) || '—'}</span></td>
+                  <td className="workspace-table__time">{item.starts_at ? timeLabel(item.starts_at) : 'Chưa ấn định'}</td>
+                  <td>{item.status ? <StatusBadge status={text(item.status) || ''} /> : '—'}</td>
+                  {canOpen && <td><button type="button" className="button secondary" onClick={() => openDetail(item)} aria-label={`Xem chiến dịch ${text(item.title) || text(item.name)}`} aria-haspopup="dialog">Chi tiết</button></td>}
+                </tr>)}</tbody>
+              </table></div>
             ) : (
               <div className="empty">Chưa có bản ghi nào trong phạm vi của bạn.</div>
             )

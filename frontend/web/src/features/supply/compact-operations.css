@@ -1,0 +1,32 @@
+.supply-page .supply-queue__toolbar { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 16px; }
+.supply-page .supply-queue__tools { display: grid; grid-template-columns: minmax(180px, 280px) auto auto; align-items: center; justify-content: start; gap: 12px; margin: 0; min-width: 0; width: 100%; }
+.supply-page .supply-queue__filter { display: block; min-width: 0; width: 100%; margin: 0; }
+.supply-page .supply-queue__tools > .button { width: auto; margin: 0; min-height: 40px; white-space: nowrap; }
+.supply-page .supply-queue__summary { margin: 0; }
+.supply-page .supply-queue__hint { display: block; }
+.supply-page .supply-queue__hint > span { margin-right: 4px; }
+.supply-page .supply-queue .ui-empty-state, .supply-page .supply-inbox .ui-empty-state { min-height: 0; padding: 32px 16px; gap: 6px; }
+.supply-page .ui-empty-state__icon { width: 28px; height: 28px; margin-bottom: 4px; }
+.supply-page .supply-inbox { padding: 20px 24px; }
+.supply-inbox__toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.supply-inbox__toolbar h2 { margin: 0; font-size: 18px; }
+.supply-inbox__toolbar p { margin: 4px 0 0; font-size: 13px; }
+.supply-inbox__filters { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.supply-inbox__filters > .ui-dropdown { width: 240px; min-width: 0; }
+.supply-inbox__filters > .button { width: auto; margin: 0; white-space: nowrap; }
+.supply-inbox__help { margin: 12px 0 0; color: var(--color-text-secondary); font-size: 13px; }
+.supply-inbox__help summary { cursor: pointer; width: fit-content; }
+.supply-inbox__help p { max-width: 760px; line-height: 1.5; margin: 8px 0; }
+@media (min-width: 1450px) {
+  .supply-page .supply-queue__toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .supply-page .supply-queue__tools { width: auto; }
+}
+@media (max-width: 640px) {
+  .supply-page .supply-queue__toolbar .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .supply-page .supply-queue__toolbar .tabs > button { min-width: 0; white-space: normal; }
+  .supply-page .supply-queue__tools { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .supply-page .supply-queue__filter { grid-column: 1 / -1; }
+  .supply-page .supply-inbox { padding: 16px; }
+  .supply-inbox__toolbar > div, .supply-inbox__filters { width: 100%; }
+  .supply-inbox__filters > .ui-dropdown { flex: 1; width: auto; }
+}

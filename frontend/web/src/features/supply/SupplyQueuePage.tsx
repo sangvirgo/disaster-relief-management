@@ -18,6 +18,7 @@ import {
   type SupplyQueuePage as QueuePage, type SupplyQueueRow, type SupplyStatus,
 } from './supplyModel';
 import './supply.css';
+import './compact-operations.css';
 
 const STATUS_TABS: Array<{ id: SupplyStatus; label: string }> = [
   { id: 'READY', label: 'Chờ nhận hàng' },
@@ -121,8 +122,8 @@ export function SupplyQueuePage() {
               </span>
             )}
             <span className="supply-queue__summary" role="status">{loading && rows.length === 0 ? 'Đang tải…' : <><strong>{rows.length}</strong> yêu cầu trên trang</>}</span>
-            <button type="button" className="icon-button" title="Làm mới danh sách" aria-label="Làm mới danh sách giao hàng" disabled={loading}
-              onClick={() => setRevision((value) => value + 1)}><span aria-hidden="true">↻</span></button>
+            <button type="button" className="button secondary refresh-action" aria-label="Làm mới danh sách giao hàng" disabled={loading}
+              onClick={() => setRevision((value) => value + 1)}>Làm mới</button>
           </div>
         </div>
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}

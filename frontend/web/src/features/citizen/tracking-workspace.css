@@ -1,0 +1,68 @@
+.content--tracking .tracking-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.content--tracking .tracking-page { gap: 18px; padding: 24px; }
+.tracking-page .tracking-back { margin: 0; justify-self: start; }
+.tracking-page .tracking-head { align-items: center; }
+.tracking-page .tracking-head__code { margin: 4px 0; font-size: 22px; }
+.tracking-page .tracking-head > div > p { font-size: 12px; }
+.tracking-page .tracking-next { padding: 12px 16px; border-left-width: 3px; }
+.tracking-page .tracking-next p { font-size: 14px; line-height: 1.5; }
+.tracking-page .tracking-columns { grid-template-columns: minmax(0, 1fr) minmax(190px, .45fr); gap: 24px; padding-top: 4px; }
+.tracking-page .tracking-situation { border: 0; padding: 0; background: transparent; gap: 8px; align-content: start; }
+.tracking-page .tracking-situation h3, .tracking-latest h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
+.tracking-page .tracking-situation p { font-size: 14px; line-height: 1.6; }
+.tracking-description-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.tracking-text-action { padding: 0; border: 0; color: var(--color-primary); background: transparent; cursor: pointer; font: inherit; font-size: 13px; text-align: left; justify-self: start; }
+.tracking-latest { display: grid; gap: 8px; align-content: start; padding-left: 24px; border-left: 1px solid var(--color-surface-border); }
+.tracking-latest strong { color: var(--color-text-primary); font-size: 14px; }
+.tracking-latest time { color: var(--color-text-secondary); font-size: 12px; }
+.tracking-activity { min-width: 0; padding: 20px 24px; }
+.tracking-activity__toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.tracking-activity__toolbar .ui-tabs { margin: 0; }
+.tracking-activity__toolbar > .button { margin: 0; width: auto; }
+.tracking-timeline__scroll { overflow-x: auto; border: 1px solid var(--color-surface-border); border-radius: 10px; }
+.tracking-timeline table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tracking-timeline th, .tracking-timeline td { padding: 10px 14px; border-bottom: 1px solid var(--color-surface-border); text-align: left; }
+.tracking-timeline th { background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; }
+.tracking-timeline tr:last-child td { border: 0; }
+.tracking-timeline td:last-child { color: var(--color-text-secondary); font-size: 12px; white-space: nowrap; width: 180px; }
+.tracking-timeline .pager-summary { margin: 10px 0 0; color: var(--color-text-secondary); font-size: 12px; }
+.tracking-media-empty { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 0; color: var(--color-text-secondary); }
+.tracking-media-empty p { margin: 0; }
+.tracking-activity .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 180px)); gap: 12px; }
+.tracking-activity .evidence-gallery__image img, .tracking-activity .evidence-gallery video { height: 120px; }
+.record-detail-dialog.tracking-update-dialog { width: min(760px, calc(100vw - 24px)); padding: 24px; }
+.tracking-update-dialog .detail-surface-header { margin-bottom: 16px; }
+.tracking-update-dialog .detail-surface-header h2 { font-size: 21px; }
+.tracking-update-form > fieldset { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.tracking-update-form fieldset > p { margin: 0; font-size: 13px; }
+.tracking-update-form fieldset > .button { justify-self: start; width: auto; margin: 0; font-size: 13px; min-height: 36px; }
+.tracking-update-form textarea { min-height: 108px; }
+.tracking-update-form label > small { color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.tracking-update-facts { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.tracking-update-form .tracking-danger-toggle { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 10px 12px; font-size: 13px; }
+.tracking-danger-toggle input[type='checkbox'] { flex: 0 0 auto; width: 18px; height: 18px; }
+.tracking-location-edit { border: 1px solid var(--color-surface-border); border-radius: 10px; padding: 12px; }
+.tracking-location-edit summary { cursor: pointer; color: var(--color-primary-dark); font-size: 14px; font-weight: 600; }
+.tracking-location-edit p { font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
+.tracking-update-form .tracking-evidence-section { padding: 0; margin: 0; border: 0; background: transparent; gap: 8px; }
+.tracking-update-form .tracking-evidence-section h3 { font-size: 14px; margin: 0; }
+.tracking-update-form .tracking-evidence-section > p { font-size: 12px; margin: 0 0 8px; color: var(--color-text-secondary); }
+.tracking-update-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-surface-border); }
+.tracking-update-footer > .button { margin: 0; width: auto; }
+@media (max-width: 640px) {
+  .content--tracking .tracking-page, .content--tracking .tracking-activity { padding: 16px; }
+  .tracking-page .tracking-head__code { font-size: 19px; }
+  .tracking-page .tracking-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .tracking-latest { border-left: 0; border-top: 1px solid var(--color-surface-border); padding: 12px 0 0; gap: 6px; }
+  .tracking-page .tracking-steps { display: flex; justify-content: space-between; gap: 6px; }
+  .tracking-page .tracking-steps li { display: grid; flex: 1; justify-items: center; text-align: center; gap: 6px; font-size: 10px; }
+  .tracking-page .tracking-steps__dot { width: 24px; height: 24px; font-size: 11px; }
+  .tracking-activity__toolbar { align-items: stretch; }
+  .tracking-activity__toolbar > .button { width: 100%; order: -1; }
+  .tracking-activity__toolbar .ui-tabs { width: 100%; }
+  .tracking-activity__toolbar .ui-tabs > button { flex: 1; white-space: normal; padding: 10px 6px; }
+  .tracking-timeline th, .tracking-timeline td { padding: 10px 8px; }
+  .tracking-timeline td:last-child { white-space: normal; width: 110px; }
+  .tracking-update-facts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .record-detail-dialog.tracking-update-dialog { padding: 16px; }
+}

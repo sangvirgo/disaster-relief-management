@@ -4,6 +4,6 @@ export const missionViews = ['all', 'new', 'active', 'history'] as const;
 export const assetViews = ['warehouses', 'drives', 'campaigns'] as const;
 export const reportViews = ['stock-summary', 'reconciliation'] as const;
 export const intakeSteps = ['intake', 'review'] as const;
-export const supplySections = ['gaps', 'catalog'] as const;
+export const supplySections = ['gaps', 'catalog', 'norms'] as const;
 export const reviewViews = ['receipts', 'disputes'] as const;
 export const auditTypes = ['app_user', 'role_grant'] as const;

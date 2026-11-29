@@ -110,7 +110,7 @@ export function allowedPages(workspace: Workspace, user: Me | null): Page[] {
     const manages = r.has('OPERATIONS_MANAGER');
     const reviews = r.has('REVIEWER');
     // A reviewer only reviews donation receipts; every other operations page belongs to the operations manager.
-    if (page.id === 'intake') return manages || reviews;
+    if (page.id === 'intake') return reviews;
     return manages;
   }).map((page) => workspace === 'operations' && page.id === 'intake' && r.has('REVIEWER') && !r.has('OPERATIONS_MANAGER')
     ? { ...page, title: 'Duyệt hàng quyên góp' }

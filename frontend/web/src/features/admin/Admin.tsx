@@ -1,3 +1,4 @@
+import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -32,7 +33,6 @@ type Detail = Row & {
   }[];
 };
 const roles = [
-  'CITIZEN',
   'VOLUNTEER',
   'COORDINATOR',
   'OPERATIONS_MANAGER',
@@ -47,7 +47,6 @@ function grantScopeLabel(grant: { role_code: string; scope_type: string; campaig
 }
 const systemOperationsWarning = 'Phạm vi toàn hệ thống cho quản lý vận hành: người này sẽ điều khiển TẤT CẢ chiến dịch (tiếp nhận quyên góp, giao hàng cho đội cứu hộ và đối soát), cùng danh mục và kho. Chỉ chọn khi thật sự cần; nên chọn phạm vi chiến dịch.';
 const roleHints: Record<string, string> = {
-  CITIZEN: 'Gửi SOS, theo dõi tiến độ và đóng góp hàng cứu trợ.',
   VOLUNTEER: 'Nhận nhiệm vụ cứu hộ; có thể được chọn làm đội trưởng khi tạo đội.',
   COORDINATOR: 'Xác minh, ưu tiên SOS và giao đội cứu hộ.',
   OPERATIONS_MANAGER: 'Quản lý kho, đợt quyên góp và giao hàng cho đội.',
@@ -225,49 +224,26 @@ export function Admin({ page }: { page: string }) {
           </p>
         )}
         {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
-        <div className={`record-list ${page === 'audit' ? 'admin-audit-list' : 'admin-record-list'}`}>
-          {items.map((item, index) => {
-            const canOpen = ['users', 'grants', 'overview'].includes(page) && Boolean(item.id);
-            const title = page === 'audit'
-              ? label(item.action)
-              : item.display_name || item.name || item.username || 'Bản ghi';
-            if (canOpen) return (
-              <button type="button" className="admin-record-card" key={item.id || index}
-                onClick={() => setSelected(item.id || null)} aria-label={`${String(title)}${item.status ? `, ${label(item.status)}` : ''}, xem chi tiết`}>
-                <span className="admin-record-heading">
-                  <strong>{String(title)}</strong>
-                  {item.status && <span className={`admin-record-status ${item.status === 'ACTIVE' ? 'is-active' : 'is-inactive'}`}>
-                    <span className="admin-status-dot" aria-hidden="true" />{label(item.status)}
-                  </span>}
-                </span>
-                {item.username && <span className="admin-record-username">{item.username}</span>}
-                {Boolean(item.created_at) && <small>{timeLabel(item.created_at)}</small>}
-              </button>
-            );
-            if (page === 'audit') return <article className="admin-audit-entry" key={item.id || index}>
-              <span className="admin-audit-entry__marker" aria-hidden="true" />
-              <div className="admin-audit-entry__body">
-                <div className="admin-audit-entry__head">
-                  <strong>{String(title)}</strong>
-                  {Boolean(item.created_at) && <time dateTime={String(item.created_at)}>{timeLabel(item.created_at)}</time>}
-                </div>
-                <p className="admin-audit-entry__subject"><span>{types[String(item.entity_type)] || 'Đối tượng'}</span><code title={String(item.entity_id || '')}>{String(item.entity_id || '')}</code></p>
-                {Boolean(item.reason) && <p className="admin-audit-entry__reason"><strong>Lý do:</strong> {String(item.reason)}</p>}
-              </div>
-            </article>;
-            return <article className="record" key={item.id || index}>
-              <div>
-                <strong>{title}</strong>
-                {item.username && <p>{item.username}</p>}
-                {item.status && <span className="chip">{label(item.status)}</span>}
-                {Boolean(item.created_at) && <small>{timeLabel(item.created_at)}</small>}
-              </div>
-            </article>
-          })}
-        </div>
+        {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
+          <thead><tr>{page === 'audit' ? <><th scope="col">Thao tác</th><th scope="col">Đối tượng</th><th scope="col">Lý do</th><th scope="col">Thời điểm</th></> : <><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></>}</tr></thead>
+          <tbody>{items.map((item,index) => page === 'audit' ? <tr key={item.id || index}>
+            <th scope="row">{label(item.action)}</th><td>{types[String(item.entity_type)] || 'Đối tượng'}<small><code>{String(item.entity_id || '')}</code></small></td><td>{String(item.reason || '—')}</td><td className="workspace-table__time">{timeLabel(item.created_at)}</td>
+          </tr> : <tr key={item.id || index}>
+            <th scope="row">{String(item.display_name || item.name || item.username || 'Người dùng')}</th><td>{item.username || '—'}</td><td>{item.status && <StatusBadge status={item.status} />}</td><td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td><td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={`Xem người dùng ${String(item.display_name || item.username)}`}>Chi tiết</button></td>
+          </tr>)}</tbody>
+        </table></div>}
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />
       </section>
-      <DetailSurface modal open={Boolean(selected) || showCreate} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} label={selected ? 'Chi tiết bản ghi' : createTitle} className={showCreate && page === 'users' ? 'admin-create-dialog' : ''}>
+      <DetailSurface modal open={Boolean(selected) || showCreate} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
+        headerActions={selected && ['users', 'grants', 'overview'].includes(page) && detail ? (<details className="admin-action-menu" key={detail.id}>
+          <summary aria-label="Tác vụ người dùng" title="Tác vụ người dùng">⋯</summary>
+          <div className="admin-action-options">
+            <button type="button" onClick={event => { setUserAction(detail.status === 'ACTIVE' ? 'disable' : 'enable'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>{detail.status === 'ACTIVE' ? 'Vô hiệu hóa người dùng' : 'Kích hoạt người dùng'}</button>
+            {page === 'users' && <button type="button" onClick={event => { setUserAction('reset'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Đặt lại mật khẩu tạm</button>}
+            {page === 'users' && <button type="button" disabled={!detail.grants?.some(grant => !grant.revoked_at)} onClick={event => { setUserAction('revoke'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Thu hồi quyền</button>}
+          </div>
+        </details>) : undefined}
+        label={selected ? 'Chi tiết bản ghi' : createTitle} className={showCreate && page === 'users' ? 'admin-create-dialog' : ''}>
         {showCreate && page === 'users' && (
           <div className="admin-create-brand">
             <span className="auth-logo-frame"><img src="/reliva-logo.png" alt="" /></span>
@@ -275,19 +251,7 @@ export function Admin({ page }: { page: string }) {
           </div>
         )}
         {showCreate && page === 'users' && <p className="notice">Để tạo đội trưởng: tạo tài khoản và cấp quyền Tình nguyện viên ở phạm vi hệ thống. Sau đó chọn tài khoản này khi tạo đội cứu hộ.</p>}
-        {selected && <div className="admin-detail-heading"><h2>
-          {selected
-            ? ['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị'
-            : page === 'users' ? 'Thêm người dùng'
-              : 'Thông tin quản trị'}
-        </h2>{['users', 'grants', 'overview'].includes(page) && detail && <details className="admin-action-menu" key={detail.id}>
-          <summary aria-label="Tác vụ người dùng" title="Tác vụ người dùng">⋯</summary>
-          <div className="admin-action-options">
-            <button type="button" onClick={event => { setUserAction(detail.status === 'ACTIVE' ? 'disable' : 'enable'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>{detail.status === 'ACTIVE' ? 'Vô hiệu hóa người dùng' : 'Kích hoạt người dùng'}</button>
-            {page === 'users' && <button type="button" onClick={event => { setUserAction('reset'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Đặt lại mật khẩu tạm</button>}
-            {page === 'users' && <button type="button" disabled={!detail.grants?.some(grant => !grant.revoked_at)} onClick={event => { setUserAction('revoke'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Thu hồi quyền</button>}
-          </div>
-        </details>}</div>}
+
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
         {detail && (
           <>
@@ -299,7 +263,6 @@ export function Admin({ page }: { page: string }) {
                 <div className="admin-record-meta">
                   {detail.status && <StatusBadge status={detail.status} />}
                   {detail.must_change_password === true && <span className="admin-flag">Chờ đổi mật khẩu tạm</span>}
-                  <span className="admin-version-badge" title="Phiên bản bản ghi, dùng để tránh ghi đè thay đổi của người khác">Phiên bản {detail.version}</span>
                 </div>
                 {typeof detail.created_at === 'string' && <small className="muted">Tạo lúc {timeLabel(detail.created_at)}</small>}
               </div>
@@ -309,19 +272,11 @@ export function Admin({ page }: { page: string }) {
                   <h3 id="admin-grants-title">Quyền hiện có</h3>
                   {page === 'users' && <button type="button" className={`button ${userAction === 'grant' ? 'secondary' : 'primary'}`} aria-expanded={userAction === 'grant'} onClick={() => { setUserAction(current => current === 'grant' ? null : 'grant'); setRevokeGrantId(''); }}>{userAction === 'grant' ? 'Hủy cấp quyền' : '＋ Cấp quyền'}</button>}
                 </div>
-                {detail.grants?.length ? (
-                  <ul className="admin-grant-list">
-                    {detail.grants.map((grant) => (
-                      <li key={grant.id} className={`admin-grant${grant.revoked_at ? ' is-revoked' : ''}`}>
-                        <strong>{label(grant.role_code)}</strong>
-                        <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>
-                        {grant.revoked_at ? <small>Đã thu hồi {timeLabel(grant.revoked_at)}</small> : <small className="admin-grant__active">Đang hiệu lực</small>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted">Chưa có quyền được cấp.</p>
-                )}
+                <DetailRecordTable recordKey={detail.id || selected || ''} columns={['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
+                  rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
+                    label(grant.role_code), <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
+                    grant.revoked_at ? <span className="muted">Đã thu hồi {timeLabel(grant.revoked_at)}</span> : <span className="admin-grant__active">Đang hiệu lực</span>,
+                  ] }))} />
             </section>
             <div className="action-grid admin-user-actions">
               {page === 'users' && userAction === 'revoke' && <div className="admin-selected-action"><label>Quyền cần thu hồi<Dropdown value={revokeGrantId} onChange={event => setRevokeGrantId(event.target.value)}><option value="">Chọn quyền</option>{detail.grants?.filter(grant => !grant.revoked_at).map(grant => <option key={grant.id} value={grant.id}>{label(grant.role_code)} · {grantScopeLabel(grant)}{grant.campaign_id ? ` · Chiến dịch ${grant.campaign_id}` : ''}</option>)}</Dropdown></label>{revokeGrantId && <CommandForm key={revokeGrantId} spec={{ title: 'Thu hồi quyền', service: 'identity', path: `/grants/${revokeGrantId}/revoke`, warning: `Thu hồi quyền này của ${detail.username}?`, fields: [{ name: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true, maxLength: 500 }] }} onSuccess={success} />}</div>}
@@ -411,7 +366,7 @@ export function Admin({ page }: { page: string }) {
                         // COORDINATOR at CAMPAIGN scope without a campaign. Same role, fewer rights; no campaign code to enter.
                         optionsFor: (values) => values.role_code === 'COORDINATOR'
                           ? [{ value: 'SYSTEM', label: 'Toàn hệ thống (điều phối viên chính)' }, { value: SUB_COORDINATOR_SCOPE, label: subCoordinatorLabel }]
-                          : (['ADMIN', 'CITIZEN', 'VOLUNTEER'].includes(values.role_code)
+                          : (['ADMIN', 'VOLUNTEER'].includes(values.role_code)
                             ? ['SYSTEM']
                             : values.role_code ? ['SYSTEM', 'CAMPAIGN'] : []
                           ).map((value) => ({ value, label: label(value) })),

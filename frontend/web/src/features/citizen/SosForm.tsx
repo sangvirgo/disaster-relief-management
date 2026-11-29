@@ -522,9 +522,10 @@ export function SosForm({
             <h2 id="sos-detail-title" className="visually-hidden">Chi tiết thêm</h2>
             <div className="form-grid sos-grid-3">
               <label>
-                Số người cần hỗ trợ
+                Tổng số người
                 <input
                   data-sos-field="people"
+                  aria-label="Tổng số người cần hỗ trợ"
                   aria-invalid={fieldInvalid('people')}
                   inputMode="numeric"
                   step="1"

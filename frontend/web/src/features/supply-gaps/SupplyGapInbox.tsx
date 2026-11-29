@@ -80,7 +80,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
     let live = true;
     setLoading(true);
     setError('');
-    api<SupplyGapList>('logistics', `/supply-gaps?status=${encodeURIComponent(status)}&limit=${LIST_PAGE_SIZE * 2}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
+    api<SupplyGapList>('logistics', `/supply-gaps?status=${encodeURIComponent(status)}&limit=${LIST_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
       .then((value) => {
         if (!live) return;
         setItems(value.items || []);
@@ -203,25 +203,18 @@ export function SupplyGapInbox({ user }: { user: Me }) {
 
   return (
     <section className="card supply-inbox" aria-labelledby="supply-inbox-title">
-      <div className="section-header list-action-header">
-        <div>
-          <span className="eyebrow">Đề xuất quyên góp</span>
-          <h2 id="supply-inbox-title">Đề xuất bổ sung vật tư theo kho</h2>
-        </div>
-        <div className="list-header-actions">
-          <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision((value) => value + 1); }}>Làm mới</button>
+      <div className="supply-inbox__toolbar">
+        <div><h2 id="supply-inbox-title">Đề xuất bổ sung vật tư</h2><p className="muted">Theo dõi hàng còn thiếu tại từng kho.</p></div>
+        <div className="supply-inbox__filters">
+          <Dropdown id="supply-status-filter" aria-label="Trạng thái đề xuất" value={status} onChange={(event) => changeStatus(event.target.value)}>
+            {supplyGapStatusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Dropdown>
+          <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>
         </div>
       </div>
-      <p className="muted">Hệ thống chỉ đề xuất. Chỉ quản lý vận hành mới tạo đợt quyên góp từ đề xuất thiếu hàng (mức đỏ).</p>
-      <p className="muted">Nhu cầu SOS được cập nhật khoảng 5 phút/lần; đề xuất thiếu hàng khoảng 15 phút/lần. “Làm mới” tải kết quả đã có, không chạy lượt phân tích mới.</p>
-      <div className="filter">
-        <label htmlFor="supply-status-filter">Trạng thái đề xuất</label>
-        <Dropdown id="supply-status-filter" value={status} onChange={(event) => changeStatus(event.target.value)}>
-          {supplyGapStatusOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </Dropdown>
-      </div>
+      <details className="supply-inbox__help"><summary>Cách xử lý đề xuất</summary>
+        <p>Quản lý vận hành có thể mở đợt quyên góp từ đề xuất thiếu hàng mức đỏ. Nhu cầu cập nhật khoảng 5 phút/lần, đề xuất khoảng 15 phút/lần. Làm mới lấy kết quả gần nhất.</p>
+      </details>
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
@@ -240,6 +233,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 <th scope="col">Đã có đợt quyên góp</th>
                 <th scope="col">Còn thiếu</th>
                 <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -248,9 +242,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 return (
                   <tr key={gap.id}>
                     <th scope="row">
-                      <button type="button" className="table-row-link" aria-haspopup="dialog" onClick={() => { setAction(null); setNotice(''); setSelectedId(gap.id); }}>
-                        {gap.warehouse_name} · {gap.item_name}
-                      </button>
+                      {gap.warehouse_name} · {gap.item_name}
                     </th>
                     <td><SeverityBadge severity={gap.severity} /></td>
                     <td>{quantityText(gap.demand, unit)}</td>
@@ -262,6 +254,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                         {labelFor(supplyGapStatusLabels, gap.status, 'Chưa rõ trạng thái')}
                       </Badge>
                     </td>
+                    <td><button type="button" className="button secondary" aria-label={`Xem đề xuất ${gap.item_name} tại ${gap.warehouse_name}`} onClick={() => { setAction(null); setNotice(''); setSelectedId(gap.id); }}>Chi tiết</button></td>
                   </tr>
                 );
               })}

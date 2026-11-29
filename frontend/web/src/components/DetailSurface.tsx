@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DetailCloseButton } from './DetailCloseButton';
 import { useModalScrollLock } from './modalScrollLock';
 
-export function DetailSurface({ modal, open, onClose, children, label = 'Chi tiết biên nhận', className = '', heading, explicitCloseOnly = false, protectUnsaved = false, hasUnsavedChanges, canClose }: {
+export function DetailSurface({ modal, open, onClose, children, label = 'Chi tiết biên nhận', className = '', heading, headerActions, explicitCloseOnly = false, protectUnsaved = false, hasUnsavedChanges, canClose }: {
   label?: string; className?: string; heading?: string; modal: boolean; open: boolean; onClose: () => void; children: ReactNode; explicitCloseOnly?: boolean; protectUnsaved?: boolean; hasUnsavedChanges?: boolean;
   canClose?: () => boolean;
+  headerActions?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -30,7 +31,7 @@ export function DetailSurface({ modal, open, onClose, children, label = 'Chi ti�
     setClosing(true);
     timer.current = setTimeout(() => { ref.current?.close(); onClose(); }, 180);
   }
-  const header = open && (heading ? <div className="detail-surface-header"><h2>{heading}</h2><DetailCloseButton onClick={close} /></div> : <DetailCloseButton onClick={close} />);
+  const header = open && (heading ? <div className="detail-surface-header"><h2>{heading}</h2><div className="detail-surface-header__actions">{headerActions}<DetailCloseButton onClick={close} /></div></div> : <DetailCloseButton onClick={close} />);
   if (!modal) return <section className={`card detail-panel-card ${open ? 'is-open' : ''} ${className}`}>
     {header}{children}
   </section>;

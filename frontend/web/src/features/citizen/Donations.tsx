@@ -1,14 +1,13 @@
 import { itemUnitName } from '../../i18n/units';
 import { DriveNearbyMap, type MapDrive } from '../../maps/DriveNearbyMap';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, newCommandKey, upload } from '../../api/client';
+import { api, newCommandKey } from '../../api/client';
 import { useCursorPages } from '../../api/useCursorPages';
 import { Pager } from '../../components/ui/Pager';
-import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
-import { SelectedFiles } from '../../components/ui/SelectedFiles';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
+import { AutoEvidenceUpload } from '../../components/AutoEvidenceUpload';
 import { label } from '../../i18n/labels';
 import { formatQuantity, quantityFitsScale, remainingQuantity } from '../../i18n/quantity';
-import { evidenceFileError as donationEvidenceError } from '../../i18n/evidence';
 import type { Me } from '../../auth/session';
 import { confirmAction } from '../../components/confirmAction';
 import { useUrlView } from '../../app/useUrlView';
@@ -16,7 +15,8 @@ import { donationViews } from '../../app/routeViews';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DetailSurface } from '../../components/DetailSurface';
 import { useModalScrollLock } from '../../components/modalScrollLock';
-import { SuccessBanner } from '../../components/SuccessBanner';
+import { canNavigateAway } from '../../app/navigationGuard';
+import './donation-detail.css';
 
 type DriveItem = {
   item_id: string;
@@ -155,25 +155,18 @@ export function Donations({ user }: { user: Me | null }) {
   const [ownedLoading, setOwnedLoading] = useState(false);
   const [ownedError, setOwnedError] = useState('');
   const [ownedRevision, setOwnedRevision] = useState(0);
+  const [ownedCursor, setOwnedCursor, ownedPrev, ownedPage] = useCursorNav<string>('');
+  const [ownedNext, setOwnedNext] = useState('');
   const selectedCardRef = useRef<HTMLDivElement | null>(null);
   const [verifiedSecret, setVerifiedSecret] = useState('');
   const lookupVersion = useRef(0);
   const [disputeReason, setDisputeReason] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const evidenceInput = useRef<HTMLInputElement>(null);
-  const [uploadedEvidence, setUploadedEvidence] = useState<{ id: string; donationId: string; name: string; owner: string | null }[]>([]);
-  const [evidenceLink, setEvidenceLink] = useState<{ id: string; url: string } | null>(null);
-  useEffect(() => { setEvidenceLink(null); }, [tracking?.id, user?.id]);
   const [actionMessage, setActionMessage] = useState('');
   const disputeKey = useRef<string | null>(null);
-  const uploadKey = useRef<string | null>(null);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [recoveryPublicCode, setRecoveryPublicCode] = useState('');
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const recoveryKey = useRef<string | null>(null);
-  const [createdFile, setCreatedFile] = useState<File | null>(null);
-  const [createdUploadMessage, setCreatedUploadMessage] = useState('');
-  const createdFileInput = useRef<HTMLInputElement>(null);
   const pending = useRef<Pending | null>(null);
   const [declarationTouched, setDeclarationTouched] = useState<Record<string, boolean>>({});
   const [declarationAttempted, setDeclarationAttempted] = useState(false);
@@ -183,8 +176,6 @@ export function Donations({ user }: { user: Me | null }) {
   const [recoveryAttempted, setRecoveryAttempted] = useState(false);
   const [disputeTouched, setDisputeTouched] = useState(false);
   const [disputeAttempted, setDisputeAttempted] = useState(false);
-  const evidenceError = file ? donationEvidenceError(file) : null;
-  const createdEvidenceError = createdFile ? donationEvidenceError(createdFile) : null;
   const declarationErrors: Record<string, string> = {};
   if (!donorName.trim()) declarationErrors.donorName = 'Họ tên người đóng góp là bắt buộc.';
   else if (donorName.length > 200) declarationErrors.donorName = 'Họ tên không được vượt quá 200 ký tự.';
@@ -220,6 +211,8 @@ export function Donations({ user }: { user: Me | null }) {
   const guestCredentials = user ? ('include' as const) : ('omit' as const);
   const [showCreatedTracking, setShowCreatedTracking] = useState(false);
   const accountKey = user?.id ?? 'guest';
+  useEffect(() => { setOwnedCursor(''); }, [accountKey, ownedSearchTerm, setOwnedCursor]);
+
   const previousAccountKey = useRef(accountKey);
   useEffect(() => {
     if (previousAccountKey.current === accountKey) return;
@@ -242,34 +235,40 @@ export function Donations({ user }: { user: Me | null }) {
     let live = true;
     if (!user) { setOwnedDonations([]); setOwnedFor(null); setOwnedError(''); setOwnedLoading(false); return; }
     setOwnedDonations([]);
+    setOwnedNext('');
     setOwnedFor(accountKey);
     setOwnedError('');
     setOwnedLoading(true);
+    setOwnedNext('');
+    if (ownedCursor) setOwnedDonations([]);
     const refresh = async () => {
       const normalizedSearch = ownedSearchTerm.trim().toLocaleLowerCase('vi');
       const matchesSearch = (item: OwnedDonation) => !normalizedSearch ||
         [item.id, item.public_code, item.drive_title].some((value) => value?.toLocaleLowerCase('vi').includes(normalizedSearch));
-      const saved: unknown = JSON.parse(localStorage.getItem('reliva.donation-history.' + accountKey) || '[]');
+      let saved: unknown = [];
+      try { saved = JSON.parse(localStorage.getItem('reliva.donation-history.' + accountKey) || '[]'); } catch { /* Browser history is optional; server pagination remains available. */ }
       const records: OwnedDonation[] = Array.isArray(saved) ? saved.filter((item): item is OwnedDonation => Boolean(item && typeof item.id === 'string' && typeof item.public_code === 'string' && typeof item.status === 'string' && typeof item.created_at === 'string')).slice(0, 10) : [];
-      if (live) setOwnedDonations(records.filter(matchesSearch));
+      if (live && !ownedCursor) setOwnedDonations(records.filter(matchesSearch));
       if (view !== 'donation') return;
       try {
-        const params = new URLSearchParams({ limit: '50' });
+        const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+        if (ownedCursor) params.set('cursor', ownedCursor);
         if (ownedSearchTerm.trim()) params.set('q', ownedSearchTerm.trim());
-        const page = await api<{ items: OwnedDonation[] }>('logistics', `/public/donations/mine?${params}`);
+        const page = await api<{ items: OwnedDonation[]; more?: boolean; cursor?: string | null }>('logistics', `/public/donations/mine?${params}`);
         if (!live) return;
         const updated = page.items.map((item) => ({ id: item.id, public_code: item.public_code, status: item.status,
           created_at: item.created_at, drive_title: item.drive_title || 'Phiếu quyên góp', has_count_result: Boolean(item.has_count_result) }));
         setOwnedDonations(updated);
-        localStorage.setItem('reliva.donation-history.' + accountKey, JSON.stringify(updated.slice(0, 10)));
+        setOwnedNext(page.more && page.cursor ? page.cursor : '');
+        if (!ownedCursor) try { localStorage.setItem('reliva.donation-history.' + accountKey, JSON.stringify(updated.slice(0, LIST_PAGE_SIZE))); } catch { /* Do not turn a cache failure into a failed server read. */ }
       } catch {
-        if (live) setOwnedError('Chưa tải được danh sách phiếu từ máy chủ; đang hiển thị lần lưu gần nhất trên trình duyệt. Hãy thử cập nhật lại.');
+        if (live) setOwnedError(ownedCursor ? 'Chưa tải được trang phiếu này. Hãy thử lại hoặc quay về trang trước.' : 'Chưa tải được danh sách phiếu từ máy chủ; đang hiển thị lần lưu gần nhất trên trình duyệt. Hãy thử cập nhật lại.');
       }
     };
     void refresh().catch(() => { if (live) setOwnedError('Không đọc được lịch sử trên trình duyệt này. Bạn vẫn có thể tra cứu bằng định danh.'); })
       .finally(() => { if (live) setOwnedLoading(false); });
     return () => { live = false; };
-  }, [accountKey, ownedRevision, ownedSearchTerm, view]);
+  }, [accountKey, ownedRevision, ownedSearchTerm, view, ownedCursor]);
   function rememberDonation(value: Declaration, driveTitle?: string, hasCountResult = false) {
     if (!user) return;
     try {
@@ -284,8 +283,8 @@ export function Donations({ user }: { user: Me | null }) {
     } catch { setOwnedError('Không lưu được lịch sử trên trình duyệt này. Hãy giữ định danh phiếu để tra cứu lại.'); }
   }
   const nav = <div className="donation-nav tabs" role="group" aria-label="Mục đóng góp">
-    <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => { setView('drives'); setShowCreatedTracking(false); setCreated(null); setShowDeclaration(false); setQuantities({}); setError(''); }}>Đợt quyên góp</button>
-    <button type="button" className={view === 'donation' ? 'active' : ''} aria-pressed={view === 'donation'} onClick={() => { setView('donation'); setError(''); }}>Theo dõi đóng góp</button>
+    <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => { if (!canNavigateAway()) return; setView('drives'); setShowCreatedTracking(false); setCreated(null); setShowDeclaration(false); setQuantities({}); setError(''); }}>Đợt quyên góp</button>
+    <button type="button" className={view === 'donation' ? 'active' : ''} aria-pressed={view === 'donation'} onClick={() => { if (!canNavigateAway()) return; setView('donation'); setError(''); }}>Theo dõi đóng góp</button>
   </div>;
   useEffect(() => {
     if (!showDeclaration) return;
@@ -296,35 +295,6 @@ export function Donations({ user }: { user: Me | null }) {
   useEffect(() => {
     if (selected && !showDeclaration) selectedCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [selected, showDeclaration]);
-  async function attachCreated(event: FormEvent) {
-    event.preventDefault();
-    if (!created || !createdFile) return;
-    const validationError = donationEvidenceError(createdFile);
-    if (validationError) { setCreatedUploadMessage(validationError); return; }
-    setLoading(true);
-    setCreatedUploadMessage('');
-    try {
-      await upload(
-        'logistics',
-        `/public/donations/${encodeURIComponent(created.id)}/evidence`,
-        createdFile,
-        {
-          idempotencyKey: newCommandKey(),
-          credentials: guestCredentials,
-          headers: createdSecret ? { 'X-Donation-Secret': createdSecret } : {},
-        }
-      );
-      setCreatedFile(null);
-      if (createdFileInput.current) createdFileInput.current.value = '';
-      setCreatedUploadMessage('Đã tải ảnh kiện hàng lên thành công.');
-    } catch (cause) {
-      setCreatedUploadMessage(
-        cause instanceof Error ? cause.message : 'Chưa tải được tệp minh chứng.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
   async function choose(id: string, openDeclaration = false) {
     if (selected?.id === id) {
       if (openDeclaration) { setShowDeclaration(true); setDialogOffset({ x: 0, y: 0 }); }
@@ -437,7 +407,6 @@ export function Donations({ user }: { user: Me | null }) {
     setError('');
     setActionMessage('');
     disputeKey.current = null;
-    uploadKey.current = null;
   }
   async function dispute(event: FormEvent) {
     event.preventDefault();
@@ -475,56 +444,6 @@ export function Donations({ user }: { user: Me | null }) {
     } finally {
       setLoading(false);
     }
-  }
-  async function attach(event: FormEvent) {
-    event.preventDefault();
-    if (!tracking || !file) return;
-    const validationError = donationEvidenceError(file);
-    if (validationError) { setActionMessage(validationError); return; }
-    setLoading(true);
-    setActionMessage('');
-    try {
-      uploadKey.current ||= newCommandKey();
-      const result = await upload<{ id: string; state: string }>(
-        'logistics',
-        `/public/donations/${encodeURIComponent(tracking.id)}/evidence`,
-        file,
-        {
-          idempotencyKey: uploadKey.current,
-          headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {},
-          credentials: guestCredentials,
-        }
-      );
-      if (result.state === 'READY') {
-        setUploadedEvidence(current => [...current.filter(item => item.id !== result.id),
-          { id: result.id, donationId: tracking.id, name: file.name, owner: user?.id || null }]);
-      }
-      uploadKey.current = null;
-      setFile(null);
-      if (evidenceInput.current) evidenceInput.current.value = '';
-      setActionMessage('Máy chủ đã tiếp nhận tệp minh chứng.');
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.code === 'STORAGE_UNAVAILABLE')
-        uploadKey.current = null;
-      setActionMessage(
-        cause instanceof Error ? cause.message : 'Chưa xác nhận được tệp minh chứng.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-  async function prepareEvidenceDownload(id: string) {
-    setLoading(true);
-    setEvidenceLink(null);
-    setActionMessage('');
-    try {
-      const result = await api<{ url: string }>('logistics', `/evidence/${encodeURIComponent(id)}/download`, {
-        headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {}, credentials: guestCredentials,
-      });
-      setEvidenceLink({ id, url: result.url });
-    } catch (cause) {
-      setActionMessage(cause instanceof Error ? cause.message : 'Chưa mở được tệp minh chứng.');
-    } finally { setLoading(false); }
   }
   async function claim() {
     if (
@@ -585,7 +504,7 @@ export function Donations({ user }: { user: Me | null }) {
   if (view === 'donation' || showCreatedTracking)
     return (
       <>{nav}
-      <div className="grid-two donation-layout">
+      <div className="donation-history-layout">
         {user && <section className="card donation-owned-list">
           <div className="section-header"><div><h2>Phiếu quyên góp của tôi</h2><p>Chọn một phiếu để xem trạng thái mới nhất.</p></div><button type="button" className="button secondary refresh-action" disabled={ownedLoading} onClick={() => setOwnedRevision((value) => value + 1)}>Làm mới danh sách</button></div>
           <form className="donation-history-search" onSubmit={(event) => { event.preventDefault(); if (ownedSearch.trim() === ownedSearchTerm) setOwnedRevision((value) => value + 1); else setOwnedSearchTerm(ownedSearch.trim()); }}>
@@ -602,14 +521,14 @@ export function Donations({ user }: { user: Me | null }) {
             {ownedSearchTerm ? <><p>Không tìm thấy phiếu quyên góp phù hợp.</p><button type="button" className="button secondary" onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); }}>Xóa từ khóa tìm kiếm</button></>
               : <><p>Chưa có phiếu quyên góp nào gắn với tài khoản này.</p><button type="button" className="button secondary" onClick={() => trackIdInput.current?.focus()}>Tra cứu phiếu đã có</button></>}
           </div>}
-          <div className="record-list">
-            {(ownedFor === accountKey ? ownedDonations : []).map((donation) => <button type="button" key={donation.id}
-              className="record record-clickable" aria-label={`Xem phiếu quyên góp ${donation.public_code}`}
-              onClick={() => { setTrackId(donation.id); void lookupDonation(donation.id, ''); }}>
-              <span><strong>{donation.drive_title}</strong><small>Phiếu {donation.public_code} · Tạo lúc {new Date(donation.created_at).toLocaleString('vi-VN')}</small></span>
-              <span className="record-actions"><StatusBadge status={donation.status} /><small>{donation.has_count_result ? 'Đã có kết quả kiểm đếm' : 'Chờ kết quả kiểm đếm'}</small></span>
-            </button>)}
-          </div>
+          {ownedFor === accountKey && ownedDonations.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
+            <thead><tr><th scope="col">Mã phiếu</th><th scope="col">Đợt quyên góp</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody>{ownedDonations.map(donation => <tr key={donation.id}>
+              <th scope="row"><code>{donation.public_code}</code></th><td>{donation.drive_title}</td><td><StatusBadge status={donation.status} /></td><td className="workspace-table__time">{new Date(donation.created_at).toLocaleString('vi-VN')}</td>
+              <td><button type="button" className="button secondary" aria-label={`Xem phiếu quyên góp ${donation.public_code}`} onClick={() => { setTrackId(donation.id); void lookupDonation(donation.id, ''); }}>Theo dõi</button></td>
+            </tr>)}</tbody>
+          </table></div>}
+          <Pager page={ownedPage} count={ownedDonations.length} noun="phiếu" hasNext={Boolean(ownedNext)} loading={ownedLoading} onPrev={ownedPrev} onNext={() => { if (ownedNext) setOwnedCursor(ownedNext); }} />
         </section>}
         <section className="card donation-lookup-card">
           <h2>Tra cứu đóng góp</h2>
@@ -702,13 +621,13 @@ export function Donations({ user }: { user: Me | null }) {
           )}
         </section>
         {tracking && trackingFor === accountKey && (
-          <DetailSurface modal open label="Chi tiết phiếu quyên góp" className="donation-tracking-dialog" onClose={invalidateTracking}>
+          <DetailSurface modal open label="Chi tiết phiếu quyên góp" className="donation-tracking-dialog" onClose={invalidateTracking} canClose={() => !loading && canNavigateAway()}>
             <div className="donation-tracking-heading">
-              <div><h2>Đóng góp</h2><p>Mã phiếu: <strong>{tracking.public_code}</strong></p></div>
+              <div><h2>Chi tiết đóng góp</h2><p>Mã phiếu <strong>{tracking.public_code}</strong></p></div>
               <StatusBadge status={tracking.status} />
             </div>
-            <DonationLookupCode key={tracking.id} id={tracking.id} />
-            <h3>Đã khai báo</h3>
+            <details className="donation-lookup-details"><summary>Lưu mã tra cứu</summary><DonationLookupCode key={tracking.id} id={tracking.id} /></details>
+            <h3>Vật phẩm đã khai báo</h3>
             <div className="donation-declaration-table">
               <table>
                 <thead><tr><th scope="col">Tên vật phẩm</th><th scope="col">Số lượng</th></tr></thead>
@@ -750,9 +669,16 @@ export function Donations({ user }: { user: Me | null }) {
                 })}</tbody></table></div></>}
               </>
             ) : (
-              <p>Chưa có biên nhận kiểm đếm. Bản khai chưa làm tăng tồn kho.</p>
+              <p className="donation-status-note">Chưa có kết quả kiểm đếm. Vật phẩm chưa được ghi vào tồn kho.</p>
             )}
-            <h3>Khiếu nại</h3>
+            {tracking.can_manage && <AutoEvidenceUpload key={`donation:${tracking.id}:${user?.id || 'guest'}`}
+              service="logistics" path={`/public/donations/${encodeURIComponent(tracking.id)}/evidence`}
+              title="Ảnh và video bàn giao" disabled={loading} onBusyChange={setLoading}
+              requestOptions={{ credentials: guestCredentials, headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {} }}
+              items={(tracking.attachments || []).map(item => ({ ...item, state: 'READY' }))} />}
+            <details className="donation-feedback">
+            <summary><span>Phản hồi và yêu cầu rà soát</span><small>{tracking.disputes?.length ? `${tracking.disputes.length} phản hồi` : 'Mở khi cần hỗ trợ'}</small></summary>
+            <div className="donation-feedback__body">
             {tracking.disputes?.length ? (
               tracking.disputes.map((item) => (
                 <p key={item.id}>
@@ -768,6 +694,7 @@ export function Donations({ user }: { user: Me | null }) {
               <label>
                 <span>Nội dung cần rà soát <span className="required-mark" aria-hidden="true">*</span></span>
                 <textarea
+                  rows={3}
                   required
                   maxLength={2001}
                   aria-invalid={Boolean((disputeAttempted || disputeTouched) && donationDisputeError)}
@@ -785,53 +712,13 @@ export function Donations({ user }: { user: Me | null }) {
                 Gửi khiếu nại
               </button>
             </form>
-            <form className="form-stack donation-evidence-form" onSubmit={attach}>
-              <label>
-                <span>Minh chứng riêng tư (JPEG, PNG hoặc MP4) <span className="required-mark" aria-hidden="true">*</span></span>
-                <input
-                  className="donation-file-input"
-                  type="file"
-                  ref={evidenceInput}
-                  required
-                  accept="image/jpeg,image/png,video/mp4"
-                  aria-invalid={Boolean(evidenceError)}
-                  aria-describedby={evidenceError ? 'donation-evidence-error' : undefined}
-                  onChange={(event) => {
-                    setFile(event.target.files?.[0] || null);
-                    uploadKey.current = null;
-                    setActionMessage('');
-                  }}
-                />
-              </label>
-              <SelectedFiles files={file ? [file] : []} onRemove={() => { setFile(null); if (evidenceInput.current) evidenceInput.current.value = ''; uploadKey.current = null; }} />
-              {evidenceError && <small className="field-error" id="donation-evidence-error" role="alert">{evidenceError}</small>}
-              <button className="button donation-action" disabled={loading || !file || Boolean(evidenceError)}>
-                Tải minh chứng lên
-              </button>
-            </form>
-            {tracking.can_manage && (tracking.attachments?.length ?? 0) > 0 && <section>
-              <h3>Tệp đã gửi cho lần bàn giao này</h3>
-              {tracking.attachments!.map(item => <div key={item.id}>
-                <p>{item.detected_mime === 'video/mp4' ? 'Video' : 'Ảnh'} · {Math.ceil(item.size_bytes / 1024)} KB · {new Date(item.created_at).toLocaleString('vi-VN')}</p>
-                <button type="button" className="button secondary" disabled={loading} onClick={() => void prepareEvidenceDownload(item.id)}>Lấy liên kết mở tệp</button>
-                {evidenceLink?.id === item.id && <p><a href={evidenceLink.url} target="_blank" rel="noopener noreferrer">Mở tệp trong tab mới</a> · Liên kết có thời hạn; lấy lại liên kết nếu đã hết hạn.</p>}
-              </div>)}
-            </section>}
-            {uploadedEvidence.some(item => item.donationId === tracking.id && item.owner === (user?.id || null)) && <section>
-              <h3>Tên tệp vừa tải trong phiên này</h3>
-              <p>Tên tệp gốc chỉ có trong phiên này; danh sách đầy đủ các tệp đã gửi nằm ở mục phía trên.</p>
-              {uploadedEvidence.filter(item => item.donationId === tracking.id && item.owner === (user?.id || null)).map(item => <div key={item.id}>
-                <p style={{ overflowWrap: 'anywhere' }}>{item.name}</p>
-                <button type="button" className="button secondary" disabled={loading} onClick={() => void prepareEvidenceDownload(item.id)}>Lấy liên kết mở tệp {item.name}</button>
-                {evidenceLink?.id === item.id && <p><a href={evidenceLink.url} target="_blank" rel="noopener noreferrer">Mở tệp trong tab mới</a> · Liên kết có thời hạn; lấy lại liên kết nếu đã hết hạn.</p>}
-              </div>)}
-            </section>}
             {user && verifiedSecret && (
               <button className="button secondary" onClick={claim} disabled={loading}>
                 Gắn bản khai với tài khoản
               </button>
             )}
             </> : <p className="notice donation-readonly-note">Bạn đang tra cứu bằng định danh. Các thao tác gửi khiếu nại hoặc minh chứng chỉ dành cho chủ phiếu.</p>}
+            </div></details>
             {actionMessage && (
               <p className="notice" role="status">
                 {actionMessage}
@@ -852,43 +739,18 @@ export function Donations({ user }: { user: Me | null }) {
         </p>
         <DonationLookupCode key={created.id} id={created.id} />
         <p>
-          Trạng thái: {label(created.status)}. Vật phẩm chưa được ghi vào tồn kho cho đến khi kiểm
-          đếm và duyệt.
+          Trạng thái: {label(created.status)}. Vật phẩm chỉ được ghi vào tồn kho sau hai lượt kiểm đếm độc lập của kiểm duyệt viên.
         </p>
-        <form
-          className="form-stack command-form"
-          onSubmit={attachCreated}
-          style={{ marginTop: '1rem' }}
-        >
-          <h3>Đính kèm ảnh kiện hàng / biên nhận bàn giao</h3>
-          <label>
-            <span>Chọn tệp ảnh (JPEG, PNG hoặc MP4) <span className="required-mark" aria-hidden="true">*</span></span>
-            <input
-              className="donation-file-input"
-              type="file"
-              ref={createdFileInput}
-              required
-              accept="image/jpeg,image/png,video/mp4"
-              aria-invalid={Boolean(createdEvidenceError)}
-              aria-describedby={createdEvidenceError ? 'created-donation-evidence-error' : undefined}
-              onChange={(e) => { setCreatedFile(e.target.files?.[0] || null); setCreatedUploadMessage(''); }}
-            />
-          </label>
-          <SelectedFiles files={createdFile ? [createdFile] : []} onRemove={() => { setCreatedFile(null); if (createdFileInput.current) createdFileInput.current.value = ''; }} />
-          {createdEvidenceError && <small className="field-error" id="created-donation-evidence-error" role="alert">{createdEvidenceError}</small>}
-          <button className="button donation-action" disabled={loading || !createdFile || Boolean(createdEvidenceError)}>
-            Tải ảnh kiện hàng lên
-          </button>
-          {createdUploadMessage && (
-            createdUploadMessage.startsWith('Đã tải')
-              ? <SuccessBanner title="Tải ảnh kiện hàng thành công" description="Ảnh đã được đính kèm vào phiếu khai báo của bạn." />
-              : <p className="notice error" role="alert">{createdUploadMessage}</p>
-          )}
-        </form>
+        <AutoEvidenceUpload key={`created:${created.id}:${user?.id || 'guest'}`}
+          service="logistics" path={`/public/donations/${encodeURIComponent(created.id)}/evidence`}
+          title="Ảnh kiện hàng hoặc biên nhận bàn giao" disabled={loading} onBusyChange={setLoading}
+          requestOptions={{ credentials: guestCredentials, headers: createdSecret ? { 'X-Donation-Secret': createdSecret } : {} }} />
         <div style={{ marginTop: '1rem' }}>
           <button
             className="button"
+            disabled={loading}
             onClick={() => {
+              if (!canNavigateAway()) return;
               setView('donation');
               setTrackId(created.id);
               setCreated(null);
@@ -940,21 +802,20 @@ export function Donations({ user }: { user: Me | null }) {
         {!drivePages.loading && !drivePages.error && !drives.length && (
           <div className="empty">Hiện chưa có đợt quyên góp đang mở.</div>
         )}
-        <div className="record-list">
-          {drives.map((drive) => (
-            <article className="record donation-drive-card" key={drive.id}>
-              <div className="donation-drive-header">
-                <div>
-                  <strong>{drive.title}</strong>
-                  <p>{drive.description}</p>
-                  <small>Điểm tiếp nhận: {drive.intake_location?.warehouse_name}{typeof drive.distance_m === 'number' ? ` · cách khoảng ${distanceLabel(drive.distance_m)}` : ''}</small>
-                  {drive.opens_at && <p>Bắt đầu nhận: {new Date(drive.opens_at).toLocaleString('vi-VN')}</p>}
-                  {drive.closes_at && <p>Hạn nhận: {new Date(drive.closes_at).toLocaleString('vi-VN')}</p>}
-                  {driveUnavailable(drive) && <p className="notice warning">{driveUnavailable(drive)}</p>}
-                </div>
-                {selected?.id !== drive.id && driveActions(drive)}
-              </div>
-              {selected?.id === drive.id && (
+        {drives.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table donation-drives-table">
+          <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
+          <tbody>{drives.map(drive => <tr key={drive.id}>
+            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small></th>
+            <td>{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'}{typeof drive.distance_m === 'number' && <small>Cách {distanceLabel(drive.distance_m)}</small>}</td>
+            <td className="workspace-table__time">{drive.closes_at ? new Date(drive.closes_at).toLocaleString('vi-VN') : 'Chưa ấn định'}{driveUnavailable(drive) && <small className="field-error">{driveUnavailable(drive)}</small>}</td>
+            <td>{driveActions(drive)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+        <Pager page={drivePages.page} hasNext={drivePages.hasNext} loading={drivePages.loading}
+          onPrev={() => { setSelected(null); drivePages.prev(); }} onNext={() => { setSelected(null); drivePages.next(); }} count={drives.length} noun="đợt" />
+      </section>
+      {selected && !showDeclaration && <DetailSurface modal open heading={selected.title} label="Chi tiết đợt quyên góp" className="donation-drive-dialog" onClose={() => setSelected(null)}>
+        {selected.description && <p className="muted">{selected.description}</p>}
                 <div className="donation-drive-detail" ref={selectedCardRef}>
                   <p>{selected.intake_location?.address_note}</p>
                   {selected.items.some(item => !quantityFitsScale(item.target_quantity, item.scale) || !quantityFitsScale(item.accepted_total, item.scale)) &&
@@ -976,15 +837,9 @@ export function Donations({ user }: { user: Me | null }) {
                     </table>
                   </div>
                   <p className="muted">Số đã tiếp nhận chỉ tính vật phẩm đã kiểm đếm, duyệt và ghi sổ.</p>
-                  {driveActions(drive)}
+                  <button type="button" className="button" disabled={Boolean(driveUnavailable(selected))} onClick={() => void choose(selected.id, true)}>Khai báo vật phẩm</button>
                 </div>
-              )}
-            </article>
-          ))}
-        </div>
-        <Pager page={drivePages.page} hasNext={drivePages.hasNext} loading={drivePages.loading}
-          onPrev={() => { setSelected(null); drivePages.prev(); }} onNext={() => { setSelected(null); drivePages.next(); }} count={drives.length} noun="đợt" />
-      </section>
+      </DetailSurface>}
       {selected && showDeclaration && <div className={`donation-modal-backdrop ${closingDeclaration ? 'is-closing' : ''}`} onClick={(event) => event.stopPropagation()}>
             <section className="donation-modal" role="dialog" aria-modal="true" aria-label="Khai báo vật phẩm" style={{ transform: `translate(${dialogOffset.x}px, ${dialogOffset.y}px)` }}>
               <div className="donation-modal-header" onPointerDown={(event) => { if ((event.target as HTMLElement).closest('button')) return; dragStart.current = { x: event.clientX, y: event.clientY, left: dialogOffset.x, top: dialogOffset.y }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (!dragStart.current) return; setDialogOffset({ x: Math.max(-Math.min(220, innerWidth / 3), Math.min(Math.min(220, innerWidth / 3), dragStart.current.left + event.clientX - dragStart.current.x)), y: Math.max(-120, Math.min(120, dragStart.current.top + event.clientY - dragStart.current.y)) }); }} onPointerUp={() => { dragStart.current = null; }}>

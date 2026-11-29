@@ -1,0 +1,47 @@
+.record-detail-dialog.donation-tracking-dialog { width: min(920px, calc(100vw - 32px)); padding: 24px; }
+.donation-tracking-dialog .donation-tracking-heading { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 0 100px 16px 0; border-bottom: 1px solid var(--color-surface-border); }
+.donation-tracking-dialog .donation-tracking-heading h2 { margin: 0 0 6px; font-size: 22px; }
+.donation-tracking-heading p { color: var(--color-text-secondary); font-size: 13px; }
+.donation-tracking-heading p strong { color: var(--color-text-primary); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.donation-lookup-details { margin: 12px 0 20px; color: var(--color-text-secondary); font-size: 13px; }
+.donation-lookup-details > summary { cursor: pointer; width: fit-content; }
+.donation-tracking-dialog > h3 { font-size: 15px; margin: 0 0 10px; }
+.donation-tracking-dialog .donation-declaration-table { margin-bottom: 12px; }
+.donation-tracking-dialog .donation-status-note { margin: 0 0 20px; font-size: 13px; color: var(--color-text-secondary); line-height: 1.5; }
+.auto-evidence { padding: 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; background: var(--color-surface-card); }
+.auto-evidence__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
+.auto-evidence__head > div { min-width: 0; flex: 1 1 240px; }
+.auto-evidence .auto-evidence__head h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 15px; line-height: 1.5; }
+.auto-evidence__head p { margin: 0; font-size: 12px; line-height: 1.5; }
+.auto-evidence__count { padding: 2px 7px; border-radius: 5px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-weight: 500; font-size: 12px; }
+.auto-evidence .auto-evidence__head .media-picker { flex: 0 1 auto; width: auto; min-height: 40px; padding: 0; border: 1px solid var(--color-primary-border); background: var(--color-primary-bg); }
+.auto-evidence .media-picker__button { background: transparent; }
+.auto-evidence .media-picker__hint { display: none; }
+.auto-evidence .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 180px)); gap: 12px; }
+.auto-evidence .evidence-gallery__item { padding: 6px; border-radius: 9px; }
+.auto-evidence .evidence-gallery__image img, .auto-evidence .evidence-gallery video { height: 120px; }
+.auto-evidence .evidence-gallery__image span { padding: 5px; font-size: 12px; }
+.auto-evidence .evidence-gallery figcaption { font-size: 11px; padding: 6px 2px 2px; line-height: 1.5; }
+.donation-tracking-dialog .donation-feedback { margin-top: 20px; border: 1px solid var(--color-surface-border); border-radius: 12px; }
+.donation-feedback > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 14px 16px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.donation-feedback > summary::before { content: '›'; color: var(--color-text-secondary); font-size: 20px; }
+.donation-feedback[open] > summary::before { transform: rotate(90deg); }
+.donation-feedback > summary > span { flex: 1; }
+.donation-feedback > summary > small { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+.donation-feedback[open] > summary { border-bottom: 1px solid var(--color-surface-border); }
+.donation-feedback__body { display: grid; gap: 12px; padding: 16px; }
+.donation-feedback__body > p { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+.donation-feedback .donation-dispute-form { display: grid; gap: 12px; margin: 0; padding: 0; }
+.donation-feedback .donation-dispute-form textarea { min-height: 96px; }
+.donation-feedback .donation-dispute-form > .button { margin: 0; justify-self: start; width: auto; }
+@media (max-width: 600px) {
+  .record-detail-dialog.donation-tracking-dialog { padding: 18px; width: calc(100vw - 20px); }
+  .donation-tracking-dialog .donation-tracking-heading { padding-right: 72px; }
+  .auto-evidence { padding: 12px; }
+  .auto-evidence__head { align-items: flex-start; gap: 10px; }
+  .auto-evidence__head > div { flex-basis: 100%; }
+  .auto-evidence .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+  .donation-feedback > summary { padding: 12px; }
+  .donation-feedback > summary > small { margin-left: 20px; }
+  .donation-feedback__body { padding: 12px; }
+}

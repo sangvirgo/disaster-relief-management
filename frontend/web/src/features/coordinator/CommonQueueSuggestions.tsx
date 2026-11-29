@@ -2,7 +2,7 @@ import { LocationPicker } from '../../maps/LocationPicker';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useMemo, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
-import { useCursorNav } from '../../api/useCursorNav';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
 import { timeLabel } from '../../i18n/labels';
@@ -50,7 +50,7 @@ type MatchFilter = '' | 'UNMATCHED' | 'CONFLICT';
 /** Live load of a campaign, from the coordination overview; used to compare the areas a conflicting SOS falls into. */
 export type CampaignLoad = { id: string; open: number; overdue: number; coordinators: number };
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = LIST_PAGE_SIZE;
 // Area used when a SOS is outside every campaign and there is no nearby campaign to extend.
 const NEW_CAMPAIGN_RADIUS_M = 3_000;
 const MAX_RADIUS_M = 300_000;
@@ -449,7 +449,9 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
           <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Xem và gắn theo gợi ý</button>
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
-        {requests.map((item) => {
+        {requests.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table suggestion-table">
+        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Ưu tiên</th><th scope="col">Phân vùng</th><th scope="col">Chiến dịch gần nhất</th><th scope="col">Km</th><th scope="col">Tiếp nhận</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>{requests.map((item) => {
           const nearest = item.nearest_campaign;
           const nearestCampaign = nearest && data?.campaigns.find((campaign) => campaign.id === nearest.id);
           const canExpand = Boolean(nearest && nearestCampaign && !nearest.inside_area
@@ -465,69 +467,30 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
           const savedTarget = choice[item.id] ?? (candidates.size ? options[0]?.id : '') ?? '';
           const visibleOptions = options;
           const selectedTarget = visibleOptions.some((target) => target.id === savedTarget) ? savedTarget : '';
-          return (
-            <article className={`suggestion-item${highlight === item.id ? ' is-highlighted' : ''}`} key={item.id} id={`sos-suggestion-${item.id}`}>
-              <div className="suggestion-head">
-                <div>
-                  <button type="button" className="suggestion-code-link" title="Xem vị trí SOS trên bản đồ"
-                    onClick={() => { setSelectedCampaignId(null); cancelEdit(); setHighlight(item.id);
-                      setConflictFocus(item.campaign_match_state === 'CONFLICT' ? item.candidate_campaign_ids : null); setMapFocus({ id: item.id, nonce: Date.now() }); }}>
-                    <span aria-hidden="true">📍</span>{item.tracking_code}
-                  </button>{' '}
-                  {item.priority && <span className="badge">{item.priority}</span>}{' '}
-                  <span className={`chip${item.campaign_match_state === 'CONFLICT' ? ' chip--warn' : ''}`}>{STATE_VI[item.campaign_match_state] ?? item.campaign_match_state}</span>{' '}
-                  {item.needs_relief_supplies && <span className="chip chip--warn">Cần hàng cứu trợ</span>}
-                  <p className="suggestion-received"><time dateTime={item.received_at}>Tiếp nhận {timeLabel(item.received_at)}</time></p>
-                  <p className="muted">
-                    {item.campaign_match_state === 'CONFLICT'
-                      ? `Nằm trong ${candidates.size || 'nhiều'} vùng chiến dịch. So sánh bên dưới rồi chọn chiến dịch chịu trách nhiệm.`
-                      : nearest ? <>Gần nhất: <strong>{nearest.name}</strong> · cách {km(nearest.distance_m)} km</> : 'Chưa có chiến dịch nào có vùng.'}
-                  </p>
-                </div>
-                {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <ol className="conflict-candidates" aria-label={`Các chiến dịch chứa ${item.tracking_code}`}>
-                  {rankCandidates(item).map((candidate, index) => {
-                    const load = loadById.get(candidate.id);
-                    return <li key={candidate.id} className={index === 0 ? 'is-suggested' : ''}>
-                      <div className="conflict-candidates__info">
-                        <strong>{targetName(candidate.id)}</strong>
-                        {index === 0 && <span className="chip">Gợi ý · tâm gần nhất</span>}
-                        <small>
-                          {Number.isFinite(candidate.distance) ? `Cách tâm ${km(candidate.distance)} km` : 'Chưa rõ khoảng cách'}
-                          {load && <> · {load.open} SOS mở · {load.coordinators ? `${load.coordinators} điều phối viên` : <strong className="conflict-candidates__warn">chưa có điều phối viên</strong>}{load.overdue ? ` · ${load.overdue} quá hạn` : ''}</>}
-                        </small>
-                      </div>
-                      <button type="button" className={`button ${index === 0 ? 'primary' : 'secondary'} small`} disabled={busy}
-                        onClick={() => void attach(item, candidate.id)}>Gắn vào đây</button>
-                    </li>;
-                  })}
-                </ol>}
-                <div className="suggestion-actions">
-                  <div className="suggestion-actions__attach">
-                    <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy}
-                      onChange={(event) => setChoice((current) => ({ ...current, [item.id]: event.target.value }))}>
-                      <option value="">Gắn vào chiến dịch…</option>
-                      {visibleOptions.map((target) => <option key={target.id} value={target.id}>
-                        {candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}
-                      </option>)}
-                    </Dropdown>
-                    <button type="button" className="button primary" disabled={busy || !selectedTarget} onClick={() => void attach(item, selectedTarget)}>Gắn</button>
-                  </div>
-                  <div className="suggestion-actions__alternatives">
-                    {canExpand && nearestCampaign && nearest && (
-                      <button type="button" className="button secondary suggestion-actions__expand" disabled={busy} onClick={() => void expandArea(nearestCampaign, nearest.suggested_radius_m)}>
-                        Mở rộng {nearest.name} đến {km(nearest.suggested_radius_m)} km
-                      </button>
-                    )}
-                    <button type="button" className="button secondary suggestion-actions__create" disabled={busy}
-                      onClick={() => startCreateAt(`SOS ${item.tracking_code}`, item.location)}>
-                      Tạo chiến dịch mới tại đây
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+          return <tr className={highlight === item.id ? 'is-highlighted' : ''} key={item.id} id={`sos-suggestion-${item.id}`}>
+            <th scope="row"><button type="button" className="suggestion-code-link" title="Xem vị trí SOS trên bản đồ"
+              onClick={() => { setSelectedCampaignId(null); cancelEdit(); setHighlight(item.id); setConflictFocus(item.campaign_match_state === 'CONFLICT' ? item.candidate_campaign_ids : null); setMapFocus({ id: item.id, nonce: Date.now() }); }}>{item.tracking_code}</button>
+              {item.needs_relief_supplies && <small>Cần hàng cứu trợ</small>}</th>
+            <td>{item.priority || '—'}</td><td>{STATE_VI[item.campaign_match_state] ?? item.campaign_match_state}</td>
+            <td>{nearest?.name || 'Chưa có chiến dịch'}
+              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
+                <div className="workspace-table-scroll"><table className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
+                {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
+                  <th scope="row">{targetName(candidate.id)}{index === 0 && <small>Gợi ý · tâm gần nhất</small>}</th><td>{Number.isFinite(candidate.distance) ? km(candidate.distance) : '—'}</td><td>{load?.open ?? '—'}</td><td>{load?.coordinators ?? '—'}</td><td className={load?.overdue ? 'field-error' : ''}>{load?.overdue ?? '—'}</td>
+                  <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
+                </tr>; })}</tbody></table></div>
+              </details>}
+            </td><td className="numeric">{nearest ? km(nearest.distance_m) : '—'}</td><td className="workspace-table__time">{timeLabel(item.received_at)}</td>
+            <td className="suggestion-table__actions"><div className="suggestion-table__attach">
+              <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
+                <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
+              </Dropdown><button type="button" className="button" disabled={busy || !selectedTarget} onClick={() => void attach(item,selectedTarget)}>Gắn</button>
+            </div><details className="suggestion-table__more"><summary>Tùy chọn khác</summary>
+              {canExpand && nearestCampaign && nearest && <button type="button" className="button secondary" disabled={busy} onClick={() => void expandArea(nearestCampaign,nearest.suggested_radius_m)}>Mở rộng {nearest.name} đến {km(nearest.suggested_radius_m)} km</button>}
+              <button type="button" className="button secondary" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`,item.location)}>Tạo chiến dịch tại đây</button>
+            </details></td>
+          </tr>;
+        })}</tbody></table></div>}
         <Pager page={pageIndex} hasNext={Boolean(data?.more)} loading={loading || busy} onPrev={prevPage}
           onNext={() => data?.cursor && setCursor(data.cursor)} count={requests.length} noun="SOS" />
       </div>

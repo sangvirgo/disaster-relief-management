@@ -1,3 +1,4 @@
+import { MediaPicker } from './ui/MediaPicker';
 import { Dropdown } from './ui/Dropdown';
 import { quantityInput } from '../i18n/quantity';
 import { useId, useRef, useState, type FormEvent } from 'react';
@@ -546,7 +547,7 @@ export function CommandForm({
       {spec.uploadPath && (
         <div className="command-upload-field"><label>
           <span>{spec.uploadLabel || 'Ảnh hoặc video đối chiếu (không bắt buộc, tối đa 5 tệp)'}</span>
-          <input type="file" multiple accept="image/jpeg,image/png,video/mp4"
+          <MediaPicker  multiple accept="image/jpeg,image/png,video/mp4"
             onChange={(event) => {
               const chosen = Array.from(event.target.files ?? []).slice(0, 5);
               const problem = chosen.map(evidenceFileError).find(Boolean) ?? '';

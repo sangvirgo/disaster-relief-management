@@ -249,7 +249,7 @@ function OperationsPanels({ view, manages, reviews }: { view: 'overview' | 'repo
   if (view === 'report') return <>
     <Panel title="Báo cáo vận hành" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
       {data && <div className="dash-grid">
-        {data.intake && <Bars title="Hàng quyên góp theo trạng thái" counts={data.intake.deliveries_by_status} href={intakeHref(manages ? 'intake' : 'review')} />}
+        {data.intake && <Bars title="Hàng quyên góp theo trạng thái" counts={data.intake.deliveries_by_status} href={reviews ? intakeHref('review') : undefined} />}
         {data.intake && <Bars title="Đợt quyên góp" counts={data.intake.drives_by_status} href={manages ? '?workspace=operations&page=assets' : undefined} />}
         {data.needs && <Bars title="Nhu cầu vật tư của các chiến dịch" counts={data.needs.by_status} href={manages ? '?workspace=operations&page=supply' : undefined} />}
         {data.intake && <Bars title="Kết quả duyệt biên nhận 7 ngày qua" counts={data.intake.reviews_last_7d} />}
@@ -261,9 +261,9 @@ function OperationsPanels({ view, manages, reviews }: { view: 'overview' | 'repo
   return <Panel title="Việc cần xử lý" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
     {data && <>
       <AttentionList empty="Không có việc tồn đọng trong phạm vi của bạn." items={[
-        ...(data.intake ? [
+        ...(data.intake && reviews ? [
           { count: data.intake.pending_review, tone: 'warning' as const, title: 'Biên nhận chờ xác nhận kiểm đếm', hint: 'Cần một người khác người đã đếm.', href: reviews ? intakeHref('review') : undefined },
-          { count: Math.max(0, data.intake.awaiting_count_or_review - data.intake.pending_review), tone: 'info' as const, title: 'Hàng quyên góp chờ kiểm đếm', hint: 'Đếm hàng thực tế khi hàng đến kho.', href: intakeHref(manages ? 'intake' : 'review') },
+          { count: Math.max(0, data.intake.awaiting_count_or_review - data.intake.pending_review), tone: 'info' as const, title: 'Hàng quyên góp chờ kiểm đếm', hint: 'Đếm hàng thực tế khi hàng đến kho.', href: intakeHref('review') },
           { count: data.intake.open_disputes, tone: 'warning' as const, title: 'Khiếu nại đang mở', hint: 'Người đóng góp phản hồi về kết quả kiểm đếm.', href: reviews ? intakeHref('review', '&view=disputes') : undefined },
         ] : []),
         ...(data.supply ? [

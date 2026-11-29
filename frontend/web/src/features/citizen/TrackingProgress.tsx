@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
-import { ListNav } from '../../components/ui/Pager';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
 import { requestStatusTone } from './CitizenAccount';
+import { canNavigateAway } from '../../app/navigationGuard';
+import './tracking-workspace.css';
 
 type Event = { event_type: string; public_text_code?: string | null; occurred_at: string };
 type Tracking = {
@@ -34,8 +34,10 @@ const NEXT_STEP: Record<string, string> = {
   CANCELLED: 'Yêu cầu đã được hủy.',
 };
 
-export function TrackingProgress({ data, onBack }: { data: Tracking; onBack?: () => void }) {
+export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; onBack?: () => void; onUpdate?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [data.tracking_code]);
   const stopped = STOPPED.includes(data.status);
   const current = STEPS.findIndex((step) => step.statuses.includes(data.status));
   const progress = rescueProgressMessage(data.status, data.rescue_progress);
@@ -43,16 +45,13 @@ export function TrackingProgress({ data, onBack }: { data: Tracking; onBack?: ()
     ? 'Làm theo hướng dẫn của đội khi gặp. Nếu tình huống thay đổi, hãy bổ sung thông tin.'
     : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.') : NEXT_STEP[data.status];
   const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
-  const [cursor, setCursor, prev, page] = useCursorNav<string>('');
-  useEffect(() => { setCursor(''); }, [data.tracking_code, setCursor]);
-  const offset = Number(cursor || 0);
-  const visibleEvents = events.slice(offset, offset + LIST_PAGE_SIZE);
+  const latest = events[0];
   async function copy() {
     try { await navigator.clipboard.writeText(data.tracking_code); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
     catch { setCopied(false); }
   }
   return <section className="card tracking-progress-card tracking-page">
-    {onBack && <button className="tracking-back" type="button" onClick={onBack}><span aria-hidden="true">←</span> Quay lại danh sách</button>}
+    {onBack && <button className="tracking-back" type="button" onClick={() => { if (canNavigateAway()) onBack(); }}><span aria-hidden="true">←</span> Quay lại danh sách</button>}
     <header className="tracking-head">
       <div>
         <span className="eyebrow">Mã theo dõi SOS</span>
@@ -64,6 +63,7 @@ export function TrackingProgress({ data, onBack }: { data: Tracking; onBack?: ()
       <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{requestStatusLabel(data.status)}</span>
     </header>
 
+    {onUpdate && <button type="button" className="button tracking-quick-update" onClick={onUpdate}>Cập nhật tình hình</button>}
     {!stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
       {STEPS.map((step, index) => <li key={step.title} className={index < current ? 'is-done' : index === current ? 'is-current' : ''}
         aria-current={index === current ? 'step' : undefined}>
@@ -82,23 +82,13 @@ export function TrackingProgress({ data, onBack }: { data: Tracking; onBack?: ()
     <div className="tracking-columns">
       {data.current_description && <div className="tracking-situation">
         <h3>Tình huống đang ghi nhận</h3>
-        {data.current_description.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
+        <div id="tracking-current-description" className={expanded ? '' : 'tracking-description-clamp'}>{data.current_description.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
           const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
           return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : part}</p>;
-        })}
+        })}</div>
+        {(data.current_description.length > 100 || /\n/.test(data.current_description)) && <button type="button" className="tracking-text-action" aria-expanded={expanded} aria-controls="tracking-current-description" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn' : 'Xem đầy đủ'}</button>}
       </div>}
-      <div className="tracking-history">
-        <h3>Lịch sử xử lý</h3>
-        <ol className="timeline tracking-history__list">
-          {visibleEvents.map((entry, index) => <li className={`timeline-item${offset + index === 0 ? ' is-latest' : ''}`} key={`${entry.occurred_at}-${index}`}>
-            <strong>{label(entry.public_text_code || entry.event_type)}</strong>
-            <small>{timeLabel(entry.occurred_at)}</small>
-          </li>)}
-        </ol>
-        <ListNav page={page} count={visibleEvents.length} hasNext={offset + LIST_PAGE_SIZE < events.length}
-          onPrev={prev} onNext={() => setCursor(String(offset + LIST_PAGE_SIZE))} noun="mốc xử lý" />
-      </div>
+      {latest && <div className="tracking-latest"><h3>Cập nhật mới nhất</h3><strong>{label(latest.public_text_code || latest.event_type)}</strong><time dateTime={latest.occurred_at}>{timeLabel(latest.occurred_at)}</time></div>}
     </div>
-    <p className="tracking-hotline">Nguy hiểm đến tính mạng? Gọi ngay <a href="tel:114">114</a> (cứu hỏa, cứu nạn) hoặc <a href="tel:115">115</a> (cấp cứu).</p>
   </section>;
 }

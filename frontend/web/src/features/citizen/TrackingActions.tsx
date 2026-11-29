@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey, upload } from '../../api/client';
-import { label, timeLabel } from '../../i18n/labels';
+import { EvidenceGallery } from '../../components/EvidenceGallery';
+import { DetailSurface } from '../../components/DetailSurface';
+import { Tabs } from '../../components/ui/Tabs';
+import { MediaPicker } from '../../components/ui/MediaPicker';
+import { useUnsavedWork } from '../../app/useUnsavedWork';
+import { TrackingTimeline } from './TrackingTimeline';
+import './tracking-workspace.css';
 import { evidenceFileError } from '../../i18n/evidence';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import type { components as ResponseComponents } from '../../api/generated/response';
@@ -9,23 +15,29 @@ import { confirmAction } from '../../components/confirmAction';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
-type Event = { id?: string; event_type: string; occurred_at: string; public_text_code?: string };
 const headers = (code: string) => ({
   'X-Tracking-Code': code.trim(),
 });
 
 export function TrackingActions({
   tracking,
+  updating,
+  setUpdating,
   code,
   canClaim,
   onUpdated,
 }: {
   tracking: Tracking;
+  updating: boolean;
+  setUpdating: (value: boolean) => void;
   code: string;
   canClaim: boolean;
   onUpdated: () => Promise<void>;
 }) {
-  const [description, setDescription] = useState('');
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [activity, setActivity] = useState('history');
+  const [descriptionDraft, setDescription] = useState<string | null>(null);
+  const description = descriptionDraft ?? tracking.current_description ?? '';
   const [people, setPeople] = useState('');
   const [danger, setDanger] = useState(false);
   const [supplementPoint, setSupplementPoint] = useState<Point | null>(null);
@@ -34,11 +46,6 @@ export function TrackingActions({
   const [file, setFile] = useState<File | null>(null);
   const fileError = file ? evidenceFileError(file) : null;
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
-  const [downloadUrls, setDownloadUrls] = useState<Record<string, string>>({});
-  const [evidenceErrors, setEvidenceErrors] = useState<Record<string, boolean>>({});
-  const [downloadingId, setDownloadingId] = useState('');
-  const [events, setEvents] = useState<Event[]>([]);
-  const [cursor, setCursor] = useState<string | null>(tracking.cursor || null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [supplementTouched, setSupplementTouched] = useState<Record<string, boolean>>({});
@@ -48,32 +55,17 @@ export function TrackingActions({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const locationAttempt = useRef(0);
   useEffect(() => () => { locationAttempt.current++; }, []);
-  useEffect(() => {
-    setEvidence(tracking.evidence ?? []);
-    setDownloadUrls({});
-    setEvidenceErrors({});
-  }, [tracking.id, code]);
-  useEffect(() => {
-    let active = true;
-    const files = evidence.filter((item) => item.state === 'READY');
-    if (!files.length) return;
-    void Promise.all(files.map(async (item) => {
-      try {
-        const result = await api<{ url: string }>('response', `/evidence/${item.id}/download`, { headers: headers(code) });
-        if (active) setDownloadUrls((current) => ({ ...current, [item.id]: result.url }));
-      } catch {
-        if (active) setEvidenceErrors((current) => ({ ...current, [item.id]: true }));
-      }
-    }));
-    return () => { active = false; };
-  }, [code, evidence]);
-  const descriptionError = description.length > 2000 ? 'Mô tả mới không được vượt quá 2.000 ký tự.' : '';
+  useEffect(() => { setEvidence(tracking.evidence ?? []); }, [tracking.evidence]);
+  const descriptionError = description.length > 2000 ? 'Mô tả mới không được vượt quá 2.000 ký tự.'
+    : tracking.current_description?.trim() && !description.trim() ? 'Mô tả tình hình không được để trống.' : '';
   const peopleError = people && (!Number.isInteger(Number(people)) || Number(people) < 1 || Number(people) > 10000)
     ? 'Số người cần hỗ trợ phải là số nguyên từ 1 đến 10.000.' : '';
   const descriptionChanged = Boolean(description.trim() && description.trim() !== tracking.current_description?.trim());
   const hasSupplementChanges = Boolean(descriptionChanged || people || danger || supplementPoint);
   const hasSubmission = hasSupplementChanges || Boolean(file);
   const supplementInvalid = Boolean(descriptionError || peopleError);
+  const descriptionDirty = descriptionDraft !== null && description.trim() !== (tracking.current_description ?? '').trim();
+  useUnsavedWork(hasSubmission || descriptionDirty, 'Có thông tin SOS chưa gửi. Rời trang có thể làm mất nội dung này. Bạn vẫn muốn rời đi?');
   async function supplement(event: FormEvent) {
     event.preventDefault();
     setSupplementAttempted(true);
@@ -102,7 +94,7 @@ export function TrackingActions({
         });
         informationSaved = true;
         supplementKey.current = null;
-        setDescription('');
+        setDescription(null);
         setPeople('');
         setDanger(false);
         locationAttempt.current++;
@@ -134,6 +126,8 @@ export function TrackingActions({
           'Máy chủ đã tiếp nhận thông tin bổ sung. Hãy tra cứu lại để xem trạng thái mới.'
         );
       }
+      setUpdating(false);
+      setLocationOpen(false);
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Chưa xác nhận được thông tin bổ sung.');
     } finally {
@@ -159,20 +153,6 @@ export function TrackingActions({
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }
-  async function download(id: string) {
-    setDownloadingId(id);
-    setEvidenceErrors((current) => ({ ...current, [id]: false }));
-    try {
-      const result = await api<{ url: string }>('response', `/evidence/${id}/download`, {
-        headers: headers(code),
-      });
-      setDownloadUrls((current) => ({ ...current, [id]: result.url }));
-    } catch (cause) {
-      setEvidenceErrors((current) => ({ ...current, [id]: true }));
-    } finally {
-      setDownloadingId('');
-    }
-  }
   async function claim() {
     if (
       !(await confirmAction(
@@ -197,35 +177,23 @@ export function TrackingActions({
       setBusy(false);
     }
   }
-  async function older() {
-    if (!cursor) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const result = await api<{ items: Event[]; more: boolean; cursor?: string }>(
-        'response',
-        `/requests/${tracking.id}/events?cursor=${encodeURIComponent(cursor)}`,
-        { headers: headers(code) }
-      );
-      setEvents((current) => [...current, ...result.items]);
-      setCursor(result.more ? result.cursor || null : null);
-    } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'Không thể tải lịch sử cũ hơn.');
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
-    <section className="card">
-      <h2>Cập nhật yêu cầu</h2>
+    <section className="card tracking-activity">
+      <div className="tracking-activity__toolbar">
+        <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
+        {tracking.can_supplement && <button type="button" className="button" disabled={busy} onClick={() => setUpdating(true)}>{hasSubmission ? 'Tiếp tục cập nhật' : 'Cập nhật tình hình'}</button>}
+      </div>
+      <div role="tabpanel" id="tracking-activity-tabpanel" aria-labelledby={`tracking-activity-tab-${activity}`}>
+        {activity === 'history' && <TrackingTimeline requestId={tracking.id} code={code} initial={tracking.timeline} olderCursor={tracking.cursor} />}
+        {activity === 'media' && (evidence.length ? <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} /> : <div className="tracking-media-empty"><p>Chưa có ảnh hoặc video hiện trường.</p>{tracking.can_supplement && <button type="button" className="button secondary" onClick={() => setUpdating(true)}>Bổ sung ảnh hoặc video</button>}</div>)}
+      </div>
+      {updating && <DetailSurface modal open heading="Cập nhật tình hình SOS" label="Bổ sung thông tin SOS" className="tracking-update-dialog" canClose={() => !busy} onClose={() => setUpdating(false)}>
       {tracking.can_supplement ? (
-        <form className="form-stack" onSubmit={supplement} noValidate>
-          <p>Thông tin bổ sung sau xác minh sẽ được điều phối viên rà soát trước khi áp dụng.</p>
-          {tracking.current_description && !description.trim() && <button className="button secondary" type="button" disabled={busy}
-            onClick={() => setDescription(tracking.current_description || '')}>Sửa từ mô tả đang ghi nhận</button>}
+        <form className="form-stack tracking-update-form" onSubmit={supplement} noValidate><fieldset disabled={busy}>
+          <p className="muted">Chỉnh sửa thông tin đang ghi nhận. Điều phối viên sẽ rà soát các thay đổi.</p>
           <label>
             Mô tả tình hình cập nhật
-            <textarea
+            <textarea rows={4}
               maxLength={2001}
               aria-invalid={Boolean((supplementAttempted || supplementTouched.description) && descriptionError)}
               value={description}
@@ -236,10 +204,10 @@ export function TrackingActions({
               }}
               onBlur={() => setSupplementTouched((current) => ({ ...current, description: true }))}
             />
-            <small>Nội dung được chấp nhận sẽ thay thế mô tả hiện tại. Hãy giữ lại các chi tiết còn đúng như người mắc kẹt, người cần dìu và lối tiếp cận.</small>
+            <small>Giữ lại các chi tiết còn đúng. Mô tả sau chỉnh sửa sẽ được áp dụng khi điều phối viên chấp nhận.</small>
             {(supplementAttempted || supplementTouched.description) && descriptionError && <small className="field-error" role="alert">{descriptionError}</small>}
           </label>
-          <label>
+          <div className="tracking-update-facts"><label>
             Số người cần hỗ trợ
             <input
               type="number"
@@ -267,14 +235,15 @@ export function TrackingActions({
             />
             <span>Có nguy hiểm tính mạng cần báo ngay</span>
           </label>
-          <div>
-            <strong>Cập nhật vị trí cần hỗ trợ (nếu đã thay đổi)</strong>
-            <p>Vị trí mới sẽ được điều phối viên xem xét trước khi áp dụng.</p>
-            <p>Chỉ dùng vị trí hiện tại khi bạn đang ở nơi cần hỗ trợ. Nếu báo hộ từ xa, hãy chọn vị trí của người cần hỗ trợ trên bản đồ.</p>
+          </div>
+          <details className="tracking-location-edit" open={locationOpen} onToggle={event => setLocationOpen(event.currentTarget.open)}>
+            <summary>Thay đổi vị trí cần hỗ trợ{supplementPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
+            <p>Chỉ dùng vị trí hiện tại nếu bạn đang ở nơi cần hỗ trợ. Khi báo hộ, chọn vị trí của người cần hỗ trợ trên bản đồ.</p>
             <button type="button" className="button secondary" onClick={locateSupplement}>
               Dùng vị trí hiện tại
             </button>
-            <LocationPicker
+            {locationOpen && <LocationPicker
+              initiallyOpen hideToggle
               value={supplementPoint}
               onSelect={(point) => {
                 locationAttempt.current++;
@@ -283,21 +252,19 @@ export function TrackingActions({
                 setGpsCapturedAt(null);
                 supplementKey.current = null;
               }}
-            />
+            />}
             {supplementPoint && (
               <p role="status">
                 Tọa độ đã chọn: {supplementPoint.latitude.toFixed(6)},{' '}
                 {supplementPoint.longitude.toFixed(6)}
               </p>
             )}
-          </div>
+          </details>
           <div className="tracking-evidence-section">
             <h3>Ảnh và video hiện trường (nếu có)</h3>
             <p>Chỉ điều phối viên và người có quyền theo dõi SOS được xem các tệp này.</p>
-            <label className="tracking-file-picker">
-              <input
+            <MediaPicker aria-label="Chọn ảnh hoặc video bổ sung"
                 ref={fileInputRef}
-                type="file"
                 accept="image/jpeg,image/png,video/mp4"
                 aria-invalid={Boolean(fileError)}
                 aria-describedby={fileError ? 'sos-evidence-file-error' : undefined}
@@ -307,68 +274,27 @@ export function TrackingActions({
                   setMessage('');
                 }}
               />
-              <span className="tracking-file-icon" aria-hidden="true">↑</span>
-              <span>
-                <strong>{file ? file.name : 'Chọn ảnh hoặc video'}</strong>
-                <small>JPEG, PNG hoặc MP4</small>
-              </span>
-            </label>
             <SelectedFiles files={file ? [file] : []} onRemove={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; fileKey.current = null; }} />
             {fileError && <small className="field-error" id="sos-evidence-file-error" role="alert">{fileError}</small>}
           </div>
-          <button
+          </fieldset><div className="tracking-update-footer"><button
             className="button"
             disabled={busy || !hasSubmission || supplementInvalid || Boolean(fileError)}
           >
             {busy ? 'Đang gửi…' : 'Gửi thông tin bổ sung'}
-          </button>
+          </button><button type="button" className="button secondary" disabled={busy} onClick={() => setUpdating(false)}>Để sau</button></div>
         </form>
       ) : (
         <p>Yêu cầu ở trạng thái hiện tại không nhận thông tin bổ sung.</p>
       )}
+      {message && <p className="notice" role="status">{message}</p>}
+      </DetailSurface>}
       {canClaim && (
         <button className="button secondary" type="button" onClick={claim} disabled={busy}>
           Gắn yêu cầu với tài khoản
         </button>
       )}
-      {evidence.length > 0 && (
-        <div className="tracking-recent-evidence">
-          <h3>Tệp đã gửi cho SOS này</h3>
-          <div className="record-list">
-            {evidence.map((item) => (
-              <div className="record tracking-evidence-record" key={item.id}>
-                {downloadUrls[item.id] && item.detected_mime?.startsWith('image/') &&
-                  <a href={downloadUrls[item.id]} target="_blank" rel="noopener noreferrer" aria-label="Xem ảnh hiện trường cỡ lớn">
-                    <img src={downloadUrls[item.id]} alt="Ảnh hiện trường đã gửi" loading="lazy" onError={() => { setDownloadUrls((current) => ({ ...current, [item.id]: '' })); setEvidenceErrors((current) => ({ ...current, [item.id]: true })); }} />
-                  </a>}
-                {downloadUrls[item.id] && item.detected_mime?.startsWith('video/') &&
-                  <video src={downloadUrls[item.id]} controls preload="metadata" aria-label="Video hiện trường đã gửi" />}
-                <span>
-                  {label(item.state)} · {timeLabel(item.created_at)} ·{' '}
-                  {Math.ceil(item.size_bytes / 1024)} KB
-                </span>
-                {item.state === 'READY' && !downloadUrls[item.id] && !evidenceErrors[item.id] && <span role="status">Đang tải minh chứng…</span>}
-                {evidenceErrors[item.id] && <button className="button secondary" type="button" disabled={downloadingId === item.id} onClick={() => download(item.id)}>
-                  {downloadingId === item.id ? 'Đang tải…' : 'Tải lại minh chứng'}
-                </button>}
-                {downloadUrls[item.id] && !item.detected_mime?.startsWith('image/') && !item.detected_mime?.startsWith('video/') &&
-                  <a className="button secondary" href={downloadUrls[item.id]} target="_blank" rel="noopener noreferrer">Mở tệp</a>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {events.map((item, index) => (
-        <p className="timeline-item" key={item.id || index}>
-          {label(item.public_text_code || item.event_type)} · {timeLabel(item.occurred_at)}
-        </p>
-      ))}
-      {cursor && (
-        <button className="button secondary" onClick={older} disabled={busy}>
-          Xem lịch sử cũ hơn
-        </button>
-      )}
-      {message && (
+      {message && !updating && (
         <p className="notice" role="status">
           {message}
         </p>

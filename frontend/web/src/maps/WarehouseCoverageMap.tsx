@@ -58,9 +58,9 @@ function popCardStyle(point: { x: number; y: number; width: number; height: numb
     : { left, bottom: Math.max(10, point.height - point.y - 24), width, maxHeight: Math.max(160, point.y + 14) };
 }
 
-export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, error = false, selectedId, onSelectWarehouse, onEditWarehouse, onSelectDrive, onHover, onEmptyClick, toolbar, hoverCard, placing = false, onMapClick, banner, creatingWarehouse = false, editingWarehouse = false, draft, onDraftChange, searchPoint, cardTarget, onHoverEnd }: {
+export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, error = false, selectedId, onSelectWarehouse, onEditWarehouse, onSelectDrive, onHover, onEmptyClick, toolbar, hoverCard, placing = false, onMapClick, banner, creatingWarehouse = false, editingWarehouse = false, draft, onDraftChange, searchPoint, cardTarget, onHoverEnd, keepDetailsOpen = false }: {
   /** The warehouse or drive whose hover card is shown; the card is drawn beside its pin. */
-  cardTarget?: HoverTarget | null; onHoverEnd?: () => void;
+  cardTarget?: HoverTarget | null; onHoverEnd?: () => void; keepDetailsOpen?: boolean;
   searchPoint?: { latitude: number; longitude: number } | null;
   placing?: boolean; onMapClick?: (lat: number, lng: number) => void; banner?: React.ReactNode;
   rows: Coverage[]; campaigns?: MapCampaign[]; loading?: boolean; error?: boolean; selectedId?: string | null;
@@ -322,7 +322,7 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     const size = map.getSize();
     return { x: point.x, y: point.y, width: size.x, height: size.y };
   })();
-  const showDetails = !drafting && Boolean(hoverCard) && hovering && Boolean(cardPoint);
+  const showDetails = !drafting && Boolean(hoverCard) && (hovering || keepDetailsOpen) && Boolean(cardPoint);
   return <div className="warehouse-coverage__frame">
   <div className="warehouse-coverage__map-shell">
     <div ref={containerRef} className="campaign-area-map warehouse-coverage__map" role="region" aria-label="Bản đồ các kho, bán kính phục vụ và đợt quyên góp" />
