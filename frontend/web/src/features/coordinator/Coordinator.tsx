@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
@@ -16,7 +17,6 @@ import { ExternalTeamsPanel } from './ExternalTeamsPanel';
 import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionOperationPanel';
 import { RequestTimeline } from './RequestTimeline';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
-import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
@@ -69,9 +69,6 @@ const fastTrackBlockerLabels: Record<string, string> = {
 const priorityMeaning: Record<string, string> = {
   P1: 'P1 · Rất khẩn cấp', P2: 'P2 · Nguy cơ cao', P3: 'P3 · Cần ưu tiên', P4: 'P4 · Theo dõi thông thường',
 };
-function OptionalFold({ fold, summary, children }: { fold: boolean; summary: string; children: React.ReactNode }) {
-  return fold ? <details className="sos-fold"><summary>{summary}</summary>{children}</details> : <>{children}</>;
-}
 function reliefDescription(description: string | null | undefined) {
   const value = description ?? '';
   const match = value.match(/(?:^|\n)Hàng cứu trợ cần:\s*([^\n]+)\s*$/);
@@ -346,6 +343,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   const [mission, setMission] = useState<{ status: string; version: number; can_record_on_behalf: boolean; team: { reporting_mode: string; external_contact_note?: string | null } } | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loadRevision, setLoadRevision] = useState(0);
+  const [progressOpen, setProgressOpen] = useState(false);
   useEffect(() => {
     let live = true;
     // Keep the mounted form during polling; its version key resets stale drafts.
@@ -372,7 +370,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   const contactNote = mission.team.external_contact_note?.trim();
   const next = { OFFERED: 'ACCEPTED', ACCEPTED: 'EN_ROUTE', EN_ROUTE: 'ON_SCENE', ON_SCENE: 'COMPLETED' }[mission.status];
   if (!next) return cancel;
-  return <><OptionalFold fold={mission.team.reporting_mode !== 'COORDINATOR'} summary="Ghi tiến độ thay đội khi không dùng được ứng dụng">
+  return <><button type="button" className="button secondary" onClick={() => setProgressOpen(true)}>Cập nhật tiến độ</button><DetailSurface modal open={progressOpen} heading="Cập nhật tiến độ qua liên lạc" label="Ghi tiến độ thay đội" className="mission-progress-dialog" protectUnsaved onClose={() => setProgressOpen(false)}>
     {contactNote && <p className="notice"><strong>Đầu mối liên hệ của đội:</strong> {contactNote}</p>}<CommandForm
     key={`${missionId}-${mission.version}`}
     spec={{
@@ -399,7 +397,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
         ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) }),
     }}
     onSuccess={onSuccess} onStale={onStale}
-  /></OptionalFold>{cancel}</>;
+  /></DetailSurface>{cancel}</>;
 }
 const priorities = ['P1', 'P2', 'P3', 'P4'].map((value) => ({ value, label: value }));
 const stateFilter: Record<string, string> = {
@@ -546,6 +544,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [selected, setSelected] = useState<string | null>(() => initialRequestId || sosRoute(page).id);
   const [activeTab, setActiveTab] = useState<SosTab>(() => sosRoute(page).tab);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [candidateOffset, setCandidateOffset, previousCandidates, candidatePage] = useCursorNav<string>('');
+  const [activeOffset, setActiveOffset, previousActive, activePage] = useCursorNav<string>('');
+  useEffect(() => { setCandidateOffset(''); setActiveOffset(''); }, [selected, setCandidateOffset, setActiveOffset]);
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [candidateError, setCandidateError] = useState('');
   const [candidateLoading, setCandidateLoading] = useState(false);
@@ -999,6 +1000,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     onRequestClosed?.();
     requestAnimationFrame(() => window.scrollTo({ top: listScrollRef.current }));
   }
+  useEffect(() => { if (activeTab === 'dispatch') setMapHidden(true); }, [activeTab]);
   function changeTab(tab: SosTab) {
     setActiveTab(tab);
     const url = new URL(window.location.href);
@@ -1127,7 +1129,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         )}
         {selected && !detail && !detailError && <p role="status">Đang tải hồ sơ…</p>}
         {detail && (
-          <div className={`sos-detail-split${detail.subject.location ? '' : ' sos-detail-split--nomap'}${mapHidden ? ' sos-detail-split--map-hidden' : ''}`}>
+          <div className={`sos-detail-split${detail.subject.location ? '' : ' sos-detail-split--nomap'}${mapHidden ? ' sos-detail-split--map-hidden' : ''}${activeTab === 'dispatch' ? ' sos-detail-split--dispatch' : ''}`}>
           {mapHidden && <button type="button" className="sos-map-show" onClick={toggleMap} title="Hiện bản đồ (phím M)">
             <span aria-hidden="true">🗺</span> Hiện bản đồ <kbd>M</kbd></button>}
           <div className="sos-detail-split__main">
@@ -1140,7 +1142,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   : <span className="sos-head__nopriority">Chưa chọn ưu tiên</span>}
               </div>
               <div className="sos-head__buttons">
-              {!['SUBMITTED', 'VERIFYING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
+              {activeTab !== (detail.status === 'VERIFIED' ? 'overview' : 'dispatch') && !['SUBMITTED', 'VERIFYING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
                 onClick={() => { const target = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) ? 'overview' : 'dispatch'; changeTab(target); window.requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
@@ -1710,23 +1712,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </div>
                     </div>
                   )}
-                  {[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).map((candidate, _index, all) => (
-                    <OptionalFold key={candidate.team.id} fold={!candidate.suggested && all.some((item) => item.suggested)}
-                      summary={`Chọn đội khác: ${candidate.team.name} (cần ghi lý do)`}>
-                    <div className="candidate">
-                      <strong>{candidate.team.name}</strong>
-                      {candidate.team.reporting_mode === 'COORDINATOR' && <p>Đội báo qua điều phối viên{candidate.team.external_contact_note ? ` · Đầu mối: ${candidate.team.external_contact_note}` : ''}</p>}
-                      <p>
-                        {candidate.suggested
-                          ? 'Gợi ý cân bằng tải và khoảng cách · '
-                          : candidate.in_band
-                            ? 'Trong nhóm khoảng cách gần · '
-                            : 'Ngoài nhóm khoảng cách gần · '}
-                        Cách {(candidate.distance_m || 0) < 1000 ? `${Math.round(candidate.distance_m || 0)} m` : `${((candidate.distance_m || 0) / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`} · vị trí cập nhật{' '}
-                        {Math.round((candidate.position_age_s || 0) / 60)} phút trước ·{' '}
-                        {candidate.recent_missions_24h} nhiệm vụ/24 giờ ·{' '}
-                        {candidate.recent_missions_7d} nhiệm vụ/7 ngày
-                      </p>
+                  {Boolean(candidates?.items.length) && <>
+                  <div className="workspace-table-scroll dispatch-table-scroll"><table className="workspace-table dispatch-table">
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Khoảng cách</th><th scope="col">Vị trí cập nhật</th><th scope="col">24 giờ</th><th scope="col">7 ngày</th><th scope="col">Thao tác</th></tr></thead>
+                    <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => <tr key={candidate.team.id} className={candidate.suggested ? 'dispatch-suggested' : ''}>
+                      <th scope="row"><strong>{candidate.team.name}</strong><small>{candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}{candidate.team.reporting_mode === 'COORDINATOR' ? ' · Báo qua điều phối' : ''}</small>
+                        {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
                       {detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) && <p className="notice warning">Đội này đã từ chối hoặc chưa hoàn thành nhiệm vụ trong hồ sơ này. Xem lý do trong lịch sử nhiệm vụ trước khi giao lại.</p>}
                       {candidate.recent_history.length > 0 && (
                         <details>
@@ -1748,10 +1739,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           ))}
                         </details>
                       )}
-                      {command({
-                        title: `Giao nhiệm vụ cho ${candidate.team.name}`,
+
+                      </th>
+                      <td className="numeric">{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</td>
+                      <td>{candidate.position_age_s === null ? 'Chưa có' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</td>
+                      <td className="numeric">{candidate.recent_missions_24h}</td><td className="numeric">{candidate.recent_missions_7d}</td>
+                      <td>                      {command({
+                        title: candidate.suggested ? 'Giao nhiệm vụ' : 'Chọn đội này',
                         // The card already names the team; the inline (suggested) form shows only its button.
-                        hideTitle: candidate.suggested,
+                        hideTitle: true,
                         service: 'response',
                         path: `/requests/${detail.id}/missions`,
                         version: detail.version,
@@ -1763,40 +1759,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           ...(values.override_reason?.trim() ? { override_reason: values.override_reason.trim() } : {}),
                         }),
                       })}
-                    </div>
-                    </OptionalFold>
-                  ))}
+</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                  <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
+                  </>}
                   {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)} />}
                   </>}
                 </section>
-              )}
-              {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (
-                <div id="resolve-request" className="sos-dispatch-footer">
-                  <button type="button" className={`button${completedInCurrentCycle ? ' primary' : ' secondary'}`} onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>
-                  <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
-                    requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
-                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
-                  <div className="sos-closeout">
-                  <AsyncRequestForm
-                  key={`resolve-${detail.id}-${detail.version}`}
-                  requestId={detail.id}
-                  version={detail.version}
-                  kind="resolve"
-                  blockers={(detail.active_missions?.items || []).map(mission => ({
-                    text: `${detail.mission_history?.items.find(row => row.id === mission.id)?.team_name || 'Đội cứu hộ'}: ${label(mission.status)} — mở nhiệm vụ để xử lý`,
-                    href: `#active-mission-${mission.id}`,
-                  }))}
-                  hideTitle
-                  suggestedBasis={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED') ? 'RESCUE_COMPLETED' : undefined}
-                  disabledBases={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED')
-                    ? { SUPPLY_ONLY: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.', NO_ACTION_REQUIRED: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.' }
-                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ đội đã hoàn thành.' }}
-                  onCompleted={() => { setCloseoutOpen(false); done(); }}
-                  onStale={() => { setCloseoutOpen(false); refreshAfterConflict(); }}
-                />
-                  </div>
-                  </DetailSurface>
-                </div>
               )}
               {['RESOLVED', 'CLOSED'].includes(detail.status) && <div className="sos-terminal-actions">
               {detail.status === 'RESOLVED' &&
@@ -1848,23 +1818,50 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </p>}
             {detail.active_missions && detail.active_missions.items.length > 0 && (
               <section>
-                <h3>Nhiệm vụ đang giao ({detail.active_missions.items.length})</h3>
-                <div className="record-list">
-                  {detail.active_missions.items.map((m) => (
-                    <div className="candidate" key={m.id} id={`active-mission-${m.id}`}>
-                      <strong>Mã nhiệm vụ: {m.id.slice(0, 8)}</strong>
-                      <p>
-                        Trạng thái: {label(m.status)} · Đội: {detail.mission_history?.items.find((mission) => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'} ·{' '}
-                        {timeLabel(m.created_at)}
-                      </p>
-                      <CoordinatorMissionControl missionId={m.id} teamId={m.team_id}
-                        revision={revision} onSuccess={done} onStale={refreshAfterConflict} />
-                      <MissionSupplyPanel key={`${currentUserId}:${m.id}`} userId={currentUserId} missionId={m.id} missionStatus={m.status} onBehalf />
-                    </div>
-                  ))}
-                </div>
+                <h3>Nhiệm vụ đang giao</h3>
+                <div className="workspace-table-scroll"><table className="workspace-table dispatch-missions">
+                  <thead><tr><th scope="col">Đội / nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm giao</th><th scope="col">Thao tác</th></tr></thead>
+                  <tbody>{detail.active_missions.items.slice(Number(activeOffset || 0), Number(activeOffset || 0) + LIST_PAGE_SIZE).map(m => <Fragment key={m.id}>
+                    <tr id={`active-mission-${m.id}`}>
+                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>NV-{m.id.slice(0, 8)}</small></th>
+                      <td><StatusBadge status={m.status} /></td><td>{timeLabel(m.created_at)}</td>
+                      <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} revision={revision} onSuccess={done} onStale={refreshAfterConflict} /></div></td>
+                    </tr>
+                  </Fragment>)}</tbody>
+                </table></div>
+                <ListNav page={activePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, detail.active_missions.items.length - Number(activeOffset || 0)))} hasNext={Number(activeOffset || 0) + LIST_PAGE_SIZE < detail.active_missions.items.length} onPrev={previousActive} onNext={() => setActiveOffset(String(Number(activeOffset || 0) + LIST_PAGE_SIZE))} noun="nhiệm vụ" />
               </section>
             )}
+            <fieldset className="dispatch-completion-actions" disabled={claimBlockedBy(detail, currentUserId)}>
+              {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (
+                <div id="resolve-request" className="sos-dispatch-footer">
+                  <button type="button" className={`button${completedInCurrentCycle ? ' primary' : ' secondary'}`} onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>
+                  <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
+                    requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
+                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
+                  <div className="sos-closeout">
+                  <AsyncRequestForm
+                  key={`resolve-${detail.id}-${detail.version}`}
+                  requestId={detail.id}
+                  version={detail.version}
+                  kind="resolve"
+                  blockers={(detail.active_missions?.items || []).map(mission => ({
+                    text: `${detail.mission_history?.items.find(row => row.id === mission.id)?.team_name || 'Đội cứu hộ'}: ${label(mission.status)} — mở nhiệm vụ để xử lý`,
+                    href: `#active-mission-${mission.id}`,
+                  }))}
+                  hideTitle
+                  suggestedBasis={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED') ? 'RESCUE_COMPLETED' : undefined}
+                  disabledBases={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED')
+                    ? { SUPPLY_ONLY: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.', NO_ACTION_REQUIRED: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.' }
+                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ đội đã hoàn thành.' }}
+                  onCompleted={() => { setCloseoutOpen(false); done(); }}
+                  onStale={() => { setCloseoutOpen(false); refreshAfterConflict(); }}
+                />
+                  </div>
+                  </DetailSurface>
+                </div>
+              )}
+            </fieldset>
             {detail.mission_history && detail.mission_history.items.length > 0 && (
               <details className="sos-fold"><summary>Lịch sử nhiệm vụ ({detail.mission_history.items.length})</summary>
               <section>

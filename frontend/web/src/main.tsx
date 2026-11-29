@@ -1,3 +1,4 @@
+import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, newCommandKey } from './api/client';
@@ -71,6 +72,7 @@ import './components/ui/PageHeader.css';
 import './styles/layout.css';
 import './features/citizen/sos-page.css';
 import './styles/floating-labels.css';
+import './styles/current-refinement.css';
 
 const commonPasswords = new Set([
   'password123', 'password1', '1234567890', 'qwerty1234', 'qwertyuiop', 'letmein123', 'iloveyou', 'welcome123',
@@ -1569,6 +1571,7 @@ function App() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', purge); };
   }, []);
   const [user, setUser] = useState<Me | null>(null);
+  const noticeCount = useUnreadNoticeCount(user && (roles(user).has('VOLUNTEER') || roles(user).has('COORDINATOR')) ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
   );
@@ -1981,6 +1984,7 @@ function App() {
               >
                 {icon(page.icon)}
                 <span>{page.title}</span>
+                {page.id === 'notices' && noticeCount > 0 && <span className="nav-notice-count" aria-label={`${noticeCount} thông báo chưa đọc`}>{noticeCount}</span>}
               </button>
             ))}
           </nav>
@@ -2079,7 +2083,7 @@ function App() {
           </div>
         )}
 
-        <main className={`content ${workspace === 'citizen' && selected.id === 'sos' ? 'content--sos' : ''} ${selected.id === 'track' ? 'content--tracking' : ''}`}>
+        <main className={`content ${workspace === 'citizen' && selected.id === 'sos' ? 'content--sos' : ''} ${selected.id === 'track' ? 'content--tracking' : ''} ${['campaigns','assets','drives','supply','handover','intake','team','teams','missions','notices','users','roles'].includes(selected.id) ? 'content--records' : ''}`}>
           <ContentErrorBoundary key={`${user?.id || 'guest'}:${workspace}:${selected.id}`}>
           <React.Suspense fallback={<div className="card" role="status">Đang tải nội dung…</div>}>
           <PageHeader title={selected.title}

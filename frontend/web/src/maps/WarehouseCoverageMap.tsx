@@ -1,3 +1,4 @@
+import { WeatherLayers } from './WeatherLayers';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -70,6 +71,7 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const [weatherMap, setWeatherMap] = useState<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const draftLayerRef = useRef<L.LayerGroup | null>(null);
   const selectWarehouseRef = useRef(onSelectWarehouse);
@@ -125,6 +127,7 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     if (tileUrl) L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
     else maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     mapRef.current = map;
+    setWeatherMap(map);
     layerRef.current = L.layerGroup().addTo(map);
     draftLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', (event: L.LeafletMouseEvent) => {
@@ -151,7 +154,7 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     // The detail column beside the map can change the map width; keep Leaflet's size in step with the container.
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.invalidateSize({ pan: false }));
     resize?.observe(containerRef.current);
-    return () => { resize?.disconnect(); window.clearTimeout(timer); if (hideTimer.current !== null) window.clearTimeout(hideTimer.current); if (selectionTimer.current !== null) window.clearTimeout(selectionTimer.current); map.remove(); mapRef.current = null; layerRef.current = null; draftLayerRef.current = null; };
+    return () => { resize?.disconnect(); window.clearTimeout(timer); if (hideTimer.current !== null) window.clearTimeout(hideTimer.current); if (selectionTimer.current !== null) window.clearTimeout(selectionTimer.current); setWeatherMap(null); map.remove(); mapRef.current = null; layerRef.current = null; draftLayerRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -328,6 +331,7 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     <div ref={containerRef} className="campaign-area-map warehouse-coverage__map" role="region" aria-label="Bản đồ các kho, bán kính phục vụ và đợt quyên góp" />
     {banner && <div className="warehouse-map-banner" role="status">{banner}</div>}
     {(creatingWarehouse || editingWarehouse) && draft && zoomComplete && !draftReady && <div className="warehouse-map-banner" role="status">Kéo tâm kho hoặc nút bán kính, rồi thả để tiếp tục.</div>}
+    <WeatherLayers map={weatherMap} rainOnStart stormOnStart />
     {toolbar && <div className="warehouse-map-toolbar">{toolbar}</div>}
     {hoverCard && drafting && draft && draftReady && <div className="warehouse-map-hover warehouse-map-hover--draft" style={draftPoint ? draftCardStyle(draftPoint) : undefined}>{hoverCard}</div>}
     <div className="warehouse-map-legend" aria-label="Chú giải bản đồ">

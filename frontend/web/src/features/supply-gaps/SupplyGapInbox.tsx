@@ -38,7 +38,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 /** Manager inbox for supply gap suggestions. Accept and dismiss are shown only to OPERATIONS_MANAGER. */
 export function SupplyGapInbox({ user }: { user: Me }) {
   const canManage = canManageSupplyGaps(roles(user));
-  const [status, setStatus] = useState('OPEN');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SupplyGap[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
@@ -218,9 +218,6 @@ export function SupplyGapInbox({ user }: { user: Me }) {
         searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
         summary={<><strong>{items.length}</strong> đề xuất trên trang</>} />
-      <details className="supply-inbox__help"><summary>Cách xử lý đề xuất</summary>
-        <p>Quản lý vận hành có thể mở đợt quyên góp từ đề xuất thiếu hàng mức đỏ. Nhu cầu cập nhật khoảng 5 phút/lần, đề xuất khoảng 15 phút/lần. Làm mới lấy kết quả gần nhất.</p>
-      </details>
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}

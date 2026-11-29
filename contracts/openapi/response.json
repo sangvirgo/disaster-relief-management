@@ -21339,6 +21339,21 @@
           },
           "can_record_on_behalf": {
             "type": "boolean"
+          },
+          "request_evidence": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Evidence"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "description": "READY SOS photos and videos for the active volunteer leader of the assigned team or already-scoped request staff. Omitted for ordinary members; does not grant access to another team request. Signed downloads recheck current leadership and assignment."
           }
         },
         "required": [

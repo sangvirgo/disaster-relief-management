@@ -170,7 +170,8 @@ export class MissionsQueriesService {
     if (!isMember && !staffAllowed) throw new AppError('FORBIDDEN', { status: 403 });
     const isLeader = memberRows[0]?.member_role === 'LEADER';
     const includeContacts = staffAllowed || isLeader;
-    const [events, evidence] = await Promise.all([
+    const canReadRequestEvidence = staffAllowed || (isLeader && session.grants.some(grant => grant.role_code === 'VOLUNTEER'));
+    const [events, evidence, requestEvidence] = await Promise.all([
       this.dataSource.query(
         `SELECT id,actor_user_id,from_status,to_status,recorded_basis,reported_by,reason,outcome_note,occurred_at,recorded_at
            FROM mission_event WHERE mission_id=$1 ORDER BY occurred_at,id`, [missionId],
@@ -179,6 +180,10 @@ export class MissionsQueriesService {
         `SELECT id,state,size_bytes,detected_mime,checksum,created_at
            FROM evidence_metadata WHERE mission_id=$1 AND state='READY' ORDER BY created_at,id`, [missionId],
       ) as Promise<Array<Record<string, unknown>>>,
+      canReadRequestEvidence ? this.dataSource.query(
+        `SELECT id,state,size_bytes,detected_mime,checksum,created_at
+           FROM evidence_metadata WHERE request_id=$1 AND state='READY' ORDER BY created_at,id`, [row.request_id],
+      ) as Promise<Array<Record<string, unknown>>> : Promise.resolve([]),
     ]);
     return {
       ...missionView(row, includeContacts, isLeader && row.team_status === 'ACTIVE' && row.team_reporting_mode === 'APP'),
@@ -194,6 +199,10 @@ export class MissionsQueriesService {
         outcome_note: event.outcome_note, occurred_at: toIso(event.occurred_at as Date | string),
         recorded_at: toIso(event.recorded_at as Date | string), recorded_on_behalf: event.recorded_basis !== null,
       })) },
+      ...(canReadRequestEvidence ? { request_evidence: { items: requestEvidence.map(item => ({
+        id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
+        checksum: item.checksum, created_at: toIso(item.created_at as Date | string),
+      })) } } : {}),
       evidence: { items: evidence.map((item) => ({
         id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
         checksum: item.checksum, created_at: toIso(item.created_at as Date | string),

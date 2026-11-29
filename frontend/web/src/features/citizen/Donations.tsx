@@ -1,7 +1,12 @@
+import { resumeDeclaration, type PendingDeclaration } from './donationSubmission';
+import { MediaPicker } from '../../components/ui/MediaPicker';
+import { SelectedFiles } from '../../components/ui/SelectedFiles';
+import { evidenceFileError } from '../../i18n/evidence';
+import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { itemUnitName } from '../../i18n/units';
 import { DriveNearbyMap, type MapDrive } from '../../maps/DriveNearbyMap';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, newCommandKey } from '../../api/client';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { api, ApiError, newCommandKey, upload } from '../../api/client';
 import { useCursorPages } from '../../api/useCursorPages';
 import { Pager } from '../../components/ui/Pager';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -75,7 +80,7 @@ type Tracking = {
   } | null;
   disputes?: { id: string; status: string; reason: string; resolution_note?: string | null }[];
 };
-type Pending = { key: string; secret: string; body: Record<string, unknown>; driveId: string };
+type Pending = PendingDeclaration<Declaration>;
 function secret32(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes))
@@ -115,6 +120,9 @@ export function Donations({ user }: { user: Me | null }) {
   const [showDeclaration, setShowDeclaration] = useState(false);
   const [closingDeclaration, setClosingDeclaration] = useState(false);
   function closeDeclaration() {
+    if (loading) return;
+    if (pending.current?.result) { setCreated(pending.current.result); setCreatedSecret(pending.current.secret); }
+    else if (declarationFiles.length && !canNavigateAway()) return;
     setClosingDeclaration(true);
     window.setTimeout(() => { setShowDeclaration(false); setSelected(null); setClosingDeclaration(false); }, 180);
   }
@@ -127,11 +135,11 @@ export function Donations({ user }: { user: Me | null }) {
     ? `/public/donation-drives?lat=${position.lat.toFixed(5)}&lng=${position.lng.toFixed(5)}` : '/public/donation-drives', LIST_PAGE_SIZE);
   const drives = drivePages.items;
   const nearest = position ? drives.find((drive) => typeof drive.distance_m === 'number' && !driveUnavailable(drive)) : undefined;
-  const mapDrives: MapDrive[] = drives.flatMap((drive) => {
+  const mapDrives: MapDrive[] = useMemo(() => drives.flatMap((drive) => {
     const coordinates = drive.intake_location?.location?.coordinates;
     return coordinates && coordinates.every((value) => Number.isFinite(value))
       ? [{ id: drive.id, title: drive.title, warehouseName: drive.intake_location?.warehouse_name, lat: coordinates[1], lng: coordinates[0], distanceM: drive.distance_m, open: !driveUnavailable(drive) }] : [];
-  });
+  }), [drives]);
   function locateMe() {
     if (!navigator.geolocation) { setLocationError('Trình duyệt không hỗ trợ định vị. Vui lòng chọn đợt quyên góp trong danh sách.'); return; }
     setLocating(true); setLocationError('');
@@ -144,10 +152,13 @@ export function Donations({ user }: { user: Me | null }) {
   const [selected, setSelected] = useState<Drive | null>(null);
   useModalScrollLock(Boolean(selected && showDeclaration));
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [declarationFiles, setDeclarationFiles] = useState<File[]>([]);
+  const [declarationSaved, setDeclarationSaved] = useState(false);
   const [donorName, setDonorName] = useState('');
   const [donorPhone, setDonorPhone] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  useUnsavedWork(showDeclaration && (loading || declarationFiles.length > 0), 'Ảnh hoặc video chưa gửi xong. Bạn vẫn muốn rời đi?');
   const [created, setCreated] = useState<Declaration | null>(null);
   const [createdSecret, setCreatedSecret] = useState('');
   useEffect(() => { if (created) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' })); }, [created]);
@@ -295,9 +306,11 @@ export function Donations({ user }: { user: Me | null }) {
     <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => { if (!canNavigateAway()) return; setView('drives'); setShowCreatedTracking(false); setCreated(null); setShowDeclaration(false); setQuantities({}); setError(''); }}>Đợt quyên góp</button>
     <button type="button" className={view === 'donation' ? 'active' : ''} aria-pressed={view === 'donation'} onClick={() => { if (!canNavigateAway()) return; setView('donation'); setError(''); }}>Theo dõi đóng góp</button>
   </div>;
+  const closeDeclarationRef = useRef(closeDeclaration);
+  closeDeclarationRef.current = closeDeclaration;
   useEffect(() => {
     if (!showDeclaration) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDeclaration(); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDeclarationRef.current(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [showDeclaration]);
@@ -319,6 +332,7 @@ export function Donations({ user }: { user: Me | null }) {
       setDialogOffset({ x: 0, y: 0 });
       pending.current = null;
       setQuantities({});
+      setDeclarationFiles([]); setDeclarationSaved(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể mở đợt quyên góp.');
     } finally {
@@ -327,11 +341,11 @@ export function Donations({ user }: { user: Me | null }) {
   }
   async function declare(event: FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || loading) return;
     setDeclarationAttempted(true);
     setError('');
     const unavailable = driveUnavailable(selected);
-    if (unavailable) { setError(unavailable); return; }
+    if (unavailable && !pending.current?.result) { setError(unavailable); return; }
     if (declarationInvalid) return;
     setLoading(true);
     try {
@@ -344,27 +358,40 @@ export function Donations({ user }: { user: Me | null }) {
           key: newCommandKey(),
           secret: user ? '' : secret32(),
           driveId: selected.id,
+          files: declarationFiles.map(file => ({ file, key: newCommandKey(), uploaded: false })),
           body: { donor_name: donorName.trim(), donor_phone: normalizedDonorPhone, lines },
         };
         pending.current = command;
       }
-      const result = await api<Declaration>(
-        'logistics',
-        `/public/donation-drives/${encodeURIComponent(command.driveId)}/deliveries`,
-        {
-          method: 'POST',
-          body: command.body,
-          idempotencyKey: command.key,
-          headers: command.secret ? { 'X-Donation-Secret': command.secret } : {},
-          credentials: guestCredentials,
-        }
-      );
+      const secret = command.secret;
+      const result = await resumeDeclaration(command, {
+        create: saved => api<Declaration>('logistics', '/public/donation-drives/' + encodeURIComponent(saved.driveId) + '/deliveries', {
+          method: 'POST', body: saved.body, idempotencyKey: saved.key,
+          headers: secret ? { 'X-Donation-Secret': secret } : {}, credentials: guestCredentials,
+        }),
+        onCreated: saved => {
+          setDeclarationSaved(true);
+          rememberDonation(saved, selected.title);
+          if (user) setOwnedRevision(current => current + 1);
+        },
+        upload: async (saved, entry) => {
+          try {
+            await upload('logistics', '/public/donations/' + encodeURIComponent(saved.id) + '/evidence', entry.file, {
+              idempotencyKey: entry.key, credentials: guestCredentials,
+              headers: secret ? { 'X-Donation-Secret': secret } : {},
+            });
+          } catch (cause) {
+            if (cause instanceof ApiError && cause.code === 'STORAGE_UNAVAILABLE') entry.key = newCommandKey();
+            throw new Error('Bản khai đã được lưu. Chưa tải xong ảnh/video: ' + (cause instanceof Error ? cause.message : 'Vui lòng thử lại.'));
+          }
+        },
+      });
       setCreated(result);
+      setDeclarationFiles([]);
       setShowDeclaration(false);
       setSelected(null);
       window.scrollTo({ top: 0, behavior: 'instant' });
-      rememberDonation(result, selected.title);
-      if (user) setOwnedRevision((current) => current + 1);
+
       setCreatedSecret(command.secret);
       pending.current = null;
     } catch (cause) {
@@ -788,7 +815,7 @@ export function Donations({ user }: { user: Me | null }) {
         {selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}
       </button>
       <button type="button" className="button" disabled={Boolean(driveUnavailable(drive))} onClick={() => choose(drive.id, true)}>
-        Khai báo vật phẩm
+        Ủng hộ vật phẩm
       </button>
     </div>
   );
@@ -806,7 +833,7 @@ export function Donations({ user }: { user: Me | null }) {
             Đợt gần bạn nhất: <strong>{nearest.title}</strong> · {nearest.intake_location?.warehouse_name} · cách khoảng {distanceLabel(nearest.distance_m!)}.{' '}
             <button type="button" className="button" onClick={() => choose(nearest.id, true)}>Khai báo cho đợt này</button>
           </p>}
-          {mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
+          {mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
           {position && !drivePages.loading && drives.length > 0 && !nearest && <p className="muted">Các kho nhận hàng chưa công khai vị trí nên chưa tính được khoảng cách. Vui lòng chọn đợt trong danh sách.</p>}
         </div>
         {(loading || drivePages.loading) && <p role="status">Đang tải…</p>}
@@ -853,15 +880,16 @@ export function Donations({ user }: { user: Me | null }) {
                     </table>
                   </div>
                   <p className="muted">Số đã tiếp nhận chỉ tính vật phẩm đã kiểm đếm, duyệt và ghi sổ.</p>
-                  <button type="button" className="button" disabled={Boolean(driveUnavailable(selected))} onClick={() => void choose(selected.id, true)}>Khai báo vật phẩm</button>
+                  <button type="button" className="button" disabled={Boolean(driveUnavailable(selected))} onClick={() => void choose(selected.id, true)}>Ủng hộ vật phẩm</button>
                 </div>
       </DetailSurface>}
       {selected && showDeclaration && <div className={`donation-modal-backdrop ${closingDeclaration ? 'is-closing' : ''}`} onClick={(event) => event.stopPropagation()}>
-            <section className="donation-modal" role="dialog" aria-modal="true" aria-label="Khai báo vật phẩm" style={{ transform: `translate(${dialogOffset.x}px, ${dialogOffset.y}px)` }}>
+            <section className="donation-modal" role="dialog" aria-modal="true" aria-label="Ủng hộ vật phẩm" style={{ transform: `translate(${dialogOffset.x}px, ${dialogOffset.y}px)` }}>
               <div className="donation-modal-header" onPointerDown={(event) => { if ((event.target as HTMLElement).closest('button')) return; dragStart.current = { x: event.clientX, y: event.clientY, left: dialogOffset.x, top: dialogOffset.y }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (!dragStart.current) return; setDialogOffset({ x: Math.max(-Math.min(220, innerWidth / 3), Math.min(Math.min(220, innerWidth / 3), dragStart.current.left + event.clientX - dragStart.current.x)), y: Math.max(-120, Math.min(120, dragStart.current.top + event.clientY - dragStart.current.y)) }); }} onPointerUp={() => { dragStart.current = null; }}>
-                <h2>Khai báo vật phẩm</h2><button type="button" className="modal-close-button" aria-label="Đóng cửa sổ khai báo" onClick={closeDeclaration}>×</button>
+                <h2>Ủng hộ vật phẩm</h2><button type="button" className="modal-close-button" aria-label="Đóng cửa sổ khai báo" disabled={loading} onClick={closeDeclaration}>×</button>
               </div>
             <form className="form-stack" onSubmit={declare} noValidate>
+              <fieldset className="declaration-fields" disabled={loading || declarationSaved}>
               <p className="required-note"><span className="required-mark" aria-hidden="true">*</span> Số lượng mang đến của ít nhất một vật phẩm là bắt buộc.</p>
               <div className="form-grid">
                 <label>
@@ -952,6 +980,19 @@ export function Donations({ user }: { user: Me | null }) {
                 })}
               </div>
               {selected.items[0] && (declarationAttempted || Object.keys(declarationTouched).some((field) => field.startsWith('quantity:'))) && !hasPositiveQuantity && <small className="field-error" role="alert">Số lượng của ít nhất một vật phẩm là bắt buộc.</small>}
+              <section className="declaration-media">
+                <div><h3>Ảnh kiện hàng hoặc biên nhận</h3><small>Không bắt buộc · Tối đa 5 tệp · Ảnh ≤ 10 MB · Video ≤ 50 MB</small></div>
+                <MediaPicker multiple aria-label="Ảnh kèm bản khai" accept="image/jpeg,image/png,video/mp4" onChange={event => {
+                  const files = [...declarationFiles, ...Array.from(event.currentTarget.files || [])];
+                  event.currentTarget.value = '';
+                  const message = files.length > 5 ? 'Chỉ chọn tối đa 5 tệp.' : files.map(evidenceFileError).find(Boolean);
+                  if (message) { setError(message); return; }
+                  setDeclarationFiles(files); setError(''); pending.current = null;
+                }} />
+                <SelectedFiles files={declarationFiles} onRemove={index => { setDeclarationFiles(current => current.filter((_, i) => i !== index)); pending.current = null; }} />
+              </section>
+              </fieldset>
+              {declarationSaved && <p role="status" className="notice">Bản khai đã lưu. Bạn có thể thử gửi tiếp các tệp còn lại, hoặc đóng để xem phiếu.</p>}
               <p className="notice">
                 Bản khai ghi số lượng bạn mang đến, chưa cộng vào tồn kho. Nhân viên kiểm đếm thực tế, người thứ hai kiểm đếm độc lập rồi
                 mới ghi sổ kho.
@@ -961,10 +1002,10 @@ export function Donations({ user }: { user: Me | null }) {
                 disabled={
                   loading ||
                   declarationInvalid ||
-                  Boolean(driveUnavailable(selected))
+                  (Boolean(driveUnavailable(selected)) && !declarationSaved)
                 }
               >
-                Gửi bản khai vật phẩm
+                {loading ? 'Đang gửi…' : declarationSaved ? 'Thử tải tiếp ảnh / video' : 'Gửi bản khai vật phẩm'}
               </button>
             </form>
             {error && <p className="notice error" role="alert">{error}</p>}

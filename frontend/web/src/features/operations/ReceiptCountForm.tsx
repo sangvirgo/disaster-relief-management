@@ -279,7 +279,7 @@ export function ReceiptCountForm({
   const fixedItem = (line: Line) => heldRelease || (Boolean(confirm) && !line.outside && Boolean(line.item_id));
   const gridTemplateColumns = columns.length === 1
     ? 'minmax(180px, 1fr) minmax(180px, 1fr) 36px'
-    : `minmax(180px, 2fr) repeat(${columns.length}, minmax(96px, 1fr)) 36px`;
+    : `minmax(160px, 2fr) repeat(${columns.length}, minmax(76px, 1fr)) 36px`;
   return (
     <form className="count-form" onSubmit={submit} noValidate>
       {restored && <div className="notice" role="status"><p>Đã khôi phục số liệu bạn đang nhập. Đây là bản nháp chưa gửi.{restored.evidenceName ? ' Tệp minh chứng cần chọn lại nếu muốn đính kèm.' : ''}</p><button type="button" className="button secondary" disabled={busy} onClick={discardDraft}>Bỏ bản nháp</button></div>}
@@ -360,7 +360,7 @@ export function ReceiptCountForm({
                   onClick={() => { setDirty(true); setLines(lines.filter((_, position) => position !== index)); key.current = null; }}>×</button>}
               </span>
             </div>
-            {(advanced || heldRelease) && <div className="count-form__extra">
+            {(advanced || heldRelease) && <details className="count-form__line-details"><summary>Ghi chú và hạn sử dụng{line.condition_note || line.expiry_date ? ' · Có thông tin' : ''}</summary><div className="count-form__extra">
               <input
                 maxLength={1001}
                 aria-label={`Ghi chú tình trạng · ${item?.name || `dòng ${index + 1}`}`}
@@ -373,7 +373,7 @@ export function ReceiptCountForm({
                 <small>Hạn sử dụng</small>
                 <input type="date" aria-label={`Hạn sử dụng · ${item?.name || `dòng ${index + 1}`}`} value={line.expiry_date} onChange={(event) => edit(index, 'expiry_date', event.target.value)} />
               </span>
-            </div>}
+            </div></details>}
             {rowErrors.length > 0 && <small className="field-error count-form__error" role="alert">{[...new Set(rowErrors)].join(' ')}</small>}
           </div>;
         })}
@@ -413,9 +413,9 @@ export function ReceiptCountForm({
         <CountEvidenceFiles entries={evidence} onRemove={entryKey => { setFileSelectionChanged(true); setEvidence(current => current.filter(entry => entry.key !== entryKey)); setFileMessage(''); }} />
       </div>}
       {error && <p className="notice error" role="alert">{error}</p>}
-      <button className="button count-form__submit" disabled={busy || driveLoading || !driveItems.length || hasInvalidFields}>
+      <div className="count-form__footer"><button className="button count-form__submit" disabled={busy || driveLoading || !driveItems.length || hasInvalidFields}>
         {busy ? 'Đang gửi…' : confirm ? 'Gửi xác nhận kiểm đếm' : 'Gửi kết quả đếm'}
-      </button>
+      </button></div>
       </fieldset>
     </form>
   );

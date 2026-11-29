@@ -17,8 +17,10 @@ const missionRow = (id: string, teamId: string, teamStatus = 'ACTIVE', teamRepor
   approved_facts: { reporter_contact_phone: '0912345678', reporter_declared_danger: false },
 });
 
-function build(options: { grants?: unknown[]; memberRole?: 'LEADER' | 'MEMBER' | null; teams?: unknown[]; rows?: unknown[] }) {
-  const query = jest.fn(async (sql: string) => {
+function build(options: { grants?: unknown[]; memberRole?: 'LEADER' | 'MEMBER' | null; teams?: unknown[]; rows?: unknown[]; requestEvidence?: unknown[]; queryLog?: Array<[string, unknown[]]> }) {
+  const query = jest.fn(async (sql: string, values?: unknown[]) => {
+    options.queryLog?.push([sql, values ?? []]);
+    if (sql.includes('FROM evidence_metadata WHERE request_id')) return options.requestEvidence ?? [];
     if (sql.includes('FROM team_member WHERE user_id')) return options.teams ?? [];
     if (sql.includes('SELECT member_role FROM team_member')) return options.memberRole ? [{ member_role: options.memberRole }] : [];
     if (sql.includes('FROM mission_event') || sql.includes('FROM evidence_metadata')) return [];
@@ -100,5 +102,32 @@ describe('MissionsQueriesService can_manage_mission', () => {
       expect(detail.can_manage_mission).toBe(false);
       expect(detail).toHaveProperty('reporter_contact_phone');
     }
+  });
+});
+
+describe('mission SOS evidence projection', () => {
+  const volunteerGrant = { role_code: 'VOLUNTEER', scope_type: 'SYSTEM', campaign_id: null };
+  const media = { id: 'sos-photo', state: 'READY', size_bytes: '1024', detected_mime: 'image/png', checksum: 'sha', created_at: '2026-11-29T01:00:00Z', object_key: 'private-key' };
+  it('shows assigned SOS media to the volunteer leader after mission completion without object storage keys', async () => {
+    const log: Array<[string, unknown[]]> = [];
+    const row = { ...missionRow(missionId, ledTeamId), status: 'COMPLETED' };
+    const detail = await build({ memberRole: 'LEADER', grants: [volunteerGrant], rows: [row], requestEvidence: [media], queryLog: log }).detail(missionId, request);
+    expect(detail.request_evidence).toEqual({ items: [{ id: 'sos-photo', state: 'READY', size_bytes: 1024, detected_mime: 'image/png', checksum: 'sha', created_at: '2026-11-29T01:00:00.000Z' }] });
+    expect(JSON.stringify(detail)).not.toContain('private-key');
+    const sourceQuery = log.find(([sql]) => sql.includes('FROM evidence_metadata WHERE request_id'))!;
+    expect(sourceQuery[0]).toContain("state='READY'"); expect(sourceQuery[1]).toEqual([row.request_id]);
+  });
+  it('does not query or reveal SOS media to ordinary members or a leader without a volunteer grant', async () => {
+    for (const options of [{ memberRole: 'MEMBER' as const, grants: [volunteerGrant] }, { memberRole: 'LEADER' as const, grants: [] }]) {
+      const log: Array<[string, unknown[]]> = [];
+      const detail = await build({ ...options, rows: [missionRow(missionId, ledTeamId)], requestEvidence: [media], queryLog: log }).detail(missionId, request);
+      expect(detail).not.toHaveProperty('request_evidence');
+      expect(log.some(([sql]) => sql.includes('FROM evidence_metadata WHERE request_id'))).toBe(false);
+    }
+  });
+  it('rejects unrelated team users before looking up the SOS media', async () => {
+    const log: Array<[string, unknown[]]> = [];
+    await expect(build({ grants: [volunteerGrant], rows: [missionRow(missionId, ledTeamId)], requestEvidence: [media], queryLog: log }).detail(missionId, request)).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    expect(log.some(([sql]) => sql.includes('FROM evidence_metadata WHERE request_id'))).toBe(false);
   });
 });

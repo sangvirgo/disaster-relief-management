@@ -263,7 +263,7 @@ function OperationsPanels({ view, manages, reviews }: { view: 'overview' | 'repo
       <AttentionList empty="Không có việc tồn đọng trong phạm vi của bạn." items={[
         ...(data.intake && reviews ? [
           { count: data.intake.pending_review, tone: 'warning' as const, title: 'Biên nhận chờ xác nhận kiểm đếm', hint: 'Cần một người khác người đã đếm.', href: reviews ? intakeHref('review') : undefined },
-          { count: Math.max(0, data.intake.awaiting_count_or_review - data.intake.pending_review), tone: 'info' as const, title: 'Hàng quyên góp chờ kiểm đếm', hint: 'Đếm hàng thực tế khi hàng đến kho.', href: intakeHref('review') },
+          { count: Math.max(0, data.intake.awaiting_count_or_review - data.intake.pending_review), tone: 'info' as const, title: 'Hàng quyên góp chờ kiểm đếm', hint: 'Đếm hàng thực tế khi hàng đến kho.', href: intakeHref('review', '&receipt_status=DECLARED') },
           { count: data.intake.open_disputes, tone: 'warning' as const, title: 'Khiếu nại đang mở', hint: 'Người đóng góp phản hồi về kết quả kiểm đếm.', href: reviews ? intakeHref('review', '&view=disputes') : undefined },
         ] : []),
         ...(data.supply ? [

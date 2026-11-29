@@ -17,7 +17,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   const [canManage, setCanManage] = useState(false);
   const [memberCursor, setMemberCursor, prevMembers, memberPage] = useCursorNav<string>('');
   const [memberNext, setMemberNext] = useState('');
-  const [query, setQuery] = useState('vol');
+  const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(false);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
@@ -57,7 +57,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     setMemberCursor('');
     setMemberNext('');
     setCanManage(false);
-    setQuery('vol');
+    setQuery('');
     setSearched(false);
     setCandidates([]);
     setSelectedCandidate(null);
@@ -140,7 +140,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       searchDebounce.current = null;
     }
     searchGeneration.current += 1;
-    setQuery('vol');
+    setQuery('');
     setSearched(false);
     setCandidates([]);
     setSelectedCandidate(null);

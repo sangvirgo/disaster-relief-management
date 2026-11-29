@@ -157,7 +157,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const [warehouse, setWarehouse] = useState(() => readReportFilters(user.id).warehouse || '');
   const [receiptCampaign, setReceiptCampaign] = useUrlRecord('receipt_campaign');
   const [receiptWarehouse, setReceiptWarehouse] = useUrlRecord('receipt_warehouse');
-  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', page === 'review' ? reviewQueueStatuses : receiptStatuses, page === 'review' ? 'PENDING_REVIEW' : '');
+  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', page === 'review' ? reviewQueueStatuses : receiptStatuses, '');
   const [seenFilters, setSeenFilters] = useState<{ campaigns: Record<string, string>; warehouses: Record<string, string> }>({ campaigns: {}, warehouses: {} });
   const initialReportFilters = useRef({ warehouse: false });
   const [items, setItems] = useState<Row[]>([]);

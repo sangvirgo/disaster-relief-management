@@ -1,3 +1,4 @@
+import { SUPPLY_UPDATED, announceSupplyUpdate } from './liveSupply';
 import { itemUnitName } from '../../i18n/units';
 import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '../../api/client';
@@ -59,22 +60,37 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
   const [historyCursor, setHistoryCursor, previousHistory, historyPage] = useCursorNav<string>('');
 
   useEffect(() => {
-    let live = true;
-    setLoading(true);
-    setError('');
-    api<MissionSupply>('logistics', `/supply-requests?mission_id=${encodeURIComponent(missionId)}`)
-      .then((value) => { if (live) { setData(value); setHidden(false); } })
-      .catch((cause) => {
+    let live = true, running = false, permitted = true, queued = false;
+    let timer: number | undefined;
+    async function refresh() {
+      if (!live || !permitted) return;
+      if (running) { queued = true; return; }
+      window.clearTimeout(timer);
+      if (document.visibilityState === 'hidden') { timer = window.setTimeout(() => void refresh(), 3000); return; }
+      running = true; setLoading(true);
+      try {
+        const value = await api<MissionSupply>('logistics', '/supply-requests?mission_id=' + encodeURIComponent(missionId));
+        if (live) { setData(value); setHidden(false); setError(''); }
+      } catch (cause) {
         if (!live) return;
-        if (cause instanceof ApiError && (cause.code === 'FORBIDDEN' || cause.status === 403)) setHidden(true);
+        if (cause instanceof ApiError && (cause.code === 'FORBIDDEN' || cause.status === 403)) { setHidden(true); permitted = false; }
         else setError(cause instanceof Error ? cause.message : 'Không tải được thông tin hàng cứu trợ.');
-      })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [missionId, revision]);
+      } finally {
+        running = false;
+        if (live) { setLoading(false); const delay = queued ? 0 : 3000; queued = false; if (permitted) timer = window.setTimeout(() => void refresh(), delay); }
+      }
+    }
+    const wake = () => void refresh();
+    const storage = (event: StorageEvent) => { if (event.key === SUPPLY_UPDATED) wake(); };
+    void refresh();
+    window.addEventListener('focus', wake); window.addEventListener(SUPPLY_UPDATED, wake);
+    window.addEventListener('storage', storage); document.addEventListener('visibilitychange', wake);
+    return () => { live = false; window.clearTimeout(timer); window.removeEventListener('focus', wake); window.removeEventListener(SUPPLY_UPDATED, wake); window.removeEventListener('storage', storage); document.removeEventListener('visibilitychange', wake); };
+  }, [missionId, revision, userId]);
 
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const history = (data?.items ?? []).filter((item) => item !== open);
+  const received = history.find(item => item.status === 'HANDED_OVER');
   const historyOffset = Number(historyCursor || 0);
   const visibleHistory = history.slice(historyOffset, historyOffset + LIST_PAGE_SIZE);
   const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
@@ -84,27 +100,28 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
   if (hidden) return null;
 
   return (
-    <section className="card supply-panel" aria-labelledby={headingId}>
+    <section className={`card supply-panel${data && !open && !composing ? ' supply-panel--compact' : ''}`} aria-labelledby={headingId}>
       <div className="supply-panel__head">
         <h3 id={headingId}>Hàng cứu trợ cho nhiệm vụ</h3>
-        <Button variant="ghost" size="sm" disabled={loading} onClick={() => setRevision((value) => value + 1)}>Làm mới</Button>
+        <Button variant="ghost" size="sm" disabled={loading} onClick={() => setRevision((value) => value + 1)} aria-label="Tải lại hàng cứu trợ" title="Tải lại hàng cứu trợ">↻</Button>
       </div>
       {loading && !data && <Skeleton rows={2} label="Đang tải hàng cứu trợ…" />}
       {error && <p className="notice error" role="alert">{error}</p>}
       {data && open && <OpenRequest request={open} canCancel={canRequest} onChanged={() => setRevision((value) => value + 1)} />}
+      {!open && received && <div className="supply-received" role="status"><strong>✓ Đã nhận hàng cứu trợ</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
       {data && !open && !composing && (
         <div className="supply-panel__empty">
           <p className="muted">
             {canRequest
-              ? 'Đội cần mang hàng đến hiện trường? Gửi yêu cầu, hệ thống sẽ tự chọn kho gần và giữ hàng cho đội.'
-              : 'Chưa có yêu cầu hàng đang chờ cho nhiệm vụ này.'}
+              ? received ? 'Cần bổ sung thêm hàng cho nhiệm vụ?' : 'Chưa có yêu cầu hàng cứu trợ.'
+              : received ? 'Hàng đã được bàn giao cho đội.' : 'Chưa có yêu cầu hàng cứu trợ.'}
           </p>
-          {canRequest && <Button onClick={() => setComposing(true)}>Yêu cầu hàng cứu trợ</Button>}
+          {canRequest && <Button onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
         </div>
       )}
       {data && !open && composing && canRequest && (
         <RequestForm key={`${userId}:${missionId}`} userId={userId} missionId={missionId} onBehalf={onBehalf} onCancel={() => { clearSupplyDraft(userId, missionId); setComposing(false); }}
-          onCreated={() => { setComposing(false); setRevision((value) => value + 1); }} />
+          onCreated={() => { announceSupplyUpdate(); setComposing(false); setRevision((value) => value + 1); }} />
       )}
       {history.length > 0 && (
         <div className="supply-panel__history">
@@ -150,6 +167,7 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
       await sendRetryableCommand(`supply-cancel:${request.id}`, 'logistics', `/supply-requests/${request.id}/cancel`, {
         expected_version: request.version, reason: reason.trim(),
       });
+      announceSupplyUpdate();
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không hủy được yêu cầu.');

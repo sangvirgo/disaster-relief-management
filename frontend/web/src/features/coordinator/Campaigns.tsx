@@ -194,18 +194,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   return (
     <div className="campaign-layout campaign-table-layout">
       <section className="card campaign-list-panel">
-        <div className="section-header">
-          <div>
-            <span className="eyebrow">Vận hành cứu trợ</span>
-            <h2>Danh sách chiến dịch</h2>
-          </div>
-          <div className="list-header-actions">
-            <span className="chip">Đã tải {items.length} chiến dịch</span>
-            <button type="button" className="button secondary refresh-action" disabled={loading} onClick={done}>Làm mới</button>
-            {canSetup && <button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button>}
-          </div>
-        </div>
-        <p>Chọn chiến dịch để xem mục tiêu, thời gian và thao tác được cấp quyền.</p>
+        {canSetup && <div className="list-primary-action"><button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button></div>}
         {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm chiến dịch theo tên hoặc mục tiêu"
           searchPlaceholder="Tên hoặc mục tiêu chiến dịch" status={statusFilter} onStatus={changeStatusFilter}

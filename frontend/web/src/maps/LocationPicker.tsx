@@ -90,6 +90,7 @@ export function LocationPicker({
   onAddressResolved,
   initiallyOpen = false,
   selectOnPick = false,
+  autoConfirmDelayMs,
   closeOnSelect = false,
   hideMap = false,
   hideToggle = false,
@@ -105,6 +106,8 @@ export function LocationPicker({
   initiallyOpen?: boolean;
   /** Apply a picked or searched point immediately, without a separate confirmation button. */
   selectOnPick?: boolean;
+  /** Confirm the selected pin after this much map inactivity. */
+  autoConfirmDelayMs?: number;
   closeOnSelect?: boolean;
   /** Keep the address search panel while another map owns point selection. */
   hideMap?: boolean;
@@ -124,6 +127,9 @@ export function LocationPicker({
   );
 
   // Leaflet refs
+  const mapInteractionRef = useRef<HTMLDivElement>(null);
+  const confirmIdleRef = useRef<() => void>(() => undefined);
+  const [idlePending, setIdlePending] = useState(false);
   const leafletContainerRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const chosenSearchRef = useRef<{ point: Point; label: string } | null>(null);
@@ -398,6 +404,7 @@ export function LocationPicker({
       googleMapRef.current.setCenter({ lat: latitude, lng: longitude });
       googleMapRef.current.setZoom(Math.max(googleMapRef.current.getZoom() ?? 6, PIN_PICK_ZOOM));
     }
+    if (autoConfirmDelayMs && !selectOnPick) { pickPointRef.current(value); return; }
     setDraftPoint(value);
     confirmedPointRef.current = value;
     lookupAddress(value, true);
@@ -713,6 +720,50 @@ export function LocationPicker({
     lookupAddress(point, true);
   }
 
+  confirmIdleRef.current = confirmSelection;
+  useEffect(() => {
+    if (!autoConfirmDelayMs || selectOnPick || !open || !draftPoint) { setIdlePending(false); return; }
+    const surface = mapInteractionRef.current;
+    let timer: number | undefined;
+    let pointerDown = false;
+    let moving = false;
+    function cancel() { window.clearTimeout(timer); }
+    function schedule() {
+      cancel();
+      if (pointerDown || moving) return;
+      if (confirmedPointRef.current && draftPointRef.current && samePoint(confirmedPointRef.current, draftPointRef.current)) { setIdlePending(false); return; }
+      setIdlePending(true);
+      timer = window.setTimeout(() => {
+        if (searchOnTypingRef.current) return;
+        confirmIdleRef.current(); setIdlePending(false);
+      }, autoConfirmDelayMs);
+    }
+    const down = () => { pointerDown = true; cancel(); };
+    const up = () => { pointerDown = false; schedule(); };
+    const start = () => { moving = true; cancel(); };
+    const end = () => { moving = false; schedule(); };
+    surface?.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    surface?.addEventListener('wheel', schedule, true);
+    surface?.addEventListener('keydown', schedule, true);
+    surface?.addEventListener('click', schedule, true);
+    const leaflet = leafletMapRef.current;
+    leaflet?.on('movestart zoomstart dragstart', start);
+    leaflet?.on('moveend zoomend dragend', end);
+    const google = googleMapRef.current;
+    const googleStart = google?.addListener('dragstart', start);
+    const googleIdle = google?.addListener('idle', end);
+    schedule();
+    return () => {
+      cancel(); surface?.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      surface?.removeEventListener('wheel', schedule, true); surface?.removeEventListener('keydown', schedule, true); surface?.removeEventListener('click', schedule, true);
+      leaflet?.off('movestart zoomstart dragstart', start); leaflet?.off('moveend zoomend dragend', end);
+      googleStart?.remove(); googleIdle?.remove();
+    };
+  }, [autoConfirmDelayMs, selectOnPick, open, mapEngine, draftPoint?.latitude, draftPoint?.longitude]);
+
   return (
     <div className="location-picker">
       {!hideToggle && <button
@@ -790,7 +841,7 @@ export function LocationPicker({
                   ? hideMap
                     ? 'Nhập địa chỉ rồi chọn một gợi ý, hoặc chạm bản đồ bên dưới để chọn tâm vùng ngay.'
                     : 'Nhập địa chỉ rồi chọn một gợi ý, hoặc chạm bản đồ để chọn vị trí.'
-                  : 'Nhập địa chỉ rồi chọn một gợi ý, hoặc nhấn thẳng lên bản đồ để đặt ghim, rồi bấm “Xác nhận vị trí”.'}
+                  : autoConfirmDelayMs ? 'Tìm địa chỉ hoặc chạm bản đồ để đặt ghim. Vị trí tự xác nhận sau 5 giây không thao tác trên bản đồ.' : 'Nhập địa chỉ rồi chọn một gợi ý, hoặc nhấn thẳng lên bản đồ để đặt ghim, rồi bấm “Xác nhận vị trí”.'}
               </small>
               {searching && (
                 <span className="location-search-status" role="status">
@@ -821,7 +872,7 @@ export function LocationPicker({
           {/* Container tìm kiếm của Google Maps */}
           {mapEngine === 'google' && <div ref={googleSearchRef} className="location-search" />}
 
-          {!hideMap && <div className="location-map-wrap">
+          {!hideMap && <div className="location-map-wrap" ref={mapInteractionRef}>
             {value && weather && <div className="location-weather-overlay" role="status" aria-label="Dự báo thời tiết tại vị trí đã xác nhận">
               <div className="location-weather-overlay__item">
                 <span className="location-weather-overlay__icon" aria-hidden="true">💨</span>
@@ -867,7 +918,7 @@ export function LocationPicker({
                 style={{ width: '100%', height: '100%' }}
               />
             )}
-            {!selectOnPick && <button
+            {!selectOnPick && !autoConfirmDelayMs && <button
               type="button"
               className="location-confirm-button"
               onClick={() => void confirmSelection()}
@@ -877,6 +928,7 @@ export function LocationPicker({
             </button>}
           </div>}
 
+          {autoConfirmDelayMs && idlePending && draftPoint && !validatePoint?.(draftPoint) && <p className="location-idle-status" role="status">Đang chờ 5 giây không thao tác để xác nhận vị trí…</p>}
           {draftPoint && validatePoint?.(draftPoint) && <p className="field-error" role="alert">{validatePoint(draftPoint)}</p>}
           {selectedAddress && !(draftPoint && validatePoint?.(draftPoint)) && (
             <p className="location-selection-status" role="status">

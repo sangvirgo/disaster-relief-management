@@ -22,13 +22,6 @@ export const pages: Record<Workspace, Page[]> = {
     },
     { id: 'track', title: 'Theo dõi SOS', icon: 'track', note: 'Xem các SOS của bạn và tiến độ xử lý.' },
     {
-      id: 'campaigns',
-      title: 'Chiến dịch cứu trợ',
-      icon: 'campaign',
-      service: 'response',
-      path: '/public/campaigns',
-    },
-    {
       id: 'drives',
       title: 'Đợt quyên góp',
       icon: 'drive',
@@ -109,8 +102,9 @@ export function allowedPages(workspace: Workspace, user: Me | null): Page[] {
     if (workspace === 'admin') return r.has('ADMIN');
     const manages = r.has('OPERATIONS_MANAGER');
     const reviews = r.has('REVIEWER');
-    // A reviewer only reviews donation receipts; every other operations page belongs to the operations manager.
+    // Reviewers retain their dashboard and independent receipt workflow.
     if (page.id === 'intake') return reviews;
+    if (page.id === 'overview') return manages || reviews;
     return manages;
   }).map((page) => workspace === 'operations' && page.id === 'intake' && r.has('REVIEWER') && !r.has('OPERATIONS_MANAGER')
     ? { ...page, title: 'Duyệt hàng quyên góp' }

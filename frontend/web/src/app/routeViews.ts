@@ -1,5 +1,5 @@
 export const donationViews = ['drives', 'donation'] as const;
-export const noticeViews = ['all', 'unread'] as const;
+export const noticeViews = ['all', 'unread', 'read'] as const;
 export const missionViews = ['all', 'new', 'active', 'history'] as const;
 export const assetViews = ['warehouses', 'drives', 'campaigns'] as const;
 export const reportViews = ['stock-summary', 'reconciliation'] as const;

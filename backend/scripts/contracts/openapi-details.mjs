@@ -1513,6 +1513,8 @@ export function applyOpenApiDetails(document, service) {
       document.components.schemas.MissionDetail = {
         ...object({ ...missionView.properties, ...missionDetail.properties,
           can_record_on_behalf: boolean(),
+          request_evidence: { ...object({ items: { type: 'array', items: { $ref: '#/components/schemas/Evidence' } } }, ['items']),
+            description: 'READY SOS photos and videos for the active volunteer leader of the assigned team or already-scoped request staff. Omitted for ordinary members; does not grant access to another team request. Signed downloads recheck current leadership and assignment.' },
           team: object({ id, name: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] },
             external_contact_note: { anyOf: [text, { type: 'null' }], description: 'External contact returned only to staff authorized for this mission request.' } }, ['id', 'name', 'reporting_mode']),
         }, [...new Set([...missionView.required, ...missionDetail.required, 'can_record_on_behalf', 'team'])]),

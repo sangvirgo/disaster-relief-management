@@ -1,3 +1,5 @@
+import { MissionQuickActions } from './MissionQuickActions';
+import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -24,6 +26,7 @@ import { useApproximateAddress } from '../../maps/useApproximateAddress';
 import '../coordinator/teams-page.css';
 import './volunteer-missions.css';
 import './mission-refinements.css';
+import './mission-field-layout.css';
 import './volunteer-team.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
@@ -56,8 +59,8 @@ const teamDetailTabs: { id: TeamDetailTab; label: string }[] = [
 type MissionDetailTab = 'overview' | 'history';
 const missionDetailViews = ['overview', 'history'] as const;
 const missionDetailTabs: { id: MissionDetailTab; label: string }[] = [
-  { id: 'overview', label: 'Tình huống & thao tác' },
-  { id: 'history', label: 'Minh chứng & lịch sử' },
+  { id: 'overview', label: 'Thực hiện' },
+  { id: 'history', label: 'Ảnh & lịch sử' },
 ];
 type Notice = ResponseComponents['schemas']['Notice'];
 
@@ -105,14 +108,14 @@ export function Notices({ onOpenMission, onOpenRequest }: {
     if (!cursor) setItems([]);
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
-    if (filter === 'unread') params.set('unread', 'true');
+    if (filter !== 'all') params.set('unread', filter === 'unread' ? 'true' : 'false');
     if (noticeSearch) params.set('q', noticeSearch);
     const path = `/notices${params.size ? `?${params}` : ''}`;
 
     api<{ items: Notice[]; cursor?: string }>('response', path)
       .then((value) => {
         if (live) {
-          setItems(value.items);
+          setItems([...value.items].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id)));
           setNext(value.cursor || '');
         }
       })
@@ -137,6 +140,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
         method: 'POST',
         idempotencyKey: newCommandKey(),
       });
+      window.dispatchEvent(new Event(NOTICES_UPDATED));
       setItems(current => activeFilter.current === 'unread'
         ? current.filter(item => item.id !== result.id)
         : current.map(item => item.id === result.id ? { ...item, read_at: result.read_at } : item));
@@ -165,6 +169,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
     } catch (cause) {
       setError(`${completed ? `Đã xử lý ${completed} thông báo. ` : ''}${cause instanceof Error ? cause.message : 'Chưa thể đánh dấu tất cả đã đọc.'}`);
     } finally {
+      window.dispatchEvent(new Event(NOTICES_UPDATED));
       setMarkingAll(false);
       setCursor('');
       setRevision((value) => value + 1);
@@ -179,27 +184,12 @@ export function Notices({ onOpenMission, onOpenRequest }: {
           <button type="button" className="button secondary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
             {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
           </button>
-          <div className="tabs notice-filter-tabs" role="group" aria-label="Lọc thông báo">
-            <button
-              type="button"
-              className={filter === 'all' ? 'active' : ''}
-              aria-pressed={filter === 'all'}
-              disabled={markingAll || readingIds.length > 0}
-              onClick={() => { setFilter('all'); setCursor(''); }}
-            >Tất cả</button>
-            <button
-              type="button"
-              className={filter === 'unread' ? 'active' : ''}
-              aria-pressed={filter === 'unread'}
-              disabled={markingAll || readingIds.length > 0}
-              onClick={() => { setFilter('unread'); setCursor(''); }}
-            >Chưa đọc</button>
-          </div>
+
         </div>
       </div>
       <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
-        searchPlaceholder="Mã SOS liên quan" status={filter === 'unread' ? 'unread' : ''} statusLabel="Trạng thái đọc"
-        allLabel="Tất cả thông báo" statuses={[['unread', 'Chưa đọc']]} onStatus={(value) => { setFilter(value === 'unread' ? 'unread' : 'all'); setCursor(''); }}
+        searchPlaceholder="Mã SOS liên quan" status={filter === 'all' ? '' : filter} statusLabel="Trạng thái đọc"
+        allLabel="Tất cả thông báo" statuses={[['unread', 'Chưa đọc'], ['read', 'Đã đọc']]} onStatus={(value) => { setFilter(value === 'unread' ? 'unread' : value === 'read' ? 'read' : 'all'); setCursor(''); }}
         loading={loading} />
       {error && (
         <p role="alert" className="notice error">
@@ -717,6 +707,10 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const situationLocation = activeMission?.location;
   const situationLocationChanged = Boolean(currentSituation && JSON.stringify(currentSituation.location?.coordinates) !== JSON.stringify(activeMission?.location?.coordinates));
   const directionsUrl = activeMission && googleMapsDirectionsUrl(situationLocation);
+  const missionTerminalEvent = [...(missionDetail?.timeline.items || [])].reverse().find(event => event.to_status === activeMission?.status);
+  const missionResultNote = typeof missionTerminalEvent?.outcome_note === 'string' ? missionTerminalEvent.outcome_note
+    : typeof missionTerminalEvent?.reason === 'string' ? missionTerminalEvent.reason : '';
+  const requestEvidence = missionDetail?.request_evidence?.items || [];
   const selectedTeamCanBeManaged = Boolean(selectedTeam &&
     (canManageTeam || manageableTeamIds.has(selectedTeam.id)));
   const selectedTeamAddress = useApproximateAddress(selectedTeam?.position?.location?.coordinates);
@@ -762,7 +756,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       </section>}
       {(isTeam ? !selectedTeam && !loading : !missionId) && <section className={`card ${isTeam ? 'volunteer-team-list-card' : 'mission-list-panel'}`} ref={missionListRef}>
         <div className="section-header"><h2>{isTeam ? 'Đội của tôi' : 'Danh sách nhiệm vụ'}</h2><button type="button" className="button secondary refresh-action" disabled={loading || busy} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button></div>
-        <p className="mission-list-intro">{isTeam ? 'Chọn một đội để xem hồ sơ và các thao tác quản lý.' : 'Chọn một nhiệm vụ trong bảng để xem tình huống, tiến độ và minh chứng.'}</p>
         {error && (
           <p role="alert" className="notice error">
             {error}
@@ -865,11 +858,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       </section>}
 
       {/* Hồ sơ chi tiết */}
-      {(isTeam ? Boolean(selectedTeam) : Boolean(activeMission)) && <section className={`card mission-detail-card ${isTeam ? 'volunteer-team-detail-card' : ''}`} id={isTeam ? 'volunteer-team-detail' : undefined} ref={missionCardRef}>
+      {(isTeam ? Boolean(selectedTeam) : Boolean(activeMission)) && <section className={`card mission-detail-card ${isTeam ? 'volunteer-team-detail-card' : 'mission-emergency-view'}`} id={isTeam ? 'volunteer-team-detail' : undefined} ref={missionCardRef}>
         {isTeam ? (
           <>
             <div className="volunteer-team-detail-heading">
-              <h2 ref={teamHeadingRef} tabIndex={-1}>Chi tiết đội cứu hộ</h2>
+              <h2 className="visually-hidden" ref={teamHeadingRef} tabIndex={-1}>Thông tin đội</h2>
               {selectedTeam && <div className="mission-detail-heading__actions">
                 <button type="button" className="button secondary refresh-action" disabled={loading || teamLoading || busy} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>
                 {!hasSingleTeam && <button type="button" className="button secondary" onClick={returnToTeamList}>← Danh sách đội</button>}
@@ -1018,7 +1011,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
           </>
         ) : (
           <>
-            <div className="mission-detail-heading"><div><h2 ref={missionHeadingRef} tabIndex={-1}>Chi tiết nhiệm vụ</h2>{activeMission && <small>Giao nhiệm vụ lúc {timeLabel(activeMission.created_at)}</small>}</div>
+            <div className="mission-detail-heading"><div><h2 className="visually-hidden" ref={missionHeadingRef} tabIndex={-1}>Chi tiết nhiệm vụ</h2></div>
               {activeMission && <div className="mission-detail-heading__actions">
                 <button type="button" className="button secondary refresh-action" disabled={loading || missionLoading || busy || evidencePending} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button>
                 <button type="button" className="button secondary mission-back-to-list" disabled={busy || evidencePending || missionLoading} onClick={returnToMissionList}>← Danh sách nhiệm vụ</button>
@@ -1034,12 +1027,14 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
               <div className="volunteer-mission-detail">
                 <div className="volunteer-mission-summary">
                   <div className="volunteer-mission-summary__identity">
-                    <small>Mã nhiệm vụ · …{activeMission.id.slice(-12)}</small>
+                    <small>NV-{activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()} · Giao {timeLabel(activeMission.created_at)}</small>
                     <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ NV-${activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()}`}</h3>
                     <p>{activeMission.team.name}</p>
                   </div>
                   <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
                 </div>
+                <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
+                  reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
                 {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {canManageMission && hasMissionDraft && <div className="mission-draft-notice" role="status">
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>
@@ -1060,18 +1055,19 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   aria-labelledby={`volunteer-mission-tab-${missionDetailTab}`}
                   tabIndex={0}
                 >
+                <div className="volunteer-mission-work" hidden={missionDetailTab !== 'overview'}>
                 {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-main">
                 <div className="volunteer-mission-facts">
                   <div><small>Số người cần hỗ trợ</small><strong>{currentSituation ? currentSituation.people_affected ?? 'Chưa rõ' : activeMission.people_affected ?? 'Chưa rõ'}</strong></div>
                   {currentSituation?.children_count != null && <div><small>Trẻ em</small><strong>{currentSituation.children_count}</strong></div>}
                   {currentSituation?.elderly_count != null && <div><small>Người cao tuổi</small><strong>{currentSituation.elderly_count}</strong></div>}
 
-                  <div><small>Giao lúc</small><strong>{timeLabel(activeMission.created_at)}</strong></div>
+
                 </div>
 
                 <div className="volunteer-mission-context">
-                  <h3>{currentSituation ? 'Tình huống đã được duyệt' : 'Tình huống khi giao nhiệm vụ'}</h3>
-                  {currentSituation && <p className="muted">Duyệt lúc {new Date(currentSituation.approved_at).toLocaleString('vi-VN')}{currentSituation.changed_since_assignment ? ' · Có cập nhật sau khi giao nhiệm vụ' : ''}</p>}
+                  <div className="mission-brief-heading"><h3>Tình huống cần xử lý</h3>
+                  {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
                   {missionDescription.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
                     const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
                     return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
@@ -1090,9 +1086,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 <div hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
                 {['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) ? (
-                  <h3>{canManageMission ? 'Thao tác điều hành nhiệm vụ' : 'Theo dõi nhiệm vụ'}</h3>
+                  <h3>{canManageMission ? 'Cập nhật tiến độ' : 'Tiến độ nhiệm vụ'}</h3>
                 ) : (
-                  <div className="mission-completed-note"><span>Nhiệm vụ đã kết thúc.</span><button type="button" className="button secondary" onClick={() => setMissionDetailTab('history')}>Xem kết quả và minh chứng →</button></div>
+                  <section className={`mission-result-summary${activeMission.status === 'COMPLETED' ? '' : ' mission-result-summary--neutral'}`} aria-label="Kết quả nhiệm vụ"><span className="mission-result-summary__icon" aria-hidden="true">{activeMission.status === 'COMPLETED' ? '✓' : '–'}</span><div><h3>{activeMission.status === 'COMPLETED' ? 'Đội đã hoàn thành nhiệm vụ' : 'Nhiệm vụ đã kết thúc'}</h3>{missionResultNote && <p>{missionResultNote}</p>}</div></section>
                 )}
                 {!canManageMission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) && (
                   <p className="notice">
@@ -1278,73 +1274,23 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   <MissionEvidenceUpload key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} disabled={busy}
                     onBusyChange={setEvidencePending} onSaved={() => setRevision(value => value + 1)} />}
 
+                {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
+                </div>
+                {missionDetailTab === 'overview' && requestEvidence.length > 0 && <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS"><div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Thông tin hiện trường do người báo cung cấp</small></div><EvidenceGallery items={requestEvidence} /></section>}
                 </div>
 
                 {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
-                {/* Thông tin liên hệ chỉ hiển thị với Đội trưởng */}
-                {(activeMission.reporter_contact_phone ||
-                  activeMission.beneficiary_contact_phone) && (
-                  <div className="volunteer-mission-contacts">
-                    <div><h3>Liên hệ hiện trường</h3><p>Thông tin dành cho đội trưởng.</p></div>
-                    <div className="volunteer-mission-contact-list">
-                    {activeMission.reporter_contact_phone && (
-                      <p>
-                        Người báo:{' '}
-                        <a href={`tel:${activeMission.reporter_contact_phone}`}>
-                          {activeMission.reporter_contact_phone}
-                        </a>
-                      </p>
-                    )}
-                    {activeMission.beneficiary_contact_phone && (
-                      <p>
-                        Người cần hỗ trợ:{' '}
-                        <a href={`tel:${activeMission.beneficiary_contact_phone}`}>
-                          {activeMission.beneficiary_contact_phone}
-                        </a>
-                      </p>
-                    )}
-                    </div>
-                  </div>
-                )}
-
                 {activeMission.status !== 'OFFERED' && (
                   <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />
                 )}
 
-                {/* Chỉ đường Google Maps */}
-                {directionsUrl ? (
-                  <div className="mission-location volunteer-mission-location">
-                    <h3>Vị trí hiện trường</h3>
-                    <div className="mission-route-summary">
-                      <div><small>Điểm xuất phát</small><strong>Chọn trên Google Maps</strong></div>
-                      <span aria-hidden="true">→</span>
-                      <div><small>Điểm đến</small><strong>Tọa độ hiện trường</strong></div>
-                    </div>
-                    <p className="mission-route-coordinates">
-                      Vĩ độ {(situationLocation as { coordinates: [number, number] }).coordinates[1]}
-                      {' · '}Kinh độ {(situationLocation as { coordinates: [number, number] }).coordinates[0]}
-                    </p>
-                    <a
-                      className="button mission-directions"
-                      href={directionsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Mở chỉ đường trên Google Maps ↗
-                    </a>
-                    <p className="mission-route-note">Google Maps mở trong tab mới. Kiểm tra lối tiếp cận an toàn trước khi di chuyển.</p>
-                  </div>
-                ) : (
-                  <p className={['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) ? 'muted mission-location-missing' : 'notice warning mission-location-missing'}>
-                    {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) ? 'Hồ sơ chưa ghi nhận tọa độ hiện trường.' : 'Chưa có tọa độ hiện trường. Liên hệ điều phối viên xác nhận vị trí trước khi di chuyển.'}
-                  </p>
-                )}
+                {!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
                 </div>}
 
                 {missionDetailTab === 'history' && <div className="volunteer-mission-tab-content volunteer-mission-history">
                 {/* Hiển thị danh sách minh chứng đã có */}
                 <div className="volunteer-mission-history-section">
-                    <div className="volunteer-mission-history-heading"><h3>Minh chứng đã lưu</h3><span>{missionDetail?.evidence?.items.length || 0}</span></div>
+                    <div className="volunteer-mission-history-heading"><h3>Minh chứng đã lưu</h3></div>
                     {missionDetail?.evidence?.items && missionDetail.evidence.items.length > 0 ? (
                     <EvidenceGallery items={missionDetail.evidence.items} />
                     ) : <p className="empty">Chưa có minh chứng được lưu cho nhiệm vụ này.</p>}
@@ -1352,7 +1298,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 {/* Timeline nhiệm vụ */}
                 <div className="volunteer-mission-history-section">
-                    <div className="volunteer-mission-history-heading"><h3>Lịch sử tiến trình</h3><span>{missionDetail?.timeline?.items.length || 0}</span></div>
+                    <div className="volunteer-mission-history-heading"><h3>Lịch sử tiến trình</h3></div>
                     <DetailRecordTable recordKey={activeMission.id} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']} noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
                       rows={(missionDetail?.timeline?.items || []).map((entry, index) => ({
                         id: String(entry.id || index), cells: [label(String(entry.to_status || '')), timeLabel(String(entry.occurred_at || '')), String(entry.outcome_note || entry.reason || '—')],

@@ -250,3 +250,14 @@
   line-height: 1.4;
   font-weight: 400;
 }
+/* Keep the emergency action reachable throughout the form, including laptop layouts. */
+.content--sos .sos-form { padding-bottom: 92px; }
+.content--sos .sos-form > .sos-submit-bar,
+.content--sos .sos-form > .sos-submit-bar.is-ready { position: fixed; inset: auto 0 0; display: flex; justify-content: center; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); z-index: 900; background: transparent; border: 0; box-shadow: none; pointer-events: none; }
+.content--sos .sos-form > .sos-submit-bar .ui-button { width: min(100%,440px); min-width: 0; pointer-events: auto; }
+/* A background emergency action must never overlap or accept input above a dialog. */
+.shell:has(.modal-backdrop, [role="dialog"][aria-modal="true"], dialog[open]) .content--sos .sos-form > .sos-submit-bar { visibility: hidden; pointer-events: none; }
+.shell:has(.modal-backdrop, [role="dialog"][aria-modal="true"], dialog[open]) .content--sos .sos-form > .sos-submit-bar .ui-button { pointer-events: none; }
+@media (min-width: 1080px) {
+ .shell:not(.shell--sidebar-collapsed) .content--sos .sos-form > .sos-submit-bar { left: var(--sidebar-w); }
+}

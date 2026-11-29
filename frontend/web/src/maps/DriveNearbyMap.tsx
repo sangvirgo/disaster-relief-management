@@ -18,8 +18,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&'
 const distance = (meters: number) => meters < 1000 ? `${meters} m` : `${(meters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`;
 
 /** Public map of donation drives (only warehouses that publish their location) plus the donor's own position. */
-export function DriveNearbyMap({ drives, position, selectedId, onSelect }: {
-  drives: MapDrive[]; position: { lat: number; lng: number } | null; selectedId?: string | null; onSelect: (driveId: string) => void;
+export function DriveNearbyMap({ drives, position, selectedId, focusId, onSelect }: {
+  drives: MapDrive[]; position: { lat: number; lng: number } | null; selectedId?: string | null; focusId?: string | null; onSelect: (driveId: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -64,8 +64,10 @@ export function DriveNearbyMap({ drives, position, selectedId, onSelect }: {
     }
     map.invalidateSize();
     const bounds = group.getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13, animate: false });
-  }, [drives, position, selectedId]);
+    const focus = drives.find(drive => drive.id === focusId);
+    if (focus) map.setView([focus.lat, focus.lng], 14, { animate: false });
+    else if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13, animate: false });
+  }, [drives, position, selectedId, focusId]);
 
   return <div ref={containerRef} className="campaign-area-map donation-nearby-map" role="region" aria-label="Bản đồ các đợt quyên góp gần bạn" />;
 }

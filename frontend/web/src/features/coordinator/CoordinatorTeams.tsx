@@ -68,7 +68,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const [detailTab, setDetailTab] = useState('overview');
   useEffect(() => setDetailTab('overview'), [selectedId]);
   const [mode, setMode] = useState('');
-  const [status, setStatus] = useState('ACTIVE');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [externalCreate, setExternalCreate] = useState(false);
   const teamPages = useCursorPages<Team>('response', `/teams?${new URLSearchParams({ ...(status ? { status } : {}), ...(mode ? { reporting_mode: mode } : {}), ...(search ? { q: search } : {}) })}`, LIST_PAGE_SIZE);
@@ -99,25 +99,24 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
-      <div className="section-header"><h2>Quản lý đội cứu hộ</h2><div className="team-header-actions">
+      <div className="team-list-create-actions"><div className="team-header-actions">
         {isAdmin && <Button type="button" onClick={() => { setExternalCreate(false); setShowCreate(true); }}>Tạo đội</Button>}
         {canManageExternal && <Button type="button" onClick={() => { setExternalCreate(true); setShowCreate(true); }}>Thêm đội ngoài hệ thống</Button>}
-        <Button type="button" variant="secondary" className="refresh-action" onClick={refresh}>Làm mới</Button></div></div>
-      <p>Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
+        </div></div>
       <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên hoặc đầu mối liên hệ"
         searchPlaceholder="Tên đội hoặc đầu mối liên hệ" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
         statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
         extraActive={Boolean(mode)} onClear={() => setMode('')} summary={<><strong>{teams.length}</strong> đội trên trang</>}>
         <span className="filter-bar__select" data-static-label>
-          <Dropdown value={mode} aria-label="Cách cập nhật" onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
-            <option value="">Mọi cách cập nhật</option><option value="COORDINATOR">Đội ngoài hệ thống</option><option value="APP">Đội dùng ứng dụng</option>
+          <Dropdown value={mode} aria-label="Loại đội" onChange={(event) => { setMode(event.target.value); closeDetail(); }}>
+            <option value="">Tất cả loại đội</option><option value="COORDINATOR">Đội báo qua điều phối</option><option value="APP">Đội dùng ứng dụng</option>
           </Dropdown>
         </span>
       </ListFilters>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">
-        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col" className="team-table-action-head"><span className="visually-hidden">Thao tác</span></th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
           <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
           <td><div className="team-skill-tags">{team.skills.length ? team.skills.map(code => <span className="chip" key={code}>{skills.find(item => item.code === code)?.display_name || label(code)}</span>) : 'Chưa gắn kỹ năng'}</div></td>

@@ -186,7 +186,7 @@ export function SosForm({
         errors[field] = 'Số điện thoại cần có 8–15 chữ số; có thể thêm dấu + ở đầu.';
     }
     const lon = Number(longitude), lat = Number(latitude);
-    if (!longitude || !latitude) errors.location = 'Chọn vị trí trên bản đồ rồi bấm “Xác nhận vị trí”.';
+    if (!longitude || !latitude) errors.location = 'Đặt ghim trên bản đồ và chờ 5 giây để tự xác nhận vị trí.';
     else if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90)
       errors.location = 'Vị trí cần hỗ trợ không hợp lệ.';
     if (people && Number(people) < 0) errors.people = 'Số người không được là số âm.';
@@ -387,6 +387,7 @@ export function SosForm({
             <span id="sos-location" data-sos-field="location" tabIndex={-1} />
             {fieldMessage('location')}
             <LocationPicker
+              autoConfirmDelayMs={5000}
               initiallyOpen
               onLocate={mode === 'SELF' ? locate : undefined}
               value={longitude && latitude ? { longitude: Number(longitude), latitude: Number(latitude) } : null}

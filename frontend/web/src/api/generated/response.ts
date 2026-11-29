@@ -2725,6 +2725,10 @@ export interface components {
                 items: components["schemas"]["Evidence"][];
             };
             can_record_on_behalf: boolean;
+            /** @description READY SOS photos and videos for the active volunteer leader of the assigned team or already-scoped request staff. Omitted for ordinary members; does not grant access to another team request. Signed downloads recheck current leadership and assignment. */
+            request_evidence?: {
+                items: components["schemas"]["Evidence"][];
+            };
         };
         Campaign: {
             /** Format: uuid */

@@ -1,0 +1,200 @@
+/* Compact record workspaces preserve the filters, table and record actions. */
+.content--records > .content-error-boundary > .page-header,
+.content--records > .page-header { display: none; }
+.content--records .filter-bar__summary { display: none; }
+.list-primary-action { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.declaration-fields { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.declaration-media { display: grid; gap: 12px; border: 1px solid #dce6f2; border-radius: 12px; padding: 16px; }
+.declaration-media h3 { margin: 0 0 4px; font-size: 15px; }
+.declaration-media small { color: #52667e; }
+.team-member-dialog, .team-member-dialog .record-detail-content, .team-member-add { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.team-member-dialog .record-detail-content { overflow-x: hidden; }
+.team-member-add .search-row, .team-member-add .form-row { min-width: 0; flex-wrap: wrap; }
+.team-member-add input { width: 100%; min-width: 0; box-sizing: border-box; }
+.team-member-add :is(.member-search-result, .team-member-candidate) { min-width: 0; }
+.record-detail-dialog .count-form__table { background: #fff; border: 1px solid #e1e8f0; border-radius: 12px; padding: 4px 12px; }
+.record-detail-dialog .count-form__line { padding: 10px 0; border-bottom: 1px solid #e7edf4; }
+.count-form__line-details summary { font-size: 12px; color: #426183; cursor: pointer; padding: 6px 0; }
+.count-form__line-details[open] .count-form__extra { margin-top: 4px; }
+.record-detail-dialog .count-form__submit { position: static; box-shadow: none; margin: 0; }
+.count-form__footer { position: sticky; bottom: -16px; z-index: 4; padding: 12px 0; background: var(--color-surface-card, #fff); border-top: 1px solid #e1e8f0; }
+.sos-weather-forecast { margin-top: 8px; font-size: 13px; }
+.sos-weather-forecast > summary { cursor: pointer; color: #285dab; font-weight: 600; }
+.location-idle-status { margin: 6px 0; color: #45617f; font-size: 12px; }
+@media (max-width: 719px) {
+  .sos-form { padding-bottom: 84px; }
+  .sos-form .location-map-wrap { height: 280px; min-height: 280px; }
+  .sos-form .location-weather-overlay { display: none; }
+  .sos-form .sos-selected-coordinates { display: none; }
+  .sos-form .sos-weather-banner.card { padding: 12px; gap: 8px; }
+  .sos-weather-body > strong { font-size: 13px; }
+  .sos-weather-body > p { font-size: 12px; }
+  .sos-form .sos-submit-bar, .sos-form .sos-submit-bar.is-ready { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: transparent; border: 0; box-shadow: none; pointer-events: none; z-index: 900; }
+  .sos-submit-bar .ui-button { width: 100%; min-width: 0; }
+  .team-member-dialog .record-detail-header { padding: 12px 16px; }
+  .declaration-media { padding: 12px; }
+}
+.team-member-dialog { padding: 0 !important; overflow-x: hidden; }
+.team-member-dialog > .team-member-add { padding: 16px 22px 22px; }
+.team-member-dialog .detail-surface-header { margin: 0; padding: 16px 22px; }
+.team-member-search-row, .team-member-identity { min-width: 0; }
+.team-member-identity strong, .team-member-identity span { overflow-wrap: anywhere; white-space: normal; }
+.dispatch-section-heading { margin-bottom: 12px; }
+.dispatch-table th, .dispatch-table td { padding: 12px; vertical-align: top; }
+.dispatch-table th:first-child { width: 36%; }
+.dispatch-table th small { display: block; margin-top: 4px; font-weight: 400; color: #64748b; }
+.dispatch-table details { margin-top: 6px; font-weight: 400; font-size: 12px; }
+.dispatch-table details summary { cursor: pointer; color: #426183; }
+.dispatch-table .dispatch-suggested { background: #f2f7ff; }
+.dispatch-table .command-form { margin: 0; padding: 0; border: 0; background: transparent; }
+.dispatch-table .command-form > .button { white-space: nowrap; }
+.dispatch-mission-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dispatch-mission-supply > td { padding: 0 12px 12px; background: #f8fafc; }
+.dispatch-mission-supply .supply-panel.card { margin: 0; box-shadow: none; }
+.supply-panel.supply-panel--compact { padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.supply-panel--compact .supply-panel__head { gap: 8px; margin: 0; }
+.supply-panel--compact .supply-panel__head h3 { font-size: 14px; }
+.supply-panel--compact .supply-panel__empty { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; }
+.supply-panel--compact .supply-panel__empty p { margin: 0; font-size: 13px; }
+.supply-panel--compact .supply-panel__history { width: 100%; margin-top: 4px; }
+.mission-progress-dialog { max-width: 760px; }
+.sos-dispatch-footer { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 0; }
+@media (max-width: 719px) {
+ .team-member-dialog > .team-member-add { padding: 12px 16px 16px; }
+ .dispatch-table { min-width: 690px; }
+ .dispatch-missions { min-width: 620px; }
+ .supply-panel--compact .supply-panel__empty { flex-wrap: wrap; }
+}
+.content--records .list-action-header > h2,
+.content--records .card:has(> .list-filters) > .section-header > h2,
+.content--records .card:has(> .list-filters) > .section-header > div:has(> h2),
+.content--records .list-action-header > div:has(> .eyebrow),
+.content--records .refresh-action { display: none; }
+.content--records .list-action-header { justify-content: flex-end; margin-bottom: 12px; }
+.content--records .list-action-header:not(:has(.list-create-button, .button:not(.refresh-action))) { display: none; }
+.content--records .filter-bar { margin-top: 0; }
+.coordinator-team-list-card .team-list-create-actions { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.coordinator-team-list-card .list-filters { display: flex; flex-wrap: nowrap; width: 100%; box-sizing: border-box; gap: 10px; margin-bottom: 18px; }
+.coordinator-team-list-card .list-filters .filter-search { flex: 1 1 280px; min-width: 180px; }
+.coordinator-team-list-card .list-filters .filter-bar__select { flex: 0 1 220px; min-width: 155px; }
+.coordinator-team-list-card .list-filters .filter-bar__summary { display: none; }
+.coordinator-team-list-card .filter-bar__clear { flex: 0 0 auto; padding-inline: 8px; }
+.coordinator-team-list-card .team-table { table-layout: auto; }
+.coordinator-team-list-card .team-table th:first-child { width: 28%; }
+.coordinator-team-list-card .team-table td:nth-child(2) { width: 35%; }
+.coordinator-team-list-card .team-table td:nth-child(3) { width: auto; }
+.coordinator-team-list-card .team-table :is(th,td):last-child { width: 1%; white-space: nowrap; padding-left: 8px; padding-right: 12px; }
+.coordinator-team-list-card .team-skill-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.coordinator-team-list-card .team-skill-tags .chip { padding: 3px 8px; font-size: 12px; }
+.sos-detail-split.sos-detail-split--dispatch { display: flex; flex-direction: column; }
+.sos-detail-split--dispatch > .sos-detail-split__main { width: 100%; }
+.sos-detail-split--dispatch > .sos-detail-split__map { position: static; order: -1; width: 100%; }
+.sos-detail-split--dispatch .sos-detail-split__map .heatmap-panel-compact .heatmap-canvas { height: 280px; min-height: 280px; max-height: 280px; }
+.sos-detail-split--dispatch .sos-head__meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
+.sos-detail-split--dispatch .sos-head__meta > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sos-detail-split--dispatch .sos-head__meta > span::before { display: none; }
+.sos-detail-split--dispatch .sos-head__meta .sos-strip__action { display: inline-flex; margin: 0; }
+.dispatch-missions th small { display: block; color: #64748b; font-size: 12px; font-weight: 400; margin-top: 4px; }
+.dispatch-missions :is(th,td) { padding: 12px; vertical-align: middle; }
+.dispatch-mission-controls .sos-command-popup { margin: 0; }
+.dispatch-completion-actions { border: 0; padding: 0; margin: 0; min-width: 0; }
+.coordinator-detail-surface .sos-detail-content[data-tab='dispatch'] { gap: 12px; }
+.coordinator-detail-surface .sos-detail-content[data-tab='dispatch'] .sos-actions { margin: 0; }
+.record-detail-dialog .count-form__line { padding: 6px 0; gap: 0; }
+.record-detail-dialog .count-form__line-details summary { padding: 3px 0; }
+.record-detail-dialog .count-form__table { gap: 0; }
+@media (max-width: 900px) {
+ .coordinator-team-list-card .list-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+ .coordinator-team-list-card .list-filters .filter-search { grid-column: 1 / -1; min-width: 0; }
+ .coordinator-team-list-card .list-filters .filter-bar__select { min-width: 0; width: 100%; }
+ .coordinator-team-list-card .filter-bar__clear { justify-self: start; }
+}
+@media (max-width: 420px) {
+ .coordinator-team-list-card .list-filters { gap: 8px; padding: 10px; }
+ .coordinator-team-list-card .list-filters .dropdown-trigger { font-size: 12px; padding-inline: 9px; }
+}
+.nav-item .nav-notice-count { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; flex: 0 0 auto; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 750; line-height: 1; }
+.volunteer-missions-layout .volunteer-mission-panel--overview { gap: 20px; align-items: start; }
+.volunteer-mission-work { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.volunteer-mission-work[hidden] { display: none; }
+.volunteer-missions-layout .volunteer-mission-main { gap: 12px; }
+.volunteer-missions-layout .volunteer-mission-progress { gap: 12px; border-top: 1px solid #e2e8f0; padding-top: 16px; }
+.volunteer-missions-layout .volunteer-mission-sidebar { grid-row: auto; gap: 12px; }
+.volunteer-mission-sidebar .supply-code { padding: 12px 16px; gap: 3px; }
+.volunteer-mission-sidebar .supply-code strong { font-size: 28px; letter-spacing: .2em; }
+.volunteer-mission-sidebar .supply-open__where { padding: 12px; gap: 10px; }
+.volunteer-mission-sidebar .supply-open__where > div { flex-basis: 180px; }
+.volunteer-mission-sidebar .supply-open__where strong { font-size: 15px; }
+.volunteer-mission-sidebar .supply-open__where p, .volunteer-mission-sidebar .supply-open__hint { font-size: 12px; }
+.volunteer-mission-sidebar .supply-open__where .button { min-height: 38px; padding: 8px 12px; font-size: 13px; }
+.mission-list-panel > .section-header { display: none; }
+@media (min-width: 1200px) {
+ .volunteer-missions-layout .volunteer-mission-panel--overview { grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); column-gap: 22px; }
+ .volunteer-mission-work { grid-column: 1; }
+ .volunteer-missions-layout .volunteer-mission-sidebar { grid-column: 2; grid-row: auto; padding-left: 20px !important; }
+}
+@media (max-width: 719px) {
+ .volunteer-missions-layout .mission-detail-card { padding: 16px; }
+ .volunteer-missions-layout .mission-detail-heading { gap: 8px; }
+ .volunteer-missions-layout .mission-detail-heading h2 { font-size: 18px; }
+ .volunteer-missions-layout .mission-detail-heading__actions { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+ .volunteer-mission-work .action-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+ .volunteer-mission-work .action-grid > .button { flex: 1 1 180px; width: 100%; }
+ .volunteer-missions-layout .volunteer-mission-sidebar { padding-left: 0 !important; border-left: 0; }
+ .volunteer-mission-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.supply-page .supply-queue.card { min-width: 0; }
+.supply-page .list-filters { box-sizing: border-box; max-width: 100%; }
+.supply-page .supply-queue__summary { display: none; }
+.supply-page .supply-table-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
+.supply-page .supply-table { width: 100%; min-width: 780px; table-layout: fixed; }
+.supply-page .supply-table :is(th,td) { overflow-wrap: break-word; word-break: normal; padding: 12px 10px; }
+.supply-page .supply-table :is(th,td):nth-child(1) { width: 17%; }
+.supply-page .supply-table :is(th,td):nth-child(2) { width: 20%; }
+.supply-page .supply-table :is(th,td):nth-child(3) { width: 24%; }
+.supply-page .supply-table :is(th,td):nth-child(4) { width: 10%; }
+.supply-page .supply-table :is(th,td):nth-child(5) { width: 14%; }
+.supply-page .supply-table :is(th,td):nth-child(6) { width: 15%; }
+.supply-page .supply-table__items { min-width: 0; }
+.supply-page .supply-table__items li { flex-wrap: wrap; gap: 3px 8px; }
+.supply-page .supply-table__actions { white-space: normal; }
+.supply-page .supply-table__actions .button { display: block; width: 100%; margin: 0 0 6px; padding: 7px 8px; white-space: normal; font-size: 12px; }
+.supply-page .supply-queue__toolbar { display: flex; flex-wrap: wrap; gap: 12px; }
+.supply-page .supply-queue__toolbar .tabs { flex: 1 1 480px; }
+.supply-page .supply-queue__tools { display: flex; width: auto; flex: 0 1 240px; }
+/* Dialog headings must not depend on a negative margin matching each feature's padding. */
+dialog.record-detail-dialog { box-sizing: border-box; min-width: 0; max-width: calc((100dvw - 24px) / var(--app-ui-zoom, 1)); max-height: calc((100dvh - 24px) / var(--app-ui-zoom, 1)); }
+dialog.record-detail-dialog :is(form,fieldset,input,textarea,select,section,div) { box-sizing: border-box; }
+dialog.record-detail-dialog :is(form,fieldset) { min-width: 0; max-width: 100%; }
+dialog.record-detail-dialog > .detail-surface-header,
+dialog.record-detail-dialog > .admin-detail-heading { margin: 0 0 16px; top: 0; padding: 0 0 14px; gap: 12px; }
+dialog.record-detail-dialog > .detail-surface-header > h2 { min-width: 0; overflow-wrap: anywhere; }
+dialog.record-detail-dialog.supply-dialog > .detail-surface-header,
+dialog.record-detail-dialog.team-member-dialog > .detail-surface-header { margin: 0; padding: 16px 20px; top: 0; }
+dialog.record-detail-dialog.supply-dialog .supply-dialog__body { width: 100%; padding: 16px 20px 20px; min-width: 0; }
+.supply-dialog .supply-pickup-field input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.supply-page .supply-table td:nth-child(4) { font-size: 12px; }
+.supply-page .supply-table td:nth-child(5) > span { white-space: normal; height: auto; max-width: 100%; overflow: visible; text-overflow: clip; line-height: 1.4; }
+.volunteer-missions-layout .mission-detail-heading { margin-bottom: 8px; justify-content: flex-end; }
+.volunteer-missions-layout .mission-detail-heading > div:first-child { margin: 0; }
+.volunteer-missions-layout .mission-back-to-list { border: 0; background: transparent; padding: 4px 0; min-height: 28px; font-size: 13px; }
+.volunteer-missions-layout .volunteer-mission-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px 12px; padding: 12px; }
+.volunteer-missions-layout .volunteer-mission-facts > div { grid-template-rows: minmax(32px,auto) 22px; }
+@media (max-width: 719px) {
+ .volunteer-missions-layout .volunteer-mission-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; }
+ .volunteer-missions-layout .volunteer-mission-summary__identity { display: grid; flex: 1 1 180px; gap: 3px; }
+ .volunteer-missions-layout .volunteer-mission-summary__identity small { font-size: 11px; }
+ .volunteer-missions-layout .volunteer-mission-summary__identity p { font-size: 13px; margin: 0; }
+ .volunteer-missions-layout .volunteer-mission-summary > .chip { flex: 0 0 auto; font-size: 11px; padding: 4px 8px; }
+ .volunteer-missions-layout .volunteer-mission-tabs > button { padding: 10px 6px; font-size: 13px; white-space: nowrap; }
+ .volunteer-missions-layout .volunteer-mission-facts small { font-size: 11px; }
+ .volunteer-missions-layout .mission-detail-heading { flex-direction: row; }
+ dialog.record-detail-dialog > .detail-surface-header h2 { font-size: 18px; }
+}
+.supply-received { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid #b6e2c9; border-radius: 10px; background: #f0faf4; color: #166534; }
+.supply-received span, .supply-received small { font-size: 12px; line-height: 1.5; }
+/* Custom overlays share the same viewport limit as native detail dialogs, including the app zoom. */
+.donation-modal,
+.action-confirm-dialog,
+.campaign-public-dialog { box-sizing: border-box; max-width: calc((100dvw - 24px) / var(--app-ui-zoom, 1)); max-height: calc((100dvh - 24px) / var(--app-ui-zoom, 1)); }
+.donation-modal .donation-modal-header { z-index: 30; }

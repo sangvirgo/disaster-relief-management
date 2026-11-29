@@ -1,3 +1,5 @@
+import { announceSupplyUpdate } from './liveSupply';
+import { readCombinedSupplyPage } from './combinedSupplyPage';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -22,13 +24,14 @@ import './compact-operations.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
 
-const STATUS_TABS: Array<{ id: SupplyStatus; label: string }> = [
+const STATUS_TABS: Array<{ id: SupplyStatus | 'all'; label: string }> = [
+  { id: 'all', label: 'Tất cả' },
   { id: 'READY', label: 'Chờ nhận hàng' },
   { id: 'HANDED_OVER', label: 'Đã giao' },
   { id: 'EXPIRED', label: 'Hết hạn' },
   { id: 'CANCELLED', label: 'Đã hủy' },
 ];
-const STATUS_VALUES = ['READY', 'HANDED_OVER', 'EXPIRED', 'CANCELLED'] as const;
+const STATUS_VALUES = ['all', 'READY', 'HANDED_OVER', 'EXPIRED', 'CANCELLED'] as const;
 
 type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
 
@@ -39,7 +42,7 @@ type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
  */
 export function SupplyQueuePage() {
   const filterId = useId();
-  const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'READY');
+  const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'all');
   const [search, setSearch] = useState('');
   const previousStatus = useRef(status);
   const [warehouseId, setWarehouseId] = useState('');
@@ -73,11 +76,18 @@ export function SupplyQueuePage() {
     let live = true;
     setLoading(true);
     setError('');
-    const params = new URLSearchParams({ status, limit: String(LIST_PAGE_SIZE) });
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (status !== 'all') params.set('status', status);
     if (warehouseId) params.set('warehouse_id', warehouseId);
     if (search) params.set('q', search);
     if (cursor) params.set('cursor', cursor);
-    api<QueuePage>('logistics', `/supply-requests/queue?${params}`)
+    const request = status === 'all'
+      ? readCombinedSupplyPage(cursor, LIST_PAGE_SIZE, (groupStatus, groupCursor, limit) => {
+          const groupParams = new URLSearchParams({ status: groupStatus, limit: String(limit), ...(warehouseId ? { warehouse_id: warehouseId } : {}), ...(search ? { q: search } : {}), ...(groupCursor ? { cursor: groupCursor } : {}) });
+          return api<QueuePage>('logistics', '/supply-requests/queue?' + groupParams);
+        })
+      : api<QueuePage>('logistics', '/supply-requests/queue?' + params);
+    request
       .then((page) => {
         if (!live) return;
         setRows(page.items);
@@ -90,7 +100,7 @@ export function SupplyQueuePage() {
 
   // Teams keep arriving: refresh the waiting list every 30 seconds while nothing is open.
   useEffect(() => {
-    if (status !== 'READY' || dialog) return;
+    if ((status !== 'READY' && status !== 'all') || dialog) return;
     const timer = window.setInterval(() => setRevision((value) => value + 1), 30_000);
     return () => window.clearInterval(timer);
   }, [status, dialog]);
@@ -99,11 +109,12 @@ export function SupplyQueuePage() {
     setRows([]);
     setNext('');
     setLoading(true);
-    setStatus(value as SupplyStatus);
+    setStatus(value as SupplyStatus | 'all');
     setCursor('');
   }
 
   function finished(message: string) {
+    announceSupplyUpdate();
     setDialog(null);
     toast.success(message);
     setRevision((value) => value + 1);
@@ -130,6 +141,7 @@ export function SupplyQueuePage() {
         </div>
         <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
           searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading} />
+        {status === 'all' && <p className="supply-queue__hint">Ưu tiên hàng chờ nhận, sau đó đến các yêu cầu đã giao, hết hạn và đã hủy.</p>}
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
         <div id="supply-queue-tabpanel" role="tabpanel" aria-labelledby={`supply-queue-tab-${status}`}>

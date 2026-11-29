@@ -301,7 +301,17 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
       if (!memberRows.length && !staffAllowed && !coordinatorAllowed) throw new AppError('FORBIDDEN', { status: 403 });
     } else {
       if (!evidence.request_id) throw new AppError('INTERNAL_ERROR', { status: 500 });
-      if (!staffAllowed && !reporterCodeValid) await this.access.forRequest(evidence.request_id, trackingCode);
+      if (!staffAllowed && !reporterCodeValid) {
+        const leaderRows = session?.grants.some(grant => grant.role_code === 'VOLUNTEER')
+          ? await this.dataSource.query(
+            `SELECT 1 FROM mission m
+               JOIN team_member tm ON tm.team_id=m.team_id
+              WHERE m.request_id=$1 AND tm.user_id=$2 AND tm.member_role='LEADER'
+                AND tm.left_at IS NULL LIMIT 1`,
+            [evidence.request_id, session!.userId],
+          ) as unknown[] : [];
+        if (!leaderRows.length) await this.access.forRequest(evidence.request_id, trackingCode);
+      }
     }
     try {
       return { url: await this.storage.signedGetUrl(evidence.object_key, this.storageConfig.signedUrlTtlSeconds), expires_in: this.storageConfig.signedUrlTtlSeconds };

@@ -75,8 +75,8 @@ export function SosWeatherAlerts({ point, onWeatherChange }: {
               <strong>{label(alert.level)} · {label(alert.code)}:</strong> {alert.message}
             </p>)
           : <p>Hiện chưa có cảnh báo mưa lớn hoặc gió mạnh tại đây.</p>}
-        <p className="muted">Mưa dự báo {data.rain_24h_mm} mm trong 24 giờ, cao nhất {data.peak_rain_1h_mm} mm/giờ · gió giật tối đa {data.max_gust_kmh} km/h.</p>
-        <WeatherChart hourly={data.hourly} />
+        <details className="sos-weather-forecast"><summary>Chi tiết dự báo 24 giờ</summary><p className="muted">Mưa dự báo {data.rain_24h_mm} mm trong 24 giờ, cao nhất {data.peak_rain_1h_mm} mm/giờ · gió giật tối đa {data.max_gust_kmh} km/h.</p>
+        <WeatherChart hourly={data.hourly} /></details>
         {data.stale && <small>Dữ liệu thời tiết có thể đã cũ.</small>}
         {error === 'unavailable' && <small>Chưa cập nhật được dữ liệu mới; đang hiển thị thông tin đã tải.</small>}
         <details className="sos-weather-details">
