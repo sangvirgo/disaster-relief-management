@@ -322,7 +322,6 @@ export function WeatherLayers({ map, rainOnStart = true }: { map: L.Map | null; 
             title={active[layer.key] && status[layer.key] === 'error' ? 'Không tải được dữ liệu' : undefined}
             onClick={() => toggle(layer.key)}
           >
-            <span aria-hidden="true">{layer.icon}</span>
             {layer.label}
             {active[layer.key] && status[layer.key] === 'loading' && <i className="weather-chip__spin" aria-label="Đang tải" />}
             {active[layer.key] && status[layer.key] === 'error' && <b className="weather-chip__err" aria-label="Không tải được">!</b>}

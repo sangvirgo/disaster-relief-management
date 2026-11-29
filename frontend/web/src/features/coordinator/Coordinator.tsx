@@ -1760,7 +1760,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                     </OptionalFold>
                   ))}
-                  {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)} />}
+                  {canReportTeamPosition && <ExternalTeamsPanel onChanged={() => setDetailRevision((value) => value + 1)}
+                    sosMissions={detail.active_missions?.items ?? []}
+                    renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
+                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
                   </>}
                 </section>
               )}
@@ -1944,14 +1947,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
 }
 
 export function CoordinatorMap({ embedded = false }: { embedded?: boolean }) {
-  if (embedded) return <section className="card heatmap-embedded" aria-label="Bản đồ nhiệt SOS"><HeatmapPanel /></section>;
+  if (embedded) return <section className="card heatmap-embedded" aria-label="Bản đồ nhiệt SOS"><HeatmapPanel weatherLayers /></section>;
   return (
     <section className="card">
       <h2>Bản đồ nhiệt SOS</h2>
       <p>
         Bản đồ mở ở tầm nhìn Việt Nam. Chấm tròn cho biết vị trí có SOS; phóng gần bằng chuột hoặc nút + để xem vùng nhiệt.
       </p>
-      <HeatmapPanel />
+      <HeatmapPanel weatherLayers />
     </section>
   );
 }

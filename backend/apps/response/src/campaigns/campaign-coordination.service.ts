@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { searchPattern } from '@c48/technical/pagination/search';
 import { Grant, isSubCoordinatorGrant } from '@c48/identity-contracts/permissions';
 import { ReporterSession, ReporterSessionService } from '../requests/reporter-session';
 import { openDangerStatuses, loadOperationsConfig } from '../operations/request-operations.helpers';
@@ -244,7 +245,8 @@ export class CampaignCoordinationService {
   async commonQueueSuggestions(query: CommonQueueQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     if (!primaryCoordinator(session.grants)) throw new AppError('FORBIDDEN', { status: 403 });
-    const filters = { route: 'response.campaign-common-queue', match_state: query.match_state ?? null, order: 'received-desc-v1' };
+    const pattern = searchPattern(query.q);
+    const filters = { route: 'response.campaign-common-queue', match_state: query.match_state ?? null, q: pattern ? query.q : null, order: 'received-desc-v1' };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor) {
       const when = typeof cursor.sort[0] === 'string' ? new Date(cursor.sort[0]) : null;
@@ -281,6 +283,7 @@ export class CampaignCoordinationService {
     const values: unknown[] = [];
     const conditions = [baseWhere];
     if (query.match_state) { values.push(query.match_state); conditions.push(`r.campaign_match_state=$${values.length}`); }
+    if (pattern) { values.push(pattern); conditions.push(`r.tracking_code ILIKE $${values.length} ESCAPE '!'`); }
     const countRows = await this.dataSource.query(
       `SELECT count(*)::int AS total FROM assistance_request r WHERE ${conditions.join(' AND ')}`, values,
     ) as Array<{ total: number }>;

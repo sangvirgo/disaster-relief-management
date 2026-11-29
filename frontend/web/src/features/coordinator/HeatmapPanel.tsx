@@ -584,7 +584,7 @@ export function HeatmapPanel({
             </p>;
           })()}
         </div>
-        {weatherLayers ? null : compact ? <div className="weather-layer-control">
+        {!weatherLayers && compact && <div className="weather-layer-control">
           {weatherData && <small className="muted">
             {weatherData.locations.some((place) => place.alerts.length)
               ? `Có ${weatherData.locations.filter((place) => place.alerts.length).length} khu vực có cảnh báo thời tiết trong 24 giờ tới.`
@@ -601,23 +601,7 @@ export function HeatmapPanel({
             {radarError && showRadar && <small className="muted" role="status">Chưa tải được radar mưa.</small>}
             {weatherData && <small className="muted">{weatherData.disclaimer} {weatherData.attribution}</small>}
           </details>
-        </div> : (
-        <div className="weather-layer-control">
-          <label><input type="checkbox" checked={showWeather} onChange={(event) => setShowWeather(event.target.checked)} />
-            {' '}Hiện cảnh báo thời tiết trên bản đồ</label>
-          <label><input type="checkbox" checked={showRadar} onChange={(event) => setShowRadar(event.target.checked)} />
-            {' '}Hiện radar mưa (vùng màu xanh đến đỏ là mưa nhẹ đến rất mạnh)</label>
-          {radarError && showRadar && <p className="notice warning" role="status">Chưa tải được radar mưa.</p>}
-          {weatherError && !weatherData && <p className="notice warning" role="status">Chưa tải được cảnh báo thời tiết.</p>}
-          {weatherData && showWeather && <small className="muted">
-            {weatherData.locations.some((place) => place.alerts.length)
-              ? `${weatherData.locations.filter((place) => place.alerts.length).length} khu vực có cảnh báo trong 24 giờ tới (vàng: lưu ý, cam: cảnh báo, đỏ: nguy hiểm). Chấm xám xanh là nơi chưa có cảnh báo; bấm vào để xem lượng mưa và gió dự báo.`
-              : 'Không có cảnh báo thời tiết trong 24 giờ tới. Bấm vào chấm xám xanh để xem lượng mưa và gió dự báo.'}
-            {showRadar ? ' Radar mưa: RainViewer.com.' : ''}
-            {weatherData.stale ? ' Dữ liệu có thể đã cũ.' : ''} {weatherData.disclaimer} {weatherData.attribution}
-          </small>}
-        </div>
-        )}
+        </div>}
         {data && !compact && <>
           {zoom > 10 && <label className="heatmap-opacity-control">
             <span>Độ đậm vùng nhiệt</span>

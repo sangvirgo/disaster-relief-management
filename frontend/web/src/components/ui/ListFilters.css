@@ -16,6 +16,8 @@
 .filter-bar .filter-search input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
 .filter-bar .filter-search button { min-height: 32px; padding: 4px 14px; }
 .list-filters .filter-bar__select { flex: 0 1 220px; }
+/* Caller-owned segmented filters (e.g. mission status) share the search row instead of adding their own vertical padding. */
+.list-filters .segmented { flex: 0 1 auto; margin: 0; padding: 3px; }
 
 @media (max-width: 640px) {
   .list-toolbar__actions { width: 100%; margin-left: 0; }

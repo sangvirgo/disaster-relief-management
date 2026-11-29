@@ -4,6 +4,7 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { Pager } from '../../components/ui/Pager';
 import { StatusBadge } from '../../components/StatusBadge';
+import './campaign-history.css';
 
 export type HistoryItem = {
   occurred_at: string; event_type: string; actor: { id: string; display_name: string | null } | null;
@@ -187,15 +188,17 @@ export function CampaignHistoryTab({ campaigns, campaignId, preferredIds, onCamp
       {!campaigns.length && !loading && <p className="empty">Chưa có chiến dịch trong phạm vi được cấp quyền.</p>}
       {selected && <HistorySummary summary={summary} />}
       {selected && <>
-        <div className="history-filter" role="group" aria-label="Mức chi tiết lịch sử">
-          {(['milestones', 'full'] as const).map(value => <button key={value} type="button" aria-pressed={view === value}
-            className={view === value ? 'active' : ''} onClick={() => { setCursor(''); setItems([]); setNext(''); setView(value); }}>{value === 'milestones' ? 'Mốc chính' : 'Đầy đủ'}</button>)}
+        <div className="history-controls">
+          <div className="history-segment" role="group" aria-label="Mức chi tiết lịch sử">
+            {(['milestones', 'full'] as const).map(value => <button key={value} type="button" aria-pressed={view === value}
+              onClick={() => { setCursor(''); setItems([]); setNext(''); setView(value); }}>{value === 'milestones' ? 'Mốc chính' : 'Đầy đủ'}</button>)}
+          </div>
+          <div className="history-chips" role="group" aria-label="Lọc sự kiện">
+            {(['ALL', 'sos', 'mission', 'coordination'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value}
+              onClick={() => { setCursor(''); setItems([]); setNext(''); setKind(value); }}>{value === 'ALL' ? 'Tất cả' : KIND_LABEL[value]}</button>)}
+          </div>
         </div>
-        <p className="muted">{view === 'milestones' ? 'Các quyết định xử lý và tiến độ cứu hộ. Bản ghi tiếp nhận, gắn chiến dịch và cập nhật kỹ thuật nằm trong Đầy đủ.' : 'Toàn bộ nhật ký, bao gồm tiếp nhận, gắn chiến dịch và các phiên điều phối.'}</p>
-        <div className="history-filter" role="group" aria-label="Lọc sự kiện">
-          {(['ALL', 'sos', 'mission', 'coordination'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value}
-            className={kind === value ? 'active' : ''} onClick={() => { setCursor(''); setItems([]); setNext(''); setKind(value); }}>{value === 'ALL' ? 'Tất cả' : KIND_LABEL[value]}</button>)}
-        </div>
+        <p className="history-hint">{view === 'milestones' ? 'Các quyết định xử lý và tiến độ cứu hộ. Bản ghi tiếp nhận, gắn chiến dịch và cập nhật kỹ thuật nằm trong Đầy đủ.' : 'Toàn bộ nhật ký, bao gồm tiếp nhận, gắn chiến dịch và các phiên điều phối.'}</p>
         {!loading && <Timeline items={items} />}
       </>}
       {selected && <Pager page={pageIndex} hasNext={Boolean(next)} loading={loading} count={items.length} noun="sự kiện"

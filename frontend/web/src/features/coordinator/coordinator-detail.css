@@ -527,6 +527,9 @@
 .ext-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ext-pill--ok { background: #dcfce7; color: #166534; }
 .ext-pill--warn { background: #fef3c7; color: #92400e; }
+.ext-pill--info { background: #dbeafe; color: #1e40af; }
+.external-teams__none { color: var(--color-text-muted); font-size: 13px; }
+.external-teams__table thead th:last-child, .external-teams__actions { text-align: right; }
 .external-teams__age { white-space: nowrap; }
 .external-teams__age--old { color: #b45309; }
 .external-teams__actions { white-space: nowrap; }
