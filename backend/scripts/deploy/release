@@ -59,6 +59,26 @@ registry_login() {
   log 'logged in to ghcr.io'
 }
 
+pull_app_images() { # retry brief registry/network failures before failing the release
+  local attempt=1 max_attempts=3 delay_s=5
+  while (( attempt <= max_attempts )); do
+    if main_compose pull "${APP_IMAGES[@]}"; then
+      if (( attempt > 1 )); then
+        log "image pull succeeded on attempt $attempt/$max_attempts"
+      fi
+      return 0
+    fi
+    if (( attempt == max_attempts )); then
+      log "image pull failed after $max_attempts attempts"
+      return 1
+    fi
+    log "image pull failed (attempt $attempt/$max_attempts); retrying in ${delay_s}s"
+    sleep "$delay_s"
+    attempt=$((attempt + 1))
+    delay_s=$((delay_s * 2))
+  done
+}
+
 checkout_release() { # Compose file and scripts come from Git at the release commit
   [[ "${C48_SKIP_GIT:-0}" == 1 ]] && return 0
   git -C "$ROOT" fetch --quiet origin
@@ -246,12 +266,12 @@ cmd_deploy() {
   set_env_value C48_IMAGE_TAG "$tag"
 
   if (( reset )); then
-    if main_compose pull "${APP_IMAGES[@]}"; then
+    if pull_app_images; then
       # From here on the old data is gone or being replaced: rolling the code back would not bring it back.
       reset_data "$purge" || die "release $tag failed during the data reset; no automatic rollback (the database may already use the new schema). Run 'release deploy $tag --reset-data' again, or 'release rollback' followed by 'reset-demo-data --reset'. The data before the reset is in $STATE_DIR/pre-reset."
       recreate_nginx && wait_healthy && deployed=1
     fi
-  elif main_compose pull "${APP_IMAGES[@]}" && predeploy_dump && migrate && start_stack && wait_healthy; then
+  elif pull_app_images && predeploy_dump && migrate && start_stack && wait_healthy; then
     deployed=1
   fi
 

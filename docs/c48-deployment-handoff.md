@@ -20,7 +20,7 @@ Run the existing Compose stack on one AWS EC2 instance, publish it through a Clo
 | CD (merge to main, SSM, release script) | Works end to end | Same run: SSM sent, four images pulled anonymously, migrate, start, health checks passed |
 | S3 | Three private buckets (two evidence, one backup) with Block Public Access and SSE-S3; EC2 role can put, list and delete objects | `aws s3` test from the host. **Versioning is off.** The 3-day lifecycle rule on the backup bucket was requested but **not verified** |
 | Email (Gmail SMTP) | Operator edited `.env` after three faults were found (port 465 with `secure=false`, empty `IDENTITY_EMAIL_FROM`, a 48-character password instead of a 16-character app password) and reported it fixed | **Delivery not verified by the assistant** |
-| Rollback, pre-deploy dump | Implemented in `backend/scripts/deploy/release` | Tests with fake docker/git/curl only; **no real failure rehearsed** |
+| Rollback, pre-deploy dump | Implemented in `backend/scripts/deploy/release` | A real 2026-11-30 release failure caused by an anonymous GHCR token-endpoint timeout while pulling `identity-api`; the host restored the previous commit and all health checks passed. The failure happened before the pre-deploy dump or migrations, and the database was not restored or changed. |
 
 ## 3. Changes (all merged to `main`)
 
@@ -56,13 +56,13 @@ Run the existing Compose stack on one AWS EC2 instance, publish it through a Clo
 
 ## 6. Not done
 
-Daily backup to S3 (systemd timer, SHA-256 manifest, `pg_restore --list`, keep two) and adapting `scripts/db/backup` and `object-inventory.mjs`, which still assume MinIO; verifying the backup bucket lifecycle; enabling evidence-bucket versioning if wanted; restore and failure drills; Prometheus/Grafana/Alertmanager profile and `/metrics`; Cloudflare tunnel alert and an external uptime monitor; CloudWatch log shipping; `mem_limit` values from `docker stats`; k6 runs; k3s demo; EBS snapshots.
+Daily backup to S3 (systemd timer, SHA-256 manifest, `pg_restore --list`, keep two) and adapting `scripts/db/backup` and `object-inventory.mjs`, which still assume MinIO; verifying the backup bucket lifecycle; enabling evidence-bucket versioning if wanted; database restore and migration-failure drills; Prometheus/Grafana/Alertmanager profile and `/metrics`; Cloudflare tunnel alert and an external uptime monitor; CloudWatch log shipping; `mem_limit` values from `docker stats`; k6 runs; k3s demo; EBS snapshots.
 
 ## 7. Checks actually run
 
-Local: `tsc --noEmit`, eslint (0 errors), jest (170 suites, 1165 tests, with the two known-failing suites excluded), `npm run check:compose-env`, `nginx -t`, node tests (124 of 125, the one failure pre-existing), shell syntax of both deploy scripts, YAML validation of the workflow. CI on GitHub: same gates plus four Docker image builds (including `sharp` on Debian slim). On the host: `curl` to `/health/live`, `release status`, an SMTP `verify()` call (which showed the three mail faults), an S3 put/list/delete test through the instance role. Anonymous `docker manifest inspect` of all four images succeeded.
+Local: `tsc --noEmit`, eslint (0 errors), jest (170 suites, 1165 tests, with the two known-failing suites excluded), `npm run check:compose-env`, `nginx -t`, node tests (124 of 125, the one failure pre-existing), shell syntax of both deploy scripts, YAML validation of the workflow. CI on GitHub: same gates plus four Docker image builds (including `sharp` on Debian slim). On the host: `curl` to `/health/live`, `release status`, an SMTP `verify()` call (which showed the three mail faults), an S3 put/list/delete test through the instance role. Anonymous `docker manifest inspect` of all four images succeeded. On 2026-11-30, deploy `31de5cb68be2fb440d7a5872bba917ed4b0b3c7b` rolled back to `347a6efa175e6c83a60219fe0d7d561a4053b640` after the GHCR anonymous token endpoint timed out pulling `identity-api`; the previous stack passed health checks. No pre-deploy dump or migration ran, so the database needed no restore. The release script now retries image pulls up to three times.
 
-Not run: `reset-demo-data` on the real host (tested with fake docker only), a real rollback, a restore, an evidence upload to S3, an email delivery test, load tests, any phone/GPS test through the public URL.
+Not run: `reset-demo-data` on the real host (tested with fake docker only), a rollback after migrations start, a database restore, an evidence upload to S3, an email delivery test, load tests, any phone/GPS test through the public URL.
 
 ## 8. Environment needed to resume
 

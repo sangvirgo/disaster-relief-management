@@ -2,9 +2,9 @@
 
 | Attribute | Value |
 |---|---|
-| Status | **Implemented, not yet exercised on the real host.** Written 2026-11-22 together with the scripts it describes. |
+| Status | **Implemented and exercised on the real host.** A successful deployment and a pre-migration rollback have run; migration-failure rollback and database restore drills remain open. Written 2026-11-22 and updated 2026-12-01. |
 | Design | [Deployment and operations architecture](c48-deployment-architecture.md) (decisions, trade-offs, open points) |
-| Handoff | [Deployment handoff](c48-deployment-handoff.md) (what was built, verified and left open on 2026-11-22) |
+| Handoff | [Deployment handoff](c48-deployment-handoff.md) (what was built, verified and left open; updated 2026-12-01) |
 | Files | `.github/workflows/deploy.yml`, `backend/.env.production.example`, `backend/scripts/deploy/{init-env,release}`, `backend/infra/compose.yaml`, `backend/infra/nginx/nginx.conf` |
 | Region | The account's project is pinned to **ap-southeast-2 (Sydney)**; the design's `ap-southeast-1` examples become `ap-southeast-2`. |
 
@@ -56,7 +56,7 @@ The seed hashes the password into every demo account (including coordinator and 
 `release deploy <tag>` (the workflow runs it for every push to `main`):
 
 1. checks out the commit, records the previous tag, saves `.env` as `/var/lib/c48/env.previous`;
-2. pulls the four images (the previous ones stay on the host);
+2. pulls the four images (the previous ones stay on the host); a failed pull is retried up to three times with 5- and 10-second delays before the release fails;
 3. takes one verified pre-deploy dump of the three databases (only the latest is kept);
 4. runs the migration jobs, starts the stack with `--wait`, and checks every API `/health/ready` plus `/health/live` through nginx;
 5. on any failure restores the previous commit, `.env` and images automatically and exits non-zero (the pipeline turns red). The database is **not** restored automatically; restore `/var/lib/c48/pre-deploy` only if a migration changed data incompatibly (write migrations expand-then-contract so this is rare).
@@ -204,7 +204,7 @@ gh secret set AWS_SECRET_ACCESS_KEY --env production --repo sangvirgo/disaster-r
 
 ## 6. Known limits and open items
 
-- **Not yet run end to end.** The release script is covered by tests with fake `docker`/`git`/`curl`; the Docker image builds (including `sharp` on Debian slim), S3 access with the instance role, and the SSM deploy have not been exercised on a real host.
+- **Operational coverage is partial.** A successful release and a rollback before database backup/migrations have run on the real host. A migration-failure rollback and database restore drill remain untested. The three-attempt image-pull retry was added after the 2026-11-30 failure and has not yet run on the host.
 - **Test gate exclusions.** CI skips two jest suites and one node test that already fail on a clean `main` (see the comments in `deploy.yml`); remove the exclusions when they are fixed.
 - **IAM role instead of per-service S3 keys.** Response and Logistics share the instance role, so the per-service bucket isolation of the MinIO setup is enforced only in application configuration, not by AWS.
 - **Presigned downloads.** Signed links point at `https://s3.<region>.amazonaws.com/<bucket>/<key>` (path style). The web embeds evidence in `<img>` and `<video>`. Nginx CSP permits the current AWS region host, `https://s3.ap-southeast-2.amazonaws.com`, in `img-src` and `media-src`; update both directives if the evidence bucket moves to another region. Signed links expire after 60 seconds.
