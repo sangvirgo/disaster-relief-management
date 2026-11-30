@@ -49,6 +49,7 @@
 .public-campaign-detail__objective { white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; line-height: 1.7; }
 .detail-record-table { min-width: 500px; }
 .detail-record-table td { overflow-wrap: anywhere; white-space: normal; }
+.detail-record-table tbody th small, .detail-record-table tbody td small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--color-text-muted, #64748b); }
 .record-detail-dialog .count-form { gap: 12px; }
 .record-detail-dialog .count-form__intro h3 { font-size: 16px; }
 .record-detail-dialog .count-form__intro p { font-size: 13px; line-height: 1.5; }

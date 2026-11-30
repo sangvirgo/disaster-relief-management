@@ -42,7 +42,8 @@ type List = {
 };
 type ReferenceOptions = Record<string, { value: string; label: string }[]>;
 const referenceCache = new Map<string, { expiresAt: number; options: ReferenceOptions }>();
-const receiptStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED'] as const;
+const disputeStatuses = ['OPEN', 'RESOLVED'] as const;
+const allReviewStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED', 'OPEN', 'RESOLVED'] as const;
 const receiptStatusOptions = [
   ['DECLARED', 'Đã khai báo'],
   ['COUNTING', 'Đang kiểm đếm'],
@@ -50,6 +51,14 @@ const receiptStatusOptions = [
   ['APPROVED', 'Đã duyệt'],
   ['POSTED', 'Đã ghi sổ'],
   ['REJECTED', 'Bị từ chối'],
+] as const;
+const disputeStatusOptions = [
+  ['OPEN', 'Khiếu nại · Đang mở'],
+  ['RESOLVED', 'Khiếu nại · Đã giải quyết'],
+] as const;
+const allReviewStatusOptions = [
+  ...receiptStatusOptions,
+  ...disputeStatusOptions,
 ] as const;
 const disputeOpenerLabel = (kind: unknown): string => {
   const value = string(kind).toUpperCase();
@@ -152,6 +161,12 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
     label: 'Tìm khiếu nại theo mã phiếu, đợt hoặc lý do', placeholder: 'Mã phiếu, đợt hoặc lý do', statusLabel: 'Trạng thái khiếu nại',
     statuses: [['OPEN', 'Đang mở'], ['RESOLVED', 'Đã giải quyết']],
   };
+  if (page === 'review') return {
+    label: 'Tìm phiếu hoặc khiếu nại theo mã phiếu, người gửi, đợt hoặc lý do',
+    placeholder: 'Mã phiếu, người gửi, đợt hoặc lý do',
+    statusLabel: 'Trạng thái',
+    statuses: allReviewStatusOptions,
+  };
   if (page === 'stock') return {
     label: 'Tìm tồn kho theo vật phẩm hoặc nhóm hàng', placeholder: 'Tên vật phẩm hoặc nhóm hàng', statusLabel: 'Tình trạng tồn',
     statuses: [['IN_STOCK', 'Còn hàng'], ['OUT_OF_STOCK', 'Hết hàng'], ['RESERVED', 'Có hàng đang giữ']],
@@ -162,12 +177,12 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
 export function Operations({ page, user }: { page: string; user: Me }) {
   const rights = roles(user);
   const [asset] = useUrlView('view', assetViews, 'warehouses');
-  const [reviewTab, setReviewTab] = useUrlView('view', reviewViews, 'receipts');
+  const [reviewTab, setReviewTab] = useUrlView('view', reviewViews, 'all');
   const [report, setReport] = useUrlView('view', reportViews, 'stock-summary');
   const [warehouse, setWarehouse] = useState(() => readReportFilters(user.id).warehouse || '');
   const [receiptCampaign, setReceiptCampaign] = useUrlRecord('receipt_campaign');
   const [receiptWarehouse, setReceiptWarehouse] = useUrlRecord('receipt_warehouse');
-  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', receiptStatuses, '');
+  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', allReviewStatuses, '');
   const [seenFilters, setSeenFilters] = useState<{ campaigns: Record<string, string>; warehouses: Record<string, string> }>({ campaigns: {}, warehouses: {} });
   const initialReportFilters = useRef({ warehouse: false });
   const [items, setItems] = useState<Row[]>([]);
@@ -322,11 +337,18 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   if ((page === 'stock' || (page === 'reports' && report === 'stock-summary')) && warehouse)
     params.set('warehouse_id', warehouse);
   if (cursor) params.set('cursor', cursor);
+  const isDisputeStatus = (disputeStatuses as readonly string[]).includes(receiptStatus);
+  const isMergedReview = page === 'review' && reviewTab === 'all';
   const isReceiptList = page === 'intake' || (page === 'review' && reviewTab === 'receipts');
   const isDisputeList = page === 'review' && reviewTab === 'disputes';
+  const isDisputeItem = (item: Row | null | undefined) =>
+    Boolean(item && (item._recordKind === 'dispute' || isDisputeList || (item.opened_at != null && item.delivery_id != null)));
+  const isDisputeSelected = isDisputeItem(selected);
+  const showReceiptScopeFilters = isReceiptList || (isMergedReview && !isDisputeStatus);
   const listFilter = operationListFilter(page, reviewTab);
   if (listFilter && listSearch) params.set('q', listSearch);
-  if (listFilter?.statuses && !isReceiptList && listStatus) params.set('status', listStatus);
+  if (listFilter?.statuses && page !== 'review' && !isReceiptList && listStatus) params.set('status', listStatus);
+  if (isDisputeList && receiptStatus) params.set('status', receiptStatus);
   if (isReceiptList) {
     if (receiptCampaign) params.set('campaign_id', receiptCampaign);
     if (receiptWarehouse) params.set('warehouse_id', receiptWarehouse);
@@ -350,15 +372,61 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     setLoading(true);
     setError('');
     if (!cursor) setItems([]);
-    api<List>('logistics', path)
+    const loadList = async () => {
+      if (isMergedReview) {
+        const parsedCursor = (() => {
+          if (!cursor) return { r: '', d: '' };
+          try {
+            const parsed = JSON.parse(cursor) as { r?: string | null; d?: string | null };
+            return { r: parsed.r ?? null, d: parsed.d ?? null };
+          } catch {
+            return { r: '', d: '' };
+          }
+        })();
+        const needReceipts = !isDisputeStatus && parsedCursor.r !== null;
+        const needDisputes = !receiptCampaign && !receiptWarehouse && (!receiptStatus || isDisputeStatus) && parsedCursor.d !== null;
+        const receiptParams = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+        if (listSearch) receiptParams.set('q', listSearch);
+        if (receiptCampaign) receiptParams.set('campaign_id', receiptCampaign);
+        if (receiptWarehouse) receiptParams.set('warehouse_id', receiptWarehouse);
+        if (receiptStatus && !isDisputeStatus) receiptParams.set('status', receiptStatus);
+        if (parsedCursor.r) receiptParams.set('cursor', parsedCursor.r);
+        const disputeParams = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+        if (listSearch) disputeParams.set('q', listSearch);
+        if (isDisputeStatus) disputeParams.set('status', receiptStatus);
+        if (parsedCursor.d) disputeParams.set('cursor', parsedCursor.d);
+        const [receiptRes, disputeRes] = await Promise.all([
+          needReceipts ? api<List>('logistics', `/donation-deliveries?${receiptParams}`) : Promise.resolve<List>({ items: [] }),
+          needDisputes ? api<List>('logistics', `/donation-disputes?${disputeParams}`) : Promise.resolve<List>({ items: [] }),
+        ]);
+        const merged: Row[] = [
+          ...(receiptRes.items || []).map((item): Row => ({ ...item, _recordKind: 'receipt' })),
+          ...(disputeRes.items || []).map((item): Row => ({ ...item, _recordKind: 'dispute' })),
+        ].sort((a, b) => Date.parse(string(b.created_at || b.opened_at)) - Date.parse(string(a.created_at || a.opened_at)));
+        const nextR = receiptRes.next_cursor || (receiptRes.more ? receiptRes.cursor || null : null);
+        const nextD = disputeRes.next_cursor || (disputeRes.more ? disputeRes.cursor || null : null);
+        return {
+          items: merged,
+          nextCursor: nextR || nextD ? JSON.stringify({ r: nextR, d: nextD }) : null,
+          generatedAt: receiptRes.generated_at || disputeRes.generated_at || '',
+        };
+      }
+      const value = await api<List>('logistics', path);
+      return {
+        items: value.items || [],
+        nextCursor: value.next_cursor || (value.more ? value.cursor || null : null),
+        generatedAt: value.generated_at || '',
+      };
+    };
+    loadList()
       .then((value) => {
         if (live) {
-          setItems(value.items || []);
+          setItems(value.items);
           setSelected(current => current
-            ? value.items?.find(item => operationRecordKey(item) === operationRecordKey(current)) || (cursor ? current : null)
+            ? value.items.find(item => operationRecordKey(item) === operationRecordKey(current)) || (cursor ? current : null)
             : null);
-          setNext(value.next_cursor || (value.more ? value.cursor || null : null));
-          setGeneratedAt(value.generated_at || '');
+          setNext(value.nextCursor);
+          setGeneratedAt(value.generatedAt);
         }
       })
       .catch((cause) => {
@@ -370,7 +438,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     return () => {
       live = false;
     };
-  }, [path, ready, revision]);
+  }, [path, ready, revision, isMergedReview, isDisputeStatus, receiptCampaign, receiptWarehouse, receiptStatus, listSearch, cursor]);
   useEffect(() => {
     if (!selected) {
       setDetail(null);
@@ -379,7 +447,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     let live = true;
     setDetail(null);
     const detailPath =
-      page === 'intake' || (page === 'review' && reviewTab === 'receipts')
+      page === 'intake' || (page === 'review' && !isDisputeItem(selected))
         ? selected.receipt_id
           ? `/donation-receipts/${selected.receipt_id}`
           : ''
@@ -402,7 +470,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   function done() {
     // Keep workflow records open so staff can follow the next processing step.
     const keepDetail = ((page === 'intake' || page === 'review') && selected?.receipt_id)
-      || ((page === 'assets' || page === 'drives' || (page === 'review' && reviewTab === 'disputes')) && selected?.id);
+      || ((page === 'assets' || page === 'drives' || isDisputeSelected) && selected?.id);
     if (!keepDetail) setSelected(null);
     setDetail(null);
     setDetailTab('overview');
@@ -441,19 +509,20 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const inlineActions = page === 'intake' || page === 'review';
   const stockDetail = page === 'stock' || (page === 'reports' && report === 'stock-summary');
   const receiptId =
-    page === 'intake' || (page === 'review' && reviewTab === 'receipts')
+    page === 'intake' || (page === 'review' && !isDisputeSelected)
       ? string(selected?.receipt_id)
       : '';
   const count = detail?.count as Row | null | undefined;
   const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
-  const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && reviewTab === 'receipts'));
+  const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && !isDisputeSelected));
   const canCreatePage = page === 'drives' && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'));
   function clearReceiptFilters() {
     const url = new URL(window.location.href);
     url.searchParams.delete('receipt_campaign');
     url.searchParams.delete('receipt_warehouse');
     url.searchParams.set('receipt_status', '');
+    if (page === 'review') url.searchParams.set('view', 'all');
     window.history.pushState(null, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
@@ -475,48 +544,40 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   return (
     <div className={`operations-workspace${page === 'assets' && asset === 'warehouses' ? ' operations-workspace--warehouse-map' : ''}`}>
       <section className="card">
-        {page === 'review' && (
-          <div className="receipt-status-filters" role="group" aria-label="Loại hồ sơ cần duyệt">
-            <button
-              type="button"
-              aria-pressed={reviewTab === 'receipts'} className={reviewTab === 'receipts' ? 'active' : ''}
-              onClick={() => {
-                setReviewTab('receipts');
-                setCursor('');
-                setSelected(null);
-              }}
-            >
-              Biên nhận
-            </button>
-            <button
-              type="button"
-              aria-pressed={reviewTab === 'disputes'} className={reviewTab === 'disputes' ? 'active' : ''}
-              onClick={() => {
-                setReviewTab('disputes');
-                setCursor('');
-                setSelected(null);
-              }}
-            >
-              Khiếu nại
-            </button>
-          </div>
-        )}
         {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
           searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
           {...(listFilter.statuses ? {
-            status: isReceiptList ? receiptStatus : listStatus,
+            status: page === 'review' || isReceiptList ? receiptStatus : listStatus,
             statuses: listFilter.statuses,
             statusLabel: listFilter.statusLabel,
             onStatus: (value: string) => {
-              if (isReceiptList) setReceiptStatus(value);
+              if (page === 'review' || isReceiptList) setReceiptStatus(value);
               else setListStatus(value);
               setCursor(''); setSelected(null); setDetail(null);
             },
           } : {})}
-          extraActive={isReceiptList && Boolean(receiptCampaign || receiptWarehouse)}
-          onClear={isReceiptList ? clearReceiptFilters : undefined}
+          extraActive={Boolean(
+            (showReceiptScopeFilters && (receiptCampaign || receiptWarehouse)) ||
+            (page === 'review' && reviewTab !== 'all')
+          )}
+          onClear={page === 'review' || isReceiptList ? clearReceiptFilters : undefined}
           summary={<><strong>{items.length}</strong> mục trên trang</>} actions={pageActions}>
-          {isReceiptList && <>
+          {page === 'review' && (
+            <span className="filter-bar__select" data-static-label>
+              <Dropdown aria-label="Loại hồ sơ" value={reviewTab} onChange={(event) => {
+                const nextTab = event.target.value as (typeof reviewViews)[number];
+                setReviewTab(nextTab);
+                if (nextTab === 'disputes' && receiptStatus && !(disputeStatuses as readonly string[]).includes(receiptStatus)) setReceiptStatus('');
+                if (nextTab === 'receipts' && (disputeStatuses as readonly string[]).includes(receiptStatus)) setReceiptStatus('');
+                setCursor(''); setSelected(null); setDetail(null);
+              }}>
+                <option value="all">Tất cả (Biên nhận & Khiếu nại)</option>
+                <option value="receipts">Biên nhận</option>
+                <option value="disputes">Khiếu nại</option>
+              </Dropdown>
+            </span>
+          )}
+          {showReceiptScopeFilters && <>
             <span className="filter-bar__select" data-static-label>
               <Dropdown aria-label="Chiến dịch" value={receiptCampaign} onChange={(event) => { setReceiptCampaign(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
                 <option value="">Tất cả chiến dịch</option>
@@ -655,9 +716,11 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         ) : page === 'assets' ? null : (
           <div className="operations-table-scroll" role="region" aria-label={`Bảng ${headings[page] || 'bản ghi'}`} tabIndex={0}>
             <table className={`operations-record-table${page === 'drives' ? ' operations-record-table--drives' : ''}`}>
-              <thead><tr><th scope="col">{page === 'assets' ? 'Kho' : page === 'intake' ? 'Người đóng góp' : page === 'review' ? 'Mã phiếu' : page === 'drives' ? 'Đợt quyên góp' : 'Vật phẩm'}</th>{page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
+              <thead><tr><th scope="col">{page === 'assets' ? 'Kho' : page === 'intake' ? 'Người đóng góp' : page === 'review' ? 'Mã phiếu' : page === 'drives' ? 'Đợt quyên góp' : 'Vật phẩm'}</th>
+                {page === 'review' && <th scope="col">Loại</th>}
+                {page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
                 {page === 'drives' && <><th scope="col">Nhu cầu và tiến độ</th><th scope="col">Lượt đóng góp</th></>}
-                <th scope="col">{page === 'drives' ? 'Thời gian mở' : isDisputeList ? 'Mở lúc' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <th scope="col">{page === 'drives' ? 'Thời gian mở' : isDisputeList ? 'Mở lúc' : isMergedReview ? 'Thời gian' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{items.map((item) => <tr key={operationRecordKey(item)}>
                 <th scope="row">{page === 'assets' && asset === 'warehouses' && item.id
                   ? <a className="table-row-link" href={`?workspace=operations&page=assets&view=warehouses&warehouse_id=${encodeURIComponent(item.id)}&warehouse_name=${encodeURIComponent(recordTitle(page, item))}`} aria-label={`Xem tồn kho ${recordTitle(page, item)}`}>{recordTitle(page, item)}</a>
@@ -666,6 +729,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     {string(item.warehouse_name) || 'Kho tiếp nhận chưa rõ'}
                     {' · '}{item.campaign_id ? references.campaignNames?.find((option) => option.value === item.campaign_id)?.label || 'Có chiến dịch liên kết' : 'Không liên kết chiến dịch'}
                   </small>}</th>
+                {page === 'review' && <td>{isDisputeItem(item) ? <span className="chip">Khiếu nại</span> : <span className="chip">Biên nhận</span>}</td>}
                 {page === 'drives' && <td><DriveNeedProgress items={Array.isArray(item.items) ? item.items as Row[] : []} /></td>}
                 {page === 'drives' && <td className="drive-row__donations">
                   <strong>{Number(item.delivery_count ?? 0)}</strong> lượt
@@ -687,9 +751,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         )}
         {page !== 'assets' && <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />}
       </section>
-      {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog${page === 'drives' && selected ? ' drive-detail-dialog' : ''}${isDisputeList && selected ? ' dispute-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={closeDetail} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
+      {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog${page === 'drives' && selected ? ' drive-detail-dialog' : ''}${isDisputeSelected ? ' dispute-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={closeDetail} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
-        {selected && detail && isDisputeList ? (
+        {selected && detail && isDisputeSelected ? (
           <div className="dispute-detail">
             <div className="dispute-detail__meta-bar">
               <span className="dispute-detail__drive">{string(detail.drive_title) || string(selected.drive_title) || 'Đợt quyên góp'}</span>
@@ -806,7 +870,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     ? `Vĩ độ ${coordinates[1]} · Kinh độ ${coordinates[0]}` : 'Chưa khai báo vị trí';
                 })()}</span></p>}
               </>}
-              {page === 'review' && reviewTab === 'disputes' && (
+              {page === 'review' && isDisputeSelected && (
                 <>
                   <p>
                     <strong>Đợt quyên góp</strong>

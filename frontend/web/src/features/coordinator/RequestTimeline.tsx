@@ -4,10 +4,73 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { label, timeLabel } from '../../i18n/labels';
 
-type Event = { id: string; event_type: string; occurred_at: string; reason?: string | null };
-type EventPage = { items: Event[]; more: boolean; cursor?: string };
+type MissionContext = {
+  team_name: string;
+  mission_kind?: string | null;
+  to_status?: string | null;
+  reason?: string | null;
+  outcome_note?: string | null;
+  recorded_basis?: string | null;
+  reported_by?: string | null;
+};
 
-export function RequestTimeline({ requestId, initial }: { requestId: string; initial: EventPage }) {
+type Event = {
+  id: string;
+  event_type: string;
+  occurred_at: string;
+  reason?: string | null;
+  payload?: Record<string, unknown> | null;
+  mission_context?: MissionContext;
+};
+type EventPage = { items: Event[]; more: boolean; cursor?: string };
+type MissionLookupItem = { id: string; team_name: string };
+
+const missionStatusEventType: Record<string, string> = {
+  ACCEPTED: 'MISSION_ACCEPTED',
+  DECLINED: 'MISSION_DECLINED',
+  EN_ROUTE: 'MISSION_EN_ROUTE',
+  ON_SCENE: 'MISSION_ON_SCENE',
+  COMPLETED: 'MISSION_COMPLETED',
+  FAILED: 'MISSION_FAILED',
+  CANCELLED: 'MISSION_CANCELLED',
+};
+
+const recordedBasisLabel: Record<string, string> = {
+  RADIO: 'Bộ đàm',
+  PHONE: 'Điện thoại',
+  IN_PERSON: 'Trao đổi trực tiếp',
+  OTHER: 'Cách khác',
+};
+
+function formatTimelineEventTitle(event: Event, missionTeamById: Map<string, string>): string {
+  const ctx = event.mission_context;
+  const missionId = typeof event.payload?.mission_id === 'string' ? event.payload.mission_id : '';
+  const teamName = ctx?.team_name || (missionId ? missionTeamById.get(missionId) : undefined);
+  if (event.event_type === 'MISSION_PROGRESS_UPDATED') {
+    const mappedType = ctx?.to_status ? missionStatusEventType[ctx.to_status] : undefined;
+    const actionLabel = mappedType ? label(mappedType) : (ctx?.to_status ? label(ctx.to_status) : label(event.event_type));
+    return teamName ? `${teamName} · ${actionLabel}` : actionLabel;
+  }
+  if ((event.event_type === 'MISSION_OFFERED' || event.event_type === 'MISSION_FAILURE_REVIEW') && teamName) {
+    return `${label(event.event_type)} (${teamName})`;
+  }
+  return label(event.event_type);
+}
+
+function formatTimelineEventNote(event: Event): string {
+  const ctx = event.mission_context;
+  const parts = [event.reason, ctx?.reason, ctx?.outcome_note]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter((value, index, list) => Boolean(value) && list.indexOf(value) === index);
+  if (ctx?.recorded_basis) {
+    const basis = recordedBasisLabel[ctx.recorded_basis] ?? 'Cách khác';
+    parts.push(`Ghi nhận thay · ${basis}${ctx.reported_by ? ` · người báo: ${ctx.reported_by}` : ''}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : '—';
+}
+
+export function RequestTimeline({ requestId, initial, missions = [] }: { requestId: string; initial: EventPage; missions?: MissionLookupItem[] }) {
+  const missionTeamById = new Map(missions.map((mission) => [mission.id, mission.team_name]));
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
   const [result, setResult] = useState<{ key: string; data: EventPage } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,7 +101,7 @@ export function RequestTimeline({ requestId, initial }: { requestId: string; ini
     {!loading && !error && !events.length && <p className="muted">Chưa có sự kiện trong lịch sử.</p>}
     {events.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table detail-record-table">
       <thead><tr><th scope="col">Diễn biến</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
-      <tbody>{events.map(event => <tr key={event.id}><th scope="row">{label(event.event_type)}</th><td className="workspace-table__time">{timeLabel(event.occurred_at)}</td><td>{event.reason || '—'}</td></tr>)}</tbody>
+      <tbody>{events.map(event => <tr key={event.id}><th scope="row">{formatTimelineEventTitle(event, missionTeamById)}</th><td className="workspace-table__time">{timeLabel(event.occurred_at)}</td><td>{formatTimelineEventNote(event)}</td></tr>)}</tbody>
     </table></div>}
     <Pager page={page} count={events.length} noun="sự kiện" loading={loading} hasNext={Boolean(data?.more && data.cursor)} onPrev={prev} onNext={() => { if (data?.cursor) setCursor(data.cursor); }} />
   </section>;

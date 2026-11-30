@@ -3,8 +3,20 @@ import type { SupplementReviewDto, VerifyRequestDto } from './request-operations
 import type { RequestEventRow } from './request-operations.types';
 
 export function eventView(event: RequestEventRow): Record<string, unknown> {
+  const missionContext = event.mission_team_name
+    ? {
+        team_name: event.mission_team_name,
+        mission_kind: event.mission_kind ?? null,
+        to_status: event.mission_to_status ?? null,
+        reason: event.mission_reason ?? null,
+        outcome_note: event.mission_outcome_note ?? null,
+        recorded_basis: event.mission_recorded_basis ?? null,
+        reported_by: event.mission_reported_by ?? null,
+      }
+    : undefined;
   return { id: event.id, event_type: event.event_type, visibility: event.visibility, from_status: event.from_status,
-    to_status: event.to_status, reason: event.reason, payload: event.payload, actor_user_id: event.actor_user_id, occurred_at: toIso(event.occurred_at) };
+    to_status: event.to_status, reason: event.reason, payload: event.payload, actor_user_id: event.actor_user_id, occurred_at: toIso(event.occurred_at),
+    ...(missionContext ? { mission_context: missionContext } : {}) };
 }
 
 export function decisionView(row: Record<string, unknown>): Record<string, unknown> {

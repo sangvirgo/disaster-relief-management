@@ -179,9 +179,9 @@ export class RequestOperationsQueriesService {
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
         `SELECT m.id,m.status,m.version,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,m.suggested_team_id,m.override_reason,
-                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,e.recorded_basis,e.reported_by
+                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,e.outcome_note AS last_outcome_note,e.recorded_basis,e.reported_by
            FROM mission m JOIN rescue_team t ON t.id=m.team_id
-           LEFT JOIN LATERAL (SELECT to_status,occurred_at,reason,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
+           LEFT JOIN LATERAL (SELECT to_status,occurred_at,reason,outcome_note,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
           WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
@@ -400,11 +400,36 @@ export class RequestOperationsQueriesService {
     const filters = { request_id: requestId, visibility: 'STAFF_TIMELINE', user_id: session.userId };
     const cursor = rawCursor ? decodeKeysetCursor(rawCursor, filters) : undefined;
     const rows = await queryable.query(
-      `SELECT id,event_type,visibility,from_status,to_status,reason,payload,occurred_at,actor_user_id,
-              to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_occurred_at
-         FROM request_event WHERE request_id=$1
-          AND ($2::timestamptz IS NULL OR (occurred_at,id)<($2::timestamptz,$3::uuid))
-        ORDER BY occurred_at DESC,id DESC LIMIT $4`,
+      `WITH paged AS (
+         SELECT id,event_type,visibility,from_status,to_status,reason,payload,occurred_at,actor_user_id,
+                to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_occurred_at
+           FROM request_event WHERE request_id=$1
+            AND ($2::timestamptz IS NULL OR (occurred_at,id)<($2::timestamptz,$3::uuid))
+          ORDER BY occurred_at DESC,id DESC LIMIT $4
+       )
+       SELECT p.*,
+              t.name AS mission_team_name,
+              m.mission_kind AS mission_kind,
+              me.to_status AS mission_to_status,
+              me.reason AS mission_reason,
+              me.outcome_note AS mission_outcome_note,
+              me.recorded_basis AS mission_recorded_basis,
+              me.reported_by AS mission_reported_by
+         FROM paged p
+         LEFT JOIN mission m ON m.id = CASE
+           WHEN (p.payload->>'mission_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN (p.payload->>'mission_id')::uuid
+           ELSE NULL
+         END
+         LEFT JOIN rescue_team t ON t.id = m.team_id
+         LEFT JOIN LATERAL (
+           SELECT to_status,reason,outcome_note,recorded_basis,reported_by
+             FROM mission_event
+            WHERE mission_id=m.id
+              AND occurred_at <= p.occurred_at + interval '1 second'
+            ORDER BY occurred_at DESC,id DESC LIMIT 1
+         ) me ON p.event_type='MISSION_PROGRESS_UPDATED' AND m.id IS NOT NULL
+        ORDER BY p.occurred_at DESC,p.id DESC`,
       [requestId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],
     ) as RequestEventRow[];
     const more = rows.length > limit;

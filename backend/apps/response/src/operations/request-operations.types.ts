@@ -64,6 +64,13 @@ export interface RequestEventRow {
   occurred_at: Date | string;
   cursor_occurred_at: string;
   actor_user_id: string | null;
+  mission_team_name?: string | null;
+  mission_kind?: string | null;
+  mission_to_status?: string | null;
+  mission_reason?: string | null;
+  mission_outcome_note?: string | null;
+  mission_recorded_basis?: string | null;
+  mission_reported_by?: string | null;
 }
 
 export interface ValidatedSourceRefs {

@@ -10,7 +10,6 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { CommandForm, type CommandSpec } from '../../components/CommandForm';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { AsyncRequestForm } from './AsyncRequestForm';
-import { hasCurrentFailureReview } from './missionFailureReview';
 import { HeatmapPanel } from './HeatmapPanel';
 import { ContactAttemptPanel } from './ContactAttemptPanel';
 import { ExternalTeamsPanel } from './ExternalTeamsPanel';
@@ -172,6 +171,7 @@ type Detail = QueueItem & {
       last_status?: string | null;
       last_occurred_at?: string | null;
       last_reason?: string | null;
+      last_outcome_note?: string | null;
       recorded_basis?: string | null;
       reported_by?: string | null;
     }[];
@@ -287,19 +287,23 @@ function DuplicateComparison({ id, code }: { id: string; code: string }) {
   </div>;
 }
 
-function MissionOutcome({ id }: { id: string }) {
-  const [events, setEvents] = useState<{ reason?: string; outcome_note?: string; to_status?: string; occurred_at?: string }[]>([]);
-  const [error, setError] = useState('');
+function MissionOutcomeNote({ id }: { id: string }) {
+  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    api<{ timeline: { items: typeof events } }>('response', '/missions/' + id)
-      .then((value) => { if (live) setEvents(value.timeline.items); })
-      .catch((cause) => { if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải ghi chú nhiệm vụ.'); });
+    api<{ timeline: { items: { reason?: string | null; outcome_note?: string | null }[] } }>('response', '/missions/' + id)
+      .then((value) => {
+        if (!live) return;
+        const parts = value.timeline.items
+          .flatMap((event) => [event.reason, event.outcome_note])
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter((item, index, list) => Boolean(item) && list.indexOf(item) === index);
+        setNote(parts.length > 0 ? parts.join(' · ') : null);
+      })
+      .catch(() => { /* ignore fallback fetch failure */ });
     return () => { live = false; };
   }, [id]);
-  return <>{events.filter((event) => event.reason || event.outcome_note).map((event, index) => <p key={index}>
-    <strong>{label(event.to_status)}:</strong> {event.reason}{event.reason && event.outcome_note ? ' · ' : ''}{event.outcome_note}
-  </p>)}{error && <p role="alert" className="notice error">{error}</p>}</>;
+  return <>{note || '—'}</>;
 }
 
 function SosCommandPopup({ spec, onSuccess, onStale }: { spec: CommandSpec; onSuccess: () => void; onStale: () => void }) {
@@ -1879,48 +1883,49 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               )}
             </fieldset>
             {detail.mission_history && detail.mission_history.items.length > 0 && (
-              <details className="sos-fold" open={detail.mission_history.items.some((mission) => mission.status === 'DECLINED')}><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
+              <details className="sos-fold" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
               <section>
-                <div className="record-list">
-                  {detail.mission_history.items.map((mission) => (
-                    <div className="candidate" key={mission.id}>
-                      <strong>
-                        {mission.team_name} · {label(mission.mission_kind)}
-                      </strong>
-                      <p>
-                        {label(mission.status)} · {timeLabel(mission.created_at)}
-                        {mission.last_status ? ` · Cập nhật: ${label(mission.last_status)}` : ''}
-                        {mission.recorded_basis ? ` · ${recordedByLabel(mission.recorded_basis, mission.reported_by)}` : ''}
-                        {mission.last_occurred_at ? ` · lúc ${timeLabel(mission.last_occurred_at)}` : ''}
-                      </p>
-                      {mission.status === 'DECLINED' && mission.last_reason && <p className="mission-history-decline-reason"><strong>Lý do đội từ chối:</strong> {mission.last_reason}</p>}
-                      <MissionOutcome key={mission.id + mission.status} id={mission.id} />
-                      {mission.override_reason && (
-                        <p>Lý do chọn đội khác đề xuất: {mission.override_reason}</p>
-                      )}
-                      {mission.status === 'FAILED' &&
-                        ['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
-                        !hasCurrentFailureReview(mission, detail.timeline.items) && command({
-                          title: 'Rà soát nhiệm vụ thất bại',
-                          service: 'response',
-                          path: `/missions/${mission.id}/review-failure`,
-                          version: detail.version,
-                          fields: [
-                            { name: 'disposition', label: 'Kết luận xử lý', type: 'select', required: true,
-                              options: [
-                                { value: 'REPLACED', label: 'Đã thay bằng nhiệm vụ hoàn thành' },
-                                { value: 'NO_FURTHER_ACTION', label: 'Không cần giao thêm đội' },
-                                { value: 'REFERRED', label: 'Đã chuyển cơ quan có thẩm quyền' },
-                              ] },
-                            { name: 'replacement_mission_id', label: 'Nhiệm vụ thay thế đã hoàn thành', type: 'select', required: true,
-                              visibleWhen: { field: 'disposition', value: 'REPLACED' },
-                              options: detail.mission_history?.items.filter((item) => item.status === 'COMPLETED' && item.id !== mission.id)
-                                .map((item) => ({ value: item.id, label: `${item.team_name} · ${item.id.slice(0, 8)}` })) || [] },
-                            { name: 'reason', label: 'Căn cứ rà soát', type: 'textarea', required: true, maxLength: 2000 },
-                          ],
-                        })}
-                    </div>
-                  ))}
+                <div className="workspace-table-scroll">
+                  <table className="workspace-table detail-record-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Đội / Nhiệm vụ</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Thời điểm</th>
+                        <th scope="col">Ghi nhận / Lý do</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.mission_history.items.map((mission) => {
+                        const notes = [
+                          mission.last_reason ? (mission.status === 'DECLINED' ? `Lý do từ chối: ${mission.last_reason}` : mission.last_reason) : '',
+                          mission.last_outcome_note ?? '',
+                          mission.override_reason ? `Đổi đội đề xuất: ${mission.override_reason}` : '',
+                        ]
+                          .map((value) => value.trim())
+                          .filter((value, index, list) => Boolean(value) && list.indexOf(value) === index);
+                        const recordedBy = recordedByLabel(mission.recorded_basis, mission.reported_by);
+                        const needFallbackNote = notes.length === 0 && mission.last_outcome_note === undefined;
+                        return (
+                          <tr key={mission.id}>
+                            <th scope="row">
+                              {mission.team_name}
+                              <small>{label(mission.mission_kind)}</small>
+                            </th>
+                            <td>
+                              {label(mission.status)}
+                              {recordedBy && <small>{recordedBy}</small>}
+                            </td>
+                            <td className="workspace-table__time">
+                              {timeLabel(mission.created_at)}
+                              {mission.last_occurred_at && <small>Cập nhật: {timeLabel(mission.last_occurred_at)}</small>}
+                            </td>
+                            <td>{notes.length > 0 ? notes.join(' · ') : (needFallbackNote ? <MissionOutcomeNote id={mission.id} /> : '—')}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </section></details>
             )}
@@ -1932,6 +1937,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               key={`timeline-${detail.id}-${detail.version}-${detail.timeline.items[0]?.id ?? 'empty'}`}
               requestId={detail.id}
               initial={detail.timeline}
+              missions={detail.mission_history?.items}
             />
             </div>
             </div>

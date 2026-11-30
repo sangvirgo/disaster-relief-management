@@ -702,7 +702,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   }, [draftScope, currentDraftScope, currentUserId, activeMission?.id, activeMission?.status, canManageMission, outcomeNote, progressNote, declineReason, showCompleteForm, showFailForm]);
   useUnsavedWork(hasMissionDraft && !draftSaved, 'Trình duyệt chưa lưu được ghi chú nhiệm vụ. Rời trang sẽ mất nội dung chưa gửi. Bạn vẫn muốn rời đi?');
   const currentSituation = activeMission?.current_situation;
-  const missionDescription = (currentSituation ? currentSituation.description : activeMission?.description) || 'Chưa có mô tả tình huống được cung cấp.';
+  const rawMissionDescription = (currentSituation ? currentSituation.description : activeMission?.description)?.trim() || '';
+  const missionDescription = rawMissionDescription || 'Chưa có mô tả tình huống được cung cấp.';
   const hasUpdateMarker = /Cập nhật\s*:/iu.test(missionDescription);
   // Mission destination remains the approved assignment; a later SOS location needs coordinator review.
   const situationLocation = activeMission?.location;
@@ -1026,16 +1027,18 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
             {missionLoading && <p role="status">Đang tải hồ sơ nhiệm vụ…</p>}
             {activeMission && (
               <div className="volunteer-mission-detail">
-                <div className="volunteer-mission-summary">
-                  <div className="volunteer-mission-summary__identity">
-                    <small>NV-{activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()} · Giao {timeLabel(activeMission.created_at)}</small>
-                    <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ NV-${activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()}`}</h3>
-                    <p>{activeMission.team.name}</p>
+                <div className="volunteer-mission-hero">
+                  <div className="volunteer-mission-summary">
+                    <div className="volunteer-mission-summary__identity">
+                      <small>NV-{activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()} · Giao {timeLabel(activeMission.created_at)}</small>
+                      <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ NV-${activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()}`}</h3>
+                      <p>{activeMission.team.name}</p>
+                    </div>
+                    <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
                   </div>
-                  <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
+                  <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
+                    reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
                 </div>
-                <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
-                  reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
                 {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {canManageMission && hasMissionDraft && <div className="mission-draft-notice" role="status">
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>
@@ -1050,47 +1053,16 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   className="volunteer-mission-tabs"
                 />
                 <section
-                  className={`volunteer-mission-panel${missionDetailTab === 'overview' ? ' volunteer-mission-panel--overview' : ''}`}
+                  className={`volunteer-mission-panel${missionDetailTab === 'overview' ? ` volunteer-mission-panel--overview${requestEvidence.length > 0 ? ' has-media' : ''}` : ''}`}
                   id="volunteer-mission-tabpanel"
                   role="tabpanel"
                   aria-labelledby={`volunteer-mission-tab-${missionDetailTab}`}
                   tabIndex={0}
                 >
                 <div className="volunteer-mission-work" hidden={missionDetailTab !== 'overview'}>
-                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-main">
-                <div className="volunteer-mission-facts">
-                  <div><small>Số người cần hỗ trợ</small><strong>{currentSituation ? currentSituation.people_affected ?? 'Chưa rõ' : activeMission.people_affected ?? 'Chưa rõ'}</strong></div>
-                  {currentSituation?.children_count != null && <div><small>Trẻ em</small><strong>{currentSituation.children_count}</strong></div>}
-                  {currentSituation?.elderly_count != null && <div><small>Người cao tuổi</small><strong>{currentSituation.elderly_count}</strong></div>}
-
-
-                </div>
-
-                <div className="volunteer-mission-context">
-                  <div className="mission-brief-heading"><h3>Tình huống cần xử lý</h3>
-                  {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
-                  {missionDescription.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
-                    const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
-                    return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
-                  })}
-                  {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
-                  {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường bên dưới dùng vị trí lúc giao nhiệm vụ.</p>}
-                </div>
-
-                {(currentSituation ? currentSituation.declared_danger : activeMission.declared_danger) && (
-                  <p className="notice warning volunteer-mission-danger">
-                    Người báo cho biết có nguy hiểm tính mạng cần hỗ trợ khẩn cấp.
-                  </p>
-                )}
-
-                </div>}
-
-                <div hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
                 {['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) ? (
-                  <h3>{canManageMission ? 'Cập nhật tiến độ' : 'Tiến độ nhiệm vụ'}</h3>
-                ) : (
-                  <section className={`mission-result-summary${activeMission.status === 'COMPLETED' ? '' : ' mission-result-summary--neutral'}`} aria-label="Kết quả nhiệm vụ"><span className="mission-result-summary__icon" aria-hidden="true">{activeMission.status === 'COMPLETED' ? '✓' : '–'}</span><div><h3>{activeMission.status === 'COMPLETED' ? 'Đội đã hoàn thành nhiệm vụ' : 'Nhiệm vụ đã kết thúc'}</h3>{missionResultNote && <p>{missionResultNote}</p>}</div></section>
-                )}
+                <div hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
+                  <h3>{canManageMission ? 'Thao tác nhiệm vụ' : 'Tiến độ nhiệm vụ'}</h3>
                 {!canManageMission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) && (
                   <p className="notice">
                     Bạn có thể xem nhiệm vụ và minh chứng. Đội trưởng phụ trách tiếp nhận, cập nhật tiến độ và báo cáo kết quả.
@@ -1279,16 +1251,67 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
                 </div>
-                {missionDetailTab === 'overview' && requestEvidence.length > 0 && <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS"><div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Thông tin hiện trường do người báo cung cấp</small></div><EvidenceGallery items={requestEvidence} /></section>}
-                </div>
-
-                {missionDetailTab === 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
-                {activeMission.status !== 'OFFERED' && (
-                  <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />
+                ) : (
+                  <section className={`mission-result-summary${activeMission.status === 'COMPLETED' ? '' : ' mission-result-summary--neutral'}`} aria-label="Kết quả nhiệm vụ">
+                    <span className="mission-result-summary__icon" aria-hidden="true">{activeMission.status === 'COMPLETED' ? '✓' : '–'}</span>
+                    <div>
+                      <h3>{activeMission.status === 'COMPLETED' ? 'Đội đã hoàn thành nhiệm vụ' : 'Nhiệm vụ đã kết thúc'}</h3>
+                      {missionResultNote && <p>{missionResultNote}</p>}
+                    </div>
+                  </section>
                 )}
 
-                {!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
-                </div>}
+                {missionDetailTab === 'overview' && (rawMissionDescription || (currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null || currentSituation?.children_count != null || currentSituation?.elderly_count != null || (currentSituation ? currentSituation.declared_danger : activeMission.declared_danger) || situationLocationChanged) && (
+                <div className="volunteer-mission-tab-content volunteer-mission-main">
+                <div className="volunteer-mission-context">
+                  <div className="mission-brief-heading"><h3>Tình huống cần xử lý</h3>
+                  {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
+                  {((currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null || currentSituation?.children_count != null || currentSituation?.elderly_count != null) && (
+                    <div className="volunteer-mission-facts-inline">
+                      {(currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null && (
+                        <span>Số người cần hỗ trợ: <strong>{currentSituation ? currentSituation.people_affected : activeMission.people_affected}</strong></span>
+                      )}
+                      {currentSituation?.children_count != null && <span>Trẻ em: <strong>{currentSituation.children_count}</strong></span>}
+                      {currentSituation?.elderly_count != null && <span>Người cao tuổi: <strong>{currentSituation.elderly_count}</strong></span>}
+                    </div>
+                  )}
+                  {(currentSituation ? currentSituation.declared_danger : activeMission.declared_danger) && (
+                    <p className="notice warning volunteer-mission-danger">
+                      Người báo cho biết có nguy hiểm tính mạng cần hỗ trợ khẩn cấp.
+                    </p>
+                  )}
+                  {rawMissionDescription && missionDescription.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
+                    const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
+                    return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
+                  })}
+                  {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
+                  {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường bên dưới dùng vị trí lúc giao nhiệm vụ.</p>}
+                </div>
+                </div>
+                )}
+
+                {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
+                  <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
+                    {activeMission.status !== 'OFFERED' && (
+                      <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />
+                    )}
+                    {!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
+                  </div>
+                )}
+
+                {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && (
+                  <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>
+                )}
+                </div>
+
+                {missionDetailTab === 'overview' && requestEvidence.length > 0 && (
+                  <aside className="volunteer-mission-media-col">
+                    <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS">
+                      <div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Hiện trường người báo</small></div>
+                      <EvidenceGallery items={requestEvidence} />
+                    </section>
+                  </aside>
+                )}
 
                 {missionDetailTab === 'history' && <div className="volunteer-mission-tab-content volunteer-mission-history">
                 {/* Hiển thị danh sách minh chứng đã có */}

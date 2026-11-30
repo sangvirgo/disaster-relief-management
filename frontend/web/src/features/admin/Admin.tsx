@@ -517,13 +517,20 @@ export function Admin({ page }: { page: string }) {
                   <h3 id="admin-grants-title">Quyền hiện có</h3>
                   {page === 'users' && <button type="button" className={`button ${userAction === 'grant' ? 'secondary' : 'primary'}`} aria-expanded={userAction === 'grant'} onClick={() => { setUserAction(current => current === 'grant' ? null : 'grant'); setRevokeGrantId(''); }}>{userAction === 'grant' ? 'Hủy cấp quyền' : '＋ Cấp quyền'}</button>}
                 </div>
-                <DetailRecordTable recordKey={detail.id || selected || ''} columns={['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
+                <DetailRecordTable recordKey={detail.id || selected || ''} columns={page === 'users' ? ['Vai trò', 'Phạm vi', 'Hiệu lực', ''] : ['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
                   rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
-                    <div className="admin-grant-role"><span>{label(grant.role_code)}</span>{page === 'users' && !grant.revoked_at && <button type="button" className="admin-grant-role__revoke"
-                      title={`Thu hồi quyền ${label(grant.role_code)}`} aria-label={`Thu hồi quyền ${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`}
-                      onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>×</button>}</div>,
+                    <span>{label(grant.role_code)}</span>,
                     <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
                     grant.revoked_at ? <span className="muted">Đã thu hồi {timeLabel(grant.revoked_at)}</span> : <span className="admin-grant__active">Đang hiệu lực</span>,
+                    ...(page === 'users' ? [
+                      !grant.revoked_at ? (
+                        <div className="admin-grant-role__actions">
+                          <button type="button" className="admin-grant-role__revoke"
+                            title={`Thu hồi quyền ${label(grant.role_code)}`} aria-label={`Thu hồi quyền ${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`}
+                            onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>×</button>
+                        </div>
+                      ) : <span />
+                    ] : []),
                   ] }))} />
             </section>
             <div className="action-grid admin-user-actions">

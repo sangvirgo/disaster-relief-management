@@ -1,16 +1,40 @@
 /* A mission is a field brief: direct contact and navigation, readable facts, then the next action and media. */
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-detail { gap: 16px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-detail { gap: 12px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary { border: 0; padding-bottom: 0; }
-.volunteer-missions-layout .mission-emergency-view .mission-detail-heading { margin-bottom: 8px; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 22px 26px; align-items: start; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-work { display: flex; width: 100%; flex-direction: column; gap: 18px; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-main { gap: 14px; width: 100%; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-progress { border: 0; padding: 0; gap: 14px; }
+.volunteer-missions-layout .mission-emergency-view .mission-detail-heading { margin-bottom: 6px; justify-content: flex-start; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview { display: flex; flex-direction: column; gap: 14px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview.has-media { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) {
+  .volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview.has-media { grid-template-columns: minmax(0, 1fr); }
+}
+.volunteer-mission-hero {
+  border: 1px solid #d8e6f5;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #eff6ff 0%, #f8fbff 60%, #fff 100%);
+  overflow: hidden;
+}
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-hero .volunteer-mission-summary {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 12px 16px 10px !important;
+}
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-hero .mission-quick-actions {
+  border: 0 !important;
+  border-top: 1px solid #e1ebf6 !important;
+  border-radius: 0 !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  padding: 9px 16px !important;
+}
+.volunteer-mission-media-col { min-width: 0; }
+.volunteer-mission-media-col .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-work { display: flex; width: 100%; flex-direction: column; gap: 12px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-main { gap: 12px; width: 100%; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-progress { border: 0; padding: 0; gap: 12px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-sidebar { width: 100%; border: 0; padding: 0 !important; margin: 0; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; background: transparent; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts > div { display: flex; align-items: baseline; gap: 7px; padding: 9px 14px; background: #f1f5f9; border-radius: 10px; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts strong { order: -1; font-size: 22px; line-height: 1.25; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts small { font-size: 13px; }
+.volunteer-mission-facts-inline { display: flex; flex-wrap: wrap; gap: 8px; }
+.volunteer-mission-facts-inline > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 13px; }
+.volunteer-mission-facts-inline strong { color: #0f172a; font-weight: 700; }
 .mission-quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 16px; background: #f5f8fc; border-radius: 12px; }
 .mission-quick-actions__destination { display: flex; align-items: center; gap: 10px; flex: 1 1 280px; min-width: 0; }
 .mission-quick-actions__destination > span { color: #2b5f99; font-size: 27px; }
@@ -18,7 +42,7 @@
 .mission-quick-actions__destination small { color: #62748a; font-size: 12px; }
 .mission-quick-actions__destination strong { font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .mission-quick-actions__buttons { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
-.mission-quick-actions__buttons .button { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 44px; padding: 8px 14px; text-decoration: none; font-size: 14px; white-space: normal; }
+.mission-quick-actions__buttons .button { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 36px; padding: 6px 12px; text-decoration: none; font-size: 13px; white-space: normal; }
 .mission-quick-actions__buttons .mission-quick-actions__directions { background: #e8efff; border-color: #c8d8ff; color: #1d4ed8; }
 .mission-quick-actions__buttons .mission-quick-actions__call { flex-direction: column; background: #eaf8f0; border-color: #c7e7d3; color: #166534; }
 .mission-quick-actions__call small { font-size: 11px; font-weight: 500; }
@@ -70,24 +94,25 @@
 /* Give the active field brief a clear hierarchy: mission identity, destination, then work and supplies. */
 .volunteer-missions-layout .mission-emergency-view {
   overflow: hidden;
-  padding: clamp(18px, 2.4vw, 32px);
+  padding: clamp(14px, 1.8vw, 22px);
   border: 1px solid #d8e5f2;
-  border-radius: 20px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #fbfdff 0, #fff 220px);
   box-shadow: 0 16px 40px #173e7a12;
 }
-.volunteer-missions-layout .mission-emergency-view .mission-detail-heading { margin-bottom: 14px; }
-.volunteer-missions-layout .mission-emergency-view .mission-detail-heading__actions { justify-content: flex-end; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-detail { gap: 18px; }
+.volunteer-missions-layout .mission-emergency-view .mission-detail-heading { margin-bottom: 8px; justify-content: flex-start; }
+.volunteer-missions-layout .mission-emergency-view .mission-detail-heading__actions { width: 100%; justify-content: flex-start; }
+.volunteer-missions-layout .mission-emergency-view .mission-back-to-list { margin-bottom: 0; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-detail { gap: 12px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary {
   align-items: center;
-  gap: 16px 24px;
-  padding: 22px 24px;
+  gap: 10px 16px;
+  padding: 12px 16px;
   border: 1px solid #d8e6f5;
-  border-radius: 16px;
+  border-radius: 14px;
   background: linear-gradient(115deg, #eff6ff 0%, #f8fbff 62%, #fff 100%);
 }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity { gap: 5px 14px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity { gap: 3px 10px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity small {
   color: #507096;
   font-size: 11px;
@@ -95,18 +120,18 @@
   letter-spacing: .045em;
   text-transform: uppercase;
 }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity h3 { font-size: clamp(23px, 2.5vw, 30px); line-height: 1.2; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity h3 { font-size: clamp(19px, 2vw, 24px); line-height: 1.25; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary__identity p {
   width: fit-content;
-  margin-top: 4px;
-  padding: 4px 9px;
+  margin-top: 0;
+  padding: 2px 8px;
   border-radius: 999px;
   background: #e4eefb;
   color: #355675;
   font-size: 12px;
   font-weight: 650;
 }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary > .mission-status { min-height: 34px; padding: 6px 12px; font-size: 12px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary > .mission-status { min-height: 28px; padding: 4px 10px; font-size: 12px; }
 .volunteer-missions-layout .mission-emergency-view .mission-quick-actions {
   padding: 16px 18px;
   border: 1px solid #dce8f4;
@@ -126,9 +151,9 @@
 .volunteer-missions-layout .mission-emergency-view .mission-quick-actions__destination strong { color: #1e3552; }
 .volunteer-missions-layout .mission-emergency-view .mission-quick-actions__buttons .button { min-width: 126px; border-radius: 10px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-tabs { border: 1px solid #e1e8f1; background: #f2f5f9; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview { gap: 22px 26px; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-work { grid-column: 1; min-width: 0; gap: 18px; }
-.volunteer-missions-layout .mission-emergency-view .volunteer-mission-main { min-width: 0; gap: 18px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-panel--overview { gap: 14px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-work { min-width: 0; gap: 14px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-main { min-width: 0; gap: 12px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-facts > div {
   display: grid;
@@ -155,24 +180,21 @@
 .volunteer-missions-layout .mission-emergency-view .mission-brief-heading > small { padding: 4px 8px; border-radius: 999px; background: #f0f5fb; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-context > p { color: #384b63; font-size: 15px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-progress {
-  grid-column: 1;
-  gap: 14px;
-  padding: 18px;
+  gap: 12px;
+  padding: 16px 18px;
   border: 1px solid #e0e8f2;
   border-radius: 14px;
   background: #fbfcfe;
 }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-progress > h3 { margin: 0; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-sidebar {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   margin: 0;
-  padding: 0 0 0 22px !important;
-  border-left: 1px solid #e3eaf2;
+  padding: 0 !important;
+  border: 0;
 }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-sidebar .supply-panel { border: 1px solid #e0e8f2; border-radius: 14px; background: #fff; }
 .volunteer-missions-layout .mission-emergency-view .mission-inline-media {
