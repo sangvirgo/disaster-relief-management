@@ -24,6 +24,7 @@ import { canNavigateAway } from '../../app/navigationGuard';
 import './donation-detail.css';
 import { toast } from '../../components/toast';
 import { Dropdown } from '../../components/ui/Dropdown';
+import { DonationContributions } from './DonationContributions';
 
 type DriveItem = {
   item_id: string;
@@ -48,6 +49,18 @@ type Drive = {
   generated_at?: string;
 };
 const distanceLabel = (meters: number) => meters < 1000 ? `${meters} m` : `${(meters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`;
+function driveProgress(items: DriveItem[]): number | null {
+  const measurable = items.filter((item) => quantityFitsScale(item.target_quantity, item.scale) &&
+    quantityFitsScale(item.accepted_total, item.scale) && Number(item.target_quantity) > 0);
+  if (!measurable.length) return null;
+  return Math.round(measurable.reduce((total, item) => total + Math.min(1, Number(item.accepted_total) / Number(item.target_quantity)), 0) * 100 / measurable.length);
+}
+function DriveProgress({ drive }: { drive: Drive }) {
+  const progress = driveProgress(drive.items);
+  if (progress === null) return <span className="muted">Chưa có số liệu</span>;
+  return <><progress className="donation-progress-bar" value={progress} max={100} aria-label={`Tiến độ tiếp nhận của ${drive.title}`} />
+    <strong>{progress}%</strong><small>Trung bình các vật phẩm</small></>;
+}
 type Declaration = { id: string; public_code: string; status: string };
 function driveUnavailable(drive: Drive): string {
   if (drive.status !== 'OPEN') return 'Đợt quyên góp hiện không nhận bản khai.';
@@ -156,6 +169,7 @@ export function Donations({ user }: { user: Me | null }) {
   const [declarationSaved, setDeclarationSaved] = useState(false);
   const [donorName, setDonorName] = useState('');
   const [donorPhone, setDonorPhone] = useState('');
+  const [shareNamePublicly, setShareNamePublicly] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   useUnsavedWork(showDeclaration && (loading || declarationFiles.length > 0), 'Ảnh hoặc video chưa gửi xong. Bạn vẫn muốn rời đi?');
@@ -333,6 +347,7 @@ export function Donations({ user }: { user: Me | null }) {
       pending.current = null;
       setQuantities({});
       setDeclarationFiles([]); setDeclarationSaved(false);
+      setShareNamePublicly(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể mở đợt quyên góp.');
     } finally {
@@ -359,7 +374,7 @@ export function Donations({ user }: { user: Me | null }) {
           secret: user ? '' : secret32(),
           driveId: selected.id,
           files: declarationFiles.map(file => ({ file, key: newCommandKey(), uploaded: false })),
-          body: { donor_name: donorName.trim(), donor_phone: normalizedDonorPhone, lines },
+          body: { donor_name: donorName.trim(), donor_phone: normalizedDonorPhone, public_display_name: shareNamePublicly, lines },
         };
         pending.current = command;
       }
@@ -614,7 +629,14 @@ export function Donations({ user }: { user: Me | null }) {
               <summary>Khôi phục bản khai</summary>
             <form className="form-stack command-form" onSubmit={recover} noValidate>
               <h3>Khôi phục bản khai</h3>
-              <p>Nhập mã một lần do nhân viên tiếp nhận cấp sau khi xác minh liên hệ.</p>
+              <div className="donation-recovery__help">
+                <p>Dùng mục này nếu bạn đã gửi bản khai khi chưa đăng nhập nhưng bị mất định danh hoặc mã bảo mật. Nếu vẫn còn mã bảo mật, hãy tra cứu phiếu rồi chọn “Gắn bản khai với tài khoản” trong chi tiết phiếu.</p>
+                <ol>
+                  <li>Liên hệ nhân viên tiếp nhận của đợt quyên góp để xác minh họ tên và số điện thoại đã khai, rồi xin mã khôi phục. Mã chỉ được cấp cho bản khai chưa gắn với tài khoản.</li>
+                  <li>Nhập mã phiếu công khai và mã khôi phục bên dưới để gắn bản khai vào tài khoản của bạn.</li>
+                </ol>
+                <p>Mã khôi phục chỉ dùng một lần, hết hạn sau 30 phút; yêu cầu mã mới sẽ làm mã trước đó hết hiệu lực. Khi khôi phục thành công, mã bảo mật cũ bị thu hồi.</p>
+              </div>
               <label>
                 <span>Mã bản khai công khai <span className="required-mark" aria-hidden="true">*</span></span>
                 <input
@@ -784,10 +806,7 @@ export function Donations({ user }: { user: Me | null }) {
         <p>
           Trạng thái: {label(created.status)}. Vật phẩm chỉ được ghi vào tồn kho sau hai lượt kiểm đếm độc lập của kiểm duyệt viên.
         </p>
-        <AutoEvidenceUpload key={`created:${created.id}:${user?.id || 'guest'}`}
-          service="logistics" path={`/public/donations/${encodeURIComponent(created.id)}/evidence`}
-          title="Ảnh kiện hàng hoặc biên nhận bàn giao" disabled={loading} onBusyChange={setLoading}
-          requestOptions={{ credentials: guestCredentials, headers: createdSecret ? { 'X-Donation-Secret': createdSecret } : {} }} />
+        <p className="donation-confirmation-evidence-note">Bạn có thể đính kèm ảnh khi khai báo. Nếu cần bổ sung ảnh hoặc video bàn giao sau khi gửi, hãy mở phiếu trong mục “Theo dõi đóng góp”.</p>
         <div style={{ marginTop: '1rem' }}>
           <button
             className="button"
@@ -802,7 +821,7 @@ export function Donations({ user }: { user: Me | null }) {
               void lookupDonation(created.id, createdSecret);
             }}
           >
-            Chuyển đến màn hình tra cứu đóng góp này
+            Theo dõi phiếu và bổ sung minh chứng
           </button>
         </div>
       </section>
@@ -846,10 +865,11 @@ export function Donations({ user }: { user: Me | null }) {
           <div className="empty">Hiện chưa có đợt quyên góp đang mở.</div>
         )}
         {drives.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table donation-drives-table">
-          <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
+          <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Tiến độ</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{drives.map(drive => <tr key={drive.id}>
             <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small></th>
             <td>{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'}{typeof drive.distance_m === 'number' && <small>Cách {distanceLabel(drive.distance_m)}</small>}</td>
+            <td className="donation-drive-progress-cell"><DriveProgress drive={drive} /></td>
             <td className="workspace-table__time">{drive.closes_at ? new Date(drive.closes_at).toLocaleString('vi-VN') : 'Chưa ấn định'}{driveUnavailable(drive) && <small className="field-error">{driveUnavailable(drive)}</small>}</td>
             <td>{driveActions(drive)}</td>
           </tr>)}</tbody>
@@ -866,20 +886,26 @@ export function Donations({ user }: { user: Me | null }) {
                   <p className="table-swipe-hint">Vuốt ngang bảng để xem đầy đủ các cột.</p>
                   <div className="stock-table-scroll">
                     <table className="stock-table donation-item-table">
-                      <thead><tr><th scope="col">Vật phẩm</th><th scope="col" className="numeric">Số lượng mục tiêu</th><th scope="col" className="numeric">Số lượng tiếp nhận</th></tr></thead>
+                      <thead><tr><th scope="col">Vật phẩm</th><th scope="col" className="numeric">Số lượng mục tiêu</th><th scope="col" className="numeric">Số lượng tiếp nhận</th><th scope="col">Tiến độ</th></tr></thead>
                       <tbody>
                         {selected.items.map((item) => {
                           const compatible = quantityFitsScale(item.target_quantity, item.scale) && quantityFitsScale(item.accepted_total, item.scale);
+                          const progress = compatible && Number(item.target_quantity) > 0
+                            ? Math.min(100, Math.round(Number(item.accepted_total) / Number(item.target_quantity) * 100)) : null;
                           return <tr key={item.item_id}>
                             <th scope="row"><strong>{item.item_name}</strong></th>
                             <td className="numeric" data-label="Mục tiêu">{formatQuantity(item.target_quantity)} {itemUnitName(item.item_id, item.unit_name)}</td>
                             <td className="numeric" data-label="Đã tiếp nhận"><span className="available-value">{formatQuantity(item.accepted_total)} {itemUnitName(item.item_id, item.unit_name)}</span>{!compatible && <small>Cần kiểm tra số liệu</small>}</td>
+                            <td className="donation-item-progress" data-label="Tiến độ">{progress !== null
+                              ? <><progress className="donation-progress-bar" value={progress} max={100} aria-label={`Tiến độ ${item.item_name}`} /><strong>{progress}%</strong></>
+                              : <span className="muted">Chưa có số liệu</span>}</td>
                           </tr>;
                         })}
                       </tbody>
                     </table>
                   </div>
                   <p className="muted">Số đã tiếp nhận chỉ tính vật phẩm đã kiểm đếm, duyệt và ghi sổ.</p>
+                  <DonationContributions key={selected.id} driveId={selected.id} />
                   <button type="button" className="button" disabled={Boolean(driveUnavailable(selected))} onClick={() => void choose(selected.id, true)}>Ủng hộ vật phẩm</button>
                 </div>
       </DetailSurface>}
@@ -928,6 +954,10 @@ export function Donations({ user }: { user: Me | null }) {
                   {(declarationAttempted || declarationTouched.donorPhone) && declarationErrors.donorPhone && <small className="field-error" role="alert">{declarationErrors.donorPhone}</small>}
                 </label>
               </div>
+              <label className="donation-public-name-consent">
+                <input type="checkbox" checked={shareNamePublicly} onChange={(event) => { setShareNamePublicly(event.target.checked); pending.current = null; }} />
+                <span><strong>Hiển thị tên tôi trong danh sách đóng góp công khai</strong><small>Nếu không chọn, bạn sẽ hiện là “Người đóng góp ẩn danh”. Số điện thoại và mã phiếu không được công khai.</small></span>
+              </label>
               <div className="donation-declaration-items">
                 {selected.items.map((item) => {
                   const compatible = quantityFitsScale(item.target_quantity, item.scale) && quantityFitsScale(item.accepted_total, item.scale);

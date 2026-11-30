@@ -43,13 +43,20 @@ type List = {
 type ReferenceOptions = Record<string, { value: string; label: string }[]>;
 const referenceCache = new Map<string, { expiresAt: number; options: ReferenceOptions }>();
 const receiptStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED'] as const;
-const reviewQueueStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW'] as const;
-const reviewWorkOptions = [
-  { value: 'DECLARED', label: 'Cần đếm', hint: 'Phiếu đã khai báo, chưa gửi kết quả kiểm đếm.' },
-  { value: 'COUNTING', label: 'Cần đếm lại', hint: 'Phiếu đang kiểm đếm hoặc đã được yêu cầu đếm lại.' },
-  { value: 'PENDING_REVIEW', label: 'Cần xác nhận', hint: 'Đã có kết quả đếm, cần người khác xác nhận độc lập.' },
-  { value: '', label: 'Tất cả', hint: 'Tất cả trạng thái trong phạm vi bạn được phép xem.' },
+const receiptStatusOptions = [
+  ['DECLARED', 'Đã khai báo'],
+  ['COUNTING', 'Đang kiểm đếm'],
+  ['PENDING_REVIEW', 'Chờ duyệt kiểm đếm'],
+  ['APPROVED', 'Đã duyệt'],
+  ['POSTED', 'Đã ghi sổ'],
+  ['REJECTED', 'Bị từ chối'],
 ] as const;
+const disputeOpenerLabel = (kind: unknown): string => {
+  const value = string(kind).toUpperCase();
+  if (value === 'DONOR' || value === 'CITIZEN' || value === 'PUBLIC') return 'Người đóng góp';
+  if (value === 'STAFF' || value === 'REVIEWER') return 'Nhân viên duyệt';
+  return label(kind);
+};
 const routes: Record<string, string> = {
   overview: '/reports/stock-summary',
   drives: '/donation-drives',
@@ -136,7 +143,10 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
     statuses: [['DRAFT', 'Bản nháp'], ['OPEN', 'Đang mở'], ['PAUSED', 'Tạm dừng'], ['CLOSED', 'Đã đóng']],
   };
   if (page === 'intake' || (page === 'review' && reviewTab === 'receipts')) return {
-    label: 'Tìm phiếu theo mã phiếu, tên người gửi hoặc đợt', placeholder: 'Mã phiếu, tên người gửi hoặc đợt',
+    label: 'Tìm phiếu theo mã phiếu, tên người gửi hoặc đợt',
+    placeholder: 'Mã phiếu, tên người gửi hoặc đợt',
+    statusLabel: 'Trạng thái phiếu',
+    statuses: receiptStatusOptions,
   };
   if (page === 'review' && reviewTab === 'disputes') return {
     label: 'Tìm khiếu nại theo mã phiếu, đợt hoặc lý do', placeholder: 'Mã phiếu, đợt hoặc lý do', statusLabel: 'Trạng thái khiếu nại',
@@ -157,7 +167,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const [warehouse, setWarehouse] = useState(() => readReportFilters(user.id).warehouse || '');
   const [receiptCampaign, setReceiptCampaign] = useUrlRecord('receipt_campaign');
   const [receiptWarehouse, setReceiptWarehouse] = useUrlRecord('receipt_warehouse');
-  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', page === 'review' ? reviewQueueStatuses : receiptStatuses, '');
+  const [receiptStatus, setReceiptStatus] = useUrlView<string>('receipt_status', receiptStatuses, '');
   const [seenFilters, setSeenFilters] = useState<{ campaigns: Record<string, string>; warehouses: Record<string, string> }>({ campaigns: {}, warehouses: {} });
   const initialReportFilters = useRef({ warehouse: false });
   const [items, setItems] = useState<Row[]>([]);
@@ -183,6 +193,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const [detailTab, setDetailTab] = useState('overview');
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
+  const [refreshDisputesOnClose, setRefreshDisputesOnClose] = useState(false);
   const driveItems = Array.isArray(detail?.items) ? detail.items as Row[] : [];
   const driveItemPageSize = 5;
   const driveItemPageCount = Math.max(1, Math.ceil(driveItems.length / driveItemPageSize));
@@ -199,9 +210,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     if (page !== 'intake' && page !== 'review') return;
     setSeenFilters((current) => {
       const next = { campaigns: { ...current.campaigns }, warehouses: { ...current.warehouses } };
+      const campaignName = (id: string) => (references.campaignNames || []).find((option) => option.value === id)?.label;
+      for (const campaignId of Object.keys(next.campaigns)) {
+        const resolved = campaignName(campaignId);
+        if (resolved) next.campaigns[campaignId] = resolved;
+      }
       for (const item of items) {
         const campaignId = string(item.campaign_id);
-        if (campaignId) next.campaigns[campaignId] = (references.campaignNames || []).find((option) => option.value === campaignId)?.label || `Chiến dịch …${campaignId.slice(-6)}`;
+        if (campaignId) next.campaigns[campaignId] = campaignName(campaignId) || `Chiến dịch …${campaignId.slice(-6)}`;
         const warehouseId = string(item.intake_warehouse_id);
         if (warehouseId) next.warehouses[warehouseId] = string(item.warehouse_name) || `Kho …${warehouseId.slice(-6)}`;
       }
@@ -220,6 +236,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       ['drives', 'logistics', '/donation-drives'],
       ['items', 'logistics', '/items'],
       ['campaigns', 'response', '/campaigns'],
+      ['publicCampaigns', 'response', '/public/campaigns'],
     ] as const;
     void Promise.allSettled(sources.map(([, service, path]) => fetchAll<Row>(service, path))).then((results) => {
       if (!live) return;
@@ -227,21 +244,31 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       results.forEach((result, index) => {
         if (result.status !== 'fulfilled') return;
         const key = sources[index][0];
-        if (key === 'campaigns') options.campaignNames = result.value.filter(item => item.id)
-          .map(item => ({ value: item.id!, label: string(item.name) || string(item.title) || `Chiến dịch mã …${item.id!.slice(-8)}` }));
-        if (key === 'campaigns') options.campaignStatuses = result.value.filter(item => item.id && item.status)
-          .map(item => ({ value: item.id!, label: string(item.status) }));
+        if (key === 'campaigns' || key === 'publicCampaigns') {
+          const names = new Map((options.campaignNames || []).map((option) => [option.value, option.label]));
+          const statuses = new Map((options.campaignStatuses || []).map((option) => [option.value, option.label]));
+          for (const item of result.value) {
+            if (!item.id) continue;
+            const title = string(item.name) || string(item.title);
+            if (title && !names.has(item.id)) names.set(item.id, title);
+            if (item.status && !statuses.has(item.id)) statuses.set(item.id, string(item.status));
+          }
+          options.campaignNames = [...names].map(([value, label]) => ({ value, label }));
+          options.campaignStatuses = [...statuses].map(([value, label]) => ({ value, label }));
+        }
         if (key === 'items') options.itemScales = result.value.filter(item => item.id && Number.isInteger(Number((item.unit as Row | undefined)?.scale)))
           .map(item => ({ value: item.id!, label: String((item.unit as Row).scale) }));
         if (key === 'items') options.itemUnits = result.value.filter(item => item.id && string((item.unit as Row | undefined)?.display_name))
           .map(item => ({ value: item.id!, label: string((item.unit as Row).display_name) }));
-        options[key] = result.value
-          .filter((item) => (item.id || item.code) && (!['campaigns', 'warehouses', 'items'].includes(key) || item.status === 'ACTIVE'))
-          .map((item) => ({
-            value: item.id!,
-            label: string(item.name) || string(item.title) || string(item.identifier) ||
-                string(item.item_name) || `Mã …${item.id!.slice(-8)}`,
-          }));
+        if (key !== 'publicCampaigns') {
+          options[key] = result.value
+            .filter((item) => (item.id || item.code) && (!['campaigns', 'warehouses', 'items'].includes(key) || item.status === 'ACTIVE'))
+            .map((item) => ({
+              value: item.id!,
+              label: string(item.name) || string(item.title) || string(item.identifier) ||
+                  string(item.item_name) || `Mã …${item.id!.slice(-8)}`,
+            }));
+        }
       });
       if (!options.warehouses?.length) {
         const driveResult = results[1];
@@ -295,10 +322,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   if ((page === 'stock' || (page === 'reports' && report === 'stock-summary')) && warehouse)
     params.set('warehouse_id', warehouse);
   if (cursor) params.set('cursor', cursor);
+  const isReceiptList = page === 'intake' || (page === 'review' && reviewTab === 'receipts');
+  const isDisputeList = page === 'review' && reviewTab === 'disputes';
   const listFilter = operationListFilter(page, reviewTab);
   if (listFilter && listSearch) params.set('q', listSearch);
-  if (listFilter?.statuses && listStatus) params.set('status', listStatus);
-  if (page === 'intake' || (page === 'review' && reviewTab === 'receipts')) {
+  if (listFilter?.statuses && !isReceiptList && listStatus) params.set('status', listStatus);
+  if (isReceiptList) {
     if (receiptCampaign) params.set('campaign_id', receiptCampaign);
     if (receiptWarehouse) params.set('warehouse_id', receiptWarehouse);
     if (receiptStatus) params.set('status', receiptStatus);
@@ -380,6 +409,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     setShowCreate(false);
     setRevision((value) => value + 1);
   }
+  function closeDetail() {
+    const refreshDisputes = refreshDisputesOnClose;
+    setSelected(null);
+    setDetail(null);
+    setShowCreate(false);
+    setRefreshDisputesOnClose(false);
+    if (refreshDisputes) setRevision((value) => value + 1);
+  }
   function command(spec: CommandSpec) {
     return (
       <CommandForm key={spec.path + String(spec.version ?? '')} spec={spec} onSuccess={() => done()} onStale={() => setRevision((value) => value + 1)} />
@@ -438,23 +475,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   return (
     <div className={`operations-workspace${page === 'assets' && asset === 'warehouses' ? ' operations-workspace--warehouse-map' : ''}`}>
       <section className="card">
-        {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
-          searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
-          {...(listFilter.statuses ? {
-            status: listStatus, statuses: listFilter.statuses, statusLabel: listFilter.statusLabel,
-            onStatus: (value: string) => { setListStatus(value); setCursor(''); setSelected(null); setDetail(null); },
-          } : {})}
-          summary={<><strong>{items.length}</strong> mục trên trang</>} actions={pageActions} />}
-        {!listFilter && !(page === 'assets' && asset === 'warehouses') && <div className="list-toolbar" aria-label={page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}>
-          <div className="list-toolbar__actions">{pageActions}</div>
-        </div>}
-        {page === 'assets' && asset === 'warehouses' && <WarehouseMapManager
-          canManage={rights.has('OPERATIONS_MANAGER')} canManageDrives={rights.has('OPERATIONS_MANAGER') || rights.has('COORDINATOR')}
-          warehouseOptions={warehouseOptions} campaigns={references.campaigns || []} items={references.items || []} itemScales={references.itemScales || []} itemUnits={references.itemUnits || []}
-          refreshKey={revision} onChanged={() => setRevision((value) => value + 1)} onRefresh={() => { setCursor(''); setRevision(value => value + 1); }} />}
         {page === 'review' && (
           <div className="receipt-status-filters" role="group" aria-label="Loại hồ sơ cần duyệt">
             <button
+              type="button"
               aria-pressed={reviewTab === 'receipts'} className={reviewTab === 'receipts' ? 'active' : ''}
               onClick={() => {
                 setReviewTab('receipts');
@@ -465,6 +489,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               Biên nhận
             </button>
             <button
+              type="button"
               aria-pressed={reviewTab === 'disputes'} className={reviewTab === 'disputes' ? 'active' : ''}
               onClick={() => {
                 setReviewTab('disputes');
@@ -476,39 +501,43 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </button>
           </div>
         )}
-        {(page === 'intake' || (page === 'review' && reviewTab === 'receipts')) && (
-          <div className="receipt-filter-row">
-            {page === 'review' && (
-              <label className="filter">Việc cần làm
-                <Dropdown aria-label="Việc cần làm" value={receiptStatus} onChange={event => { setReceiptStatus(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
-                  {reviewWorkOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Dropdown>
-              </label>
-            )}
-            {([
-              ['Chiến dịch', receiptCampaign, setReceiptCampaign, 'Tất cả chiến dịch',
-                Object.entries(seenFilters.campaigns).map(([value, label]) => ({ value, label }))],
-              ['Kho', receiptWarehouse, setReceiptWarehouse, 'Tất cả kho',
-                Object.entries(seenFilters.warehouses).map(([value, label]) => ({ value, label }))],
-              ...(page === 'review' ? [] : [['Trạng thái', receiptStatus, setReceiptStatus, 'Tất cả trạng thái', ([
-                ['DECLARED', 'Đã khai báo'], ['COUNTING', 'Đang kiểm đếm'], ['PENDING_REVIEW', 'Chờ duyệt kiểm đếm'],
-                ['APPROVED', 'Đã duyệt'], ['POSTED', 'Đã ghi sổ'], ['REJECTED', 'Bị từ chối'],
-              ]).map(([value, title]) => ({ value, label: title }))] as const]),
-            ] as const).map(([title, value, setValue, placeholder, options]) => (
-              <label className="filter" key={title}>
-                {title}
-                <Dropdown value={value} onChange={(event) => { setValue(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
-                  <option value="">{placeholder}</option>
-                  {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Dropdown>
-              </label>
-            ))}
-            {(receiptCampaign || receiptWarehouse || receiptStatus) && (
-              <div className="receipt-filter-actions"><button type="button" className="button secondary clear-receipt-filters" onClick={clearReceiptFilters}>Xóa bộ lọc</button></div>
-            )}
-            {page === 'review' && <p className="receipt-filter-hint" role="status">{reviewWorkOptions.find(option => option.value === receiptStatus)?.hint || 'Lọc theo trạng thái phiếu trong phạm vi bạn được phép xem.'}</p>}
-          </div>
-        )}
+        {listFilter && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); setSelected(null); setDetail(null); }}
+          searchLabel={listFilter.label} searchPlaceholder={listFilter.placeholder} loading={loading}
+          {...(listFilter.statuses ? {
+            status: isReceiptList ? receiptStatus : listStatus,
+            statuses: listFilter.statuses,
+            statusLabel: listFilter.statusLabel,
+            onStatus: (value: string) => {
+              if (isReceiptList) setReceiptStatus(value);
+              else setListStatus(value);
+              setCursor(''); setSelected(null); setDetail(null);
+            },
+          } : {})}
+          extraActive={isReceiptList && Boolean(receiptCampaign || receiptWarehouse)}
+          onClear={isReceiptList ? clearReceiptFilters : undefined}
+          summary={<><strong>{items.length}</strong> mục trên trang</>} actions={pageActions}>
+          {isReceiptList && <>
+            <span className="filter-bar__select" data-static-label>
+              <Dropdown aria-label="Chiến dịch" value={receiptCampaign} onChange={(event) => { setReceiptCampaign(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
+                <option value="">Tất cả chiến dịch</option>
+                {Object.entries(seenFilters.campaigns).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+              </Dropdown>
+            </span>
+            <span className="filter-bar__select" data-static-label>
+              <Dropdown aria-label="Kho" value={receiptWarehouse} onChange={(event) => { setReceiptWarehouse(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
+                <option value="">Tất cả kho</option>
+                {Object.entries(seenFilters.warehouses).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+              </Dropdown>
+            </span>
+          </>}
+        </ListFilters>}
+        {!listFilter && !(page === 'assets' && asset === 'warehouses') && <div className="list-toolbar" aria-label={page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}>
+          <div className="list-toolbar__actions">{pageActions}</div>
+        </div>}
+        {page === 'assets' && asset === 'warehouses' && <WarehouseMapManager
+          canManage={rights.has('OPERATIONS_MANAGER')} canManageDrives={rights.has('OPERATIONS_MANAGER') || rights.has('COORDINATOR')}
+          warehouseOptions={warehouseOptions} campaigns={references.campaigns || []} items={references.items || []} itemScales={references.itemScales || []} itemUnits={references.itemUnits || []}
+          refreshKey={revision} onChanged={() => setRevision((value) => value + 1)} onRefresh={() => { setCursor(''); setRevision(value => value + 1); }} />}
         {page === 'reports' && (
           <>
             <div className="tabs">
@@ -628,7 +657,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             <table className={`operations-record-table${page === 'drives' ? ' operations-record-table--drives' : ''}`}>
               <thead><tr><th scope="col">{page === 'assets' ? 'Kho' : page === 'intake' ? 'Người đóng góp' : page === 'review' ? 'Mã phiếu' : page === 'drives' ? 'Đợt quyên góp' : 'Vật phẩm'}</th>{page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
                 {page === 'drives' && <><th scope="col">Nhu cầu và tiến độ</th><th scope="col">Lượt đóng góp</th></>}
-                <th scope="col">{page === 'drives' ? 'Thời gian mở' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <th scope="col">{page === 'drives' ? 'Thời gian mở' : isDisputeList ? 'Mở lúc' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{items.map((item) => <tr key={operationRecordKey(item)}>
                 <th scope="row">{page === 'assets' && asset === 'warehouses' && item.id
                   ? <a className="table-row-link" href={`?workspace=operations&page=assets&view=warehouses&warehouse_id=${encodeURIComponent(item.id)}&warehouse_name=${encodeURIComponent(recordTitle(page, item))}`} aria-label={`Xem tồn kho ${recordTitle(page, item)}`}>{recordTitle(page, item)}</a>
@@ -649,7 +678,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   : item.donor_name ? `Người đóng góp: ${string(item.donor_name)}`
                   : item.receipt_id ? 'Đã lập biên nhận' : '—'}</td>}
                 <td>{page === 'drives' ? <>{item.opens_at ? timeLabel(item.opens_at) : 'Chưa mở'}{item.closes_at && <small className="drive-row__meta">Đóng: {timeLabel(item.closes_at)}</small>}</>
-                  : item.created_at ? timeLabel(item.created_at) : '—'}</td>
+                  : (item.created_at || item.opened_at) ? timeLabel(item.created_at || item.opened_at) : '—'}</td>
                 <td>{item.status ? <StatusBadge status={item.status} /> : '—'}</td>
                 <td><button type="button" className="button secondary" aria-label={`Xem chi tiết ${recordTitle(page, item)}`} onClick={() => { setDetailTab('overview'); setSelected(item); }}>Chi tiết</button></td>
               </tr>)}</tbody>
@@ -658,8 +687,93 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         )}
         {page !== 'assets' && <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />}
       </section>
-      {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog ${page === 'drives' && selected ? 'drive-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); }} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
+      {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog${page === 'drives' && selected ? ' drive-detail-dialog' : ''}${isDisputeList && selected ? ' dispute-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={closeDetail} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
+        {selected && detail && isDisputeList ? (
+          <div className="dispute-detail">
+            <div className="dispute-detail__meta-bar">
+              <span className="dispute-detail__drive">{string(detail.drive_title) || string(selected.drive_title) || 'Đợt quyên góp'}</span>
+              {Boolean(detail.opened_at) && <span className="dispute-detail__time">Mở lúc {timeLabel(detail.opened_at)}</span>}
+            </div>
+            <section className={`dispute-detail__status${status === 'RESOLVED' ? ' is-resolved' : ' is-open'}`} role="status" aria-label="Trạng thái khiếu nại">
+              <div className="dispute-detail__status-head"><strong>Trạng thái khiếu nại</strong><StatusBadge status={status} /></div>
+              <p>{status === 'RESOLVED'
+                ? `Đã xử lý${detail.resolved_at ? ` lúc ${timeLabel(detail.resolved_at)}` : ''}. Kết quả xác minh được lưu bên dưới.`
+                : 'Đang mở · chờ nhân viên ghi nhận kết quả xác minh và xử lý.'}</p>
+            </section>
+            <section className={`dispute-detail__callout${status === 'OPEN' ? ' is-open' : ''}`} aria-label="Nội dung khiếu nại">
+              <span className="dispute-detail__eyebrow">Nội dung khiếu nại</span>
+              <p className="dispute-detail__body">{string(detail.reason) || 'Chưa có nội dung khiếu nại.'}</p>
+            </section>
+            <dl className="dispute-detail__facts">
+              <div>
+                <dt>Đợt quyên góp</dt>
+                <dd>{string(detail.drive_title) || string(selected.drive_title) || 'Chưa rõ'}</dd>
+              </div>
+              {Boolean(detail.public_code || selected.public_code) && (
+                <div>
+                  <dt>Mã phiếu</dt>
+                  <dd className="dispute-detail__code">{string(detail.public_code) || string(selected.public_code)}</dd>
+                </div>
+              )}
+              {Boolean(detail.donor_name || detail.donor_phone) && (
+                <div>
+                  <dt>{detail.donor_name ? 'Người đóng góp' : 'Liên hệ người gửi'}</dt>
+                  <dd>{string(detail.donor_name) || string(detail.donor_phone)}</dd>
+                </div>
+              )}
+              {Boolean(detail.opened_by_kind) && (
+                <div>
+                  <dt>Nguồn mở khiếu nại</dt>
+                  <dd>{disputeOpenerLabel(detail.opened_by_kind)}</dd>
+                </div>
+              )}
+              {Boolean(detail.opened_at) && (
+                <div>
+                  <dt>Thời điểm mở</dt>
+                  <dd>{timeLabel(detail.opened_at)}</dd>
+                </div>
+              )}
+              {Boolean(detail.resolved_at) && (
+                <div>
+                  <dt>Thời điểm xử lý</dt>
+                  <dd>{timeLabel(detail.resolved_at)}</dd>
+                </div>
+              )}
+            </dl>
+            {Boolean(detail.resolution_note) && (
+              <section className="dispute-detail__resolution" aria-label="Kết quả xử lý">
+                <span className="dispute-detail__eyebrow">Kết quả đã xử lý</span>
+                <p className="dispute-detail__body">{string(detail.resolution_note)}</p>
+              </section>
+            )}
+            {id && status === 'OPEN' && rights.has('REVIEWER') && (
+              <section className="dispute-detail__resolve" aria-label="Giải quyết khiếu nại">
+                <div className="dispute-detail__resolve-head">
+                  <h3>Giải quyết khiếu nại</h3>
+                  <p>Ghi rõ kết quả xác minh và căn cứ xử lý. Người đóng góp sẽ được thông báo sau khi xác nhận.</p>
+                </div>
+                <CommandForm key={`resolve-dispute-${id}`} spec={{
+                  title: 'Xác nhận giải quyết',
+                  hideTitle: true,
+                  service: 'logistics',
+                  path: `/donation-disputes/${id}/resolve`,
+                  successMessage: 'Khiếu nại đã được đánh dấu là đã xử lý.',
+                  fields: [{ name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000 }],
+                  warning: 'Xác nhận kết quả xử lý khiếu nại? Người đóng góp sẽ được thông báo.',
+                }} onSuccess={(result) => {
+                  const resolved = result && typeof result === 'object' ? result as Row : {};
+                  const resolvedAt = string(resolved.resolved_at) || new Date().toISOString();
+                  const updated = { ...resolved, status: 'RESOLVED', resolved_at: resolvedAt };
+                  setDetail(current => current ? { ...current, ...updated } : current);
+                  setSelected(current => current ? { ...current, ...updated } : current);
+                  setRefreshDisputesOnClose(true);
+                }} onStale={() => setRevision((value) => value + 1)} />
+              </section>
+            )}
+          </div>
+        ) : (
+        <>
         {selected && inlineActions && <p style={{ margin: '0 0 12px' }}>
           {string(selected.drive_title) || 'Đợt quyên góp'}{selected.donor_name ? ` · ${string(selected.donor_name)}` : ''}{selected.warehouse_name ? ` · ${string(selected.warehouse_name)}` : ''} · <StatusBadge status={string(selected.status)} />
         </p>}
@@ -1103,31 +1217,13 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   build: values => ({ count_revision: count.revision, declaration_revision: count.declaration_revision, reason: values.reason }),
                   warning: 'Chỉ xác nhận khi lần kiểm đếm hiện tại đã chuyển hàng tạm giữ sang tiếp nhận và được duyệt độc lập. Phần đã ghi sổ không được cộng lại.',
                 })}</details>}
-              {page === 'review' &&
-                reviewTab === 'disputes' &&
-                id &&
-                status === 'OPEN' &&
-                rights.has('REVIEWER') &&
-                command({
-                  title: 'Giải quyết khiếu nại',
-                  service: 'logistics',
-                  path: `/donation-disputes/${id}/resolve`,
-                  fields: [
-                    {
-                      name: 'resolution_note',
-                      label: 'Kết quả và căn cứ xử lý',
-                      type: 'textarea',
-                      required: true,
-                      maxLength: 2000,
-                    },
-                  ],
-                  warning: 'Xác nhận kết quả xử lý khiếu nại? Người đóng góp sẽ được thông báo.',
-                })}
             </div>
             </div>
           </>
         )}
         </div>}
+        </>
+        )}
         {!selected && ['intake', 'review'].includes(page) && (
           <p>Chọn bản ghi trong danh sách để xem trạng thái và thao tác thuộc quyền của bạn.</p>
         )}

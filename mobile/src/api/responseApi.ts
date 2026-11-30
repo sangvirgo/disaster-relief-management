@@ -21,6 +21,9 @@ import {
   TeamMemberCandidate,
   TeamMembersPage,
   WeatherPointForecast,
+  WeatherSnapshot,
+  RequestStatus,
+  MissionStatus,
   RequestSupplementPayload,
   RequestReportUpdatePayload,
   RequestEvidenceReference,
@@ -104,9 +107,15 @@ export const ResponseApi = {
   },
 
   // Danh sách và tìm kiếm yêu cầu cứu trợ của tài khoản đã đăng nhập.
-  async getMyRequests(limit = 50, cursor?: string, q?: string): Promise<{ items: MyRequestItem[]; more: boolean; cursor?: string }> {
+  async getMyRequests(
+    limit = 50,
+    cursor?: string,
+    q?: string,
+    status?: RequestStatus,
+  ): Promise<{ items: MyRequestItem[]; more: boolean; cursor?: string }> {
     const params: Record<string, any> = { limit };
     if (cursor) params.cursor = cursor;
+    if (status) params.status = status;
     if (q) {
       const response = await apiClient.post<{ items: MyRequestItem[]; more: boolean; cursor?: string }>(
         '/response/requests/mine/search', { ...params, q }
@@ -164,9 +173,16 @@ export const ResponseApi = {
   // === NHIỆM VỤ ĐỘI CỨU HỘ (MISSIONS) ===
 
   // Lấy danh sách nhiệm vụ phân công cho đội của tôi
-  async getMyMissions(limit = 50, cursor?: string): Promise<CollectionPage<Mission>> {
+  async getMyMissions(
+    limit = 50,
+    cursor?: string,
+    filters?: { view?: 'all' | 'new' | 'active' | 'history'; status?: MissionStatus; q?: string },
+  ): Promise<CollectionPage<Mission>> {
     const params: Record<string, any> = { limit };
     if (cursor) params.cursor = cursor;
+    if (filters?.view) params.view = filters.view;
+    if (filters?.status) params.status = filters.status;
+    if (filters?.q?.trim()) params.q = filters.q.trim();
     const response = await apiClient.get<CollectionPage<Mission>>('/response/missions/mine', { params });
     return response.data;
   },
@@ -330,11 +346,13 @@ export const ResponseApi = {
   async getNotices(
     unread?: boolean,
     limit = 50,
-    cursor?: string
+    cursor?: string,
+    q?: string,
   ): Promise<{ items: NoticeItem[]; more: boolean; cursor?: string }> {
     const params: Record<string, any> = { limit };
     if (unread !== undefined) params.unread = unread ? 'true' : 'false';
     if (cursor) params.cursor = cursor;
+    if (q?.trim()) params.q = q.trim();
     const response = await apiClient.get<{ items: NoticeItem[]; more: boolean; cursor?: string }>(
       '/response/notices',
       { params }
@@ -354,6 +372,14 @@ export const ResponseApi = {
     if (cursor) params.cursor = cursor;
     const response = await apiClient.get<CollectionPage<PublicCampaign>>('/response/public/campaigns', {
       params,
+    });
+    return response.data;
+  },
+
+  // Cảnh báo thời tiết công khai theo các khu vực (GET /response/weather/alerts).
+  async getWeatherAlerts(activeOnly = true): Promise<WeatherSnapshot> {
+    const response = await apiClient.get<WeatherSnapshot>('/response/weather/alerts', {
+      params: activeOnly ? { active_only: 'true' } : undefined,
     });
     return response.data;
   },

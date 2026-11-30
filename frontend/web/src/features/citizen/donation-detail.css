@@ -5,6 +5,10 @@
 .donation-tracking-heading p strong { color: var(--color-text-primary); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .donation-lookup-details { margin: 12px 0 20px; color: var(--color-text-secondary); font-size: 13px; }
 .donation-lookup-details > summary { cursor: pointer; width: fit-content; }
+.donation-recovery__help { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #d6e5f8; border-radius: 10px; background: #f5f9ff; color: var(--color-text-secondary); font-size: 13px; line-height: 1.55; }
+.donation-recovery__help p, .donation-recovery__help ol { margin: 0; }
+.donation-recovery__help ol { padding-left: 20px; }
+.donation-confirmation-evidence-note { margin: 12px 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }
 .donation-tracking-dialog > h3 { font-size: 15px; margin: 0 0 10px; }
 .donation-tracking-dialog .donation-declaration-table { margin-bottom: 12px; }
 .donation-tracking-dialog .donation-status-note { margin: 0 0 20px; font-size: 13px; color: var(--color-text-secondary); line-height: 1.5; }
@@ -34,6 +38,28 @@
 .donation-feedback .donation-dispute-form { display: grid; gap: 12px; margin: 0; padding: 0; }
 .donation-feedback .donation-dispute-form textarea { min-height: 96px; }
 .donation-feedback .donation-dispute-form > .button { margin: 0; justify-self: start; width: auto; }
+.donation-progress-bar { display: block; width: min(160px, 100%); height: 9px; overflow: hidden; border: 0; border-radius: 999px; background: #e7edf5; color: #2563eb; accent-color: #2563eb; }
+.donation-progress-bar::-webkit-progress-bar { border-radius: 999px; background: #e7edf5; }
+.donation-progress-bar::-webkit-progress-value { border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.donation-progress-bar::-moz-progress-bar { border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.donation-drive-progress-cell { min-width: 150px; }
+.donation-drive-progress-cell > strong, .donation-item-progress > strong { display: inline-block; margin-top: 4px; color: var(--color-text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.donation-drive-progress-cell > small { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 11px; }
+.donation-item-progress { min-width: 100px; }
+.donation-public-name-consent { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-surface-border); border-radius: 10px; background: var(--color-surface-subtle); cursor: pointer; }
+.form-stack label.donation-public-name-consent { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 0 10px; }
+.form-stack label.donation-public-name-consent > input { grid-column: 1; grid-row: 1; width: 17px; min-width: 17px; height: 17px; min-height: 17px; margin: 2px 0 0; padding: 0; accent-color: var(--color-primary); }
+.form-stack label.donation-public-name-consent > span { grid-column: 2; grid-row: 1; display: grid; gap: 4px; min-width: 0; }
+.donation-public-name-consent strong { color: var(--color-text-primary); font-size: 13px; }
+.donation-public-name-consent small { color: var(--color-text-secondary); font-size: 12px; line-height: 1.5; }
+.donation-contributions { display: grid; gap: 10px; margin: 22px 0; padding-top: 18px; border-top: 1px solid var(--color-surface-border); }
+.donation-contributions__heading h3 { margin: 0 0 4px; font-size: 16px; }
+.donation-contributions__heading p { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 1.5; }
+.donation-contributions__empty { margin: 0; padding: 12px 14px; border-radius: 9px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 13px; }
+.donation-contributions__table { min-width: 560px; }
+.donation-contributions__table td ul { display: grid; gap: 5px; margin: 0; padding-left: 18px; }
+.donation-contributions__table td li { padding-left: 2px; }
+.donation-contributions__table td li span { margin-left: 6px; color: var(--color-text-secondary); white-space: nowrap; }
 @media (max-width: 600px) {
   .record-detail-dialog.donation-tracking-dialog { padding: 18px; width: calc(100vw - 20px); }
   .donation-tracking-dialog .donation-tracking-heading { padding-right: 72px; }
@@ -44,4 +70,5 @@
   .donation-feedback > summary { padding: 12px; }
   .donation-feedback > summary > small { margin-left: 20px; }
   .donation-feedback__body { padding: 12px; }
+  .donation-progress-bar { width: 108px; }
 }

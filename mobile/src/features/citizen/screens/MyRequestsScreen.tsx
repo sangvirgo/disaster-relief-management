@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,16 +13,26 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
+import {
+  DateRangeFilter,
+  EMPTY_DATE_RANGE,
+  FilterBottomSheet,
+  formatDateRangeLabel,
+  hasActiveDateRange,
+  matchesDateRange,
+} from '../../../components/common/FilterBottomSheet';
+import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
-import { MyRequestItem } from '../../../types/api';
+import { MyRequestItem, RequestStatus } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import {
   getTrackingCodeError,
   isValidTrackingCode,
@@ -39,8 +49,26 @@ import {
   FileSearch,
 } from 'lucide-react-native';
 
+const REQUEST_STATUS_FILTERS: { label: string; value: RequestStatus | '' }[] = [
+  { label: 'Tất cả', value: '' },
+  { label: 'Đã gửi - Chờ tiếp nhận', value: 'SUBMITTED' },
+  { label: 'Đang xác minh', value: 'VERIFYING' },
+  { label: 'Đã xác minh', value: 'VERIFIED' },
+  { label: 'Đã phân loại ưu tiên', value: 'TRIAGED' },
+  { label: 'Đang điều phối', value: 'DISPATCHED' },
+  { label: 'Đang ứng cứu', value: 'IN_PROGRESS' },
+  { label: 'Đang chốt nghiệm thu', value: 'RESOLVING' },
+  { label: 'Cứu hộ hoàn tất', value: 'RESOLVED' },
+  { label: 'Đã đóng', value: 'CLOSED' },
+  { label: 'Từ chối tiếp nhận', value: 'REJECTED' },
+  { label: 'Trùng lặp', value: 'DUPLICATE' },
+  { label: 'Đã hủy', value: 'CANCELLED' },
+];
+
 export const MyRequestsScreen: React.FC = () => {
   const router = useRouter();
+  const keyboardHeight = useKeyboardHeight();
+  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const [items, setItems] = useState<MyRequestItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -50,6 +78,9 @@ export const MyRequestsScreen: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<RequestStatus | ''>('');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
 
   // Modal gắn yêu cầu ẩn danh vào tài khoản
   const [showClaimModal, setShowClaimModal] = useState<boolean>(false);
@@ -62,7 +93,12 @@ export const MyRequestsScreen: React.FC = () => {
     if (append) setLoadingMore(true);
     else if (!retainContent) setLoading(true);
     try {
-      const result = await ResponseApi.getMyRequests(50, nextCursor, searchTerm || undefined);
+      const result = await ResponseApi.getMyRequests(
+        50,
+        nextCursor,
+        searchTerm || undefined,
+        statusFilter || undefined,
+      );
       setItems((current) => append
         ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))]
         : result.items || []);
@@ -78,13 +114,17 @@ export const MyRequestsScreen: React.FC = () => {
       setRefreshing(false);
       setLoadingMore(false);
     }
-  }, [searchTerm]);
+  }, [searchTerm, statusFilter]);
 
-  useEffect(() => {
-    // Initial loading is already true; this starts the initial request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchMyRequests();
-  }, [fetchMyRequests]);
+  const hasLoadedOnce = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      const retain = hasLoadedOnce.current;
+      hasLoadedOnce.current = true;
+      void fetchMyRequests(undefined, false, retain);
+    }, [fetchMyRequests]),
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -175,6 +215,14 @@ export const MyRequestsScreen: React.FC = () => {
           <StatusBadge status={item.status} />
         </View>
 
+        {item.rescue_progress && (item.rescue_progress.active > 0 || item.rescue_progress.completed > 0) ? (
+          <Text style={styles.progressSummaryText}>
+            {item.rescue_progress.active > 0 ? `Đang ứng cứu: ${item.rescue_progress.active} đội` : ''}
+            {item.rescue_progress.active > 0 && item.rescue_progress.completed > 0 ? ' · ' : ''}
+            {item.rescue_progress.completed > 0 ? `Hoàn thành: ${item.rescue_progress.completed}` : ''}
+          </Text>
+        ) : null}
+
         <View style={styles.cardFooter}>
           <View style={styles.timeRow}>
             <Clock size={14} color={THEME.colors.text.muted} />
@@ -208,31 +256,48 @@ export const MyRequestsScreen: React.FC = () => {
         <Text style={styles.claimButtonText}>Gắn yêu cầu cứu trợ ẩn danh vào tài khoản</Text>
       </TouchableOpacity>
 
-      <View style={styles.searchGroup}>
-        <CompactTextInput
-          label="Tìm SOS theo mã SOS hoặc số điện thoại"
-          style={styles.searchInput}
-          placeholder="Nhập mã SOS hoặc số điện thoại"
-          editable={!loading && !loadingMore && !refreshing}
-          value={searchInput}
-          onChangeText={setSearchInput}
-          maxLength={32}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={submitSearch}
-        />
-        <View style={styles.searchActions}>
-          <TouchableOpacity style={styles.searchButton} onPress={submitSearch} disabled={loading || loadingMore || refreshing} accessibilityRole="button">
-            <Text style={styles.searchButtonText}>Tìm kiếm</Text>
-          </TouchableOpacity>
-          {searchTerm ? (
-            <TouchableOpacity style={styles.clearSearchButton} onPress={clearSearch} disabled={loading || loadingMore || refreshing} accessibilityRole="button">
-              <Text style={styles.clearSearchText}>Xóa lọc</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
+      <SearchFilterBar
+        value={searchInput}
+        onChangeText={setSearchInput}
+        onSubmit={submitSearch}
+        onClearText={clearSearch}
+        placeholder="Tìm theo mã SOS hoặc số điện thoại..."
+        maxLength={32}
+        disabled={loading && !refreshing}
+        showFilterButton
+        activeFilterCount={(statusFilter ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
+        onPressFilter={() => setShowFilterSheet(true)}
+        activeChips={[
+          ...(statusFilter
+            ? [
+              {
+                key: 'status',
+                label: `Trạng thái: ${REQUEST_STATUS_FILTERS.find((f) => f.value === statusFilter)?.label || statusFilter}`,
+                onRemove: () => {
+                  setItems([]);
+                  setCursor(undefined);
+                  setStatusFilter('');
+                },
+              },
+            ]
+            : []),
+          ...(formatDateRangeLabel(dateRange)
+            ? [
+              {
+                key: 'date',
+                label: `Ngày: ${formatDateRangeLabel(dateRange)}`,
+                onRemove: () => setDateRange(EMPTY_DATE_RANGE),
+              },
+            ]
+            : []),
+        ]}
+        onClearAllFilters={() => {
+          setItems([]);
+          setCursor(undefined);
+          setStatusFilter('');
+          setDateRange(EMPTY_DATE_RANGE);
+        }}
+      />
 
       {loading ? (
         <View style={styles.centerContainer}>
@@ -247,15 +312,23 @@ export const MyRequestsScreen: React.FC = () => {
             <Text style={styles.retryText}>Thử lại</Text>
           </TouchableOpacity>
         </View>
-      ) : items.length === 0 ? (
+      ) : items.filter((item) => matchesDateRange(item.received_at, dateRange)).length === 0 ? (
         <View style={styles.emptyContainer}>
           <ClipboardList size={56} color={THEME.colors.text.muted} />
-          {searchTerm ? (
+          {searchTerm || statusFilter || hasActiveDateRange(dateRange) ? (
             <>
               <Text style={styles.emptyTitle}>Không tìm thấy SOS phù hợp</Text>
-              <Text style={styles.emptyDesc}>Hãy kiểm tra lại mã SOS hoặc số điện thoại đã nhập.</Text>
-              <TouchableOpacity style={styles.clearSearchButton} onPress={clearSearch} accessibilityRole="button">
-                <Text style={styles.clearSearchText}>Xóa từ khóa tìm kiếm</Text>
+              <Text style={styles.emptyDesc}>Hãy kiểm tra lại từ khóa hoặc bộ lọc đang chọn.</Text>
+              <TouchableOpacity
+                style={styles.clearSearchButton}
+                onPress={() => {
+                  setStatusFilter('');
+                  setDateRange(EMPTY_DATE_RANGE);
+                  clearSearch();
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.clearSearchText}>Xóa tất cả bộ lọc</Text>
               </TouchableOpacity>
             </>
           ) : (
@@ -276,7 +349,7 @@ export const MyRequestsScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
-          data={items}
+          data={items.filter((item) => matchesDateRange(item.received_at, dateRange))}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           refreshControl={
@@ -299,8 +372,20 @@ export const MyRequestsScreen: React.FC = () => {
       )}
 
       {/* Modal gắn yêu cầu */}
-      <Modal visible={showClaimModal} transparent animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+      <Modal
+        visible={showClaimModal}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (!isClaiming) setShowClaimModal(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
@@ -367,6 +452,31 @@ export const MyRequestsScreen: React.FC = () => {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      <FilterBottomSheet
+        visible={showFilterSheet}
+        title="Lọc yêu cầu cứu trợ"
+        sections={[
+          {
+            key: 'status',
+            title: 'Trạng thái xử lý',
+            options: REQUEST_STATUS_FILTERS,
+          },
+        ]}
+        values={{ status: statusFilter }}
+        enableDateFilter
+        dateFilterTitle="Ngày gửi yêu cầu"
+        dateRange={dateRange}
+        onApply={(next, nextDate) => {
+          setDateRange(nextDate);
+          const nextStatus = (next.status ?? '') as RequestStatus | '';
+          if (nextStatus === statusFilter) return;
+          setItems([]);
+          setCursor(undefined);
+          setStatusFilter(nextStatus);
+        }}
+        onClose={() => setShowFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -429,6 +539,74 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: THEME.colors.text.secondary,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    backgroundColor: THEME.colors.primary.bg,
+  },
+  filterButtonActive: {
+    backgroundColor: THEME.colors.primary.main,
+    borderColor: THEME.colors.primary.main,
+  },
+  filterButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  activeFilterPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primary.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+  },
+  activeFilterPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.primary.dark,
+  },
+  statusFilterRow: {
+    gap: 8,
+    paddingTop: 2,
+    paddingBottom: 4,
+  },
+  statusFilterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: THEME.colors.surface.card,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  statusFilterChipActive: {
+    backgroundColor: THEME.colors.primary.main,
+    borderColor: THEME.colors.primary.main,
+  },
+  statusFilterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
+  },
+  statusFilterTextActive: {
+    color: '#FFFFFF',
+  },
+  progressSummaryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.primary.dark,
+    marginTop: 8,
   },
   loadMoreButton: {
     minHeight: 44,

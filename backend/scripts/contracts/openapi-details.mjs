@@ -579,6 +579,9 @@ const responsePaginationQueries = {
 };
 
 const logisticsDetails = {
+  logisticsDrivesPublicContributions: {
+    description: 'Returns paginated contributions for a public OPEN drive. Each row is one donation with quantities aggregated from posted receipt and held-release stock movements. Names appear only when the donor explicitly opted in; contact details and donation identifiers are omitted.',
+  },
   logisticsCatalogCreateItemType: { request: request(object({ code: text, display_name: text }, ['code', 'display_name'])) },
   logisticsCatalogCreateUnit: { request: request(object({ code: text, display_name: text, scale: { type: 'integer', minimum: 0, maximum: 3 } }, ['code', 'display_name', 'scale'])) },
   logisticsCatalogCreateItem: { request: request(object({ item_type_code: text, unit_code: text, name: text, aliases: aliasList }, ['item_type_code', 'unit_code', 'name'])) },
@@ -626,7 +629,8 @@ const logisticsDetails = {
   logisticsDrivesResume: { request: request(object({ expected_version: version }, ['expected_version'])) },
   logisticsDrivesClose: { request: request(object({ expected_version: version, reason: text }, ['expected_version', 'reason'])) },
   logisticsDonationsCreateDelivery: {
-    request: request(object({ donor_name: text, donor_phone: text, lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['donor_name', 'donor_phone', 'lines'])),
+    description: 'Creates a donor declaration. The donor name is shown in the public contribution list only when public_display_name is true; otherwise the list uses an anonymous label. The phone number and declaration identifier are never returned by the contribution list.',
+    request: request(object({ donor_name: text, donor_phone: text, public_display_name: { type: 'boolean', default: false }, lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['donor_name', 'donor_phone', 'lines'])),
     response: response(object({ id, public_code: text, status: { type: 'string', const: 'DECLARED' }, declaration_revision: { type: 'integer', const: 1 } }), 'Created donor declaration representation.'),
   },
   logisticsDonationsIssueRecovery: {
@@ -664,7 +668,7 @@ const logisticsDetails = {
       'Cache-Control': { description: 'Prevents storage of the Logistics API result.', schema: { type: 'string', enum: ['no-store'] } },
     }),
   },
-  logisticsDonationsReviseDeclaration: { request: request(object({ expected_version: version, lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['expected_version', 'lines'])) },
+  logisticsDonationsReviseDeclaration: { request: request(object({ expected_version: version, public_display_name: boolean(), lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['expected_version', 'lines'])) },
   logisticsDonationsOpenDispute: { request: request(object({ reason: text }, ['reason'])) },
   logisticsDonationsAssistedDeclaration: {
     request: request(object({ expected_version: version, lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['expected_version', 'lines'])),
@@ -814,6 +818,11 @@ const publicDriveViewSchema = object({
   distance_m: { anyOf: [integer(), { type: 'null' }], description: 'Only when lat and lng are sent; measured to the drive drop-off point, or to the warehouse when it publishes its location; null when neither is public.' },
   items: array(driveItemSchema), created_at: dateTime,
 });
+const publicDriveContributionSchema = object({
+  donor_display_name: text,
+  received_at: dateTime,
+  items: array(object({ item_id: id, item_name: text, unit_name: text, accepted_quantity: quantity }, ['item_id', 'item_name', 'unit_name', 'accepted_quantity'])),
+}, ['donor_display_name', 'received_at', 'items']);
 const driveValueSchema = object({
   id, intake_warehouse_id: id, campaign_id: nullableValue(id),
   campaign_status: nullableValue(text), campaign_status_at: nullableValue(dateTime), status: text,
@@ -936,6 +945,7 @@ const sharedLogisticsResponses = {
   }),
   logisticsDrivesPublicList: object({ items: array(publicDriveViewSchema), more: boolean(), cursor: text, generated_at: dateTime }),
   logisticsDrivesPublicDetail: object({ ...publicDriveViewSchema.properties, generated_at: dateTime }),
+  logisticsDrivesPublicContributions: object({ items: array(publicDriveContributionSchema), more: boolean(), cursor: text, generated_at: dateTime }),
   logisticsDrivesCreate: driveValueSchema,
   logisticsDrivesPatch: driveValueSchema,
   logisticsDrivesOpen: driveValueSchema,
@@ -981,6 +991,7 @@ const sharedLogisticsResponses = {
     declaration: object({
       revision: nullableValue(integer()),
       created_by_kind: nullableValue(text),
+      public_display_name: boolean(),
       lines: item({ item_id: id, item_name: text, unit_name: text, declared_quantity: quantity }),
     }),
     receipt: nullableValue(object({
@@ -1064,6 +1075,7 @@ const logisticsQueries = {
   logisticsCatalogItemTypes: ['cursor', 'limit'], logisticsCatalogUnits: ['cursor', 'limit'],
   logisticsCatalogItems: ['type', 'status', 'query', 'cursor', 'limit'], logisticsAssetsWarehouses: ['status', 'q', 'cursor', 'limit'],
   logisticsDrivesList: ['status', 'q', 'cursor', 'limit'], logisticsDrivesPublicList: ['lat', 'lng', 'cursor', 'limit'],
+  logisticsDrivesPublicContributions: ['cursor', 'limit'],
   logisticsSupplyGapsList: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
   logisticsSupplyRequestsForMission: ['mission_id'], logisticsSupplyRequestsSuggestion: ['mission_id'],
   logisticsSupplyRequestsQueue: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
@@ -1093,6 +1105,10 @@ const logisticsQuerySchemas = {
   logisticsDrivesPublicList: {
     lat: { type: 'number', minimum: -90, maximum: 90, description: 'Caller latitude; with lng, orders drives nearest first.' },
     lng: { type: 'number', minimum: -180, maximum: 180, description: 'Caller longitude; with lat, orders drives nearest first.' },
+  },
+  logisticsDrivesPublicContributions: {
+    cursor: { type: 'string', maxLength: 2048 },
+    limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
   },
   logisticsAuditList: {
     entity_type: { type: 'string', minLength: 2, maxLength: 64, pattern: '^[a-z][a-z0-9_]{1,63}$' },
@@ -1229,6 +1245,7 @@ const routeErrorCodes = {
   logisticsAssetsDeactivateWarehouse: ['VERSION_CONFLICT'],
   logisticsReportsPublicDonationSummary: ['VALIDATION_FAILED'],
   logisticsDrivesPublicDetail: ['NOT_FOUND'],
+  logisticsDrivesPublicContributions: ['NOT_FOUND'],
   logisticsStockCreateAdjustment: ['QUANTITY_SCALE_INVALID'],
   logisticsStockOpening: ['QUANTITY_SCALE_INVALID'],
 };
@@ -1318,7 +1335,7 @@ function routeSecurity(service, routePath, method, operationId) {
     return sessionSecurity(service, write);
   }
 
-  if (operationId === 'logisticsDrivesPublicList' || operationId === 'logisticsDrivesPublicDetail' || operationId === 'logisticsReportsPublicDonationSummary') return [];
+  if (operationId === 'logisticsDrivesPublicList' || operationId === 'logisticsDrivesPublicDetail' || operationId === 'logisticsDrivesPublicContributions' || operationId === 'logisticsReportsPublicDonationSummary') return [];
   if (operationId === 'logisticsDonationsCreateDelivery') return [
     { DonationSecret: [] }, ...sessionSecurity(service, true),
   ];
@@ -1342,7 +1359,7 @@ function requiresExactSecurity(service, routePath, operationId) {
     ].includes(operationId);
   }
   return routePath.startsWith('/internal/') || [
-    'logisticsDrivesPublicList', 'logisticsDrivesPublicDetail', 'logisticsReportsPublicDonationSummary',
+    'logisticsDrivesPublicList', 'logisticsDrivesPublicDetail', 'logisticsDrivesPublicContributions', 'logisticsReportsPublicDonationSummary',
     'logisticsDonationsCreateDelivery', 'logisticsDonationsTrack', 'logisticsDonationsReviseDeclaration',
     'logisticsDonationsClaim', 'logisticsDonationsOpenDispute', 'logisticsDonationsUploadEvidence',
     'logisticsDonationsIssueRecovery', 'logisticsDonationsRecover', 'logisticsDonationsDownloadEvidence',
@@ -1625,6 +1642,7 @@ export function applyOpenApiDetails(document, service) {
             override_reason: { anyOf: [text, { type: 'null' }] },
             last_status: { anyOf: [text, { type: 'null' }] },
             last_occurred_at: { anyOf: [dateTime, { type: 'null' }] },
+            last_reason: { anyOf: [text, { type: 'null' }] },
             recorded_basis: { anyOf: [text, { type: 'null' }] },
             reported_by: { anyOf: [text, { type: 'null' }] },
           })), more: boolean(),

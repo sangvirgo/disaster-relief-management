@@ -30,6 +30,14 @@ export class DrivePageQueryDto {
   lng?: number;
 }
 
+export class PublicDriveContributionPageQueryDto {
+  @IsOptional() @IsString() @MaxLength(2048)
+  cursor?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
+  limit?: number;
+}
+
 export class DriveItemDto {
   @IsUUID('all')
   item_id!: string;

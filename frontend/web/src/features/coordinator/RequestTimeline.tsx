@@ -32,7 +32,7 @@ export function RequestTimeline({ requestId, initial }: { requestId: string; ini
     return () => { live = false; };
   }, [requestId, cursor, key, useInitial, revision]);
 
-  return <section className="request-timeline" aria-label="Lịch sử hồ sơ">
+  return <section className="request-timeline" aria-label="Diễn biến SOS">
     {loading && <p role="status">Đang tải lịch sử…</p>}
     {error && <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
     {!loading && !error && !events.length && <p className="muted">Chưa có sự kiện trong lịch sử.</p>}

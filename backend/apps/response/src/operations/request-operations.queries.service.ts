@@ -179,9 +179,9 @@ export class RequestOperationsQueriesService {
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
         `SELECT m.id,m.status,m.version,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,m.suggested_team_id,m.override_reason,
-                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.recorded_basis,e.reported_by
+                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,e.recorded_basis,e.reported_by
            FROM mission m JOIN rescue_team t ON t.id=m.team_id
-           LEFT JOIN LATERAL (SELECT to_status,occurred_at,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
+           LEFT JOIN LATERAL (SELECT to_status,occurred_at,reason,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
           WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(

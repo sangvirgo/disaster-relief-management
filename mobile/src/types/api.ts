@@ -144,6 +144,11 @@ export interface RequestTrackingDetail {
   rejection_reason?: string;
   duplicate_of_code?: string;
   can_supplement: boolean;
+  first_verified_description?: string | null;
+  rescue_progress?: {
+    active: number;
+    completed: number;
+  };
   current_description?: string | null;
   current_household_reference_note?: string | null;
   current_people_affected?: number | null;
@@ -186,6 +191,10 @@ export interface MyRequestItem {
   tracking_code: string;
   status: RequestStatus;
   received_at: string;
+  rescue_progress?: {
+    active: number;
+    completed: number;
+  };
 }
 
 // ==================== MISSIONS & RESCUE TEAMS ====================
@@ -266,6 +275,16 @@ export interface Mission {
     phone?: string | null;
   } | null;
   created_at: string;
+  current_situation?: {
+    description: string | null;
+    people_affected: number | null;
+    children_count: number | null;
+    elderly_count: number | null;
+    declared_danger: boolean;
+    location: GeoLocation | null;
+    approved_at: string;
+    changed_since_assignment: boolean;
+  };
 }
 
 export interface MissionDetail extends Mission {
@@ -351,6 +370,7 @@ export interface PublicCampaign {
 export type WeatherAlertLevel = 'WATCH' | 'WARNING' | 'SEVERE';
 
 export interface WeatherPointForecast {
+  temperature_c?: number | null;
   latitude: number;
   longitude: number;
   rain_24h_mm: number;
@@ -373,6 +393,38 @@ export interface WeatherPointForecast {
   horizon_hours: number;
   fetched_at: string;
   stale: boolean;
+}
+
+export interface WeatherLocationForecast {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  rain_24h_mm: number;
+  peak_rain_1h_mm: number;
+  max_gust_kmh: number;
+  alerts: {
+    code: 'HEAVY_RAIN' | 'STRONG_WIND' | 'THUNDERSTORM';
+    level: WeatherAlertLevel;
+    message: string;
+    value: number | null;
+  }[];
+  hourly: {
+    time: string[];
+    rain_mm: number[];
+    gust_kmh: number[];
+  };
+}
+
+export interface WeatherSnapshot {
+  source: string;
+  attribution: string;
+  disclaimer: string;
+  horizon_hours: number;
+  fetched_at: string;
+  stale: boolean;
+  alert_count: number;
+  locations: WeatherLocationForecast[];
 }
 
 // ==================== LOGISTICS (DONATIONS) ====================

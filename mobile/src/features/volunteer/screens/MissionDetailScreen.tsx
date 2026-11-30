@@ -12,6 +12,7 @@ import {
   Modal,
   Image,
   Platform,
+  RefreshControl,
   ScrollView,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -29,6 +30,7 @@ import { MissionDetail, MissionProgressTarget, MissionStatus } from '../../../ty
 import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { MissionSupplyCard } from '../components/MissionSupplyCard';
 import {
   generateUUID,
@@ -66,6 +68,8 @@ type MissionTransitionResult =
 export const MissionDetailScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const currentUserId = useAuthStore((state) => state.user?.id);
   const networkInfo = useNetInfo();
   const isNetworkAvailable = networkInfo.isConnected !== false && networkInfo.isInternetReachable !== false;
@@ -74,6 +78,7 @@ export const MissionDetailScreen: React.FC = () => {
 
   const [mission, setMission] = useState<MissionDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [pendingTransition, setPendingTransition] = useState<PendingMissionTransitionCommand | null>(null);
   const [pendingTransitionMissionId, setPendingTransitionMissionId] = useState<string | null>(null);
@@ -609,6 +614,16 @@ export const MissionDetailScreen: React.FC = () => {
       title={missionTitle}
       subtitle={`Mã: ${mission.id.slice(0, 8)}`}
       onBack={() => goBackOrHome(router)}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            void fetchDetail().finally(() => setRefreshing(false));
+          }}
+          colors={[THEME.colors.primary.main]}
+        />
+      }
     >
       {pendingTransitionNotice}
       {/* 1. THẺ TỔNG QUAN SỰ CỐ */}
@@ -647,6 +662,32 @@ export const MissionDetailScreen: React.FC = () => {
 
         </View>
       </View>
+
+      {mission.current_situation?.changed_since_assignment ? (
+        <View style={styles.situationUpdateCard}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+            <AlertTriangle size={16} color="#B45309" />
+            <Text style={styles.situationUpdateTitle}>TÌNH HÌNH HIỆN TRƯỜNG ĐÃ CẬP NHẬT</Text>
+          </View>
+          {mission.current_situation.declared_danger ? (
+            <Text style={styles.situationUpdateDanger}>Cảnh báo: Có nguy cơ đe dọa tính mạng tức thời.</Text>
+          ) : null}
+          {mission.current_situation.description ? (
+            <Text style={styles.situationUpdateText}>{mission.current_situation.description}</Text>
+          ) : null}
+          <Text style={styles.situationUpdateMeta}>
+            Số người: {mission.current_situation.people_affected ?? 'Chưa rõ'}
+            {mission.current_situation.children_count != null ? ` · Trẻ em: ${mission.current_situation.children_count}` : ''}
+            {mission.current_situation.elderly_count != null ? ` · Người cao tuổi: ${mission.current_situation.elderly_count}` : ''}
+          </Text>
+          {mission.current_situation.location?.coordinates ? (
+            <Text style={styles.situationUpdateMeta}>
+              Tọa độ mới: {mission.current_situation.location.coordinates[0].toFixed(5)},{' '}
+              {mission.current_situation.location.coordinates[1].toFixed(5)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* 2. VỊ TRÍ & ĐIỀU HƯỚNG BẢN ĐỒ */}
       <View style={styles.card}>
@@ -924,7 +965,11 @@ export const MissionDetailScreen: React.FC = () => {
 
       {/* MODAL HOÀN THÀNH NHIỆM VỤ */}
       <Modal visible={showCompleteModal} transparent={true} animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
@@ -1031,7 +1076,11 @@ export const MissionDetailScreen: React.FC = () => {
 
       {/* MODAL TỪ CHỐI / BÁO THẤT BẠI */}
       <Modal visible={showDeclineModal} transparent={true} animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
@@ -1644,5 +1693,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     marginHorizontal: 28,
+  },
+  situationUpdateCard: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    gap: 4,
+  },
+  situationUpdateTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  situationUpdateDanger: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.emergency.main,
+  },
+  situationUpdateText: {
+    fontSize: 13,
+    color: THEME.colors.text.primary,
+    lineHeight: 19,
+  },
+  situationUpdateMeta: {
+    fontSize: 12,
+    color: THEME.colors.text.secondary,
   },
 });

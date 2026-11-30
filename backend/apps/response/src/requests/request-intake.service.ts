@@ -264,6 +264,10 @@ export class RequestIntakeService {
       requestHash,
       databaseErrorMappings: { unique: { request_secret_uq: 'TRACKING_SECRET_IN_USE' } },
       execute: async (manager) => {
+        // Keep old accepted guest commands replayable after introducing this requirement.
+        if (!proxy && !reporterUserId && !dto.reporter_contact_phone?.trim()) {
+          throw invalidField('reporter_contact_phone', 'PHONE_REQUIRED_FOR_GUEST');
+        }
         const throttleRows = await manager.query(
           `WITH intake_time AS MATERIALIZED (SELECT clock_timestamp() AS at)
            SELECT intake_time.at AS received_at,

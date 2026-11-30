@@ -177,6 +177,8 @@ export function SosForm({
       errors.description = 'Với loại sự cố “Khác” hoặc “Chưa rõ”, hãy mô tả tình hình (ít nhất 10 ký tự) để đội cứu hộ hiểu cần làm gì.';
     if (needsRelief && reliefItems.trim().length > 500) errors.reliefItems = 'Vật phẩm cần hỗ trợ không được vượt quá 500 ký tự.';
     if (name.length > 200) errors.name = 'Họ tên người báo không được vượt quá 200 ký tự.';
+    if (mode === 'SELF' && !user && !phone.trim())
+      errors.phone = 'Số điện thoại liên hệ là bắt buộc khi gửi SOS ẩn danh.';
     for (const [field, value] of [['phone', phone], ['beneficiaryPhone', beneficiaryPhone], ['alternatePhone', alternatePhone]] as const) {
       if (!value.trim()) continue;
       const normalizedPhone = value.trim().replace(/[ ()-]/g, '');
@@ -216,6 +218,7 @@ export function SosForm({
     return errors;
   }
   const clientErrors = getClientErrors();
+  const reporterPhoneRequired = mode === 'SELF' && !user;
   /** Counts are whole people: keep exponent, sign and decimal keys out of the number inputs. */
   const blockNonInteger = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (['e', 'E', '+', '-', '.', ','].includes(event.key)) event.preventDefault();
@@ -325,6 +328,10 @@ export function SosForm({
         if (['beneficiaryPhone', 'alternateName', 'alternatePhone'].includes(cause.field)) setProxyContactsOpen(true);
         setFieldError({ field: cause.field, message: cause.message });
         requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-sos-field="${cause.field}"]`)?.focus());
+      } else if (cause instanceof ApiError && cause.fieldErrors.reporter_contact_phone?.includes('PHONE_REQUIRED_FOR_GUEST')) {
+        const message = 'Số điện thoại liên hệ là bắt buộc khi gửi SOS ẩn danh.';
+        setFieldError({ field: 'phone', message });
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-sos-field="phone"]')?.focus());
       } else {
         setNetworkError(cause instanceof ApiError && cause.code === 'NETWORK_UNAVAILABLE');
         setError(cause instanceof ApiError && cause.code === 'TRACKING_SECRET_INVALID'
@@ -394,12 +401,9 @@ export function SosForm({
               onSelect={chooseMapPoint}
               weather={mapWeather ? {
                 rain24hMm: mapWeather.rain_24h_mm,
-                peakRain1hMm: mapWeather.peak_rain_1h_mm,
                 maxGustKmh: mapWeather.max_gust_kmh,
-                stale: mapWeather.stale,
               } : null}
             />
-            {longitude && latitude && <p className="sos-selected-coordinates">Vị trí đã chọn: {Number(latitude).toFixed(5)}, {Number(longitude).toFixed(5)}</p>}
             {longitude && latitude && Number.isFinite(Number(longitude)) && Number.isFinite(Number(latitude)) && (
               <SosWeatherAlerts point={{ longitude: Number(longitude), latitude: Number(latitude) }} onWeatherChange={setMapWeather} />
             )}
@@ -641,9 +645,11 @@ export function SosForm({
               </label>
               <label>
                 {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
+                {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
                 <input
                   data-sos-field="phone"
                   aria-invalid={fieldInvalid('phone')}
+                  required={reporterPhoneRequired}
                   type="tel"
                   maxLength={33}
                   inputMode="tel"

@@ -30,6 +30,7 @@ type OverviewCampaign = {
 };
 type Overview = { items: OverviewCampaign[]; common_queue?: { unmatched: number; conflict: number } };
 const OVERVIEW_PAGE_SIZE = 10;
+const MAX_ACTIVE_ENGAGEMENTS = 3;
 const campaignTabs = ['campaigns', 'routing', 'sos', 'workspace', 'history', 'choose', 'my-history'] as const;
 /** The SOS map tab merges campaign routing (areas) and the former 'Tổng quan và bản đồ' density view. */
 export const mapLayers = ['areas', 'density'] as const;
@@ -180,10 +181,12 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
 
           {filteredCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
             <table className="campaign-overview__table">
-              <thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">Cần lưu ý</th><th scope="col"><span className="sr-only">Lịch sử</span></th></tr></thead>
+              <thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">Cần lưu ý</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{visibleCampaigns.map((campaign) => {
                 const open = Object.entries(campaign.request_counts ?? {}).filter(([status]) => !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(status))
                   .reduce((sum, [, count]) => sum + count, 0);
+                const engaged = engagements.some((item) => item.campaign_id === campaign.id);
+                const engagementLimitReached = engagements.length >= MAX_ACTIVE_ENGAGEMENTS;
                 return <tr key={campaign.id}>
                   <th scope="row" data-label="Chiến dịch">
                     <span className="campaign-overview__campaign-name">{campaign.name}<StatusBadge status={campaign.status} /></span>
@@ -195,7 +198,13 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
                       : campaign.overdue_count > 0 ? <span className="campaign-overview__attention">{campaign.overdue_count} SOS quá hạn</span>
                         : <span className="campaign-overview__quiet">Đang theo dõi</span>}
                   </td>
-                  <td data-label="Lịch sử"><button className="button secondary campaign-overview__history" type="button" onClick={() => showHistory(campaign.id)}>Lịch sử</button></td>
+                  <td data-label="Thao tác"><div className="campaign-overview__row-actions">
+                    {engaged ? <button className="button secondary" type="button" onClick={() => { setSelectedId(campaign.id); setTab('workspace'); }}>Mở điều phối</button>
+                      : campaign.status === 'ACTIVE' && <button className="button campaign-overview__engage" type="button" disabled={loading || engagementLimitReached}
+                        title={engagementLimitReached ? 'Bạn đang điều phối tối đa 3 chiến dịch. Hãy dừng một chiến dịch trước.' : undefined}
+                        onClick={() => void engage(campaign.id)}>Nhận điều phối</button>}
+                    <button className="button secondary campaign-overview__history" type="button" onClick={() => showHistory(campaign.id)}>Lịch sử</button>
+                  </div></td>
                 </tr>;
               })}</tbody>
             </table>

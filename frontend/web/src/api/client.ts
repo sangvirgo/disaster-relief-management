@@ -36,6 +36,7 @@ const fieldNames: Record<string, string> = {
   display_name: 'Họ và tên',
   donor_name: 'Tên người đóng góp',
   donor_phone: 'Số điện thoại người đóng góp',
+  public_display_name: 'Hiển thị tên trong danh sách công khai',
   reporter_contact_phone: 'Số điện thoại người gửi',
   beneficiary_contact_phone: 'Số điện thoại người cần hỗ trợ',
   incident_category_code: 'Loại sự cố',

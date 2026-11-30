@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Check, ChevronDown, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { THEME } from '../../constants/theme';
 
 export type SingleChoiceOption<T extends string> = {
@@ -38,6 +39,7 @@ export function SingleChoicePicker<T extends string>({
   accessibilityHint = 'Mở danh sách để chọn một mục.',
 }: SingleChoicePickerProps<T>) {
   const [visible, setVisible] = useState(false);
+  const insets = useSafeAreaInsets();
   const selectedOption = options.find((option) => option.value === value);
 
   const close = () => setVisible(false);
@@ -82,7 +84,7 @@ export function SingleChoicePicker<T extends string>({
             accessibilityRole="button"
             accessibilityLabel="Đóng danh sách lựa chọn"
           />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
             <View style={styles.handle} />
             <View style={styles.sheetHeader}>
                 <Text style={styles.sheetTitle}>Chọn {label.toLowerCase()}</Text>

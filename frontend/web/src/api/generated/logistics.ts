@@ -651,7 +651,7 @@ export interface paths {
         put?: never;
         /**
          * DonationsController.createDelivery
-         * @description Route exported from backend/apps/logistics/src/drives/donations.controller.ts#DonationsController.createDelivery. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         * @description Creates a donor declaration. The donor name is shown in the public contribution list only when public_display_name is true; otherwise the list uses an anonymous label. The phone number and declaration identifier are never returned by the contribution list.
          */
         post: operations["logisticsDonationsCreateDelivery"];
         delete?: never;
@@ -1616,6 +1616,26 @@ export interface paths {
          * @description Route exported from backend/apps/logistics/src/supply-requests/supply-requests.controller.ts#SupplyRequestsController.suggestion. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
          */
         get: operations["logisticsSupplyRequestsSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/donation-drives/{id}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DrivesController.publicContributions
+         * @description Returns paginated contributions for a public OPEN drive. Each row is one donation with quantities aggregated from posted receipt and held-release stock movements. Names appear only when the donor explicitly opted in; contact details and donation identifiers are omitted.
+         */
+        get: operations["logisticsDrivesPublicContributions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4767,6 +4787,8 @@ export interface operations {
                 "application/json": {
                     donor_name: string;
                     donor_phone: string;
+                    /** @default false */
+                    public_display_name?: boolean;
                     lines: {
                         /** Format: uuid */
                         item_id: string;
@@ -4938,6 +4960,7 @@ export interface operations {
                         declaration?: {
                             revision?: number | null;
                             created_by_kind?: string | null;
+                            public_display_name?: boolean;
                             lines?: {
                                 /** Format: uuid */
                                 item_id?: string;
@@ -5087,6 +5110,7 @@ export interface operations {
             content: {
                 "application/json": {
                     expected_version: number;
+                    public_display_name?: boolean;
                     lines: {
                         /** Format: uuid */
                         item_id: string;
@@ -9208,6 +9232,67 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsDrivesPublicContributions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            donor_display_name: string;
+                            /** Format: date-time */
+                            received_at: string;
+                            items: {
+                                /** Format: uuid */
+                                item_id: string;
+                                item_name: string;
+                                unit_name: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                accepted_quantity: string;
+                            }[];
+                        }[];
+                        more?: boolean;
+                        cursor?: string;
+                        /** Format: date-time */
+                        generated_at?: string;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

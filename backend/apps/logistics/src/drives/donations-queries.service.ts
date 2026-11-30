@@ -40,9 +40,9 @@ export class DonationsQueriesService {
     const canManage = (session !== null && delivery.donor_user_id === session.userId) ||
       verifyDonationCapability(secret, delivery.capability_hash, this.secretConfig);
     const declarations = await this.dataSource.query(
-      `SELECT revision,created_by_kind FROM donation_declaration WHERE delivery_id=$1 ORDER BY revision DESC LIMIT 1`,
+      `SELECT revision,created_by_kind,public_display_name FROM donation_declaration WHERE delivery_id=$1 ORDER BY revision DESC LIMIT 1`,
       [id],
-    ) as Array<{ revision: number; created_by_kind: string }>;
+    ) as Array<{ revision: number; created_by_kind: string; public_display_name: boolean }>;
     const declaration = declarations[0];
     const lines = declaration ? await this.dataSource.query(
       `SELECT dl.item_id,i.name AS item_name,u.display_name AS unit_name,dl.declared_quantity::text AS declared_quantity
@@ -70,7 +70,8 @@ export class DonationsQueriesService {
       id: delivery.id,
       public_code: delivery.public_code,
       status: delivery.status,
-      declaration: { revision: declaration?.revision ?? null, created_by_kind: declaration?.created_by_kind ?? null, lines },
+      declaration: { revision: declaration?.revision ?? null, created_by_kind: declaration?.created_by_kind ?? null,
+        public_display_name: declaration?.public_display_name === true, lines },
       receipt,
       disputes,
       progress: { status: delivery.status },

@@ -79,9 +79,7 @@ export type LocationOverlay = {
 
 export type LocationWeather = {
   rain24hMm: number;
-  peakRain1hMm: number;
   maxGustKmh: number;
-  stale: boolean;
 };
 
 export function LocationPicker({
@@ -882,11 +880,6 @@ export function LocationPicker({
                 <span className="location-weather-overlay__icon" aria-hidden="true">🌧️</span>
                 <span><strong>{weather.rain24hMm.toFixed(1)} mm</strong><small>Mưa dự báo 24 giờ</small></span>
               </div>
-              <div className="location-weather-overlay__item">
-                <span className="location-weather-overlay__icon" aria-hidden="true">☔</span>
-                <span><strong>{weather.peakRain1hMm.toFixed(1)} mm/giờ</strong><small>Cường độ cao nhất</small></span>
-              </div>
-              {weather.stale && <small className="location-weather-overlay__stale">Dữ liệu có thể đã cũ</small>}
             </div>}
             {mapEngine === 'osm' && <WeatherLayers map={weatherMap} />}
             {onLocate && <button

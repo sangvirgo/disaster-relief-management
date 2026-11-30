@@ -171,6 +171,7 @@ type Detail = QueueItem & {
       override_reason?: string | null;
       last_status?: string | null;
       last_occurred_at?: string | null;
+      last_reason?: string | null;
       recorded_basis?: string | null;
       reported_by?: string | null;
     }[];
@@ -1199,7 +1200,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
               if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
             }}>
-              {([['overview', 'Tổng quan & xác minh'], ['dispatch', 'Điều phối'], ['history', 'Lịch sử']] as const).map(([id, name]) =>
+              {([['overview', 'Tổng quan & xác minh'], ['dispatch', 'Điều phối'], ['history', 'Lịch sử SOS']] as const).map(([id, name]) =>
                 <button key={id} id={`sos-tab-${id}`} type="button" role="tab" aria-selected={activeTab === id}
                   aria-controls="sos-detail-content" tabIndex={activeTab === id ? 0 : -1} onClick={() => changeTab(id)}>{name}</button>)}
             </div>
@@ -1703,7 +1704,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     <div role="status" className="dispatch-empty">
                       <span className="dispatch-empty__icon" aria-hidden="true">!</span>
                       <div className="dispatch-empty__body">
-                        <strong>Chưa có đội phù hợp</strong>
+                        <strong>Chưa có đội đáp ứng điều kiện điều phối</strong>
                         {canReportTeamPosition && candidates.unknown_position.some((candidate) => candidate.team.reporting_mode === 'COORDINATOR')
                           ? <p>Có đội chưa có vị trí mới. Cập nhật trong trang Đội cứu hộ để kiểm tra lại điều kiện giao nhiệm vụ.</p>
                           : <ul>
@@ -1720,25 +1721,22 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => <tr key={candidate.team.id} className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row"><strong>{candidate.team.name}</strong><small>{candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}{candidate.team.reporting_mode === 'COORDINATOR' ? ' · Báo qua điều phối' : ''}</small>
                         {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
-                      {detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) && <p className="notice warning">Đội này đã từ chối hoặc chưa hoàn thành nhiệm vụ trong hồ sơ này. Xem lý do trong lịch sử nhiệm vụ trước khi giao lại.</p>}
+                      {detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) && <p className="notice warning">Đội này đã từ chối hoặc chưa hoàn thành nhiệm vụ trong hồ sơ này. Xem lý do ở mục “Nhiệm vụ đã giao trong SOS này” trước khi giao lại.</p>}
                       {candidate.recent_history.length > 0 && (
                         <details>
-                          <summary>Xem lịch sử 5 nhiệm vụ gần nhất</summary>
-                          {candidate.recent_history.map((mission) => (
-                            <p key={mission.id}>
-                              {label(mission.mission_kind)} · {label(mission.status)} ·{' '}
-                              {timeLabel(mission.created_at)}
-                              {mission.last_progress?.status
-                                ? ` · ${label(mission.last_progress.status)}`
-                                : ''}
-                              {mission.last_progress?.recorded_basis
-                                ? ` · ${recordedByLabel(mission.last_progress.recorded_basis, mission.last_progress.reported_by)}`
-                                : ''}
-                              {mission.override_reason
-                                ? ` · Lý do điều phối: ${mission.override_reason}`
-                                : ''}
-                            </p>
-                          ))}
+                          <summary>Xem 5 nhiệm vụ gần đây của đội</summary>
+                          <ul className="dispatch-recent-history">
+                            {candidate.recent_history.map((mission) => (
+                              <li key={mission.id}>
+                                <strong>{label(mission.mission_kind)}</strong>
+                                <span className={`dispatch-recent-history__status dispatch-recent-history__status--${mission.status.toLowerCase()}`}>{label(mission.status)}</span>
+                                <time dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time>
+                                {mission.last_progress?.status && mission.last_progress.status !== mission.status && <span>Cập nhật gần nhất: {label(mission.last_progress.status)}</span>}
+                                {mission.last_progress?.recorded_basis && <span>{recordedByLabel(mission.last_progress.recorded_basis, mission.last_progress.reported_by)}</span>}
+                                {mission.override_reason && <span>Lý do điều phối: {mission.override_reason}</span>}
+                              </li>
+                            ))}
+                          </ul>
                         </details>
                       )}
 
@@ -1768,7 +1766,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </>}
                   <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
                     candidatesLoading={candidateLoading}
-                    eligibleTeams={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => ({ ...candidate.team, position: candidate.position_age_s === null ? null : { age_s: candidate.position_age_s } }))}
+                    eligibleTeamIds={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
+                    unknownPositionTeamIds={(candidates?.unknown_position ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
                     sosMissions={detail.active_missions?.items ?? []}
                     renderAssign={(team, onSuccess) => command({
                       title: 'Giao nhiệm vụ',
@@ -1880,7 +1879,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               )}
             </fieldset>
             {detail.mission_history && detail.mission_history.items.length > 0 && (
-              <details className="sos-fold"><summary>Lịch sử nhiệm vụ ({detail.mission_history.items.length})</summary>
+              <details className="sos-fold" open={detail.mission_history.items.some((mission) => mission.status === 'DECLINED')}><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
               <section>
                 <div className="record-list">
                   {detail.mission_history.items.map((mission) => (
@@ -1894,6 +1893,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         {mission.recorded_basis ? ` · ${recordedByLabel(mission.recorded_basis, mission.reported_by)}` : ''}
                         {mission.last_occurred_at ? ` · lúc ${timeLabel(mission.last_occurred_at)}` : ''}
                       </p>
+                      {mission.status === 'DECLINED' && mission.last_reason && <p className="mission-history-decline-reason"><strong>Lý do đội từ chối:</strong> {mission.last_reason}</p>}
                       <MissionOutcome key={mission.id + mission.status} id={mission.id} />
                       {mission.override_reason && (
                         <p>Lý do chọn đội khác đề xuất: {mission.override_reason}</p>
@@ -1926,7 +1926,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             )}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'history'}>
-            <h3>Lịch sử xử lý</h3>
+            <h3>Diễn biến SOS</h3>
+            <p className="muted sos-history-description">Nhật ký xác minh, điều phối và cập nhật trạng thái của SOS này.</p>
             <RequestTimeline
               key={`timeline-${detail.id}-${detail.version}-${detail.timeline.items[0]?.id ?? 'empty'}`}
               requestId={detail.id}

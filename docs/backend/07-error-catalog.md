@@ -55,6 +55,7 @@ Every error the API can return has one row here. The implementation loads this t
 | `AT_LEAST_ONE_NEED_REQUIRED` | 400 | Response | Hãy chọn cần cứu hộ, cần hàng cứu trợ hoặc cả hai. |
 | `VULNERABLE_COUNT_EXCEEDS_TOTAL` | 400 | Response | Tổng số trẻ em và người cao tuổi không được lớn hơn tổng số người cần hỗ trợ. |
 | `PHONE_INVALID` | 400 | Response | Số điện thoại không hợp lệ. |
+| `PHONE_REQUIRED_FOR_GUEST` | 400 | Response | Số điện thoại là bắt buộc khi gửi SOS ẩn danh. |
 | `CATEGORY_UNKNOWN` | 400 | Response | Loại sự cố không hợp lệ. |
 | `RELATIONSHIP_REQUIRED` | 400 | Response | Vui lòng cho biết mối quan hệ với người cần hỗ trợ. |
 | `TRACKING_SECRET_INVALID` | 400 | Response | Mã bảo mật theo dõi không hợp lệ. |

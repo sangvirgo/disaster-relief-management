@@ -2681,3 +2681,7 @@ The owner removed the guest phone lookup of Appendix A.8 from Backend (`POST /re
 ### A.10 Owner decision — external-team coordination management (2026-11-28)
 
 SYSTEM coordinators may manage external teams through the separate TEAM_MANAGE_EXTERNAL permission, limited to COORDINATOR reporting mode (including government, military and local groups). APP-team and roster administration remain with existing owners. Removal archives the external team and preserves all history; active missions block archiving. Sub-coordinators retain mission-scoped record-on-behalf access without global team-directory management. See backend/03-response-api.md and backend/05-permissions.md for the contracts.
+
+### A.11 Owner decision — anonymous SOS requires reporter phone (2026-11-30)
+
+An anonymous SELF reporter must provide a valid contact phone when creating an SOS. Signed-in SELF reporters and authenticated PROXY reporters may omit the reporter phone. Web and Mobile validate the guest form, and Response enforces the rule using the verified reporter identity; `PHONE_REQUIRED_FOR_GUEST` is the stable field error. The phone remains contact information only and does not replace the code-only guest tracking credential in A.9.

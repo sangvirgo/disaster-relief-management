@@ -10,11 +10,13 @@ import {
   Modal,
   Image,
   Platform,
+  RefreshControl,
   ScrollView,
   Linking,
   Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import { consumeTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import * as Clipboard from 'expo-clipboard';
@@ -29,6 +31,7 @@ import { ResponseApi } from '../../../api/responseApi';
 import { generateUUID, PendingSupplementCommand, StorageService } from '../../../utils/secureStore';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { useAuthStore } from '../../../store/authStore';
+import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import {
   GeoLocation,
   RequestReportUpdatePayload,
@@ -116,6 +119,11 @@ function booleanForChoice(choice: OptionalBooleanChoice): boolean | undefined {
 
 export const SOSTrackingScreen: React.FC = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const supplementScrollRef = useRef<ScrollViewRef>(null);
+  const supplementScrollOffsetRef = useRef(0);
+  const { height: keyboardHeight } = useKeyboardAutoScroll(supplementScrollRef, supplementScrollOffsetRef, 36);
+  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   const [trackingCode, setTrackingCode] = useState<string>('');
@@ -732,6 +740,15 @@ export const SOSTrackingScreen: React.FC = () => {
       title="Tiến Độ Cứu Hộ"
       subtitle={data ? `Mã: ${data.tracking_code}` : 'Tra cứu bằng mã SOS hoặc số điện thoại'}
       onBack={() => goBackOrHome(router)}
+      refreshControl={
+        data ? (
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => { void fetchTrackingData(); }}
+            colors={[THEME.colors.primary.main]}
+          />
+        ) : undefined
+      }
       headerRight={
         <TouchableOpacity onPress={() => void fetchTrackingData()} style={styles.refreshBtn}>
           <RefreshCw size={20} color={THEME.colors.primary.main} />
@@ -839,6 +856,29 @@ export const SOSTrackingScreen: React.FC = () => {
               <Text style={styles.statusHeaderLabel}>Trạng thái hiện tại:</Text>
               <StatusBadge status={data.status} />
             </View>
+
+            {data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
+              <View style={styles.duplicateBox}>
+                <Text style={styles.duplicateTitle}>TIẾN ĐỘ ĐỘI CỨU HỘ:</Text>
+                <Text style={styles.duplicateText}>
+                  {data.rescue_progress.active > 0
+                    ? `Đang có ${data.rescue_progress.active} đội đang xử lý`
+                    : ''}
+                  {data.rescue_progress.active > 0 && data.rescue_progress.completed > 0 ? ' · ' : ''}
+                  {data.rescue_progress.completed > 0
+                    ? `${data.rescue_progress.completed} nhiệm vụ đã hoàn thành`
+                    : ''}
+                </Text>
+              </View>
+            )}
+
+            {data.first_verified_description &&
+            data.first_verified_description.trim() !== (data.current_description ?? '').trim() && (
+              <View style={styles.duplicateBox}>
+                <Text style={styles.duplicateTitle}>THÔNG TIN ĐÃ XÁC MINH BAN ĐẦU:</Text>
+                <Text style={styles.duplicateText}>{data.first_verified_description}</Text>
+              </View>
+            )}
 
             {data.rejection_reason && (
               <View style={styles.rejectionBox}>
@@ -1018,8 +1058,16 @@ export const SOSTrackingScreen: React.FC = () => {
         >
           <View style={styles.supplementPage}>
             <ScrollView
+              ref={supplementScrollRef}
               style={styles.supplementFormScroll}
-              contentContainerStyle={styles.supplementFormContent}
+              contentContainerStyle={[
+                styles.supplementFormContent,
+                modalKeyboardOffset > 0 ? { paddingBottom: 48 } : null,
+              ]}
+              onScroll={(event) => {
+                supplementScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
               keyboardShouldPersistTaps="always"
               keyboardDismissMode="none"
               showsVerticalScrollIndicator={false}
@@ -1314,11 +1362,34 @@ export const SOSTrackingScreen: React.FC = () => {
       />
 
       {/* MODAL KHÔI PHỤC MÃ TRA CỨU */}
-      <Modal visible={showRecoveryModal} transparent={true} animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+      <Modal
+        visible={showRecoveryModal}
+        transparent={true}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (!isRecovering) setShowRecoveryModal(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => {
+              if (!isRecovering) setShowRecoveryModal(false);
+            }}
+            accessibilityLabel="Đóng hộp thoại gắn hồ sơ SOS"
+          />
           <ScrollView
             style={styles.modalContent}
-            contentContainerStyle={styles.modalContentBody}
+            contentContainerStyle={[
+              styles.modalContentBody,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
@@ -1390,14 +1461,14 @@ export const SOSTrackingScreen: React.FC = () => {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setShowRecoveryModal(false)}
-                disabled={recoverySubmitDisabled}
+                disabled={isRecovering}
               >
                 <Text style={styles.modalCancelText}>Hủy Bỏ</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, recoverySubmitDisabled && { opacity: 0.6 }]}
                 onPress={handleRecoverSubmit}
-                disabled={isRecovering}
+                disabled={recoverySubmitDisabled}
               >
                 {isRecovering ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1686,10 +1757,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
+    flexGrow: 0,
     backgroundColor: THEME.colors.surface.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '92%',
+    maxHeight: '90%',
   },
   modalContentBody: {
     padding: 20,

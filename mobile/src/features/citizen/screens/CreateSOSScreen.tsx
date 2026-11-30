@@ -168,7 +168,7 @@ export const CreateSOSScreen: React.FC = () => {
   };
   const reporterPhoneError = (value: string) => {
     if (value.length > 32) return 'Số điện thoại không được vượt quá 32 ký tự.';
-    if (!value.trim()) return undefined;
+    if (!value.trim()) return isAuthenticated ? undefined : 'Số điện thoại là bắt buộc khi gửi SOS ẩn danh.';
     return isValidPhone(value) ? undefined : 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
   };
   const descriptionError = (value: string, note = locationNote) => {
@@ -233,7 +233,7 @@ export const CreateSOSScreen: React.FC = () => {
   const submitDisabled = isSubmitting || restoringPending || Boolean(descriptionError(description)) ||
     Boolean(headcountError(peopleAffected)) || Boolean(vulnerableCountsError(childrenCount, elderlyCount, peopleAffected)) ||
     Boolean(needsRelief && reliefItemsError(reliefItemsText)) ||
-    Boolean(reporterPhoneError(reporterPhone)) ||
+    Boolean(reporterPhone.trim() && reporterPhoneError(reporterPhone)) ||
     (!pendingCommand && (!location || (!needsRescue && !needsRelief)));
 
   const handleDiscardPending = () => {
@@ -693,6 +693,7 @@ export const CreateSOSScreen: React.FC = () => {
         <View style={styles.inputGroup}>
           <CompactTextInput
             label="Số điện thoại của bạn"
+            required={!isAuthenticated}
             style={styles.textInput}
             placeholder="0912 345 678"
             placeholderTextColor={THEME.colors.text.muted}

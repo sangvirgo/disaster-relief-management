@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength,
   Min, MinLength, ValidateNested,
 } from 'class-validator';
 import { SearchTerm } from '@c48/technical/pagination/search';
@@ -22,6 +22,9 @@ export class CreateDonationDeliveryDto {
   @IsString() @Matches(/^\+?[0-9]{8,15}$/u)
   donor_phone!: string;
 
+  @IsOptional() @IsBoolean()
+  public_display_name?: boolean;
+
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => DonationLineDto)
   lines!: DonationLineDto[];
 }
@@ -32,6 +35,9 @@ export class DeclarationRevisionDto {
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => DonationLineDto)
   lines!: DonationLineDto[];
+
+  @IsOptional() @IsBoolean()
+  public_display_name?: boolean;
 }
 
 export class OpenDonationDisputeDto {

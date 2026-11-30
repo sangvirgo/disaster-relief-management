@@ -36,6 +36,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
   const [overview, setOverview] = useState<HotspotOverview[]>([]);
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [selectedId, setSelectedId] = useState(() => new URL(window.location.href).searchParams.get('engagement_id') || '');
+  const [focusCampaignId, setFocusCampaignId] = useState('');
   const [activeRequestId, setActiveRequestId] = useState(initialRequestId);
   const [entryRequestId] = useState(() => initialRequestId || new URL(window.location.href).searchParams.get('sos_id') || '');
   const [entryScopeResolved, setEntryScopeResolved] = useState(!entryRequestId);
@@ -119,7 +120,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
       await api('response', `/campaigns/${campaignId}/engage`, { method: 'POST', idempotencyKey: newCommandKey() });
       const mine = await api<{ items: Engagement[] }>('response', '/me/engagements');
       setEngagements(mine.items);
-      selectCampaign(campaignId); setTab('workspace'); setRefresh((value) => value + 1);
+      selectCampaign(campaignId); setFocusCampaignId(campaignId); setTab('routing'); setRefresh((value) => value + 1);
       toast.success('Đã nhận điều phối chiến dịch.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể bắt đầu điều phối chiến dịch.'); }
     finally { setLoading(false); }
@@ -184,7 +185,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
     </div>
     {error && <div role="alert" className="notice error"><p>{error}</p><button type="button" className="button secondary" disabled={loading || historyLoading} onClick={() => setRefresh(value => value + 1)}>Thử lại</button></div>}
 
-    {tab === 'routing' && <CampaignHotspots triage={triage} overview={overview} engagedIds={engagedIds} loading={loading} showRefresh={false}
+    {tab === 'routing' && <CampaignHotspots triage={triage} overview={overview} engagedIds={engagedIds} loading={loading} showRefresh={false} focusCampaignId={focusCampaignId}
       onEngage={(id) => void engage(id)} onOpen={open} onRefresh={() => setRefresh((value) => value + 1)} />}
 
     {tab === 'workspace' && (!loaded || !entryScopeResolved ? <p role="status">Đang kiểm tra phạm vi chiến dịch…</p> : selected

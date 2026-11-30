@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   KeyboardAvoidingView,
   Platform,
+  RefreshControlProps,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
+import { type ScrollViewRef, useKeyboardAutoScroll } from '../../hooks/useKeyboardHeight';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -22,6 +26,7 @@ interface ScreenContainerProps {
   onBack?: () => void;
   headerRight?: React.ReactNode;
   showLogo?: boolean;
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }
 
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({
@@ -32,7 +37,32 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   onBack,
   headerRight,
   showLogo,
+  refreshControl,
 }) => {
+  const scrollViewRef = useRef<ScrollViewRef>(null);
+  const scrollOffsetRef = useRef(0);
+  const [enterOpacity] = useState(() => new Animated.Value(0));
+  const [enterTranslateY] = useState(() => new Animated.Value(10));
+  const { height: keyboardHeight } = useKeyboardAutoScroll(scrollViewRef, scrollOffsetRef, 36);
+  const androidKeyboardPadding = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight + 64 : 0;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(enterOpacity, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(enterTranslateY, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [enterOpacity, enterTranslateY]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
       <StatusBar style="dark" />
@@ -52,34 +82,58 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
                 resizeMode="contain"
               />
             )}
-            <View>
-              {title && <Text style={styles.title}>{title}</Text>}
-              {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+            <View style={styles.titleBlock}>
+              {title && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
+              {subtitle && <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>}
             </View>
           </View>
           {headerRight && <View style={styles.headerRight}>{headerRight}</View>}
         </View>
       )}
 
-      <KeyboardAvoidingView
-        style={styles.keyboardArea}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
+      <Animated.View
+        style={[
+          styles.keyboardArea,
+          { opacity: enterOpacity, transform: [{ translateY: enterTranslateY }] },
+        ]}
       >
-        {scrollable ? (
-          <ScrollView
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={styles.content}>{children}</View>
-        )}
-      </KeyboardAvoidingView>
+        <KeyboardAvoidingView
+          style={styles.keyboardArea}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
+          {scrollable ? (
+            <ScrollView
+              ref={scrollViewRef}
+              style={styles.scrollView}
+              contentContainerStyle={[
+                styles.scrollContent,
+                androidKeyboardPadding > 0 ? { paddingBottom: androidKeyboardPadding } : null,
+              ]}
+              onScroll={(event) => {
+                scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              keyboardDismissMode="none"
+              automaticallyAdjustKeyboardInsets={true}
+              refreshControl={refreshControl}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View
+              style={[
+                styles.content,
+                androidKeyboardPadding > 0 ? { paddingBottom: Math.max(androidKeyboardPadding - 12, 16) } : null,
+              ]}
+            >
+              {children}
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </Animated.View>
     </SafeAreaView>
   );
 };
@@ -102,19 +156,33 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.surface.border,
     backgroundColor: THEME.colors.surface.card,
+    ...THEME.shadows.sm,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
+  },
+  titleBlock: {
+    flex: 1,
+    minWidth: 0,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginLeft: 8,
   },
   backButton: {
-    marginRight: 8,
-    padding: 4,
+    marginRight: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerLogo: {
     width: 28,

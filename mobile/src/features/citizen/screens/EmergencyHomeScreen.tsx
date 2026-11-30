@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Modal, Image } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Modal, Image, RefreshControl } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { SOSButton } from '../../../components/common/SOSButton';
@@ -42,6 +43,7 @@ export const EmergencyHomeScreen: React.FC = () => {
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [teamMembershipUserId, setTeamMembershipUserId] = useState<string | null>(null);
   const {
     user,
@@ -52,19 +54,33 @@ export const EmergencyHomeScreen: React.FC = () => {
     isVolunteerOrLeader,
   } = useAuthStore();
 
-  useEffect(() => {
+  const loadHomeData = useCallback(async () => {
     if (isAuthenticated && !user?.must_change_password && (
       isCitizen() || isVolunteerOrLeader() || teamMembershipUserId === user?.id
     )) {
-      ResponseApi.getNotices()
-        .then((res) => {
-          if (res?.items) {
-            setNotices(res.items);
-          }
-        })
-        .catch(() => {});
+      try {
+        const res = await ResponseApi.getNotices();
+        if (res?.items) setNotices(res.items);
+      } catch {
+        // Bỏ qua khi chưa tải được thông báo.
+      }
     }
   }, [isAuthenticated, isCitizen, isVolunteerOrLeader, teamMembershipUserId, user?.id, user?.must_change_password]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadHomeData();
+    }, [loadHomeData]),
+  );
+
+  const onRefreshHome = async () => {
+    setRefreshing(true);
+    try {
+      await loadHomeData();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isAuthenticated || isVolunteerOrLeader() || !user?.id) return;
@@ -175,7 +191,16 @@ export const EmergencyHomeScreen: React.FC = () => {
   }
 
   return (
-    <ScreenContainer scrollable={true}>
+    <ScreenContainer
+      scrollable={true}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => { void onRefreshHome(); }}
+          colors={[THEME.colors.primary.main]}
+        />
+      }
+    >
       {/* Thương hiệu Cứu Trợ Reliva */}
       <View style={styles.brandHeader}>
         <Image
@@ -205,6 +230,14 @@ export const EmergencyHomeScreen: React.FC = () => {
           </Text>
         </View>
       </View>
+
+      <AnimeHeroBanner
+        image={require('../../../../assets/illustrations/hero-rescue.jpg')}
+        badge="ĐỒNG HÀNH 24/7"
+        title="Kết nối cứu hộ nhanh chóng & an toàn"
+        subtitle="Gửi vị trí GPS chính xác, theo dõi đội cứu hộ theo thời gian thực khi gặp thiên tai."
+        tone="primary"
+      />
 
       {/* Cảnh báo bắt buộc đổi mật khẩu tạm thời */}
       {isAuthenticated && user?.must_change_password && (
@@ -450,7 +483,9 @@ export const EmergencyHomeScreen: React.FC = () => {
           onPress={() => router.push('/donations')}
           activeOpacity={0.8}
         >
-          <HeartHandshake size={26} color={THEME.colors.primary.main} />
+          <View style={[styles.quickAccessIconBox, { backgroundColor: THEME.colors.primary.bg }]}>
+            <HeartHandshake size={22} color={THEME.colors.primary.main} />
+          </View>
           <Text style={styles.quickAccessTitle}>Quyên góp hiện vật</Text>
           <Text style={styles.quickAccessDesc}>Ủng hộ mì, nước, áo phao</Text>
         </TouchableOpacity>
@@ -460,7 +495,9 @@ export const EmergencyHomeScreen: React.FC = () => {
           onPress={() => router.push('/campaigns')}
           activeOpacity={0.8}
         >
-          <Flag size={26} color={THEME.colors.success.main} />
+          <View style={[styles.quickAccessIconBox, { backgroundColor: THEME.colors.success.bg }]}>
+            <Flag size={22} color={THEME.colors.success.main} />
+          </View>
           <Text style={styles.quickAccessTitle}>Chiến dịch cứu trợ</Text>
           <Text style={styles.quickAccessDesc}>Tiếp tế các điểm lũ</Text>
         </TouchableOpacity>
@@ -476,7 +513,9 @@ export const EmergencyHomeScreen: React.FC = () => {
           }}
           activeOpacity={0.8}
         >
-          <ShieldAlert size={26} color={THEME.colors.warning.main} />
+          <View style={[styles.quickAccessIconBox, { backgroundColor: THEME.colors.warning.bg }]}>
+            <ShieldAlert size={22} color={THEME.colors.warning.main} />
+          </View>
           <Text style={styles.quickAccessTitle}>
             {isAuthenticated ? 'Đội cứu hộ của tôi' : 'Đội cứu hộ'}
           </Text>
@@ -643,6 +682,46 @@ const styles = StyleSheet.create({
   highlightPhone: {
     fontWeight: '800',
     color: THEME.colors.emergency.dark,
+  },
+  weatherAlertBanner: {
+    backgroundColor: THEME.colors.warning.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.warning.border,
+    borderLeftWidth: 4,
+    borderLeftColor: THEME.colors.warning.main,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    gap: 4,
+  },
+  weatherAlertHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  weatherAlertTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: THEME.colors.warning.dark,
+    letterSpacing: 0.4,
+  },
+  quickAccessIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  weatherAlertItem: {
+    fontSize: 12,
+    color: THEME.colors.text.primary,
+    lineHeight: 17,
+  },
+  weatherAlertMeta: {
+    fontSize: 11,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
   },
   userSessionContainer: {
     marginBottom: 10,

@@ -118,11 +118,19 @@ export const IdentityApi = {
   },
 
   // Đổi mật khẩu
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await apiClient.post('/identity/auth/change-password', {
-      current_password: currentPassword,
-      new_password: newPassword,
-    });
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+    idempotencyKey = generateUUID(),
+  ): Promise<void> {
+    await apiClient.post(
+      '/identity/auth/change-password',
+      {
+        current_password: currentPassword,
+        new_password: newPassword,
+      },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
   },
 
   // Đăng xuất

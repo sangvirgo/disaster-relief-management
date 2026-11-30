@@ -6,7 +6,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
 import { Permission } from '@c48/identity-contracts/permissions';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
-import { DrivePageQueryDto } from './drives.dto';
+import { DrivePageQueryDto, PublicDriveContributionPageQueryDto } from './drives.dto';
 import { driveScopeSql } from './drives.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 
@@ -138,6 +138,65 @@ export class DriveQueriesService {
     if (!rows[0]) throw new AppError('NOT_FOUND', { status: 404 });
     const items = await this.items([id]);
     return { ...publicDrive(rows[0], items.get(id) ?? []), generated_at: new Date().toISOString() };
+  }
+
+  async publicContributions(id: string, query: PublicDriveContributionPageQueryDto): Promise<Record<string, unknown>> {
+    const filters = { route: 'logistics.public-donation-drives.contributions', drive_id: id };
+    const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
+    if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
+    const visibleDrive = await this.dataSource.query(
+      `SELECT id FROM donation_drive WHERE id=$1 AND status='OPEN' AND (closes_at IS NULL OR closes_at > now())`, [id],
+    ) as Array<{ id: string }>;
+    if (!visibleDrive[0]) throw new AppError('NOT_FOUND', { status: 404 });
+
+    const values: unknown[] = [id];
+    const after = cursor
+      ? (values.push(cursor.sort[0], cursor.id), `WHERE (q.received_at,q.id)<($2::timestamptz,$3::uuid)`)
+      : '';
+    const limit = query.limit ?? 20;
+    values.push(limit + 1);
+    const rows = await this.dataSource.query(
+      `WITH contribution_lines AS (
+         SELECT dd.id,dd.donor_name,declaration.public_display_name,
+                i.id AS item_id,i.name AS item_name,u.display_name AS unit_name,
+                SUM(sm.delta_on_hand)::text AS accepted_quantity,MAX(sm.created_at) AS posted_at
+           FROM donation_delivery dd
+           JOIN LATERAL (SELECT public_display_name FROM donation_declaration
+                          WHERE delivery_id=dd.id ORDER BY revision DESC LIMIT 1) declaration ON true
+           JOIN donation_receipt r ON r.delivery_id=dd.id
+           JOIN stock_movement sm ON sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+           JOIN stock_balance sb ON sb.id=sm.balance_id
+           JOIN item i ON i.id=sb.item_id
+           JOIN unit u ON u.code=i.unit_code
+          WHERE dd.drive_id=$1 AND dd.status='POSTED'
+          GROUP BY dd.id,dd.donor_name,declaration.public_display_name,i.id,i.name,u.display_name
+         HAVING SUM(sm.delta_on_hand)>0
+       ), contributions AS (
+         SELECT id,donor_name,public_display_name,MAX(posted_at) AS received_at,
+                jsonb_agg(jsonb_build_object('item_id',item_id,'item_name',item_name,'unit_name',unit_name,
+                  'accepted_quantity',accepted_quantity) ORDER BY item_name,item_id) AS items
+           FROM contribution_lines
+          GROUP BY id,donor_name,public_display_name
+       )
+       SELECT q.id,
+              CASE WHEN q.public_display_name THEN q.donor_name ELSE 'Người đóng góp ẩn danh' END AS donor_display_name,
+              q.received_at,q.items,
+              to_char(q.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+         FROM contributions q ${after}
+        ORDER BY q.received_at DESC,q.id DESC LIMIT $${values.length}`,
+      values,
+    ) as Array<Record<string, unknown> & { id: string; donor_display_name: string; received_at: Date | string; cursor_at: string }>;
+    const items = rows.slice(0, limit);
+    const more = rows.length > limit;
+    const last = items.at(-1);
+    return {
+      items: items.map(({ id: _id, cursor_at: _cursorAt, received_at, ...item }) => ({
+        ...item, received_at: new Date(received_at).toISOString(),
+      })),
+      more,
+      ...(more && last ? { cursor: encodeKeysetCursor([last.cursor_at], last.id, filters) } : {}),
+      generated_at: new Date().toISOString(),
+    };
   }
 
   async list(query: DrivePageQueryDto, request: Request): Promise<Record<string, unknown>> {

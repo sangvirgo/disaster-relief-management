@@ -213,7 +213,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     {addOpen && <DetailSurface modal open canClose={() => !busyId} onClose={closeAddDialog} label="Thêm thành viên vào đội" heading="Thêm thành viên" className="team-member-dialog"><div className="team-member-add">
       {!loading && !canManage && <p className="notice error" role="alert">Bạn không có quyền thêm thành viên vào đội này.</p>}
       {canManage && <>
-      <p className="muted team-member-add__intro">Tìm theo tên hoặc tên đăng nhập. Chỉ hiển thị tình nguyện viên đang hoạt động và chưa tham gia đội nào.</p>
+      <p className="muted team-member-add__intro">Chỉ hiển thị tài khoản đang hoạt động có quyền Tình nguyện viên phạm vi toàn hệ thống và chưa tham gia đội nào. Một tài khoản có thể đồng thời có quyền người dân.</p>
       <form className="team-member-search" noValidate onSubmit={(event) => void search(event)}>
         <label htmlFor="team-member-query">Tìm người tham gia</label>
         <div className="team-member-search-row">
@@ -232,14 +232,14 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       {searchTerm.length >= 2 && searchTerm.length <= 64 && <div className="team-member-search-results" aria-busy={searching}>
       {searchError && <p className="notice error" role="alert">{searchError}</p>}
       {searching && <p className="team-member-search-status" role="status">Đang tìm người phù hợp…</p>}
-      {searched && !searching && !searchError && candidates.length === 0 && <p className="empty" role="status">{candidatePage === 0 ? 'Không tìm thấy tình nguyện viên phù hợp chưa tham gia đội nào. Hãy thử tên hoặc tên đăng nhập khác.' : 'Không còn tình nguyện viên phù hợp trên trang này. Hãy quay lại trang trước hoặc tìm tên khác.'}</p>}
+      {searched && !searching && !searchError && candidates.length === 0 && <p className="empty" role="status">{candidatePage === 0 ? 'Không tìm thấy tình nguyện viên đủ điều kiện chưa tham gia đội nào. Hãy thử tên hoặc tên đăng nhập khác.' : 'Không còn tình nguyện viên đủ điều kiện trên trang này. Hãy quay lại trang trước hoặc tìm tên khác.'}</p>}
       {candidates.length > 0 && <div className="team-member-results-heading"><strong>Kết quả phù hợp</strong><span>{candidates.length}{candidateNext ? '+' : ''} người</span></div>}
       <div className="team-member-candidates">
         {candidates.map((candidate) => <button type="button" className={`team-member-row team-member-candidate-choice${selectedCandidate?.user_id === candidate.user_id ? ' is-selected' : ''}`}
           key={candidate.user_id} aria-pressed={selectedCandidate?.user_id === candidate.user_id} disabled={Boolean(busyId)}
           onClick={() => setSelectedCandidate((current) => current?.user_id === candidate.user_id ? null : candidate)}>
           <span className="team-member-avatar" aria-hidden="true">{candidate.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</span>
-          <span className="team-member-identity"><strong>{candidate.display_name}</strong><span>@{candidate.username}</span></span>
+          <span className="team-member-identity"><strong>{candidate.display_name}</strong><span>@{candidate.username} · Tình nguyện viên</span></span>
           <span className="team-member-candidate-check" aria-hidden="true">{selectedCandidate?.user_id === candidate.user_id ? '✓' : ''}</span>
         </button>)}
       </div>

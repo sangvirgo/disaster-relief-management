@@ -19291,6 +19291,16 @@
                         }
                       ]
                     },
+                    "last_reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "recorded_basis": {
                       "anyOf": [
                         {

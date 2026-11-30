@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CampaignAreaMap, type AreaMapCampaign } from '../../maps/CampaignAreaMap';
 import { Badge } from '../../components/ui/Badge';
 import { Pager } from '../../components/ui/Pager';
@@ -55,10 +55,11 @@ function waitLabel(minutes: number): string {
  * Hotspot view for choosing a campaign: a map tinted by backlog plus the ranked list of ACTIVE campaigns. One click takes
  * a campaign and opens its SOS queue. Ranking is advisory; the coordinator decides which campaign to work.
  */
-export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRefresh, showRefresh = true }: {
+export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRefresh, showRefresh = true, focusCampaignId }: {
   triage: HotspotTriage[]; overview: HotspotOverview[]; engagedIds: string[]; loading: boolean;
   onEngage: (campaignId: string) => void; onOpen: (campaignId: string) => void; onRefresh: () => void;
   showRefresh?: boolean;
+  focusCampaignId?: string | null;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -66,6 +67,10 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
   const page = Number(cursor || 0);
   const [query, setQuery] = useState('');
   const limitReached = engagedIds.length >= MAX_ENGAGEMENTS;
+
+  useEffect(() => {
+    if (focusCampaignId) setSelectedId(focusCampaignId);
+  }, [focusCampaignId]);
 
   const hotspots = useMemo<Hotspot[]>(() => {
     const byId = new Map(overview.map((item) => [item.id, item]));

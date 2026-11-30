@@ -490,7 +490,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
                   <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
                 </tr>; })}</tbody></table></div>
               </details>}
-            </td><td className="numeric">{nearest ? km(nearest.distance_m) : '—'}</td><td className="workspace-table__time">{timeLabel(item.received_at)}</td>
+            </td><td className="numeric suggestion-table__distance">{nearest ? km(nearest.distance_m) : '—'}</td><td className="workspace-table__time">{timeLabel(item.received_at)}</td>
             <td className="suggestion-table__actions"><div className="suggestion-table__attach">
               <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
                 <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}

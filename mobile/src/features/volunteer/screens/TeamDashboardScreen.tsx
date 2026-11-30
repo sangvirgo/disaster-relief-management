@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,13 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   Modal,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
@@ -29,7 +31,6 @@ import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { RESCUE_TEAM_KIND_LABELS, RESCUE_SKILL_LABELS } from '../../../constants/labels';
 import { getTeamRoleFromMissionList, type TeamMembershipRole } from '../utils/teamMembershipRole';
 import {
-  Shield,
   Radio,
   ListTodo,
   LogOut,
@@ -63,7 +64,9 @@ export const TeamDashboardScreen: React.FC = () => {
   const [team, setTeam] = useState<RescueTeamDetail | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const hasLoadedOnce = useRef(false);
   const [isUpdatingPosition, setIsUpdatingPosition] = useState<boolean>(false);
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
   const [showUserIdModal, setShowUserIdModal] = useState<boolean>(false);
@@ -179,20 +182,32 @@ export const TeamDashboardScreen: React.FC = () => {
     } : current);
   }, []);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      router.replace('/');
-      return;
+  useFocusEffect(
+    useCallback(() => {
+      if (authLoading) return;
+      if (!isAuthenticated) {
+        router.replace('/');
+        return;
+      }
+      if (user?.must_change_password) {
+        router.replace('/change-password');
+        return;
+      }
+      if (!hasLoadedOnce.current) {
+        hasLoadedOnce.current = true;
+      }
+      void loadTeamData();
+    }, [authLoading, isAuthenticated, loadTeamData, router, user?.must_change_password]),
+  );
+
+  const onRefreshTeam = async () => {
+    setRefreshing(true);
+    try {
+      await loadTeamData();
+    } finally {
+      setRefreshing(false);
     }
-    if (user?.must_change_password) {
-      router.replace('/change-password');
-      return;
-    }
-    // Initial loading is already true; this starts the initial request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadTeamData();
-  }, [authLoading, isAuthenticated, loadTeamData, router, user?.must_change_password]);
+  };
 
   // The team leader updates the team's availability.
   const handleToggleAvailability = async (nextValue: boolean) => {
@@ -403,13 +418,23 @@ export const TeamDashboardScreen: React.FC = () => {
       <ScreenContainer
         title="Đội Cứu Hộ"
         subtitle={`Xin chào, ${user?.display_name || user?.username || 'Bạn'}`}
+        scrollable={false}
         headerRight={
           <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
             <LogOut size={20} color={THEME.colors.emergency.main} />
           </TouchableOpacity>
         }
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => { void onRefreshTeam(); }}
+              colors={[THEME.colors.primary.main]}
+            />
+          }
+        >
           {/* Thẻ định danh Tình nguyện viên */}
           <View style={styles.volunteerCard}>
             <View style={styles.volunteerHeaderRow}>
@@ -539,49 +564,38 @@ export const TeamDashboardScreen: React.FC = () => {
     <ScreenContainer
       title="Bảng Tác Chiến Đội Cứu Hộ"
       subtitle={`Xin chào, ${user?.display_name || user?.username || 'Đồng chí'}`}
+      scrollable={false}
       headerRight={
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
           <LogOut size={20} color={THEME.colors.emergency.main} />
         </TouchableOpacity>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* 1. THÔNG TIN ĐỘI & VAI TRÒ TÁC CHIẾN */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => { void onRefreshTeam(); }}
+            colors={[THEME.colors.primary.main]}
+          />
+        }
+      >
+        {/* 1. THÔNG TIN ĐỘI & VAI TRÒ TÁC CHIẾN (TÍCH HỢP ANIME HERO) */}
         <View style={styles.teamCard}>
-          <View style={styles.teamHeaderRow}>
-            <View style={styles.teamIconBox}>
-              <Shield size={26} color={THEME.colors.primary.main} />
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={styles.teamName} numberOfLines={1}>
-                  {team.name}
-                </Text>
-                <View style={[
-                  styles.roleBadge,
-                  teamRole === 'LEADER'
-                    ? styles.roleBadgeLeader
-                    : teamRole === 'MEMBER'
-                      ? styles.roleBadgeMember
-                      : styles.roleBadgeUnknown,
-                ]}>
-                  <Text style={[
-                    styles.roleBadgeText,
-                    teamRole === 'LEADER'
-                      ? styles.roleBadgeTextLeader
-                      : teamRole === 'MEMBER'
-                        ? styles.roleBadgeTextMember
-                        : styles.roleBadgeTextUnknown,
-                  ]}>
-                    {teamRole === 'LEADER' ? 'Đội trưởng' : teamRole === 'MEMBER' ? 'Thành viên' : 'Chưa xác định'}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.teamKind}>
-                Lực lượng: {RESCUE_TEAM_KIND_LABELS[team.kind] || 'Lực lượng cứu hộ'}
-              </Text>
-            </View>
-          </View>
+          <AnimeHeroBanner
+            image={require('../../../../assets/illustrations/team-rescue.jpg')}
+            badge={
+              teamRole === 'LEADER'
+                ? 'ĐỘI TRƯỞNG CỨU HỘ'
+                : teamRole === 'MEMBER'
+                  ? 'THÀNH VIÊN ĐỘI CỨU HỘ'
+                  : 'ĐỘI CỨU HỘ CƠ ĐỘNG'
+            }
+            title={team.name}
+            subtitle={`Lực lượng: ${RESCUE_TEAM_KIND_LABELS[team.kind] || 'Lực lượng cứu hộ'}`}
+            tone={isAvailable ? 'primary' : 'sky'}
+          />
 
           {/* Danh sách kỹ năng chuyên môn của đội */}
           {team.skills && team.skills.length > 0 && (

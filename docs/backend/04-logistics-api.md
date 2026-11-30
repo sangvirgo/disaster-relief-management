@@ -36,6 +36,8 @@ Schema: [schema/logistics.sql](schema/logistics.sql). Conventions: [00](00-setup
 | `GET /donation-drives?status=&q=` | `DONATION_DRIVE_MANAGE`/`DONATION_INTAKE`/`DONATION_REVIEW` in scope | staff list incl. DRAFT/CLOSED; each row also carries `warehouse_name`, `delivery_count` and `posted_delivery_count` (2026-11-28) |
 | Scheduler | | every 5 min re-checks cached `campaign_status` of OPEN drives; campaign CLOSED ⇒ drive closed with reason `CAMPAIGN_CLOSED`; Response unreachable ⇒ keep cache, show `campaign_status_at` |
 
+Public contribution list: `GET /public/donation-drives/{id}/contributions?cursor=&limit=` is available only while the drive remains publicly visible (OPEN and not expired). It returns a keyset-paginated list of donations with quantities grouped by item, calculated only from posted receipt and held-release stock movements. The donor is shown by name only when `public_display_name: true` was explicitly submitted; otherwise the response uses `Người đóng góp ẩn danh`. Phone numbers, public codes, and delivery identifiers are not returned. `POST /public/donation-drives/{id}/deliveries` accepts optional `public_display_name` (default `false`); this consent can also be set on a declaration revision while the delivery remains DECLARED.
+
 ## 3. Donor declaration and private tracking (guest or signed-in)
 
 | Method & path | Auth | Behaviour |

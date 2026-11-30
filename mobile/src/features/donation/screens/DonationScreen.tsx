@@ -8,22 +8,36 @@ import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Modal,
   Image,
+  RefreshControl,
   ScrollView,
   Platform,
   Linking,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
+import {
+  DateRangeFilter,
+  EMPTY_DATE_RANGE,
+  FilterBottomSheet,
+  formatDateRangeLabel,
+  hasActiveDateRange,
+  matchesDateRange,
+} from '../../../components/common/FilterBottomSheet';
+import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { LogisticsApi } from '../../../api/logisticsApi';
 import {
   DonationDrive,
@@ -35,6 +49,7 @@ import { PendingDonationCommand, StorageService, generateUUID } from '../../../u
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useAuthStore } from '../../../store/authStore';
+import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import { THEME } from '../../../constants/theme';
 import { getTrackingSecretError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
 import {
@@ -53,6 +68,8 @@ import {
   ImageIcon,
   Video,
   X,
+  ChevronDown,
+  ChevronUp,
   BookmarkCheck,
   MessageSquareWarning,
   BarChart3,
@@ -164,6 +181,11 @@ const getDriveAvailability = (drive: DonationDrive, now = Date.now()): DriveAvai
 
 export const DonationScreen: React.FC = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const declareModalScrollRef = useRef<ScrollViewRef>(null);
+  const declareModalScrollOffsetRef = useRef(0);
+  const { height: keyboardHeight } = useKeyboardAutoScroll(declareModalScrollRef, declareModalScrollOffsetRef, 36);
+  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const { isAuthenticated } = useAuthStore();
 
   // Tab: 'DRIVES' (Danh sách đợt quyên góp) | 'TRACKING' (Tra cứu biên nhận)
@@ -182,6 +204,15 @@ export const DonationScreen: React.FC = () => {
   const [loadingMoreDrives, setLoadingMoreDrives] = useState<boolean>(false);
   const [driveProgress, setDriveProgress] = useState<Record<string, DriveProgress>>({});
   const driveProgressRequestVersions = useRef<Record<string, number>>({});
+  const [expandedDriveIds, setExpandedDriveIds] = useState<Record<string, boolean>>({});
+  const [driveSearchText, setDriveSearchText] = useState('');
+  const [driveFilterOnlyOpen, setDriveFilterOnlyOpen] = useState(false);
+  const [driveDateRange, setDriveDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [myDonationsDateRange, setMyDonationsDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [showDrivesFilterSheet, setShowDrivesFilterSheet] = useState(false);
+  const [showMyDonationsFilterSheet, setShowMyDonationsFilterSheet] = useState(false);
+  const [refreshingScreen, setRefreshingScreen] = useState(false);
+  const hasLoadedOnFocus = useRef(false);
 
   // Modal khai báo quyên góp
   const [selectedDrive, setSelectedDrive] = useState<DonationDrive | null>(null);
@@ -198,6 +229,12 @@ export const DonationScreen: React.FC = () => {
   } | null>(null);
 
   // Tra cứu & Thao tác biên nhận quyên góp
+  const [myDonationsInput, setMyDonationsInput] = useState<string>('');
+  const [myDonationsQuery, setMyDonationsQuery] = useState<string>('');
+  const [myDonationsStatus, setMyDonationsStatus] = useState<string>('');
+  const [myDonationsCursor, setMyDonationsCursor] = useState<string | undefined>();
+  const [moreMyDonations, setMoreMyDonations] = useState<boolean>(false);
+  const [loadingMoreMyDonations, setLoadingMoreMyDonations] = useState<boolean>(false);
   const [searchCode, setSearchCode] = useState<string>('');
   const [donationRecoveryCode, setDonationRecoveryCode] = useState<string>('');
   const [recoveryIdempotencyKey, setRecoveryIdempotencyKey] = useState<string>(generateUUID);
@@ -318,28 +355,44 @@ export const DonationScreen: React.FC = () => {
     }
   }, [loadDriveProgress]);
 
-  const loadRecentReceipts = useCallback(async () => {
+  const loadRecentReceipts = useCallback(async (nextCursor?: string, append = false) => {
     const list = await StorageService.getSavedDonationReceipts();
-    setRecentReceipts(list);
+    if (!append) setRecentReceipts(list);
     if (isAuthenticated) {
+      if (append) setLoadingMoreMyDonations(true);
       try {
-        const mine = await LogisticsApi.getMyDonations(50);
+        const mine = await LogisticsApi.getMyDonations(50, nextCursor, {
+          q: myDonationsQuery || undefined,
+          status: myDonationsStatus || undefined,
+        });
+        setMyDonationsCursor(mine.cursor);
+        setMoreMyDonations(mine.more);
         setRecentReceipts((current) => {
+          const serverItems = mine.items.map((item) => ({
+            id: item.id,
+            public_code: item.public_code,
+            drive_title: item.drive_title,
+            created_at: item.created_at,
+            evidence: current.find((receipt) => receipt.id === item.id)?.evidence,
+            status: item.status,
+          }));
+          if (append) {
+            const seen = new Set(current.map((item) => item.id));
+            return [...current, ...serverItems.filter((item) => !seen.has(item.id))];
+          }
+          if (myDonationsQuery || myDonationsStatus) {
+            return serverItems;
+          }
           const known = new Set(mine.items.map((item) => item.id));
           return [
-            ...mine.items.map((item) => ({
-              id: item.id,
-              public_code: item.public_code,
-              drive_title: item.drive_title,
-              created_at: item.created_at,
-              evidence: current.find((receipt) => receipt.id === item.id)?.evidence,
-              status: item.status,
-            })),
+            ...serverItems,
             ...current.filter((receipt) => !known.has(receipt.id)),
           ];
         });
       } catch {
         // Giữ danh sách đã lưu trên thiết bị khi chưa tải được từ máy chủ.
+      } finally {
+        setLoadingMoreMyDonations(false);
       }
       return;
     }
@@ -368,7 +421,7 @@ export const DonationScreen: React.FC = () => {
     } catch {
       // Giữ các biên nhận cục bộ nếu tra cứu hàng loạt chưa khả dụng.
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, myDonationsQuery, myDonationsStatus]);
 
   const getReceiptSecret = async (id: string, publicCode: string): Promise<string | undefined> => {
     return (await StorageService.getSecretForDonation(id))
@@ -1047,41 +1100,98 @@ export const DonationScreen: React.FC = () => {
   const renderDriveItem = (item: DonationDrive) => {
     const availability = getDriveAvailability(item);
     const progress = driveProgress[item.id];
+    const isExpanded = Boolean(expandedDriveIds[item.id]);
+    const itemCount = item.items?.length ?? 0;
+    const fulfilledCount = progress?.status === 'ready' && item.items
+      ? item.items.filter((it) => {
+        const target = it.target_quantity || '0';
+        const accepted = progress.acceptedByItem[it.item_id] ?? '0';
+        return compareQuantities(accepted, target) >= 0 && compareQuantities(target, '0') > 0;
+      }).length
+      : 0;
+
     return (
-      <View key={item.id} style={styles.driveCard}>
+      <View
+        key={item.id}
+        style={[
+          styles.driveCard,
+          { borderLeftWidth: 4, borderLeftColor: availability.canAccept ? THEME.colors.primary.main : THEME.colors.text.muted },
+        ]}
+      >
         <View style={styles.driveHeader}>
-          <HeartHandshake size={24} color={THEME.colors.primary.main} />
+          <HeartHandshake size={22} color={THEME.colors.primary.main} />
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.driveTitle}>{item.title}</Text>
-            <Text style={[styles.driveStatus, !availability.canAccept && styles.driveStatusUnavailable]}>
-              {availability.label}
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 3 }}>
+              <Text style={[styles.driveStatus, !availability.canAccept && styles.driveStatusUnavailable]}>
+                {availability.label}
+              </Text>
+              {typeof item.distance_m === 'number' ? (
+                <Text style={styles.distancePill}>· cách {formatDistance(item.distance_m)}</Text>
+              ) : null}
+            </View>
           </View>
         </View>
 
-        {item.description ? <Text style={styles.driveDesc}>{item.description}</Text> : null}
+        {item.description ? (
+          <Text style={styles.driveDesc} numberOfLines={isExpanded ? undefined : 2}>
+            {item.description}
+          </Text>
+        ) : null}
 
         <View style={styles.driveMetaRow}>
-          <MapPin size={16} color={THEME.colors.text.secondary} />
-          <Text style={styles.driveMetaText}>
-            Điểm tiếp nhận: {item.intake_location?.warehouse_name || item.intake_warehouse_name || 'Kho cứu trợ trung tâm'}
+          <MapPin size={15} color={THEME.colors.text.secondary} />
+          <Text style={styles.driveMetaText} numberOfLines={1}>
+            {item.intake_location?.warehouse_name || item.intake_warehouse_name || 'Kho cứu trợ trung tâm'}
           </Text>
         </View>
 
         {item.opens_at || item.closes_at ? (
           <View style={styles.driveMetaRow}>
-            <Clock size={16} color={THEME.colors.text.secondary} />
-            <Text style={styles.driveMetaText}>
-              Thời gian nhận: {formatDriveDateTime(item.opens_at) || 'Không giới hạn'} – {formatDriveDateTime(item.closes_at) || 'Không giới hạn'}
+            <Clock size={15} color={THEME.colors.text.secondary} />
+            <Text style={styles.driveMetaText} numberOfLines={1}>
+              {formatDriveDateTime(item.opens_at) || 'Mở ngay'} – {formatDriveDateTime(item.closes_at) || 'Không giới hạn'}
             </Text>
           </View>
         ) : null}
 
-        {/* Danh mục hàng cứu trợ đang cần & tiến độ tiếp nhận */}
+        {/* Danh mục hàng cứu trợ thu gọn / mở rộng */}
         <View style={styles.itemsSection}>
-          <Text style={styles.itemsHeader}>TIẾN ĐỘ TIẾP NHẬN NHU YẾU PHẨM:</Text>
-          {progress?.status === 'ready' && item.items ? (
-            item.items.map((it) => {
+          <TouchableOpacity
+            style={styles.itemsToggleRow}
+            onPress={() => {
+              void Haptics.selectionAsync();
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              setExpandedDriveIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+            }}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemsHeader}>
+                NHU YẾU PHẨM CẦN TIẾP NHẬN ({itemCount} mặt hàng)
+              </Text>
+              {progress?.status === 'ready' && itemCount > 0 ? (
+                <Text style={styles.itemsSummarySub}>
+                  Đã đạt mục tiêu {fulfilledCount}/{itemCount} mặt hàng
+                </Text>
+              ) : progress?.status === 'unavailable' ? (
+                <Text style={styles.itemsSummarySub}>Chưa tải được tiến độ nhập kho</Text>
+              ) : (
+                <Text style={styles.itemsSummarySub}>Chạm để xem chi tiết từng mặt hàng</Text>
+              )}
+            </View>
+            <View style={styles.itemsToggleBadge}>
+              <Text style={styles.itemsToggleText}>{isExpanded ? 'Thu gọn' : 'Chi tiết'}</Text>
+              {isExpanded
+                ? <ChevronUp size={15} color={THEME.colors.primary.main} />
+                : <ChevronDown size={15} color={THEME.colors.primary.main} />}
+            </View>
+          </TouchableOpacity>
+
+          {isExpanded ? (
+            progress?.status === 'ready' && item.items ? (
+              item.items.map((it) => {
               const target = it.target_quantity || '0';
               const accepted = progress.acceptedByItem[it.item_id] ?? '0';
               const remaining = subtractQuantities(target, accepted);
@@ -1153,7 +1263,8 @@ export const DonationScreen: React.FC = () => {
                 ? 'Chưa tải được số lượng đã nhập kho. Tiến độ sẽ hiển thị lại khi báo cáo minh bạch có thể truy cập.'
                 : 'Đang tải số lượng hiện vật đã nhập kho…'}
             </Text>
-          )}
+          )
+          ) : null}
         </View>
 
         <View style={styles.driveActionRow}>
@@ -1180,10 +1291,40 @@ export const DonationScreen: React.FC = () => {
     );
   };
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasLoadedOnFocus.current) {
+        hasLoadedOnFocus.current = true;
+        return;
+      }
+      void fetchDrives();
+      void loadRecentReceipts();
+    }, [fetchDrives, loadRecentReceipts]),
+  );
+
+  const onRefreshScreen = async () => {
+    setRefreshingScreen(true);
+    try {
+      await Promise.all([
+        fetchDrives(),
+        loadRecentReceipts(),
+      ]);
+    } finally {
+      setRefreshingScreen(false);
+    }
+  };
+
   return (
     <ScreenContainer
       title="Quyên Góp Cứu Trợ"
       onBack={() => goBackOrHome(router)}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshingScreen}
+          onRefresh={() => { void onRefreshScreen(); }}
+          colors={[THEME.colors.primary.main]}
+        />
+      }
     >
       {/* THANH ĐIỀU HƯỚNG TAB */}
       <View style={styles.tabContainer}>
@@ -1219,21 +1360,43 @@ export const DonationScreen: React.FC = () => {
       {/* NỘI DUNG TAB 1: DANH SÁCH ĐỢT TIẾP NHẬN */}
       {activeTab === 'DRIVES' ? (
         <View>
-          <View style={styles.bannerBox}>
-            <Text style={styles.bannerTitle}>TIẾP NHẬN HIỆN VẬT MINH BẠCH</Text>
-            <Text style={styles.bannerDesc}>
-              Hệ thống chỉ tiếp nhận nhu yếu phẩm hiện vật thực tế, kiểm đếm độc lập và không nhận quyên góp tiền mặt.
-            </Text>
-          </View>
+          <AnimeHeroBanner
+            image={require('../../../../assets/illustrations/donation-anime.jpg')}
+            badge="MINH BẠCH · HIỆN VẬT 100%"
+            title="Tiếp nhận hiện vật cứu trợ minh bạch"
+            subtitle="Chỉ tiếp nhận nhu yếu phẩm thực tế, kiểm đếm độc lập tại kho và công khai phân phối."
+            tone="emerald"
+          />
 
-          <TouchableOpacity
-            style={[styles.searchButton, { alignSelf: 'flex-start', marginLeft: 0, marginBottom: 12 }]}
-            onPress={() => { void toggleNearby(); }}
-            disabled={locating}
-            accessibilityLabel={nearbyActive ? 'Bỏ sắp xếp theo vị trí' : 'Tìm đợt quyên góp gần tôi'}
-          >
-            {locating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.searchButtonText}>{nearbyActive ? 'Bỏ sắp xếp theo vị trí' : 'Tìm đợt gần tôi'}</Text>}
-          </TouchableOpacity>
+          <SearchFilterBar
+            value={driveSearchText}
+            onChangeText={setDriveSearchText}
+            placeholder="Tìm đợt quyên góp, kho hoặc nhu yếu phẩm..."
+            showFilterButton
+            filterLoading={locating}
+            activeFilterCount={
+              (nearbyActive ? 1 : 0) +
+              (driveFilterOnlyOpen ? 1 : 0) +
+              (hasActiveDateRange(driveDateRange) ? 1 : 0)
+            }
+            onPressFilter={() => setShowDrivesFilterSheet(true)}
+            activeChips={[
+              ...(nearbyActive
+                ? [{ key: 'nearby', label: 'Gần tôi nhất', onRemove: () => { void toggleNearby(); } }]
+                : []),
+              ...(driveFilterOnlyOpen
+                ? [{ key: 'open', label: 'Đang nhận hàng', onRemove: () => setDriveFilterOnlyOpen(false) }]
+                : []),
+              ...(formatDateRangeLabel(driveDateRange)
+                ? [{ key: 'date', label: `Ngày: ${formatDateRangeLabel(driveDateRange)}`, onRemove: () => setDriveDateRange(EMPTY_DATE_RANGE) }]
+                : []),
+            ]}
+            onClearAllFilters={() => {
+              setDriveFilterOnlyOpen(false);
+              setDriveDateRange(EMPTY_DATE_RANGE);
+              if (nearbyActive) void toggleNearby();
+            }}
+          />
           {locationMessage ? <Text style={styles.emptySubtitle}>{locationMessage}</Text> : null}
           {nearestDrive ? (
             <View style={styles.bannerBox}>
@@ -1269,7 +1432,17 @@ export const DonationScreen: React.FC = () => {
             </View>
           ) : (
             <View>
-              {drives.map((drive) => renderDriveItem(drive))}
+              {drives
+                .filter((drive) => {
+                  if (driveFilterOnlyOpen && !getDriveAvailability(drive).canAccept) return false;
+                  if (hasActiveDateRange(driveDateRange) && !matchesDateRange(drive.opens_at || drive.closes_at, driveDateRange)) return false;
+                  const kw = driveSearchText.trim().toLowerCase();
+                  if (!kw) return true;
+                  const warehouseName = (drive.intake_location?.warehouse_name || drive.intake_warehouse_name || '').toLowerCase();
+                  const itemMatch = (drive.items ?? []).some((it) => (it.item_name || it.name || '').toLowerCase().includes(kw));
+                  return drive.title.toLowerCase().includes(kw) || warehouseName.includes(kw) || itemMatch;
+                })
+                .map((drive) => renderDriveItem(drive))}
               {moreDrives ? (
                 <TouchableOpacity
                   style={[styles.searchButton, { alignSelf: 'center', marginLeft: 0, marginTop: 12 }]}
@@ -1375,13 +1548,65 @@ export const DonationScreen: React.FC = () => {
           </View>
 
           {/* DANH SÁCH BIÊN NHẬN GẦN ĐÂY ĐÃ LƯU TRÊN THIẾT BỊ */}
-          {recentReceipts.length > 0 && !trackingResult && (
+          {(recentReceipts.length > 0 || (isAuthenticated && (myDonationsQuery || myDonationsStatus))) && !trackingResult && (
             <View style={styles.recentSection}>
               <View style={styles.recentHeaderRow}>
                 <Clock size={16} color={THEME.colors.text.secondary} />
                 <Text style={styles.recentSectionTitle}>BIÊN NHẬN GẦN ĐÂY CỦA BẠN</Text>
               </View>
-              {recentReceipts.map((item) => (
+              {isAuthenticated ? (
+                <SearchFilterBar
+                  value={myDonationsInput}
+                  onChangeText={setMyDonationsInput}
+                  onSubmit={() => {
+                    setMyDonationsCursor(undefined);
+                    setMyDonationsQuery(myDonationsInput.trim());
+                  }}
+                  onClearText={() => {
+                    setMyDonationsCursor(undefined);
+                    setMyDonationsQuery('');
+                  }}
+                  placeholder="Tìm theo mã, người gửi hoặc đợt..."
+                  maxLength={120}
+                  showFilterButton
+                  activeFilterCount={(myDonationsStatus ? 1 : 0) + (hasActiveDateRange(myDonationsDateRange) ? 1 : 0)}
+                  onPressFilter={() => setShowMyDonationsFilterSheet(true)}
+                  activeChips={[
+                    ...(myDonationsStatus
+                      ? [
+                        {
+                          key: 'status',
+                          label: getStatusBadge(myDonationsStatus).label,
+                          onRemove: () => {
+                            setMyDonationsCursor(undefined);
+                            setMyDonationsStatus('');
+                          },
+                        },
+                      ]
+                      : []),
+                    ...(formatDateRangeLabel(myDonationsDateRange)
+                      ? [
+                        {
+                          key: 'date',
+                          label: `Ngày: ${formatDateRangeLabel(myDonationsDateRange)}`,
+                          onRemove: () => setMyDonationsDateRange(EMPTY_DATE_RANGE),
+                        },
+                      ]
+                      : []),
+                  ]}
+                  onClearAllFilters={() => {
+                    setMyDonationsCursor(undefined);
+                    setMyDonationsStatus('');
+                    setMyDonationsDateRange(EMPTY_DATE_RANGE);
+                  }}
+                />
+              ) : null}
+              {recentReceipts.filter((item) => matchesDateRange(item.created_at, myDonationsDateRange)).length === 0 ? (
+                <Text style={{ fontSize: 12, color: THEME.colors.text.secondary, paddingVertical: 8 }}>
+                  Không tìm thấy biên nhận phù hợp.
+                </Text>
+              ) : null}
+              {recentReceipts.filter((item) => matchesDateRange(item.created_at, myDonationsDateRange)).map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={styles.recentCard}
@@ -1407,6 +1632,17 @@ export const DonationScreen: React.FC = () => {
                   <Search size={18} color={THEME.colors.primary.main} />
                 </TouchableOpacity>
               ))}
+              {isAuthenticated && moreMyDonations && myDonationsCursor ? (
+                <TouchableOpacity
+                  style={{ alignItems: 'center', paddingVertical: 10 }}
+                  onPress={() => void loadRecentReceipts(myDonationsCursor, true)}
+                  disabled={loadingMoreMyDonations}
+                >
+                  {loadingMoreMyDonations
+                    ? <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+                    : <Text style={{ color: THEME.colors.primary.main, fontWeight: '700', fontSize: 13 }}>Tải thêm biên nhận</Text>}
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
 
@@ -1676,10 +1912,22 @@ export const DonationScreen: React.FC = () => {
 
       {/* MODAL KHAI BÁO BÀN GIAO */}
       <Modal visible={!!selectedDrive} transparent={true} animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <ScrollView
+            ref={declareModalScrollRef}
             style={styles.inputModalSheet}
-            contentContainerStyle={styles.inputModalSheetContent}
+            contentContainerStyle={[
+              styles.inputModalSheetContent,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
+            onScroll={(event) => {
+              declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
@@ -1872,10 +2120,17 @@ export const DonationScreen: React.FC = () => {
 
       {/* MODAL MỞ KHIẾU NẠI KIỂM ĐẾM */}
       <Modal visible={showDisputeModal} transparent={true} animationType="slide">
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <ScrollView
             style={styles.inputModalSheet}
-            contentContainerStyle={styles.inputModalSheetContent}
+            contentContainerStyle={[
+              styles.inputModalSheetContent,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
@@ -1936,9 +2191,9 @@ export const DonationScreen: React.FC = () => {
       </Modal>
 
       {/* MODAL BÁO CÁO MINH BẠCH QUYÊN GÓP */}
-      <Modal visible={!!selectedReportDrive} transparent={true} animationType="slide">
+      <Modal visible={!!selectedReportDrive} transparent={true} animationType="slide" statusBarTranslucent>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { maxHeight: '85%' }]}>
+          <View style={[styles.modalContent, { maxHeight: '85%', paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
             <View style={styles.reportModalHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>BÁO CÁO MINH BẠCH TIẾP NHẬN</Text>
@@ -1954,7 +2209,7 @@ export const DonationScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
             {reportLoading ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
                 <ActivityIndicator size="large" color={THEME.colors.primary.main} />
@@ -2076,6 +2331,76 @@ export const DonationScreen: React.FC = () => {
           }}
         />
       ) : null}
+
+      <FilterBottomSheet
+        visible={showDrivesFilterSheet}
+        title="Bộ lọc đợt quyên góp"
+        sections={[
+          {
+            key: 'sort',
+            title: 'Sắp xếp',
+            options: [
+              { label: 'Mới nhất', value: '' },
+              { label: 'Gần tôi nhất', value: 'nearest' },
+            ],
+          },
+          {
+            key: 'availability',
+            title: 'Tình trạng tiếp nhận',
+            options: [
+              { label: 'Tất cả đợt', value: '' },
+              { label: 'Chỉ đợt đang nhận hàng', value: 'open' },
+            ],
+          },
+        ]}
+        values={{
+          sort: nearbyActive ? 'nearest' : '',
+          availability: driveFilterOnlyOpen ? 'open' : '',
+        }}
+        enableDateFilter
+        dateFilterTitle="Thời gian tiếp nhận"
+        dateRange={driveDateRange}
+        onApply={(next, nextDate) => {
+          setDriveFilterOnlyOpen(next.availability === 'open');
+          setDriveDateRange(nextDate);
+          const wantNearest = next.sort === 'nearest';
+          if (wantNearest !== nearbyActive) {
+            void toggleNearby();
+          }
+        }}
+        onClose={() => setShowDrivesFilterSheet(false)}
+      />
+
+      <FilterBottomSheet
+        visible={showMyDonationsFilterSheet}
+        title="Lọc biên nhận quyên góp"
+        sections={[
+          {
+            key: 'status',
+            title: 'Trạng thái biên nhận',
+            options: [
+              { label: 'Tất cả', value: '' },
+              { label: 'Đã khai báo bàn giao', value: 'DECLARED' },
+              { label: 'Thủ kho đang kiểm đếm', value: 'COUNTING' },
+              { label: 'Đang đối soát duyệt kho', value: 'PENDING_REVIEW' },
+              { label: 'Đã duyệt kiểm đếm', value: 'APPROVED' },
+              { label: 'Đã nhập kho chính thức', value: 'POSTED' },
+              { label: 'Chưa được chấp thuận', value: 'REJECTED' },
+              { label: 'Đã hủy', value: 'CANCELLED' },
+            ],
+          },
+        ]}
+        values={{ status: myDonationsStatus }}
+        enableDateFilter
+        dateFilterTitle="Ngày khai báo"
+        dateRange={myDonationsDateRange}
+        onApply={(next, nextDate) => {
+          setMyDonationsCursor(undefined);
+          setMyDonationsStatus(next.status ?? '');
+          setMyDonationsDateRange(nextDate);
+        }}
+        onClose={() => setShowMyDonationsFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -2314,6 +2639,80 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: THEME.typography.fontSizes.xs + 1,
     marginLeft: 6,
+  },
+  distancePill: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  itemsToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  itemsSummarySub: {
+    fontSize: 12,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
+  },
+  itemsToggleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: THEME.colors.primary.bg,
+  },
+  itemsToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  filterToolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    backgroundColor: THEME.colors.primary.bg,
+  },
+  filterButtonActive: {
+    backgroundColor: THEME.colors.primary.main,
+    borderColor: THEME.colors.primary.main,
+  },
+  filterButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  filterActiveChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: THEME.colors.surface.card,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  filterActiveChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
   },
   transparencyActionBtn: {
     flexDirection: 'row',
@@ -2709,7 +3108,8 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
   },
   inputModalSheet: {
-    maxHeight: '92%',
+    flexGrow: 0,
+    maxHeight: '90%',
     backgroundColor: THEME.colors.surface.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
@@ -2797,13 +3197,17 @@ const styles = StyleSheet.create({
   modalSubmitBtn: {
     backgroundColor: THEME.colors.primary.main,
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 11,
+    minHeight: 44,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalSubmitText: {
     color: '#FFFFFF',
     fontSize: THEME.typography.fontSizes.sm,
     fontWeight: '700',
+    textAlign: 'center',
   },
   disputeSectionCard: {
     backgroundColor: THEME.colors.surface.card,

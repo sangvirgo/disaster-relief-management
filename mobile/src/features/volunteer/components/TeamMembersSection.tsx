@@ -12,8 +12,10 @@ import {
   View,
 } from 'react-native';
 import { ChevronDown, ChevronRight, Plus, RefreshCw, Search, UserMinus, Users, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ResponseApi } from '../../../api/responseApi';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { getApiErrorMessage, isApiErrorCode, MobileApiError } from '../../../api/client';
 import type { TeamMember, TeamMemberCandidate, TeamMembersPage } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
@@ -47,6 +49,8 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   currentUserRole,
   onCurrentUserRole,
 }) => {
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [memberPermissionsLoaded, setMemberPermissionsLoaded] = useState(false);
@@ -390,7 +394,20 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
       ) : null}
 
       <Modal visible={pickerVisible} animationType="slide" onRequestClose={closePicker}>
-        <KeyboardAvoidingView style={styles.modal} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={[
+            styles.modal,
+            {
+              paddingTop: Math.max(insets.top, 16) + 8,
+              paddingBottom:
+                Platform.OS === 'android' && keyboardHeight > 0
+                  ? keyboardHeight + 16
+                  : Math.max(insets.bottom, 16) + 12,
+            },
+          ]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
           <View style={styles.modalHeader}>
             <View style={{ flex: 1 }}>
               <Text style={styles.modalTitle}>Thêm thành viên vào đội</Text>

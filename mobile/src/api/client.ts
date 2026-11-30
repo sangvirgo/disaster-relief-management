@@ -105,11 +105,21 @@ const codeMessages: Record<string, string> = {
   RECOVERY_CODE_INVALID: 'Mã khôi phục không chính xác hoặc đã hết hạn.',
   DRIVE_WINDOW_CLOSED: 'Đợt tiếp nhận hiện chưa mở hoặc đã kết thúc thời gian nhận hàng.',
   DECLARATION_LOCKED: 'Bản khai đã được chuyển sang kiểm đếm và không thể chỉnh sửa.',
+  SUPPLY_REQUEST_EXISTS: 'Nhiệm vụ này đã có yêu cầu hàng cứu trợ đang chờ nhận.',
+  SUPPLY_REQUEST_EXPIRED: 'Yêu cầu hàng cứu trợ đã quá hạn nhận.',
+  SUPPLY_NO_STOCK: 'Hiện chưa có kho phù hợp còn đủ hàng để giữ cho nhiệm vụ này.',
+  SUPPLY_MISSION_NOT_ACTIVE: 'Chỉ nhiệm vụ đang hoạt động mới có thể yêu cầu hoặc hủy hàng cứu trợ.',
+  SUPPLY_DUPLICATE_ITEM: 'Danh sách có mặt hàng bị trùng lặp. Vui lòng gộp thành một dòng.',
+  ITEM_NOT_ACTIVE: 'Một mặt hàng trong danh sách hiện đã ngừng sử dụng.',
+  INSUFFICIENT_STOCK: 'Tồn kho không đủ số lượng để giữ hàng cho yêu cầu này.',
+  CYCLE_FROZEN: 'Chu kỳ cứu trợ hiện đang tạm khóa thay đổi hàng hóa.',
+  CYCLE_SEALED: 'Chu kỳ cứu trợ đã chốt, không thể thay đổi hàng hóa.',
 };
 
 const fieldErrorCodeMessages: Record<string, string> = {
   COORDINATES_OUT_OF_RANGE: 'Vị trí ghim nằm ngoài phạm vi hợp lệ. Hãy kiểm tra lại vị trí trên bản đồ.',
   PHONE_INVALID: 'Số điện thoại phải có từ 8 đến 15 chữ số.',
+  PHONE_REQUIRED_FOR_GUEST: 'Số điện thoại là bắt buộc khi gửi SOS ẩn danh.',
   PEOPLE_AFFECTED_OUT_OF_RANGE: 'Số người bị ảnh hưởng phải là số nguyên từ 1 đến 10.000.',
   VULNERABLE_COUNT_OUT_OF_RANGE: 'Số lượng trẻ em hoặc người cao tuổi chưa hợp lệ.',
   VULNERABLE_COUNT_EXCEEDS_TOTAL: 'Tổng số trẻ em và người cao tuổi không được lớn hơn tổng số người bị ảnh hưởng.',

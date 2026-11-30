@@ -122,9 +122,9 @@ export class DonationsService {
         ) as Array<{ id: string; public_code: string }>;
         const delivery = rows[0]!;
         await manager.query(
-          `INSERT INTO donation_declaration (delivery_id,revision,created_by_kind,created_by_user_id)
-           VALUES ($1,1,'DONOR',$2)`,
-          [delivery.id, session?.userId ?? null],
+          `INSERT INTO donation_declaration (delivery_id,revision,created_by_kind,created_by_user_id,public_display_name)
+           VALUES ($1,1,'DONOR',$2,$3)`,
+          [delivery.id, session?.userId ?? null, dto.public_display_name === true],
         );
         await this.insertDeclarationLines(manager, delivery.id, 1, dto.lines);
         return {
@@ -158,7 +158,7 @@ export class DonationsService {
         if (delivery.status !== 'DECLARED') throw new AppError('DECLARATION_LOCKED', { status: 409 });
         const revision = await this.nextDeclarationRevision(manager, id);
         await this.validateDriveLines(manager, delivery.drive_id, dto.lines);
-        await this.insertDeclaration(manager, delivery, revision, 'DONOR', session?.userId ?? null, dto.lines);
+        await this.insertDeclaration(manager, delivery, revision, 'DONOR', session?.userId ?? null, dto.lines, dto.public_display_name);
         const [updated] = await manager.query(
           'UPDATE donation_delivery SET version=version+1 WHERE id=$1 AND version=$2 RETURNING version',
           [id, dto.expected_version],
@@ -476,10 +476,13 @@ export class DonationsService {
     kind: 'DONOR' | 'STAFF_ASSISTED',
     actorId: string | null,
     lines: DonationLineDto[],
+    publicDisplayName?: boolean,
   ): Promise<void> {
     await manager.query(
-      'INSERT INTO donation_declaration (delivery_id,revision,created_by_kind,created_by_user_id) VALUES ($1,$2,$3,$4)',
-      [delivery.id, revision, kind, actorId],
+      `INSERT INTO donation_declaration (delivery_id,revision,created_by_kind,created_by_user_id,public_display_name)
+       VALUES ($1,$2,$3,$4,COALESCE($5::boolean,
+         (SELECT public_display_name FROM donation_declaration WHERE delivery_id=$1 ORDER BY revision DESC LIMIT 1),false))`,
+      [delivery.id, revision, kind, actorId, publicDisplayName ?? null],
     );
     await this.insertDeclarationLines(manager, delivery.id, revision, lines);
   }

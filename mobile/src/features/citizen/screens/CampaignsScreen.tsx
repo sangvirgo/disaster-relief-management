@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,19 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
+import {
+  DateRangeFilter,
+  EMPTY_DATE_RANGE,
+  FilterBottomSheet,
+  formatDateRangeLabel,
+  hasActiveDateRange,
+  matchesDateRange,
+} from '../../../components/common/FilterBottomSheet';
+import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { ResponseApi } from '../../../api/responseApi';
 import { PublicCampaign } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
@@ -38,6 +48,11 @@ export const CampaignsScreen: React.FC = () => {
   const [cursor, setCursor] = useState<string | undefined>();
   const [more, setMore] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [searchText, setSearchText] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [showFilterSheet, setShowFilterSheet] = useState<boolean>(false);
+  const hasLoadedOnce = useRef(false);
 
   const fetchCampaigns = useCallback(async (nextCursor?: string, append = false) => {
     setErrorMsg(null);
@@ -55,11 +70,22 @@ export const CampaignsScreen: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    // Initial loading is already true; this starts the initial request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchCampaigns();
-  }, [fetchCampaigns]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasLoadedOnce.current) {
+        hasLoadedOnce.current = true;
+      }
+      void fetchCampaigns(undefined, false);
+    }, [fetchCampaigns]),
+  );
+
+  const filteredCampaigns = campaigns.filter((camp) => {
+    if (statusFilter && camp.status !== statusFilter) return false;
+    if (hasActiveDateRange(dateRange) && !matchesDateRange(camp.starts_at || camp.ends_at, dateRange)) return false;
+    const kw = searchText.trim().toLowerCase();
+    if (!kw) return true;
+    return camp.title.toLowerCase().includes(kw) || (camp.objective ?? '').toLowerCase().includes(kw);
+  });
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -123,8 +149,13 @@ export const CampaignsScreen: React.FC = () => {
           style={{ flex: 1 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <View style={styles.bannerBox}>
-            <Text style={styles.bannerTitle}>CHIẾN DỊCH CỨU NẠN & TIẾP TẾ TOÀN DÂN</Text>
+          <AnimeHeroBanner
+            image={require('../../../../assets/illustrations/campaign-community.jpg')}
+            badge="CỘNG ĐỒNG CHUNG TAY"
+            title="Chiến dịch cứu nạn & tiếp tế toàn dân"
+            subtitle="Theo dõi các điểm nóng thiên tai đang được triển khai lực lượng cứu hộ và nhu yếu phẩm."
+            tone="sky"
+          >
             <TouchableOpacity
               style={styles.donationDrivesBtn}
               onPress={() => router.push('/donations')}
@@ -133,14 +164,58 @@ export const CampaignsScreen: React.FC = () => {
               <HeartHandshake size={16} color={THEME.colors.primary.main} />
               <Text style={styles.donationDrivesText}>Xem các đợt tiếp nhận hiện vật</Text>
             </TouchableOpacity>
-          </View>
+          </AnimeHeroBanner>
 
-          {campaigns.map((camp) => {
+          <SearchFilterBar
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholder="Tìm theo tên hoặc mục tiêu chiến dịch..."
+            showFilterButton
+            activeFilterCount={(statusFilter ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
+            onPressFilter={() => setShowFilterSheet(true)}
+            activeChips={[
+              ...(statusFilter
+                ? [
+                  {
+                    key: 'status',
+                    label: statusFilter === 'ACTIVE' ? 'Đang triển khai' : 'Tạm dừng',
+                    onRemove: () => setStatusFilter(''),
+                  },
+                ]
+                : []),
+              ...(formatDateRangeLabel(dateRange)
+                ? [
+                  {
+                    key: 'date',
+                    label: `Ngày: ${formatDateRangeLabel(dateRange)}`,
+                    onRemove: () => setDateRange(EMPTY_DATE_RANGE),
+                  },
+                ]
+                : []),
+            ]}
+            onClearAllFilters={() => {
+              setStatusFilter('');
+              setDateRange(EMPTY_DATE_RANGE);
+            }}
+          />
+
+          {filteredCampaigns.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Flag size={40} color={THEME.colors.text.muted} />
+              <Text style={styles.emptyTitle}>Không tìm thấy chiến dịch phù hợp</Text>
+              <Text style={styles.emptySubtitle}>Hãy thử thay đổi từ khóa hoặc bộ lọc trạng thái.</Text>
+            </View>
+          ) : null}
+
+          {filteredCampaigns.map((camp) => {
             const badge = getCampaignStatusBadge(camp.status);
             const startDate = formatDate(camp.starts_at);
             const endDate = formatDate(camp.ends_at);
             return (
-              <View key={camp.id} style={styles.campaignCard}>
+              <View
+                key={camp.id}
+                style={[styles.campaignCard, { borderLeftWidth: 4, borderLeftColor: badge.color }]}
+              >
                 <View style={styles.campaignHeader}>
                   <View style={styles.iconCircle}>
                     <Flag size={20} color={THEME.colors.primary.main} />
@@ -172,12 +247,37 @@ export const CampaignsScreen: React.FC = () => {
             );
           })}
           {more ? (
-            <TouchableOpacity style={styles.refreshBtn} onPress={loadMore} disabled={loadingMore} accessibilityLabel="Tải thêm chiến dịch">
-              <Text style={styles.actionText}>{loadingMore ?'Đang tải…' : 'Tải thêm chiến dịch'}</Text>
+            <TouchableOpacity style={styles.loadMoreBtn} onPress={loadMore} disabled={loadingMore} accessibilityLabel="Tải thêm chiến dịch">
+              <Text style={styles.actionText}>{loadingMore ? 'Đang tải…' : 'Tải thêm chiến dịch'}</Text>
             </TouchableOpacity>
           ) : null}
         </ScrollView>
       )}
+
+      <FilterBottomSheet
+        visible={showFilterSheet}
+        title="Lọc chiến dịch"
+        sections={[
+          {
+            key: 'status',
+            title: 'Trạng thái chiến dịch',
+            options: [
+              { label: 'Tất cả', value: '' },
+              { label: 'Đang triển khai', value: 'ACTIVE' },
+              { label: 'Tạm dừng', value: 'PAUSED' },
+            ],
+          },
+        ]}
+        values={{ status: statusFilter }}
+        enableDateFilter
+        dateFilterTitle="Ngày chiến dịch"
+        dateRange={dateRange}
+        onApply={(next, nextDate) => {
+          setStatusFilter(next.status ?? '');
+          setDateRange(nextDate);
+        }}
+        onClose={() => setShowFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -235,13 +335,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.colors.primary.bg,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: THEME.colors.primary.border,
     minHeight: 46,
     borderRadius: 10,
     paddingHorizontal: 12,
     marginTop: 12,
+    ...THEME.shadows.sm,
+  },
+  loadMoreBtn: {
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    backgroundColor: THEME.colors.primary.bg,
+    marginTop: 6,
+    marginBottom: 16,
   },
   donationDrivesText: {
     fontSize: 12,

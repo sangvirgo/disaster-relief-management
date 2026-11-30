@@ -20,6 +20,7 @@ import { AddDonationDriveLocation1796342400000 } from './migrations/AddDonationD
 import { AllowApproverDispatch1796428800000 } from './migrations/AllowApproverDispatch1796428800000';
 import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations/ReplaceDistributionWithSupplyRequests1796515200000';
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
+import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 
 export default new DataSource(postgresOptions([
   InitialLogistics1710000000000,
@@ -41,4 +42,5 @@ export default new DataSource(postgresOptions([
   AllowApproverDispatch1796428800000,
   ReplaceDistributionWithSupplyRequests1796515200000,
   UsePackagedItemUnits1796601600000,
+  AddPublicDonationAttribution1796601600001,
 ], 'logistics'));

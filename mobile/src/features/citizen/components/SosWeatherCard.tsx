@@ -153,6 +153,9 @@ export function SosWeatherCard({ point }: { point: { latitude: number; longitude
           }) : <Text style={styles.body}>Hiện chưa có cảnh báo mưa lớn hoặc gió mạnh tại đây.</Text>}
 
           <View style={styles.metrics}>
+            {typeof data.temperature_c === 'number' && Number.isFinite(data.temperature_c) ? (
+              <Text style={styles.metric}>Nhiệt độ: {formatNumber(data.temperature_c)} °C</Text>
+            ) : null}
             <Text style={styles.metric}>Mưa 24 giờ: {formatNumber(data.rain_24h_mm)} mm</Text>
             <Text style={styles.metric}>Mưa lớn nhất: {formatNumber(data.peak_rain_1h_mm)} mm/giờ</Text>
             <Text style={styles.metric}>Gió giật tối đa: {formatNumber(data.max_gust_kmh)} km/giờ</Text>

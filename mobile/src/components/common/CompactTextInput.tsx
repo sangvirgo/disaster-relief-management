@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { THEME } from '../../constants/theme';
+import { notifyInputFocused } from '../../hooks/useKeyboardHeight';
 
 type CompactTextInputProps = Omit<TextInputProps, 'style'> & {
   label: string;
@@ -67,6 +68,7 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
         accessibilityHint={accessibilityHint ?? (required ? 'Trường bắt buộc.' : undefined)}
         onFocus={(event) => {
           setFocused(true);
+          notifyInputFocused();
           onFocus?.(event);
         }}
         onBlur={(event) => {

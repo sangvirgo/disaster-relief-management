@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, View, Text, StyleSheet } from 'react-native';
 import { CheckCircle2, Circle, Clock } from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
 
@@ -20,10 +20,45 @@ export const TimelineStep: React.FC<TimelineStepProps> = ({
   isCurrent,
   isLast = false,
 }) => {
+  const [pulse] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!isCurrent) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isCurrent, pulse]);
+
   return (
     <View style={styles.container}>
       <View style={styles.leftColumn}>
         <View style={styles.iconContainer}>
+          {isCurrent ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.currentHalo,
+                {
+                  transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.75] }) }],
+                  opacity: pulse.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.35, 0] }),
+                },
+              ]}
+            />
+          ) : null}
           {isCompleted ? (
             <CheckCircle2 size={22} color={THEME.colors.success.main} />
           ) : isCurrent ? (
@@ -77,6 +112,15 @@ const styles = StyleSheet.create({
   iconContainer: {
     zIndex: 1,
     backgroundColor: THEME.colors.surface.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  currentHalo: {
+    position: 'absolute',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primary.light,
   },
   line: {
     width: 2,

@@ -32,9 +32,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, missionStatus,
   if (!label) return null;
 
   return (
-    <View style={[styles.badge, { backgroundColor: bg, borderColor: color }]}>
+    <View style={[styles.badge, { backgroundColor: bg }]}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[styles.text, { color }]}>{label}</Text>
+      <Text style={[styles.text, { color }]} numberOfLines={1}>{label}</Text>
     </View>
   );
 };
@@ -44,10 +44,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
+    paddingVertical: 4,
+    borderRadius: 999,
     borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   dot: {
     width: 6,
@@ -56,7 +58,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   text: {
-    fontSize: THEME.typography.fontSizes.xs,
+    fontSize: 11.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
 });

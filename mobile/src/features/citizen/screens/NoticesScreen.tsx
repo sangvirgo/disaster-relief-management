@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -9,9 +10,19 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import {
+  DateRangeFilter,
+  EMPTY_DATE_RANGE,
+  FilterBottomSheet,
+  formatDateRangeLabel,
+  hasActiveDateRange,
+  matchesDateRange,
+} from '../../../components/common/FilterBottomSheet';
+import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
 import { NoticeItem } from '../../../types/api';
@@ -21,12 +32,18 @@ import { Bell, AlertCircle, CheckCircle2, ChevronRight, RefreshCw, X } from 'luc
 
 export const NoticesScreen: React.FC = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [filterUnread, setFilterUnread] = useState<boolean>(false);
+  const [dateRange, setDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [showFilterSheet, setShowFilterSheet] = useState<boolean>(false);
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
+  const hasLoadedOnce = useRef(false);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -45,7 +62,12 @@ export const NoticesScreen: React.FC = () => {
       }
     }
     try {
-      const res = await ResponseApi.getNotices(filterUnread ? true : undefined, 50, nextCursor);
+      const res = await ResponseApi.getNotices(
+        filterUnread ? true : undefined,
+        50,
+        nextCursor,
+        searchTerm || undefined,
+      );
       setNotices((current) => append
         ? [...current, ...res.items.filter((item) => !current.some((existing) => existing.id === item.id))]
         : res.items || []);
@@ -60,13 +82,15 @@ export const NoticesScreen: React.FC = () => {
       setRefreshing(false);
       setLoadingMore(false);
     }
-  }, [filterUnread]);
+  }, [filterUnread, searchTerm]);
 
-  useEffect(() => {
-    // Initial loading is already true; this starts the initial request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchNotices();
-  }, [fetchNotices]);
+  useFocusEffect(
+    useCallback(() => {
+      const retain = hasLoadedOnce.current;
+      hasLoadedOnce.current = true;
+      void fetchNotices(undefined, false, retain);
+    }, [fetchNotices]),
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -125,26 +149,31 @@ export const NoticesScreen: React.FC = () => {
         </TouchableOpacity>
       }
     >
-      {/* THANH LỌC THÔNG BÁO */}
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          style={[styles.filterChip, !filterUnread && styles.filterChipActive]}
-          onPress={() => setFilterUnread(false)}
-        >
-          <Text style={[styles.filterText, !filterUnread && styles.filterTextActive]}>
-            Tất cả
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.filterChip, filterUnread && styles.filterChipActive]}
-          onPress={() => setFilterUnread(true)}
-        >
-          <Text style={[styles.filterText, filterUnread && styles.filterTextActive]}>
-            Chưa đọc
-          </Text>
-        </TouchableOpacity>
-      </View>
+      {/* THANH TÌM KIẾM & BỘ LỌC THÔNG BÁO */}
+      <SearchFilterBar
+        value={searchInput}
+        onChangeText={setSearchInput}
+        onSubmit={() => setSearchTerm(searchInput.trim())}
+        onClearText={() => setSearchTerm('')}
+        placeholder="Tìm thông báo theo mã SOS..."
+        maxLength={32}
+        autoCapitalize="characters"
+        showFilterButton
+        activeFilterCount={(filterUnread ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
+        onPressFilter={() => setShowFilterSheet(true)}
+        activeChips={[
+          ...(filterUnread
+            ? [{ key: 'unread', label: 'Chỉ chưa đọc', onRemove: () => setFilterUnread(false) }]
+            : []),
+          ...(formatDateRangeLabel(dateRange)
+            ? [{ key: 'date', label: `Ngày: ${formatDateRangeLabel(dateRange)}`, onRemove: () => setDateRange(EMPTY_DATE_RANGE) }]
+            : []),
+        ]}
+        onClearAllFilters={() => {
+          setFilterUnread(false);
+          setDateRange(EMPTY_DATE_RANGE);
+        }}
+      />
 
       {/* DANH SÁCH THÔNG BÁO */}
       {loading ? (
@@ -161,10 +190,14 @@ export const NoticesScreen: React.FC = () => {
             <Text style={styles.loadMoreText}>Thử tải lại</Text>
           </TouchableOpacity>
         </View>
-      ) : notices.length === 0 ? (
+      ) : notices.filter((item) => matchesDateRange(item.created_at, dateRange)).length === 0 ? (
         <View style={styles.emptyCard}>
-          <Bell size={48} color={THEME.colors.text.muted} />
-          <Text style={styles.emptyTitle}>Chưa có thông báo nào</Text>
+          <Image
+            source={require('../../../../assets/illustrations/campaign-community.jpg')}
+            style={styles.emptyArt}
+            resizeMode="cover"
+          />
+          <Text style={styles.emptyTitle}>Chưa có thông báo phù hợp</Text>
           <Text style={styles.emptySubtitle}>
             Các cập nhật về hồ sơ cứu trợ và nhiệm vụ của đội sẽ hiển thị tại đây.
           </Text>
@@ -176,7 +209,7 @@ export const NoticesScreen: React.FC = () => {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           {errorMessage ? <Text style={styles.loadMoreError}>{errorMessage}</Text> : null}
-          {notices.map((item) => {
+          {notices.filter((item) => matchesDateRange(item.created_at, dateRange)).map((item) => {
             const isUnread = !item.read_at;
             const formatted = formatNoticeDisplay(item);
             const title = formatted.title;
@@ -232,12 +265,12 @@ export const NoticesScreen: React.FC = () => {
       )}
 
       {/* MODAL CHI TIẾT THÔNG BÁO */}
-      <Modal visible={!!selectedNotice} transparent={true} animationType="slide">
+      <Modal visible={!!selectedNotice} transparent={true} animationType="slide" statusBarTranslucent>
         <View style={styles.modalOverlay}>
           {(() => {
             const formatted = selectedNotice ? formatNoticeDisplay(selectedNotice) : null;
             return (
-              <View style={styles.modalContent}>
+              <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
                 <View style={styles.modalHeader}>
                   <View style={styles.modalHeaderLeft}>
                     <Bell size={22} color={THEME.colors.primary.main} />
@@ -260,7 +293,7 @@ export const NoticesScreen: React.FC = () => {
                     : ''}
                 </Text>
 
-                <ScrollView style={styles.modalBody}>
+                <ScrollView style={[styles.modalBody, { flexGrow: 0 }]}>
                   <Text style={styles.modalMessageText}>
                     {formatted?.message || 'Không có nội dung chi tiết.'}
                   </Text>
@@ -278,6 +311,30 @@ export const NoticesScreen: React.FC = () => {
           })()}
         </View>
       </Modal>
+
+      <FilterBottomSheet
+        visible={showFilterSheet}
+        title="Lọc thông báo"
+        sections={[
+          {
+            key: 'unread',
+            title: 'Trạng thái đọc',
+            options: [
+              { label: 'Tất cả thông báo', value: '' },
+              { label: 'Chỉ thông báo chưa đọc', value: 'true' },
+            ],
+          },
+        ]}
+        values={{ unread: filterUnread ? 'true' : '' }}
+        enableDateFilter
+        dateFilterTitle="Ngày thông báo"
+        dateRange={dateRange}
+        onApply={(next, nextDate) => {
+          setFilterUnread(next.unread === 'true');
+          setDateRange(nextDate);
+        }}
+        onClose={() => setShowFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -310,8 +367,51 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
-    marginBottom: 14,
+    marginBottom: 10,
     gap: 8,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  searchInput: {
+    backgroundColor: THEME.colors.surface.card,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 44,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  searchBtn: {
+    paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: THEME.colors.primary.main,
+  },
+  searchBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  clearBtn: {
+    paddingHorizontal: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    backgroundColor: THEME.colors.surface.card,
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
   },
   filterChip: {
     paddingHorizontal: 16,
@@ -346,11 +446,20 @@ const styles = StyleSheet.create({
   emptyCard: {
     backgroundColor: THEME.colors.surface.card,
     borderRadius: 16,
-    padding: 40,
+    padding: 32,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: THEME.colors.surface.border,
-    marginTop: 20,
+    marginTop: 16,
+  },
+  emptyArt: {
+    width: 104,
+    height: 104,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    marginBottom: 4,
+    ...THEME.shadows.md,
   },
   emptyTitle: {
     fontSize: THEME.typography.fontSizes.base,
@@ -376,8 +485,10 @@ const styles = StyleSheet.create({
     ...THEME.shadows.sm,
   },
   noticeCardUnread: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: '#FFFFFF',
+    borderColor: THEME.colors.emergency.border,
+    borderLeftWidth: 4,
+    borderLeftColor: THEME.colors.emergency.main,
   },
   noticeIconBox: {
     marginRight: 12,

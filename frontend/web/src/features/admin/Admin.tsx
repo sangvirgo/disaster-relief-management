@@ -519,7 +519,10 @@ export function Admin({ page }: { page: string }) {
                 </div>
                 <DetailRecordTable recordKey={detail.id || selected || ''} columns={['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
                   rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
-                    label(grant.role_code), <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
+                    <div className="admin-grant-role"><span>{label(grant.role_code)}</span>{page === 'users' && !grant.revoked_at && <button type="button" className="admin-grant-role__revoke"
+                      title={`Thu hồi quyền ${label(grant.role_code)}`} aria-label={`Thu hồi quyền ${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`}
+                      onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>×</button>}</div>,
+                    <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
                     grant.revoked_at ? <span className="muted">Đã thu hồi {timeLabel(grant.revoked_at)}</span> : <span className="admin-grant__active">Đang hiệu lực</span>,
                   ] }))} />
             </section>

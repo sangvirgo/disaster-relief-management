@@ -9132,7 +9132,7 @@
       "post": {
         "operationId": "logisticsDonationsCreateDelivery",
         "summary": "DonationsController.createDelivery",
-        "description": "Route exported from backend/apps/logistics/src/drives/donations.controller.ts#DonationsController.createDelivery. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "description": "Creates a donor declaration. The donor name is shown in the public contribution list only when public_display_name is true; otherwise the list uses an anonymous label. The phone number and declaration identifier are never returned by the contribution list.",
         "parameters": [
           {
             "in": "path",
@@ -9333,6 +9333,10 @@
                   },
                   "donor_phone": {
                     "type": "string"
+                  },
+                  "public_display_name": {
+                    "type": "boolean",
+                    "default": false
                   },
                   "lines": {
                     "type": "array",
@@ -9638,6 +9642,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "public_display_name": {
+                          "type": "boolean"
                         },
                         "lines": {
                           "type": "array",
@@ -10192,6 +10199,9 @@
                 "properties": {
                   "expected_version": {
                     "type": "integer"
+                  },
+                  "public_display_name": {
+                    "type": "boolean"
                   },
                   "lines": {
                     "type": "array",
@@ -22104,6 +22114,158 @@
             }
           }
         ]
+      }
+    },
+    "/public/donation-drives/{id}/contributions": {
+      "get": {
+        "operationId": "logisticsDrivesPublicContributions",
+        "summary": "DrivesController.publicContributions",
+        "description": "Returns paginated contributions for a public OPEN drive. Each row is one donation with quantities aggregated from posted receipt and held-release stock movements. Names appear only when the donor explicitly opted in; contact details and donation identifiers are omitted.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response projection; see the source API specification for visibility and pagination rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "donor_display_name": {
+                            "type": "string"
+                          },
+                          "received_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "item_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "item_name": {
+                                  "type": "string"
+                                },
+                                "unit_name": {
+                                  "type": "string"
+                                },
+                                "accepted_quantity": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                }
+                              },
+                              "required": [
+                                "item_id",
+                                "item_name",
+                                "unit_name",
+                                "accepted_quantity"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "donor_display_name",
+                          "received_at",
+                          "items"
+                        ]
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "cursor": {
+                      "type": "string"
+                    },
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "CURSOR_INVALID": {
+                    "summary": "CURSOR_INVALID",
+                    "value": {
+                      "code": "CURSOR_INVALID",
+                      "message": "Dữ liệu phân trang không còn hợp lệ. Vui lòng tải lại danh sách.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "NOT_FOUND": {
+                    "summary": "NOT_FOUND",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "message": "Không tìm thấy dữ liệu yêu cầu.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/drives/drives.controller.ts#DrivesController.publicContributions",
+        "security": []
       }
     }
   },

@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
-import { CreateDriveDto, DrivePageQueryDto, DriveReasonActionDto, DriveVersionActionDto, PatchDriveDto } from './drives.dto';
+import { CreateDriveDto, DrivePageQueryDto, DriveReasonActionDto, DriveVersionActionDto, PatchDriveDto, PublicDriveContributionPageQueryDto } from './drives.dto';
 import { DriveCommandRequest, DrivesService } from './drives.service';
 import { DriveQueriesService } from './drives-queries.service';
 import { noStore, markIdempotentReplay as replay } from '@c48/technical/http/response-headers';
@@ -25,6 +25,16 @@ export class DrivesController {
   publicDetail(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.queries.publicDetail(id);
+  }
+
+  @Get('public/donation-drives/:id/contributions')
+  publicContributions(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Query() query: PublicDriveContributionPageQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    return this.queries.publicContributions(id, query);
   }
 
   @Get('donation-drives')

@@ -171,9 +171,17 @@ export const LogisticsApi = {
   },
 
   // Danh sách phiếu quyên góp của tài khoản đã đăng nhập (GET /logistics/public/donations/mine)
-  async getMyDonations(limit = 50, cursor?: string): Promise<CollectionPage<DonationSummary>> {
+  async getMyDonations(
+    limit = 50,
+    cursor?: string,
+    filters?: { q?: string; status?: string },
+  ): Promise<CollectionPage<DonationSummary>> {
+    const params: Record<string, string | number> = { limit };
+    if (cursor) params.cursor = cursor;
+    if (filters?.q?.trim()) params.q = filters.q.trim();
+    if (filters?.status) params.status = filters.status;
     const response = await apiClient.get<CollectionPage<DonationSummary>>('/logistics/public/donations/mine', {
-      params: { limit, cursor },
+      params,
     });
     return response.data;
   },

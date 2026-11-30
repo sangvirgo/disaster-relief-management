@@ -111,6 +111,7 @@ CREATE TABLE donation_declaration (
   created_by_kind text NOT NULL CHECK (created_by_kind IN ('DONOR','STAFF_ASSISTED')),
   created_by_user_id uuid,
   created_at  timestamptz NOT NULL DEFAULT now(),
+  public_display_name boolean NOT NULL DEFAULT false,
   PRIMARY KEY (delivery_id, revision)
 );
 CREATE TABLE donation_line (

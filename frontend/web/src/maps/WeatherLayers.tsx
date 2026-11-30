@@ -349,9 +349,9 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
           </div>
         )}
       </div>
-      {active.storm && status.storm === 'ready' && (
+      {active.storm && status.storm === 'ready' && storms.length > 0 && (
         <div className="weather-storms" role="status">
-          {storms.length === 0 ? <small>Hiện không có bão hoặc áp thấp nhiệt đới đang hoạt động.</small> : storms.map((s) => (
+          {storms.map((s) => (
             <button
               key={s.id}
               type="button"

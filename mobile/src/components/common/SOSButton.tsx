@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Animated, Easing } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { AlertTriangle } from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
@@ -15,71 +15,94 @@ export const SOSButton: React.FC<SOSButtonProps> = ({
   title = 'GỬI YÊU CẦU CỨU NẠN',
   subTitle = 'CHẠM ĐỂ BÁO CỨU HỘ KHẨN CẤP',
 }) => {
-  const [pulseAnim] = useState(() => new Animated.Value(1));
-  const [opacityAnim] = useState(() => new Animated.Value(0.6));
+  const [ring1] = useState(() => new Animated.Value(0));
+  const [ring2] = useState(() => new Animated.Value(0));
+  const [pressScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.parallel([
+    const createWave = (anim: Animated.Value, delay: number) =>
+      Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1.25,
-            duration: 1200,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
+          Animated.delay(delay),
+          Animated.timing(anim, {
             toValue: 1,
-            duration: 1200,
+            duration: 2000,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(anim, {
+            toValue: 0,
+            duration: 0,
             useNativeDriver: true,
           }),
         ]),
-        Animated.sequence([
-          Animated.timing(opacityAnim, {
-            toValue: 0.1,
-            duration: 1200,
-            useNativeDriver: true,
-          }),
-          Animated.timing(opacityAnim, {
-            toValue: 0.6,
-            duration: 1200,
-            useNativeDriver: true,
-          }),
-        ]),
-      ])
-    );
-    pulse.start();
-    return () => pulse.stop();
-  }, [pulseAnim, opacityAnim]);
+      );
+
+    const wave1 = createWave(ring1, 0);
+    const wave2 = createWave(ring2, 1000);
+    wave1.start();
+    wave2.start();
+    return () => {
+      wave1.stop();
+      wave2.stop();
+    };
+  }, [ring1, ring2]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.93,
+      useNativeDriver: true,
+      speed: 35,
+      bounciness: 6,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 24,
+      bounciness: 10,
+    }).start();
+  };
 
   const handlePress = () => {
     // Rung haptic mạnh khi ấn nút khẩn cấp
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     onPress();
+  };
+
+  const wave1Style = {
+    transform: [{ scale: ring1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.42] }) }],
+    opacity: ring1.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.42, 0] }),
+  };
+
+  const wave2Style = {
+    transform: [{ scale: ring2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.42] }) }],
+    opacity: ring2.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.34, 0] }),
   };
 
   return (
     <View style={styles.container}>
-      {/* Vòng sóng radar lan tỏa phía sau */}
-      <Animated.View
-        style={[
-          styles.radarWave,
-          {
-            transform: [{ scale: pulseAnim }],
-            opacity: opacityAnim,
-          },
-        ]}
-      />
+      {/* Hai vòng sóng radar lan tỏa liên tục */}
+      <Animated.View style={[styles.radarWave, wave1Style]} pointerEvents="none" />
+      <Animated.View style={[styles.radarWave, wave2Style]} pointerEvents="none" />
 
-      {/* Nút bấm SOS trung tâm */}
-      <TouchableOpacity
-        style={styles.sosButton}
-        onPress={handlePress}
-        activeOpacity={0.85}
-      >
-        <AlertTriangle size={36} color={THEME.colors.text.inverse} strokeWidth={2.5} />
-        <Text style={styles.buttonText}>{title}</Text>
-        <Text style={styles.subText}>{subTitle}</Text>
-      </TouchableOpacity>
+      {/* Nút bấm SOS trung tâm có độ nảy lò xo */}
+      <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+        <Pressable
+          style={styles.sosButton}
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+        >
+          <AlertTriangle size={36} color={THEME.colors.text.inverse} strokeWidth={2.5} />
+          <Text style={styles.buttonText}>{title}</Text>
+          <Text style={styles.subText}>{subTitle}</Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 };

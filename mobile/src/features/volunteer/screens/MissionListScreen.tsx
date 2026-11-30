@@ -1,20 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import {
+  DateRangeFilter,
+  EMPTY_DATE_RANGE,
+  FilterBottomSheet,
+  formatDateRangeLabel,
+  hasActiveDateRange,
+  matchesDateRange,
+} from '../../../components/common/FilterBottomSheet';
+import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
-import { Mission } from '../../../types/api';
+import { Mission, MissionStatus } from '../../../types/api';
 import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import { AlertTriangle, Users, ChevronRight, Inbox } from 'lucide-react-native';
@@ -25,17 +36,45 @@ export const MissionListScreen: React.FC = () => {
   const initialTab = params.tab === 'ACTIVE' || params.tab === 'COMPLETED' ? params.tab : 'OFFERED';
   const [missions, setMissions] = useState<Mission[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const hasLoadedOnce = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'OFFERED' | 'ACTIVE' | 'COMPLETED'>(initialTab);
   const [hasTeam, setHasTeam] = useState<boolean | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<MissionStatus | ''>('');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>(EMPTY_DATE_RANGE);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
 
-  const fetchMissions = async (nextCursor?: string, append = false) => {
+  const viewForTab = activeTab === 'OFFERED' ? 'new' : activeTab === 'ACTIVE' ? 'active' : 'history';
+  const statusOptionsForTab = activeTab === 'OFFERED'
+    ? [
+      { label: 'Tất cả', value: '' },
+      { label: 'Nhiệm vụ mới nhận', value: 'OFFERED' },
+    ]
+    : activeTab === 'ACTIVE'
+      ? [
+        { label: 'Tất cả', value: '' },
+        { label: 'Đã tiếp nhận', value: 'ACCEPTED' },
+        { label: 'Đang di chuyển', value: 'EN_ROUTE' },
+        { label: 'Đã tiếp cận hiện trường', value: 'ON_SCENE' },
+      ]
+      : [
+        { label: 'Tất cả', value: '' },
+        { label: 'Đã hoàn thành', value: 'COMPLETED' },
+        { label: 'Gặp trở ngại / Thất bại', value: 'FAILED' },
+        { label: 'Đã từ chối', value: 'DECLINED' },
+        { label: 'Đã bị hủy', value: 'CANCELLED' },
+      ];
+
+  const fetchMissions = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
     setErrorMessage(null);
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else if (!retainContent) setLoading(true);
     try {
       const teamsPage = await ResponseApi.getMyTeams(1);
       const isTeamMember = teamsPage.items.length > 0;
@@ -46,29 +85,39 @@ export const MissionListScreen: React.FC = () => {
         setHasMore(false);
         return;
       }
-      const page = await ResponseApi.getMyMissions(50, nextCursor);
-      setMissions((current) => append ? [...current, ...page.items] : page.items);
+      const page = await ResponseApi.getMyMissions(50, nextCursor, {
+        view: viewForTab,
+        status: statusFilter || undefined,
+        q: searchTerm || undefined,
+      });
+      setMissions((current) => append
+        ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]
+        : page.items);
       setCursor(page.cursor);
       setHasMore(page.more);
     } catch (e) {
       setErrorMessage(getApiErrorMessage(e, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
       setLoadingMore(false);
     }
+  }, [searchTerm, statusFilter, viewForTab]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const retain = hasLoadedOnce.current;
+      hasLoadedOnce.current = true;
+      void fetchMissions(undefined, false, retain);
+    }, [fetchMissions]),
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    void fetchMissions(undefined, false, true);
   };
 
-  useEffect(() => {
-    // Initial loading is already true; this starts the initial request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchMissions();
-  }, []);
-
-  const filteredMissions = missions.filter((m) => {
-    if (activeTab === 'OFFERED') return m.status === 'OFFERED';
-    if (activeTab === 'ACTIVE') return ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(m.status);
-    return ['DECLINED', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(m.status);
-  });
+  const filteredMissions = missions.filter((m) => matchesDateRange(m.created_at, dateRange));
 
   const renderMissionItem = ({ item }: { item: Mission }) => {
     const categoryInfo = INCIDENT_CATEGORIES[item.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };
@@ -138,25 +187,73 @@ export const MissionListScreen: React.FC = () => {
       <View style={styles.tabContainer}>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'OFFERED' && styles.tabButtonActive]}
-          onPress={() => setActiveTab('OFFERED')}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setStatusFilter('');
+            setActiveTab('OFFERED');
+          }}
         >
           <Text style={[styles.tabText, activeTab === 'OFFERED' && styles.tabTextActive]}>Mới nhận</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'ACTIVE' && styles.tabButtonActive]}
-          onPress={() => setActiveTab('ACTIVE')}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setStatusFilter('');
+            setActiveTab('ACTIVE');
+          }}
         >
           <Text style={[styles.tabText, activeTab === 'ACTIVE' && styles.tabTextActive]}>Đang thực hiện</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'COMPLETED' && styles.tabButtonActive]}
-          onPress={() => setActiveTab('COMPLETED')}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setStatusFilter('');
+            setActiveTab('COMPLETED');
+          }}
         >
           <Text style={[styles.tabText, activeTab === 'COMPLETED' && styles.tabTextActive]}>Lịch sử</Text>
         </TouchableOpacity>
       </View>
+
+      <SearchFilterBar
+        value={searchInput}
+        onChangeText={setSearchInput}
+        onSubmit={() => setSearchTerm(searchInput.trim())}
+        onClearText={() => setSearchTerm('')}
+        placeholder="Tìm theo mã SOS hoặc tên đội..."
+        maxLength={64}
+        showFilterButton
+        activeFilterCount={(statusFilter ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
+        onPressFilter={() => setShowFilterSheet(true)}
+        activeChips={[
+          ...(statusFilter
+            ? [
+              {
+                key: 'status',
+                label: statusOptionsForTab.find((o) => o.value === statusFilter)?.label || statusFilter,
+                onRemove: () => setStatusFilter(''),
+              },
+            ]
+            : []),
+          ...(formatDateRangeLabel(dateRange)
+            ? [
+              {
+                key: 'date',
+                label: `Ngày: ${formatDateRangeLabel(dateRange)}`,
+                onRemove: () => setDateRange(EMPTY_DATE_RANGE),
+              },
+            ]
+            : []),
+        ]}
+        onClearAllFilters={() => {
+          setStatusFilter('');
+          setDateRange(EMPTY_DATE_RANGE);
+        }}
+      />
 
       {/* DANH SÁCH NHIỆM VỤ */}
       {loading ? (
@@ -175,7 +272,11 @@ export const MissionListScreen: React.FC = () => {
         </View>
       ) : filteredMissions.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Inbox size={48} color={THEME.colors.text.muted} />
+          <Image
+            source={require('../../../../assets/illustrations/team-rescue.jpg')}
+            style={styles.emptyArt}
+            resizeMode="cover"
+          />
           <Text style={styles.emptyTitle}>{hasTeam === false ? 'Bạn chưa tham gia đội cứu hộ' : 'Chưa có nhiệm vụ nào'}</Text>
           <Text style={styles.emptySubtitle}>
             {hasTeam === false
@@ -201,7 +302,13 @@ export const MissionListScreen: React.FC = () => {
           renderItem={renderMissionItem}
           contentContainerStyle={{ paddingBottom: 20 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchMissions} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[THEME.colors.primary.main]}
+            />
+          }
           ListFooterComponent={hasMore ? (
             <TouchableOpacity
               style={styles.retryButton}
@@ -213,6 +320,31 @@ export const MissionListScreen: React.FC = () => {
           ) : undefined}
         />
       )}
+
+      <FilterBottomSheet
+        visible={showFilterSheet}
+        title="Lọc nhiệm vụ"
+        sections={
+          activeTab === 'OFFERED'
+            ? []
+            : [
+              {
+                key: 'status',
+                title: 'Trạng thái nhiệm vụ',
+                options: statusOptionsForTab,
+              },
+            ]
+        }
+        values={{ status: statusFilter }}
+        enableDateFilter
+        dateFilterTitle="Ngày giao nhiệm vụ"
+        dateRange={dateRange}
+        onApply={(next, nextDate) => {
+          setStatusFilter((next.status ?? '') as MissionStatus | '');
+          setDateRange(nextDate);
+        }}
+        onClose={() => setShowFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -243,6 +375,72 @@ const styles = StyleSheet.create({
   tabTextActive: {
     color: THEME.colors.primary.main,
     fontWeight: '800',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  searchInput: {
+    backgroundColor: THEME.colors.surface.card,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 44,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  searchBtn: {
+    paddingHorizontal: 15,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: THEME.colors.primary.main,
+  },
+  searchBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  clearBtn: {
+    paddingHorizontal: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    backgroundColor: THEME.colors.surface.card,
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
+  },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    backgroundColor: THEME.colors.primary.bg,
+  },
+  filterBtnActive: {
+    backgroundColor: THEME.colors.primary.main,
+    borderColor: THEME.colors.primary.main,
+  },
+  filterBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  filterBtnTextActive: {
+    color: '#FFFFFF',
   },
   missionCard: {
     backgroundColor: THEME.colors.surface.card,
@@ -345,6 +543,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 40,
+  },
+  emptyArt: {
+    width: 112,
+    height: 112,
+    borderRadius: 24,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    marginBottom: 4,
+    ...THEME.shadows.md,
   },
   emptyTitle: {
     fontSize: THEME.typography.fontSizes.base,

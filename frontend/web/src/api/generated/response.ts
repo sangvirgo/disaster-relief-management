@@ -2254,6 +2254,7 @@ export interface components {
                     override_reason?: string | null;
                     last_status?: string | null;
                     last_occurred_at?: string | null;
+                    last_reason?: string | null;
                     recorded_basis?: string | null;
                     reported_by?: string | null;
                 }[];
