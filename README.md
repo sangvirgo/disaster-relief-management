@@ -399,7 +399,158 @@ P1 always gets the nearest team; lower priorities accept a small detour to sprea
 | Argon2id passwords, RS256 JWT | Memory-hard hashing; other services verify tokens with the public key | [`auth.service.ts#L838`](backend/apps/identity/src/auth/auth.service.ts#L838), [`auth-security.ts#L185`](backend/apps/identity/src/auth/auth-security.ts#L185) |
 | Real client IP behind Cloudflare | Rate limits apply per user, not per tunnel | [`nginx.conf#L20`](backend/infra/nginx/nginx.conf#L20) |
 
-### 7. Delivery, rollback and backup
+### 7. nginx: the single entry point
+
+Every browser and mobile request reaches the system through one nginx container ([`nginx.conf`](backend/infra/nginx/nginx.conf)). The APIs, PostgreSQL and the exporters are not reachable from outside; Cloudflare Tunnel forwards only to nginx on a loopback port.
+
+```mermaid
+flowchart LR
+  U["Browser / Mobile"] --> CF["Cloudflare<br/>TLS, WAF"]
+  CF --> T["cloudflared<br/>(host service)"]
+  T --> N
+  subgraph N["nginx container"]
+    direction TB
+    IP["1. Real client IP<br/>CF-Connecting-IP from the tunnel only"] --> K["2. Throttle key<br/>IPv4 exact, IPv6 by /64"]
+    K --> LIM["3. Per-route limits<br/>limit_req / limit_conn"]
+    LIM --> SZ["4. Body size<br/>1 MiB default, 55 MiB evidence"]
+    SZ --> BLK["5. Hide internals<br/>/metrics, /internal, /health/* = 404"]
+    BLK --> RT["6. Route by path prefix"]
+  end
+  RT -->|"/api/v1/identity/*"| ID["identity-api :3001"]
+  RT -->|"/api/v1/response/*"| RS["response-api :3002"]
+  RT -->|"/api/v1/logistics/*"| LG["logistics-api :3003"]
+  RT -->|"/"| WEB["web (React build)"]
+```
+
+| Role | What nginx does | Where |
+|---|---|---|
+| **Single ingress and router** | One origin for Web and API (`/api/v1/identity`, `/response`, `/logistics`, everything else to the Web app), so there is no CORS between them. Upstreams keep alive connections and re-resolve Docker DNS, so a recreated API container is picked up without reloading nginx | [`#L54-L80`](backend/infra/nginx/nginx.conf#L54-L80), [`#L256`](backend/infra/nginx/nginx.conf#L256) |
+| **Real client IP** | Trusts `CF-Connecting-IP` only from the tunnel hop (Docker bridge, loopback); a forged header from elsewhere is ignored | [`#L20-L25`](backend/infra/nginx/nginx.conf#L20-L25) |
+| **Fair throttling key** | IPv4 counted per address (shelter Wi-Fi and carrier NAT share one), IPv6 grouped per /64. The APIs use the same rule (`clientRateKey`) | [`#L31-L34`](backend/infra/nginx/nginx.conf#L31-L34) |
+| **Edge rate limits** | Login, registration, password reset, tracking, donation lookup, SOS ceiling (see section 9) | [`#L38-L51`](backend/infra/nginx/nginx.conf#L38-L51) |
+| **Upload guard** | 1 MiB body by default; 55 MiB only on evidence routes, which also require `Content-Length` (411 otherwise) and allow 2 concurrent uploads per client | [`#L83`](backend/infra/nginx/nginx.conf#L83), [`#L199`](backend/infra/nginx/nginx.conf#L199) |
+| **Security headers** | Content-Security-Policy, `nosniff`, `no-referrer`, `frame-ancestors 'none'`, server version and `X-Powered-By` hidden | [`#L86-L92`](backend/infra/nginx/nginx.conf#L86-L92) |
+| **Hide internal endpoints** | `/metrics`, `/internal/*` and every `/health/*` path return 404 from outside; only `/health/live` is public for the uptime check | [`#L131-L146`](backend/infra/nginx/nginx.conf#L131-L146) |
+| **Vietnamese error bodies** | 411, 413 and 429 return JSON with a stable `code` and a Vietnamese `message`; the SOS ceiling message tells people in danger to call 113/114/115 | [`#L104-L129`](backend/infra/nginx/nginx.conf#L104-L129) |
+| **Privacy-safe access log** | Logs method, path, status and size only: no query string, no IP, no user agent | [`#L15`](backend/infra/nginx/nginx.conf#L15) |
+| **Health gate for releases** | The release script checks `/health/live` through nginx, so a broken config fails the deploy and triggers rollback | [`release#L89`](backend/scripts/deploy/release#L89) |
+
+nginx is a burst guard; exact business quotas (per user, per phone, per email) stay in the services, which own the data.
+
+### 8. Preventing duplicates
+
+Duplicates come from two sources: the **same person** retrying (bad network, double tap) and **different people** reporting the same incident. They are handled differently: the first is removed automatically, the second is only suggested and a coordinator decides.
+
+```mermaid
+flowchart TB
+  subgraph Same["Same command sent again (automatic)"]
+    direction TB
+    M1["Mobile saves the SOS with its Idempotency-Key<br/>before sending; retries reuse the same key"] --> M2["Server: idempotency_record<br/>(scope, command, key, request hash)"]
+    M2 --> M3{"Key seen before?"}
+    M3 -- "same body" --> M4["Return the original response<br/>(same tracking code), no new row"]
+    M3 -- "different body" --> M5["409 IDEMPOTENCY_KEY_REUSED"]
+    M3 -- "new" --> M6["Create the SOS"]
+  end
+  subgraph Diff["Different reports of one incident (human decision)"]
+    direction TB
+    D1["Candidates: same category,<br/>within 1 km, within 24 h"] --> D2["Coordinator marks DUPLICATE<br/>of a canonical SOS"]
+    D2 --> D3["Both rows locked in id order,<br/>version checked, chains refused"]
+    D3 --> D4["Duplicate leaves queues and triage counts;<br/>reporter sees 'merged'"]
+  end
+```
+
+| Layer | Mechanism | Code |
+|---|---|---|
+| Client retry | The mobile app stores the pending SOS (with its key) securely before sending; reopening the app resends it with the **same** key and clears it only after success | [`secureStore.ts#L296`](mobile/src/utils/secureStore.ts#L296), [`CreateSOSScreen.tsx#L321`](mobile/src/features/citizen/screens/CreateSOSScreen.tsx#L321) |
+| Idempotent commands | Every create and state change requires an `Idempotency-Key` (UUID). The key and a hash of the canonical body are stored in the same transaction as the change; a replay returns the stored result | [`idempotency.interceptor.ts#L16`](backend/packages/technical/src/idempotency/idempotency.interceptor.ts#L16), [`idempotency.ts#L56-L91`](backend/packages/technical/src/idempotency/idempotency.ts#L56-L91), [`request-intake.service.ts#L260`](backend/apps/response/src/requests/request-intake.service.ts#L260) |
+| Duplicate candidates | Same incident category, `ST_DWithin` 1 km, ±24 h, excluding rejected or merged reports; for independent corroboration the same account, phone or IP hash is excluded | [`findCandidates` #L349](backend/apps/response/src/operations/request-operations.queries.service.ts#L349) |
+| Human merge | `POST /requests/:id/duplicate` links to a canonical SOS. Both rows are locked `FOR UPDATE` in sorted id order (no deadlock), the version must match, and a request that already has duplicates cannot itself become one (no chains) | [`dedup-referral.service.ts#L21-L48`](backend/apps/response/src/operations/request-operations.dedup-referral.service.ts#L21) |
+| Queues ignore merged rows | Triage and campaign counts use `canonical_request_id IS NULL` | [`campaign-coordination.service.ts#L93`](backend/apps/response/src/campaigns/campaign-coordination.service.ts#L93) |
+| No double dispatch | A team with an `OFFERED`/`ACCEPTED`/`EN_ROUTE`/`ON_SCENE` mission is not offered another; a request with an active mission leaves the unassigned queue | [`team-candidates.service.ts#L85`](backend/apps/response/src/operations/request-operations.team-candidates.service.ts#L85) |
+| No duplicate AI work | `ai_advisory` is unique on `(request_id, input_hash)`; unchanged facts never queue a second call | [`enqueueAiAdvisory`](backend/apps/response/src/ai/ai-advisory-input.ts#L39) |
+
+### 9. Anti-spam without dropping real SOS
+
+The rule: **an SOS is never silently dropped because of volume.** A citywide surge during a disaster is expected and is not spam. Only one client or one phone repeating itself is slowed down, and even then the SOS is kept and routed to a review lane.
+
+```mermaid
+flowchart TB
+  S["POST /requests or /requests/proxy"] --> N{"nginx: same client<br/>over 300 SOS/min?"}
+  N -- "yes" --> R["429 SOS_RATE_CEILING<br/>'call 113/114/115, then retry'"]
+  N -- "no" --> G{"Guest without phone?"}
+  G -- "yes" --> GE["400 PHONE_REQUIRED_FOR_GUEST"]
+  G -- "no" --> C["Count in the last minute:<br/>same IP hash, same phone"]
+  C --> Q{"IP ≥ 30/min or<br/>phone ≥ 5/min?"}
+  Q -- "no" --> NL["Accepted: review_lane NORMAL"]
+  Q -- "yes" --> RL["Accepted: review_lane RATE_LIMITED_REVIEW<br/>(kept, flagged for a coordinator)"]
+  S2["Proxy report (on behalf of others)"] --> PQ{"≥ 3 open or ≥ 10 in 24 h<br/>by this reporter?"}
+  PQ -- "yes" --> PL["Accepted: PROXY_QUOTA_REVIEW"]
+  PQ -- "no" --> NL
+  PL --> FL["Staff flags: MULTIPLE_REPORTED_LOCATIONS<br/>(≥ 3 places in 24 h), PRIOR_REJECTIONS"]
+```
+
+| Control | Value (default) | Effect | Code |
+|---|---|---|---|
+| nginx SOS ceiling per client | soft 30/min, hard 300/min (`SOS_SOFT_LIMIT_PER_IP`, `SOS_HARD_LIMIT_PER_IP`; burst = hard − soft) | Only above the hard ceiling: 429 with an emergency-number message | [`sos-limits-zone.conf.template`](backend/infra/nginx/sos-limits-zone.conf.template), [`15-sos-burst.envsh`](backend/infra/nginx/15-sos-burst.envsh), [`nginx.conf#L238`](backend/infra/nginx/nginx.conf#L238) |
+| Same client in the service | ≥ 30 SOS in the last minute from the same IP hash | Accepted, `RATE_LIMITED_REVIEW` | [`request-intake.service.ts#L271-L297`](backend/apps/response/src/requests/request-intake.service.ts#L271-L297) |
+| Same phone | ≥ 5 SOS per minute (`SOS_SOFT_LIMIT_PER_PHONE`) | Accepted, `RATE_LIMITED_REVIEW` | same |
+| Guest reports | A contact phone is required | Gives the coordinator someone to call back | [`#L268`](backend/apps/response/src/requests/request-intake.service.ts#L268) |
+| Proxy reports | 3 open (`PROXY_OPEN_CAP`), 10 per 24 h (`PROXY_DAILY_SOFT_LIMIT`) | Accepted, `PROXY_QUOTA_REVIEW`, plus staff-only activity flags | [`#L72-L73`](backend/apps/response/src/requests/request-intake.service.ts#L72), [`recordProxyActivityFlag` #L356](backend/apps/response/src/requests/request-intake.service.ts#L356) |
+| IP privacy | The IP is stored only as a peppered hash (`source_ip_hash`) | Spam checks without keeping raw IPs | [`#L256`](backend/apps/response/src/requests/request-intake.service.ts#L256) |
+| Login | nginx 30/min per client; Identity adds exact per-username limits | Slows password guessing | [`nginx.conf#L38`](backend/infra/nginx/nginx.conf#L38) |
+| Registration | nginx 10/min; Identity 20/hour per client and 3/hour per e-mail | Stops mass account creation | [`#L40`](backend/infra/nginx/nginx.conf#L40) |
+| Password reset | 5/min request, 10/min confirm | Stops e-mail flooding | [`#L44-L45`](backend/infra/nginx/nginx.conf#L44-L45) |
+| Public tracking | 30/min and 300/hour per client | Stops tracking-code guessing | [`#L47`](backend/infra/nginx/nginx.conf#L47) |
+| Uploads | 2 concurrent per client, 55 MiB body, `Content-Length` required | Stops disk and CPU exhaustion | [`#L51`](backend/infra/nginx/nginx.conf#L51) |
+| AI spend | `GEMINI_DAILY_CALL_LIMIT` (2000/day), per-model cooldown on 429 | Spam cannot exhaust the AI quota | [`claimJob` #L404](backend/apps/response/src/ai/ai-advisory.service.ts#L404) |
+
+A system-wide spike is watched by a monitoring alert (`SosIntakeSurge`) instead of being throttled.
+
+### 10. Monitoring: Prometheus, Grafana, Alertmanager
+
+Running and deployed on the AWS host (profile `observability`). The older deployment SVG still labels this block "planned"; the table in [deployment architecture §15](docs/c48-deployment-architecture.md) records what was built.
+
+```mermaid
+flowchart LR
+  subgraph Sources["Metric sources (internal network only)"]
+    direction TB
+    API["identity / response / logistics API<br/>/metrics (prom-client)"]
+    NE["node-exporter<br/>CPU, RAM, disk, swap"]
+    PE["postgres-exporter<br/>connections, size, locks"]
+    CM["container-metrics script<br/>restarts, OOM, memory"]
+  end
+  P["Prometheus<br/>pulls every 30 s<br/>stores 3 days / 1 GB<br/>evaluates 28 alert rules"]
+  G["Grafana<br/>dashboard c48-overview"]
+  A["Alertmanager<br/>group, deduplicate, route"]
+  TG["Telegram"]
+  API --> P
+  NE --> P
+  PE --> P
+  CM --> P
+  P -->|"PromQL queries"| G
+  P -->|"firing alerts"| A
+  A --> TG
+```
+
+| Component | What it is | In this project |
+|---|---|---|
+| **Prometheus** | A time-series database that **pulls** (scrapes) numeric metrics from each service over HTTP at a fixed interval and evaluates alert rules written in PromQL | Scrapes the 3 APIs, node and Postgres exporters every 30 s, keeps 3 days ([`prometheus.yml`](backend/infra/observability/prometheus.yml), [`compose.yaml#L501`](backend/infra/compose.yaml#L501)) |
+| **Grafana** | A web dashboard that **queries** Prometheus and draws charts and tables; it stores no metrics itself | One provisioned dashboard: host resources, API traffic, latency and errors, database, backups, and an AI row (Gemini success rate, Ollama share, queue age, turnaround) ([`c48-overview.json`](backend/infra/observability/grafana/dashboards/c48-overview.json)) |
+| **Alertmanager** | Receives firing alerts from Prometheus, groups and de-duplicates them, and sends notifications | Vietnamese messages to Telegram ([`alertmanager.yml.tpl`](backend/infra/observability/alertmanager.yml.tpl)) |
+| **Exporters** | Small programs that expose metrics of something that cannot do it itself | `node-exporter` (the EC2 host), `postgres-exporter` (the database) |
+| **`/metrics` in the APIs** | Counters and histograms written by the services | `c48_http_requests_total`, request duration, DB pool waits, Gemini attempts and cooldowns ([`metrics.ts#L28`](backend/packages/technical/src/observability/metrics.ts#L28), [`gemini-metrics.ts`](backend/packages/technical/src/observability/gemini-metrics.ts)) |
+
+Example rule ([`rules.yml#L74`](backend/infra/observability/rules.yml#L74)): more than 100 new SOS per minute for 5 minutes fires `SosIntakeSurge`.
+
+```yaml
+- alert: SosIntakeSurge
+  expr: sum(increase(c48_http_requests_total{service="response",method="POST",status="201",route=~".*/requests(/proxy)?/?"}[5m])) / 5 > 100
+  for: 5m
+```
+
+Other rules cover target down, disk above 80 %, low memory, swap, container restarts and OOM, 5xx errors, latency, DB pool waits and connections, backup age and failure, e-mail delivery, Gemini quota and key errors, Ollama health, and the AI daily limit ([`rules.yml`](backend/infra/observability/rules.yml)). All monitoring ports bind to loopback; `/metrics` returns 404 through nginx; metric labels never contain personal data or keys (Gemini keys are labelled by position). Measured cost on the 4 GB host: about 310 MB of RAM.
+
+### 11. Delivery, rollback and backup
 
 ```mermaid
 sequenceDiagram
@@ -441,7 +592,7 @@ flowchart LR
 
 [`backup-s3`](backend/scripts/deploy/backup-s3) (checksum upload and verify [#L67-L72](backend/scripts/deploy/backup-s3#L67-L72), retention [#L97](backend/scripts/deploy/backup-s3#L97)) · restore with [`restore-s3`](backend/scripts/deploy/restore-s3). RPO up to 24 h; this is a single-host deployment, not high availability.
 
-### 8. Technology choices at a glance
+### 12. Technology choices at a glance
 
 | Decision | Chosen | Compared with | Reason |
 |---|---|---|---|
@@ -461,7 +612,7 @@ flowchart LR
 |---|---|
 | **Delivery** | GitHub Actions: lint, tests, contract check, four image builds; deploy over SSM; migrations before start; health checks; automatic rollback to the previous release. |
 | **Backups** | A systemd timer takes a daily dump (02:00 Vietnam time), verifies it, uploads it to a private S3 bucket with SHA-256 checks and keeps the two newest. `restore-s3` restores it; one restore drill reproduced identical row counts. |
-| **Monitoring** | Prometheus, Alertmanager, Grafana, node and Postgres exporters, one dashboard, 22 alert rules sent to Telegram (disk, memory, restarts, errors, latency, backups, Gemini quota). Cost on the 4 GB host: about 310 MB of memory. |
+| **Monitoring** | Prometheus, Alertmanager, Grafana, node and Postgres exporters, one dashboard, 28 alert rules sent to Telegram (disk, memory, restarts, errors, latency, backups, Gemini quota). Cost on the 4 GB host: about 310 MB of memory. |
 | **Resource limits** | `mem_limit` on every long-running container, set from measured `docker stats`. |
 | **Load test** | k6 scenario for 20 virtual users. The first run is **not a pass** (token expiry and the SOS anti-spam limit distorted it); see the [k6 report](docs/c48-k6-report-2026-11-23.md). |
 
