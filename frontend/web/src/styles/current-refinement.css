@@ -184,20 +184,26 @@ dialog.record-detail-dialog.supply-dialog .supply-dialog__body { width: 100%; pa
 .volunteer-missions-layout .volunteer-mission-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px 12px; padding: 12px; }
 .volunteer-missions-layout .volunteer-mission-facts > div { grid-template-rows: minmax(32px,auto) 22px; }
 
-/* Let long independent-count forms scroll inside their viewport-sized dialog. */
+/* Keep long count forms in a separate scroll area below the dialog header. */
 dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) {
-  display: block;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) > .detail-surface-header {
-  position: sticky;
-  top: 0;
+  position: static;
+  flex: 0 0 auto;
   z-index: 12;
   margin: 0 0 16px;
   padding: 0 0 14px;
   background: var(--color-surface-card, #fff);
+}
+dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) > .operations-management-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Keep the two public donation actions side by side in the table row. */

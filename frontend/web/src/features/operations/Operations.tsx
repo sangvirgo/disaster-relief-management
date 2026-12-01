@@ -12,6 +12,7 @@ import { dateLabel, label, timeLabel } from '../../i18n/labels';
 import { formatQuantity } from '../../i18n/quantity';
 import { itemUnitName } from '../../i18n/units';
 import { ReceiptCountForm } from './ReceiptCountForm';
+import { receiptReviewState } from './receiptReviewState';
 import { operationRecordKey } from './recordKey';
 import { RecoveryIssue } from '../../components/RecoveryIssue';
 import { DetailSurface } from '../../components/DetailSurface';
@@ -515,6 +516,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const count = detail?.count as Row | null | undefined;
   const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
+  const receiptReview = receiptReviewState({ page, isDispute: isDisputeSelected, status,
+    canReview: rights.has('REVIEWER'), hasReview: Boolean(detail?.review), isOwnCount: ownPendingCount,
+    isCountAuthor: countedBefore });
   const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && !isDisputeSelected));
   const canCreatePage = page === 'drives' && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'));
   function clearReceiptFilters() {
@@ -752,6 +756,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         {page !== 'assets' && <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />}
       </section>
       {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog${page === 'drives' && selected ? ' drive-detail-dialog' : ''}${isDisputeSelected ? ' dispute-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={closeDetail} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
+        <div className="operations-management-dialog__body">
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
         {selected && detail && isDisputeSelected ? (
           <div className="dispute-detail">
@@ -1062,7 +1067,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               </div><p className="reconciliation-result">{reconciliationResult(detail.flags).text}</p>
             </section>}
 
-            {count && !(page === 'review' && reviewTab === 'receipts' && status === 'PENDING_REVIEW' && rights.has('REVIEWER') && !detail.review && !ownPendingCount) && (
+            {count && receiptReview.showCountResult && (
               <div className="candidate">
                 {status === 'POSTED' && !detail.review && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
                 <h3>{ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
@@ -1106,7 +1111,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </div>
             <div style={page === 'review' ? { order: -1 } : undefined} hidden={page === 'drives' || inlineActions ? !showActionsTab : detailTab !== 'actions'} role={page === 'drives' || inlineActions ? undefined : 'tabpanel'} aria-labelledby={page === 'drives' || inlineActions ? undefined : 'operations-detail-tab-actions'}>
             <div className="action-grid">
-              {page === 'review' && reviewTab === 'receipts' && status === 'PENDING_REVIEW' && countedBefore &&
+              {receiptReview.awaitingOtherCounter &&
                 <p className="notice" role="status">Bạn đã tham gia kiểm đếm biên nhận này. Biên nhận đang chờ một người khác xác nhận độc lập; bạn không thể xác nhận, từ chối hoặc duyệt lượt kiểm đếm.</p>}
               {page === 'drives' &&
                 id &&
@@ -1208,8 +1213,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               {page === 'intake' && receiptId && ['REJECTED', 'CANCELLED'].includes(status) && (
                 <p className="notice">Đóng góp đã {status === 'REJECTED' ? 'bị từ chối' : 'hủy'}, không thể gửi kiểm đếm mới hoặc ghi sổ.</p>
               )}
-              {page === 'review' && reviewTab === 'receipts' && receiptId && count && version != null &&
-                status === 'PENDING_REVIEW' && rights.has('REVIEWER') && !detail.review && !countedBefore && (
+              {receiptReview.canConfirm && receiptId && count && version != null && (
                   <ReceiptCountForm
                     userId={user.id}
                     key={`confirm-${receiptId}-${version}`}
@@ -1297,6 +1301,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             lượng được giữ theo từng đơn vị vật phẩm.
           </p>
         )}
+        </div>
       </DetailSurface>}
     </div>
   );
