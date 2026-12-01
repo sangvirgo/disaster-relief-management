@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -219,61 +220,147 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     }
   };
 
-  // Xử lý tìm kiếm địa chỉ bằng Photon API
+  // Xử lý tìm kiếm địa chỉ bằng Photon API (kèm fallback Nominatim & geocode thiết bị)
   const handleSearch = async () => {
     if (disableExternalGeocoding) return;
     const q = searchQuery.trim();
     if (!q) return;
 
+    Keyboard.dismiss();
     searchAbortRef.current?.abort();
     const controller = new AbortController();
     searchAbortRef.current = controller;
     setIsSearching(true);
     setSearchError("");
     setSearchResults([]);
-    try {
+
+    const searchWithPhoton = async (): Promise<SearchPlaceItem[]> => {
+      // Public Photon instance rejects `lang=vi` with HTTP 400; omit `lang` and bound to Vietnam via `bbox`.
       const params = new URLSearchParams({
         q,
         limit: "8",
-        lang: "vi",
-        countrycode: "VN",
+        bbox: "102.1,8.1,109.5,23.5",
         lat: String(latitude),
         lon: String(longitude),
-        zoom: "15",
-        location_bias_scale: "0.1",
+        location_bias_scale: "0.2",
       });
       const response = await fetch(
         `https://photon.komoot.io/api/?${params.toString()}`,
         { signal: controller.signal },
       );
-      if (!response.ok) throw new Error("Place search failed");
+      if (!response.ok) throw new Error(`Photon HTTP ${response.status}`);
       const data = await response.json();
-      if (controller.signal.aborted) return;
       const features = Array.isArray(data?.features) ? data.features : [];
-      const items: SearchPlaceItem[] = features.flatMap(
-        (feature: any, idx: number) => {
-          const coordinates = feature?.geometry?.coordinates;
-          const properties = feature?.properties as PhotonPlaceProperties | undefined;
-          if (
-            !Array.isArray(coordinates) ||
-            !Number.isFinite(coordinates[0]) ||
-            !Number.isFinite(coordinates[1]) ||
-            !properties
-          ) return [];
-          const { name, fullAddress } = formatPhotonProperties(properties);
-          return [{
-            id: `${idx}_${coordinates.join("_")}`,
-            name,
-            fullAddress,
-            coordinates: [coordinates[0], coordinates[1]],
-          }];
+      return features.flatMap((feature: any, idx: number) => {
+        const coordinates = feature?.geometry?.coordinates;
+        const properties = feature?.properties as PhotonPlaceProperties | undefined;
+        if (
+          !Array.isArray(coordinates) ||
+          !Number.isFinite(coordinates[0]) ||
+          !Number.isFinite(coordinates[1]) ||
+          !properties
+        ) return [];
+        const { name, fullAddress } = formatPhotonProperties(properties);
+        return [{
+          id: `photon_${idx}_${coordinates.join("_")}`,
+          name,
+          fullAddress,
+          coordinates: [coordinates[0], coordinates[1]],
+        }];
+      });
+    };
+
+    const searchWithNominatim = async (): Promise<SearchPlaceItem[]> => {
+      const params = new URLSearchParams({
+        q,
+        format: "jsonv2",
+        countrycodes: "vn",
+        limit: "8",
+        addressdetails: "1",
+      });
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+        {
+          signal: controller.signal,
+          headers: {
+            Accept: "application/json",
+            "Accept-Language": "vi,en;q=0.8",
+            "User-Agent": "RelivaMobile/1.0",
+          },
         },
       );
+      if (!response.ok) throw new Error(`Nominatim HTTP ${response.status}`);
+      const data = await response.json();
+      if (!Array.isArray(data)) return [];
+      return data.flatMap((entry: any, idx: number) => {
+        const lng = Number(entry?.lon);
+        const lat = Number(entry?.lat);
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) return [];
+        const displayName = String(entry?.display_name || "").trim();
+        const shortName = String(entry?.name || displayName.split(",")[0] || q).trim();
+        return [{
+          id: `nom_${idx}_${lng}_${lat}`,
+          name: shortName,
+          fullAddress: displayName || shortName,
+          coordinates: [lng, lat],
+        }];
+      });
+    };
+
+    const searchWithDevice = async (): Promise<SearchPlaceItem[]> => {
+      if (Platform.OS === "web") return [];
+      const results = await Location.geocodeAsync(`${q}, Việt Nam`);
+      return results.slice(0, 5).flatMap((item, idx) => {
+        if (!Number.isFinite(item.longitude) || !Number.isFinite(item.latitude)) return [];
+        return [{
+          id: `device_${idx}_${item.longitude}_${item.latitude}`,
+          name: q,
+          fullAddress: `${q} (${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)})`,
+          coordinates: [item.longitude, item.latitude],
+        }];
+      });
+    };
+
+    try {
+      let items: SearchPlaceItem[] = [];
+      let hadNetworkSuccess = false;
+
+      try {
+        items = await searchWithPhoton();
+        hadNetworkSuccess = true;
+      } catch {
+        // Fallback to Nominatim below
+      }
+
+      if (!controller.signal.aborted && items.length === 0) {
+        try {
+          items = await searchWithNominatim();
+          hadNetworkSuccess = true;
+        } catch {
+          // Fallback to device geocoder below
+        }
+      }
+
+      if (!controller.signal.aborted && items.length === 0) {
+        try {
+          items = await searchWithDevice();
+          if (items.length > 0) hadNetworkSuccess = true;
+        } catch {
+          // Handled below
+        }
+      }
+
+      if (controller.signal.aborted) return;
+
       if (items.length > 0) {
         setSearchResults(items);
+      } else if (hadNetworkSuccess) {
+        setSearchError(
+          "Không tìm thấy địa điểm phù hợp. Bạn có thể nhập thêm quận/huyện hoặc chạm trực tiếp trên bản đồ.",
+        );
       } else {
         setSearchError(
-          "Không tìm thấy địa điểm phù hợp. Bạn có thể zoom và chạm trực tiếp trên bản đồ.",
+          "Lỗi tra cứu địa điểm. Vui lòng kiểm tra mạng hoặc chạm trực tiếp trên bản đồ.",
         );
       }
     } catch {
