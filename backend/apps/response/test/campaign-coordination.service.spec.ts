@@ -24,6 +24,60 @@ function fixture(grants: ReporterSession['grants'], managerHandler?: (sql: strin
   return { service: new CampaignCoordinationService(dataSource, sessions, idempotency), managerQuery, dataSourceQuery, idempotency };
 }
 
+describe('CampaignCoordinationService SOS preview', () => {
+  const sub = [{ role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: null }] as ReporterSession['grants'];
+  const point = { id: campaignA, status: 'TRIAGED', priority: 'P1', overdue: true,
+    latitude: 10.777, longitude: 106.701, cursor_received_at: '2026-12-01T01:00:00.123456Z',
+    tracking_code: 'MUST-NOT-LEAK', description: 'PRIVATE', reporter_contact_phone: 'PRIVATE' };
+
+  it('allows preview before engagement and allowlists approximate location, priority and overdue only', async () => {
+    const { service, dataSourceQuery, idempotency } = fixture(sub, sql => sql.startsWith('SELECT 1') ? [{}] : [point]);
+    await expect(service.sosPreview(campaignA, {}, request)).resolves.toEqual({
+      items: [{ id: campaignA, status: 'TRIAGED', priority: 'P1', overdue: true,
+        approx_location: { latitude: 10.777, longitude: 106.701 } }], more: false,
+    });
+    expect(idempotency.execute).not.toHaveBeenCalled();
+    const [sql, values] = dataSourceQuery.mock.calls[1]!;
+    expect(values?.[0]).toBe(campaignA);
+    expect(sql).toContain("c.status='ACTIVE'");
+    expect(sql).toContain('r.canonical_request_id IS NULL');
+    expect(sql).toContain('round(ST_Y(s.location::geometry)::numeric,3)');
+    expect(sql).not.toContain('review_lane=');
+    expect(sql).not.toContain('tracking_code');
+  });
+
+  it('rejects non-coordinators and propagates unauthenticated errors before reading data', async () => {
+    const denied = fixture([{ role_code: 'VOLUNTEER', scope_type: 'SYSTEM' }]);
+    await expect(denied.service.sosPreview(campaignA, {}, request)).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    expect(denied.dataSourceQuery).not.toHaveBeenCalled();
+    const anonymous = fixture([]);
+    (anonymous.service as unknown as { sessions: { require: () => Promise<never> } }).sessions.require = async () => {
+      throw { code: 'UNAUTHENTICATED', status: 401 };
+    };
+    await expect(anonymous.service.sosPreview(campaignA, {}, request)).rejects.toMatchObject({ code: 'UNAUTHENTICATED', status: 401 });
+    expect(anonymous.dataSourceQuery).not.toHaveBeenCalled();
+  });
+
+  it('does not preview inactive or nonexistent campaigns', async () => {
+    const { service, dataSourceQuery } = fixture(sub);
+    await expect(service.sosPreview(campaignA, {}, request)).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    expect(dataSourceQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves microseconds for the next page and binds cursors to campaign and caller', async () => {
+    const fx = fixture(sub, sql => sql.startsWith('SELECT 1') ? [{}] : [point, { ...point, id: campaignB }]);
+    const first = await fx.service.sosPreview(campaignA, { limit: 1 }, request);
+    expect(first.more).toBe(true);
+    const cursor = String(first.cursor);
+    await fx.service.sosPreview(campaignA, { limit: 1, cursor }, request);
+    expect(fx.dataSourceQuery.mock.calls.at(-1)?.[1]?.slice(2)).toEqual([point.cursor_received_at, campaignA, 2]);
+    await expect(fx.service.sosPreview(campaignB, { cursor }, request)).rejects.toMatchObject({ code: 'CURSOR_INVALID' });
+    const other = fixture(sub);
+    (other.service as unknown as { sessions: { require: () => Promise<unknown> } }).sessions.require = async () => ({ userId: campaignB, grants: sub });
+    await expect(other.service.sosPreview(campaignA, { cursor }, request)).rejects.toMatchObject({ code: 'CURSOR_INVALID' });
+  });
+});
+
 describe('CampaignCoordinationService history filters', () => {
   function historyFixture() {
     const result = fixture([{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }], sql => {

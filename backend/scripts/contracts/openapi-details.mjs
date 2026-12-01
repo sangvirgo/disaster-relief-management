@@ -288,6 +288,14 @@ const responseDetails = {
       urgency_reasons_vi: array(text),
     }, ['id', 'name', 'status', 'urgency', 'urgency_reasons_vi']) }, ['items']), 'Active campaign triage order and reason labels.'),
   },
+  responseCampaignsSosPreview: {
+    summary: 'Preview approximate open SOS locations in an active campaign before engagement.',
+    description: 'Authenticated primary/sub-coordinators only. No tracking codes, contacts, narratives or request access. Read-only, no-store; newest-first keyset pagination across review lanes.',
+    response: response(page({
+      id, status: text, priority: { anyOf: [text, { type: 'null' }] }, overdue: boolean(),
+      approx_location: object({ latitude: { type: 'number' }, longitude: { type: 'number' } }, ['latitude', 'longitude']),
+    })),
+  },
   responseCampaignsOverview: {
     summary: 'Return campaign activity, SOS counts, effective claims, overdue SOS and common queue totals.',
     response: response(object({
@@ -1169,6 +1177,7 @@ const routeErrorCodes = {
   updateCampaign: ['FORBIDDEN', 'VERSION_CONFLICT', 'VALIDATION_FAILED', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   closeCampaign: ['CAMPAIGN_HAS_OPEN_REQUESTS', 'VERSION_CONFLICT'],
   responseCampaignsTriage: ['FORBIDDEN'],
+  responseCampaignsSosPreview: ['FORBIDDEN', 'NOT_FOUND', 'CURSOR_INVALID'],
   responseCampaignsOverview: ['FORBIDDEN'],
   responseCampaignsMyEngagements: ['FORBIDDEN'],
   responseCampaignsMyHistory: ['FORBIDDEN'],

@@ -129,6 +129,10 @@ Errors: `TEAM_BUSY`, `TEAM_NOT_ELIGIBLE` (details: reason codes `INACTIVE|UNAVAI
 
 ## 5. Campaigns, map, reports, notices
 
+### Campaign SOS map preview (2026-12-01)
+
+`GET /campaigns/{id}/sos-preview?cursor=&limit=` is an authenticated, no-store, read-only preview for primary and sub-coordinators before engagement. The campaign must be ACTIVE (otherwise `NOT_FOUND`). It keyset-pages all open, non-duplicate SOS assigned to that campaign, across review lanes, newest first. Each item allowlists only `id`, `status`, `priority`, `overdue` and `approx_location { latitude, longitude }` rounded to three decimals. It does not expose tracking codes, contacts, narratives, evidence, claims or history and does not grant request detail/command access or create an engagement. The overdue predicate uses the same configured threshold and danger rule as campaign overview; P1 is the current human-selected priority. Existing request queue/detail authorization is unchanged. This narrowly extends UR-03 / FR-MAP-01 / UC-16 campaign map. Verification covers coordinator access before engagement, denied non-coordinator access, inactive campaigns, projection privacy, campaign-bound cursors and multiple pages.
+
 | Method & path | Perm | Behaviour |
 |---|---|---|
 | `POST /campaigns` · `PATCH /campaigns/{id}` · Idem · Ver | `CAMPAIGN_MANAGE` (POST: SYSTEM scope; PATCH: SYSTEM or matching campaign grant) | Fields are `name`, `objective`, `starts_at`, `ends_at`, optional paired `center: { lat, lng }` and `radius_m` (500–300,000 m). Coordinates are range-checked. PATCH is allowed only in DRAFT. |

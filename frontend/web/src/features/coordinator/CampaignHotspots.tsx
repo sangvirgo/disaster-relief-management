@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
 import { CampaignAreaMap, type AreaMapCampaign, type AreaMapRequest } from '../../maps/CampaignAreaMap';
 import { Badge } from '../../components/ui/Badge';
 import { Pager } from '../../components/ui/Pager';
@@ -39,13 +39,12 @@ type Hotspot = {
 type CampaignMapRequest = AreaMapRequest & { campaign_id: string };
 type CampaignMapPage = {
   items: Array<{
-    id: string; tracking_code: string; status: string; priority: string | null;
+    id: string; status: string; priority: string | null; overdue: boolean;
     approx_location?: { latitude: number; longitude: number } | null;
   }>;
   more: boolean;
   cursor?: string;
 };
-const MAP_REVIEW_LANES = ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW'];
 
 function openCount(counts: Record<string, number> | undefined): number {
   return Object.entries(counts ?? {}).filter(([status]) => !CLOSED.includes(status)).reduce((sum, [, value]) => sum + value, 0);
@@ -82,12 +81,14 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
   const limitReached = engagedIds.length >= MAX_ENGAGEMENTS;
   const [mapRequests, setMapRequests] = useState<CampaignMapRequest[]>([]);
   const [mapRequestError, setMapRequestError] = useState('');
-  const campaignMapKey = [...new Set(engagedIds)].sort().join(',');
+  const [mapRequestsLoading, setMapRequestsLoading] = useState(false);
+  const campaignMapKey = [...new Set(selectedId ? [selectedId] : engagedIds)].sort().join(',');
 
   useEffect(() => {
     let live = true;
     const campaignIds = campaignMapKey ? campaignMapKey.split(',') : [];
     setMapRequestError('');
+    setMapRequestsLoading(Boolean(campaignIds.length));
     if (!campaignIds.length) {
       setMapRequests([]);
       return () => { live = false; };
@@ -96,33 +97,36 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
     const load = async () => {
       const found = new Map<string, CampaignMapRequest>();
       for (const campaignId of campaignIds) {
-        for (const reviewLane of MAP_REVIEW_LANES) {
-          let cursor = '';
-          let pageCount = 0;
-          do {
-            const params = new URLSearchParams({ campaign_id: campaignId, review_lane: reviewLane, limit: '100' });
-            if (cursor) params.set('cursor', cursor);
-            const page = await api<CampaignMapPage>('response', '/requests?' + params);
-            for (const item of page.items) {
-              if (CLOSED.includes(item.status) || !item.approx_location) continue;
-              found.set(item.id, {
-                id: item.id,
-                tracking_code: item.tracking_code,
-                priority: item.priority,
-                campaign_match_state: 'CAMPAIGN',
-                campaign_id: campaignId,
-                location: item.approx_location,
-              });
-            }
-            cursor = page.more ? page.cursor ?? '' : '';
-            pageCount += 1;
-          } while (cursor && pageCount < 10);
-        }
+        let cursor = '';
+        do {
+          const params = new URLSearchParams({ limit: '100' });
+          if (cursor) params.set('cursor', cursor);
+          const page = await api<CampaignMapPage>('response', `/campaigns/${encodeURIComponent(campaignId)}/sos-preview?${params}`);
+          if (!live) return;
+          for (const item of page.items) {
+            if (CLOSED.includes(item.status) || !item.approx_location) continue;
+            found.set(item.id, {
+              id: item.id,
+              tracking_code: 'SOS',
+              priority: item.priority,
+              overdue: item.overdue,
+              campaign_match_state: 'CAMPAIGN',
+              campaign_id: campaignId,
+              location: item.approx_location,
+            });
+          }
+          cursor = page.more ? page.cursor ?? '' : '';
+        } while (cursor);
       }
-      if (live) setMapRequests([...found.values()]);
+      if (live) { setMapRequests([...found.values()]); setMapRequestsLoading(false); }
     };
-    void load().catch(() => {
-      if (live) setMapRequestError('Không tải được vị trí SOS trong chiến dịch. Hãy thử tải lại.');
+    void load().catch((cause: unknown) => {
+      if (live) {
+        setMapRequestError(cause instanceof ApiError && cause.status === 404
+          ? 'Chưa có bản xem trước SOS. Máy chủ cần được cập nhật hoặc chiến dịch không còn hoạt động.'
+          : 'Không tải được vị trí SOS trong chiến dịch. Hãy thử tải lại.');
+        setMapRequestsLoading(false);
+      }
     });
     return () => { live = false; };
   }, [campaignMapKey, refreshKey]);
@@ -161,8 +165,8 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
     id: item.id, name: item.name, status: 'ACTIVE', center: item.center!, radius_m: item.radius_m!, heat: item.heat,
     summary: `${item.open} SOS mở${item.p1 ? ` · ${item.p1} P1` : ''}`, label: item.rank,
   }));
-  const engagedCampaignIds = new Set(engagedIds);
-  const visibleMapRequests = mapRequests.filter((request) => engagedCampaignIds.has(request.campaign_id)
+  const requestedCampaignIds = new Set(campaignMapKey ? campaignMapKey.split(',') : []);
+  const visibleMapRequests = mapRequests.filter((request) => requestedCampaignIds.has(request.campaign_id)
     && visible.some((campaign) => campaign.id === request.campaign_id));
   const totals = hotspots.reduce((sum, item) => ({ open: sum.open + item.open, p1: sum.p1 + item.p1, overdue: sum.overdue + item.overdue,
     unattended: sum.unattended + (item.coordinators === 0 && item.open > 0 ? 1 : 0) }), { open: 0, p1: 0, overdue: 0, unattended: 0 });
@@ -228,20 +232,27 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
     <div id="hotspot-map-view" className={`hotspots__map-frame${selected ? ' hotspots__map-frame--selected' : ''}`}>
       <div className="hotspots__map">
         {mapRequestError && <p className="notice error" role="alert">{mapRequestError}</p>}
+        {mapRequestsLoading && <p className="notice" role="status">Đang tải vị trí SOS trong chiến dịch…</p>}
+        {selected && !mapRequestsLoading && !mapRequestError && !visibleMapRequests.length && <p className="notice" role="status">
+          Không có SOS đang mở có vị trí hiển thị trong chiến dịch này.
+        </p>}
         {mapCampaigns.length > 0
-          ? <CampaignAreaMap requests={visibleMapRequests} campaigns={mapCampaigns} height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
+          ? <CampaignAreaMap requests={visibleMapRequests} campaigns={mapCampaigns} requestColor="#dc2626" height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
             onCampaignSelect={id => select(id)} ariaLabel="Bản đồ điểm nóng các chiến dịch đang hoạt động"
             onSelect={(requestId) => {
               const request = visibleMapRequests.find((item) => item.id === requestId);
               if (!request) return;
+              if (!engagedIds.includes(request.campaign_id)) return;
               if (onRequestOpen) onRequestOpen(request.campaign_id, request.id);
               else onOpen(request.campaign_id);
             }}
             note={<><span><i className="hotspots__swatch hotspots__swatch--hot" aria-hidden="true" /> Nhiều SOS gấp</span>
               <span><i className="hotspots__swatch hotspots__swatch--warm" aria-hidden="true" /> Cần chú ý</span>
               <span><i className="hotspots__swatch hotspots__swatch--calm" aria-hidden="true" /> Ổn định</span>
-              <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS trong chiến dịch đã nhận điều phối</span>
-              <span>{engagedIds.length ? 'Bấm chấm SOS để mở hồ sơ.' : 'Nhận điều phối chiến dịch để xem vị trí SOS.'}</span></>} />
+              <span><i className="map-sos-swatch map-sos-swatch--unassigned" aria-hidden="true" /> Vị trí SOS đang mở trong chiến dịch đang xem</span>
+              <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Chấm lớn có viền vàng: SOS P1</span>
+              <span>Rê chuột lên chấm để xem ưu tiên và tình trạng quá hạn.</span>
+              <span>{selectedId && !engagedIds.includes(selectedId) ? 'Đang xem vị trí gần đúng. Nhận điều phối để mở hồ sơ.' : 'Bấm chấm SOS để mở hồ sơ.'}</span></>} />
           : <p className="empty">{loading ? 'Đang tải bản đồ…' : 'Chưa có chiến dịch đang hoạt động có vùng trên bản đồ.'}</p>}
       </div>
       {selected && <aside id="hotspot-map-details" className="hotspots__selection" aria-label="Thông tin chiến dịch đang chọn" aria-live="polite">

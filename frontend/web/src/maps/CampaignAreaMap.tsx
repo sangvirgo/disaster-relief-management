@@ -34,6 +34,7 @@ export type AreaMapRequest = {
   id: string;
   tracking_code: string;
   priority: string | null;
+  overdue?: boolean;
   campaign_match_state: string;
   location: { latitude: number; longitude: number };
 };
@@ -94,6 +95,7 @@ const eastOf = (center: { lat: number; lng: number }, radiusM: number): L.LatLng
 /** Campaign areas plus unmatched SOS. With `editor`, the coordinator draws (tap), moves (drag centre) and resizes (drag edge handle) one area. */
 export function CampaignAreaMap({
   requests,
+  requestColor,
   campaigns,
   onSelect,
   editor,
@@ -117,6 +119,8 @@ export function CampaignAreaMap({
 }: {
   viewKey?: string;
   requests: AreaMapRequest[];
+  /** Override SOS dot color for views that use a single SOS legend. */
+  requestColor?: string;
   campaigns: AreaMapCampaign[];
   onSelect?: (requestId: string) => void;
   editor?: AreaEditor | null;
@@ -322,11 +326,12 @@ export function CampaignAreaMap({
     const dotRenderer = L.svg({ pane: 'sos-dots' });
     // Conflicts are drawn last (on top) and with a red halo so they stand out from the blue dots.
     const unassigned = (state: string) => state === 'UNMATCHED' || state === 'CONFLICT';
-    const ordered = [...requests].sort((a, b) => Number(unassigned(a.campaign_match_state)) - Number(unassigned(b.campaign_match_state)));
+    const ordered = [...requests].sort((a, b) => Number(unassigned(a.campaign_match_state)) - Number(unassigned(b.campaign_match_state))
+      || Number(a.priority === 'P1') - Number(b.priority === 'P1'));
     for (const request of ordered) {
       const position: L.LatLngTuple = [request.location.latitude, request.location.longitude];
       const conflict = request.campaign_match_state === 'CONFLICT';
-      const label = `${request.tracking_code}${request.priority ? ` · ${request.priority}` : ''}${conflict ? ' · trùng nhiều vùng' : ''}`;
+      const label = `${request.tracking_code}${request.priority ? ` · ${request.priority}` : ''}${request.overdue ? ' · Quá hạn' : ''}${conflict ? ' · trùng nhiều vùng' : ''}`;
       if (conflict) {
         L.circleMarker(position, { renderer: dotRenderer, radius: 15, color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.18, interactive: false }).addTo(layer);
       }
@@ -334,14 +339,14 @@ export function CampaignAreaMap({
       const marker = L.circleMarker(position, {
         renderer: dotRenderer,
         radius: urgent ? 12 : 9,
-        color: '#ffffff',
+        color: urgent ? '#f59e0b' : '#ffffff',
         weight: 3,
         // Red: not attached to any campaign. Blue: attached to a campaign and still open.
-        fillColor: unassigned(request.campaign_match_state) ? '#dc2626' : '#2563eb',
+        fillColor: requestColor ?? (unassigned(request.campaign_match_state) ? '#dc2626' : '#2563eb'),
         fillOpacity: 1,
         className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
       })
-        .bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' })
+        .bindTooltip(label, { permanent: !requestColor || urgent, direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (requestColor ? ' campaign-sos-tooltip--preview' : '') + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
         .on('click', () => selectRef.current?.(request.id))
         .addTo(layer);
       markersRef.current.set(request.id, marker);
@@ -353,7 +358,7 @@ export function CampaignAreaMap({
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12, animate: false });
       initialFitRef.current = true;
     }
-  }, [requests, campaigns, hideId, expandingId, editing, highlightCampaignIds]);
+  }, [requests, campaigns, hideId, expandingId, editing, highlightCampaignIds, requestColor]);
 
   useEffect(() => {
     const map = mapRef.current;

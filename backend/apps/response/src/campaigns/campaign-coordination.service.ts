@@ -11,7 +11,7 @@ import { ReporterSession, ReporterSessionService } from '../requests/reporter-se
 import { openDangerStatuses, loadOperationsConfig } from '../operations/request-operations.helpers';
 
 import { ENGAGEMENT_TTL_MINUTES } from '../requests/engagement-ttl';
-import { CommonQueueQueryDto } from './campaigns.dto';
+import { CampaignPageQueryDto, CommonQueueQueryDto } from './campaigns.dto';
 import { AreaCampaign, buildCommonQueueSuggestions, OPEN_REQUEST_STATUSES, OpenRequestPoint } from './campaign-area';
 export { ENGAGEMENT_TTL_MINUTES };
 export const MAX_ACTIVE_ENGAGEMENTS = 3;
@@ -75,6 +75,42 @@ export class CampaignCoordinationService {
     private readonly sessions: ReporterSessionService,
     private readonly idempotency: IdempotencyService,
   ) {}
+
+  /** Minimal map projection for choosing a campaign; never confers request access. */
+  async sosPreview(campaignId: string, query: CampaignPageQueryDto, request: Request): Promise<Record<string, unknown>> {
+    const session = await this.sessions.require(request);
+    if (!anyCoordinator(session.grants)) throw new AppError('FORBIDDEN', { status: 403 });
+    const filters = { route: 'response.campaign-sos-preview', campaignId, userId: session.userId };
+    const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
+    const campaign = await this.dataSource.query("SELECT 1 FROM campaign WHERE id=$1 AND status='ACTIVE'", [campaignId]);
+    if (!campaign.length) throw new AppError('NOT_FOUND', { status: 404 });
+    const limit = query.limit ?? 50;
+    const overdueMinutes = loadOperationsConfig().overdueMinutes;
+    const found = await this.dataSource.query(
+      `SELECT r.id,r.status,r.priority,
+              to_char(r.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at,
+              round(ST_Y(s.location::geometry)::numeric,3)::float8 AS latitude,
+              round(ST_X(s.location::geometry)::numeric,3)::float8 AS longitude,
+              ((r.status='SUBMITTED' AND r.received_at < now()-($2::int * interval '1 minute'))
+               OR (r.status='VERIFYING' AND r.verifying_since < now()-($2::int * interval '1 minute'))
+               OR (r.reporter_declared_danger AND r.status IN (${openDangerStatuses}))) AS overdue
+         FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
+         JOIN campaign c ON c.id=r.campaign_id AND c.status='ACTIVE'
+        WHERE r.campaign_id=$1 AND r.canonical_request_id IS NULL AND r.status IN (${openStatuses})
+          AND ($3::timestamptz IS NULL OR (r.received_at,r.id)<($3::timestamptz,$4::uuid))
+        ORDER BY r.received_at DESC,r.id DESC LIMIT $5`,
+      [campaignId, overdueMinutes, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],
+    ) as Array<{ id: string; status: string; priority: string | null; latitude: number; longitude: number; overdue: boolean; cursor_received_at: string }>;
+    const more = found.length > limit;
+    const visible = found.slice(0, limit);
+    const last = visible.at(-1);
+    return {
+      items: visible.map(item => ({ id: item.id, status: item.status, priority: item.priority, overdue: item.overdue,
+        approx_location: { latitude: Number(item.latitude), longitude: Number(item.longitude) } })),
+      more,
+      ...(more && last ? { cursor: encodeKeysetCursor([last.cursor_received_at], last.id, filters) } : {}),
+    };
+  }
 
   async triage(request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);

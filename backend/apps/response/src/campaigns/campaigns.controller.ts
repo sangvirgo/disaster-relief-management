@@ -35,6 +35,13 @@ export class CampaignsController {
     return this.coordination.overview(request);
   }
 
+  @Get('campaigns/:id/sos-preview')
+  async sosPreview(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Query() query: CampaignPageQueryDto,
+    @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.coordination.sosPreview(id, query, request);
+  }
+
   @Get('me/engagements')
   async myEngagements(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
