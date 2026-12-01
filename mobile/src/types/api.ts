@@ -612,3 +612,129 @@ export interface ReviseDonationDeclarationPayload {
 
 // Chi tiết mở rộng của Đội cứu hộ
 export type RescueTeamDetail = RescueTeam;
+
+// ==================== REVIEWER (KIỂM ĐẾM & DUYỆT QUYÊN GÓP) ====================
+
+export type ReceiptReviewDecision = 'APPROVE' | 'REJECT' | 'REQUEST_RECOUNT';
+
+export type ReceiptLineFlag =
+  | 'MATCH'
+  | 'SHORT'
+  | 'OVER'
+  | 'UNEXPECTED_ITEM'
+  | 'UNIT_OR_SCALE_ERROR'
+  | 'EXPIRING_SOON';
+
+export interface StaffDonationDelivery {
+  id: string;
+  drive_id: string;
+  drive_title: string;
+  campaign_id: string | null;
+  intake_warehouse_id: string;
+  warehouse_name: string;
+  public_code: string;
+  donor_name: string;
+  donor_phone: string;
+  status: DonationDeliveryStatus;
+  version: number;
+  receipt_id: string | null;
+  created_at: string;
+}
+
+export interface DonationReceiptLine {
+  item_id: string;
+  item_name: string;
+  unit_code?: string;
+  unit_name: string;
+  unit_scale: number;
+  declared_quantity?: string | null;
+  counted_quantity?: string;
+  accepted_quantity?: string;
+  held_quantity?: string;
+  rejected_quantity?: string;
+  condition_note?: string | null;
+  expiry_date?: string | null;
+  has_count_line: boolean;
+  flags?: ReceiptLineFlag[];
+}
+
+export interface DonationReceiptReview {
+  decision: ReceiptReviewDecision;
+  reason: string | null;
+  reviewed_at: string;
+}
+
+export interface DonationReceiptDetail {
+  id: string;
+  delivery_id: string;
+  warehouse_id: string;
+  warehouse_name: string;
+  drive_id: string;
+  drive_title: string;
+  public_code: string;
+  donor_name: string;
+  donor_phone: string;
+  delivery_status: DonationDeliveryStatus;
+  version: number;
+  created_at: string;
+  delivery: {
+    id: string;
+    drive_id: string;
+    drive_title: string;
+    public_code: string;
+    donor_name: string;
+    donor_phone: string;
+    status: DonationDeliveryStatus;
+  };
+  count: {
+    revision: number;
+    declaration_revision: number;
+    note?: string | null;
+    is_own_count?: boolean;
+    is_count_author?: boolean;
+    lines: DonationReceiptLine[];
+  } | null;
+  review: DonationReceiptReview | null;
+  confirmation?: {
+    matched: boolean;
+    posted: boolean;
+    mismatched_items: string[];
+  };
+  generated_at?: string;
+}
+
+export interface ReceiptCountLinePayload {
+  item_id: string;
+  counted_quantity: string;
+  accepted_quantity: string;
+  held_quantity: string;
+  rejected_quantity: string;
+  condition_note?: string;
+  expiry_date?: string;
+}
+
+export interface DonationDisputeItem {
+  id: string;
+  delivery_id: string;
+  status: 'OPEN' | 'RESOLVED';
+  opened_by_kind: string;
+  reason: string;
+  resolution_note: string | null;
+  opened_at: string;
+  resolved_at: string | null;
+  public_code: string;
+  drive_id: string;
+  drive_title: string;
+  donor_phone: string;
+}
+
+export interface OperationsIntakeDashboard {
+  intake?: {
+    deliveries_by_status: Record<string, number>;
+    awaiting_count_or_review: number;
+    pending_review: number;
+    open_disputes: number;
+    drives_by_status: Record<string, number>;
+    reviews_last_7d: Record<string, number>;
+  };
+}

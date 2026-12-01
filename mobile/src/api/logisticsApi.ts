@@ -10,6 +10,13 @@ import {
   EvidenceDownload,
   CollectionPage,
   DonationSummary,
+  StaffDonationDelivery,
+  DonationReceiptDetail,
+  ReceiptCountLinePayload,
+  ReceiptReviewDecision,
+  DonationDisputeItem,
+  OperationsIntakeDashboard,
+  DonationDeliveryStatus,
 } from '../types/api';
 import { generateUUID } from '../utils/secureStore';
 
@@ -284,6 +291,174 @@ export const LogisticsApi = {
     const response = await apiClient.get<EvidenceDownload>(`/logistics/evidence/${evidenceId}/download`, {
       headers,
     });
+    return response.data;
+  },
+
+  // ==================== REVIEWER (KIỂM ĐẾM & DUYỆT QUYÊN GÓP) ====================
+
+  // Thống kê tổng quan tiếp nhận & duyệt quyên góp (GET /logistics/dashboard/operations)
+  async getOperationsDashboard(): Promise<OperationsIntakeDashboard> {
+    const response = await apiClient.get<OperationsIntakeDashboard>('/logistics/dashboard/operations');
+    return response.data;
+  },
+
+  // Danh sách phiếu bàn giao quyên góp trong phạm vi người duyệt (GET /logistics/donation-deliveries)
+  async getDonationDeliveries(params: {
+    status?: DonationDeliveryStatus;
+    q?: string;
+    drive_id?: string;
+    cursor?: string;
+    limit?: number;
+  } = {}): Promise<CollectionPage<StaffDonationDelivery>> {
+    const query: Record<string, string | number> = { limit: params.limit ?? 20 };
+    if (params.status) query.status = params.status;
+    if (params.q?.trim()) query.q = params.q.trim();
+    if (params.drive_id) query.drive_id = params.drive_id;
+    if (params.cursor) query.cursor = params.cursor;
+    const response = await apiClient.get<CollectionPage<StaffDonationDelivery>>('/logistics/donation-deliveries', {
+      params: query,
+    });
+    return response.data;
+  },
+
+  // Tạo biên nhận kiểm đếm cho phiếu bàn giao DECLARED (POST /logistics/donation-receipts)
+  async createDonationReceipt(
+    deliveryId: string,
+    warehouseId: string,
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      '/logistics/donation-receipts',
+      { delivery_id: deliveryId, warehouse_id: warehouseId },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Xem chi tiết biên nhận kiểm đếm (GET /logistics/donation-receipts/:id)
+  async getDonationReceipt(receiptId: string): Promise<DonationReceiptDetail> {
+    const response = await apiClient.get<DonationReceiptDetail>(`/logistics/donation-receipts/${receiptId}`);
+    return response.data;
+  },
+
+  // Ghi nhận kết quả kiểm đếm lần 1 / kiểm đếm lại / tách hàng tạm giữ (POST /logistics/donation-receipts/:id/counts)
+  async recordReceiptCount(
+    receiptId: string,
+    payload: {
+      expected_version: number;
+      lines: ReceiptCountLinePayload[];
+      note?: string;
+    },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/counts`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Xác nhận kiểm đếm độc lập lần 2 (blind count) (POST /logistics/donation-receipts/:id/confirmations)
+  async confirmReceiptCount(
+    receiptId: string,
+    payload: {
+      expected_version: number;
+      count_revision: number;
+      declaration_revision: number;
+      lines: ReceiptCountLinePayload[];
+    },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/confirmations`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Duyệt / Từ chối / Yêu cầu đếm lại biên nhận (POST /logistics/donation-receipts/:id/review)
+  async reviewDonationReceipt(
+    receiptId: string,
+    payload: {
+      expected_version: number;
+      count_revision: number;
+      declaration_revision: number;
+      decision: ReceiptReviewDecision;
+      reason?: string;
+    },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/review`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Ghi sổ nhập kho biên nhận đã duyệt (POST /logistics/donation-receipts/:id/post)
+  async postDonationReceipt(
+    receiptId: string,
+    expectedVersion: number,
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/post`,
+      { expected_version: expectedVersion },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Nhập bổ sung hàng tạm giữ đã được duyệt (POST /logistics/donation-receipts/:id/release-held)
+  async releaseHeldDonation(
+    receiptId: string,
+    payload: {
+      expected_version: number;
+      count_revision: number;
+      declaration_revision: number;
+      reason: string;
+    },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/release-held`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Danh sách khiếu nại kiểm đếm (GET /logistics/donation-disputes)
+  async getDonationDisputes(params: {
+    status?: 'OPEN' | 'RESOLVED';
+    q?: string;
+    cursor?: string;
+    limit?: number;
+  } = {}): Promise<CollectionPage<DonationDisputeItem>> {
+    const query: Record<string, string | number> = { limit: params.limit ?? 20 };
+    if (params.status) query.status = params.status;
+    if (params.q?.trim()) query.q = params.q.trim();
+    if (params.cursor) query.cursor = params.cursor;
+    const response = await apiClient.get<CollectionPage<DonationDisputeItem>>('/logistics/donation-disputes', {
+      params: query,
+    });
+    return response.data;
+  },
+
+  // Xử lý khiếu nại kiểm đếm (POST /logistics/donation-disputes/:id/resolve)
+  async resolveDonationDispute(
+    disputeId: string,
+    resolutionNote: string,
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationDisputeItem> {
+    const response = await apiClient.post<DonationDisputeItem>(
+      `/logistics/donation-disputes/${disputeId}/resolve`,
+      { resolution_note: resolutionNote.trim() },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
     return response.data;
   },
 };
