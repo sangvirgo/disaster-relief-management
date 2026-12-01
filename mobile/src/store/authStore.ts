@@ -18,6 +18,7 @@ interface AuthState {
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
   isVolunteerOrLeader: () => boolean;
+  isReviewer: () => boolean;
   isCitizen: () => boolean;
   getUserRoleName: () => string;
   refreshMe: () => Promise<void>;
@@ -140,6 +141,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return grants.some((g) => g.role_code === 'VOLUNTEER');
   },
 
+  isReviewer: () => {
+    const { grants } = get();
+    return grants.some((g) => g.role_code === 'REVIEWER');
+  },
+
   isCitizen: () => {
     const { grants, isAuthenticated } = get();
     if (!isAuthenticated) return false;
@@ -150,9 +156,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { grants, isAuthenticated } = get();
     if (!isAuthenticated) return 'Khách vãng lai';
     if (grants.some((g) => g.role_code === 'VOLUNTEER')) return 'Đội cứu hộ / Tình nguyện';
+    if (grants.some((g) => g.role_code === 'REVIEWER')) return 'Người duyệt';
     if (grants.some((g) => g.role_code === 'COORDINATOR')) return 'Điều phối viên cứu trợ';
     if (grants.some((g) => g.role_code === 'OPERATIONS_MANAGER')) return 'Quản lý hoạt động cứu trợ';
-    if (grants.some((g) => g.role_code === 'REVIEWER')) return 'Nhân viên kiểm duyệt';
     if (grants.some((g) => g.role_code === 'ADMIN')) return 'Quản trị viên hệ thống';
     if (grants.some((g) => g.role_code === 'CITIZEN')) return 'Công dân';
     return 'Chưa xác định vai trò';

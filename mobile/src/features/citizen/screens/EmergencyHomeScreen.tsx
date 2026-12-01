@@ -52,11 +52,12 @@ export const EmergencyHomeScreen: React.FC = () => {
     getUserRoleName,
     isCitizen,
     isVolunteerOrLeader,
+    isReviewer,
   } = useAuthStore();
 
   const loadHomeData = useCallback(async () => {
     if (isAuthenticated && !user?.must_change_password && (
-      isCitizen() || isVolunteerOrLeader() || teamMembershipUserId === user?.id
+      isCitizen() || isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id
     )) {
       try {
         const res = await ResponseApi.getNotices();
@@ -65,7 +66,7 @@ export const EmergencyHomeScreen: React.FC = () => {
         // Bỏ qua khi chưa tải được thông báo.
       }
     }
-  }, [isAuthenticated, isCitizen, isVolunteerOrLeader, teamMembershipUserId, user?.id, user?.must_change_password]);
+  }, [isAuthenticated, isCitizen, isReviewer, isVolunteerOrLeader, teamMembershipUserId, user?.id, user?.must_change_password]);
 
   useFocusEffect(
     useCallback(() => {
@@ -169,14 +170,14 @@ export const EmergencyHomeScreen: React.FC = () => {
     );
   }
 
-  if (isAuthenticated && !isCitizen() && !isVolunteerOrLeader() && teamMembershipUserId !== user?.id) {
+  if (isAuthenticated && !isCitizen() && !isVolunteerOrLeader() && !isReviewer() && teamMembershipUserId !== user?.id) {
     return (
       <ScreenContainer title="Ứng dụng di động Reliva">
         <View style={styles.accessNoticeCard}>
           <ShieldAlert size={32} color={THEME.colors.warning.main} />
           <Text style={styles.accessNoticeTitle}>Vai trò này chưa được hỗ trợ trên ứng dụng</Text>
           <Text style={styles.accessNoticeBody}>
-            Ứng dụng di động dành cho Công dân và Tình nguyện viên. {getUserRoleName()} vui lòng sử dụng cổng điều phối trên Web.
+            Ứng dụng di động dành cho Công dân, Tình nguyện viên và Người duyệt quyên góp. {getUserRoleName()} vui lòng sử dụng cổng điều phối trên Web.
           </Text>
           <TouchableOpacity
             style={styles.accessNoticeButton}
@@ -501,6 +502,18 @@ export const EmergencyHomeScreen: React.FC = () => {
           <Text style={styles.quickAccessTitle}>Chiến dịch cứu trợ</Text>
           <Text style={styles.quickAccessDesc}>Tiếp tế các điểm lũ</Text>
         </TouchableOpacity>
+
+        {isReviewer() ? <TouchableOpacity
+          style={styles.quickAccessCard}
+          onPress={() => router.push('/reviewer')}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.quickAccessIconBox, { backgroundColor: THEME.colors.success.bg }]}>
+            <ShieldCheck size={22} color={THEME.colors.success.main} />
+          </View>
+          <Text style={styles.quickAccessTitle}>Duyệt quyên góp</Text>
+          <Text style={styles.quickAccessDesc}>Kiểm đếm & xử lý khiếu nại</Text>
+        </TouchableOpacity> : null}
 
         {(isVolunteerOrLeader() || (isAuthenticated && teamMembershipUserId === user?.id) || !isAuthenticated) ? <TouchableOpacity
           style={styles.quickAccessCard}
