@@ -114,6 +114,11 @@ const codeMessages: Record<string, string> = {
   INSUFFICIENT_STOCK: 'Tồn kho không đủ số lượng để giữ hàng cho yêu cầu này.',
   CYCLE_FROZEN: 'Chu kỳ cứu trợ hiện đang tạm khóa thay đổi hàng hóa.',
   CYCLE_SEALED: 'Chu kỳ cứu trợ đã chốt, không thể thay đổi hàng hóa.',
+  SELF_REVIEW_FORBIDDEN: 'Bạn đã tham gia kiểm đếm biên nhận này nên không thể tự xác nhận, duyệt hoặc ghi sổ độc lập. Vui lòng nhờ người duyệt khác thực hiện.',
+  COUNT_SPLIT_MISMATCH: 'Tổng số lượng tiếp nhận, tạm giữ và từ chối phải bằng đúng số lượng kiểm đếm.',
+  STALE_REVISION: 'Biên nhận hoặc bản khai đã có phiên bản mới. Vui lòng tải lại trước khi thực hiện.',
+  RECEIPT_NOT_APPROVED: 'Biên nhận chưa được duyệt độc lập ở phiên bản kiểm đếm hiện tại.',
+  ALREADY_POSTED: 'Biên nhận này đã được ghi nhận vào tồn kho.',
 };
 
 const fieldErrorCodeMessages: Record<string, string> = {

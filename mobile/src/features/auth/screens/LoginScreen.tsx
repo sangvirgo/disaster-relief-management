@@ -21,11 +21,12 @@ import { THEME } from '../../../constants/theme';
 import { GoogleAuthError, useGoogleAuth } from '../googleAuth';
 import { ArrowRight, Eye, EyeOff, UserPlus } from 'lucide-react-native';
 
-type MobileActor = 'citizen' | 'team' | 'unsupported' | 'unavailable';
+type MobileActor = 'citizen' | 'team' | 'reviewer' | 'unsupported' | 'unavailable';
 
 async function resolveMobileActor(): Promise<MobileActor> {
   const auth = useAuthStore.getState();
   if (auth.isVolunteerOrLeader()) return 'team';
+  if (auth.isReviewer()) return 'reviewer';
   if (auth.isCitizen()) return 'citizen';
 
   // Team membership is an authorization relationship in Response. Members do
@@ -92,16 +93,15 @@ export const LoginScreen: React.FC = () => {
         }
         Alert.alert(
           'Vai trò chưa được hỗ trợ trên ứng dụng',
-          'Ứng dụng di động dành cho Công dân và thành viên đội cứu hộ. Vui lòng sử dụng cổng điều phối trên Web cho vai trò quản lý.'
+          'Ứng dụng di động dành cho Công dân, thành viên đội cứu hộ và Người duyệt quyên góp. Vui lòng sử dụng cổng điều phối trên Web cho các vai trò quản lý khác.'
         );
         router.replace('/login');
         return;
       }
-      const isVolunteer = mobileActor === 'team';
       const currentUser = useAuthStore.getState().user;
       const displayName = currentUser?.display_name || trimmedUsername;
 
-      if (isVolunteer) {
+      if (mobileActor === 'team') {
         Alert.alert(
           'Đăng nhập thành công',
           `Chào mừng thành viên đội cứu hộ: ${displayName}!`,
@@ -109,6 +109,17 @@ export const LoginScreen: React.FC = () => {
             {
               text: 'Vào Bảng Điều Khiển Cứu Hộ',
               onPress: () => router.replace('/team'),
+            },
+          ]
+        );
+      } else if (mobileActor === 'reviewer') {
+        Alert.alert(
+          'Đăng nhập thành công',
+          `Chào mừng người duyệt: ${displayName}! Bạn có thể kiểm đếm, duyệt biên nhận và xử lý khiếu nại quyên góp ngay trên ứng dụng.`,
+          [
+            {
+              text: 'Vào Màn Hình Người Duyệt',
+              onPress: () => router.replace('/reviewer'),
             },
           ]
         );
@@ -157,6 +168,7 @@ export const LoginScreen: React.FC = () => {
       const mobileActor = await resolveMobileActor();
       if (mobileActor === 'unavailable') return;
       if (mobileActor === 'team') router.replace('/team');
+      else if (mobileActor === 'reviewer') router.replace('/reviewer');
       else if (mobileActor === 'citizen') goBackOrHome(router);
       else {
         try {
@@ -166,7 +178,7 @@ export const LoginScreen: React.FC = () => {
         }
         Alert.alert(
           'Vai trò chưa được hỗ trợ trên ứng dụng',
-          'Ứng dụng di động dành cho Công dân và thành viên đội cứu hộ. Vui lòng sử dụng cổng điều phối trên Web cho vai trò quản lý.'
+          'Ứng dụng di động dành cho Công dân, thành viên đội cứu hộ và Người duyệt quyên góp. Vui lòng sử dụng cổng điều phối trên Web cho các vai trò quản lý khác.'
         );
         router.replace('/login');
       }
