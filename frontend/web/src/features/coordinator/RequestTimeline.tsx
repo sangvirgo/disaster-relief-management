@@ -69,6 +69,12 @@ function formatTimelineEventNote(event: Event): string {
   return parts.length > 0 ? parts.join(' · ') : '—';
 }
 
+function eventCategory(eventType: string): { key: 'sos' | 'mission' | 'coordination'; label: string } {
+  if (eventType.startsWith('MISSION_')) return { key: 'mission', label: 'Nhiệm vụ' };
+  if (eventType.startsWith('COORDINATION_')) return { key: 'coordination', label: 'Điều phối' };
+  return { key: 'sos', label: 'SOS' };
+}
+
 export function RequestTimeline({ requestId, initial, missions = [] }: { requestId: string; initial: EventPage; missions?: MissionLookupItem[] }) {
   const missionTeamById = new Map(missions.map((mission) => [mission.id, mission.team_name]));
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
@@ -99,9 +105,20 @@ export function RequestTimeline({ requestId, initial, missions = [] }: { request
     {loading && <p role="status">Đang tải lịch sử…</p>}
     {error && <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
     {!loading && !error && !events.length && <p className="muted">Chưa có sự kiện trong lịch sử.</p>}
-    {events.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table detail-record-table">
+    {events.length > 0 && <div className="workspace-table-scroll request-timeline__scroll"><table className="workspace-table detail-record-table request-timeline__table">
       <thead><tr><th scope="col">Diễn biến</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
-      <tbody>{events.map(event => <tr key={event.id}><th scope="row">{formatTimelineEventTitle(event, missionTeamById)}</th><td className="workspace-table__time">{timeLabel(event.occurred_at)}</td><td>{formatTimelineEventNote(event)}</td></tr>)}</tbody>
+      <tbody>{events.map(event => {
+        const kind = eventCategory(event.event_type);
+        const note = formatTimelineEventNote(event);
+        return <tr key={event.id} className={'request-timeline__row request-timeline__row--' + kind.key}>
+          <th scope="row"><div className="request-timeline__event">
+            <span className="request-timeline__kind">{kind.label}</span>
+            <strong>{formatTimelineEventTitle(event, missionTeamById)}</strong>
+          </div></th>
+          <td className="workspace-table__time"><time dateTime={event.occurred_at}>{timeLabel(event.occurred_at)}</time></td>
+          <td className={note === '—' ? 'request-timeline__note request-timeline__note--empty' : 'request-timeline__note'}>{note}</td>
+        </tr>;
+      })}</tbody>
     </table></div>}
     <Pager page={page} count={events.length} noun="sự kiện" loading={loading} hasNext={Boolean(data?.more && data.cursor)} onPrev={prev} onNext={() => { if (data?.cursor) setCursor(data.cursor); }} />
   </section>;

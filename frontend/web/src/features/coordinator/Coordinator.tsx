@@ -553,7 +553,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [detail, setDetail] = useState<Detail | null>(null);
   const [candidateOffset, setCandidateOffset, previousCandidates, candidatePage] = useCursorNav<string>('');
   const [activeOffset, setActiveOffset, previousActive, activePage] = useCursorNav<string>('');
-  useEffect(() => { setCandidateOffset(''); setActiveOffset(''); }, [selected, setCandidateOffset, setActiveOffset]);
+  const [expandedCandidateHistory, setExpandedCandidateHistory] = useState<string | null>(null);
+  useEffect(() => { setCandidateOffset(''); setActiveOffset(''); setExpandedCandidateHistory(null); }, [selected, setCandidateOffset, setActiveOffset]);
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [candidateError, setCandidateError] = useState('');
   const [candidateLoading, setCandidateLoading] = useState(false);
@@ -1721,34 +1722,24 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   )}
                   {Boolean(candidates?.items.length) && <>
                   <div className="workspace-table-scroll dispatch-table-scroll"><table className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col"><span className="visually-hidden">Thao tác</span></th></tr></thead>
-                    <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => <tr key={candidate.team.id} className={candidate.suggested ? 'dispatch-suggested' : ''}>
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                    <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
+                      const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
+                      const historyExpanded = expandedCandidateHistory === candidate.team.id;
+                      return <Fragment key={candidate.team.id}>
+                      <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row"><strong>{candidate.team.name}</strong><small>{candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}{candidate.team.reporting_mode === 'COORDINATOR' ? ' · Báo qua điều phối' : ''}</small>
                         {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
-                      {detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) && <p className="notice warning">Đội này đã từ chối hoặc chưa hoàn thành nhiệm vụ trong hồ sơ này. Xem lý do ở mục “Nhiệm vụ đã giao trong SOS này” trước khi giao lại.</p>}
-                      {candidate.recent_history.length > 0 && (
-                        <details>
-                          <summary>Xem 5 nhiệm vụ gần đây của đội</summary>
-                          <ul className="dispatch-recent-history">
-                            {candidate.recent_history.map((mission) => (
-                              <li key={mission.id}>
-                                <strong>{label(mission.mission_kind)}</strong>
-                                <span className={`dispatch-recent-history__status dispatch-recent-history__status--${mission.status.toLowerCase()}`}>{label(mission.status)}</span>
-                                <time dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time>
-                                {mission.last_progress?.status && mission.last_progress.status !== mission.status && <span>Cập nhật gần nhất: {label(mission.last_progress.status)}</span>}
-                                {mission.last_progress?.recorded_basis && <span>{recordedByLabel(mission.last_progress.recorded_basis, mission.last_progress.reported_by)}</span>}
-                                {mission.override_reason && <span>Lý do điều phối: {mission.override_reason}</span>}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-
+                        {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
+                        {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
+                          aria-expanded={historyExpanded} onClick={() => setExpandedCandidateHistory(historyExpanded ? null : candidate.team.id)}>
+                          {historyExpanded ? 'Ẩn lịch sử đội' : 'Xem ' + candidate.recent_history.length + ' nhiệm vụ gần đây'}
+                        </button>}
                       </th>
                       <td className="numeric">{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</td>
                       <td>{candidate.position_age_s === null ? 'Chưa có' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</td>
                       <td className="numeric">{candidate.recent_missions_24h}</td><td className="numeric">{candidate.recent_missions_7d}</td>
-                      <td>                      {command({
+                      <td className="dispatch-table__action">{command({
                         title: candidate.suggested ? 'Giao nhiệm vụ' : 'Chọn đội này',
                         // The card already names the team; the inline (suggested) form shows only its button.
                         hideTitle: true,
@@ -1763,8 +1754,29 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           ...(values.override_reason?.trim() ? { override_reason: values.override_reason.trim() } : {}),
                         }),
                       })}
-</td>
-                    </tr>)}</tbody>
+                      </td>
+                      </tr>
+                      {historyExpanded && <tr className="dispatch-history-row"><td colSpan={6}>
+                        <div className="dispatch-history-row__heading"><strong>Lịch sử nhiệm vụ gần đây</strong><span>{candidate.team.name}</span></div>
+                        <div className="workspace-table-scroll"><table className="dispatch-history-table">
+                          <thead><tr><th scope="col">Nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
+                          <tbody>{candidate.recent_history.map((mission) => {
+                            const notes = [
+                              mission.last_progress?.status && mission.last_progress.status !== mission.status ? 'Cập nhật gần nhất: ' + label(mission.last_progress.status) : '',
+                              mission.last_progress?.recorded_basis ? recordedByLabel(mission.last_progress.recorded_basis, mission.last_progress.reported_by) : '',
+                              mission.override_reason ? 'Lý do điều phối: ' + mission.override_reason : '',
+                            ].filter(Boolean);
+                            return <tr key={mission.id}>
+                              <th scope="row">{label(mission.mission_kind)}</th>
+                              <td><span className={'dispatch-recent-history__status dispatch-recent-history__status--' + mission.status.toLowerCase()}>{label(mission.status)}</span></td>
+                              <td><time dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time></td>
+                              <td>{notes.length ? notes.join(' · ') : '—'}</td>
+                            </tr>;
+                          })}</tbody>
+                        </table></div>
+                      </td></tr>}
+                      </Fragment>;
+                    })}</tbody>
                   </table></div>
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}

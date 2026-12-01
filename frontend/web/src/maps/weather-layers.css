@@ -50,6 +50,20 @@
 .campaign-area-map__note > span { display: flex; align-items: center; gap: 7px; }
 .map-note-swatch { display: inline-block; width: 26px; height: 0; border-top: 3px solid #2563eb; }
 .map-note-swatch--dashed { border-top-style: dashed; }
+.campaign-area-map__note { max-width: min(520px, calc(100% - 76px)); line-height: 1.45; }
+.map-sos-swatch { display: inline-block; flex: none; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px #0f172a80; vertical-align: middle; }
+.map-sos-swatch--linked { background: #0757d1; }
+.map-sos-swatch--unassigned { background: #dc2626; }
+.map-sos-swatch--urgent { border-color: #f59e0b; background: #fff; box-shadow: 0 0 0 2px #f59e0b, 0 1px 4px #0f172a80; }
+.campaign-area-map .campaign-sos-dot { cursor: pointer; filter: drop-shadow(0 1px 3px #0f172a99); transition: filter .14s ease; }
+.campaign-area-map .campaign-sos-dot:hover { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 2px 5px #0f172a); }
+.campaign-area-map .campaign-sos-dot--urgent { filter: drop-shadow(0 0 2px #f59e0b) drop-shadow(0 1px 3px #0f172a99); }
+.campaign-area-map .campaign-sos-dot--urgent:hover { filter: drop-shadow(0 0 3px #f59e0b) drop-shadow(0 2px 5px #0f172a); }
+.campaign-sos-tooltip { display: none !important; padding: 4px 9px; border: 1px solid #bfdbfe; border-radius: 999px; background: #fff; color: #0f172a; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px #0f172a33; }
+.campaign-area-map--sos-labels .campaign-sos-tooltip { display: block !important; }
+@media (max-width: 700px) {
+ .campaign-area-map__note { max-width: calc(100% - 76px); font-size: 11.5px; }
+}
 
 /* Campaign search stays available independently from drawing a new area. */
 .campaign-area-map-shell--searchable .campaign-area-map__search { position: absolute; z-index: 1100; left: 210px; right: 150px; top: 10px; max-width: 600px; padding: 10px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0003; }

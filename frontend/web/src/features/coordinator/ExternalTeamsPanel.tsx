@@ -67,7 +67,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
     {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Hệ thống chưa có đội nào được khai báo theo hình thức báo qua điều phối.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
-        <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Điều kiện SOS</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Điều kiện SOS</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
         <tbody>{list.items.map((team) => {
           const resting = team.status !== 'ACTIVE' || team.availability === 'UNAVAILABLE';
           const fresh = team.position !== null && team.position.age_s <= FRESH_S;
@@ -75,6 +75,14 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
           const positionOpen = open?.teamId === team.id && open.kind === 'position';
           const statusOpen = open?.teamId === team.id && open.kind === 'status';
           const canReportStatus = Boolean(mission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) && renderMissionControl);
+          const canAssignMission = !mission && Boolean(renderAssign) && team.status === 'ACTIVE'
+            && team.availability === 'AVAILABLE' && Boolean(team.external_contact_note?.trim());
+          const canSetPosition = canReportPosition && team.status === 'ACTIVE';
+          const actionHint = mission ? 'Đã có nhiệm vụ trong SOS này'
+            : team.status !== 'ACTIVE' ? 'Đội ngừng sử dụng'
+              : team.availability !== 'AVAILABLE' ? 'Đội đang tạm ngưng'
+                : !team.external_contact_note?.trim() ? 'Thiếu đầu mối liên hệ'
+                  : !renderAssign ? 'Bạn chưa có quyền giao nhiệm vụ' : 'Chưa có thao tác';
           const eligible = eligibleTeamIds.includes(team.id);
           const needsPosition = unknownPositionTeamIds.includes(team.id);
           const qualificationTitle = 'Đội chưa xuất hiện trong danh sách đề xuất. Có thể do trạng thái đội, nhiệm vụ đang mở, thiếu đầu mối/kỹ năng, vị trí ngoài phạm vi hoặc vị trí GPS chưa mới.';
@@ -94,12 +102,13 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
                 : <span className="external-teams__none">Chưa giao</span>}</td>
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
                 : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
-              <td><div className="external-teams__actions">
-                {!mission && renderAssign && team.status === 'ACTIVE' && team.availability === 'AVAILABLE' && Boolean(team.external_contact_note?.trim()) && renderAssign(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}
+              <td className="external-teams__action-column"><div className="external-teams__actions">
+                {canAssignMission && renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}
                 {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
-                {canReportPosition && team.status === 'ACTIVE' && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
+                {canSetPosition && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
                   onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>}
+                {!canAssignMission && !canReportStatus && !canSetPosition && <span className="external-teams__action-hint">{actionHint}</span>}
               </div></td>
             </tr>,
             positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={6}>

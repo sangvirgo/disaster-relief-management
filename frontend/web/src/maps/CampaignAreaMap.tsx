@@ -180,6 +180,9 @@ export function CampaignAreaMap({
     }
     mapRef.current = map;
     setMapInstance(map);
+    const updateSosLabels = () => map.getContainer().classList.toggle('campaign-area-map--sos-labels', map.getZoom() >= 10);
+    map.on('zoomend', updateSosLabels);
+    updateSosLabels();
     layerRef.current = L.layerGroup().addTo(map);
     editLayerRef.current = L.layerGroup().addTo(map);
     expansionLayerRef.current = L.layerGroup().addTo(map);
@@ -220,6 +223,8 @@ export function CampaignAreaMap({
     return () => {
       resize?.disconnect();
       window.clearTimeout(timer);
+      map.off('zoomend', updateSosLabels);
+      map.getContainer().classList.remove('campaign-area-map--sos-labels');
       map.remove();
       setMapInstance(null);
       mapRef.current = null;
@@ -287,7 +292,7 @@ export function CampaignAreaMap({
         opacity: highlighted === false ? 0.35 : 1,
         dashArray: active ? undefined : '6 4',
         fillColor: color,
-        fillOpacity: highlighted ? 0.16 : highlighted === false ? 0.02 : heat == null ? 0.07 : 0.08 + heat * 0.3,
+        fillOpacity: highlighted ? 0.14 : highlighted === false ? 0.02 : heat == null ? 0.05 : 0.06 + heat * 0.14,
         className: 'campaign-area-circle',
       }).on('click', () => {
         if (heat != null) campaignSelectRef.current?.(campaign.id);
@@ -325,16 +330,18 @@ export function CampaignAreaMap({
       if (conflict) {
         L.circleMarker(position, { renderer: dotRenderer, radius: 15, color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.18, interactive: false }).addTo(layer);
       }
+      const urgent = request.priority === 'P1';
       const marker = L.circleMarker(position, {
         renderer: dotRenderer,
-        radius: request.priority === 'P1' ? 10 : 6,
+        radius: urgent ? 12 : 9,
         color: '#ffffff',
-        weight: 1.5,
+        weight: 3,
         // Red: not attached to any campaign. Blue: attached to a campaign and still open.
         fillColor: unassigned(request.campaign_match_state) ? '#dc2626' : '#2563eb',
-        fillOpacity: 0.95,
+        fillOpacity: 1,
+        className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
       })
-        .bindTooltip(label)
+        .bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' })
         .on('click', () => selectRef.current?.(request.id))
         .addTo(layer);
       markersRef.current.set(request.id, marker);

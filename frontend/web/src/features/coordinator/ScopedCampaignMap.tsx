@@ -76,6 +76,9 @@ export function ScopedCampaignMap({ campaigns, campaignIds }: { campaigns: Scope
             onCampaignSelect={(id) => setSelectedCampaignId((current) => (current === id ? null : id))}
             note={<>
               <span>💡 Bấm vào số trên vòng để xem riêng SOS của chiến dịch.</span>
+              <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> Chấm xanh: SOS đang mở</span>
+              <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Viền vàng: ưu tiên P1</span>
+              <span>Phóng gần để hiện mã SOS; bấm chấm để mở hồ sơ.</span>
               <span><i className="map-note-swatch map-note-swatch--solid" aria-hidden="true" /> Vòng nét liền: đang hoạt động</span>
               <span><i className="map-note-swatch map-note-swatch--dashed" aria-hidden="true" /> Vòng nét đứt: tạm dừng hoặc bản nháp</span>
             </>}
