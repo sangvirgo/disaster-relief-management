@@ -175,13 +175,16 @@ export class RequestOperationsQueriesService {
            FROM verification_decision WHERE request_id=$1 ORDER BY decided_at DESC,id DESC LIMIT 1`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT id,status,mission_kind,created_at,team_id FROM mission WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') ORDER BY created_at,id LIMIT 6`, [row.id],
+        `SELECT id,status,mission_kind,created_at,team_id FROM mission_request_projection WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') ORDER BY created_at,id LIMIT 6`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT m.id,m.status,m.version,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,m.suggested_team_id,m.override_reason,
-                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,e.outcome_note AS last_outcome_note,e.recorded_basis,e.reported_by
-           FROM mission m JOIN rescue_team t ON t.id=m.team_id
-           LEFT JOIN LATERAL (SELECT to_status,occurred_at,reason,outcome_note,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
+        `SELECT m.id,m.status,m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,m.suggested_team_id,m.override_reason,
+                e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,coalesce(m.stop_outcome_note,e.outcome_note) AS last_outcome_note,e.recorded_basis,e.reported_by
+           FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
+           LEFT JOIN LATERAL (SELECT * FROM (
+             SELECT id,to_status,occurred_at,reason,outcome_note,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id AND NOT m.is_routed
+             UNION ALL SELECT id,to_status,occurred_at,note AS reason,note AS outcome_note,recorded_basis,reported_by FROM mission_stop_event WHERE stop_id=m.stop_id
+           ) progress ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
           WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
@@ -322,7 +325,7 @@ export class RequestOperationsQueriesService {
     const limit = query.limit ?? 50;
     const rows = await this.dataSource.query(
       `SELECT id,status,team_id,created_at,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
-         FROM mission WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')
+         FROM mission_request_projection WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')
           AND ($2::timestamptz IS NULL OR (created_at,id)>($2::timestamptz,$3::uuid))
         ORDER BY created_at,id LIMIT $4`,
       [requestId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],

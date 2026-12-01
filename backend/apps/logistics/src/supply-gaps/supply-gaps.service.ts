@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Request } from 'express';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
@@ -155,6 +156,12 @@ export class SupplyGapsService {
       }
     }
     return { warehouses: processed, failed };
+  }
+
+  async refresh(request: Request): Promise<SupplyGapRecomputeSummary> {
+    const session = await this.sessions.require(request);
+    requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    return this.recompute();
   }
 
   async accept(id: string, dto: AcceptSupplyGapDto, request: SupplyGapCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {

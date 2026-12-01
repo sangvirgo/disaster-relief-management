@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { MissionSupplyRoutingController } from './mission-supply-routing.controller';
+import { LogisticsServiceTokenGuard } from '../auth/logistics-service-token.guard';
 import { IdempotencyService } from '@c48/technical/idempotency/idempotency';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import { LogisticsAuthModule } from '../auth/logistics-auth.module';
@@ -13,8 +15,9 @@ import { SupplyRequestsService } from './supply-requests.service';
 
 @Module({
   imports: [LogisticsAuthModule, ResponseCampaignModule, NeedsModule],
-  controllers: [SupplyRequestsController],
+  controllers: [SupplyRequestsController, MissionSupplyRoutingController],
   providers: [
+    LogisticsServiceTokenGuard,
     IdempotencyService,
     IdempotencyKeyInterceptor,
     SupplyRequestsService,

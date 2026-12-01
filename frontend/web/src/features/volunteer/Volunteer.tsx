@@ -1,3 +1,4 @@
+import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -32,8 +33,8 @@ import './notices.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
 
-type Mission = ResponseComponents['schemas']['MissionView'];
-type MissionDetail = ResponseComponents['schemas']['MissionDetail'];
+type Mission = ResponseComponents['schemas']['MissionView'] & { is_routed?: boolean };
+type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & { is_routed?: boolean };
 type Team = {
   id: string;
   name: string;
@@ -66,6 +67,8 @@ const missionDetailTabs: { id: MissionDetailTab; label: string }[] = [
 type Notice = ResponseComponents['schemas']['Notice'];
 
 const noticeNames: Record<string, string> = {
+  MISSION_ROUTE_READY: 'Tuyến nhiệm vụ đã sẵn sàng',
+  MISSION_ROUTE_FAILED: 'Chưa tính được tuyến nhiệm vụ',
   MISSION_OFFERED: 'Có nhiệm vụ mới',
   MISSION_OFFER_PENDING: 'Nhiệm vụ đang chờ đội tiếp nhận',
   MISSION_OFFER_OVERDUE: 'Nhiệm vụ chờ nhận quá lâu',
@@ -208,6 +211,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
+            {typeof item.payload.draft_id === 'string' && <button type="button" className="button secondary" onClick={() => void openNotice(item, () => { const url = new URL(location.href); url.searchParams.set('mission_draft', String(item.payload.draft_id)); location.assign(url.toString()); })}>Mở nhiệm vụ đã chuẩn bị</button>}
             {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenRequest(item.payload.request_id as string))}>Mở hồ sơ SOS</button>}
             {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenMission(item.payload.mission_id as string))}>Xem nhiệm vụ</button>}
             {!item.read_at && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
@@ -656,7 +660,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const matchesMissionFilter = (mission: Pick<Mission, 'status'>, filter: string) => filter === 'all' || (filter === 'new'
     ? mission.status === 'OFFERED' : filter === 'active'
       ? ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status)
-      : ['COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'].includes(mission.status));
+      : ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'].includes(mission.status));
   const visibleMissions = items as Mission[];
   const previousMissionFilter = useRef(missionFilter);
   useEffect(() => {
@@ -1025,7 +1029,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
               </div>
             )}
             {missionLoading && <p role="status">Đang tải hồ sơ nhiệm vụ…</p>}
-            {activeMission && (
+            {activeMission?.is_routed && <RoutedMissionPanel missionId={activeMission.id} onChange={() => setRevision(v => v + 1)} />}
+            {activeMission && !activeMission.is_routed && (
               <div className="volunteer-mission-detail">
                 <div className="volunteer-mission-hero">
                   <div className="volunteer-mission-summary">
@@ -1249,7 +1254,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   <MissionEvidenceUpload key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} disabled={busy}
                     onBusyChange={setEvidencePending} onSaved={() => setRevision(value => value + 1)} />}
 
-                {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
+                {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
                 </div>
                 ) : (
                   <section className={`mission-result-summary${activeMission.status === 'COMPLETED' ? '' : ' mission-result-summary--neutral'}`} aria-label="Kết quả nhiệm vụ">
@@ -1290,16 +1295,16 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 </div>
                 )}
 
-                {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
+                {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
                   <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
                     {activeMission.status !== 'OFFERED' && (
                       <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />
                     )}
-                    {!directionsUrl && !['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
+                    {!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
                   </div>
                 )}
 
-                {['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && (
+                {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && (
                   <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>
                 )}
                 </div>

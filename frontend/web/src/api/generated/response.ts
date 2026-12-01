@@ -1897,6 +1897,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mission-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MissionRoutingController.list
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.list. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        get: operations["responseMissionRoutingList"];
+        put?: never;
+        /**
+         * Prepare a durable route draft without dispatch
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.create. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseMissionRoutingCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mission-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MissionRoutingController.detail
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.detail. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        get: operations["responseMissionRoutingDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mission-drafts/{id}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MissionRoutingController.offer
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.offer. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseMissionRoutingOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mission-drafts/{id}/retry-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MissionRoutingController.retry
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.retry. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseMissionRoutingRetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/missions/{id}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MissionRoutingController.route
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.route. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        get: operations["responseMissionRoutingRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/missions/{id}/route-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MissionRoutingController.action
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.action. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseMissionRoutingAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{id}/nearby-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nearby same-category SOS in coordinator scope
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.nearby. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        get: operations["responseMissionRoutingNearby"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/missions/{id}/closeout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close completed SOS in a terminal routed mission
+         * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.closeout. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseMissionRoutingCloseout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2569,7 +2733,7 @@ export interface components {
             unknown_position: components["schemas"]["UnknownPositionTeamCandidate"][];
         };
         /** @enum {string} */
-        MissionStatus: "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ON_SCENE" | "COMPLETED" | "FAILED" | "DECLINED" | "CANCELLED";
+        MissionStatus: "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ON_SCENE" | "COMPLETED" | "FAILED" | "DECLINED" | "CANCELLED" | "PARTIALLY_COMPLETED";
         CreateMissionOffer: {
             expected_version: number;
             /** Format: uuid */
@@ -2688,6 +2852,7 @@ export interface components {
                 children_count: number | null;
                 elderly_count: number | null;
             };
+            is_routed?: boolean;
         };
         MissionDetail: {
             /** Format: uuid */
@@ -2737,6 +2902,7 @@ export interface components {
                 children_count: number | null;
                 elderly_count: number | null;
             };
+            is_routed?: boolean;
             timeline: {
                 items: {
                     [key: string]: unknown;
@@ -5466,7 +5632,9 @@ export interface operations {
     };
     uploadMissionEvidence: {
         parameters: {
-            query?: never;
+            query?: {
+                stop_id?: string;
+            };
             header: {
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 "Content-Length": components["parameters"]["ContentLength"];
@@ -6938,6 +7106,7 @@ export interface operations {
                 "application/json": {
                     expected_version: number;
                     resolution_reason: string;
+                    close_after_resolution?: boolean;
                     /** @enum {string} */
                     outcome_basis: "RESCUE_COMPLETED" | "SUPPLY_ONLY" | "NO_ACTION_REQUIRED";
                 };
@@ -9613,6 +9782,857 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                anchor_request_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            campaign_id?: string;
+                            /** Format: uuid */
+                            anchor_request_id?: string;
+                            /** Format: uuid */
+                            team_id?: string;
+                            /** @enum {string} */
+                            status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
+                            version: number;
+                            error_code?: string | null;
+                            mission_id?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            requests: {
+                                /** Format: uuid */
+                                id?: string;
+                                tracking_code?: string;
+                                priority?: string;
+                            }[];
+                            route?: {
+                                provider?: string;
+                                geometry?: {
+                                    /** @constant */
+                                    type?: "LineString";
+                                    coordinates?: number[][];
+                                };
+                                stops?: {
+                                    /** Format: uuid */
+                                    id?: string;
+                                    sequence?: number;
+                                    /** @enum {string} */
+                                    kind?: "SOS" | "WAREHOUSE";
+                                    request_id?: string | null;
+                                    tracking_code?: string;
+                                    priority?: string;
+                                    work_cycle?: number;
+                                    request_work_cycle?: number;
+                                    request_status?: string;
+                                    latitude?: number;
+                                    longitude?: number;
+                                    location?: {
+                                        latitude?: number;
+                                        longitude?: number;
+                                    };
+                                    status?: string;
+                                    outcome_note?: string | null;
+                                }[];
+                                distance_m?: number;
+                                duration_s?: number;
+                                /** Format: date-time */
+                                calculated_at?: string;
+                                origin?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                    /** Format: date-time */
+                                    captured_at?: string;
+                                };
+                                legs?: Record<string, never>[];
+                                supply_plan?: Record<string, never> | null;
+                                attribution?: string;
+                            } | null;
+                        }[];
+                        more?: boolean;
+                        cursor?: string;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    anchor_request_id: string;
+                    request_ids: string[];
+                    /** Format: uuid */
+                    team_id: string;
+                    override_reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        campaign_id?: string;
+                        /** Format: uuid */
+                        anchor_request_id?: string;
+                        /** Format: uuid */
+                        team_id?: string;
+                        /** @enum {string} */
+                        status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
+                        version: number;
+                        error_code?: string | null;
+                        mission_id?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        requests: {
+                            /** Format: uuid */
+                            id?: string;
+                            tracking_code?: string;
+                            priority?: string;
+                        }[];
+                        route?: {
+                            provider?: string;
+                            geometry?: {
+                                /** @constant */
+                                type?: "LineString";
+                                coordinates?: number[][];
+                            };
+                            stops?: {
+                                /** Format: uuid */
+                                id?: string;
+                                sequence?: number;
+                                /** @enum {string} */
+                                kind?: "SOS" | "WAREHOUSE";
+                                request_id?: string | null;
+                                tracking_code?: string;
+                                priority?: string;
+                                work_cycle?: number;
+                                request_work_cycle?: number;
+                                request_status?: string;
+                                latitude?: number;
+                                longitude?: number;
+                                location?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                };
+                                status?: string;
+                                outcome_note?: string | null;
+                            }[];
+                            distance_m?: number;
+                            duration_s?: number;
+                            /** Format: date-time */
+                            calculated_at?: string;
+                            origin?: {
+                                latitude?: number;
+                                longitude?: number;
+                                /** Format: date-time */
+                                captured_at?: string;
+                            };
+                            legs?: Record<string, never>[];
+                            supply_plan?: Record<string, never> | null;
+                            attribution?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        campaign_id?: string;
+                        /** Format: uuid */
+                        anchor_request_id?: string;
+                        /** Format: uuid */
+                        team_id?: string;
+                        /** @enum {string} */
+                        status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
+                        version: number;
+                        error_code?: string | null;
+                        mission_id?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        requests: {
+                            /** Format: uuid */
+                            id?: string;
+                            tracking_code?: string;
+                            priority?: string;
+                        }[];
+                        route?: {
+                            provider?: string;
+                            geometry?: {
+                                /** @constant */
+                                type?: "LineString";
+                                coordinates?: number[][];
+                            };
+                            stops?: {
+                                /** Format: uuid */
+                                id?: string;
+                                sequence?: number;
+                                /** @enum {string} */
+                                kind?: "SOS" | "WAREHOUSE";
+                                request_id?: string | null;
+                                tracking_code?: string;
+                                priority?: string;
+                                work_cycle?: number;
+                                request_work_cycle?: number;
+                                request_status?: string;
+                                latitude?: number;
+                                longitude?: number;
+                                location?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                };
+                                status?: string;
+                                outcome_note?: string | null;
+                            }[];
+                            distance_m?: number;
+                            duration_s?: number;
+                            /** Format: date-time */
+                            calculated_at?: string;
+                            origin?: {
+                                latitude?: number;
+                                longitude?: number;
+                                /** Format: date-time */
+                                captured_at?: string;
+                            };
+                            legs?: Record<string, never>[];
+                            supply_plan?: Record<string, never> | null;
+                            attribution?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        status?: string;
+                        version?: number;
+                        /** Format: uuid */
+                        team_id?: string;
+                        is_routed?: boolean;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingRetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        campaign_id?: string;
+                        /** Format: uuid */
+                        anchor_request_id?: string;
+                        /** Format: uuid */
+                        team_id?: string;
+                        /** @enum {string} */
+                        status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
+                        version: number;
+                        error_code?: string | null;
+                        mission_id?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        requests: {
+                            /** Format: uuid */
+                            id?: string;
+                            tracking_code?: string;
+                            priority?: string;
+                        }[];
+                        route?: {
+                            provider?: string;
+                            geometry?: {
+                                /** @constant */
+                                type?: "LineString";
+                                coordinates?: number[][];
+                            };
+                            stops?: {
+                                /** Format: uuid */
+                                id?: string;
+                                sequence?: number;
+                                /** @enum {string} */
+                                kind?: "SOS" | "WAREHOUSE";
+                                request_id?: string | null;
+                                tracking_code?: string;
+                                priority?: string;
+                                work_cycle?: number;
+                                request_work_cycle?: number;
+                                request_status?: string;
+                                latitude?: number;
+                                longitude?: number;
+                                location?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                };
+                                status?: string;
+                                outcome_note?: string | null;
+                            }[];
+                            distance_m?: number;
+                            duration_s?: number;
+                            /** Format: date-time */
+                            calculated_at?: string;
+                            origin?: {
+                                latitude?: number;
+                                longitude?: number;
+                                /** Format: date-time */
+                                captured_at?: string;
+                            };
+                            legs?: Record<string, never>[];
+                            supply_plan?: Record<string, never> | null;
+                            attribution?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        mission_id: string;
+                        is_routed?: boolean;
+                        status: string;
+                        version: number;
+                        /** Format: uuid */
+                        team_id?: string;
+                        can_manage?: boolean;
+                        can_cancel?: boolean;
+                        can_closeout?: boolean;
+                        /** @enum {string} */
+                        route_state?: "READY" | "QUEUED" | "COMPUTING" | "FAILED";
+                        route_error?: string | null;
+                        route_revision?: number;
+                        on_behalf?: boolean;
+                        route?: {
+                            provider?: string;
+                            geometry?: {
+                                /** @constant */
+                                type?: "LineString";
+                                coordinates?: number[][];
+                            };
+                            stops?: {
+                                /** Format: uuid */
+                                id?: string;
+                                sequence?: number;
+                                /** @enum {string} */
+                                kind?: "SOS" | "WAREHOUSE";
+                                request_id?: string | null;
+                                tracking_code?: string;
+                                priority?: string;
+                                work_cycle?: number;
+                                request_work_cycle?: number;
+                                request_status?: string;
+                                latitude?: number;
+                                longitude?: number;
+                                location?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                };
+                                status?: string;
+                                outcome_note?: string | null;
+                            }[];
+                            distance_m?: number;
+                            duration_s?: number;
+                            /** Format: date-time */
+                            calculated_at?: string;
+                            origin?: {
+                                latitude?: number;
+                                longitude?: number;
+                                /** Format: date-time */
+                                captured_at?: string;
+                            };
+                            legs?: Record<string, never>[];
+                            supply_plan?: Record<string, never> | null;
+                            attribution?: string;
+                        };
+                        initial_route?: {
+                            provider?: string;
+                            geometry?: {
+                                /** @constant */
+                                type?: "LineString";
+                                coordinates?: number[][];
+                            };
+                            stops?: {
+                                /** Format: uuid */
+                                id?: string;
+                                sequence?: number;
+                                /** @enum {string} */
+                                kind?: "SOS" | "WAREHOUSE";
+                                request_id?: string | null;
+                                tracking_code?: string;
+                                priority?: string;
+                                work_cycle?: number;
+                                request_work_cycle?: number;
+                                request_status?: string;
+                                latitude?: number;
+                                longitude?: number;
+                                location?: {
+                                    latitude?: number;
+                                    longitude?: number;
+                                };
+                                status?: string;
+                                outcome_note?: string | null;
+                            }[];
+                            distance_m?: number;
+                            duration_s?: number;
+                            /** Format: date-time */
+                            calculated_at?: string;
+                            origin?: {
+                                latitude?: number;
+                                longitude?: number;
+                                /** Format: date-time */
+                                captured_at?: string;
+                            };
+                            legs?: Record<string, never>[];
+                            supply_plan?: Record<string, never> | null;
+                            attribution?: string;
+                        };
+                        stops: {
+                            /** Format: uuid */
+                            id?: string;
+                            sequence?: number;
+                            /** @enum {string} */
+                            kind?: "SOS" | "WAREHOUSE";
+                            request_id?: string | null;
+                            tracking_code?: string;
+                            priority?: string;
+                            work_cycle?: number;
+                            request_work_cycle?: number;
+                            request_status?: string;
+                            latitude?: number;
+                            longitude?: number;
+                            location?: {
+                                latitude?: number;
+                                longitude?: number;
+                            };
+                            status?: string;
+                            outcome_note?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** @enum {string} */
+                    action: "ACCEPT" | "DECLINE" | "START" | "ARRIVE" | "COMPLETE_STOP" | "FAIL_STOP" | "CANCEL" | "RETRY_ROUTE";
+                    /** Format: uuid */
+                    stop_id?: string;
+                    note?: string;
+                    /** @enum {string} */
+                    recorded_basis?: "PHONE" | "RADIO" | "IN_PERSON" | "OTHER";
+                    reported_by?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        status?: string;
+                        version?: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingNearby: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            id?: string;
+                            tracking_code?: string;
+                            status?: string;
+                            priority?: string | null;
+                            version?: number;
+                            distance_m?: number;
+                            selectable?: boolean;
+                            assigned?: boolean;
+                            pending_supplement?: boolean;
+                            approx_location?: {
+                                latitude?: number;
+                                longitude?: number;
+                            };
+                        }[];
+                        more?: boolean;
+                        cursor?: string;
+                        max_group_diameter_m?: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseMissionRoutingCloseout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        mission_id?: string;
+                        closed?: number;
+                        pending?: number;
+                        blocked?: number;
+                        items?: {
+                            /** Format: uuid */
+                            request_id?: string;
+                            status?: string;
+                            code?: string;
+                            message?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

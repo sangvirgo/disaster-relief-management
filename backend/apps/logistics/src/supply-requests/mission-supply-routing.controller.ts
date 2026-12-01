@@ -1,0 +1,147 @@
+import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import type { DataSource } from 'typeorm';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {extractNeedLines} from '../need-extraction/need-extraction.logic';
+import {loadExtractionCatalog,loadExtractionNorms} from '../need-extraction/need-extraction.repository';
+import {lockCycle,persistEstimateBatch} from '../needs/need-estimate-batch';
+import { AppError } from '@c48/technical/errors/errors';
+import { LogisticsServiceTokenGuard } from '../auth/logistics-service-token.guard';
+import { LogisticsResponseMissionClient } from '../integrations/response/response-mission.client';
+import { chooseWarehouse, type WarehouseCandidate } from './supply-requests.helpers';
+import { quantityUnits, decimalFromUnits } from '../common/quantity';
+
+class SupplyTargetDto {
+  @IsOptional() @IsInt() @Min(1) @Max(10000) people_affected?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10000) children_count?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10000) elderly_count?: number;
+  @IsOptional() @IsString() @MaxLength(500) relief_items_text?: string;
+  @IsUUID() request_id!: string;
+  @IsInt() @Min(1) work_cycle!: number;
+}
+class RouteSupplyPreviewDto {
+  @IsUUID() campaign_id!: string;
+  @IsNumber() @Min(-90) @Max(90) latitude!: number;
+  @IsNumber() @Min(-180) @Max(180) longitude!: number;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => SupplyTargetDto) requests!: SupplyTargetDto[];
+}
+
+@Controller('internal/mission-routing')
+@UseGuards(LogisticsServiceTokenGuard)
+export class MissionSupplyRoutingController {
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly missions: LogisticsResponseMissionClient,
+  ) {}
+  @Post('preview')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async preview(@Body() dto: RouteSupplyPreviewDto) {
+    const targets: { request_id: string; work_cycle: number; lines: { item_id: string; quantity: string; scale: number }[] }[] = [];
+    const totals = new Map<string, { units: bigint; scale: number }>();
+    for (const target of dto.requests) {
+      // Route preparation must not wait for the five-minute extraction sweep.
+      // These are approved Response facts; this creates proposals, never confirms or reserves goods.
+      if(target.people_affected){
+        const [existing]=await this.db.query(`SELECT 1 FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id WHERE c.request_id=$1 AND c.work_cycle=$2 LIMIT 1`,[target.request_id,target.work_cycle]);
+        if(!existing){
+          const [catalog,norms]=await Promise.all([loadExtractionCatalog(this.db),loadExtractionNorms(this.db)]);
+          const extraction=await extractNeedLines({text:target.relief_items_text,catalog,norms},{gemini:null,takeGeminiQuota:async()=>false});
+          await this.db.transaction(async manager=>{
+            const admission={request_id:target.request_id,work_cycle:target.work_cycle,campaign_id:dto.campaign_id,people_affected:target.people_affected!,children_count:target.children_count ?? 0,elderly_count:target.elderly_count ?? 0};
+            const cycle=await lockCycle(manager,admission);
+            const found=await manager.query('SELECT 1 FROM relief_need WHERE cycle_id=$1 LIMIT 1',[cycle.id]);
+            if(!found.length)await persistEstimateBatch(manager,{admission,lines:extraction.lines,actor:{userId:null,grants:null},extraction:extraction.basis});
+          });
+        }
+      }
+      const rows = (await this.db.query(
+        `SELECT n.item_id,n.source,u.scale,(n.requested_quantity-coalesce(sum(cm.delivered_quantity),0)
+          -coalesce(sum(cm.quantity-cm.released_quantity-cm.issued_quantity),0))::text AS quantity
+        FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id JOIN item i ON i.id=n.item_id JOIN unit u ON u.code=i.unit_code
+        LEFT JOIN commitment cm ON cm.relief_need_id=n.id WHERE c.request_id=$1 AND c.work_cycle=$2 AND c.campaign_id=$3
+          AND c.state='OPEN' AND n.status IN ('OPEN','PARTIALLY_FULFILLED','FULFILLED') AND i.status='ACTIVE'
+        GROUP BY n.id,u.code ORDER BY n.item_id`,
+        [target.request_id, target.work_cycle, dto.campaign_id],
+      )) as { item_id: string; source: string; scale: number; quantity: string }[];
+      if (!rows.length)
+        throw new AppError('SUPPLY_NEEDS_UNCONFIRMED', {
+          status: 409,
+          userMessage: 'Đang chuẩn bị đề xuất hàng cho SOS. Vui lòng tính lại tuyến sau ít phút.',
+        });
+      const lines = rows
+        .filter((r) => quantityUnits(r.quantity, Number(r.scale)) > 0n)
+        .map((r) => ({ item_id: r.item_id, quantity: r.quantity, scale: Number(r.scale) }));
+      if (!lines.length) continue;
+      targets.push({ request_id: target.request_id, work_cycle: target.work_cycle, lines });
+      for (const line of lines) {
+        const previous = totals.get(line.item_id)?.units ?? 0n;
+        totals.set(line.item_id, { scale: line.scale, units: previous + quantityUnits(line.quantity, line.scale) });
+      }
+    }
+    if (!targets.length) return { warehouse: null, targets: [] };
+    const stocks = await this.db.query(
+      `SELECT w.id,w.name,ST_Y(w.location::geometry) AS latitude,ST_X(w.location::geometry) AS longitude,
+      cw.role,sb.item_id,(sb.on_hand-sb.reserved)::text AS free FROM warehouse w
+      LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1
+      JOIN stock_balance sb ON sb.warehouse_id=w.id AND sb.item_id=ANY($2::uuid[]) AND sb.on_hand>sb.reserved
+      WHERE w.status='ACTIVE' AND w.location IS NOT NULL
+        AND ST_DWithin(w.location,ST_SetSRID(ST_MakePoint($3,$4),4326)::geography,30000)
+      ORDER BY w.id,sb.item_id`,
+      [dto.campaign_id, [...totals.keys()], dto.longitude, dto.latitude],
+    );
+    const candidates = new Map<string, WarehouseCandidate>();
+    for (const row of stocks) {
+      const c = candidates.get(row.id) || {
+        id: row.id,
+        name: row.name,
+        tier: row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2,
+        free: new Map<string, bigint>(),
+      };
+      c.free.set(row.item_id, quantityUnits(row.free, totals.get(row.item_id)!.scale));
+      candidates.set(row.id, c);
+    }
+    const chosen = chooseWarehouse(
+      [...candidates.values()],
+      [...totals].map(([item_id, value]) => ({ item_id, units: value.units })),
+    );
+    if (!chosen)
+      throw new AppError('SUPPLY_NO_STOCK', { status: 409 });
+    const location = stocks.find((s: { id: string }) => s.id === chosen.id);
+    return {
+      warehouse: {
+        id: chosen.id,
+        name: chosen.name,
+        location: { latitude: Number(location.latitude), longitude: Number(location.longitude) },
+      },
+      targets: targets.map((t) => ({
+        ...t,
+        lines: t.lines.map((l) => ({ item_id: l.item_id, quantity: decimalFromUnits(quantityUnits(l.quantity, l.scale), l.scale) })),
+      })),
+    };
+  }
+  @Get(':id/pickup-state')
+  @Header('Cache-Control', 'no-store')
+  async pickup(@Param('id', new ParseUUIDPipe()) id: string) {
+    const mission = await this.missions.getMission(id);
+    const targets = mission.supply_targets || [];
+    const rows = await this.db.query(
+      `SELECT request_id,status,delivered_at FROM supply_request WHERE mission_id=$1 AND routed_delivery
+      AND status IN ('READY','HANDED_OVER') ORDER BY created_at DESC`,
+      [id],
+    );
+    return {
+      targets: targets.map((t) => ({
+        request_id: t.request_id,
+        delivered: rows.some((r: { request_id: string; delivered_at: unknown }) => r.request_id === t.request_id && !!r.delivered_at),
+      })),
+      ready:
+        targets.length > 0 &&
+        targets.every((t) =>
+          rows.some((r: { request_id: string; status: string }) => r.request_id === t.request_id && r.status === 'HANDED_OVER'),
+        ),
+      unsettled: rows.some((r: { status: string; delivered_at: unknown }) => r.status === 'HANDED_OVER' && !r.delivered_at),
+    };
+  }
+}

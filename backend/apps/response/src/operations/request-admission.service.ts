@@ -70,7 +70,7 @@ export class RequestAdmissionService {
    */
   private async isActiveMissionMember(manager: Pick<EntityManager, 'query'>, requestId: string, workCycle: number, userId: string): Promise<boolean> {
     const rows = await manager.query(
-      `SELECT 1 FROM mission m JOIN team_member tm ON tm.team_id=m.team_id AND tm.left_at IS NULL
+      `SELECT 1 FROM mission_request_projection m JOIN team_member tm ON tm.team_id=m.team_id AND tm.left_at IS NULL
         WHERE m.request_id=$1 AND m.work_cycle=$2 AND tm.user_id=$3 AND m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`,
       [requestId, workCycle, userId],
     ) as unknown[];

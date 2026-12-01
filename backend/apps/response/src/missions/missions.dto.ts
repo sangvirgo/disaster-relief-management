@@ -20,14 +20,14 @@ export class MissionPageQueryDto {
 export const MISSION_VIEW_STATUSES = {
   new: ['OFFERED'],
   active: ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'],
-  history: ['COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'],
+  history: ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'],
 } as const;
 
 export class MissionMineQueryDto extends MissionPageQueryDto {
   @IsOptional() @IsIn(['all', 'new', 'active', 'history'])
   declare view?: 'all' | keyof typeof MISSION_VIEW_STATUSES;
 
-  @IsOptional() @IsIn(['OFFERED', 'ACCEPTED', 'DECLINED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED', 'CANCELLED'])
+  @IsOptional() @IsIn(['OFFERED', 'ACCEPTED', 'DECLINED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED'])
   declare status?: string;
 
   /** Matches the SOS tracking code, the team name or the mission id. */

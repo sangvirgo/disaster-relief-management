@@ -1,8 +1,10 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
 import type { ResolutionOutcomeBasis } from '../integrations/logistics/logistics-cycle.client';
 
 export class ResolveRequestDto {
+  @IsOptional() @IsBoolean()
+  close_after_resolution?: boolean;
   @Type(() => Number) @IsInt() @Min(1)
   expected_version!: number;
 
@@ -32,6 +34,7 @@ export class ReopenRequestDto extends RequestVersionReasonDto {
 }
 
 export class FailureReviewDto extends RequestVersionReasonDto {
+  @IsOptional() @IsUUID('all') request_id?: string;
   @IsIn(['REPLACED', 'NO_FURTHER_ACTION', 'REFERRED'])
   disposition!: 'REPLACED' | 'NO_FURTHER_ACTION' | 'REFERRED';
 

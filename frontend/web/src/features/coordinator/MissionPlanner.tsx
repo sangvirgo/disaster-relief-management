@@ -1,0 +1,741 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, newCommandKey } from '../../api/client';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
+import { Pager } from '../../components/ui/Pager';
+import { DetailSurface } from '../../components/DetailSurface';
+import { StatusBadge } from '../../components/StatusBadge';
+import { Badge } from '../../components/ui/Badge';
+import { PriorityBadge } from '../../components/PriorityBadge';
+import { Dropdown } from '../../components/ui/Dropdown';
+import { toast } from '../../components/toast';
+import { RequestEvidencePanel } from './RequestEvidencePanel';
+import { verifyAndPrioritize } from './verificationPriority';
+import type { EvidenceMedia } from '../../components/EvidenceGallery';
+import { MissionRouteMap } from '../../maps/MissionRouteMap';
+import { HeatmapPanel } from './HeatmapPanel';
+import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
+import './mission-planner.css';
+
+type Sos = {
+  id: string;
+  tracking_code: string;
+  status: string;
+  priority?: string | null;
+  distance_m?: number;
+  selectable?: boolean;
+  assigned?: boolean;
+  pending_supplement?: boolean;
+  people_affected?: number | null;
+};
+export type PreparedMission = {
+  id: string;
+  status: string;
+  version: number;
+  anchor_request_id: string;
+  campaign_id?: string;
+  team_id: string;
+  mission_id?: string | null;
+  error_code?: string | null;
+  requests: { id: string; tracking_code: string; priority: string }[];
+  route?: {
+    geometry: GeoJSON.LineString;
+    stops: {
+      id: string;
+      kind: string;
+      sequence: number;
+      tracking_code?: string;
+      priority?: string;
+      latitude: number;
+      longitude: number;
+    }[];
+    distance_m: number;
+    duration_s: number;
+    calculated_at: string;
+  } | null;
+};
+const stateLabel: Record<string, string> = {
+  QUEUED: 'Chờ tính tuyến',
+  COMPUTING: 'Đang tính tuyến',
+  READY: 'Sẵn sàng giao',
+  FAILED: 'Chưa tính được tuyến',
+  OFFERED: 'Đã giao nhiệm vụ',
+  CANCELLED: 'Đã hủy',
+};
+const errors: Record<string, string> = {
+  ROUTE_NOT_FOUND: 'Không tìm được tuyến đường hợp lệ cho nhóm này.',
+  ROUTING_UNAVAILABLE: 'Dịch vụ đường đi đang bận. Bạn có thể thử lại.',
+  ROUTE_POINT_UNREACHABLE: 'Có vị trí quá xa đường ô tô. Vui lòng kiểm tra điểm tiếp cận.',
+  ROUTE_GROUP_TOO_WIDE: 'Khoảng cách đường bộ giữa các SOS vượt giới hạn nhóm.',
+  SUPPLY_NEEDS_UNCONFIRMED:
+    'Đang chuẩn bị đề xuất hàng cho SOS. Hãy tính lại tuyến sau ít phút.',
+  SUPPLY_NO_STOCK: 'Chưa tìm được kho có hàng phù hợp cho nhóm SOS.',
+  SUPPLY_PLAN_UNAVAILABLE: 'Chưa tải được phương án lấy hàng. Vui lòng thử lại.',
+};
+
+export function MissionPlanner({
+  anchor,
+  teams,
+  currentUserId,
+  onOffered,
+}: {
+  anchor: Sos;
+  teams: { id: string; name: string; suggested?: boolean }[];
+  currentUserId: string;
+  onOffered: () => void;
+}) {
+  const [cursor, setCursor, prev, page] = useCursorNav<string>('');
+  const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string }>({
+    items: [],
+    more: false,
+  });
+  const [selected, setSelected] = useState<Sos[]>([anchor]);
+  const [teamId, setTeamId] = useState('');
+  const [reason, setReason] = useState('');
+  const [reviewId, setReviewId] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [draftId, setDraftId] = useState('');
+  const createAttempt = useRef<{ signature: string; key: string } | null>(null);
+  const [drafts, setDrafts] = useState<PreparedMission[]>([]);
+  const [draftCursor, setDraftCursor, draftPrev, draftPage] = useCursorNav<string>('');
+  const [draftMore, setDraftMore] = useState(false);
+  const [draftNext, setDraftNext] = useState('');
+  useEffect(() => {
+    setSelected([anchor]);
+    setTeamId('');
+    setCursor('');
+  }, [anchor.id]);
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setError('');
+    api<typeof nearby>(
+      'response',
+      `/requests/${anchor.id}/nearby-suggestions?limit=${LIST_PAGE_SIZE}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`
+    )
+      .then((value) => {
+        if (live) setNearby(value);
+      })
+      .catch((cause) => {
+        if (live) setError(cause.message);
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [anchor.id, cursor, refresh]);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      if (document.hidden) return;
+      void api<{ items: PreparedMission[]; more: boolean; cursor?: string }>(
+        'response',
+        `/mission-drafts?anchor_request_id=${anchor.id}&limit=${LIST_PAGE_SIZE}${draftCursor ? '&cursor=' + encodeURIComponent(draftCursor) : ''}`
+      )
+        .then((value) => {
+          if (live) {
+            setDrafts(value.items);
+            setDraftMore(value.more);
+            setDraftNext(value.cursor || '');
+          }
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [anchor.id, draftCursor, refresh]);
+  const chosenTeam = teams.find((t) => t.id === teamId);
+  async function create() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const signature = JSON.stringify({
+        anchor: anchor.id,
+        ids: selected.map((s) => s.id),
+        team: teamId,
+        reason: reason.trim(),
+      });
+      if (createAttempt.current?.signature !== signature)
+        createAttempt.current = { signature, key: newCommandKey() };
+      const draft = await api<PreparedMission>('response', '/mission-drafts', {
+        method: 'POST',
+        idempotencyKey: createAttempt.current!.key,
+        body: {
+          anchor_request_id: anchor.id,
+          request_ids: selected.map((s) => s.id),
+          team_id: teamId,
+          ...(reason.trim() ? { override_reason: reason.trim() } : {}),
+        },
+      });
+      setRefresh((v) => v + 1);
+      setDraftId(draft.id);
+      createAttempt.current = null;
+      toast.info('Đang chuẩn bị tuyến. Bạn có thể tiếp tục xử lý hồ sơ khác.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa tạo được nhiệm vụ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="mission-planner" aria-label="Chuẩn bị nhiệm vụ cứu hộ">
+      <div>
+        <h3>SOS cùng loại ở gần</h3>
+        <p className="muted">
+          Chọn thêm nếu phù hợp, tối đa 5 SOS. Khoảng cách xa nhất giữa hai SOS không quá 2 km. Có
+          thể giao riêng SOS đang xem.
+        </p>
+      </div>
+      <div className="mission-planner__summary">
+        <strong>Đã chọn {selected.length}/5 SOS</strong>
+        <span>{anchor.tracking_code} luôn thuộc nhóm</span>
+      </div>
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading && <p role="status">Đang tìm SOS gần đây…</p>}
+      {selected.length > 1 && (
+        <details>
+          <summary>Xem {selected.length} SOS đã chọn</summary>
+          <DetailRecordTable
+            recordKey={anchor.id + '-selected'}
+            columns={['Mã SOS', 'Ưu tiên', 'Thao tác']}
+            noun="SOS"
+            empty="Chưa chọn SOS."
+            rows={selected.map((s) => ({
+              id: s.id,
+              cells: [
+                s.tracking_code,
+                s.priority || 'Chưa đặt',
+                s.id === anchor.id ? (
+                  'SOS đang xem'
+                ) : (
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    disabled={busy}
+                    onClick={() => setSelected((rows) => rows.filter((row) => row.id !== s.id))}
+                  >
+                    Bỏ khỏi nhóm
+                  </button>
+                ),
+              ],
+            }))}
+          />
+        </details>
+      )}
+      <div className="workspace-table-scroll">
+        <table className="workspace-table">
+          <thead>
+            <tr>
+              <th>Chọn</th>
+              <th>Mã SOS</th>
+              <th>Trạng thái</th>
+              <th>Ưu tiên</th>
+              <th>Cách SOS gốc</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {nearby.items.map((sos) => (
+              <tr key={sos.id}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Chọn SOS ${sos.tracking_code}`}
+                    checked={selected.some((s) => s.id === sos.id)}
+                    disabled={
+                      !sos.selectable ||
+                      (selected.length >= 5 && !selected.some((s) => s.id === sos.id)) ||
+                      busy
+                    }
+                    onChange={(e) =>
+                      setSelected((current) =>
+                        e.target.checked
+                          ? [...current, sos]
+                          : current.filter((s) => s.id !== sos.id)
+                      )
+                    }
+                  />
+                </td>
+                <th scope="row">{sos.tracking_code}</th>
+                <td>
+                  <StatusBadge status={sos.status} context="sos" />
+                  {sos.assigned && <small>Đã có nhiệm vụ</small>}
+                  {sos.pending_supplement && <small>Cần xem bổ sung</small>}
+                </td>
+                <td>{sos.priority || 'Chưa đặt'}</td>
+                <td>
+                  {Math.round(sos.distance_m || 0).toLocaleString('vi-VN')} m
+                  <small>Khoảng cách vị trí</small>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    onClick={() => setReviewId(sos.id)}
+                  >
+                    {['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status)
+                      ? 'Xác minh / chọn P'
+                      : 'Xem SOS'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!loading && !nearby.items.length && (
+        <p className="empty">
+          Không có SOS cùng loại ở gần. Bạn vẫn có thể tạo nhiệm vụ cho SOS đang xem.
+        </p>
+      )}
+      <Pager
+        page={page}
+        count={nearby.items.length}
+        hasNext={nearby.more}
+        loading={loading}
+        onPrev={prev}
+        onNext={() => setCursor(nearby.cursor || '')}
+        noun="SOS"
+      />
+      {anchor.status === 'TRIAGED' && (
+        <div className="mission-planner__team">
+          <label>
+            Đội cứu hộ
+            <Dropdown value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+              <option value="">Chọn đội phù hợp</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                  {team.suggested ? ' · Đề xuất' : ''}
+                </option>
+              ))}
+            </Dropdown>
+          </label>
+          {chosenTeam && !chosenTeam.suggested && (
+            <label>
+              Lý do chọn đội khác
+              <textarea
+                value={reason}
+                maxLength={1000}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          )}
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
+            onClick={() => void create()}
+          >
+            {busy ? 'Đang tạo…' : 'Tạo nhiệm vụ và tính tuyến'}
+          </button>
+        </div>
+      )}
+      {!!drafts.length && (
+        <section>
+          <h3>Nhiệm vụ đã chuẩn bị</h3>
+          <div className="workspace-table-scroll">
+            <table className="workspace-table">
+              <thead>
+                <tr>
+                  <th>Nhiệm vụ</th>
+                  <th>SOS</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drafts.map((d) => (
+                  <tr key={d.id}>
+                    <th scope="row">…{d.id.slice(-8)}</th>
+                    <td>{d.requests.length}</td>
+                    <td>{stateLabel[d.status]}</td>
+                    <td>
+                      <button className="button secondary small" onClick={() => setDraftId(d.id)}>
+                        {d.status === 'READY' ? 'Mở để giao' : 'Xem'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pager
+            page={draftPage}
+            count={drafts.length}
+            hasNext={draftMore}
+            onPrev={draftPrev}
+            onNext={() => setDraftCursor(draftNext)}
+            noun="nhiệm vụ"
+          />
+        </section>
+      )}
+      {reviewId && (
+        <QuickSosReview
+          id={reviewId}
+          userId={currentUserId}
+          onClose={() => setReviewId('')}
+          onReady={(sos) => {
+            setSelected((current) =>
+              current.some((s) => s.id === sos.id) || current.length >= 5
+                ? current
+                : [...current, sos]
+            );
+            setReviewId('');
+            setRefresh((v) => v + 1);
+          }}
+        />
+      )}
+      {draftId && (
+        <PreparedMissionDialog
+          id={draftId}
+          onClose={() => setDraftId('')}
+          onOffered={() => {
+            setDraftId('');
+            setRefresh((v) => v + 1);
+            onOffered();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function QuickSosReview({
+  id,
+  userId,
+  onClose,
+  onReady,
+}: {
+  id: string;
+  userId: string;
+  onClose: () => void;
+  onReady: (s: Sos) => void;
+}) {
+  type Detail = Sos & {
+    description: string;
+    report_mode: string;
+    subject: { people_affected: number; location: { coordinates: number[] } };
+    evidence: { items: EvidenceMedia[] };
+    timeline: { items: { id: string; event_type: string; actor_user_id: string }[] };
+    fast_track?: { suggested_priority?: string };
+    version: number;
+  };
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [priority, setPriority] = useState('');
+  const [reason, setReason] = useState('');
+  const [concurrence, setConcurrence] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const keys = useRef(new Map<string, { body: string; key: string }>());
+  useEffect(() => {
+    let live = true;
+    api<Detail>('response', '/requests/' + id)
+      .then((d) => {
+        if (live) {
+          setDetail(d);
+          setPriority(d.priority || d.fast_track?.suggested_priority || '');
+        }
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  async function save() {
+    if (!detail) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (detail.status !== 'TRIAGED')
+        await verifyAndPrioritize(
+          async <T,>(path: string, body?: Record<string, unknown>, stage?: string) => {
+            if (!body) return api<T>('response', path);
+            const signature = JSON.stringify(body);
+            const old = keys.current.get(stage || path);
+            const key = old?.body === signature ? old.key : newCommandKey();
+            keys.current.set(stage || path, { body: signature, key });
+            return api<T>('response', path, { method: 'POST', body, idempotencyKey: key });
+          },
+          id,
+          detail.report_mode === 'PROXY'
+            ? {
+                basis: 'TWO_COORDINATOR_JUDGMENT',
+                concurrence_event_id: concurrence,
+                reason: reason.trim(),
+              }
+            : {
+                basis: 'EVIDENCE_REVIEWED',
+                reason: reason.trim(),
+                source_refs: {
+                  evidence_ids: detail.evidence.items
+                    .filter((e) => e.state === 'READY')
+                    .map((e) => e.id),
+                },
+              },
+          { priority, priority_basis: 'COMPLETE', reason: reason.trim() }
+        );
+      const fresh = await api<Detail>('response', '/requests/' + id);
+      if (fresh.status !== 'TRIAGED') throw new Error('SOS chưa sẵn sàng để giao nhiệm vụ.');
+      onReady(fresh);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa lưu được kết quả.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const concurrences =
+    detail?.timeline.items.filter(
+      (e) => e.event_type === 'CONCURRENCE' && e.actor_user_id !== userId
+    ) || [];
+  return (
+    <DetailSurface
+      modal
+      open
+      onClose={onClose}
+      label={detail ? `SOS ${detail.tracking_code}` : 'Xác minh SOS'}
+      heading={detail ? <>
+        <span className="quick-sos-review__code">{detail.tracking_code}</span>
+        <span className="quick-sos-review__tags">
+          <StatusBadge status={detail.status} context="sos" />
+          {detail.priority
+            ? <PriorityBadge priority={detail.priority as 'P1' | 'P2' | 'P3' | 'P4'} />
+            : <Badge tone="neutral" kind="meta">Chưa chọn ưu tiên</Badge>}
+          {detail.fast_track?.suggested_priority &&
+            <Badge tone="warning" kind="meta">Gợi ý {detail.fast_track.suggested_priority}</Badge>}
+        </span>
+      </> : 'Đang tải SOS…'}
+      className="quick-sos-review"
+      hasUnsavedChanges={!!reason.trim()}
+      protectUnsaved
+    >
+      {detail && (
+        <>
+          <p>{detail.description}</p>
+          <p>Số người cần hỗ trợ: {detail.subject.people_affected ?? 'Chưa rõ'}</p>
+          <section className="quick-sos-review__map" aria-label="Vị trí SOS và thời tiết">
+            <h3>Vị trí SOS và thời tiết</h3>
+            <p className="muted">{detail.subject.location.coordinates[1].toFixed(5)}, {detail.subject.location.coordinates[0].toFixed(5)}</p>
+            <HeatmapPanel compact showLayers={false} weatherLayers focusZoom={15} selected={{
+              id: detail.id,
+              trackingCode: detail.tracking_code,
+              status: detail.status,
+              longitude: detail.subject.location.coordinates[0],
+              latitude: detail.subject.location.coordinates[1],
+            }} />
+          </section>
+          <RequestEvidencePanel items={detail.evidence.items.filter((e) => e.state === 'READY')} />
+          {detail.status !== 'TRIAGED' && (
+            <div className="form-stack">
+              <label>
+                Mức ưu tiên
+                <Dropdown value={priority} onChange={(e) => setPriority(e.target.value)}>
+                  <option value="">Chọn mức ưu tiên</option>
+                  {['P1', 'P2', 'P3', 'P4']
+                    .sort((a, b) => Number(b === detail.fast_track?.suggested_priority) - Number(a === detail.fast_track?.suggested_priority))
+                    .map((p) => (
+                    <option key={p} value={p}>{p}{p === detail.fast_track?.suggested_priority ? ' · Gợi ý' : ''}</option>
+                  ))}
+                </Dropdown>
+              </label>
+              {detail.report_mode === 'PROXY' &&
+                ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (
+                  <label>
+                    Đồng xác nhận của điều phối viên khác
+                    <Dropdown value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
+                      <option value="">Chọn đồng xác nhận</option>
+                      {concurrences.map((c, i) => (
+                        <option key={c.id} value={c.id}>
+                          Đồng xác nhận {i + 1}
+                        </option>
+                      ))}
+                    </Dropdown>
+                    {!concurrences.length && (
+                      <small>
+                        Cần điều phối viên khác đồng xác nhận trước. Mở hồ sơ đầy đủ để xử lý.
+                      </small>
+                    )}
+                  </label>
+                )}
+              <label>
+                Nội dung đã đối chiếu và lý do chọn ưu tiên
+                <textarea
+                  required
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+          <button
+            type="button"
+            className="button primary"
+            disabled={
+              busy ||
+              (detail.status !== 'TRIAGED' &&
+                (!priority ||
+                  !reason.trim() ||
+                  (detail.report_mode === 'PROXY' &&
+                    ['SUBMITTED', 'VERIFYING'].includes(detail.status) &&
+                    !concurrence)))
+            }
+            onClick={() => void save()}
+          >
+            {busy
+              ? 'Đang lưu…'
+              : detail.status === 'TRIAGED'
+                ? 'Thêm vào nhóm'
+                : 'Lưu và thêm vào nhóm'}
+          </button>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="notice error">
+          {error}
+        </p>
+      )}
+      {!detail && !error && <p role="status">Đang tải SOS…</p>}
+    </DetailSurface>
+  );
+}
+
+export function PreparedMissionDialog({
+  id,
+  onClose,
+  onOffered,
+}: {
+  id: string;
+  onClose: () => void;
+  onOffered: () => void;
+}) {
+  const [draft, setDraft] = useState<PreparedMission | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      void api<PreparedMission>('response', '/mission-drafts/' + id)
+        .then((d) => {
+          if (live) setDraft(d);
+        })
+        .catch((e) => {
+          if (live) setError(e.message);
+        });
+    };
+    load();
+    const timer = setInterval(load, 4000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [id]);
+  async function act(kind: 'offer' | 'retry-route') {
+    if (!draft || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result=await api<{id?:string}>('response', `/mission-drafts/${id}/${kind}`,  {
+        method: 'POST',
+        body: { expected_version: draft.version },
+        idempotencyKey: newCommandKey(),
+      });
+      if (kind === 'offer') {
+        if(result.id){const url=new URL(location.href);url.searchParams.set('mission_route',result.id);history.pushState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));}
+        toast.success('Đã giao nhiệm vụ cho đội.');
+        onOffered();
+      } else setDraft(await api<PreparedMission>('response', '/mission-drafts/' + id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa thực hiện được thao tác.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <DetailSurface
+      modal
+      open
+      onClose={onClose}
+      heading="Nhiệm vụ đã chuẩn bị"
+      scrollBody
+      className="prepared-mission-dialog"
+    >
+      {draft && (
+        <>
+          <p role="status">
+            <strong>{stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
+          </p>
+          {draft.status === 'FAILED' && (
+            <p className="notice warning">
+              {errors[draft.error_code || ''] ||
+                'Chưa chuẩn bị được tuyến. Vui lòng kiểm tra hồ sơ và thử lại.'}
+            </p>
+          )}
+          {['QUEUED', 'COMPUTING'].includes(draft.status) && (
+            <p>
+              Bạn có thể đóng cửa sổ và tiếp tục công việc khác. Hệ thống sẽ thông báo khi tuyến sẵn
+              sàng.
+            </p>
+          )}
+          {draft.route && (
+            <>
+              <MissionRouteMap route={draft.route} />
+              <p>
+                {(draft.route.distance_m / 1000).toLocaleString('vi-VN', {
+                  maximumFractionDigits: 1,
+                })}{' '}
+                km · khoảng {Math.ceil(draft.route.duration_s / 60)} phút di chuyển ·{' '}
+                {draft.route.stops.some((s) => s.kind === 'WAREHOUSE')
+                  ? 'Có ghé kho lấy hàng'
+                  : 'Không có điểm lấy hàng'}
+              </p>
+            </>
+          )}
+          {draft.status === 'READY' && (
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy}
+              onClick={() => void act('offer')}
+            >
+              {busy ? 'Đang giao…' : 'Giao nhiệm vụ'}
+            </button>
+          )}
+          {['FAILED', 'READY'].includes(draft.status) && (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => void act('retry-route')}
+            >
+              Tính lại tuyến
+            </button>
+          )}
+          {draft.status === 'OFFERED' && (
+            <p className="notice">Nhiệm vụ đã được giao. Theo dõi tiến độ trong hồ sơ SOS.</p>
+          )}
+        </>
+      )}
+      {error && (
+        <p role="alert" className="notice error">
+          {error}
+        </p>
+      )}
+    </DetailSurface>
+  );
+}

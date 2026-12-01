@@ -1,4 +1,9 @@
+import { MissionRouteReplanner } from './mission-route-replanner';
+import { MissionCloseoutService } from './mission-closeout.service';
 import { Module } from '@nestjs/common';
+import { MissionRoutingController } from './mission-routing.controller';
+import { MissionRoutingService } from './mission-routing.service';
+import { RoadRouter } from './road-router';
 import { RequestIntakeModule } from '../requests/request-intake.module';
 import { RequestOperationsModule } from '../operations/request-operations.module';
 import { RequestResolutionModule } from '../resolution/request-resolution.module';
@@ -11,8 +16,9 @@ import { ResponseServiceTokenGuard } from '../campaigns/service-token.guard';
 
 @Module({
   imports: [RequestIntakeModule, RequestOperationsModule, RequestResolutionModule],
-  controllers: [MissionsController],
-  providers: [
+  controllers: [MissionsController, MissionRoutingController],
+  providers: [MissionRouteReplanner, MissionCloseoutService,
+    MissionRoutingService, RoadRouter,
     { provide: MISSIONS_CONFIG, useFactory: () => loadMissionsConfig() },
     MissionsCommandsService,
     MissionsQueriesService,

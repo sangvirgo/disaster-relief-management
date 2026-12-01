@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Req, Res, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, Res, UseInterceptors } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AppError } from '@c48/technical/errors/errors';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
@@ -52,12 +52,13 @@ export class EvidenceController {
   @UseInterceptors(IdempotencyKeyInterceptor)
   async uploadMission(
     @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Query('stop_id', new ParseUUIDPipe({ version: 'all', optional: true })) stopId: string | undefined,
     @Req() request: EvidenceRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
     noStore(response);
     if (!request.idempotencyKey) throw new AppError('IDEMPOTENCY_KEY_INVALID', { status: 400 });
-    const result = await this.evidence.uploadMission(id, request.idempotencyKey, request);
+    const result = await this.evidence.uploadMission(id, request.idempotencyKey, request, stopId);
     if (result.replay) response.setHeader('Idempotent-Replay', 'true');
     return result.value;
   }

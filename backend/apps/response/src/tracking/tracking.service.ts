@@ -114,7 +114,7 @@ export class TrackingService {
               (SELECT json_build_object(
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
-               FROM mission m WHERE m.request_id=assistance_request.id AND m.work_cycle=assistance_request.work_cycle) AS rescue_progress,
+               FROM mission_request_projection m WHERE m.request_id=assistance_request.id AND m.work_cycle=assistance_request.work_cycle) AS rescue_progress,
               to_char(received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at
          FROM assistance_request
         WHERE reporter_user_id = $1
@@ -432,7 +432,7 @@ export class TrackingService {
               (SELECT json_build_object(
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
-               FROM mission m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress
+               FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress
          FROM assistance_request r
          LEFT JOIN LATERAL (
            SELECT reason FROM verification_decision WHERE request_id=r.id ORDER BY decided_at DESC,id DESC LIMIT 1

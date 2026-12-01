@@ -42,6 +42,11 @@
 .record-detail-dialog > .admin-detail-heading h2 { margin: 0; font-size: 21px; line-height: 1.35; overflow-wrap: anywhere; }
 .record-detail-dialog > .detail-surface-header .detail-close-button { position: static; flex: 0 0 auto; }
 .detail-surface-header__actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+/* Keep map layers inside a scrolling body, physically below the fixed dialog header. */
+dialog.record-detail-dialog.detail-surface--contained[open] { display:flex; flex-direction:column; overflow:hidden; }
+dialog.record-detail-dialog.detail-surface--contained > .detail-surface-header { position:static; flex:0 0 auto; margin:0 0 16px; padding:0 0 14px; background:#fff; z-index:1; }
+.detail-surface--contained > .detail-surface-body { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; isolation:isolate; padding-right:8px; }
+.detail-surface--contained > .detail-surface-body > .mission-planner { border:0; padding:0; }
 .detail-surface-header__actions .admin-action-menu { position: relative; top: auto; right: auto; margin: 0; }
 .record-detail-dialog.team-detail-dialog > .ui-tabs { margin-top: 0; margin-bottom: 16px; }
 .record-detail-dialog.team-detail-dialog [role='tabpanel'] > section:first-child { margin-top: 0; }

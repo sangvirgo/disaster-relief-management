@@ -15,6 +15,8 @@ export const SUPPLY_MISSION_STATUSES = ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'] as c
 export const SUPPLY_REQUEST_EXPIRY_HOURS = 6;
 
 export interface SupplyRequestRow {
+  routed_delivery?: boolean;
+  delivered_at?: Date | string | null;
   id: string;
   mission_id: string;
   request_id: string;
@@ -55,7 +57,7 @@ export interface SupplyLineRow {
   reserved_quantity: string;
 }
 
-export const supplyRequestSelect = `SELECT s.id,s.mission_id,s.request_id,s.work_cycle,s.campaign_id,s.team_id,s.team_name,s.warehouse_id,
+export const supplyRequestSelect = `SELECT s.routed_delivery,s.delivered_at,s.id,s.mission_id,s.request_id,s.work_cycle,s.campaign_id,s.team_id,s.team_name,s.warehouse_id,
     w.name AS warehouse_name,w.address_note AS warehouse_address,
     ST_Y(w.location::geometry)::float8 AS warehouse_lat,ST_X(w.location::geometry)::float8 AS warehouse_lng,
     s.status,s.pickup_code,s.requested_by,s.on_behalf,s.expires_at,s.handed_over_by,s.handed_over_at,
@@ -172,6 +174,9 @@ function warehouseView(row: SupplyRequestRow): Record<string, unknown> {
 /** The team's view (leader, members through the coordinator, coordinator): includes the pickup code and the mission. */
 export function teamView(row: SupplyRequestRow, lines: readonly SupplyLineRow[]): Record<string, unknown> {
   return {
+    request_id: row.request_id,
+    routed_delivery: row.routed_delivery === true,
+    delivered_at: row.delivered_at ? iso(row.delivered_at) : null,
     id: row.id,
     mission_id: row.mission_id,
     team_id: row.team_id,

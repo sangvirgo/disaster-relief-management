@@ -1,3 +1,4 @@
+import { MissionReadyListener } from './app/MissionReadyListener';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
 import React, { useEffect, useRef, useState } from 'react';
@@ -1921,6 +1922,7 @@ function App() {
 
   return (
     <div className={`shell${isDesktopLayout && desktopSidebarCollapsed ? ' shell--sidebar-collapsed' : ''}`}>
+      <MissionReadyListener user={user} />
       <aside
         id="primary-navigation"
         className={`sidebar ${menuOpen ? 'open' : ''}`}

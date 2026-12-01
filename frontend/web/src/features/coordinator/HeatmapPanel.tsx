@@ -445,12 +445,14 @@ export function HeatmapPanel({
   compact = false,
   showLayers = true,
   weatherLayers = false,
+  focusZoom,
 }: {
   selected?: SelectedSos | null;
   compact?: boolean;
   showLayers?: boolean;
   /** Draw the Windy-style weather chips (radar, cloud, wind, temperature, storm) over the map, as on the SOS form. */
   weatherLayers?: boolean;
+  focusZoom?: number;
 }) {
   const [leafletMap, setLeafletMap] = useState<L.Map | null>(null);
   const [layer, setLayer] = useState<'confirmed' | 'unverified'>('unverified');
@@ -572,7 +574,7 @@ export function HeatmapPanel({
         <div className={weatherLayers ? 'heatmap-map-shell heatmap-map-shell--weather' : 'heatmap-map-shell'}>
           <HeatmapCanvas hideCellPins={compact && Boolean(selected)} cells={visibleCells} selected={selected} onResolutionChange={onResolutionChange} onZoomChange={onZoomChange} heatOpacity={heatOpacity}
             weather={showWeather ? weatherData?.locations ?? [] : []}
-            radarUrl={showRadar ? radarTemplate : null} onMap={weatherLayers ? setLeafletMap : undefined} focusZoom={weatherLayers ? 11 : 14} />
+            radarUrl={showRadar ? radarTemplate : null} onMap={weatherLayers ? setLeafletMap : undefined} focusZoom={focusZoom ?? (weatherLayers ? 11 : 14)} />
           {/* Radar tiles stop at zoom 7, so at street level they blur into a wash: start with it off and let the user turn it on. */}
           {weatherLayers && <WeatherLayers map={leafletMap} rainOnStart={false} />}
           {weatherLayers && weatherData && (() => {

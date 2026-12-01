@@ -1,4 +1,6 @@
 import { Fragment } from 'react';
+import { MissionPlanner } from './MissionPlanner';
+import { RoutedMissionPanel } from './RoutedMissionPanel';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
@@ -160,6 +162,8 @@ type Detail = QueueItem & {
   mission_history?: {
     items: {
       id: string;
+      is_routed?: boolean;
+      work_cycle?: number;
       version?: number;
       status: string;
       mission_kind: string;
@@ -346,7 +350,7 @@ function localDateTimeValue(): string {
 function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onStale }: {
   missionId: string; teamId: string; revision: number; onSuccess: () => void; onStale: () => void;
 }) {
-  const [mission, setMission] = useState<{ status: string; version: number; can_record_on_behalf: boolean; team: { reporting_mode: string; external_contact_note?: string | null } } | null>(null);
+  const [mission, setMission] = useState<{ is_routed?: boolean; status: string; version: number; can_record_on_behalf: boolean; team: { reporting_mode: string; external_contact_note?: string | null } } | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loadRevision, setLoadRevision] = useState(0);
   const [progressOpen, setProgressOpen] = useState(false);
@@ -364,6 +368,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   const retry = <button type="button" className="button secondary" onClick={() => setLoadRevision(value => value + 1)}>Thử tải lại điều khiển nhiệm vụ</button>;
   if (loadError) return <><p role="alert" className="notice error">Không tải được trạng thái nhiệm vụ: {loadError}</p>{retry}</>;
   if (!mission) return <p role="status">Đang tải nhiệm vụ…</p>;
+  if (mission.is_routed) return <button className="button secondary" type="button" onClick={()=>{const url=new URL(location.href);url.searchParams.set('mission_route',missionId);history.pushState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));}}>Xem tuyến và cập nhật</button>;
   if (!['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status)) return <p className="notice">Nhiệm vụ đã chuyển sang {label(mission.status)}. Bấm Làm mới SOS để tải lại hồ sơ.</p>;
   const cancel = <SosCommandPopup
     key={`${missionId}-${mission.version}-cancel`}
@@ -571,6 +576,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [detailRevision, setDetailRevision] = useState(0);
+  useEffect(() => { const update = () => { setDetailRevision(v => v + 1); setRevision(v => v + 1); }; window.addEventListener('c48:mission-offered', update); return () => window.removeEventListener('c48:mission-offered', update); }, []);
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [completedMissionCycle, setCompletedMissionCycle] = useState<{
@@ -971,6 +977,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     completedMissionCycle.missionId === latestCompletedMissionId ? completedMissionCycle : null;
   const completedInCurrentCycle = Boolean(detail && completionCheck &&
     completionCheck.cycle === detail.work_cycle);
+  const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
   const showTeamCandidates = !latestCompletedMissionId ||
     (completionCheck && !completionCheck.error && (!completedInCurrentCycle || showAdditionalDispatch));
   function openRequest(id: string) {
@@ -1678,11 +1685,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 })}
               </div>
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
+              {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} compact onChange={done} />}
+              {detail.status === 'TRIAGED' && !detail.active_missions?.items.length && showTeamCandidates &&
+                <MissionPlanner key={detail.id} anchor={detail} currentUserId={currentUserId}
+                  teams={(candidates?.items || []).map(c => ({ id: c.team.id, name: c.team.name, suggested: c.suggested }))} onOffered={done} />}
               {detail.status === 'TRIAGED' && (
                 <section className="dispatch-candidates">
                   {latestCompletedMissionId && !completionCheck && <p role="status">Đang đối chiếu nhiệm vụ đã hoàn thành với chu kỳ xử lý hiện tại…</p>}
                   {completionCheck?.error && <p className="notice warning" role="alert">Chưa đối chiếu được nhiệm vụ đã hoàn thành. Hãy bấm “Làm mới SOS” trước khi giao thêm đội.</p>}
-                  {completedInCurrentCycle && <div className="mission-done-card" role="status">
+                  {completedInCurrentCycle && !routedMissionId && <div className="mission-done-card" role="status">
                     <span className="mission-done-card__icon" aria-hidden="true">✓</span>
                     <div className="mission-done-card__body">
                       <strong>Đội đã hoàn thành nhiệm vụ trong chu kỳ này</strong>
@@ -1695,7 +1706,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </button>
                     </div>
                   </div>}
-                  {showTeamCandidates && <>
+                  {showTeamCandidates && detail.status !== 'TRIAGED' && <>
                   <div className="dispatch-section-heading"><div><h3>Đội có thể giao nhiệm vụ</h3>
                   {Boolean(candidates?.items.length) && <p className="muted">Gợi ý cân bằng khoảng cách và khối lượng việc. Chọn đội khác cần ghi lý do.</p>}</div>
                   <button type="button" className="icon-button" title="Tải lại đội phù hợp" aria-label="Tải lại đội phù hợp" disabled={candidateLoading} onClick={() => setDetailRevision(value => value + 1)}><span aria-hidden="true">↻</span></button></div>
@@ -1867,7 +1878,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <fieldset className="dispatch-completion-actions" disabled={claimBlockedBy(detail, currentUserId)}>
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (
                 <div id="resolve-request" className="sos-dispatch-footer">
-                  <button type="button" className={`button${completedInCurrentCycle ? ' primary' : ' secondary'}`} onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>
+                  {!routedMissionId && <button type="button" className={`button${completedInCurrentCycle ? ' primary' : ' secondary'}`} onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
                   <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
                     requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
                   <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>

@@ -89,7 +89,7 @@ export class RequestResolutionService {
       key,
       requestHash,
       execute: async (manager) => {
-        const outcome = await this.createResolutionIntent(manager, requestId, dto.expected_version, reason, dto.outcome_basis, needs, session);
+        const outcome = await this.createResolutionIntent(manager, requestId, dto.expected_version, reason, dto.outcome_basis, needs, session, dto.close_after_resolution);
         return outcome;
       },
       replay: async (_manager, resource) => {
@@ -150,6 +150,7 @@ export class RequestResolutionService {
     basis: ResolutionOutcomeBasis,
     needs: readonly ResolutionNeedEvidence[],
     session: ReporterSession,
+    closeAfterResolution = false,
   ): Promise<IdempotentOutcome<Record<string, unknown>>> {
     const rows = await manager.query(
       `SELECT id,status,version,work_cycle,campaign_id,reporter_user_id,logistics_admitted_at
@@ -171,12 +172,12 @@ export class RequestResolutionService {
     ) as unknown[];
     const missionRows = await manager.query(
       `SELECT m.status,m.version,
-              (EXISTS (SELECT 1 FROM mission_event me WHERE me.mission_id=m.id AND me.to_status='COMPLETED' AND me.outcome_note IS NOT NULL)
-                OR EXISTS (SELECT 1 FROM evidence_metadata em WHERE em.mission_id=m.id AND em.state='READY')) AS has_outcome_evidence,
+              (CASE WHEN m.is_routed THEN m.stop_outcome_note IS NOT NULL ELSE (EXISTS (SELECT 1 FROM mission_event me WHERE me.mission_id=m.id AND me.to_status='COMPLETED' AND me.outcome_note IS NOT NULL)
+                OR EXISTS (SELECT 1 FROM evidence_metadata em WHERE em.mission_id=m.id AND em.state='READY')) END) AS has_outcome_evidence,
               EXISTS (SELECT 1 FROM request_event review WHERE review.request_id=m.request_id
                 AND review.event_type='MISSION_FAILURE_REVIEW' AND review.payload->>'mission_id'=m.id::text
                 AND review.payload->>'mission_version'=m.version::text) AS failure_reviewed
-         FROM mission m WHERE m.request_id=$1 AND m.work_cycle=$2 ORDER BY m.id`, [requestId, row.work_cycle],
+         FROM mission_request_projection m WHERE m.request_id=$1 AND m.work_cycle=$2 ORDER BY m.id`, [requestId, row.work_cycle],
     ) as MissionEvidenceRow[];
     const missions: ResolutionMissionEvidence[] = missionRows.map((mission) => ({
       status: mission.status,
@@ -202,7 +203,7 @@ export class RequestResolutionService {
     await manager.query(
       `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
        VALUES ($1,$2,'RESOLUTION_INTENT_CREATED','STAFF',$3,'RESOLVING',$4,$5::jsonb)`,
-      [requestId, session.userId, row.status, reason, JSON.stringify({ intent_id: intent.id, outcome_basis: basis })],
+      [requestId, session.userId, row.status, reason, JSON.stringify({ intent_id: intent.id, outcome_basis: basis, ...(closeAfterResolution ? { close_after_resolution: true } : {}) })],
     );
     return {
       status: 202,

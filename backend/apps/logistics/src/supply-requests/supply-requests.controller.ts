@@ -61,6 +61,15 @@ export class SupplyRequestsController {
     return this.commandResult(response, this.commands.handOver(id, dto, request));
   }
 
+  @Post(':id/deliver')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  deliver(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Body() dto: CancelSupplyRequestDto,
+    @Req() request: SupplyRequestCommand, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.commandResult(response, this.commands.deliver(id, dto, request));
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyKeyInterceptor)

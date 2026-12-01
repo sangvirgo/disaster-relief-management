@@ -1,4 +1,4 @@
-export type MissionStatus = 'OFFERED' | 'ACCEPTED' | 'EN_ROUTE' | 'ON_SCENE' | 'COMPLETED' | 'FAILED' | 'DECLINED' | 'CANCELLED';
+export type MissionStatus = 'OFFERED' | 'ACCEPTED' | 'EN_ROUTE' | 'ON_SCENE' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'FAILED' | 'DECLINED' | 'CANCELLED';
 
 const transitions: Record<MissionStatus, readonly MissionStatus[]> = {
   OFFERED: ['ACCEPTED', 'DECLINED', 'FAILED', 'CANCELLED'],
@@ -6,6 +6,7 @@ const transitions: Record<MissionStatus, readonly MissionStatus[]> = {
   EN_ROUTE: ['ON_SCENE', 'FAILED', 'CANCELLED'],
   ON_SCENE: ['COMPLETED', 'FAILED', 'CANCELLED'],
   COMPLETED: [],
+  PARTIALLY_COMPLETED: [],
   FAILED: [],
   DECLINED: [],
   CANCELLED: [],

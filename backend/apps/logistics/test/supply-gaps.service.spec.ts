@@ -233,6 +233,13 @@ function fixtures(scenario: Scenario = baseScenario()) {
 }
 
 describe('SupplyGapsService.recompute', () => {
+  it('lets operations refresh suggestions without creating a drive, and rejects coordinator writes', async () => {
+    const fx = fixtures();
+    await expect(fx.service.refresh(fx.request)).resolves.toEqual({ warehouses: 1, failed: 0 });
+    expect(fx.drives.create).not.toHaveBeenCalled();
+    fx.setRole('COORDINATOR');
+    await expect(fx.service.refresh(fx.request)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
   it('opens one RED gap with a draft drive for the largest-share campaign and refreshes it instead of duplicating', async () => {
     const { db, service } = fixtures();
     const first = await service.recompute();

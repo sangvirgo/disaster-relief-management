@@ -218,7 +218,24 @@ const myRequestSearchBody = object({
   limit: { type: 'integer', minimum: 1, maximum: 100 },
 }, ['q']);
 
+const routedStopSchema = object({ id, sequence:integer(), kind:{type:'string',enum:['SOS','WAREHOUSE']}, request_id:{anyOf:[id,{type:'null'}]}, tracking_code:text, priority:text,work_cycle:integer(),request_work_cycle:integer(),request_status:text,
+  latitude:{type:'number'},longitude:{type:'number'},location:object({latitude:{type:'number'},longitude:{type:'number'}}),status:text,outcome_note:{anyOf:[text,{type:'null'}]} });
+const routePlanSchema = object({ provider:text,geometry:object({type:{type:'string',const:'LineString'},coordinates:array(array({type:'number'}))}),stops:array(routedStopSchema),
+  distance_m:{type:'number'},duration_s:{type:'number'},calculated_at:dateTime,origin:object({latitude:{type:'number'},longitude:{type:'number'},captured_at:dateTime}),legs:array({type:'object'}),supply_plan:{type:['object','null']},attribution:text });
+const missionDraftSchema = object({id,campaign_id:id,anchor_request_id:id,team_id:id,status:{type:'string',enum:['QUEUED','COMPUTING','READY','FAILED','OFFERED','CANCELLED']},version,error_code:{anyOf:[text,{type:'null'}]},mission_id:{anyOf:[id,{type:'null'}]},created_at:dateTime,
+  requests:item({id,tracking_code:text,priority:text}),route:{anyOf:[routePlanSchema,{type:'null'}]} },['id','status','version','requests']);
+const routedMissionViewSchema = object({mission_id:id,is_routed:boolean(),status:text,version,team_id:id,can_manage:boolean(),can_cancel:boolean(),can_closeout:boolean(),route_state:{type:'string',enum:['READY','QUEUED','COMPUTING','FAILED']},route_error:{anyOf:[text,{type:'null'}]},route_revision:integer(),on_behalf:boolean(),route:routePlanSchema,initial_route:routePlanSchema,stops:array(routedStopSchema)},['mission_id','status','version','stops']);
+const routePageQuery = [{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:100}},{name:'cursor',in:'query',schema:text}];
 const responseDetails = {
+  responseMissionRoutingNearby:{summary:'Nearby same-category SOS in coordinator scope',query:routePageQuery,response:response(object({items:item({id,tracking_code:text,status:text,priority:{anyOf:[text,{type:'null'}]},version,distance_m:{type:'number'},selectable:boolean(),assigned:boolean(),pending_supplement:boolean(),approx_location:object({latitude:{type:'number'},longitude:{type:'number'}})}),more:boolean(),cursor:text,max_group_diameter_m:integer()}))},
+  responseMissionRoutingCreate:{summary:'Prepare a durable route draft without dispatch',request:request(object({anchor_request_id:id,request_ids:{...array(id),minItems:1,maxItems:5,uniqueItems:true},team_id:id,override_reason:text},['anchor_request_id','request_ids','team_id'])),response:response(missionDraftSchema)},
+  responseMissionRoutingDetail:{response:response(missionDraftSchema)},
+  responseMissionRoutingList:{query:[...routePageQuery,{name:'anchor_request_id',in:'query',schema:id}],response:response(object({items:array(missionDraftSchema),more:boolean(),cursor:text}))},
+  responseMissionRoutingRetry:{request:request(versionBody()),response:response(missionDraftSchema)},
+  responseMissionRoutingOffer:{request:request(versionBody()),response:response(object({id,status:text,version,team_id:id,is_routed:boolean()}))},
+  responseMissionRoutingCloseout:{summary:"Close completed SOS in a terminal routed mission",request:request(versionBody()),response:response(object({mission_id:id,closed:integer(),pending:integer(),blocked:integer(),items:item({request_id:id,status:text,code:text,message:text})}))},
+  responseMissionRoutingRoute:{response:response(routedMissionViewSchema)},
+  responseMissionRoutingAction:{request:request(versionBody({action:{type:'string',enum:['ACCEPT','DECLINE','START','ARRIVE','COMPLETE_STOP','FAIL_STOP','CANCEL','RETRY_ROUTE']},stop_id:id,note:text,recorded_basis:{type:'string',enum:['PHONE','RADIO','IN_PERSON','OTHER']},reported_by:text},['action'])),response:response(object({id,status:text,version}))},
   listRequestQueue: {
     removeQuery: ['q'],
     query: [
@@ -499,7 +516,7 @@ const responseDetails = {
     response: response(object({ id, status: text, version, work_cycle: integer() }, ['id', 'status', 'version', 'work_cycle'])),
   },
   responseRequestResolutionResolve: {
-    request: request(object({ expected_version: version, resolution_reason: text, outcome_basis: { type: 'string', enum: ['RESCUE_COMPLETED', 'SUPPLY_ONLY', 'NO_ACTION_REQUIRED'] } }, ['expected_version', 'resolution_reason', 'outcome_basis'])),
+    request: request(object({ expected_version: version, resolution_reason: text, close_after_resolution:boolean(), outcome_basis: { type: 'string', enum: ['RESCUE_COMPLETED', 'SUPPLY_ONLY', 'NO_ACTION_REQUIRED'] } }, ['expected_version', 'resolution_reason', 'outcome_basis'])),
     response: response(object({ operation_id: id, state: text })),
   },
   responseRequestResolutionAbortResolution: {
@@ -587,6 +604,9 @@ const responsePaginationQueries = {
 };
 
 const logisticsDetails = {
+  logisticsMissionSupplyRoutingPreview:{request:request(object({campaign_id:id,latitude:{type:'number'},longitude:{type:'number'},requests:{...item({request_id:id,work_cycle:integer()},['request_id','work_cycle']),minItems:1,maxItems:5}},['campaign_id','latitude','longitude','requests'])),response:response(object({warehouse:{type:['object','null']},targets:item({request_id:id,work_cycle:integer(),lines:item({item_id:id,quantity})})}))},
+  logisticsMissionSupplyRoutingPickup:{response:response(object({ready:boolean(),unsettled:boolean(),targets:item({request_id:id,delivered:boolean()})}))},
+  logisticsSupplyRequestsDeliver:{summary:'Confirm final delivery at the current SOS stop',request:request(versionBody({reason:text},['reason'])),response:response({type:'object',description:'Updated supply request with delivered_at; same scoped team projection as create.'})},
   logisticsDrivesPublicContributions: {
     description: 'Returns paginated contributions for a public OPEN drive. Each row is one donation with quantities aggregated from posted receipt and held-release stock movements. Names appear only when the donor explicitly opted in; contact details and donation identifiers are omitted.',
   },
@@ -610,7 +630,7 @@ const logisticsDetails = {
   logisticsSupplyRequestsCreate: {
     description: 'A team leader (VOLUNTEER grant, leader of the mission team) or a coordinator of the campaign (on behalf) asks for goods for a live mission (ACCEPTED, EN_ROUTE, ON_SCENE). The system confirms the SOS needs, picks one warehouse (campaign PRIMARY/BACKUP first, another active warehouse only when no campaign warehouse holds any goods), reserves what it holds and returns a six-digit pickup code. No approval step. Requires Idempotency-Key.',
     request: request(object({
-      mission_id: id,
+      mission_id: id, request_id:id, warehouse_id:id,
       lines: { ...item({ item_id: id, quantity }, ['item_id', 'quantity']), minItems: 1, maxItems: 30 },
     }, ['mission_id', 'lines'])),
   },
@@ -978,6 +998,7 @@ const sharedLogisticsResponses = {
   logisticsCampaignWarehousesReevaluate: campaignWarehouseViewSchema,
   logisticsSupplyGapsList: object({ items: array(supplyGapViewSchema), more: boolean(), cursor: text, generated_at: dateTime }, ['items', 'more', 'generated_at']),
   logisticsSupplyGapsDetail: supplyGapViewSchema,
+  logisticsSupplyGapsRefresh: object({ warehouses: integer(), failed: integer() }, ['warehouses', 'failed']),
   logisticsSupplyRequestsForMission: object({ items: array(supplyTeamViewSchema), can_request: boolean() }, ['items', 'can_request']),
   logisticsSupplyRequestsSuggestion: object({
     mission_id: id,
@@ -1533,6 +1554,8 @@ export function applyOpenApiDetails(document, service) {
     }
   }
   if (service === 'response') {
+    if(document.components.schemas.MissionStatus?.enum) document.components.schemas.MissionStatus.enum=[...new Set([...document.components.schemas.MissionStatus.enum,'PARTIALLY_COMPLETED'])];
+    if(document.components.schemas.MissionView) document.components.schemas.MissionView.properties.is_routed=boolean();
     const missionDetail = document.components.schemas.MissionDetail?.allOf?.[1] ?? document.components.schemas.MissionDetail;
     if (missionDetail) {
       const missionView = document.components.schemas.MissionView;
@@ -1727,6 +1750,7 @@ export function applyOpenApiDetails(document, service) {
         operation['x-c48-conditional-security'] = identityConditionalSecurity[operation.operationId];
       }
       const detail = details[operation.operationId] ?? {};
+      if (service==='response' && operation.operationId==='uploadMissionEvidence') (detail.query ??= []).push({name:'stop_id',in:'query',schema:id});
       const paginationQueries = [
         ...(identityPaginationQueries[operation.operationId] ?? []),
         ...(responsePaginationQueries[operation.operationId] ?? []),

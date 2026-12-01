@@ -50,7 +50,7 @@ describe('RequestResolutionFinalizer', () => {
     expect(manager.query.mock.calls[0]?.[0]).toMatch(/WHERE id=\$1 AND state='PENDING'/u);
   });
 
-  it('binds finalization SQL values with explicit PostgreSQL types', async () => {
+  it.each([false,true])('binds finalization and durable close SQL values; close=%s', async (closeAfterResolution) => {
     let completionUpdate: { sql: string; parameters: unknown[] } | undefined;
     let noticeInsert: { sql: string; parameters: unknown[] } | undefined;
     const manager = {
@@ -63,6 +63,7 @@ describe('RequestResolutionFinalizer', () => {
         if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [{
           id: requestId, status: 'RESOLVING', version: 9, work_cycle: 2, reporter_user_id: null, canonical_request_id: null,
         }];
+        if (sql.includes("SET status='CLOSED'")) return [];
         if (sql.includes('UPDATE assistance_request')) {
           completionUpdate = { sql, parameters };
           return [[{ id: requestId, status: 'RESOLVED', version: 10, reporter_user_id: '60000000-0000-4000-8000-000000000002' }], 1];
@@ -77,7 +78,7 @@ describe('RequestResolutionFinalizer', () => {
         actor_user_id: '60000000-0000-4000-8000-000000000001', expected_request_version: 9, previous_status: 'TRIAGED', reason: 'Hoàn tất',
         request_status: 'RESOLVING', request_version: 9, logistics_admitted_at: new Date(),
         campaign_id: null,
-        reporter_user_id: '60000000-0000-4000-8000-000000000002', outcome_basis: 'RESCUE_COMPLETED',
+        reporter_user_id: '60000000-0000-4000-8000-000000000002', outcome_basis: 'RESCUE_COMPLETED', close_after_resolution:closeAfterResolution,
       }]),
       transaction: jest.fn(async (callback: (value: typeof manager) => Promise<unknown>) => callback(manager)),
     };
@@ -93,8 +94,13 @@ describe('RequestResolutionFinalizer', () => {
     expect(completionUpdate?.sql).toMatch(/resolved_at=CASE WHEN \$5::boolean THEN/u);
     expect(completionUpdate?.sql).toMatch(/resolution_seal_id=CASE WHEN \$5::boolean/u);
     expect(completionUpdate?.parameters).toEqual([requestId, 'RESOLVED', intentId, 9, true]);
-    expect(noticeInsert?.sql).toMatch(/'text_code',\$4::text/u);
-    expect(noticeInsert?.parameters).toEqual(['60000000-0000-4000-8000-000000000002', requestId, 10, 'REQUEST_RESOLVED']);
+    if(closeAfterResolution){
+      expect(manager.query.mock.calls.some(([sql])=>sql.includes("'REQUEST_CLOSED','REPORTER','RESOLVED','CLOSED'"))).toBe(true);
+      expect(noticeInsert?.parameters).toEqual(['60000000-0000-4000-8000-000000000002',requestId,11]);
+    }else{
+      expect(noticeInsert?.sql).toMatch(/'text_code',\$4::text/u);
+      expect(noticeInsert?.parameters).toEqual(['60000000-0000-4000-8000-000000000002', requestId, 10, 'REQUEST_RESOLVED']);
+    }
   });
 
   it('retries a transient local lock failure without repeating the Logistics call', async () => {

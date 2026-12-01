@@ -37,6 +37,7 @@ function missionView(row: MissionRow, includeContacts: boolean, canManageMission
   const facts = asObject(row.approved_facts);
   const view: Record<string, unknown> = {
     id: row.id,
+    is_routed: row.is_routed === true,
     request_id: row.request_id,
     team: { id: row.team_id, name: row.team_name },
     status: row.status,
@@ -85,13 +86,18 @@ export class MissionsQueriesService {
    * Internal projection for Logistics (service token only, never exposed through Nginx). Allowlisted fields only:
    * no contact data, notes, coordinates or reporter identity.
    */
-  async internal(missionId: string): Promise<Record<string, unknown>> {
+  async internal(missionId: string, targetRequestId?: string): Promise<Record<string, unknown>> {
     const rows = await this.dataSource.query(
-      `SELECT m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,m.work_cycle
+      `SELECT m.route_state,(SELECT kind FROM mission_stop st WHERE st.mission_id=m.id AND st.status NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY sequence LIMIT 1) AS next_stop_kind,m.route_plan,m.is_routed,m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,m.work_cycle
          FROM mission m JOIN assistance_request r ON r.id=m.request_id JOIN rescue_team t ON t.id=m.team_id WHERE m.id=$1`,
       [missionId],
     ) as Array<{ id: string; status: string; request_id: string; campaign_id: string | null; team_id: string; team_name: string; work_cycle: number | string }>;
-    const row = rows[0];
+    let row = rows[0];
+    if (targetRequestId && row) {
+      const [target] = await this.dataSource.query('SELECT request_id,work_cycle,status AS stop_status FROM mission_stop WHERE mission_id=$1 AND request_id=$2', [missionId,targetRequestId]);
+      if (!target) throw new AppError('NOT_FOUND', { status: 404 });
+      row = { ...row, request_id: target.request_id, work_cycle: target.work_cycle, ...{ stop_status: target.stop_status } };
+    }
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     const members = await this.dataSource.query(
       'SELECT user_id,member_role FROM team_member WHERE team_id=$1 AND left_at IS NULL ORDER BY user_id',
@@ -99,6 +105,13 @@ export class MissionsQueriesService {
     ) as Array<{ user_id: string; member_role: string }>;
     return {
       id: row.id,
+      ...((row as unknown as { is_routed?: boolean }).is_routed ? { is_routed: true,
+      route_state:(row as unknown as {route_state?:string}).route_state,
+      next_stop_kind:(row as unknown as {next_stop_kind?:string}).next_stop_kind,
+      stop_status: (row as unknown as { stop_status?: string }).stop_status,
+      supply_targets: ((row as unknown as { route_plan?: { supply_plan?: { targets?: unknown[] } } }).route_plan?.supply_plan?.targets || []).map((t: unknown) => { const v = t as { request_id: string; work_cycle: number }; return { request_id: v.request_id, work_cycle: v.work_cycle }; }),
+      route_warehouse_id: (row as unknown as { route_plan?: { supply_plan?: { warehouse?: { id: string } } } }).route_plan?.supply_plan?.warehouse?.id,
+      } : {}),
       status: row.status,
       request_id: row.request_id,
       campaign_id: row.campaign_id ?? null,
@@ -122,7 +135,7 @@ export class MissionsQueriesService {
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const limit = query.limit ?? 50;
     const rows = await this.dataSource.query(
-      `SELECT m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
+      `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
               r.campaign_id,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
@@ -220,7 +233,7 @@ export class MissionsQueriesService {
     const cursorId = values.push(cursor?.id ?? null);
     const limitIndex = values.push((query.limit ?? 50) + 1);
     const rows = await this.dataSource.query(
-      `SELECT m.id,m.request_id,m.team_id,t.name AS team_name,m.status,m.mission_kind,m.version,m.created_at,
+      `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
               r.campaign_id
          FROM mission m JOIN assistance_request r ON r.id=m.request_id JOIN rescue_team t ON t.id=m.team_id
@@ -246,7 +259,7 @@ export class MissionsQueriesService {
 
   async findMission(queryable: Pick<DataSource, 'query'>, missionId: string): Promise<MissionRow | undefined> {
     const rows = await queryable.query(
-      `SELECT m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
+      `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
               r.campaign_id,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,

@@ -53,6 +53,7 @@ interface TeamRow {
 }
 
 interface MissionRow {
+  is_routed?: boolean;
   id: string;
   request_id: string;
   team_id: string;
@@ -138,7 +139,7 @@ export class MissionsCommandsService {
     return this.change(missionId, dto, key, request, { command: 'fail', target: 'FAILED', mode: 'ASSIGN', reason: dto.reason });
   }
 
-  private async offerInTransaction(
+  async offerInTransaction(
     manager: EntityManager, requestId: string, dto: CreateMissionDto, session: ReporterSession, suggestedTeamId: string | null,
   ): Promise<IdempotentOutcome<MissionCommandView>> {
     await this.claimGuard.assertCanCoordinate(manager, requestId, session, 'response.missions.offer');
@@ -192,7 +193,7 @@ export class MissionsCommandsService {
     await this.insertMissionEvent(manager, mission.id, session.userId, null, 'OFFERED', null, overrideReason, null, null);
 
     const active = await manager.query(
-      `SELECT status FROM mission WHERE request_id=$1 AND work_cycle=$2 AND status=ANY($3::mission_status[])`,
+      `SELECT status FROM mission_request_projection WHERE request_id=$1 AND work_cycle=$2 AND status=ANY($3::mission_status[])`,
       [requestId, row.work_cycle, activeMissionStatuses],
     ) as Array<{ status: string }>;
     const nextRequestStatus = missionProgressStatus(active.map(({ status }) => status), row.status);
@@ -276,11 +277,13 @@ export class MissionsCommandsService {
     }
 
     const missions = await manager.query(
-      `SELECT id,request_id,team_id,work_cycle,status,mission_kind,version,created_at,suggested_team_id
+      `SELECT id,request_id,team_id,work_cycle,status,mission_kind,version,created_at,suggested_team_id,is_routed
          FROM mission WHERE id=$1 AND request_id=$2 AND team_id=$3 FOR UPDATE`, [missionId, requestId, teamId],
     ) as MissionRow[];
     const mission = missions[0];
     if (!mission) throw new AppError('NOT_FOUND', { status: 404 });
+    if (mission.is_routed) throw new AppError('ROUTE_STOP_ACTION_REQUIRED', { status: 409,
+      userMessage: 'Nhiệm vụ có nhiều điểm. Vui lòng cập nhật tiến độ tại điểm đang xử lý.' });
     checkVersion(Number(mission.version), expectedVersion);
     if (mission.work_cycle !== request.work_cycle || !missionTransitionAllowed(mission.status, change.target)) {
       throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
@@ -358,7 +361,7 @@ export class MissionsCommandsService {
 
   private async recomputeRequest(manager: EntityManager, request: RequestRow, actorId: string, missionId: string): Promise<void> {
     const active = await manager.query(
-      `SELECT status FROM mission WHERE request_id=$1 AND work_cycle=$2 AND status=ANY($3::mission_status[])`,
+      `SELECT status FROM mission_request_projection WHERE request_id=$1 AND work_cycle=$2 AND status=ANY($3::mission_status[])`,
       [request.id, request.work_cycle, activeMissionStatuses],
     ) as Array<{ status: string }>;
     const nextStatus = missionProgressStatus(active.map(({ status }) => status), request.status);

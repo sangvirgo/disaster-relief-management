@@ -22,6 +22,8 @@ export class SupplyRequestLineDto {
 }
 
 export class CreateSupplyRequestDto {
+  @IsOptional() @IsUUID('all') request_id?: string;
+  @IsOptional() @IsUUID('all') warehouse_id?: string;
   @IsUUID('all')
   mission_id!: string;
 
@@ -46,6 +48,7 @@ export class CancelSupplyRequestDto extends SupplyRequestVersionDto {
 }
 
 export class MissionSupplyQueryDto {
+  @IsOptional() @IsUUID('all') request_id?: string;
   @IsUUID('all')
   mission_id!: string;
 }

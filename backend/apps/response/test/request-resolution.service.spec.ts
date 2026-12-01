@@ -28,7 +28,7 @@ describe('RequestResolutionService', () => {
           campaign_id: null, reporter_user_id: userId, logistics_admitted_at: null,
         }];
         if (sql.includes('FROM request_event') && sql.includes('pending_review')) return [];
-        if (sql.includes('FROM mission m')) return missions;
+        if (sql.includes('FROM mission_request_projection m')) return missions;
         if (sql.includes('INSERT INTO resolution_intent')) return [{ id: intentId }];
         if (sql.includes('UPDATE assistance_request')) return [[{ id: requestId, version: 9 }], 1];
         return [];

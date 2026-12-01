@@ -75,11 +75,14 @@ interface MissionUploadOwner extends Pick<ReporterRequestRow, 'review_lane' | 's
   team_reporting_mode: 'APP' | 'COORDINATOR';
   team_status: 'ACTIVE' | 'INACTIVE';
   mission_status: string;
+  mission_stop_id?: string;
+  is_routed?: boolean;
 }
 
 interface EvidenceUploadOwner {
   requestId: string;
   missionId?: string;
+  stopId?: string | undefined;
   session: ReporterSession | null;
   trackingCode?: string;
   staff?: boolean;
@@ -158,11 +161,11 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
     return row;
   }
 
-  async uploadMission(missionId: string, idempotencyKey: string, request: Request): Promise<IdempotentResult<EvidenceView>> {
+  async uploadMission(missionId: string, idempotencyKey: string, request: Request, stopId?: string): Promise<IdempotentResult<EvidenceView>> {
     const session = await this.sessions.require(request);
-    const owner = await this.missionUploadOwner(this.dataSource, missionId, session);
+    const owner = await this.missionUploadOwner(this.dataSource, missionId, session, false, stopId);
     if (!uploadEligible(owner)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-    return this.uploadOwned({ requestId: owner.request_id, missionId, session }, idempotencyKey, request);
+    return this.uploadOwned({ requestId: owner.request_id, missionId, stopId, session }, idempotencyKey, request);
   }
 
   private async uploadOwned(owner: EvidenceUploadOwner, idempotencyKey: string, request: Request): Promise<IdempotentResult<EvidenceView>> {
@@ -187,7 +190,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
         ? `response.evidence.mission:${owner.missionId}:${owner.session!.userId}`
         : `response.evidence.request:${owner.requestId}:reporter`;
       const requestHash = canonicalRequestHash(owner.missionId ? {
-        mission_id: owner.missionId, uploader_user_id: owner.session?.userId ?? null, declared_bytes: declaredBytes,
+        mission_id: owner.missionId, mission_stop_id: owner.stopId ?? null, uploader_user_id: owner.session?.userId ?? null, declared_bytes: declaredBytes,
         file_bytes: staged.size, detected_mime: staged.mime, checksum: staged.checksum,
       } : {
         request_id: owner.requestId, declared_bytes: declaredBytes,
@@ -201,7 +204,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
         execute: async (manager) => {
           if (quotaIpHash) await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [quotaIpHash]);
           const lockedOwner = owner.missionId
-            ? await this.missionUploadOwner(manager, owner.missionId, owner.session!, true)
+            ? await this.missionUploadOwner(manager, owner.missionId, owner.session!, true, owner.stopId)
             : owner.staff
             ? await this.staffRequestRow(manager, owner.requestId, owner.session!, true)
             : await this.access.forRequest(owner.requestId, owner.trackingCode, manager, true);
@@ -211,9 +214,9 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
           objectKey = evidenceKey(owner.requestId, evidenceId, owner.missionId);
           await manager.query(
             `INSERT INTO evidence_metadata
-              (id,request_id,mission_id,object_key,state,declared_bytes,uploader_user_id,upload_source_ip_hash)
-             VALUES ($1,$2,$3,$4,'PENDING',$5,$6,$7)`,
-            [evidenceId, owner.missionId ? null : owner.requestId, owner.missionId ?? null, objectKey, declaredBytes, owner.session?.userId ?? null, sourceIpHash],
+              (id,request_id,mission_id,object_key,state,declared_bytes,uploader_user_id,upload_source_ip_hash,mission_stop_id)
+             VALUES ($1,$2,$3,$4,'PENDING',$5,$6,$7,$8)`,
+            [evidenceId, owner.missionId ? null : owner.requestId, owner.missionId ?? null, objectKey, declaredBytes, owner.session?.userId ?? null, sourceIpHash, owner.stopId ?? null],
           );
           return { status: 201, value: { id: evidenceId, state: 'PENDING' }, resource: { type: 'evidence_metadata', id: evidenceId } };
         },
@@ -269,7 +272,8 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
               r.tracking_code,r.reporter_user_id,r.campaign_id,m.team_id
          FROM evidence_metadata e
          LEFT JOIN mission m ON m.id=e.mission_id
-         JOIN assistance_request r ON r.id=coalesce(e.request_id,m.request_id)
+         LEFT JOIN mission_stop ms ON ms.id=e.mission_stop_id
+         JOIN assistance_request r ON r.id=coalesce(e.request_id,ms.request_id,m.request_id)
         WHERE e.id=$1 AND e.state='READY'`, [evidenceId],
     ) as Array<{
       id: string; request_id: string | null; mission_id: string | null; object_key: string; state: string;
@@ -304,7 +308,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
       if (!staffAllowed && !reporterCodeValid) {
         const leaderRows = session?.grants.some(grant => grant.role_code === 'VOLUNTEER')
           ? await this.dataSource.query(
-            `SELECT 1 FROM mission m
+            `SELECT 1 FROM mission_request_projection m
                JOIN team_member tm ON tm.team_id=m.team_id
               WHERE m.request_id=$1 AND tm.user_id=$2 AND tm.member_role='LEADER'
                 AND tm.left_at IS NULL LIMIT 1`,
@@ -363,7 +367,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
     const ownerRows = await manager.query(
       `SELECT count(*)::int AS count,coalesce(sum(coalesce(size_bytes,declared_bytes)),0)::text AS used
          FROM evidence_metadata e
-        WHERE (e.request_id=$1 OR e.mission_id IN (SELECT id FROM mission WHERE request_id=$1))
+        WHERE (e.request_id=$1 OR e.mission_stop_id IN (SELECT id FROM mission_stop WHERE request_id=$1) OR e.mission_id IN (SELECT id FROM mission WHERE request_id=$1 AND NOT is_routed))
           AND e.state IN ('PENDING','READY')`, [requestId],
     ) as Array<{ count: number; used: string }>;
     const owner = ownerRows[0];
@@ -410,18 +414,21 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
     missionId: string,
     session: ReporterSession,
     lockRequest = false,
+    stopId?: string,
   ): Promise<MissionUploadOwner> {
     const rows = await queryable.query(
-      `SELECT m.request_id,m.team_id,m.status AS mission_status,
+      `SELECT coalesce(ms.request_id,m.request_id) AS request_id,ms.id AS mission_stop_id,m.is_routed,m.team_id,m.status AS mission_status,
               r.review_lane,r.status,r.campaign_id,
               t.reporting_mode AS team_reporting_mode,t.status AS team_status
          FROM mission m
-         JOIN assistance_request r ON r.id=m.request_id
+         LEFT JOIN mission_stop ms ON ms.mission_id=m.id AND ms.id=$2 AND ms.kind='SOS'
+         JOIN assistance_request r ON r.id=coalesce(ms.request_id,m.request_id)
          JOIN rescue_team t ON t.id=m.team_id
-        WHERE m.id=$1${lockRequest ? ' FOR UPDATE OF r' : ''}`, [missionId],
+        WHERE m.id=$1${lockRequest ? ' FOR UPDATE OF r' : ''}`, [missionId,stopId ?? null],
     ) as MissionUploadOwner[];
     const owner = rows[0];
     if (!owner) throw new AppError('NOT_FOUND', { status: 404 });
+    if (owner.is_routed && (!stopId || owner.mission_stop_id !== stopId)) throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Vui lòng chọn điểm SOS cho minh chứng nhiệm vụ.' });
     if (owner.team_status !== 'ACTIVE') throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
 
     const memberRows = await queryable.query(

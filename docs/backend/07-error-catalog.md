@@ -159,3 +159,21 @@ Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts
 | `PENDING_SUPPLEMENT_REVIEW` | 409 | Response | Còn thông tin bổ sung chưa được xem xét. |
 | `RESOLUTION_BASIS_INVALID` | 409 | Response | Cơ sở xác nhận hoàn tất không phù hợp với tình trạng hiện tại. |
 | `DRIVE_WINDOW_CLOSED` | 409 | Logistics | Đợt quyên góp chưa mở hoặc đã hết thời gian nhận hàng. |
+
+| `ROUTE_GROUP_INVALID` | 400 | Response | Các SOS trong nhóm phải cùng loại, cùng chiến dịch và không quá 5 điểm. |
+| `ROUTE_REQUEST_NOT_READY` | 409 | Response | Có SOS chưa sẵn sàng hoặc đã được giao nhiệm vụ. Vui lòng làm mới nhóm. |
+| `ROUTE_LOCATION_REQUIRED` | 409 | Response | SOS chưa có vị trí đã xác minh. |
+| `ROUTE_GROUP_TOO_WIDE` | 409 | Response | Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm. |
+| `ROUTE_ORIGIN_REQUIRED` | 409 | Response | Đội cần cập nhật vị trí trước khi tính tuyến. |
+| `ROUTE_NOT_READY` | 409 | Response | Tuyến đường chưa sẵn sàng để giao nhiệm vụ. |
+| `ROUTE_STALE` | 409 | Response | Thông tin hoặc vị trí đã thay đổi. Vui lòng tính lại tuyến trước khi giao. |
+| `ROUTE_NOTE_REQUIRED` | 400 | Response | Vui lòng ghi kết quả hoặc lý do thực hiện thao tác. |
+| `ROUTE_STOP_ORDER` | 409 | Response | Vui lòng xử lý điểm hiện tại trước khi chuyển điểm. |
+| `ROUTE_PICKUP_REQUIRED` | 409 | Response | Cần hoàn tất bàn giao hàng tại kho trước khi chuyển điểm. |
+| `ROUTE_DELIVERY_REQUIRED` | 409 | Response | Vui lòng xác nhận giao hàng tại SOS này trước khi hoàn thành điểm. |
+| `ROUTE_STOP_ACTION_REQUIRED` | 409 | Response | Nhiệm vụ này có nhiều điểm. Vui lòng cập nhật tại điểm hiện tại trong tuyến nhiệm vụ. |
+| `SUPPLY_PLAN_UNAVAILABLE` | 503 | shared | Chưa kiểm tra được phương án hàng cứu trợ. Vui lòng thử lại. |
+| `SUPPLY_TARGET_REQUIRED` | 409 | shared | Vui lòng chọn đúng điểm SOS và kho trong lịch trình. |
+| `SUPPLY_NEEDS_UNCONFIRMED` | 409 | shared | Cần xác nhận danh sách hàng cần hỗ trợ trước khi lập tuyến lấy hàng. |
+
+| `ROUTE_PICKUP_NOT_CURRENT` | 409 | Logistics | Chỉ yêu cầu hàng khi kho là điểm tiếp theo và tuyến đã sẵn sàng. |

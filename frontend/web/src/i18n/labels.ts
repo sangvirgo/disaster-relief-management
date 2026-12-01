@@ -12,6 +12,7 @@ export const statusLabels: Record<string, string> = {
   ACCEPTED: 'Đã nhận',
   EN_ROUTE: 'Đang di chuyển',
   ON_SCENE: 'Đã đến hiện trường',
+  PARTIALLY_COMPLETED: 'Hoàn thành một phần',
   COMPLETED: 'Hoàn thành',
   FAILED: 'Không hoàn thành',
   ACTIVE: 'Đang hoạt động',

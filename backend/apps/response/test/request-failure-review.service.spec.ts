@@ -15,11 +15,11 @@ describe('RequestFailureReviewService', () => {
       if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [{
         id: requestId, status: 'IN_PROGRESS', version: 9, work_cycle: 3, campaign_id: null,
       }];
-      if (sql.includes('SELECT request_id FROM mission WHERE id=$1')) return [{ request_id: requestId }];
-      if (sql.includes('FROM mission WHERE id=$1 FOR UPDATE')) return [{
+      if (sql.includes('SELECT request_id FROM mission_request_projection WHERE id=$1')) return [{ request_id: requestId }];
+      if (sql.includes('FROM mission_request_projection WHERE id=$1 AND request_id=$2')) return [{
         id: missionId, request_id: requestId, work_cycle: 3, status: 'FAILED', version: 4,
       }];
-      if (sql.includes('SELECT id FROM mission WHERE id=$1')) return [{ id: replacementId }];
+      if (sql.includes('SELECT id FROM mission_request_projection WHERE id=$1')) return [{ id: replacementId }];
       if (sql.includes('UPDATE mission')) return [[{ id: missionId, version: 5 }], 1];
       if (sql.includes('UPDATE assistance_request')) return [[{ id: requestId, version: 10 }], 1];
       return [];

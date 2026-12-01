@@ -40,7 +40,7 @@ export class SupplyRequestsQueriesService {
   /** Every request of one mission, newest first. Team members may read it to show the pickup code at the warehouse. */
   async forMission(query: MissionSupplyQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    const mission = await this.missions.getMission(query.mission_id);
+    const mission = await this.missions.getMission(query.mission_id, query.request_id);
     this.requireMissionReader(session.grants, session.userId, mission);
     const rows = await this.dataSource.query(
       `${supplyRequestSelect} WHERE s.mission_id=$1 ORDER BY s.created_at DESC,s.id DESC LIMIT 20`,
@@ -59,7 +59,7 @@ export class SupplyRequestsQueriesService {
    */
   async suggestion(query: MissionSupplyQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    const mission = await this.missions.getMission(query.mission_id);
+    const mission = await this.missions.getMission(query.mission_id, query.request_id);
     this.requireMissionReader(session.grants, session.userId, mission);
     const rows = await this.dataSource.query(
       `SELECT n.id AS relief_need_id,n.item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name,u.scale AS unit_scale,

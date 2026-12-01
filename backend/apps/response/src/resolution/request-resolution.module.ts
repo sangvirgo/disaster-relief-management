@@ -24,6 +24,6 @@ import { RequestResolutionService } from './request-resolution.service';
     RequestFailureReviewService,
     RequestResolutionService,
   ],
-  exports: [RequestResolutionService, RequestResolutionLifecycleService, RequestFailureReviewService],
+  exports: [RequestResolutionService, RequestResolutionStateService, RequestResolutionLifecycleService, RequestFailureReviewService],
 })
 export class RequestResolutionModule {}

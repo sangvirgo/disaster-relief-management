@@ -50,6 +50,16 @@ export function SupplyGapInbox({ user }: { user: Me }) {
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  async function refreshGaps() {
+    setRefreshing(true); setError(''); setNotice('');
+    try {
+      const result = await api<{warehouses:number;failed:number}>('logistics', '/supply-gaps/refresh', {method:'POST'});
+      setNotice(result.failed ? 'Đã cập nhật một phần cảnh báo. Một số kho chưa tải được dữ liệu, vui lòng thử lại.' : 'Đã cập nhật cảnh báo theo nhu cầu và tồn kho hiện tại.');
+      setCursor(''); setRevision(value=>value+1);
+    } catch(cause) { setError(cause instanceof Error ? cause.message : 'Chưa cập nhật được cảnh báo thiếu hàng.'); }
+    finally {setRefreshing(false);}
+  }
   const [createdDriveId, setCreatedDriveId] = useState('');
   const [refs, setRefs] = useState<Refs>({ campaigns: new Map(), warehouses: new Map(), unitByItem: new Map() });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -222,7 +232,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       <ListFilters search={search} onSearch={(value) => { setSearch(value); setCursor(''); setNotice(''); }} searchLabel="Tìm đề xuất theo vật phẩm hoặc kho"
         searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
-        summary={<><strong>{items.length}</strong> đề xuất trên trang</>} />
+        summary={<><strong>{items.length}</strong> đề xuất trên trang</>}
+        actions={canManage && <button type="button" className="button secondary" disabled={refreshing || loading} onClick={()=>void refreshGaps()}>{refreshing ? 'Đang cập nhật cảnh báo…' : 'Cập nhật cảnh báo thiếu hàng'}</button>} />
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}

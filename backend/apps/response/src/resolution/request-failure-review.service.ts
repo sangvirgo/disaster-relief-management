@@ -35,6 +35,7 @@ interface MissionLockRow {
   work_cycle: number;
   status: string;
   version: number;
+  stop_id?: string;
 }
 
 @Injectable()
@@ -51,7 +52,7 @@ export class RequestFailureReviewService {
     const session = await this.sessions.require(request);
     const reason = cleanText(dto.reason, true)!;
     this.validateDisposition(dto);
-    const preflight = await this.findMission(this.dataSource, missionId);
+    const preflight = await this.findMission(this.dataSource, missionId, dto.request_id);
     this.assertPermission(session, preflight);
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `response.mission-failure-review:${missionId}:${session.userId}`,
@@ -61,7 +62,7 @@ export class RequestFailureReviewService {
       execute: (manager) => this.reviewInTransaction(manager, missionId, dto, reason, session),
       replay: async (manager, resource) => {
         if (!resource || resource.type !== 'mission') throw new AppError('INTERNAL_ERROR', { status: 500 });
-        const row = await this.findMission(manager, resource.id);
+        const row = await this.findMission(manager, resource.id, dto.request_id);
         this.assertPermission(session, row);
         const events = await manager.query(
           `SELECT payload FROM request_event WHERE request_id=$1 AND event_type='MISSION_FAILURE_REVIEW'
@@ -76,7 +77,7 @@ export class RequestFailureReviewService {
   private async reviewInTransaction(
     manager: EntityManager, missionId: string, dto: FailureReviewDto, reason: string, session: ReporterSession,
   ): Promise<IdempotentOutcome<Record<string, unknown>>> {
-    const refs = await manager.query('SELECT request_id FROM mission WHERE id=$1', [missionId]) as Array<{ request_id: string }>;
+    const refs = await manager.query('SELECT request_id FROM mission_request_projection WHERE id=$1 AND ($2::uuid IS NULL OR request_id=$2) ORDER BY request_id LIMIT 1', [missionId, dto.request_id ?? null]) as Array<{ request_id: string }>;
     if (!refs[0]) throw new AppError('NOT_FOUND', { status: 404 });
     const requestRows = await manager.query(
       `SELECT id,status,version,work_cycle,campaign_id
@@ -90,8 +91,9 @@ export class RequestFailureReviewService {
       throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
     }
 
+    await manager.query('SELECT id FROM mission WHERE id=$1 FOR UPDATE', [missionId]);
     const missionRows = await manager.query(
-      `SELECT id,request_id,work_cycle,status,version FROM mission WHERE id=$1 FOR UPDATE`, [missionId],
+      `SELECT id,request_id,work_cycle,status,version,stop_id FROM mission_request_projection WHERE id=$1 AND request_id=$2`, [missionId, requestRow.id],
     ) as MissionLockRow[];
     const mission = missionRows[0];
     if (!mission) throw new AppError('NOT_FOUND', { status: 404 });
@@ -107,15 +109,15 @@ export class RequestFailureReviewService {
 
     if (dto.disposition === 'REPLACED') {
       const replacements = await manager.query(
-        `SELECT id FROM mission WHERE id=$1 AND request_id=$2 AND work_cycle=$3 AND status='COMPLETED'`,
+        `SELECT id FROM mission_request_projection WHERE id=$1 AND request_id=$2 AND work_cycle=$3 AND status='COMPLETED'`,
         [dto.replacement_mission_id, requestRow.id, requestRow.work_cycle],
       ) as Array<{ id: string }>;
       if (!replacements.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
     }
 
     const [updatedMission] = await manager.query(
-      `UPDATE mission SET version=version+1 WHERE id=$1 AND status='FAILED' AND version=$2 RETURNING id,version`,
-      [mission.id, mission.version],
+      mission.stop_id ? `UPDATE mission_stop SET version=version+1 WHERE id=$1 AND status='FAILED' AND version=$2 RETURNING id,version` : `UPDATE mission SET version=version+1 WHERE id=$1 AND status='FAILED' AND version=$2 RETURNING id,version`,
+      [mission.stop_id ?? mission.id, mission.version],
     ) as [Array<{ id: string; version: number }>, number];
     if (!updatedMission?.[0]) throw new AppError('VERSION_CONFLICT', { status: 409 });
     const [updatedRequest] = await manager.query(
@@ -142,11 +144,11 @@ export class RequestFailureReviewService {
     };
   }
 
-  private async findMission(query: Pick<DataSource | EntityManager, 'query'>, missionId: string): Promise<FailureMissionRow> {
+  private async findMission(query: Pick<DataSource | EntityManager, 'query'>, missionId: string, requestId?: string): Promise<FailureMissionRow> {
     const rows = await query.query(
       `SELECT m.id,m.request_id,m.work_cycle,m.status,m.version,r.status AS request_status,r.version AS request_version,
               r.work_cycle AS request_work_cycle,r.campaign_id
-         FROM mission m JOIN assistance_request r ON r.id=m.request_id WHERE m.id=$1`, [missionId],
+         FROM mission_request_projection m JOIN assistance_request r ON r.id=m.request_id WHERE m.id=$1 AND ($2::uuid IS NULL OR m.request_id=$2) ORDER BY m.request_id LIMIT 1`, [missionId, requestId ?? null],
     ) as FailureMissionRow[];
     if (!rows[0]) throw new AppError('NOT_FOUND', { status: 404 });
     return rows[0];

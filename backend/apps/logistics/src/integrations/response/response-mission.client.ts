@@ -4,10 +4,16 @@ import { LogisticsIdentityService } from '../../auth/logistics-identity.service'
 import { LOGISTICS_RESPONSE_CLIENT } from './response-campaign.client';
 import type { CircuitBreakerClient } from '@c48/technical/http/service-client';
 
-export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'] as const;
+export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'] as const;
 
 /** Allowlisted projection returned by Response GET /internal/missions/:id. No contact data or free text. */
 export interface ResponseMission {
+  is_routed?: boolean;
+  route_state?: string | undefined;
+  next_stop_kind?: string | undefined;
+  route_warehouse_id?: string | undefined;
+  stop_status?: string | undefined;
+  supply_targets?: { request_id: string; work_cycle: number }[] | undefined;
   id: string;
   status: (typeof MISSION_STATUSES)[number];
   request_id: string;
@@ -32,12 +38,12 @@ export class LogisticsResponseMissionClient {
     private readonly identity: LogisticsIdentityService,
   ) {}
 
-  async getMission(id: string): Promise<ResponseMission> {
+  async getMission(id: string, targetRequestId?: string): Promise<ResponseMission> {
     if (!uuidPattern.test(id)) throw new AppError('SUPPLY_MISSION_NOT_FOUND', { status: 404 });
     let result;
     try {
       const token = await this.identity.serviceToken('response');
-      result = await this.client.get<unknown>(`/api/v1/response/internal/missions/${encodeURIComponent(id)}`, {
+      result = await this.client.get<unknown>(`/api/v1/response/internal/missions/${encodeURIComponent(id)}${targetRequestId ? '?request_id=' + encodeURIComponent(targetRequestId) : ''}`, {
         headers: { authorization: `Bearer ${token}` },
       });
     } catch (error) {
@@ -56,6 +62,13 @@ export class LogisticsResponseMissionClient {
         !(campaignId === null || typeof campaignId === 'string') || !Array.isArray(members) ||
         !members.every((member) => typeof member === 'string')) throw unavailable();
     return {
+      ...(value.is_routed === true ? { is_routed: true,
+      route_state: typeof value.route_state==='string'?value.route_state:undefined,
+      next_stop_kind: typeof value.next_stop_kind==='string'?value.next_stop_kind:undefined,
+      route_warehouse_id: typeof value.route_warehouse_id === 'string' ? value.route_warehouse_id : undefined,
+      stop_status: typeof value.stop_status === 'string' ? value.stop_status : undefined,
+      supply_targets: Array.isArray(value.supply_targets) ? value.supply_targets as ResponseMission['supply_targets'] : [],
+      } : {}),
       id,
       status: value.status as ResponseMission['status'],
       request_id: value.request_id,

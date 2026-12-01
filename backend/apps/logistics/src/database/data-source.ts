@@ -1,3 +1,4 @@
+import { AddRoutedSupplyDelivery1796688000000 } from './migrations/AddRoutedSupplyDelivery1796688000000';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { postgresOptions } from '@c48/technical';
@@ -22,7 +23,7 @@ import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 
-export default new DataSource(postgresOptions([
+export default new DataSource(postgresOptions([AddRoutedSupplyDelivery1796688000000,
   InitialLogistics1710000000000,
   RemoveRegionAttribution1794700800000,
   RemoveOrganizationLogistics1794787200000,

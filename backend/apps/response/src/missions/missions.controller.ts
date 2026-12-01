@@ -41,9 +41,9 @@ export class MissionsController {
 
   @Get('internal/missions/:id')
   @UseGuards(ResponseServiceTokenGuard)
-  async internal(@Param('id', new ParseUUIDPipe({ version: 'all' })) missionId: string, @Res({ passthrough: true }) response: Response) {
+  async internal(@Param('id', new ParseUUIDPipe({ version: 'all' })) missionId: string, @Query('request_id', new ParseUUIDPipe({ optional: true })) targetRequestId: string | undefined, @Res({ passthrough: true }) response: Response) {
     noStore(response);
-    return this.queries.internal(missionId);
+    return this.queries.internal(missionId, targetRequestId);
   }
 
   @Get('missions/mine')

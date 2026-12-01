@@ -27,6 +27,14 @@ export class SupplyGapsController {
     return this.queries.detail(id, request);
   }
 
+  /** Re-evaluates suggestions only; no drive, transfer or stock movement is created. Safe to repeat. */
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.gaps.refresh(request);
+  }
+
   @Post(':id/accept')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyKeyInterceptor)
