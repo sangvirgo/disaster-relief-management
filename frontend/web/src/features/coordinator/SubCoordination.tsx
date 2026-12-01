@@ -186,7 +186,8 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
     {error && <div role="alert" className="notice error"><p>{error}</p><button type="button" className="button secondary" disabled={loading || historyLoading} onClick={() => setRefresh(value => value + 1)}>Thử lại</button></div>}
 
     {tab === 'routing' && <CampaignHotspots triage={triage} overview={overview} engagedIds={engagedIds} loading={loading} showRefresh={false} focusCampaignId={focusCampaignId}
-      onEngage={(id) => void engage(id)} onOpen={open} onRefresh={() => setRefresh((value) => value + 1)} />}
+      onEngage={(id) => void engage(id)} onOpen={open} refreshKey={refresh} onRefresh={() => setRefresh((value) => value + 1)}
+      onRequestOpen={(campaignId, requestId) => { selectCampaign(campaignId); setActiveRequestId(requestId); setTab('workspace'); }} />}
 
     {tab === 'workspace' && (!loaded || !entryScopeResolved ? <p role="status">Đang kiểm tra phạm vi chiến dịch…</p> : selected
       ? <>

@@ -1780,7 +1780,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </table></div>
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
-                  <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
+                  {canReportTeamPosition && <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
                     candidatesLoading={candidateLoading}
                     eligibleTeamIds={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
                     unknownPositionTeamIds={(candidates?.unknown_position ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
@@ -1796,7 +1796,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       build: (values) => ({ team_id: team.id, override_reason: values.override_reason.trim() }),
                     }, onSuccess)}
                     renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
-                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />
+                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
                   </>}
                 </section>
               )}

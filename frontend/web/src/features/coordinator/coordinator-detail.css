@@ -578,7 +578,6 @@
 .external-teams__table .external-teams__form-row > td { position: static; right: auto; z-index: auto; min-width: 0; box-shadow: none; }
 .external-teams__action-column { width: 164px; }
 .external-teams__actions { justify-content: flex-end; }
-.external-teams__action-hint { display: inline-block; max-width: 140px; color: #64748b; font-size: 11.5px; line-height: 1.35; text-align: right; white-space: normal; }
 .external-teams__actions .command-form { width: auto; }
 .external-teams__actions .command-form > .button { min-height: 38px; padding-inline: 12px; }
 
@@ -651,6 +650,17 @@
 .external-teams__actions .command-form { border: 0; margin: 0; padding: 0; background: transparent; }
 .external-teams__actions .button { min-height: 38px; margin: 0; white-space: nowrap; }
 .external-teams__actions .command-form > .button { width: auto; }
+.external-teams__table { min-width: 900px; }
+.external-teams__action-column { width: 270px; min-width: 270px; }
+.external-teams__table th:last-child,
+.external-teams__table td:last-child { box-shadow: none; }
+.external-teams__table thead th:last-child { text-align: center; }
+.external-teams__actions { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 6px; white-space: nowrap; text-align: center; }
+.external-teams__actions > .command-form,
+.external-teams__actions > .button { display: inline-flex; flex: 0 0 auto; }
+.external-teams__actions > .sos-action-entry { display: inline-flex; flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; }
+.external-teams__actions > .sos-action-entry > .button { width: auto; min-height: 38px; padding: 8px 10px; white-space: nowrap; }
+.external-teams__no-action { color: #94a3b8; font-size: 13px; }
 .sos-actions .candidate { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 14px; }
 .sos-actions .candidate > strong, .sos-actions .candidate > p { grid-column: 1 / -1; margin: 0; }
 .sos-actions .candidate > .form-stack { margin: 0; }

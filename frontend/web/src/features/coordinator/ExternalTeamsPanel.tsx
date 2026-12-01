@@ -78,11 +78,6 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
           const canAssignMission = !mission && Boolean(renderAssign) && team.status === 'ACTIVE'
             && team.availability === 'AVAILABLE' && Boolean(team.external_contact_note?.trim());
           const canSetPosition = canReportPosition && team.status === 'ACTIVE';
-          const actionHint = mission ? 'Đã có nhiệm vụ trong SOS này'
-            : team.status !== 'ACTIVE' ? 'Đội ngừng sử dụng'
-              : team.availability !== 'AVAILABLE' ? 'Đội đang tạm ngưng'
-                : !team.external_contact_note?.trim() ? 'Thiếu đầu mối liên hệ'
-                  : !renderAssign ? 'Bạn chưa có quyền giao nhiệm vụ' : 'Chưa có thao tác';
           const eligible = eligibleTeamIds.includes(team.id);
           const needsPosition = unknownPositionTeamIds.includes(team.id);
           const qualificationTitle = 'Đội chưa xuất hiện trong danh sách đề xuất. Có thể do trạng thái đội, nhiệm vụ đang mở, thiếu đầu mối/kỹ năng, vị trí ngoài phạm vi hoặc vị trí GPS chưa mới.';
@@ -108,7 +103,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
                 {canSetPosition && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
                   onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>}
-                {!canAssignMission && !canReportStatus && !canSetPosition && <span className="external-teams__action-hint">{actionHint}</span>}
+                {!canAssignMission && !canReportStatus && !canSetPosition && <span className="external-teams__no-action" aria-label="Không có thao tác khả dụng">—</span>}
               </div></td>
             </tr>,
             positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={6}>

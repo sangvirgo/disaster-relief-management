@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CampaignAreaMap, type AreaMapCampaign } from '../../maps/CampaignAreaMap';
+import { api } from '../../api/client';
+import { CampaignAreaMap, type AreaMapCampaign, type AreaMapRequest } from '../../maps/CampaignAreaMap';
 import { Badge } from '../../components/ui/Badge';
 import { Pager } from '../../components/ui/Pager';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -35,6 +36,16 @@ type Hotspot = {
   coordinators: number; waitMinutes: number; reasons: string[]; score: number; heat: number;
   center: { lat: number; lng: number } | null; radius_m: number | null;
 };
+type CampaignMapRequest = AreaMapRequest & { campaign_id: string };
+type CampaignMapPage = {
+  items: Array<{
+    id: string; tracking_code: string; status: string; priority: string | null;
+    approx_location?: { latitude: number; longitude: number } | null;
+  }>;
+  more: boolean;
+  cursor?: string;
+};
+const MAP_REVIEW_LANES = ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW'];
 
 function openCount(counts: Record<string, number> | undefined): number {
   return Object.entries(counts ?? {}).filter(([status]) => !CLOSED.includes(status)).reduce((sum, [, value]) => sum + value, 0);
@@ -55,9 +66,11 @@ function waitLabel(minutes: number): string {
  * Hotspot view for choosing a campaign: a map tinted by backlog plus the ranked list of ACTIVE campaigns. One click takes
  * a campaign and opens its SOS queue. Ranking is advisory; the coordinator decides which campaign to work.
  */
-export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRefresh, showRefresh = true, focusCampaignId }: {
+export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRequestOpen, onRefresh, refreshKey, showRefresh = true, focusCampaignId }: {
   triage: HotspotTriage[]; overview: HotspotOverview[]; engagedIds: string[]; loading: boolean;
   onEngage: (campaignId: string) => void; onOpen: (campaignId: string) => void; onRefresh: () => void;
+  onRequestOpen?: (campaignId: string, requestId: string) => void;
+  refreshKey?: number | string;
   showRefresh?: boolean;
   focusCampaignId?: string | null;
 }) {
@@ -67,6 +80,52 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
   const page = Number(cursor || 0);
   const [query, setQuery] = useState('');
   const limitReached = engagedIds.length >= MAX_ENGAGEMENTS;
+  const [mapRequests, setMapRequests] = useState<CampaignMapRequest[]>([]);
+  const [mapRequestError, setMapRequestError] = useState('');
+  const campaignMapKey = [...new Set(engagedIds)].sort().join(',');
+
+  useEffect(() => {
+    let live = true;
+    const campaignIds = campaignMapKey ? campaignMapKey.split(',') : [];
+    setMapRequestError('');
+    if (!campaignIds.length) {
+      setMapRequests([]);
+      return () => { live = false; };
+    }
+    setMapRequests([]);
+    const load = async () => {
+      const found = new Map<string, CampaignMapRequest>();
+      for (const campaignId of campaignIds) {
+        for (const reviewLane of MAP_REVIEW_LANES) {
+          let cursor = '';
+          let pageCount = 0;
+          do {
+            const params = new URLSearchParams({ campaign_id: campaignId, review_lane: reviewLane, limit: '100' });
+            if (cursor) params.set('cursor', cursor);
+            const page = await api<CampaignMapPage>('response', '/requests?' + params);
+            for (const item of page.items) {
+              if (CLOSED.includes(item.status) || !item.approx_location) continue;
+              found.set(item.id, {
+                id: item.id,
+                tracking_code: item.tracking_code,
+                priority: item.priority,
+                campaign_match_state: 'CAMPAIGN',
+                campaign_id: campaignId,
+                location: item.approx_location,
+              });
+            }
+            cursor = page.more ? page.cursor ?? '' : '';
+            pageCount += 1;
+          } while (cursor && pageCount < 10);
+        }
+      }
+      if (live) setMapRequests([...found.values()]);
+    };
+    void load().catch(() => {
+      if (live) setMapRequestError('Không tải được vị trí SOS trong chiến dịch. Hãy thử tải lại.');
+    });
+    return () => { live = false; };
+  }, [campaignMapKey, refreshKey]);
 
   useEffect(() => {
     if (focusCampaignId) setSelectedId(focusCampaignId);
@@ -102,6 +161,9 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
     id: item.id, name: item.name, status: 'ACTIVE', center: item.center!, radius_m: item.radius_m!, heat: item.heat,
     summary: `${item.open} SOS mở${item.p1 ? ` · ${item.p1} P1` : ''}`, label: item.rank,
   }));
+  const engagedCampaignIds = new Set(engagedIds);
+  const visibleMapRequests = mapRequests.filter((request) => engagedCampaignIds.has(request.campaign_id)
+    && visible.some((campaign) => campaign.id === request.campaign_id));
   const totals = hotspots.reduce((sum, item) => ({ open: sum.open + item.open, p1: sum.p1 + item.p1, overdue: sum.overdue + item.overdue,
     unattended: sum.unattended + (item.coordinators === 0 && item.open > 0 ? 1 : 0) }), { open: 0, p1: 0, overdue: 0, unattended: 0 });
 
@@ -165,12 +227,21 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
 
     <div id="hotspot-map-view" className={`hotspots__map-frame${selected ? ' hotspots__map-frame--selected' : ''}`}>
       <div className="hotspots__map">
+        {mapRequestError && <p className="notice error" role="alert">{mapRequestError}</p>}
         {mapCampaigns.length > 0
-          ? <CampaignAreaMap requests={[]} campaigns={mapCampaigns} height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
+          ? <CampaignAreaMap requests={visibleMapRequests} campaigns={mapCampaigns} height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
             onCampaignSelect={id => select(id)} ariaLabel="Bản đồ điểm nóng các chiến dịch đang hoạt động"
+            onSelect={(requestId) => {
+              const request = visibleMapRequests.find((item) => item.id === requestId);
+              if (!request) return;
+              if (onRequestOpen) onRequestOpen(request.campaign_id, request.id);
+              else onOpen(request.campaign_id);
+            }}
             note={<><span><i className="hotspots__swatch hotspots__swatch--hot" aria-hidden="true" /> Nhiều SOS gấp</span>
               <span><i className="hotspots__swatch hotspots__swatch--warm" aria-hidden="true" /> Cần chú ý</span>
-              <span><i className="hotspots__swatch hotspots__swatch--calm" aria-hidden="true" /> Ổn định</span></>} />
+              <span><i className="hotspots__swatch hotspots__swatch--calm" aria-hidden="true" /> Ổn định</span>
+              <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS trong chiến dịch đã nhận điều phối</span>
+              <span>{engagedIds.length ? 'Bấm chấm SOS để mở hồ sơ.' : 'Nhận điều phối chiến dịch để xem vị trí SOS.'}</span></>} />
           : <p className="empty">{loading ? 'Đang tải bản đồ…' : 'Chưa có chiến dịch đang hoạt động có vùng trên bản đồ.'}</p>}
       </div>
       {selected && <aside id="hotspot-map-details" className="hotspots__selection" aria-label="Thông tin chiến dịch đang chọn" aria-live="polite">
