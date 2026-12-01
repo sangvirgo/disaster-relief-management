@@ -6,6 +6,7 @@ import {
   DonationEvidenceReference,
   ReviseDonationDeclarationPayload,
   PublicDonationReportSummary,
+  PublicDriveContributionsPage,
   EvidenceDownload,
   CollectionPage,
   DonationSummary,
@@ -89,6 +90,19 @@ export const LogisticsApi = {
   // Chi tiết đợt quyên góp
   async getDonationDriveDetail(driveId: string): Promise<DonationDrive> {
     const response = await apiClient.get<DonationDrive>(`/logistics/public/donation-drives/${driveId}`);
+    return response.data;
+  },
+
+  // Danh sách các lượt đóng góp đã nhập kho công khai của một đợt quyên góp
+  async getPublicDriveContributions(
+    driveId: string,
+    limit = 20,
+    cursor?: string,
+  ): Promise<PublicDriveContributionsPage> {
+    const response = await apiClient.get<PublicDriveContributionsPage>(
+      `/logistics/public/donation-drives/${driveId}/contributions`,
+      { params: { limit, ...(cursor ? { cursor } : {}) } },
+    );
     return response.data;
   },
 

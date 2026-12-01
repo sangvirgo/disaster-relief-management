@@ -13,6 +13,7 @@ import {
   Image,
   RefreshControl,
   ScrollView,
+  Switch,
   Platform,
   Linking,
 } from 'react-native';
@@ -44,6 +45,7 @@ import {
   DonationTrackingDetail,
   DonationEvidenceReference,
   PublicDonationReportSummary,
+  PublicDriveContributionsPage,
 } from '../../../types/api';
 import { PendingDonationCommand, StorageService, generateUUID } from '../../../utils/secureStore';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
@@ -218,6 +220,7 @@ export const DonationScreen: React.FC = () => {
   const [selectedDrive, setSelectedDrive] = useState<DonationDrive | null>(null);
   const [donorName, setDonorName] = useState<string>('');
   const [donorPhone, setDonorPhone] = useState<string>('');
+  const [publicDisplayName, setPublicDisplayName] = useState<boolean>(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [donationFormErrors, setDonationFormErrors] = useState<Record<string, string | undefined>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -261,6 +264,11 @@ export const DonationScreen: React.FC = () => {
   const [reportLoadingMore, setReportLoadingMore] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<PublicDonationReportSummary | null>(null);
+  const [reportModalTab, setReportModalTab] = useState<'SUMMARY' | 'CONTRIBUTIONS'>('SUMMARY');
+  const [contributionsData, setContributionsData] = useState<PublicDriveContributionsPage | null>(null);
+  const [contributionsLoading, setContributionsLoading] = useState<boolean>(false);
+  const [contributionsLoadingMore, setContributionsLoadingMore] = useState<boolean>(false);
+  const [contributionsError, setContributionsError] = useState<string | null>(null);
 
   // Xem ảnh phóng to
   const [previewPhotoUri, setPreviewPhotoUri] = useState<string | null>(null);
@@ -493,6 +501,7 @@ export const DonationScreen: React.FC = () => {
     setSelectedDrive(drive);
     setQuantities({});
     setDonationFormErrors({});
+    setPublicDisplayName(false);
     setDonationPhoto(null);
   };
 
@@ -623,6 +632,7 @@ export const DonationScreen: React.FC = () => {
       const payload = pendingDonationCommand?.payload || {
         donor_name: donorName.trim(),
         donor_phone: normalizedPhone,
+        public_display_name: publicDisplayName,
         lines,
       };
       const command = pendingDonationCommand || await StorageService.getOrCreatePendingDonation(
@@ -958,17 +968,52 @@ export const DonationScreen: React.FC = () => {
 
   const handleOpenReportModal = async (drive: DonationDrive) => {
     setSelectedReportDrive(drive);
+    setReportModalTab('SUMMARY');
     setReportLoading(true);
     setReportData(null);
     setReportError(null);
+    setContributionsLoading(true);
+    setContributionsData(null);
+    setContributionsError(null);
+
+    const summaryTask = LogisticsApi.getPublicDonationReportSummary({ drive_id: drive.id, limit: 50 })
+      .then((rep) => setReportData(rep))
+      .catch((error) => {
+        setReportError(getApiErrorMessage(error, 'Không thể tải báo cáo minh bạch. Vui lòng thử lại.'));
+      })
+      .finally(() => setReportLoading(false));
+
+    const contribTask = LogisticsApi.getPublicDriveContributions(drive.id, 20)
+      .then((page) => setContributionsData(page))
+      .catch((error) => {
+        setContributionsError(getApiErrorMessage(error, 'Không thể tải danh sách đóng góp công khai.'));
+      })
+      .finally(() => setContributionsLoading(false));
+
+    await Promise.all([summaryTask, contribTask]);
+  };
+
+  const handleLoadMoreContributions = async () => {
+    if (!selectedReportDrive || !contributionsData?.cursor || !contributionsData.more || contributionsLoadingMore) return;
+    setContributionsLoadingMore(true);
+    setContributionsError(null);
     try {
-      const rep = await LogisticsApi.getPublicDonationReportSummary({ drive_id: drive.id, limit: 50 });
-      setReportData(rep);
+      const page = await LogisticsApi.getPublicDriveContributions(
+        selectedReportDrive.id,
+        20,
+        contributionsData.cursor,
+      );
+      setContributionsData((current) => current ? {
+        ...current,
+        items: [...current.items, ...page.items],
+        more: page.more,
+        cursor: page.cursor,
+        generated_at: page.generated_at,
+      } : page);
     } catch (error) {
-      setReportError(getApiErrorMessage(error, 'Không thể tải báo cáo minh bạch. Vui lòng thử lại.'));
-      Alert.alert('Báo cáo minh bạch', 'Chưa có dữ liệu báo cáo tổng hợp cho đợt quyên góp này.');
+      setContributionsError(getApiErrorMessage(error, 'Không thể tải thêm danh sách đóng góp. Vui lòng thử lại.'));
     } finally {
-      setReportLoading(false);
+      setContributionsLoadingMore(false);
     }
   };
 
@@ -2000,6 +2045,23 @@ export const DonationScreen: React.FC = () => {
               <FormFieldError message={donationFormErrors.donorPhone} />
             </View>
 
+            <View style={styles.publicNameRow}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={styles.publicNameTitle}>Hiển thị tên trên bảng đóng góp công khai</Text>
+                <Text style={styles.publicNameDesc}>
+                  {publicDisplayName
+                    ? 'Tên của bạn sẽ xuất hiện khi phiếu quyên góp được nhập kho.'
+                    : 'Mặc định hiển thị "Người đóng góp ẩn danh" để bảo vệ quyền riêng tư.'}
+                </Text>
+              </View>
+              <Switch
+                value={publicDisplayName}
+                onValueChange={setPublicDisplayName}
+                trackColor={{ false: '#CBD5E1', true: THEME.colors.primary.light }}
+                thumbColor={publicDisplayName ? THEME.colors.primary.main : '#FFFFFF'}
+              />
+            </View>
+
             <Text style={[styles.inputLabel, { marginTop: 12 }]}>Số lượng từng loại hiện vật (nhập ít nhất một mục) <RequiredAsterisk /></Text>
             {selectedDrive?.items &&
               selectedDrive.items.map((it) => {
@@ -2209,7 +2271,30 @@ export const DonationScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
+            <View style={styles.reportTabRow}>
+              <TouchableOpacity
+                style={[styles.reportTabBtn, reportModalTab === 'SUMMARY' && styles.reportTabBtnActive]}
+                onPress={() => setReportModalTab('SUMMARY')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.reportTabText, reportModalTab === 'SUMMARY' && styles.reportTabTextActive]}>
+                  Tổng hợp hiện vật
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.reportTabBtn, reportModalTab === 'CONTRIBUTIONS' && styles.reportTabBtnActive]}
+                onPress={() => setReportModalTab('CONTRIBUTIONS')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.reportTabText, reportModalTab === 'CONTRIBUTIONS' && styles.reportTabTextActive]}>
+                  Danh sách đóng góp
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
+            {reportModalTab === 'SUMMARY' ? (
+              <>
             {reportLoading ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
                 <ActivityIndicator size="large" color={THEME.colors.primary.main} />
@@ -2278,6 +2363,65 @@ export const DonationScreen: React.FC = () => {
                   : <Text style={styles.modalSubmitText}>Tải thêm số liệu</Text>}
               </TouchableOpacity>
             ) : null}
+              </>
+            ) : (
+              <>
+                {contributionsLoading ? (
+                  <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                    <ActivityIndicator size="large" color={THEME.colors.primary.main} />
+                    <Text style={{ marginTop: 10, fontSize: 12, color: THEME.colors.text.secondary }}>
+                      Đang tải danh sách đóng góp công khai...
+                    </Text>
+                  </View>
+                ) : contributionsData?.items && contributionsData.items.length > 0 ? (
+                  <View style={{ marginVertical: 10 }}>
+                    {contributionsData.items.map((entry, idx) => (
+                      <View key={`${entry.received_at}-${idx}`} style={styles.reportItemCard}>
+                        <View style={styles.reportItemHeader}>
+                          <HeartHandshake size={15} color={THEME.colors.success.main} />
+                          <Text style={styles.reportItemName}>{entry.donor_display_name}</Text>
+                        </View>
+                        <Text style={styles.contributionDateText}>
+                          Nhập kho lúc: {new Date(entry.received_at).toLocaleString('vi-VN')}
+                        </Text>
+                        <View style={styles.contributionItemsList}>
+                          {entry.items.map((line) => (
+                            <Text key={line.item_id} style={styles.contributionItemLine}>
+                              • {line.item_name}: {formatNumberVN(line.accepted_quantity)} {line.unit_name}
+                            </Text>
+                          ))}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: THEME.colors.text.muted, textAlign: 'center' }}>
+                      Chưa có lượt đóng góp nào được nhập kho chính thức cho đợt này.
+                    </Text>
+                  </View>
+                )}
+
+                {contributionsError ? (
+                  <Text style={[styles.reportGeneratedAt, { color: THEME.colors.emergency.main }]}>
+                    {contributionsError}
+                  </Text>
+                ) : null}
+
+                {contributionsData?.more ? (
+                  <TouchableOpacity
+                    style={[styles.modalSubmitBtn, { marginTop: 8 }]}
+                    onPress={() => void handleLoadMoreContributions()}
+                    disabled={contributionsLoadingMore}
+                    accessibilityRole="button"
+                  >
+                    {contributionsLoadingMore
+                      ? <ActivityIndicator color="#FFFFFF" />
+                      : <Text style={styles.modalSubmitText}>Tải thêm lượt đóng góp</Text>}
+                  </TouchableOpacity>
+                ) : null}
+              </>
+            )}
             </ScrollView>
 
             <TouchableOpacity
@@ -3208,6 +3352,70 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.sm,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  publicNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+  },
+  publicNameTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+  },
+  publicNameDesc: {
+    fontSize: 11,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  reportTabRow: {
+    flexDirection: 'row',
+    backgroundColor: THEME.colors.surface.background,
+    borderRadius: 10,
+    padding: 4,
+    marginBottom: 10,
+    gap: 6,
+  },
+  reportTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reportTabBtnActive: {
+    backgroundColor: THEME.colors.surface.card,
+    ...THEME.shadows.sm,
+  },
+  reportTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
+  },
+  reportTabTextActive: {
+    color: THEME.colors.primary.main,
+    fontWeight: '800',
+  },
+  contributionDateText: {
+    fontSize: 11,
+    color: THEME.colors.text.muted,
+    marginTop: 2,
+    marginBottom: 6,
+  },
+  contributionItemsList: {
+    gap: 3,
+  },
+  contributionItemLine: {
+    fontSize: 12,
+    color: THEME.colors.text.primary,
+    fontWeight: '600',
   },
   disputeSectionCard: {
     backgroundColor: THEME.colors.surface.card,

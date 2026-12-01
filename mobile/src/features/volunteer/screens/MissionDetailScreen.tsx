@@ -587,6 +587,7 @@ export const MissionDetailScreen: React.FC = () => {
   const kindInfo = mission.mission_kind ? MISSION_KIND_LABELS[mission.mission_kind] : null;
   const timeline = mission.timeline.items;
   const evidence = mission.evidence.items;
+  const requestEvidence = mission.request_evidence?.items ?? [];
   const canManageMission = mission.can_manage_mission === true;
   const reporterContactPhone = canManageMission ? mission.reporter_contact_phone : undefined;
   const beneficiaryContactPhone = canManageMission ? mission.beneficiary_contact_phone : undefined;
@@ -808,6 +809,36 @@ export const MissionDetailScreen: React.FC = () => {
               />
             );
           })}
+        </View>
+      )}
+
+      {/* 5b. ẢNH / VIDEO HIỆN TRƯỜNG TỪ NGƯỜI BÁO SOS (DÀNH CHO ĐỘI TRƯỞNG) */}
+      {requestEvidence.length > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.cardSectionTitle}>ẢNH / VIDEO HIỆN TRƯỜNG SOS ({requestEvidence.length})</Text>
+          {loadingEvidence && (
+            <ActivityIndicator size="small" color={THEME.colors.primary.main} style={{ marginBottom: 8 }} />
+          )}
+          <View style={styles.evidenceGrid}>
+            {requestEvidence.map((ev) => (
+              <TouchableOpacity
+                key={ev.id}
+                style={styles.evidenceThumbCard}
+                onPress={() => handleViewEvidence(ev.id, ev.detected_mime)}
+                activeOpacity={0.8}
+              >
+                {ev.detected_mime === 'video/mp4'
+                  ? <Video size={22} color={THEME.colors.emergency.main} />
+                  : <ImageIcon size={22} color={THEME.colors.emergency.main} />}
+                <Text style={styles.evidenceThumbText} numberOfLines={1}>
+                  {ev.detected_mime.includes('video') ? 'Video hiện trường SOS' : 'Ảnh hiện trường SOS'}
+                </Text>
+                <Text style={styles.evidenceSizeText}>
+                  {(ev.size_bytes / (1024 * 1024)).toFixed(1)} MB · Chạm để xem
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       )}
 

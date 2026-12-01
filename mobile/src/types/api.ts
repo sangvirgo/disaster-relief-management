@@ -290,6 +290,8 @@ export interface Mission {
 export interface MissionDetail extends Mission {
   timeline: MissionTimelinePage;
   evidence: MissionEvidencePage;
+  /** SOS scene media attached by the reporter; returned for staff and volunteer team leaders. */
+  request_evidence?: MissionEvidencePage;
 }
 
 export interface TeamMemberItem {
@@ -470,6 +472,7 @@ export interface DonationDrive {
 export interface DonationDeclarationPayload {
   donor_name: string;
   donor_phone: string;
+  public_display_name?: boolean;
   lines: {
     item_id: string;
     declared_quantity: string;
@@ -494,6 +497,7 @@ export interface DonationTrackingDetail {
   declaration: {
     revision: number | null;
     created_by_kind?: string | null;
+    public_display_name?: boolean;
     lines: {
       item_id?: string;
       item_name?: string;
@@ -575,9 +579,31 @@ export interface PublicDonationReportSummary {
   generated_at: string;
 }
 
+// Danh sách đóng góp công khai theo đợt quyên góp (GET /logistics/public/donation-drives/:id/contributions)
+export interface PublicDriveContributionLine {
+  item_id: string;
+  item_name: string;
+  unit_name: string;
+  accepted_quantity: string;
+}
+
+export interface PublicDriveContributionItem {
+  donor_display_name: string;
+  received_at: string;
+  items: PublicDriveContributionLine[];
+}
+
+export interface PublicDriveContributionsPage {
+  items: PublicDriveContributionItem[];
+  more: boolean;
+  cursor?: string;
+  generated_at: string;
+}
+
 // Cập nhật lại bản khai quyên góp
 export interface ReviseDonationDeclarationPayload {
   expected_version: number;
+  public_display_name?: boolean;
   lines: {
     item_id: string;
     declared_quantity: string;
