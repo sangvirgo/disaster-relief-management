@@ -76,10 +76,14 @@ export function CoordinatorTeams({ user }: { user: Me }) {
 
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [leaderVersionOverride, setLeaderVersionOverride] = useState<{ teamId: string; version: number } | null>(null);
   const [lookupError, setLookupError] = useState('');
   const loading = teamPages.loading;
   const error = teamPages.error || lookupError;
   const selected = teams.find((team) => team.id === selectedId);
+  const selectedTeamVersion = selected
+    ? Math.max(selected.version, leaderVersionOverride?.teamId === selected.id ? leaderVersionOverride.version : selected.version)
+    : 0;
   const visibleTeams = teams;
   const isAdmin = user.grants.some((grant) => grant.role_code === 'ADMIN');
   const canManageExternal = isAdmin || user.grants.some((grant) => grant.role_code === 'COORDINATOR' && grant.scope_type === 'SYSTEM');
@@ -95,7 +99,11 @@ export function CoordinatorTeams({ user }: { user: Me }) {
     return () => { live = false; };
   }, [revision]);
 
-  const refresh = () => { setRevision((current) => current + 1); teamPages.reload(); };
+  const refresh = (updatedTeamVersion?: number) => {
+    if (updatedTeamVersion !== undefined && selected) setLeaderVersionOverride({ teamId: selected.id, version: updatedTeamVersion });
+    setRevision((current) => current + 1);
+    teamPages.reload();
+  };
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
@@ -134,15 +142,15 @@ export function CoordinatorTeams({ user }: { user: Me }) {
     {canManageExternal && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label={externalCreate ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'} className="team-create-dialog">
       {showCreate && <TeamCreateForm externalOnly={externalCreate || !isAdmin} skills={skills} onSuccess={() => { setShowCreate(false); toast.success('Đã thêm đội.'); refresh(); }} />}
     </DetailSurface>}
-    {selected && <DetailSurface key={`${selected.id}:${selected.version}`} modal open protectUnsaved onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
+    {selected && <DetailSurface key={`${selected.id}:${selectedTeamVersion}`} modal open protectUnsaved onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
       <Tabs items={[{id: 'overview', label: 'Tổng quan'}, ...((isAdmin || (external && (canManageExternal || canReportPosition))) ? [{id: 'manage', label: 'Cập nhật đội'}] : []), ...(isAdmin ? [{id: 'members', label: 'Thành viên'}] : [])]} value={detailTab} onChange={setDetailTab} ariaLabel="Chi tiết đội cứu hộ" idBase="team-detail" />
       <div hidden={detailTab !== 'overview'} role="tabpanel" aria-labelledby="team-detail-tab-overview">
       <TeamFacts team={selected} />
       <section><h3>Kỹ năng chuyên môn</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>
       </div>
       <div hidden={detailTab !== 'manage'} role="tabpanel" aria-labelledby="team-detail-tab-manage">
-      {external && canManageExternal && <CommandForm key={`profile-${selected.id}-${selected.version}`} spec={{
-        title: 'Cập nhật đội ngoài hệ thống', successMessage: 'Đã cập nhật thông tin đội ngoài hệ thống.', service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
+      {external && canManageExternal && <CommandForm key={`profile-${selected.id}-${selectedTeamVersion}`} spec={{
+        title: 'Cập nhật đội ngoài hệ thống', successMessage: 'Đã cập nhật thông tin đội ngoài hệ thống.', service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,
         fields: [
           { name: 'name', label: 'Tên đội', required: true, maxLength: 200, initialValue: selected.name },
           { name: 'external_contact_note', label: 'Đầu mối liên hệ', type: 'textarea', required: true, maxLength: 1000, initialValue: selected.external_contact_note ?? '' },
@@ -153,24 +161,24 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
         }),
       }} onSuccess={refresh} onStale={refresh} />}
-      {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selected.version}`} teamId={selected.id} version={selected.version} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
+      {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selectedTeamVersion}`} teamId={selected.id} version={selectedTeamVersion} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
       {external && canReportPosition && selected.status === 'ACTIVE' && <details className="team-member-section"><summary>Báo vị trí đội</summary>
         <CoordinatorTeamPositionForm teamId={selected.id} teamName={selected.name} onSuccess={refresh} />
       </details>}
       {external && canManageExternal && <section className="team-member-section">
         <p>Ngừng sử dụng sẽ gỡ đội khỏi danh sách giao mới và giữ nguyên lịch sử. Đội còn nhiệm vụ đang mở phải được xử lý trước.</p>
-        <CommandForm key={`status-${selected.id}-${selected.version}`} spec={{
+        <CommandForm key={`status-${selected.id}-${selectedTeamVersion}`} spec={{
           title: selected.status === 'ACTIVE' ? 'Ngừng sử dụng đội' : 'Khôi phục đội', successMessage: null,
           tone: selected.status === 'ACTIVE' ? 'danger' : 'secondary', hideTitle: true,
-          service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selected.version,
+          service: 'response', path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,
           warning: selected.status === 'ACTIVE' ? `Ngừng sử dụng đội ${selected.name}? Lịch sử vẫn được giữ lại.` : `Khôi phục đội ${selected.name}?`,
           build: () => ({ status: selected.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
         }} onSuccess={() => { toast.success('Đã cập nhật trạng thái đội.'); closeDetail(); refresh(); }} onStale={refresh} />
       </section>}
       </div>
       {isAdmin && <section hidden={detailTab !== 'members'} role="tabpanel" aria-labelledby="team-detail-tab-members" className="team-member-section" aria-label="Thành viên đội">
-        <TeamMembers key={`${selected.id}-${revision}`} teamId={selected.id} readOnly={!isAdmin} onManageChange={ignoreManageChange} addOpen={addMemberOpen}
-          onOpenAdd={() => setAddMemberOpen(true)} onCloseAdd={() => { setAddMemberOpen(false); refresh(); }} />
+        <TeamMembers key={`${selected.id}-${revision}`} teamId={selected.id} teamVersion={selectedTeamVersion} canTransferLeader={isAdmin} readOnly={!isAdmin} onManageChange={ignoreManageChange} addOpen={addMemberOpen}
+          onOpenAdd={() => setAddMemberOpen(true)} onCloseAdd={() => { setAddMemberOpen(false); refresh(); }} onTeamChanged={(version) => refresh(version)} />
       </section>}
     </DetailSurface>}
   </div>;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, newCommandKey } from '../../api/client';
+import { api, ApiError, newCommandKey } from '../../api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { confirmAction } from '../../components/confirmAction';
@@ -12,9 +12,10 @@ type MemberPage = { items: Member[]; can_manage_members: boolean; cursor?: strin
 type Candidate = { user_id: string; username: string; display_name: string };
 type CandidatePage = { items: Candidate[]; cursor?: string; more: boolean };
 
-export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onCloseAdd, readOnly = false }: { readOnly?: boolean; teamId: string; onManageChange: (allowed: boolean) => void; addOpen: boolean; onOpenAdd: () => void; onCloseAdd: () => void }) {
+export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onCloseAdd, readOnly = false, canTransferLeader = false, teamVersion = 0, onTeamChanged }: { readOnly?: boolean; canTransferLeader?: boolean; teamId: string; teamVersion?: number; onManageChange: (allowed: boolean) => void; addOpen: boolean; onOpenAdd: () => void; onCloseAdd: () => void; onTeamChanged?: (version?: number) => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [currentTeamVersion, setCurrentTeamVersion] = useState(teamVersion);
   const [memberCursor, setMemberCursor, prevMembers, memberPage] = useCursorNav<string>('');
   const [memberNext, setMemberNext] = useState('');
   const [query, setQuery] = useState('');
@@ -30,6 +31,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   const [searchError, setSearchError] = useState('');
   const [revision, setRevision] = useState(0);
   const pendingAdd = useRef<{ userId: string; key: string } | null>(null);
+  const pendingLeaderTransfer = useRef<{ userId: string; version: number; key: string } | null>(null);
   const searchGeneration = useRef(0);
   const searchDebounce = useRef<number | null>(null);
   const searchTerm = query.trim();
@@ -65,7 +67,13 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     setCandidateCursor('');
     setSearchError('');
     pendingAdd.current = null;
+    pendingLeaderTransfer.current = null;
   }, [teamId]);
+
+  useEffect(() => {
+    setCurrentTeamVersion(teamVersion);
+    if (pendingLeaderTransfer.current?.version !== teamVersion) pendingLeaderTransfer.current = null;
+  }, [teamVersion]);
 
   async function loadCandidates(term: string, nextCursor: string, generation: number) {
     setSearching(true);
@@ -191,9 +199,58 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     }
   }
 
+  async function transferLeader(member: Member) {
+    if (!canTransferLeader || !canManage || member.member_role !== 'MEMBER' || busyId) return;
+    if (!(await confirmAction(`Đặt ${member.display_name} làm trưởng đội? Trưởng đội hiện tại sẽ trở thành thành viên thường; sau đó bạn có thể đưa người đó ra khỏi đội.`))) return;
+    if (!Number.isInteger(currentTeamVersion) || currentTeamVersion < 1) {
+      setError('Chưa tải được phiên bản đội. Hãy làm mới danh sách đội rồi thử lại.');
+      return;
+    }
+    let pending = pendingLeaderTransfer.current;
+    if (!pending || pending.userId !== member.user_id || pending.version !== currentTeamVersion) {
+      pending = { userId: member.user_id, version: currentTeamVersion, key: newCommandKey() };
+      pendingLeaderTransfer.current = pending;
+    }
+    setBusyId(member.user_id);
+    setError('');
+    try {
+      const result = await api<{ team_id: string; leader_user_id: string; version: number }>(
+        'response', `/teams/${teamId}/leader`, {
+          method: 'POST',
+          idempotencyKey: pending.key,
+          body: { user_id: member.user_id, expected_version: currentTeamVersion },
+        }
+      );
+      pendingLeaderTransfer.current = null;
+      setCurrentTeamVersion(result.version);
+      setMemberCursor('');
+      setRevision((value) => value + 1);
+      toast.success(`Đã chuyển quyền trưởng đội cho ${member.display_name}. Trưởng đội cũ giờ là thành viên thường và có thể được đưa ra khỏi đội.`);
+      onTeamChanged?.(result.version);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') {
+        pendingLeaderTransfer.current = null;
+        toast.warning('Đội đã được cập nhật ở phiên khác. Đang tải lại dữ liệu; hãy kiểm tra rồi thử lại.');
+        onTeamChanged?.();
+        setError('');
+        return;
+      }
+      if (cause instanceof ApiError && cause.code === 'STATE_TRANSITION_INVALID') {
+        pendingLeaderTransfer.current = null;
+        setError('Thành viên này chưa đủ điều kiện làm trưởng đội. Hãy chọn người có quyền Tình nguyện viên đang hoạt động.');
+        return;
+      }
+      setError(cause instanceof Error ? cause.message : 'Chưa chuyển được quyền trưởng đội.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
   return <section className="team-members" aria-label="Thành viên đội">
     <div className="team-members-heading">
-      <div><h3>Thành viên đội</h3><p className="muted">{canManage ? 'Bạn có thể thêm hoặc đưa thành viên ra khỏi đội.' : 'Danh sách người đang tham gia đội.'}</p></div>
+      <div><h3>Thành viên đội</h3><p className="muted">{canManage ? 'Bạn có thể thêm hoặc đưa thành viên ra khỏi đội.' : 'Danh sách người đang tham gia đội.'}</p>
+        {canTransferLeader && <p className="muted">Để đưa trưởng đội hiện tại ra khỏi đội, hãy đặt một thành viên đủ điều kiện làm trưởng đội trước.</p>}
+      </div>
       <div className="team-members-heading-actions">
         {members.length > 0 && <span className="chip">{members.length}{memberNext ? '+' : ''} người</span>}
         {canManage && <button type="button" className="button team-member-open-add" onClick={onOpenAdd}>Thêm thành viên</button>}
@@ -206,7 +263,10 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       {members.map((member) => <article className="team-member-row" key={member.user_id}>
         <div className="team-member-avatar" aria-hidden="true">{member.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</div>
         <div className="team-member-identity"><strong>{member.display_name}</strong><span>{member.member_role === 'LEADER' ? 'Trưởng đội' : 'Thành viên'}</span></div>
-        {canManage && member.member_role !== 'LEADER' && <button type="button" className="button secondary team-member-remove" aria-label={`Đưa ${member.display_name} ra khỏi đội`} disabled={Boolean(busyId)} onClick={() => void remove(member)}>Đưa ra khỏi đội</button>}
+        {canManage && member.member_role === 'MEMBER' && <div className="team-member-actions">
+          {canTransferLeader && <button type="button" className="button secondary team-member-transfer" aria-label={`Đặt ${member.display_name} làm trưởng đội`} disabled={Boolean(busyId)} onClick={() => void transferLeader(member)}>Đặt làm trưởng đội</button>}
+          <button type="button" className="button secondary team-member-remove" aria-label={`Đưa ${member.display_name} ra khỏi đội`} disabled={Boolean(busyId)} onClick={() => void remove(member)}>Đưa ra khỏi đội</button>
+        </div>}
       </article>)}
     </div>
     <ListNav page={memberPage} hasNext={Boolean(memberNext)} loading={loading} onPrev={prevMembers} onNext={() => memberNext && setMemberCursor(memberNext)} count={members.length} noun="thành viên" />

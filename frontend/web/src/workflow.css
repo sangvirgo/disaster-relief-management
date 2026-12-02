@@ -309,6 +309,7 @@
 .team-members-heading p, .team-member-add p { margin: 0 0 14px; }
 .team-member-list, .team-member-candidates { display: grid; gap: 8px; }
 .team-member-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 13px; background: #fff; border: 1px solid #e0e8f2; border-radius: 12px; }
+.team-member-actions { display: flex; align-items: center; justify-content: flex-end; flex: none; flex-wrap: wrap; gap: 8px; }
 .team-member-avatar { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; background: #e9f1ff; color: #2256aa; font-weight: 700; }
 .team-member-identity { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .team-member-identity strong, .team-member-identity span { overflow-wrap: anywhere; }
@@ -326,6 +327,7 @@
 @media (max-width: 620px) {
   .team-members { padding: 16px; }
   .team-member-row { flex-wrap: wrap; }
+  .team-member-actions { width: 100%; flex-direction: column; }
   .team-member-row .button { width: 100%; }
   .team-member-search-row { flex-direction: column; }
 }
