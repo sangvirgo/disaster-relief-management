@@ -99,10 +99,13 @@ export function CoordinatorTeams({ user }: { user: Me }) {
     return () => { live = false; };
   }, [revision]);
 
-  const refresh = (updatedTeamVersion?: number) => {
-    if (updatedTeamVersion !== undefined && selected) setLeaderVersionOverride({ teamId: selected.id, version: updatedTeamVersion });
+  const refresh = () => {
     setRevision((current) => current + 1);
     teamPages.reload();
+  };
+  const refreshAfterTeamChange = (updatedTeamVersion?: number) => {
+    if (updatedTeamVersion !== undefined && selected) setLeaderVersionOverride({ teamId: selected.id, version: updatedTeamVersion });
+    refresh();
   };
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
@@ -178,7 +181,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       </div>
       {isAdmin && <section hidden={detailTab !== 'members'} role="tabpanel" aria-labelledby="team-detail-tab-members" className="team-member-section" aria-label="Thành viên đội">
         <TeamMembers key={`${selected.id}-${revision}`} teamId={selected.id} teamVersion={selectedTeamVersion} canTransferLeader={isAdmin} readOnly={!isAdmin} onManageChange={ignoreManageChange} addOpen={addMemberOpen}
-          onOpenAdd={() => setAddMemberOpen(true)} onCloseAdd={() => { setAddMemberOpen(false); refresh(); }} onTeamChanged={(version) => refresh(version)} />
+          onOpenAdd={() => setAddMemberOpen(true)} onCloseAdd={() => { setAddMemberOpen(false); refresh(); }} onTeamChanged={(version) => refreshAfterTeamChange(version)} />
       </section>}
     </DetailSurface>}
   </div>;
