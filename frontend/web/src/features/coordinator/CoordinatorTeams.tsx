@@ -145,7 +145,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
     {canManageExternal && <DetailSurface modal open={showCreate} onClose={() => setShowCreate(false)} label={externalCreate ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'} className="team-create-dialog">
       {showCreate && <TeamCreateForm externalOnly={externalCreate || !isAdmin} skills={skills} onSuccess={() => { setShowCreate(false); toast.success('Đã thêm đội.'); refresh(); }} />}
     </DetailSurface>}
-    {selected && <DetailSurface key={`${selected.id}:${selectedTeamVersion}`} modal open protectUnsaved onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
+    {selected && <DetailSurface key={`${selected.id}:${selectedTeamVersion}`} modal open protectUnsaved scrollBody onClose={closeDetail} label={`Chi tiết đội ${selected.name}`} heading={selected.name} className="team-detail-dialog">
       <Tabs items={[{id: 'overview', label: 'Tổng quan'}, ...((isAdmin || (external && (canManageExternal || canReportPosition))) ? [{id: 'manage', label: 'Cập nhật đội'}] : []), ...(isAdmin ? [{id: 'members', label: 'Thành viên'}] : [])]} value={detailTab} onChange={setDetailTab} ariaLabel="Chi tiết đội cứu hộ" idBase="team-detail" />
       <div hidden={detailTab !== 'overview'} role="tabpanel" aria-labelledby="team-detail-tab-overview">
       <TeamFacts team={selected} />

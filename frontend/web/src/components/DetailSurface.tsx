@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DetailCloseButton } from './DetailCloseButton';
+import { confirmAction } from './confirmAction';
 import { useModalScrollLock } from './modalScrollLock';
 
 export function DetailSurface({ modal, open, onClose, children, label = 'Chi tiết biên nhận', className = '', heading, headerActions, explicitCloseOnly = false, protectUnsaved = false, hasUnsavedChanges, canClose, scrollBody = false }: {
@@ -10,6 +11,7 @@ export function DetailSurface({ modal, open, onClose, children, label = 'Chi ti�
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closePending = useRef(false);
   const [closing, setClosing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const unsaved = hasUnsavedChanges ?? dirty;
@@ -22,17 +24,24 @@ export function DetailSurface({ modal, open, onClose, children, label = 'Chi ti�
   }, [open, protectUnsaved, unsaved]);
   useModalScrollLock(modal && open);
   useEffect(() => {
-    if (modal && open) { setClosing(false); ref.current?.showModal(); }
+    if (!open) closePending.current = false;
+    if (modal && open) { setClosing(false); closePending.current = false; ref.current?.showModal(); }
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [modal, open]);
-  function close() {
+  async function close() {
+    if (closePending.current) return;
     if (canClose && !canClose()) return;
-    if (protectUnsaved && unsaved && !window.confirm('Bạn có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?')) return;
+    closePending.current = true;
+    if (protectUnsaved && unsaved && !(await confirmAction('Bạn có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?', { title: 'Bỏ thay đổi chưa lưu?', tone: 'warning' }))) {
+      closePending.current = false;
+      return;
+    }
     if (!modal) { onClose(); return; }
     setClosing(true);
     timer.current = setTimeout(() => { ref.current?.close(); onClose(); }, 180);
   }
-  const header = open && (heading ? <div className="detail-surface-header"><h2>{heading}</h2><div className="detail-surface-header__actions">{headerActions}<DetailCloseButton onClick={close} /></div></div> : <DetailCloseButton onClick={close} />);
+  const requestClose = () => { void close(); };
+  const header = open && (heading ? <div className="detail-surface-header"><h2>{heading}</h2><div className="detail-surface-header__actions">{headerActions}<DetailCloseButton onClick={requestClose} /></div></div> : <DetailCloseButton onClick={requestClose} />);
   if (!modal) return <section className={`card detail-panel-card ${open ? 'is-open' : ''} ${className}`}>
     {header}{children}
   </section>;
@@ -43,7 +52,7 @@ export function DetailSurface({ modal, open, onClose, children, label = 'Chi ti�
       if (event.target !== event.currentTarget) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!explicitCloseOnly) close();
+      if (!explicitCloseOnly) requestClose();
     }}>
     {header}{scrollBody ? <div className="detail-surface-body">{children}</div> : children}
   </dialog>;
