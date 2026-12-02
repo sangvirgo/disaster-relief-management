@@ -175,8 +175,8 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
             onClear={() => setOverviewPage(0)}
             actions={<>
               <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Làm mới</button>
-              <button type="button" className="button secondary" aria-expanded={managementOpen} aria-controls="campaign-management-panel"
-                onClick={() => setManagementOpen((value) => !value)}>{managementOpen ? 'Ẩn quản lý' : 'Quản lý chiến dịch'}</button>
+              {!isScopedCoordinator && <button type="button" className="button secondary" aria-expanded={managementOpen} aria-controls="campaign-management-panel"
+                onClick={() => setManagementOpen((value) => !value)}>{managementOpen ? 'Ẩn quản lý' : 'Quản lý chiến dịch'}</button>}
             </>} />
 
           {filteredCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
@@ -215,9 +215,9 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
             onNext={() => setOverviewPage((page) => Math.min(overviewPageCount - 1, page + 1))}
             count={visibleCampaigns.length} noun="chiến dịch" />
 
-          <div id="campaign-management-panel" className="campaign-overview__expanded" hidden={!managementOpen}>
-            {managementOpen && <Campaigns canManage={!isScopedCoordinator} canSetup={!isScopedCoordinator} />}
-          </div>
+          {!isScopedCoordinator && <div id="campaign-management-panel" className="campaign-overview__expanded" hidden={!managementOpen}>
+            {managementOpen && <Campaigns canManage canSetup />}
+          </div>}
         </section>
       </div>
     </>}

@@ -847,7 +847,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
                 onChangeText={setResolutionNote}
                 placeholder="Nhập kết quả đối chiếu, giải thích và hướng xử lý gửi tới người quyên góp..."
                 maxLength={2000}
-                style={{ minHeight: 96, textAlignVertical: 'top' }}
+                style={[styles.textInput, styles.textArea]}
               />
             </ScrollView>
 
@@ -1216,6 +1216,20 @@ const styles = StyleSheet.create({
     color: THEME.colors.text.primary,
     marginTop: 4,
     lineHeight: 18,
+  },
+  textInput: {
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  textArea: {
+    minHeight: 96,
+    textAlignVertical: 'top',
   },
   modalFooter: {
     flexDirection: 'row',

@@ -287,7 +287,7 @@ export function MissionPlanner({
                     onClick={() => setReviewId(sos.id)}
                   >
                     {['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status)
-                      ? 'Xác minh / chọn P'
+                      ? 'Xác minh / chọn mức ưu tiên'
                       : 'Xem SOS'}
                   </button>
                 </td>

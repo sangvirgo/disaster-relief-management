@@ -6,13 +6,18 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertTriangle,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileText,
   Plus,
   Search,
   Trash2,
@@ -60,6 +65,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const [lines, setLines] = useState<EditableCountLine[]>(initialLines);
+  const [expandedExtras, setExpandedExtras] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState('');
   const [pickerVisible, setPickerVisible] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
@@ -75,6 +81,10 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       return item.name.toLowerCase().includes(q);
     });
   }, [catalogItems, itemSearch, usedItemIds]);
+
+  const toggleExtras = (itemId: string) => {
+    setExpandedExtras((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
+  };
 
   const updateLine = (index: number, patch: Partial<EditableCountLine>) => {
     setValidationError(null);
@@ -231,15 +241,15 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
     mode === 'confirm'
       ? 'Xác nhận kiểm đếm độc lập (Lần 2)'
       : mode === 'held-release'
-        ? 'Cập nhật chuyển hàng tạm giữ sang tiếp nhận'
+        ? 'Chuyển hàng tạm giữ sang tiếp nhận'
         : 'Ghi nhận số liệu kiểm đếm';
 
   const subtitle =
     mode === 'confirm'
-      ? 'Nhập lại số lượng thực tế bạn tự kiểm đếm độc lập. Nếu trùng khớp hoàn toàn với lần 1, hệ thống sẽ tự động duyệt và ghi sổ kho.'
+      ? 'Nhập lại số lượng thực tế bạn tự đếm. Trùng khớp lần 1 sẽ tự động duyệt và ghi sổ kho.'
       : mode === 'held-release'
-        ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận. Sau khi gửi, cần một người duyệt khác duyệt và nhập bổ sung.'
-        : 'Đảm bảo: Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối cho từng vật phẩm.';
+        ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận để gửi duyệt bổ sung.'
+        : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối. Nhập Kiểm đếm sẽ tự điền Tiếp nhận.';
 
   const submitLabel =
     mode === 'confirm'
@@ -250,143 +260,249 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <Text style={styles.sectionSubtitle}>{subtitle}</Text>
+      {/* Header gọn */}
+      <View style={styles.headerRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sectionTitle}>{title}</Text>
+          <Text style={styles.sectionSubtitle}>{subtitle}</Text>
+        </View>
+        <View style={styles.countBadge}>
+          <Text style={styles.countBadgeText}>{lines.length} mục</Text>
+        </View>
+      </View>
 
-      {lines.map((line, index) => {
-        const counted = parseNonNegativeDecimal(line.counted_quantity || '0') ?? 0;
-        const accepted = parseNonNegativeDecimal(line.accepted_quantity || '0') ?? 0;
-        const held = parseNonNegativeDecimal(line.held_quantity || '0') ?? 0;
-        const rejected = parseNonNegativeDecimal(line.rejected_quantity || '0') ?? 0;
-        const factor = Math.pow(10, line.unit_scale);
-        const isBalanced =
-          Math.round(counted * factor) ===
-          Math.round(accepted * factor) + Math.round(held * factor) + Math.round(rejected * factor);
-        const origHeldNum = parseNonNegativeDecimal(line.original_held ?? line.held_quantity) ?? 0;
+      {/* Khung danh sách vật phẩm liền mạch */}
+      {lines.length > 0 ? (
+        <View style={styles.sheetBox}>
+          {lines.map((line, index) => {
+            const counted = parseNonNegativeDecimal(line.counted_quantity || '0') ?? 0;
+            const accepted = parseNonNegativeDecimal(line.accepted_quantity || '0') ?? 0;
+            const held = parseNonNegativeDecimal(line.held_quantity || '0') ?? 0;
+            const rejected = parseNonNegativeDecimal(line.rejected_quantity || '0') ?? 0;
+            const factor = Math.pow(10, line.unit_scale);
+            const isBalanced =
+              Math.round(counted * factor) ===
+              Math.round(accepted * factor) + Math.round(held * factor) + Math.round(rejected * factor);
+            const origHeldNum = parseNonNegativeDecimal(line.original_held ?? line.held_quantity) ?? 0;
+            const isExtraOpen = Boolean(expandedExtras[line.item_id]);
+            const hasExtraData = Boolean(line.condition_note.trim() || line.expiry_date.trim());
+            const isLast = index === lines.length - 1;
 
-        return (
-          <View key={line.item_id} style={styles.lineCard}>
-            <View style={styles.lineHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemName}>{line.item_name}</Text>
-                <Text style={styles.itemUnit}>
-                  Đơn vị: {line.unit_name}
-                  {line.declared_quantity !== null && line.declared_quantity !== undefined && mode !== 'confirm'
-                    ? ` · Khai báo: ${formatDecimalInput(line.declared_quantity)}`
-                    : ''}
-                </Text>
-              </View>
-              {mode === 'count' && (
-                <TouchableOpacity
-                  onPress={() => handleRemoveItem(index)}
-                  style={styles.removeBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Trash2 size={16} color={THEME.colors.emergency.main} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {mode === 'held-release' && origHeldNum > 0 && (
-              <TouchableOpacity
-                style={styles.quickReleaseBtn}
-                onPress={() => handleReleaseAllHeld(index)}
-                activeOpacity={0.8}
+            return (
+              <View
+                key={line.item_id}
+                style={[
+                  styles.itemRow,
+                  index % 2 === 1 && styles.itemRowAlt,
+                  !isLast && styles.itemRowDivider,
+                ]}
               >
-                <CheckCircle2 size={14} color={THEME.colors.success.dark} />
-                <Text style={styles.quickReleaseText}>
-                  Chuyển hết {formatDecimalInput(origHeldNum)} {line.unit_name} tạm giữ sang tiếp nhận
-                </Text>
-              </TouchableOpacity>
-            )}
+                {/* Tên vật phẩm + đơn vị + trạng thái */}
+                <View style={styles.itemHeader}>
+                  <View style={styles.itemTitleWrap}>
+                    <Text style={styles.itemName} numberOfLines={1}>
+                      {line.item_name}
+                    </Text>
+                    <View style={styles.itemMetaRow}>
+                      <Text style={styles.itemUnit}>{line.unit_name}</Text>
+                      {line.declared_quantity !== null &&
+                        line.declared_quantity !== undefined &&
+                        mode !== 'confirm' && (
+                          <View style={styles.declaredPill}>
+                            <Text style={styles.declaredPillText}>
+                              Khai báo: {formatDecimalInput(line.declared_quantity)}
+                            </Text>
+                          </View>
+                        )}
+                    </View>
+                  </View>
 
-            <View style={styles.qtyGrid}>
-              <View style={styles.qtyCell}>
-                <CompactTextInput
-                  label="Kiểm đếm"
-                  required
-                  keyboardType="decimal-pad"
-                  editable={mode !== 'held-release'}
-                  value={line.counted_quantity}
-                  onChangeText={(text) => updateLine(index, { counted_quantity: text })}
-                  placeholder="0"
-                />
-              </View>
-              <View style={styles.qtyCell}>
-                <CompactTextInput
-                  label="Tiếp nhận"
-                  required
-                  keyboardType="decimal-pad"
-                  value={line.accepted_quantity}
-                  onChangeText={(text) => updateLine(index, { accepted_quantity: text })}
-                  placeholder="0"
-                />
-              </View>
-              <View style={styles.qtyCell}>
-                <CompactTextInput
-                  label="Tạm giữ"
-                  required
-                  keyboardType="decimal-pad"
-                  value={line.held_quantity}
-                  onChangeText={(text) => updateLine(index, { held_quantity: text })}
-                  placeholder="0"
-                />
-              </View>
-              <View style={styles.qtyCell}>
-                <CompactTextInput
-                  label="Từ chối"
-                  required
-                  keyboardType="decimal-pad"
-                  editable={mode !== 'held-release'}
-                  value={line.rejected_quantity}
-                  onChangeText={(text) => updateLine(index, { rejected_quantity: text })}
-                  placeholder="0"
-                />
-              </View>
-            </View>
+                  <View style={styles.itemHeaderRight}>
+                    {isBalanced ? (
+                      <View style={styles.okPill}>
+                        <CheckCircle2 size={12} color={THEME.colors.success.dark} />
+                        <Text style={styles.okPillText}>Khớp</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.warnPill}>
+                        <AlertTriangle size={12} color={THEME.colors.emergency.main} />
+                        <Text style={styles.warnPillText}>Lệch</Text>
+                      </View>
+                    )}
 
-            {!isBalanced && (
-              <View style={styles.mismatchHint}>
-                <AlertTriangle size={13} color={THEME.colors.emergency.main} />
-                <Text style={styles.mismatchHintText}>
-                  Tiếp nhận + Tạm giữ + Từ chối phải bằng đúng Kiểm đếm.
-                </Text>
-              </View>
-            )}
-
-            {mode !== 'confirm' && (
-              <View style={styles.extraFieldsRow}>
-                <View style={{ flex: 1 }}>
-                  <CompactTextInput
-                    label="Tình trạng (tùy chọn)"
-                    value={line.condition_note}
-                    onChangeText={(text) => updateLine(index, { condition_note: text })}
-                    placeholder="Ví dụ: Còn nguyên thùng"
-                    maxLength={200}
-                  />
+                    {mode === 'count' && (
+                      <TouchableOpacity
+                        onPress={() => handleRemoveItem(index)}
+                        style={styles.removeBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Trash2 size={15} color={THEME.colors.text.muted} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
-                <View style={{ width: 132 }}>
-                  <CompactTextInput
-                    label="Hạn SD (YYYY-MM-DD)"
-                    value={line.expiry_date}
-                    onChangeText={(text) => updateLine(index, { expiry_date: text })}
-                    placeholder="2027-06-30"
-                    maxLength={10}
-                  />
-                </View>
-              </View>
-            )}
-          </View>
-        );
-      })}
 
-      {mode !== 'held-release' && catalogItems.length > 0 && (
+                {mode === 'held-release' && origHeldNum > 0 && (
+                  <TouchableOpacity
+                    style={styles.quickReleaseBtn}
+                    onPress={() => handleReleaseAllHeld(index)}
+                    activeOpacity={0.8}
+                  >
+                    <CheckCircle2 size={13} color={THEME.colors.success.dark} />
+                    <Text style={styles.quickReleaseText}>
+                      Chuyển hết {formatDecimalInput(origHeldNum)} {line.unit_name} tạm giữ → tiếp nhận
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* 4 ô số lượng gọn trên cùng 1 hàng */}
+                <View style={styles.qtyRow}>
+                  <View style={styles.qtyCol}>
+                    <Text style={styles.qtyLabel}>Kiểm đếm</Text>
+                    <TextInput
+                      style={[
+                        styles.qtyInput,
+                        mode === 'held-release' && styles.qtyInputDisabled,
+                      ]}
+                      keyboardType="decimal-pad"
+                      editable={mode !== 'held-release'}
+                      value={line.counted_quantity}
+                      onChangeText={(text) => updateLine(index, { counted_quantity: text })}
+                      placeholder="0"
+                      placeholderTextColor={THEME.colors.text.muted}
+                      selectTextOnFocus
+                    />
+                  </View>
+
+                  <View style={styles.qtyCol}>
+                    <Text style={[styles.qtyLabel, { color: THEME.colors.success.dark }]}>Tiếp nhận</Text>
+                    <TextInput
+                      style={[styles.qtyInput, styles.qtyInputSuccess]}
+                      keyboardType="decimal-pad"
+                      value={line.accepted_quantity}
+                      onChangeText={(text) => updateLine(index, { accepted_quantity: text })}
+                      placeholder="0"
+                      placeholderTextColor={THEME.colors.text.muted}
+                      selectTextOnFocus
+                    />
+                  </View>
+
+                  <View style={styles.qtyCol}>
+                    <Text style={[styles.qtyLabel, { color: THEME.colors.warning.dark }]}>Tạm giữ</Text>
+                    <TextInput
+                      style={[styles.qtyInput, styles.qtyInputWarning]}
+                      keyboardType="decimal-pad"
+                      value={line.held_quantity}
+                      onChangeText={(text) => updateLine(index, { held_quantity: text })}
+                      placeholder="0"
+                      placeholderTextColor={THEME.colors.text.muted}
+                      selectTextOnFocus
+                    />
+                  </View>
+
+                  <View style={styles.qtyCol}>
+                    <Text style={[styles.qtyLabel, { color: THEME.colors.emergency.main }]}>Từ chối</Text>
+                    <TextInput
+                      style={[
+                        styles.qtyInput,
+                        styles.qtyInputDanger,
+                        mode === 'held-release' && styles.qtyInputDisabled,
+                      ]}
+                      keyboardType="decimal-pad"
+                      editable={mode !== 'held-release'}
+                      value={line.rejected_quantity}
+                      onChangeText={(text) => updateLine(index, { rejected_quantity: text })}
+                      placeholder="0"
+                      placeholderTextColor={THEME.colors.text.muted}
+                      selectTextOnFocus
+                    />
+                  </View>
+                </View>
+
+                {!isBalanced && (
+                  <Text style={styles.mismatchInline}>
+                    Tổng Tiếp nhận + Tạm giữ + Từ chối chưa bằng Kiểm đếm.
+                  </Text>
+                )}
+
+                {/* Nút mở rộng Tình trạng / HSD gọn gàng */}
+                {mode !== 'confirm' && (
+                  <View style={styles.extraWrap}>
+                    <TouchableOpacity
+                      style={styles.extraToggle}
+                      onPress={() => toggleExtras(line.item_id)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={styles.extraToggleLeft}>
+                        <FileText size={12} color={THEME.colors.text.secondary} />
+                        <Text style={styles.extraToggleText} numberOfLines={1}>
+                          {hasExtraData
+                            ? [
+                                line.condition_note.trim() || null,
+                                line.expiry_date.trim() ? `HSD: ${line.expiry_date.trim()}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : 'Thêm tình trạng / hạn sử dụng'}
+                        </Text>
+                      </View>
+                      {isExtraOpen ? (
+                        <ChevronUp size={14} color={THEME.colors.text.secondary} />
+                      ) : (
+                        <ChevronDown size={14} color={THEME.colors.text.secondary} />
+                      )}
+                    </TouchableOpacity>
+
+                    {isExtraOpen && (
+                      <View style={styles.extraFieldsRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.miniFieldLabel}>Tình trạng</Text>
+                          <TextInput
+                            style={styles.miniInput}
+                            value={line.condition_note}
+                            onChangeText={(text) => updateLine(index, { condition_note: text })}
+                            placeholder="VD: Nguyên thùng"
+                            placeholderTextColor={THEME.colors.text.muted}
+                            maxLength={200}
+                          />
+                        </View>
+                        <View style={{ width: 122 }}>
+                          <View style={styles.miniLabelRow}>
+                            <Calendar size={11} color={THEME.colors.text.secondary} />
+                            <Text style={styles.miniFieldLabel}>HSD (YYYY-MM-DD)</Text>
+                          </View>
+                          <TextInput
+                            style={styles.miniInput}
+                            value={line.expiry_date}
+                            onChangeText={(text) => updateLine(index, { expiry_date: text })}
+                            placeholder="2027-06-30"
+                            placeholderTextColor={THEME.colors.text.muted}
+                            maxLength={10}
+                          />
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.emptySheet}>
+          <Text style={styles.emptySheetText}>
+            Chưa có vật phẩm nào. Nhấn nút bên dưới để chọn từ danh mục.
+          </Text>
+        </View>
+      )}
+
+      {mode === 'count' && availableCatalog.length > 0 && (
         <TouchableOpacity
           style={styles.addItemBtn}
           onPress={() => setPickerVisible(true)}
           activeOpacity={0.8}
         >
-          <Plus size={16} color={THEME.colors.primary.main} />
+          <Plus size={15} color={THEME.colors.primary.main} />
           <Text style={styles.addItemBtnText}>Thêm vật phẩm từ danh mục</Text>
         </TouchableOpacity>
       )}
@@ -397,9 +513,10 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
             label="Ghi chú kiểm đếm (tùy chọn)"
             value={note}
             onChangeText={setNote}
-            placeholder="Nhập ghi chú về tình trạng hàng hóa..."
+            placeholder="Nhập ghi chú chung về lô hàng..."
             multiline
             maxLength={500}
+            style={[styles.textInput, styles.textArea]}
           />
         </View>
       )}
@@ -420,7 +537,10 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
         {submitting ? (
           <ActivityIndicator size="small" color="#FFFFFF" />
         ) : (
-          <Text style={styles.submitBtnText}>{submitLabel}</Text>
+          <>
+            <CheckCircle2 size={17} color="#FFFFFF" />
+            <Text style={styles.submitBtnText}>{submitLabel}</Text>
+          </>
         )}
       </TouchableOpacity>
 
@@ -445,6 +565,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
               <CompactTextInput
                 label="Tìm vật phẩm"
                 containerStyle={{ flex: 1 }}
+                style={styles.textInput}
                 value={itemSearch}
                 onChangeText={setItemSearch}
                 placeholder="Nhập tên vật phẩm..."
@@ -488,45 +609,125 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.surface.border,
     marginBottom: 14,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12,
+  },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: THEME.colors.text.primary,
   },
   sectionSubtitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: THEME.colors.text.secondary,
-    marginTop: 4,
-    marginBottom: 12,
-    lineHeight: 18,
+    marginTop: 3,
+    lineHeight: 17,
   },
-  lineCard: {
-    backgroundColor: THEME.colors.surface.background,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
+  countBadge: {
+    backgroundColor: THEME.colors.primary.bg,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  countBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  sheetBox: {
     borderWidth: 1,
     borderColor: THEME.colors.surface.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
   },
-  lineHeader: {
+  itemRow: {
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  itemRowAlt: {
+    backgroundColor: '#FAFCFF',
+  },
+  itemRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  itemHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
+  itemTitleWrap: {
+    flex: 1,
+  },
   itemName: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: THEME.colors.text.primary,
   },
-  itemUnit: {
-    fontSize: 12,
-    color: THEME.colors.text.secondary,
+  itemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 2,
   },
+  itemUnit: {
+    fontSize: 11.5,
+    color: THEME.colors.text.secondary,
+  },
+  declaredPill: {
+    backgroundColor: THEME.colors.primary.bg,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  declaredPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  itemHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  okPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: THEME.colors.success.bg,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  okPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.colors.success.dark,
+  },
+  warnPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: THEME.colors.emergency.bg,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  warnPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.colors.emergency.main,
+  },
   removeBtn: {
-    padding: 4,
-    marginLeft: 8,
+    padding: 3,
   },
   quickReleaseBtn: {
     flexDirection: 'row',
@@ -534,56 +735,143 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: THEME.colors.success.bg,
     borderRadius: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    marginBottom: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    marginBottom: 8,
   },
   quickReleaseText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: THEME.colors.success.dark,
     flex: 1,
   },
-  qtyGrid: {
+  qtyRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
-  qtyCell: {
-    width: '48%',
+  qtyCol: {
+    flex: 1,
   },
-  mismatchHint: {
+  qtyLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.colors.text.secondary,
+    marginBottom: 3,
+    textAlign: 'center',
+  },
+  qtyInput: {
+    height: 36,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+    paddingHorizontal: 4,
+    paddingVertical: 0,
+  },
+  qtyInputSuccess: {
+    borderColor: THEME.colors.success.border,
+    backgroundColor: '#F6FEF9',
+    color: THEME.colors.success.dark,
+  },
+  qtyInputWarning: {
+    borderColor: THEME.colors.warning.border,
+    backgroundColor: '#FFFDF5',
+    color: THEME.colors.warning.dark,
+  },
+  qtyInputDanger: {
+    borderColor: THEME.colors.emergency.border,
+    backgroundColor: '#FFF8F8',
+    color: THEME.colors.emergency.main,
+  },
+  qtyInputDisabled: {
+    backgroundColor: '#F1F5F9',
+    color: THEME.colors.text.secondary,
+  },
+  mismatchInline: {
+    fontSize: 11.5,
+    color: THEME.colors.emergency.main,
+    marginTop: 6,
+    fontWeight: '600',
+  },
+  extraWrap: {
+    marginTop: 7,
+  },
+  extraToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
+    justifyContent: 'space-between',
+    paddingVertical: 4,
   },
-  mismatchHintText: {
-    fontSize: 12,
-    color: THEME.colors.emergency.main,
+  extraToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+    paddingRight: 8,
+  },
+  extraToggleText: {
+    fontSize: 11.5,
+    color: THEME.colors.text.secondary,
     flex: 1,
   },
   extraFieldsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 8,
+    marginTop: 6,
+  },
+  miniLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  miniFieldLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: THEME.colors.text.secondary,
+    marginBottom: 3,
+  },
+  miniInput: {
+    height: 34,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 9,
+    paddingVertical: 0,
+    fontSize: 12.5,
+    color: THEME.colors.text.primary,
+  },
+  emptySheet: {
+    backgroundColor: THEME.colors.surface.background,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+  },
+  emptySheetText: {
+    fontSize: 13,
+    color: THEME.colors.text.secondary,
+    textAlign: 'center',
   },
   addItemBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: THEME.colors.primary.main,
     backgroundColor: THEME.colors.primary.bg,
-    marginTop: 2,
+    marginTop: 10,
   },
   addItemBtnText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: THEME.colors.primary.main,
   },
   errorBox: {
@@ -591,7 +879,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: THEME.colors.emergency.bg,
-    borderRadius: 12,
+    borderRadius: 10,
     padding: 10,
     marginTop: 10,
   },
@@ -601,11 +889,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   submitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
     backgroundColor: THEME.colors.primary.main,
     borderRadius: 12,
     paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginTop: 12,
   },
   submitBtnText: {
@@ -674,5 +964,19 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     color: THEME.colors.text.secondary,
     fontSize: 13,
+  },
+  textInput: {
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  textArea: {
+    minHeight: 76,
+    textAlignVertical: 'top',
   },
 });

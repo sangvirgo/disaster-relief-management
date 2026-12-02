@@ -1940,7 +1940,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               {recordedBy && <small>{recordedBy}</small>}
                             </td>
                             <td className="workspace-table__time">
-                              {timeLabel(mission.created_at)}
+                              <span>Giao nhiệm vụ: {timeLabel(mission.created_at)}</span>
                               {mission.last_occurred_at && <small>Cập nhật: {timeLabel(mission.last_occurred_at)}</small>}
                             </td>
                             <td>{notes.length > 0 ? notes.join(' · ') : (needFallbackNote ? <MissionOutcomeNote id={mission.id} /> : '—')}</td>

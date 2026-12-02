@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -34,11 +35,13 @@ import { CatalogItemOption, LogisticsApi } from '../../../api/logisticsApi';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import {
   DonationDriveItem,
+  DonationEvidenceReference,
   DonationReceiptDetail,
   ReceiptCountLinePayload,
   ReceiptReviewDecision,
 } from '../../../types/api';
 import { useAuthStore } from '../../../store/authStore';
+import { StorageService } from '../../../utils/secureStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import {
   EditableCountLine,
@@ -89,6 +92,10 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [showHeldEditor, setShowHeldEditor] = useState(false);
+  const [evidenceItems, setEvidenceItems] = useState<
+    { ref: DonationEvidenceReference; uri: string | null }[]
+  >([]);
+  const [previewPhotoUri, setPreviewPhotoUri] = useState<string | null>(null);
 
   // Review modal (REJECT / REQUEST_RECOUNT / APPROVE)
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
@@ -98,6 +105,30 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   // Release-held modal
   const [releaseModalVisible, setReleaseModalVisible] = useState(false);
   const [releaseReason, setReleaseReason] = useState('');
+
+  const loadSavedEvidence = useCallback(async (targetDeliveryId?: string) => {
+    if (!targetDeliveryId) return;
+    try {
+      const refs = await StorageService.getReviewerEvidenceRefs(targetDeliveryId);
+      if (refs.length === 0) {
+        setEvidenceItems([]);
+        return;
+      }
+      const resolved = await Promise.all(
+        refs.map(async (ref) => {
+          try {
+            const download = await LogisticsApi.getDonationEvidenceDownloadUrl(ref.id);
+            return { ref, uri: download.url };
+          } catch {
+            return { ref, uri: null };
+          }
+        }),
+      );
+      setEvidenceItems(resolved.filter((item) => item.uri !== null));
+    } catch {
+      // Không chặn màn hình nếu chưa tải được danh sách ảnh đã lưu.
+    }
+  }, []);
 
   const loadSupportingData = useCallback(async (targetDriveId?: string) => {
     try {
@@ -126,13 +157,14 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         const data = await LogisticsApi.getDonationReceipt(targetId);
         setReceipt(data);
         void loadSupportingData(data.drive_id || driveIdParam);
+        void loadSavedEvidence(data.delivery_id || deliveryIdParam);
       } catch (err) {
         setErrorMsg(getApiErrorMessage(err, 'Không thể tải chi tiết biên nhận quyên góp.'));
       } finally {
         setLoading(false);
       }
     },
-    [driveIdParam, loadSupportingData],
+    [deliveryIdParam, driveIdParam, loadSavedEvidence, loadSupportingData],
   );
 
   useFocusEffect(
@@ -142,8 +174,9 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         void loadReceipt(receiptId);
       } else {
         void loadSupportingData(driveIdParam);
+        void loadSavedEvidence(deliveryIdParam);
       }
-    }, [driveIdParam, isAuthenticated, isReviewer, loadReceipt, loadSupportingData, receiptId]),
+    }, [deliveryIdParam, driveIdParam, isAuthenticated, isReviewer, loadReceipt, loadSavedEvidence, loadSupportingData, receiptId]),
   );
 
   const onRefresh = async () => {
@@ -337,12 +370,17 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     const asset = picked.assets[0];
     setUploadingPhoto(true);
     try {
-      await LogisticsApi.uploadDonationEvidence(targetDeliveryId, {
+      const uploaded = await LogisticsApi.uploadDonationEvidence(targetDeliveryId, {
         uri: asset.uri,
         name: asset.fileName || `kiem-dem-${Date.now()}.jpg`,
         type: asset.mimeType || 'image/jpeg',
       });
-      Alert.alert('Đã tải ảnh minh chứng', 'Ảnh kiểm đếm đã được đính kèm an toàn vào phiếu quyên góp.');
+      await StorageService.addReviewerEvidenceRef(targetDeliveryId, uploaded);
+      setEvidenceItems((prev) => [
+        { ref: uploaded, uri: asset.uri },
+        ...prev.filter((item) => item.ref.id !== uploaded.id),
+      ]);
+      Alert.alert('Đã tải ảnh minh chứng', 'Ảnh kiểm đếm đã được đính kèm và hiển thị bên dưới.');
     } catch (err) {
       Alert.alert('Không thể tải ảnh minh chứng', getApiErrorMessage(err, 'Vui lòng thử lại.'));
     } finally {
@@ -440,6 +478,17 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       !isCountAuthor,
   );
 
+  const canAttachEvidence = ['DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED'].includes(status);
+
+  const canStartHeldReleaseCount = Boolean(
+    receipt &&
+      status === 'POSTED' &&
+      hasHeldItems &&
+      Boolean(review) &&
+      !canReviewExplicitly &&
+      !canReleaseHeld,
+  );
+
   if (!isAuthenticated || !isReviewer()) {
     return (
       <ScreenContainer title="Chi tiết biên nhận" onBack={() => router.back()}>
@@ -524,23 +573,65 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               </Text>
             )}
 
-            <TouchableOpacity
-              style={[styles.photoBtn, uploadingPhoto && { opacity: 0.65 }]}
-              onPress={() => {
-                void handleUploadEvidencePhoto();
-              }}
-              disabled={uploadingPhoto}
-              activeOpacity={0.8}
-            >
-              {uploadingPhoto ? (
-                <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-              ) : (
-                <>
-                  <Camera size={15} color={THEME.colors.primary.main} />
-                  <Text style={styles.photoBtnText}>Đính kèm ảnh minh chứng kiểm đếm</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {canAttachEvidence && (
+              <TouchableOpacity
+                style={[styles.photoBtn, uploadingPhoto && { opacity: 0.65 }]}
+                onPress={() => {
+                  void handleUploadEvidencePhoto();
+                }}
+                disabled={uploadingPhoto}
+                activeOpacity={0.8}
+              >
+                {uploadingPhoto ? (
+                  <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+                ) : (
+                  <>
+                    <Camera size={15} color={THEME.colors.primary.main} />
+                    <Text style={styles.photoBtnText}>
+                      {evidenceItems.length > 0
+                        ? `Đính kèm thêm ảnh minh chứng (${evidenceItems.length})`
+                        : 'Đính kèm ảnh minh chứng kiểm đếm'}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+
+            {evidenceItems.length > 0 && (
+              <View style={styles.evidenceGalleryWrap}>
+                <Text style={styles.evidenceGalleryTitle}>
+                  Ảnh minh chứng đã đính kèm ({evidenceItems.length})
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.evidenceGalleryRow}
+                >
+                  {evidenceItems.map((item) => (
+                    <TouchableOpacity
+                      key={item.ref.id}
+                      style={styles.evidenceThumbCard}
+                      onPress={() => {
+                        if (item.uri) setPreviewPhotoUri(item.uri);
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      {item.uri ? (
+                        <Image
+                          source={{ uri: item.uri }}
+                          style={styles.evidenceThumbImage}
+                          resizeMode="cover"
+                        />
+                      ) : null}
+                      <View style={styles.evidenceThumbBadge}>
+                        <CheckCircle2 size={10} color="#FFFFFF" />
+                        <Text style={styles.evidenceThumbBadgeText}>Đã lưu</Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
           </View>
 
           {/* Trường hợp chưa tạo biên nhận (DECLARED) */}
@@ -617,88 +708,204 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
           )}
 
           {/* Bảng kết quả kiểm đếm hiện tại (khi không ở chế độ ẩn) */}
-          {count && !isBlindMode && (
-            <View style={styles.card}>
-              <Text style={styles.sectionHeading}>
-                Kết quả kiểm đếm lần {count.revision}
-              </Text>
-              {status === 'POSTED' && !review && (
-                <Text style={styles.inlineWarning}>
-                  Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; phần tiếp nhận mới chưa được cộng vào tồn kho.
-                </Text>
-              )}
-              {count.note ? (
-                <Text style={styles.countNote}>Ghi chú: {count.note}</Text>
-              ) : null}
+          {count && !isBlindMode && (() => {
+            const totalItems = count.lines.length;
+            const heldItemsCount = count.lines.filter((l) => Number(l.held_quantity ?? 0) > 0).length;
+            const rejectedItemsCount = count.lines.filter((l) => Number(l.rejected_quantity ?? 0) > 0).length;
+            const alertItemsCount = count.lines.filter((l) =>
+              (l.flags ?? []).some((f) => f !== 'MATCH'),
+            ).length;
 
-              {count.lines.map((line) => (
-                <View key={line.item_id} style={styles.resultLine}>
-                  <View style={styles.resultLineHeader}>
-                    <Text style={styles.resultItemName}>{line.item_name}</Text>
-                    <Text style={styles.resultUnit}>{line.unit_name}</Text>
+            return (
+              <View style={styles.card}>
+                <View style={styles.countCardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sectionHeadingNoMargin}>
+                      Kết quả kiểm đếm lần {count.revision}
+                    </Text>
                   </View>
-
-                  <View style={styles.qtyPillRow}>
-                    <View style={styles.qtyPill}>
-                      <Text style={styles.qtyPillLabel}>Khai báo</Text>
-                      <Text style={styles.qtyPillVal}>
-                        {line.declared_quantity != null ? formatDecimalInput(line.declared_quantity) : '—'}
-                      </Text>
-                    </View>
-                    <View style={styles.qtyPill}>
-                      <Text style={styles.qtyPillLabel}>Kiểm đếm</Text>
-                      <Text style={styles.qtyPillVal}>{formatDecimalInput(line.counted_quantity)}</Text>
-                    </View>
-                    <View style={[styles.qtyPill, { backgroundColor: THEME.colors.success.bg }]}>
-                      <Text style={[styles.qtyPillLabel, { color: THEME.colors.success.dark }]}>
-                        Tiếp nhận
-                      </Text>
-                      <Text style={[styles.qtyPillVal, { color: THEME.colors.success.dark }]}>
-                        {formatDecimalInput(line.accepted_quantity)}
-                      </Text>
-                    </View>
-                    <View style={[styles.qtyPill, { backgroundColor: THEME.colors.warning.bg }]}>
-                      <Text style={[styles.qtyPillLabel, { color: THEME.colors.warning.dark }]}>
-                        Tạm giữ
-                      </Text>
-                      <Text style={[styles.qtyPillVal, { color: THEME.colors.warning.dark }]}>
-                        {formatDecimalInput(line.held_quantity)}
-                      </Text>
-                    </View>
-                    <View style={[styles.qtyPill, { backgroundColor: THEME.colors.emergency.bg }]}>
-                      <Text style={[styles.qtyPillLabel, { color: THEME.colors.emergency.main }]}>
-                        Từ chối
-                      </Text>
-                      <Text style={[styles.qtyPillVal, { color: THEME.colors.emergency.main }]}>
-                        {formatDecimalInput(line.rejected_quantity)}
-                      </Text>
-                    </View>
+                  <View style={styles.countMetaPill}>
+                    <Text style={styles.countMetaPillText}>{totalItems} vật phẩm</Text>
                   </View>
+                </View>
 
-                  {line.flags && line.flags.length > 0 && (
-                    <View style={styles.flagsRow}>
-                      {line.flags.map((flag) => {
-                        const meta = RECEIPT_FLAG_LABELS[flag];
-                        if (!meta) return null;
+                {status === 'POSTED' && !review && (
+                  <Text style={styles.inlineWarning}>
+                    Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; phần tiếp nhận mới chưa được cộng vào tồn kho.
+                  </Text>
+                )}
+
+                {count.note ? (
+                  <View style={styles.countNoteBox}>
+                    <Text style={styles.countNoteText}>Ghi chú: {count.note}</Text>
+                  </View>
+                ) : null}
+
+                {/* Thanh tóm tắt nhanh */}
+                <View style={styles.countSummaryBar}>
+                  <View style={styles.countSummaryItem}>
+                    <Text style={styles.countSummaryLabel}>Chênh lệch</Text>
+                    <Text
+                      style={[
+                        styles.countSummaryVal,
+                        alertItemsCount > 0 && { color: THEME.colors.warning.dark },
+                      ]}
+                    >
+                      {alertItemsCount}
+                    </Text>
+                  </View>
+                  <View style={styles.countSummaryDivider} />
+                  <View style={styles.countSummaryItem}>
+                    <Text style={styles.countSummaryLabel}>Có tạm giữ</Text>
+                    <Text
+                      style={[
+                        styles.countSummaryVal,
+                        heldItemsCount > 0 && { color: THEME.colors.warning.dark },
+                      ]}
+                    >
+                      {heldItemsCount}
+                    </Text>
+                  </View>
+                  <View style={styles.countSummaryDivider} />
+                  <View style={styles.countSummaryItem}>
+                    <Text style={styles.countSummaryLabel}>Có từ chối</Text>
+                    <Text
+                      style={[
+                        styles.countSummaryVal,
+                        rejectedItemsCount > 0 && { color: THEME.colors.emergency.main },
+                      ]}
+                    >
+                      {rejectedItemsCount}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Bảng đối chiếu gọn, thống nhất */}
+                <View style={styles.tableWrapper}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ flexGrow: 1 }}
+                  >
+                    <View style={styles.tableInner}>
+                      <View style={styles.tableHeaderRow}>
+                        <Text style={[styles.tableHeaderCell, styles.colItem]}>VẬT PHẨM</Text>
+                        <Text style={[styles.tableHeaderCell, styles.colNum]}>KHAI BÁO</Text>
+                        <Text style={[styles.tableHeaderCell, styles.colNum]}>KIỂM ĐẾM</Text>
+                        <Text style={[styles.tableHeaderCell, styles.colNum]}>TIẾP NHẬN</Text>
+                        <Text style={[styles.tableHeaderCell, styles.colNum]}>TẠM GIỮ</Text>
+                        <Text style={[styles.tableHeaderCell, styles.colNum]}>TỪ CHỐI</Text>
+                      </View>
+
+                      {count.lines.map((line, index) => {
+                        const acceptedNum = Number(line.accepted_quantity ?? 0);
+                        const heldNum = Number(line.held_quantity ?? 0);
+                        const rejectedNum = Number(line.rejected_quantity ?? 0);
+                        const warnFlags = (line.flags ?? []).filter((f) => f !== 'MATCH');
+                        const isMatched = (line.flags ?? []).includes('MATCH') && warnFlags.length === 0;
+                        const isLast = index === count.lines.length - 1;
+
                         return (
-                          <View key={flag} style={[styles.flagChip, { backgroundColor: meta.bg }]}>
-                            <Text style={[styles.flagChipText, { color: meta.color }]}>{meta.label}</Text>
+                          <View
+                            key={line.item_id}
+                            style={[
+                              styles.tableDataRow,
+                              index % 2 === 1 && styles.tableDataRowAlt,
+                              !isLast && styles.tableDataRowBorder,
+                            ]}
+                          >
+                            <View style={styles.colItem}>
+                              <View style={styles.tableItemTitleRow}>
+                                <Text style={styles.tableItemName} numberOfLines={2}>
+                                  {line.item_name}
+                                </Text>
+                                {isMatched && (
+                                  <CheckCircle2
+                                    size={13}
+                                    color={THEME.colors.success.main}
+                                    style={{ marginLeft: 4, marginTop: 1 }}
+                                  />
+                                )}
+                              </View>
+                              <Text style={styles.tableItemUnit}>{line.unit_name}</Text>
+
+                              {warnFlags.length > 0 && (
+                                <View style={styles.tableFlagsRow}>
+                                  {warnFlags.map((flag) => {
+                                    const meta = RECEIPT_FLAG_LABELS[flag];
+                                    if (!meta) return null;
+                                    return (
+                                      <View
+                                        key={flag}
+                                        style={[styles.tableFlagPill, { backgroundColor: meta.bg }]}
+                                      >
+                                        <Text
+                                          style={[styles.tableFlagText, { color: meta.color }]}
+                                        >
+                                          {meta.label}
+                                        </Text>
+                                      </View>
+                                    );
+                                  })}
+                                </View>
+                              )}
+
+                              {(line.condition_note || line.expiry_date) && (
+                                <Text style={styles.tableSubNote} numberOfLines={2}>
+                                  {[
+                                    line.condition_note ? line.condition_note : null,
+                                    line.expiry_date ? `HSD: ${line.expiry_date}` : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </Text>
+                              )}
+                            </View>
+
+                            <Text style={[styles.tableNumCell, styles.colNum, styles.numMuted]}>
+                              {line.declared_quantity != null
+                                ? formatDecimalInput(line.declared_quantity)
+                                : '—'}
+                            </Text>
+                            <Text style={[styles.tableNumCell, styles.colNum, styles.numPrimary]}>
+                              {formatDecimalInput(line.counted_quantity)}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.tableNumCell,
+                                styles.colNum,
+                                acceptedNum > 0 ? styles.numSuccess : styles.numZero,
+                              ]}
+                            >
+                              {formatDecimalInput(line.accepted_quantity)}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.tableNumCell,
+                                styles.colNum,
+                                heldNum > 0 ? styles.numWarning : styles.numZero,
+                              ]}
+                            >
+                              {formatDecimalInput(line.held_quantity)}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.tableNumCell,
+                                styles.colNum,
+                                rejectedNum > 0 ? styles.numDanger : styles.numZero,
+                              ]}
+                            >
+                              {formatDecimalInput(line.rejected_quantity)}
+                            </Text>
                           </View>
                         );
                       })}
                     </View>
-                  )}
-
-                  {line.condition_note ? (
-                    <Text style={styles.lineSubNote}>Tình trạng: {line.condition_note}</Text>
-                  ) : null}
-                  {line.expiry_date ? (
-                    <Text style={styles.lineSubNote}>Hạn sử dụng: {line.expiry_date}</Text>
-                  ) : null}
+                  </ScrollView>
                 </View>
-              ))}
-            </View>
-          )}
+              </View>
+            );
+          })()}
 
           {/* Form kiểm đếm lần 1 hoặc kiểm đếm lại khi COUNTING */}
           {receipt && status === 'COUNTING' && (
@@ -791,8 +998,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Chuyển hàng tạm giữ sang tiếp nhận khi POSTED và còn held_quantity > 0 */}
-          {receipt && status === 'POSTED' && hasHeldItems && (
+          {/* Chuyển hàng tạm giữ sang tiếp nhận khi POSTED, còn held_quantity > 0 và không có lượt bổ sung đang chờ */}
+          {canStartHeldReleaseCount && (
             <View style={{ marginBottom: 14 }}>
               {!showHeldEditor ? (
                 <TouchableOpacity
@@ -806,7 +1013,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                 </TouchableOpacity>
               ) : (
                 <ReceiptCountEditor
-                  key={`held-${receipt.id}-v${receipt.version}`}
+                  key={`held-${receipt!.id}-v${receipt!.version}`}
                   mode="held-release"
                   initialLines={countInitialLines}
                   catalogItems={catalogItems}
@@ -933,7 +1140,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                 onChangeText={setReviewReason}
                 placeholder="Nhập lý do chi tiết cho quyết định duyệt..."
                 maxLength={1000}
-                style={{ minHeight: 88, textAlignVertical: 'top' }}
+                style={[styles.textInput, styles.textArea]}
               />
             </ScrollView>
 
@@ -1015,7 +1222,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                 onChangeText={setReleaseReason}
                 placeholder="Ví dụ: Hàng tạm giữ đã kiểm tra đạt chất lượng và đủ điều kiện phân phát..."
                 maxLength={1000}
-                style={{ minHeight: 88, textAlignVertical: 'top' }}
+                style={[styles.textInput, styles.textArea]}
               />
             </ScrollView>
 
@@ -1042,6 +1249,36 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
+        </View>
+      </Modal>
+
+      {/* Modal xem phóng to ảnh minh chứng */}
+      <Modal
+        visible={Boolean(previewPhotoUri)}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setPreviewPhotoUri(null)}
+      >
+        <View style={styles.photoPreviewOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPreviewPhotoUri(null)}
+          />
+          <TouchableOpacity
+            style={[styles.photoPreviewCloseBtn, { top: Math.max(insets.top, 20) + 12 }]}
+            onPress={() => setPreviewPhotoUri(null)}
+            activeOpacity={0.85}
+          >
+            <X size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+          {previewPhotoUri ? (
+            <Image
+              source={{ uri: previewPhotoUri }}
+              style={styles.photoPreviewImage}
+              resizeMode="contain"
+            />
+          ) : null}
         </View>
       </Modal>
     </ScreenContainer>
@@ -1147,6 +1384,73 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.primary.main,
   },
+  evidenceGalleryWrap: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.surface.border,
+  },
+  evidenceGalleryTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.text.secondary,
+    marginBottom: 8,
+  },
+  evidenceGalleryRow: {
+    gap: 8,
+  },
+  evidenceThumbCard: {
+    width: 82,
+    height: 82,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  evidenceThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  evidenceThumbBadge: {
+    position: 'absolute',
+    left: 4,
+    bottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(4, 120, 87, 0.88)',
+    borderRadius: 999,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  evidenceThumbBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  photoPreviewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  photoPreviewCloseBtn: {
+    position: 'absolute',
+    right: 18,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoPreviewImage: {
+    width: '100%',
+    height: '78%',
+  },
   noticeRow: {
     flexDirection: 'row',
     gap: 10,
@@ -1248,76 +1552,187 @@ const styles = StyleSheet.create({
     padding: 8,
     marginBottom: 8,
   },
-  countNote: {
-    fontSize: 13,
-    color: THEME.colors.text.secondary,
-    marginBottom: 10,
-  },
-  resultLine: {
-    backgroundColor: THEME.colors.surface.background,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
-  },
-  resultLineHeader: {
+  countCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 8,
+    marginBottom: 10,
   },
-  resultItemName: {
-    fontSize: 14,
+  sectionHeadingNoMargin: {
+    fontSize: 15,
     fontWeight: '700',
     color: THEME.colors.text.primary,
-    flex: 1,
   },
-  resultUnit: {
-    fontSize: 12,
+  countMetaPill: {
+    backgroundColor: THEME.colors.primary.bg,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  countMetaPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  countNoteBox: {
+    backgroundColor: THEME.colors.surface.background,
+    borderLeftWidth: 3,
+    borderLeftColor: THEME.colors.primary.main,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 10,
+  },
+  countNoteText: {
+    fontSize: 12.5,
     color: THEME.colors.text.secondary,
-    marginLeft: 8,
+    lineHeight: 18,
   },
-  qtyPillRow: {
+  countSummaryBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    alignItems: 'center',
+    backgroundColor: THEME.colors.surface.background,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    paddingVertical: 8,
+    marginBottom: 10,
   },
-  qtyPill: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    minWidth: '18%',
+  countSummaryItem: {
+    flex: 1,
+    alignItems: 'center',
   },
-  qtyPillLabel: {
-    fontSize: 10.5,
+  countSummaryLabel: {
+    fontSize: 11,
     color: THEME.colors.text.secondary,
     fontWeight: '600',
   },
-  qtyPillVal: {
-    fontSize: 13,
+  countSummaryVal: {
+    fontSize: 15,
     fontWeight: '800',
     color: THEME.colors.text.primary,
     marginTop: 1,
   },
-  flagsRow: {
+  countSummaryDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: THEME.colors.surface.border,
+  },
+  tableWrapper: {
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+  },
+  tableInner: {
+    minWidth: '100%',
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.surface.border,
+  },
+  tableHeaderCell: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: THEME.colors.text.secondary,
+    letterSpacing: 0.3,
+  },
+  tableDataRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  tableDataRowAlt: {
+    backgroundColor: '#F8FAFC',
+  },
+  tableDataRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEF2F6',
+  },
+  colItem: {
+    flex: 1,
+    minWidth: 132,
+    paddingRight: 12,
+  },
+  colNum: {
+    width: 78,
+    paddingLeft: 10,
+    textAlign: 'right',
+  },
+  tableItemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  tableItemName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+    flexShrink: 1,
+    lineHeight: 17,
+  },
+  tableItemUnit: {
+    fontSize: 11,
+    color: THEME.colors.text.muted,
+    marginTop: 1,
+  },
+  tableFlagsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
+    gap: 4,
+    marginTop: 4,
   },
-  flagChip: {
+  tableFlagPill: {
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
   },
-  flagChipText: {
-    fontSize: 11,
+  tableFlagText: {
+    fontSize: 10,
     fontWeight: '700',
   },
-  lineSubNote: {
-    fontSize: 12,
+  tableSubNote: {
+    fontSize: 11,
     color: THEME.colors.text.secondary,
-    marginTop: 5,
+    marginTop: 3,
+    lineHeight: 15,
+  },
+  tableNumCell: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  numMuted: {
+    color: THEME.colors.text.secondary,
+    fontWeight: '600',
+  },
+  numPrimary: {
+    color: THEME.colors.text.primary,
+    fontWeight: '800',
+  },
+  numSuccess: {
+    color: THEME.colors.success.dark,
+    fontWeight: '800',
+  },
+  numWarning: {
+    color: THEME.colors.warning.dark,
+    fontWeight: '800',
+  },
+  numDanger: {
+    color: THEME.colors.emergency.main,
+    fontWeight: '800',
+  },
+  numZero: {
+    color: '#CBD5E1',
+    fontWeight: '500',
   },
   secondaryDangerBtn: {
     borderWidth: 1,
@@ -1393,6 +1808,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.text.primary,
     marginBottom: 8,
+  },
+  textInput: {
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  textArea: {
+    minHeight: 88,
+    textAlignVertical: 'top',
   },
   decisionRow: {
     flexDirection: 'row',

@@ -551,4 +551,21 @@ export const StorageService = {
   async clearPendingMissionTransition(missionId: string): Promise<void> {
     await clearSecureJson(pendingMissionTransitionKey(missionId));
   },
+
+  async getReviewerEvidenceRefs(deliveryId: string): Promise<DonationEvidenceReference[]> {
+    const sanitized = deliveryId.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const saved = await readSecureJson<DonationEvidenceReference[]>(`c48_reviewer_evidence_${sanitized}`);
+    return Array.isArray(saved) ? saved : [];
+  },
+
+  async addReviewerEvidenceRef(
+    deliveryId: string,
+    evidence: DonationEvidenceReference,
+  ): Promise<DonationEvidenceReference[]> {
+    const sanitized = deliveryId.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const existing = await this.getReviewerEvidenceRefs(deliveryId);
+    const merged = [evidence, ...existing.filter((item) => item.id !== evidence.id)].slice(0, 15);
+    await saveSecureJson(`c48_reviewer_evidence_${sanitized}`, merged);
+    return merged;
+  },
 };
