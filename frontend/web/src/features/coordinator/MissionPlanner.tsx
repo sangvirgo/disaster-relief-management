@@ -360,7 +360,7 @@ export function MissionPlanner({
               <tbody>
                 {drafts.map((d) => (
                   <tr key={d.id}>
-                    <th scope="row">…{d.id.slice(-8)}</th>
+                    <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>NV-{d.id.slice(-8).toUpperCase()}</th>
                     <td>{d.requests.length}</td>
                     <td>{stateLabel[d.status]}</td>
                     <td>
