@@ -478,7 +478,7 @@ export function Admin({ page }: { page: string }) {
           </div>
         </DetailSurface>
       )}
-      <DetailSurface modal open={Boolean(selected) || showCreate} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
+      <DetailSurface modal open={Boolean(selected) || showCreate} scrollBody={Boolean(selected)} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
         headerActions={selected && ['users', 'grants', 'overview'].includes(page) && detail ? (<details className="admin-action-menu" key={detail.id}>
           <summary aria-label="Tác vụ người dùng" title="Tác vụ người dùng">⋯</summary>
           <div className="admin-action-options">
