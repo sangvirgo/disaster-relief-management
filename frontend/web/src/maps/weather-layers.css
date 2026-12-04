@@ -40,6 +40,10 @@
 .campaign-area-map .campaign-area-circle:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
 @media (max-width: 900px) { .campaign-area-map-shell:has(.campaign-area-map__tools) .weather-bar { right: 10px; top: auto; bottom: 10px; left: 54px; } }
 .campaign-area-map__note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 10px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; color: #334155; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.campaign-area-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.campaign-area-filters button { width: auto; min-height: 32px; margin: 0; padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.campaign-area-filters button[aria-pressed='true'] { border-color: #2563eb; background: #2563eb; color: #fff; }
+.campaign-area-filters .campaign-area-filters__fit { margin-left: auto; }
 .campaign-sos-cluster span { display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 1px 4px #0f172a80; }
 .campaign-sos-cluster--urgent span { border-color: #f59e0b; }
 .campaign-sos-tooltip--urgent { border-color: #f59e0b; }

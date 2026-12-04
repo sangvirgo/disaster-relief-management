@@ -53,9 +53,20 @@ export type AreaMapCampaign = {
   label?: number;
 };
 
-/** Below this zoom nearby SOS are merged into one numbered bubble and labels show on hover only. */
-const SOS_DETAIL_ZOOM = 10;
+/** Below this zoom nearby SOS are merged into one numbered bubble; from it every SOS is drawn on its own. */
+const SOS_DETAIL_ZOOM = 14;
 const SOS_CLUSTER_PX = 48;
+/** Once the map is zoomed in, only dots that would overlap are still merged. */
+const SOS_NEAR_ZOOM = 11;
+const SOS_NEAR_CLUSTER_PX = 26;
+
+type SosFilter = 'all' | 'p1' | 'overdue' | 'unassigned';
+const SOS_FILTERS: { key: SosFilter; label: string; match: (request: AreaMapRequest) => boolean }[] = [
+  { key: 'all', label: 'Tất cả', match: () => true },
+  { key: 'p1', label: 'Ưu tiên P1', match: (request) => request.priority === 'P1' },
+  { key: 'overdue', label: 'Quá hạn', match: (request) => Boolean(request.overdue) },
+  { key: 'unassigned', label: 'Chưa có chiến dịch', match: (request) => ['UNMATCHED', 'CONFLICT'].includes(request.campaign_match_state) },
+];
 
 const heatColor = (heat: number) => (heat >= 0.66 ? '#dc2626' : heat >= 0.33 ? '#f59e0b' : '#10b981');
 
@@ -177,6 +188,7 @@ export function CampaignAreaMap({
   const requestsRef = useRef(requests);
   requestsRef.current = requests;
   const [zoom, setZoom] = useState(6);
+  const [sosFilter, setSosFilter] = useState<SosFilter>('all');
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
 
   useEffect(() => {
@@ -351,10 +363,11 @@ export function CampaignAreaMap({
     const renderer = (dotRendererRef.current ??= L.svg({ pane: 'sos-dots' }));
     const detailed = zoom >= SOS_DETAIL_ZOOM;
     const groups = new Map<string, AreaMapRequest[]>();
-    for (const request of requests) {
+    const clusterPx = zoom >= SOS_NEAR_ZOOM ? SOS_NEAR_CLUSTER_PX : SOS_CLUSTER_PX;
+    for (const request of requests.filter(SOS_FILTERS.find((item) => item.key === sosFilter)!.match)) {
       let key = request.id;
       if (!detailed) {
-        const cell = map.project([request.location.latitude, request.location.longitude], zoom).divideBy(SOS_CLUSTER_PX).floor();
+        const cell = map.project([request.location.latitude, request.location.longitude], zoom).divideBy(clusterPx).floor();
         key = `${cell.x}:${cell.y}`;
       }
       const group = groups.get(key);
@@ -382,7 +395,7 @@ export function CampaignAreaMap({
           }),
         }).on('click', () => {
           viewChosenRef.current = true;
-          map.fitBounds(bounds, { padding: [48, 48], maxZoom: 12 });
+          map.fitBounds(bounds, { padding: [48, 48], maxZoom: SOS_DETAIL_ZOOM });
         }).addTo(layer);
         continue;
       }
@@ -402,12 +415,12 @@ export function CampaignAreaMap({
         fillOpacity: 1,
         className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
       })
-        .bindTooltip(label, { permanent: detailed && (!requestColor || urgent), direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
+        .bindTooltip(label, { permanent: detailed || (urgent && zoom >= SOS_NEAR_ZOOM), direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
         .on('click', () => selectRef.current?.(request.id))
         .addTo(layer);
       markersRef.current.set(request.id, marker);
     }
-  }, [requests, requestColor, zoom]);
+  }, [requests, requestColor, zoom, sosFilter]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -479,11 +492,12 @@ export function CampaignAreaMap({
     const map = mapRef.current;
     const target = requestsRef.current.find((item) => item.id === focusId);
     if (!map || !target) return;
+    setSosFilter('all');
     containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     map.invalidateSize();
     map.stop();
     const at = L.latLng(target.location.latitude, target.location.longitude);
-    map.flyTo(at, Math.max(map.getZoom(), 12), { duration: 0.8 });
+    map.flyTo(at, Math.max(map.getZoom(), SOS_DETAIL_ZOOM), { duration: 0.8 });
     // The dot only exists once the zoom has left the clustered levels.
     const reveal = window.setTimeout(() => markersRef.current.get(target.id)?.bringToFront().openTooltip(), 1000);
     const ring = L.marker(at, {
@@ -504,6 +518,21 @@ export function CampaignAreaMap({
   return (
     <>
       {note && <p className="campaign-area-map__note">{note}{requests.length > 1 && <span>Số trong chấm: nhiều SOS gần nhau, bấm để phóng to.</span>}</p>}
+      {requests.length > 1 && <div className="campaign-area-filters" role="group" aria-label="Lọc SOS trên bản đồ">
+        {SOS_FILTERS.map((item) => {
+          const count = requests.filter(item.match).length;
+          return (count > 0 || item.key === sosFilter) && <button type="button" key={item.key} aria-pressed={sosFilter === item.key}
+            onClick={() => setSosFilter(item.key)}>{item.label} <b>{count}</b></button>;
+        })}
+        <button type="button" className="campaign-area-filters__fit" onClick={() => {
+          const shown = requests.filter(SOS_FILTERS.find((item) => item.key === sosFilter)!.match);
+          const points = shown.map((item): L.LatLngTuple => [item.location.latitude, item.location.longitude]);
+          const bounds = sosFilter === 'all' ? boundsRef.current : points;
+          if (!bounds.length) return;
+          viewChosenRef.current = true;
+          mapRef.current?.fitBounds(bounds, { padding: [32, 32], maxZoom: 13 });
+        }}>Xem toàn cảnh</button>
+      </div>}
       <div className={`campaign-area-map-shell${search ? ' campaign-area-map-shell--searchable' : ''}`}>
         <div
           ref={containerRef}

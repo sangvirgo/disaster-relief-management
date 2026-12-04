@@ -933,6 +933,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         <div className="sos-decision__ai-head">
           <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> Đánh giá của AI</span>
           {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
+          {done && ai.source === 'DEMO_FIXTURE' && <span className="sos-decision__ai-tag">Dữ liệu mẫu</span>}
           {done && extracted?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
         </div>
