@@ -203,6 +203,7 @@ export function Admin({ page }: { page: string }) {
   const [selectedAudit, setSelectedAudit] = useState<Row | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [memberTeam, setMemberTeam] = useState<{ status: 'idle' | 'loading' | 'loaded' | 'error'; team: { id: string; name: string; status: string } | null }>({ status: 'idle', team: null });
   const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'revoke' | 'grant' | null>(null);
   const [revokeGrantId, setRevokeGrantId] = useState('');
   const [campaignOptions, setCampaignOptions] = useState<{ value: string; label: string }[]>([]);
@@ -296,6 +297,26 @@ export function Admin({ page }: { page: string }) {
       live = false;
     };
   }, [selected, revision, page, items]);
+  const hasVolunteerGrant = Boolean(detail?.grants?.some((grant) => !grant.revoked_at && grant.role_code === 'VOLUNTEER'));
+  useEffect(() => {
+    const userId = detail?.id;
+    if (!userId || !['users', 'grants', 'overview'].includes(page) || !hasVolunteerGrant) {
+      setMemberTeam({ status: 'idle', team: null });
+      return;
+    }
+    let live = true;
+    setMemberTeam({ status: 'loading', team: null });
+    api<{ items: Array<{ id: string; name: string; status: string }> }>('response', `/teams?${new URLSearchParams({ member_user_id: userId, limit: '1' })}`)
+      .then((value) => {
+        if (live) setMemberTeam({ status: 'loaded', team: value.items[0] ?? null });
+      })
+      .catch(() => {
+        if (live) setMemberTeam({ status: 'error', team: null });
+      });
+    return () => {
+      live = false;
+    };
+  }, [detail?.id, page, hasVolunteerGrant, revision]);
   function success() {
     setShowCreate(false);
     setDetail(null);
@@ -510,6 +531,18 @@ export function Admin({ page }: { page: string }) {
                   {typeof detail.version === 'number' && <span className="admin-version-badge" title="Phiên bản bản ghi, dùng để tránh ghi đè thay đổi của người khác">Phiên bản {detail.version}</span>}
                 </div>
                 {typeof detail.created_at === 'string' && <small className="muted">Tạo lúc {timeLabel(detail.created_at)}</small>}
+                {hasVolunteerGrant && (
+                  <small className="muted">
+                    Đội cứu hộ hiện tại:{' '}
+                    {memberTeam.status === 'loading'
+                      ? 'Đang tải…'
+                      : memberTeam.status === 'error'
+                        ? 'Không tải được thông tin đội'
+                        : memberTeam.team
+                          ? <><strong>{memberTeam.team.name}</strong> ({label(memberTeam.team.status)})</>
+                          : 'Chưa tham gia đội nào'}
+                  </small>
+                )}
               </div>
             </div>
             <section className="admin-grants" aria-labelledby="admin-grants-title">

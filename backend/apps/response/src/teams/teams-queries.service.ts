@@ -68,11 +68,27 @@ export class TeamsQueriesService {
       values.push(value);
       conditions.push(clause(values.length));
     };
+    const canReadAllTeams = hasPermission(session.grants, 'TEAM_READ', { campaignId: null });
     if (query.availability) add((index) => `t.availability=$${index}`, query.availability);
     if (query.status) add((index) => `t.status=$${index}`, query.status);
     if (query.reporting_mode) add((index) => `t.reporting_mode=$${index}`, query.reporting_mode);
+    if (query.member_user_id) {
+      add((index) => `EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=$${index}::uuid AND tm.left_at IS NULL)`, query.member_user_id);
+    }
     const pattern = searchPattern(query.q);
-    if (pattern) add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
+    if (pattern) {
+      const memberIds = canReadAllTeams ? await this.matchingMemberIds(query.q) : [];
+      if (memberIds.length) {
+        values.push(pattern, memberIds);
+        const patternIdx = values.length - 1;
+        const idsIdx = values.length;
+        conditions.push(
+          `(t.name ILIKE $${patternIdx} ESCAPE '!' OR t.external_contact_note ILIKE $${patternIdx} ESCAPE '!' OR EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=ANY($${idsIdx}::uuid[]) AND tm.left_at IS NULL))`,
+        );
+      } else {
+        add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
+      }
+    }
     values.push(cursor?.sort[0] ?? null, cursor?.id ?? null);
     conditions.push(`($${values.length - 1}::uuid IS NULL OR (t.id,t.id)>($${values.length - 1}::uuid,$${values.length}::uuid))`);
     const limit = query.limit ?? 50;
@@ -85,10 +101,21 @@ export class TeamsQueriesService {
     const items = rows.slice(0, limit);
     const next = more ? items.at(-1) : undefined;
     return {
-      items: items.map((row) => teamView(row, hasPermission(session.grants, 'TEAM_READ', { campaignId: null }), hasPermission(session.grants, 'TEAM_READ', { campaignId: null }))),
+      items: items.map((row) => teamView(row, canReadAllTeams, canReadAllTeams)),
       more,
       ...(next ? { cursor: encodeKeysetCursor([next.id], next.id, filters) } : {}),
     };
+  }
+
+  private async matchingMemberIds(rawQuery?: string): Promise<string[]> {
+    const trimmed = rawQuery?.trim() ?? '';
+    if (trimmed.length < 2 || trimmed.length > 64) return [];
+    try {
+      const result = await this.sessions.searchActiveUsers(trimmed, undefined, 100);
+      return result.items.map(({ id }) => id);
+    } catch {
+      return [];
+    }
   }
 
   async detail(teamId: string, request: Request): Promise<Record<string, unknown>> {

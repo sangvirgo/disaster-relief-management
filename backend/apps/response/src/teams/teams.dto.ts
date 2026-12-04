@@ -23,9 +23,13 @@ export class TeamPageQueryDto {
   @IsOptional() @IsIn(['APP', 'COORDINATOR'])
   declare reporting_mode?: 'APP' | 'COORDINATOR';
 
-  /** Matches the team name or the external contact note. */
+  /** Matches the team name, external contact note, or an active member (when the caller holds TEAM_READ). */
   @SearchTerm()
   declare q?: string;
+
+  /** Filters to the active team containing this user. */
+  @IsOptional() @IsUUID('all')
+  declare member_user_id?: string;
 }
 
 export class TeamMembersPageQueryDto {

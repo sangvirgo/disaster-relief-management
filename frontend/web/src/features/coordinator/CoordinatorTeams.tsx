@@ -110,8 +110,8 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   const closeDetail = () => { setSelectedId(''); setAddMemberOpen(false); };
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
-      <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên hoặc đầu mối liên hệ"
-        searchPlaceholder="Tên đội hoặc đầu mối liên hệ" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
+      <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên, đầu mối hoặc thành viên"
+        searchPlaceholder="Tên đội, đầu mối liên hệ hoặc tên/tài khoản thành viên" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
         statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
         extraActive={Boolean(mode)} onClear={() => setMode('')}
         actions={<>
