@@ -210,8 +210,8 @@ UPDATE request_subject AS s
   ) AS facts(request_suffix, children_count, elderly_count)
  WHERE s.request_id = pg_temp.u(facts.request_suffix);
 
--- No AI advisory is seeded: results must come from a real provider call (GEMINI_BACKFILL_OPEN_REQUESTS
--- queues open SOS that have none; a coordinator can also request one).
+-- No AI advisory is seeded here. Labelled samples live in seed-ai-samples-response.sql; other SOS get real
+-- provider results (GEMINI_BACKFILL_OPEN_REQUESTS, or a coordinator's request).
 
 -- ---------- timeline events (REPORTER-visible submission + staff events) ----------
 -- event id scheme: 'e' + request suffix (1-2 hex) + 2-digit sequence, e.g. request f5 -> e5xx, request fc -> ecxx
@@ -339,8 +339,6 @@ SELECT pg_temp.must('vulnerable-person counts are represented',
 SELECT pg_temp.must('combined and rescue-only missions are represented',
   (SELECT count(*) FROM mission WHERE mission_kind = 'COMBINED') > 0
   AND (SELECT count(*) FROM mission WHERE mission_kind = 'RESCUE') > 0);
-SELECT pg_temp.must('no fabricated AI advisory is seeded',
-  NOT EXISTS (SELECT 1 FROM ai_advisory WHERE model LIKE 'demo-fixture:%'));
 SELECT pg_temp.must('statuses covered: SUBMITTED VERIFYING VERIFIED DUPLICATE REJECTED TRIAGED DISPATCHED IN_PROGRESS RESOLVED',
   (SELECT count(DISTINCT status) FROM assistance_request WHERE status IN ('SUBMITTED','VERIFYING','VERIFIED','DUPLICATE','REJECTED','TRIAGED','DISPATCHED','IN_PROGRESS','RESOLVED')) = 9);
 SELECT pg_temp.must('one request per non-NORMAL lane',

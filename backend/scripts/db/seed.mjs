@@ -219,6 +219,8 @@ try {
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
+  process.stdout.write('Ensured sample AI advice (hand-written, not provider output).\n');
 } finally {
   await Promise.all([...clients.values()].map((client) => client.end()));
 }

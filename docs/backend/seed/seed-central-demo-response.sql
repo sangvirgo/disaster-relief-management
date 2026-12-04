@@ -11,7 +11,7 @@ INSERT INTO central_hub VALUES
   (5, 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
   (6, 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
 
--- Slots 1-12 sit within about 1 km of the hub so they can be grouped. Slots 13-32 are unverified and spread inland.
+-- Slots 1-12 sit within about 1 km of the hub so they can be grouped. Slots 13-18 are unverified and scattered inland.
 CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
   dlon float8, dlat float8, people int, note text) ON COMMIT DROP;
 INSERT INTO central_case VALUES
@@ -31,10 +31,13 @@ INSERT INTO central_case
 SELECT 13 + n,
        (ARRAY['FLOOD','FLOOD','STORM','MEDICAL','TRAPPED','SUPPLY_SHORTAGE'])[1 + n % 6],
        'SUBMITTED', NULL, n % 6 <> 5, n % 6 = 5 OR n % 4 = 0,
-       -0.010 - 0.009 * (n % 5), -0.027 + 0.018 * (n / 5), 1 + n % 6,
+       spread.dlon, spread.dlat, 1 + n % 6,
        (ARRAY['Nước dâng nhanh quanh nhà, cần kiểm tra.','Ngập đường vào xóm, cần hỗ trợ.','Gió làm tốc mái, cần chỗ trú.',
               'Có người sốt cao, đường bị ngập.','Người nhà chưa thoát ra được.','Cần gạo và nước uống cho gia đình.'])[1 + n % 6]
-  FROM generate_series(0, 19) AS n;
+  FROM (VALUES
+    (0, -0.0130, 0.0090), (1, -0.0270, -0.0140), (2, -0.0190, 0.0310),
+    (3, -0.0420, 0.0060), (4, -0.0110, -0.0230), (5, -0.0340, 0.0220)
+  ) AS spread(n, dlon, dlat);
 
 CREATE TEMP TABLE central_sos ON COMMIT DROP AS
 SELECT h.hub, h.place, h.campaign_id, c.*, h.lon + c.dlon AS lon, h.lat + c.dlat AS lat,
