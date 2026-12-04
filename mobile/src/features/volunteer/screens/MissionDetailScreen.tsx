@@ -32,6 +32,7 @@ import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { MissionSupplyCard } from '../components/MissionSupplyCard';
+import { RoutedMissionSection } from '../components/RoutedMissionSection';
 import {
   generateUUID,
   PendingMissionTransitionCommand,
@@ -79,6 +80,7 @@ export const MissionDetailScreen: React.FC = () => {
   const [mission, setMission] = useState<MissionDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [routeRefreshToken, setRouteRefreshToken] = useState<number>(0);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [pendingTransition, setPendingTransition] = useState<PendingMissionTransitionCommand | null>(null);
   const [pendingTransitionMissionId, setPendingTransitionMissionId] = useState<string | null>(null);
@@ -620,12 +622,26 @@ export const MissionDetailScreen: React.FC = () => {
           refreshing={refreshing}
           onRefresh={() => {
             setRefreshing(true);
+            setRouteRefreshToken((value) => value + 1);
             void fetchDetail().finally(() => setRefreshing(false));
           }}
           colors={[THEME.colors.primary.main]}
         />
       }
     >
+      {mission.is_routed ? (
+        <RoutedMissionSection
+          missionId={mission.id}
+          categoryLabel={categoryInfo.label}
+          kindInfo={kindInfo}
+          declaredDanger={mission.declared_danger}
+          requestEvidence={requestEvidence}
+          refreshToken={routeRefreshToken}
+          onChanged={() => { void fetchDetail(); }}
+          onViewEvidence={handleViewEvidence}
+        />
+      ) : (
+        <>
       {pendingTransitionNotice}
       {/* 1. THẺ TỔNG QUAN SỰ CỐ */}
       <View style={styles.card}>
@@ -993,6 +1009,8 @@ export const MissionDetailScreen: React.FC = () => {
           </View>
         )}
       </View>
+        </>
+      )}
 
       {/* MODAL HOÀN THÀNH NHIỆM VỤ */}
       <Modal visible={showCompleteModal} transparent={true} animationType="slide">

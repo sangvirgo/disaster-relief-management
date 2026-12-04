@@ -558,7 +558,7 @@ export const TeamDashboardScreen: React.FC = () => {
   // =========================================================================
   const offeredCount = missions.filter((m) => m.status === 'OFFERED').length;
   const activeCount = missions.filter((m) => ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(m.status)).length;
-  const completedCount = missions.filter((m) => m.status === 'COMPLETED').length;
+  const completedCount = missions.filter((m) => ['COMPLETED', 'PARTIALLY_COMPLETED'].includes(m.status)).length;
 
   return (
     <ScreenContainer

@@ -66,6 +66,7 @@ export const MissionListScreen: React.FC = () => {
       : [
         { label: 'Tất cả', value: '' },
         { label: 'Đã hoàn thành', value: 'COMPLETED' },
+        { label: 'Hoàn thành một phần', value: 'PARTIALLY_COMPLETED' },
         { label: 'Gặp trở ngại / Thất bại', value: 'FAILED' },
         { label: 'Đã từ chối', value: 'DECLINED' },
         { label: 'Đã bị hủy', value: 'CANCELLED' },
@@ -140,6 +141,11 @@ export const MissionListScreen: React.FC = () => {
             {kindInfo && (
               <View style={[styles.kindBadge, { backgroundColor: kindInfo.bg }]}>
                 <Text style={[styles.kindBadgeText, { color: kindInfo.color }]}>{kindInfo.label}</Text>
+              </View>
+            )}
+            {item.is_routed && (
+              <View style={[styles.kindBadge, { backgroundColor: '#EFF6FF' }]}>
+                <Text style={[styles.kindBadgeText, { color: '#1D4ED8' }]}>Theo tuyến</Text>
               </View>
             )}
           </View>

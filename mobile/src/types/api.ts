@@ -206,12 +206,97 @@ export type MissionStatus =
   | 'EN_ROUTE'
   | 'ON_SCENE'
   | 'COMPLETED'
+  | 'PARTIALLY_COMPLETED'
   | 'FAILED'
   | 'CANCELLED';
 
 export type MissionProgressTarget = 'EN_ROUTE' | 'ON_SCENE' | 'COMPLETED' | 'FAILED';
 
 export type MissionKind = 'RESCUE' | 'DELIVERY' | 'COMBINED';
+
+export type MissionStopKind = 'SOS' | 'WAREHOUSE';
+
+export type MissionStopStatus =
+  | 'PENDING'
+  | 'EN_ROUTE'
+  | 'ON_SCENE'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type MissionRouteState = 'READY' | 'QUEUED' | 'COMPUTING' | 'FAILED';
+
+export type MissionRouteActionType =
+  | 'ACCEPT'
+  | 'DECLINE'
+  | 'START'
+  | 'ARRIVE'
+  | 'COMPLETE_STOP'
+  | 'FAIL_STOP'
+  | 'CANCEL'
+  | 'RETRY_ROUTE';
+
+export interface MissionRouteStop {
+  id: string;
+  request_id: string | null;
+  work_cycle?: number;
+  request_status?: RequestStatus | null;
+  request_work_cycle?: number | null;
+  sequence: number;
+  kind: MissionStopKind;
+  location: { latitude: number; longitude: number };
+  status: MissionStopStatus;
+  priority?: PriorityLevel | null;
+  evidence?: MissionEvidenceItem[];
+  tracking_code?: string | null;
+  outcome_note?: string | null;
+  description?: string | null;
+  people_affected?: number | null;
+  reporter_contact_phone?: string | null;
+}
+
+export interface MissionRouteSupplyPlan {
+  warehouse: { id: string; name?: string | null };
+  targets: {
+    request_id: string;
+    lines: { item_id: string; quantity: string }[];
+  }[];
+}
+
+export interface MissionRoutePlan {
+  geometry?: { type: 'LineString'; coordinates: [number, number][] };
+  stops: { latitude: number; longitude: number; sequence: number; kind: MissionStopKind }[];
+  distance_m: number;
+  duration_s: number;
+  supply_plan?: MissionRouteSupplyPlan | null;
+}
+
+export interface MissionRouteView {
+  mission_id: string;
+  is_routed: boolean;
+  route_state: MissionRouteState;
+  route_error?: string | null;
+  route_revision: number;
+  status: MissionStatus;
+  version: number;
+  can_manage: boolean;
+  can_cancel: boolean;
+  can_closeout: boolean;
+  on_behalf: boolean;
+  team_id: string;
+  route: MissionRoutePlan | null;
+  initial_route?: MissionRoutePlan | null;
+  stops: MissionRouteStop[];
+}
+
+export interface MissionRouteActionPayload {
+  action: MissionRouteActionType;
+  expected_version: number;
+  stop_id?: string;
+  note?: string;
+  recorded_basis?: 'RADIO' | 'PHONE' | 'IN_PERSON' | 'OTHER';
+  reported_by?: string;
+}
 
 export interface MissionTimelineEvent {
   id: string;
@@ -256,6 +341,7 @@ export interface MissionEvidencePage {
 export interface Mission {
   id: string;
   request_id: string;
+  is_routed?: boolean;
   team: { id: string; name: string };
   version: number;
   work_cycle: number;

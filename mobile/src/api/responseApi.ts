@@ -8,6 +8,8 @@ import {
   Mission,
   MissionDetail,
   MissionProgressTarget,
+  MissionRouteView,
+  MissionRouteActionPayload,
   RescueTeam,
   RescueTeamDetail,
   GeoLocation,
@@ -193,6 +195,30 @@ export const ResponseApi = {
     return response.data;
   },
 
+  // Lịch trình tuyến và danh sách điểm của nhiệm vụ theo tuyến (GET /response/missions/:id/route)
+  async getMissionRoute(missionId: string): Promise<MissionRouteView> {
+    const response = await apiClient.get<MissionRouteView>(`/response/missions/${missionId}/route`);
+    return response.data;
+  },
+
+  // Thực hiện thao tác trên nhiệm vụ theo tuyến (POST /response/missions/:id/route-actions)
+  async executeMissionRouteAction(
+    missionId: string,
+    payload: MissionRouteActionPayload,
+    idempotencyKey?: string,
+  ): Promise<MissionRouteView> {
+    const response = await apiClient.post<MissionRouteView>(
+      `/response/missions/${missionId}/route-actions`,
+      payload,
+      {
+        headers: {
+          'Idempotency-Key': idempotencyKey || generateUUID(),
+        },
+      },
+    );
+    return response.data;
+  },
+
   // Đội trưởng tiếp nhận nhiệm vụ (POST /response/missions/:id/accept)
   async acceptMission(missionId: string, expectedVersion: number, idempotencyKey?: string): Promise<void> {
     await apiClient.post(
@@ -258,7 +284,8 @@ export const ResponseApi = {
   async uploadMissionEvidence(
     missionId: string,
     file: { uri: string; name: string; type: string },
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    stopId?: string,
   ): Promise<any> {
     const formData = new FormData();
     formData.append('file', file as any);
@@ -268,8 +295,10 @@ export const ResponseApi = {
       'Idempotency-Key': idempotencyKey || generateUUID(),
     };
 
+    const params = stopId ? { stop_id: stopId } : undefined;
     const response = await apiClient.post(`/response/missions/${missionId}/evidence`, formData, {
       headers,
+      params,
       timeout: 120000,
     });
     return response.data;

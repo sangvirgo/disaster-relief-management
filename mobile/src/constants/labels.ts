@@ -1,4 +1,4 @@
-import { RequestStatus, MissionStatus, PriorityLevel } from '../types/api';
+import { RequestStatus, MissionStatus, MissionStopStatus, PriorityLevel } from '../types/api';
 
 // Phân loại lực lượng cứu hộ
 export const RESCUE_TEAM_KIND_LABELS: Record<string, string> = {
@@ -96,8 +96,18 @@ export const MISSION_STATUS_LABELS: Record<MissionStatus, { label: string; color
   EN_ROUTE: { label: 'Đang di chuyển đến điểm nhiệm vụ', color: '#0284C7', bg: '#F0F9FF' },
   ON_SCENE: { label: 'Đã tiếp cận điểm nhiệm vụ', color: '#7C3AED', bg: '#F5F3FF' },
   COMPLETED: { label: 'Đã hoàn thành nhiệm vụ', color: '#16A34A', bg: '#DCFCE7' },
+  PARTIALLY_COMPLETED: { label: 'Hoàn thành một phần', color: '#D97706', bg: '#FEF3C7' },
   FAILED: { label: 'Gặp trở ngại / Thất bại', color: '#EF4444', bg: '#FEE2E2' },
   CANCELLED: { label: 'Nhiệm vụ đã bị hủy', color: '#64748B', bg: '#F1F5F9' },
+};
+
+export const MISSION_STOP_STATUS_LABELS: Record<MissionStopStatus, { label: string; color: string; bg: string }> = {
+  PENDING: { label: 'Chưa đến', color: '#475569', bg: '#F1F5F9' },
+  EN_ROUTE: { label: 'Đang di chuyển', color: '#0284C7', bg: '#F0F9FF' },
+  ON_SCENE: { label: 'Đã đến điểm', color: '#7C3AED', bg: '#F5F3FF' },
+  COMPLETED: { label: 'Hoàn thành', color: '#16A34A', bg: '#DCFCE7' },
+  FAILED: { label: 'Không hoàn thành', color: '#DC2626', bg: '#FEE2E2' },
+  CANCELLED: { label: 'Đã hủy', color: '#64748B', bg: '#F1F5F9' },
 };
 
 export const PRIORITY_LABELS: Record<PriorityLevel, { label: string; color: string; bg: string; badge: string }> = {
@@ -330,6 +340,20 @@ export function formatNoticeDisplay(notice: any): {
     MISSION_OFFER_OVERDUE: {
       title: 'Lời Mời Nhiệm Vụ Chưa Được Phản Hồi',
       message: 'Lời mời nhiệm vụ đang chờ phản hồi. Vui lòng kiểm tra danh sách nhiệm vụ của đội.',
+      isUrgent: true,
+    },
+    MISSION_PARTIALLY_COMPLETED: {
+      title: 'Nhiệm Vụ Hoàn Thành Một Phần',
+      message: 'Đội cứu hộ đã hoàn thành một số điểm SOS trong tuyến nhiệm vụ.',
+    },
+    MISSION_ROUTE_READY: {
+      title: 'Tuyến Nhiệm Vụ Đã Sẵn Sàng',
+      message: 'Tuyến đường nhiệm vụ đã được tính xong và sẵn sàng để điều phối.',
+      isUrgent: true,
+    },
+    MISSION_ROUTE_FAILED: {
+      title: 'Chưa Tính Được Tuyến Nhiệm Vụ',
+      message: 'Chưa tính được tuyến nhiệm vụ. Vui lòng kiểm tra lại vị trí đội hoặc thử lại.',
       isUrgent: true,
     },
   };

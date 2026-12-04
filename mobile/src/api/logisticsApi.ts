@@ -25,6 +25,9 @@ export type SupplyStatus = 'READY' | 'HANDED_OVER' | 'CANCELLED' | 'EXPIRED';
 export interface SupplyTeamRequest {
   id: string;
   mission_id: string;
+  request_id?: string;
+  routed_delivery?: boolean;
+  delivered_at?: string | null;
   team_name: string;
   status: SupplyStatus;
   pickup_code: string | null;
@@ -45,13 +48,17 @@ export interface SupplySuggestionLine {
 export interface CatalogItemOption { id: string; name: string; status: string; unit?: { display_name?: string; scale?: number } }
 
 export const LogisticsApi = {
-  async getMissionSupply(missionId: string): Promise<MissionSupply> {
-    const response = await apiClient.get<MissionSupply>('/logistics/supply-requests', { params: { mission_id: missionId } });
+  async getMissionSupply(missionId: string, requestId?: string): Promise<MissionSupply> {
+    const params: Record<string, string> = { mission_id: missionId };
+    if (requestId) params.request_id = requestId;
+    const response = await apiClient.get<MissionSupply>('/logistics/supply-requests', { params });
     return response.data;
   },
 
-  async getSupplySuggestion(missionId: string): Promise<SupplySuggestionLine[]> {
-    const response = await apiClient.get<{ lines: SupplySuggestionLine[] }>('/logistics/supply-requests/suggestion', { params: { mission_id: missionId } });
+  async getSupplySuggestion(missionId: string, requestId?: string): Promise<SupplySuggestionLine[]> {
+    const params: Record<string, string> = { mission_id: missionId };
+    if (requestId) params.request_id = requestId;
+    const response = await apiClient.get<{ lines: SupplySuggestionLine[] }>('/logistics/supply-requests/suggestion', { params });
     return response.data.lines;
   },
 
@@ -67,10 +74,27 @@ export const LogisticsApi = {
     return items.filter((item) => item.status === 'ACTIVE');
   },
 
-  async createSupplyRequest(missionId: string, lines: { item_id: string; quantity: string }[], idempotencyKey: string): Promise<SupplyTeamRequest> {
-    const response = await apiClient.post<SupplyTeamRequest>('/logistics/supply-requests', { mission_id: missionId, lines }, {
+  async createSupplyRequest(
+    missionId: string,
+    lines: { item_id: string; quantity: string }[],
+    idempotencyKey: string,
+    options?: { request_id?: string; warehouse_id?: string },
+  ): Promise<SupplyTeamRequest> {
+    const payload: Record<string, unknown> = { mission_id: missionId, lines };
+    if (options?.request_id) payload.request_id = options.request_id;
+    if (options?.warehouse_id) payload.warehouse_id = options.warehouse_id;
+    const response = await apiClient.post<SupplyTeamRequest>('/logistics/supply-requests', payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
+    return response.data;
+  },
+
+  async deliverSupplyRequest(id: string, version: number, reason: string, idempotencyKey: string): Promise<SupplyTeamRequest> {
+    const response = await apiClient.post<SupplyTeamRequest>(
+      `/logistics/supply-requests/${id}/deliver`,
+      { expected_version: version, reason },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
     return response.data;
   },
 
