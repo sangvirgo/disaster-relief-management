@@ -255,17 +255,30 @@ test('--reset-data reseeds with the new checkout reset script under the held loc
   } finally { box.cleanup(); }
 });
 
-test('a failed --reset-data release stops without an automatic rollback and keeps the previous release for a manual one', () => {
+test('a --reset-data release whose data could not be restored stops and keeps the previous release for a manual rollback', () => {
   const box = sandbox();
   try {
     assert.equal(box.run('deploy', 'aaa').status, 0);
     writeFileSync(join(box.root, 'backend/scripts/deploy/reset-demo-data'), '#!/usr/bin/env bash\nexit 1\n');
     const result = box.run('deploy', 'bbb', '--reset-data');
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /no automatic rollback/u);
+    assert.match(result.stderr, /could not be restored/u);
     assert.equal(box.release('current'), 'aaa');
     assert.equal(box.release('previous'), 'aaa');
     assert.equal(box.envTag(), 'bbb');
+  } finally { box.cleanup(); }
+});
+
+test('a --reset-data release whose data was restored goes back to the previous release', () => {
+  const box = sandbox();
+  try {
+    assert.equal(box.run('deploy', 'aaa').status, 0);
+    writeFileSync(join(box.root, 'backend/scripts/deploy/reset-demo-data'), '#!/usr/bin/env bash\nexit 3\n');
+    const result = box.run('deploy', 'bbb', '--reset-data');
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /data and release from before it were restored/u);
+    assert.equal(box.release('current'), 'aaa');
+    assert.equal(box.envTag(), 'aaa');
   } finally { box.cleanup(); }
 });
 

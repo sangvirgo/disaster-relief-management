@@ -28,7 +28,7 @@ INSERT INTO central_case VALUES
   (11, 'TRAPPED',   'TRIAGED',   'P3', true,  false, -0.0045, -0.0025, 2, 'Hai người kẹt trên gác, chưa ra được.'),
   (12, 'LANDSLIDE', 'TRIAGED',   'P3', true,  false, -0.0050,  0.0040, 3, 'Đất đá sạt xuống chặn lối vào nhà.');
 INSERT INTO central_case
-SELECT 12 + n,
+SELECT 13 + n,
        (ARRAY['FLOOD','FLOOD','STORM','MEDICAL','TRAPPED','SUPPLY_SHORTAGE'])[1 + n % 6],
        'SUBMITTED', NULL, n % 6 <> 5, n % 6 = 5 OR n % 4 = 0,
        -0.010 - 0.009 * (n % 5), -0.027 + 0.018 * (n / 5), 1 + n % 6,

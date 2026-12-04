@@ -31,6 +31,7 @@ printf 'docker %s\\n' "$*" >> "${calls}"
 case "$*" in
   *"ps --status running --services"*) echo postgres ;;
   *pg_dump*) printf 'PGDMP-fake' ;;
+  *pg_restore*--dbname*) exit "\${FAKE_RESTORE_STATUS:-0}" ;;
   *"volume inspect"*) exit 0 ;;
 esac
 exit 0
@@ -135,14 +136,35 @@ test('the password can be typed at a hidden prompt instead of the environment', 
   } finally { box.cleanup(); }
 });
 
-test('a failing migration stops the run with a non-zero status and never starts the stack', () => {
+test('a failing migration restores the safety dump, starts the stack again and exits 3', () => {
   const box = sandbox();
   try {
     const result = box.run(['--reset'], { env: { SEED_PASSWORD: PASSWORD, FAKE_MIGRATE_STATUS: '1' } });
-    assert.notEqual(result.status, 0);
+    assert.equal(result.status, 3, result.stdout + result.stderr);
     assert.doesNotMatch(box.log(), /^SEED /mu);
-    assert.doesNotMatch(box.log(), /identity-api response-api logistics-api web nginx/u);
+    const entries = lines(box.log());
+    const restore = index(entries, /pg_restore .*--dbname c48_logistics .*--single-transaction/u);
+    const start = index(entries, / up .*--wait.* identity-api response-api logistics-api web nginx$/u);
+    assert.ok(restore >= 0 && start > restore, box.log());
+    assert.match(result.stdout, /rollback complete/u);
   } finally { box.cleanup(); }
+});
+
+test('under a release the rollback restores the data only, and a failed restore is reported without starting the stack', () => {
+  const held = sandbox();
+  try {
+    const result = held.run(['--reset', '--purge-evidence'], { env: { SEED_PASSWORD: PASSWORD, FAKE_MIGRATE_STATUS: '1', C48_RELEASE_LOCK_HELD: '1' } });
+    assert.equal(result.status, 3, result.stdout + result.stderr);
+    assert.match(held.log(), /pg_restore .*--dbname c48_identity/u);
+    assert.doesNotMatch(held.log(), /identity-api response-api logistics-api web nginx|aws /u);
+  } finally { held.cleanup(); }
+  const broken = sandbox();
+  try {
+    const result = broken.run(['--reset'], { env: { SEED_PASSWORD: PASSWORD, FAKE_MIGRATE_STATUS: '1', FAKE_RESTORE_STATUS: '1' } });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ROLLBACK FAILED/u);
+    assert.doesNotMatch(broken.log(), /identity-api response-api logistics-api web nginx/u);
+  } finally { broken.cleanup(); }
 });
 
 test('failed health checks after the reseed fail the command', () => {

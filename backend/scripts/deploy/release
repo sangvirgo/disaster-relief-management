@@ -5,7 +5,7 @@
 #   release deploy <image-tag> --reset-data [--purge-evidence]
 #                                pull images, then wipe and reseed the demo data with THIS release's migrations and seed
 #                                (reset-demo-data from the new checkout). For migrations that refuse to keep old demo data.
-#                                No automatic rollback once the reset has started: the database may already use the new schema.
+#                                If the reset fails, the data from before it and the previous release are restored.
 #   release rollback             return to the previous release (images, Compose file from Git, previous .env)
 #   release status               show current/previous release and container state
 #
@@ -231,6 +231,7 @@ restore_previous() { # shared by `rollback` and the automatic rollback inside `d
 }
 
 # Wipe and reseed with the reset script of the commit being deployed, so its migrations and seed always match the images.
+# Exit status 3 from reset-demo-data means it failed and put the old data back.
 # release.lock is already held here; the child inherits it and is told not to take it again.
 reset_data() {
   local -a flags=(--reset)
@@ -267,8 +268,17 @@ cmd_deploy() {
 
   if (( reset )); then
     if pull_app_images; then
-      # From here on the old data is gone or being replaced: rolling the code back would not bring it back.
-      reset_data "$purge" || die "release $tag failed during the data reset; no automatic rollback (the database may already use the new schema). Run 'release deploy $tag --reset-data' again, or 'release rollback' followed by 'reset-demo-data --reset'. The data before the reset is in $STATE_DIR/pre-reset."
+      local status=0
+      reset_data "$purge" || status=$?
+      if (( status == 3 )); then # the old data is back, so the old code can serve it again
+        if [[ -n "$current" && "$current" != "$tag" ]]; then
+          restore_previous || die 'the old data was restored but the previous release did not start; the stack needs manual attention'
+        else
+          start_stack && wait_healthy || die 'the old data was restored but the stack did not start; it needs manual attention'
+        fi
+        die "release $tag failed during the data reset; the data and release from before it were restored"
+      fi
+      (( status == 0 )) || die "release $tag failed during the data reset and the data could not be restored. The dump from before the reset is in $STATE_DIR/pre-reset."
       recreate_nginx && wait_healthy && deployed=1
     fi
   elif pull_app_images && predeploy_dump && migrate && start_stack && wait_healthy; then

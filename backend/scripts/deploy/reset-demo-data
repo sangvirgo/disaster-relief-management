@@ -8,7 +8,14 @@
 #
 # For the demo deployment, whose data is synthetic seed data. Sequence (no hostname prompt since 2026-11-25, on request): take a
 # verified safety dump, stop the stack, remove ONLY the c48_pgdata volume, recreate the databases, migrate, seed, start
-# the stack and check health. It never touches the MinIO volume, and it leaves S3 objects alone unless
+# the stack and check health.
+#
+# Rollback: if anything fails after the volume was removed and before the health checks pass, the safety dump taken by
+# THIS run is restored and the stack is started again; the script then exits with status 3. Under `release
+# --reset-data` only the data is restored, and release brings the previous images back. Evidence is purged only after
+# the reset has succeeded, so restored records keep their files.
+#
+# It never touches the MinIO volume, and it leaves S3 objects alone unless
 # --purge-evidence is given (then the evidence files would otherwise stay behind as orphans). Run it as root (`sudo -i`): backend/.env is mode 600.
 #
 # Why not scripts/db/reset-demo: that script refuses production on purpose and ends by starting MinIO and building
@@ -43,6 +50,9 @@ USAGE
 
 AWS_BIN="${C48_AWS_BIN:-aws}"
 PURGE=0
+DUMPED=0       # 1 once this run has a verified safety dump (an older dump in pre-reset/ is never restored)
+STACK_DOWN=0   # 1 while a failure would leave the site down
+WIPED=0        # 1 once the data volume is gone
 
 env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$ENV_FILE"; }
 
@@ -62,6 +72,7 @@ safety_dump() { # same verification as the release pre-deploy dump, kept apart i
   rm -rf "$STATE_DIR/pre-reset.old"
   if [[ -d "$STATE_DIR/pre-reset" ]]; then mv "$STATE_DIR/pre-reset" "$STATE_DIR/pre-reset.old" || return 1; fi
   mv "$work" "$STATE_DIR/pre-reset" || return 1
+  DUMPED=1
   rm -rf "$STATE_DIR/pre-reset.old"
   log "safety dump verified in $STATE_DIR/pre-reset"
 }
@@ -102,6 +113,44 @@ restart_optional_profiles() { # monitoring and the AI fallback come back as rele
   fi
 }
 
+# Every step checks its own status: this runs from the EXIT trap, where a silent `set -e` stop must not happen.
+restore_safety_dump() {
+  local database
+  main_compose down || return 1
+  if docker volume inspect c48_pgdata >/dev/null 2>&1; then docker volume rm c48_pgdata || return 1; fi
+  main_compose_up -d --wait --wait-timeout 90 postgres || return 1
+  main_compose_up --exit-code-from db-init db-init || return 1
+  for database in c48_identity c48_response c48_logistics; do
+    log "restoring $database"
+    main_compose exec -T postgres pg_restore --username=postgres --dbname "$database" --clean --if-exists --exit-on-error --single-transaction \
+      < "$STATE_DIR/pre-reset/$database.dump" || return 1
+  done
+}
+
+start_again() {
+  main_compose_up -d --wait --wait-timeout "$HEALTH_TIMEOUT_S" "${RUN_SERVICES[@]}" && wait_healthy
+}
+
+rollback_on_failure() {
+  local status=$?
+  trap - EXIT
+  (( status != 0 && STACK_DOWN )) || exit "$status"
+  set +e
+  log "the reset failed (status $status)"
+  if (( WIPED )); then
+    (( DUMPED )) || die 'there is no safety dump from this run, so nothing can be restored'
+    log 'rolling back: restoring the data from before the reset'
+    restore_safety_dump || die "ROLLBACK FAILED; the site is down. The dump is in $STATE_DIR/pre-reset"
+    log 'rollback: the data from before the reset is back'
+  fi
+  if [[ "${C48_RELEASE_LOCK_HELD:-0}" != 1 ]]; then
+    start_again || die 'ROLLBACK INCOMPLETE: the stack did not become healthy again'
+    restart_optional_profiles
+    log 'rollback complete: the site is running with the previous data'
+  fi
+  exit 3
+}
+
 main() {
   if [[ $# -eq 2 && "${2:-}" == --purge-evidence ]]; then PURGE=1; set -- "$1"; fi
   [[ $# -eq 1 && "${1:-}" == --reset ]] || usage
@@ -137,6 +186,8 @@ main() {
 
   safety_dump || die 'the safety dump failed; nothing was deleted'
 
+  trap rollback_on_failure EXIT
+  STACK_DOWN=1
   log 'stopping the stack (containers only)'
   # The optional profiles are named so their containers stop too (they share the network); started again below.
   main_compose --profile observability --profile ai-fallback down
@@ -144,6 +195,7 @@ main() {
     log 'removing the c48_pgdata volume'
     docker volume rm c48_pgdata
   fi
+  WIPED=1
 
   log 'recreating the databases'
   main_compose_up -d --wait --wait-timeout 90 postgres
@@ -158,6 +210,7 @@ main() {
   log 'starting the stack'
   main_compose_up -d --wait --wait-timeout "$HEALTH_TIMEOUT_S" "${RUN_SERVICES[@]}"
   wait_healthy
+  STACK_DOWN=0 # the reset succeeded: nothing after this point may undo it
   restart_optional_profiles
   if [[ $PURGE -eq 1 ]]; then purge_evidence; fi
   log 'demo data reset and reseeded. Existing sign-in sessions are gone because the database was replaced.'
