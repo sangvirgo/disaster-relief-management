@@ -191,3 +191,14 @@ export const dateLabel = (value: unknown): string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? value.split('-').reverse().join('/')
     : label(value);
+const GOOGLE_AUTO_USERNAME = /^g_[0-9a-f]{24}$/i;
+export const isGoogleAutoUsername = (value: unknown): boolean =>
+  typeof value === 'string' && GOOGLE_AUTO_USERNAME.test(value.trim());
+export const displayUsername = (value: unknown, fallback = '—'): string => {
+  if (typeof value !== 'string' || !value.trim()) return fallback;
+  return isGoogleAutoUsername(value) ? 'Đăng nhập Google' : value;
+};
+export const displayHandle = (value: unknown): string => {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  return isGoogleAutoUsername(value) ? 'Đăng nhập Google' : `@${value}`;
+};

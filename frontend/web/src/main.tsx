@@ -33,7 +33,7 @@ import {
 import { useUrlView } from './app/useUrlView';
 import { canNavigateAway } from './app/navigationGuard';
 import { assetViews, donationViews, intakeSteps, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
-import { label, timeLabel } from './i18n/labels';
+import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
 import { TrackingProgress } from './features/citizen/TrackingProgress';
 import { clearAllSosDrafts } from './features/citizen/sosDraft';
@@ -1230,7 +1230,7 @@ function DetailPanel({
             <p>
               <strong>Tên đăng nhập</strong>
               <br />
-              {text(detail.username)}
+              {displayUsername(detail.username)}
             </p>
           )}
         </div>

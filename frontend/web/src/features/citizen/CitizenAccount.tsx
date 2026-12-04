@@ -5,7 +5,7 @@ import { ListNav } from '../../components/ui/Pager';
 import { isSubCoordinator, type Me } from '../../auth/session';
 import { fetchAll } from '../../api/fetchAll';
 import { allowedPages, allowedWorkspaces, workspaceLabels } from '../../app/catalog';
-import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
+import { displayHandle, displayUsername, label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
 import { Dropdown } from '../../components/ui/Dropdown';
 
@@ -199,7 +199,7 @@ export function CitizenAccount({
         <div className="account-hero__body">
           <span className="eyebrow">Hồ sơ của bạn</span>
           <h2>{user.display_name}</h2>
-          <p className="muted">@{user.username}</p>
+          <p className="muted">{displayHandle(user.username)}</p>
           <ul className="account-hero__roles" aria-label="Vai trò được cấp">
             {[...new Set(grants.map((grant) => grant.role_code))].map((code) => <li key={code} className={`account-role-chip account-role-chip--${ROLE_INFO[code]?.tone ?? 'citizen'}`}>{roleTitle(code)}</li>)}
           </ul>
@@ -234,7 +234,7 @@ export function CitizenAccount({
         <section className="card account-section" aria-labelledby="account-security-title">
           <h3 id="account-security-title">Bảo mật tài khoản</h3>
           <dl className="account-facts">
-            <div><dt>Tên đăng nhập</dt><dd>{user.username}</dd></div>
+            <div><dt>Tên đăng nhập</dt><dd>{displayUsername(user.username)}</dd></div>
             <div><dt>Mật khẩu</dt><dd>{user.must_change_password ? 'Cần đổi mật khẩu tạm' : 'Đã đặt'}</dd></div>
           </dl>
           <div className="account-actions">

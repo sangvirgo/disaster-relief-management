@@ -6,6 +6,7 @@ import { confirmAction } from '../../components/confirmAction';
 import { DetailSurface } from '../../components/DetailSurface';
 import './team-members.css';
 import { toast } from '../../components/toast';
+import { displayHandle } from '../../i18n/labels';
 
 type Member = { user_id: string; display_name: string; member_role: 'LEADER' | 'MEMBER' };
 type MemberPage = { items: Member[]; can_manage_members: boolean; cursor?: string; more: boolean };
@@ -299,7 +300,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
           key={candidate.user_id} aria-pressed={selectedCandidate?.user_id === candidate.user_id} disabled={Boolean(busyId)}
           onClick={() => setSelectedCandidate((current) => current?.user_id === candidate.user_id ? null : candidate)}>
           <span className="team-member-avatar" aria-hidden="true">{candidate.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</span>
-          <span className="team-member-identity"><strong>{candidate.display_name}</strong><span>@{candidate.username} · Tình nguyện viên</span></span>
+          <span className="team-member-identity"><strong>{candidate.display_name}</strong><span>{displayHandle(candidate.username)} · Tình nguyện viên</span></span>
           <span className="team-member-candidate-check" aria-hidden="true">{selectedCandidate?.user_id === candidate.user_id ? '✓' : ''}</span>
         </button>)}
       </div>

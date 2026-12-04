@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { displayUsername } from '../i18n/labels';
 import { linkGoogle, type Me } from './session';
 
 export function GoogleLink({ user }: { user: Me }) {
@@ -78,14 +79,14 @@ export function GoogleLink({ user }: { user: Me }) {
   if (!clientId) return null;
   return <section className="card" aria-label="Bảo mật và liên kết Google">
     <h2>Đăng nhập bằng Google</h2>
-    <p>Tùy chọn: dùng Google để đăng nhập vào tài khoản <strong>{user.username}</strong>, giữ nguyên dữ liệu hiện có.</p>
+    <p>Tùy chọn: dùng Google để đăng nhập vào tài khoản <strong>{displayUsername(user.username)}</strong>, giữ nguyên dữ liệu hiện có.</p>
     {success && <p className="notice success" role="status">Đã liên kết Google thành công. Bạn có thể dùng Google để đăng nhập vào tài khoản Reliva này.</p>}
     {!open && !success && <button className="button secondary" type="button" onClick={() => { setError(''); setSelected(false); setOpen(true); }}>Liên kết tài khoản Google</button>}
     {open && <>
       <p>Chọn Google của bạn rồi xác nhận liên kết. Nếu phiên đăng nhập quá 15 phút, hãy đăng nhập lại Reliva trước khi tiếp tục.</p>
       {!ready && !error && <p role="status">Đang tải nút Google…</p>}
       <div ref={button} aria-label="Chọn Google để liên kết" hidden={busy || selected} />
-      {selected && <p role="status">Đã nhận xác thực Google. Xác nhận để cho phép Google vừa chọn đăng nhập vào tài khoản {user.username}.</p>}
+      {selected && <p role="status">Đã nhận xác thực Google. Xác nhận để cho phép Google vừa chọn đăng nhập vào tài khoản {displayUsername(user.username)}.</p>}
       <div className="account-actions">
         <button type="button" className="button" disabled={!selected || busy} onClick={() => void confirm()}>{busy ? 'Đang liên kết…' : 'Xác nhận liên kết'}</button>
         <button type="button" className="button secondary" disabled={busy} onClick={() => { credential.current = ''; setSelected(false); setOpen(false); setError(''); }}>Đóng</button>

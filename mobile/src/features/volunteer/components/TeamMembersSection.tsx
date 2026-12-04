@@ -478,7 +478,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
                 >
                   <View style={styles.memberIdentity}>
                     <Text style={styles.memberName} numberOfLines={1}>{item.display_name}</Text>
-                    <Text style={styles.memberDate}>@{item.username}</Text>
+                    <Text style={styles.memberDate}>{/^g_[0-9a-f]{24}$/i.test(item.username) ? 'Đăng nhập Google' : `@${item.username}`}</Text>
                   </View>
                   <View style={[styles.radio, isSelected && styles.radioSelected]}>
                     {isSelected ? <View style={styles.radioDot} /> : null}

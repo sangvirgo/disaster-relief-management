@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
 import { useUnsavedWork } from '../../app/useUnsavedWork';
+import { displayUsername } from '../../i18n/labels';
 
 export type Skill = { code: string; display_name: string };
 export type SelectOption = { value: string; label: string };
@@ -85,7 +86,7 @@ function useLeaderCandidates(enabled = true) {
           if (!live) return;
           batch.forEach((user, offset) => {
             if (details[offset]?.grants?.some((grant) => !grant.revoked_at && grant.role_code === 'VOLUNTEER' && grant.scope_type === 'SYSTEM'))
-              eligible.push({ value: user.id, label: `${user.display_name} · ${user.username}` });
+              eligible.push({ value: user.id, label: `${user.display_name} · ${displayUsername(user.username)}` });
           });
         }
         if (live) setOptions(eligible.sort((a, b) => a.label.localeCompare(b.label, 'vi')));

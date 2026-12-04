@@ -7,7 +7,7 @@ import { ListNav } from '../../components/ui/Pager';
 import { CommandForm, type CommandSpec } from '../../components/CommandForm';
 import { DetailSurface } from '../../components/DetailSurface';
 import { StatusBadge } from '../../components/StatusBadge';
-import { label, timeLabel } from '../../i18n/labels';
+import { displayHandle, displayUsername, isGoogleAutoUsername, label, timeLabel } from '../../i18n/labels';
 import { useUrlView } from '../../app/useUrlView';
 import { auditTypes } from '../../app/routeViews';
 import { fetchAll } from '../../api/fetchAll';
@@ -476,11 +476,11 @@ export function Admin({ page }: { page: string }) {
         {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><table className="workspace-table">
           <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{items.map((item, index) => <tr key={item.id || index}>
-            <th scope="row">{String(item.display_name || item.name || item.username || 'Người dùng')}</th>
-            <td>{item.username || '—'}</td>
+            <th scope="row">{String(item.display_name || item.name || displayUsername(item.username, 'Người dùng'))}</th>
+            <td>{displayUsername(item.username)}</td>
             <td>{item.status && <StatusBadge status={item.status} />}</td>
             <td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td>
-            <td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={'Xem người dùng ' + String(item.display_name || item.username)}>Chi tiết</button></td>
+            <td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={'Xem người dùng ' + String(item.display_name || displayUsername(item.username, 'người dùng'))}>Chi tiết</button></td>
           </tr>)}</tbody>
         </table></div>}
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />
@@ -524,7 +524,7 @@ export function Admin({ page }: { page: string }) {
               <span className="admin-profile__avatar" aria-hidden="true">{initials(String(detail.display_name || detail.name || detail.username || ''))}</span>
               <div className="admin-profile__body">
                 <strong className="admin-profile__name">{detail.display_name || detail.name}</strong>
-                {detail.username && <span className="muted">@{detail.username}</span>}
+                {detail.username && <span className="muted">{displayHandle(detail.username)}</span>}
                 <div className="admin-record-meta">
                   {detail.status && <StatusBadge status={detail.status} />}
                   {detail.must_change_password === true && <span className="admin-flag">Chờ đổi mật khẩu tạm</span>}
@@ -567,7 +567,7 @@ export function Admin({ page }: { page: string }) {
                   ] }))} />
             </section>
             <div className="action-grid admin-user-actions">
-              {page === 'users' && userAction === 'revoke' && <div className="admin-selected-action"><label>Quyền cần thu hồi<Dropdown value={revokeGrantId} onChange={event => setRevokeGrantId(event.target.value)}><option value="">Chọn quyền</option>{detail.grants?.filter(grant => !grant.revoked_at).map(grant => <option key={grant.id} value={grant.id}>{label(grant.role_code)} · {grantScopeLabel(grant)}{grant.campaign_id ? ` · Chiến dịch ${grant.campaign_id}` : ''}</option>)}</Dropdown></label>{revokeGrantId && <CommandForm key={revokeGrantId} spec={{ title: 'Thu hồi quyền', service: 'identity', path: `/grants/${revokeGrantId}/revoke`, warning: `Thu hồi quyền này của ${detail.username}?`, fields: [{ name: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true, maxLength: 500 }] }} onSuccess={success} />}</div>}
+              {page === 'users' && userAction === 'revoke' && <div className="admin-selected-action"><label>Quyền cần thu hồi<Dropdown value={revokeGrantId} onChange={event => setRevokeGrantId(event.target.value)}><option value="">Chọn quyền</option>{detail.grants?.filter(grant => !grant.revoked_at).map(grant => <option key={grant.id} value={grant.id}>{label(grant.role_code)} · {grantScopeLabel(grant)}{grant.campaign_id ? ` · Chiến dịch ${grant.campaign_id}` : ''}</option>)}</Dropdown></label>{revokeGrantId && <CommandForm key={revokeGrantId} spec={{ title: 'Thu hồi quyền', service: 'identity', path: `/grants/${revokeGrantId}/revoke`, warning: `Thu hồi quyền này của ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}?`, fields: [{ name: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true, maxLength: 500 }] }} onSuccess={success} />}</div>}
               {['users', 'grants', 'overview'].includes(page) && userAction === 'disable' && detail.status === 'ACTIVE' && (
                 <CommandForm
                   spec={{
@@ -575,7 +575,7 @@ export function Admin({ page }: { page: string }) {
                     service: 'identity',
                     path: `/users/${detail.id}/disable`,
                     version: detail.version,
-                    warning: `Vô hiệu hóa tài khoản ${detail.username}? Các phiên sẽ bị thu hồi.`,
+                    warning: `Vô hiệu hóa tài khoản ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Các phiên sẽ bị thu hồi.`,
                     fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 500 }],
                   }}
                   onSuccess={success}
@@ -588,7 +588,7 @@ export function Admin({ page }: { page: string }) {
                     service: 'identity',
                     path: `/users/${detail.id}/enable`,
                     version: detail.version,
-                    warning: `Kích hoạt tài khoản ${detail.username}?`,
+                    warning: `Kích hoạt tài khoản ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}?`,
                     fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 500 }],
                   }}
                   onSuccess={success}
@@ -601,7 +601,7 @@ export function Admin({ page }: { page: string }) {
                     service: 'identity',
                     path: `/users/${detail.id}/reset-password`,
                     version: detail.version,
-                    warning: `Đặt lại mật khẩu của ${detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`,
+                    warning: `Đặt lại mật khẩu của ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`,
                     fields: [
                       {
                         name: 'temporary_password',
@@ -630,7 +630,7 @@ export function Admin({ page }: { page: string }) {
                         values.campaign_id && `Chiến dịch ${campaignName(values.campaign_id)}`,
                       ].filter(Boolean).join(' · ');
                       const scopeName = values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorLabel : label(values.scope_type);
-                      return `Cấp quyền ${label(values.role_code)} · ${scopeName}${scopeDetails ? ` · ${scopeDetails}` : ''} cho ${detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
+                      return `Cấp quyền ${label(values.role_code)} · ${scopeName}${scopeDetails ? ` · ${scopeDetails}` : ''} cho ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
                     },
                     fields: [
                       {
