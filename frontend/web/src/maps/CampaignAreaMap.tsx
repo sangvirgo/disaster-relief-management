@@ -53,6 +53,10 @@ export type AreaMapCampaign = {
   label?: number;
 };
 
+/** Below this zoom nearby SOS are merged into one numbered bubble and labels show on hover only. */
+const SOS_DETAIL_ZOOM = 10;
+const SOS_CLUSTER_PX = 48;
+
 const heatColor = (heat: number) => (heat >= 0.66 ? '#dc2626' : heat >= 0.33 ? '#f59e0b' : '#10b981');
 
 export type AreaEditor = {
@@ -132,7 +136,7 @@ export function CampaignAreaMap({
   overlay?: ReactNode;
   search?: ReactNode;
   focusPoint?: { lat: number; lng: number; nonce: number } | null;
-  /** Short hint pill under the weather chips, and an urgent warning pinned bottom-right. */
+  /** Legend and hints shown as one row above the map. */
   note?: ReactNode;
   /** Pan/zoom to one SOS marker and pulse it; a new `nonce` re-triggers the focus. */
   focusRequestId?: { id: string; nonce: number } | null;
@@ -168,6 +172,11 @@ export function CampaignAreaMap({
   const initialFitRef = useRef(false);
   const selectedViewRef = useRef<string | undefined>(undefined);
   const markersRef = useRef(new Map<string, L.CircleMarker>());
+  const dotRendererRef = useRef<L.SVG | null>(null);
+  const sosLayerRef = useRef<L.LayerGroup | null>(null);
+  const requestsRef = useRef(requests);
+  requestsRef.current = requests;
+  const [zoom, setZoom] = useState(6);
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
 
   useEffect(() => {
@@ -184,10 +193,11 @@ export function CampaignAreaMap({
     }
     mapRef.current = map;
     setMapInstance(map);
-    const updateSosLabels = () => map.getContainer().classList.toggle('campaign-area-map--sos-labels', map.getZoom() >= 10);
-    map.on('zoomend', updateSosLabels);
-    updateSosLabels();
+    const updateZoom = () => setZoom(map.getZoom());
+    map.on('zoomend', updateZoom);
+    updateZoom();
     layerRef.current = L.layerGroup().addTo(map);
+    sosLayerRef.current = L.layerGroup().addTo(map);
     editLayerRef.current = L.layerGroup().addTo(map);
     expansionLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', (event: L.LeafletMouseEvent) => {
@@ -227,12 +237,13 @@ export function CampaignAreaMap({
     return () => {
       resize?.disconnect();
       window.clearTimeout(timer);
-      map.off('zoomend', updateSosLabels);
-      map.getContainer().classList.remove('campaign-area-map--sos-labels');
+      map.off('zoomend', updateZoom);
       map.remove();
       setMapInstance(null);
       mapRef.current = null;
       layerRef.current = null;
+      sosLayerRef.current = null;
+      dotRendererRef.current = null;
       editLayerRef.current = null;
       expansionLayerRef.current = null;
     };
@@ -280,7 +291,6 @@ export function CampaignAreaMap({
     const layer = layerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
-    markersRef.current.clear();
     const bounds: L.LatLngTuple[] = [];
     campaigns.forEach((campaign, index) => {
       if (campaign.id === hideId || campaign.id === expandingId) return;
@@ -320,45 +330,84 @@ export function CampaignAreaMap({
       const extent = L.latLng(campaign.center.lat, campaign.center.lng).toBounds(campaign.radius_m * 2);
       bounds.push([extent.getSouth(), extent.getWest()], [extent.getNorth(), extent.getEast()]);
     });
-    // SOS dots live in their own pane above the campaign number badges, so a dot is never hidden under a circle label.
-    const dotPane = map.getPane('sos-dots') ?? map.createPane('sos-dots');
-    dotPane.style.zIndex = '650';
-    const dotRenderer = L.svg({ pane: 'sos-dots' });
-    // Conflicts are drawn last (on top) and with a red halo so they stand out from the blue dots.
-    const unassigned = (state: string) => state === 'UNMATCHED' || state === 'CONFLICT';
-    const ordered = [...requests].sort((a, b) => Number(unassigned(a.campaign_match_state)) - Number(unassigned(b.campaign_match_state))
-      || Number(a.priority === 'P1') - Number(b.priority === 'P1'));
-    for (const request of ordered) {
-      const position: L.LatLngTuple = [request.location.latitude, request.location.longitude];
-      const conflict = request.campaign_match_state === 'CONFLICT';
-      const label = `${request.tracking_code}${request.priority ? ` · ${request.priority}` : ''}${request.overdue ? ' · Quá hạn' : ''}${conflict ? ' · trùng nhiều vùng' : ''}`;
-      if (conflict) {
-        L.circleMarker(position, { renderer: dotRenderer, radius: 15, color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.18, interactive: false }).addTo(layer);
-      }
-      const urgent = request.priority === 'P1';
-      const marker = L.circleMarker(position, {
-        renderer: dotRenderer,
-        radius: urgent ? 12 : 9,
-        color: urgent ? '#f59e0b' : '#ffffff',
-        weight: 3,
-        // Red: not attached to any campaign. Blue: attached to a campaign and still open.
-        fillColor: requestColor ?? (unassigned(request.campaign_match_state) ? '#dc2626' : '#2563eb'),
-        fillOpacity: 1,
-        className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
-      })
-        .bindTooltip(label, { permanent: !requestColor || urgent, direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (requestColor ? ' campaign-sos-tooltip--preview' : '') + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
-        .on('click', () => selectRef.current?.(request.id))
-        .addTo(layer);
-      markersRef.current.set(request.id, marker);
-      bounds.push(position);
-    }
+    for (const request of requests) bounds.push([request.location.latitude, request.location.longitude]);
     boundsRef.current = bounds;
     map.invalidateSize({ pan: false });
     if (bounds.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current && !editing && map.getSize().x > 0) {
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12, animate: false });
       initialFitRef.current = true;
     }
-  }, [requests, campaigns, hideId, expandingId, editing, highlightCampaignIds, requestColor]);
+  }, [requests, campaigns, hideId, expandingId, editing, highlightCampaignIds]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = sosLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    markersRef.current.clear();
+    // SOS dots live in their own pane above the campaign number badges, so a dot is never hidden under a circle label.
+    const dotPane = map.getPane('sos-dots') ?? map.createPane('sos-dots');
+    dotPane.style.zIndex = '650';
+    const renderer = (dotRendererRef.current ??= L.svg({ pane: 'sos-dots' }));
+    const detailed = zoom >= SOS_DETAIL_ZOOM;
+    const groups = new Map<string, AreaMapRequest[]>();
+    for (const request of requests) {
+      let key = request.id;
+      if (!detailed) {
+        const cell = map.project([request.location.latitude, request.location.longitude], zoom).divideBy(SOS_CLUSTER_PX).floor();
+        key = `${cell.x}:${cell.y}`;
+      }
+      const group = groups.get(key);
+      if (group) group.push(request); else groups.set(key, [request]);
+    }
+    // Conflicts are drawn last (on top) and with a red halo so they stand out from the blue dots.
+    const unassigned = (state: string) => state === 'UNMATCHED' || state === 'CONFLICT';
+    const rank = (group: AreaMapRequest[]) => (group.some((item) => unassigned(item.campaign_match_state)) ? 2 : 0)
+      + (group.some((item) => item.priority === 'P1') ? 1 : 0);
+    for (const group of [...groups.values()].sort((a, b) => rank(a) - rank(b))) {
+      const request = group[0]!;
+      const position: L.LatLngTuple = [request.location.latitude, request.location.longitude];
+      const color = requestColor ?? (rank(group) >= 2 ? '#dc2626' : '#2563eb');
+      if (group.length > 1) {
+        const points = group.map((item): L.LatLngTuple => [item.location.latitude, item.location.longitude]);
+        const bounds = L.latLngBounds(points);
+        const p1 = group.filter((item) => item.priority === 'P1').length;
+        const label = `${group.length} SOS gần nhau${p1 ? ` · ${p1} P1` : ''} · bấm để phóng to`;
+        L.marker(bounds.getCenter(), {
+          pane: 'sos-dots', title: label, alt: label,
+          icon: L.divIcon({
+            className: 'campaign-sos-cluster' + (p1 ? ' campaign-sos-cluster--urgent' : ''),
+            html: `<span style="background:${color}">${group.length}</span>`,
+            iconSize: [34, 34], iconAnchor: [17, 17],
+          }),
+        }).on('click', () => {
+          viewChosenRef.current = true;
+          map.fitBounds(bounds, { padding: [48, 48], maxZoom: 12 });
+        }).addTo(layer);
+        continue;
+      }
+      const conflict = request.campaign_match_state === 'CONFLICT';
+      const label = `${request.tracking_code}${request.priority ? ` · ${request.priority}` : ''}${request.overdue ? ' · Quá hạn' : ''}${conflict ? ' · trùng nhiều vùng' : ''}`;
+      if (conflict) {
+        L.circleMarker(position, { renderer, radius: 15, color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.18, interactive: false }).addTo(layer);
+      }
+      const urgent = request.priority === 'P1';
+      const marker = L.circleMarker(position, {
+        renderer,
+        radius: urgent ? 12 : 9,
+        color: urgent ? '#f59e0b' : '#ffffff',
+        weight: 3,
+        // Red: not attached to any campaign. Blue: attached to a campaign and still open.
+        fillColor: color,
+        fillOpacity: 1,
+        className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
+      })
+        .bindTooltip(label, { permanent: detailed && (!requestColor || urgent), direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
+        .on('click', () => selectRef.current?.(request.id))
+        .addTo(layer);
+      markersRef.current.set(request.id, marker);
+    }
+  }, [requests, requestColor, zoom]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -428,21 +477,21 @@ export function CampaignAreaMap({
   const focusId = focusRequestId?.id;
   useEffect(() => {
     const map = mapRef.current;
-    const marker = focusId ? markersRef.current.get(focusId) : undefined;
-    if (!map || !marker) return;
+    const target = requestsRef.current.find((item) => item.id === focusId);
+    if (!map || !target) return;
     containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     map.invalidateSize();
     map.stop();
-    const at = marker.getLatLng();
+    const at = L.latLng(target.location.latitude, target.location.longitude);
     map.flyTo(at, Math.max(map.getZoom(), 12), { duration: 0.8 });
-    marker.bringToFront();
-    marker.openTooltip();
+    // The dot only exists once the zoom has left the clustered levels.
+    const reveal = window.setTimeout(() => markersRef.current.get(target.id)?.bringToFront().openTooltip(), 1000);
     const ring = L.marker(at, {
       interactive: false, keyboard: false, zIndexOffset: 3000,
       icon: L.divIcon({ className: 'sos-focus-ring', html: '<span></span>', iconSize: [44, 44], iconAnchor: [22, 22] }),
     }).addTo(map);
     const timer = window.setTimeout(() => ring.remove(), 4500);
-    return () => { window.clearTimeout(timer); ring.remove(); };
+    return () => { window.clearTimeout(reveal); window.clearTimeout(timer); ring.remove(); };
     // Triggered only by a new focus request (nonce), not by data refreshes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNonce, focusId]);
@@ -454,6 +503,7 @@ export function CampaignAreaMap({
 
   return (
     <>
+      {note && <p className="campaign-area-map__note">{note}{requests.length > 1 && <span>Số trong chấm: nhiều SOS gần nhau, bấm để phóng to.</span>}</p>}
       <div className={`campaign-area-map-shell${search ? ' campaign-area-map-shell--searchable' : ''}`}>
         <div
           ref={containerRef}
@@ -465,7 +515,6 @@ export function CampaignAreaMap({
         <WeatherLayers map={mapInstance} />
         {search && <div className="campaign-area-map__search">{search}</div>}
         {overlay && <div className="campaign-area-map__tools">{overlay}</div>}
-        {note && <p className="campaign-area-map__note">{note}</p>}
         {alert && <div className="campaign-area-map__alert">{alert}</div>}
         {animation && <div className="campaign-area-map__expansion" role="status">
           {animation.kind === 'draft' ? 'Đang đặt vùng chiến dịch mới…' : `Đang mở rộng ${animation.name}: ${(animation.fromRadiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} → ${(animation.toRadiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`}
