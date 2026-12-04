@@ -1,0 +1,101 @@
+-- Central Vietnam dispatch demo for c48_response: SOS clusters, scattered SOS and external teams.
+-- Synthetic records only. Additive and idempotent; runs after the base and expansion seeds.
+-- Team positions expire after 30 minutes: report them again in the Web UI before a dispatch demo.
+
+CREATE TEMP TABLE central_hub (hub int PRIMARY KEY, place text, campaign_id uuid, lon float8, lat float8) ON COMMIT DROP;
+INSERT INTO central_hub VALUES
+  (1, 'Đà Nẵng',    '00000000-0000-4000-8000-0000000000c4', 108.2120, 16.0420),
+  (2, 'Quảng Bình', '00000000-0000-4000-8000-0000000000c9', 106.6080, 17.4680),
+  (3, 'Hà Tĩnh',    '00000000-0000-4000-8000-0000000000ca', 105.9000, 18.3430),
+  (4, 'Quảng Ngãi', '00000000-0000-4000-8000-0000000000cb', 108.7980, 15.1210),
+  (5, 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
+  (6, 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
+
+-- Slots 1-12 sit within about 1 km of the hub so they can be grouped. Slots 13-32 are unverified and spread inland.
+CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
+  dlon float8, dlat float8, people int, note text) ON COMMIT DROP;
+INSERT INTO central_case VALUES
+  (1,  'FLOOD',     'TRIAGED',   'P1', true,  false,  0.0000,  0.0000, 4, 'Nước ngập quá ngực, người già mắc kẹt trong nhà.'),
+  (2,  'FLOOD',     'TRIAGED',   'P1', true,  true,   0.0020,  0.0010, 5, 'Gia đình có trẻ sơ sinh cần sơ tán gấp, đã hết nước uống.'),
+  (3,  'FLOOD',     'TRIAGED',   'P2', true,  false, -0.0020,  0.0015, 3, 'Nước đang lên, cần xuồng đưa đi sơ tán.'),
+  (4,  'FLOOD',     'TRIAGED',   'P3', true,  false,  0.0015, -0.0020, 2, 'Nhà ngập tầng trệt, cần hỗ trợ di chuyển.'),
+  (5,  'FLOOD',     'TRIAGED',   'P2', false, true,  -0.0015, -0.0015, 6, 'Cần gạo, mì gói và nước đóng chai cho 6 người.'),
+  (6,  'FLOOD',     'TRIAGED',   'P3', false, true,   0.0035,  0.0000, 4, 'Hết lương thực, cần gạo và nước uống.'),
+  (7,  'FLOOD',     'TRIAGED',   'P2', true,  true,   0.0000,  0.0035, 4, 'Cần đưa người bệnh ra ngoài và tiếp tế chăn, nước.'),
+  (8,  'FLOOD',     'SUBMITTED', NULL, true,  false, -0.0035,  0.0000, 3, 'Nước tràn vào nhà, xin hỗ trợ.'),
+  (9,  'FLOOD',     'SUBMITTED', NULL, false, true,   0.0000, -0.0035, 5, 'Khu trọ bị cô lập, cần mì gói và nước.'),
+  (10, 'MEDICAL',   'TRIAGED',   'P2', true,  false,  0.0045,  0.0025, 1, 'Người cao tuổi khó thở, cần sơ cứu.'),
+  (11, 'TRAPPED',   'TRIAGED',   'P3', true,  false, -0.0045, -0.0025, 2, 'Hai người kẹt trên gác, chưa ra được.'),
+  (12, 'LANDSLIDE', 'TRIAGED',   'P3', true,  false, -0.0050,  0.0040, 3, 'Đất đá sạt xuống chặn lối vào nhà.');
+INSERT INTO central_case
+SELECT 12 + n,
+       (ARRAY['FLOOD','FLOOD','STORM','MEDICAL','TRAPPED','SUPPLY_SHORTAGE'])[1 + n % 6],
+       'SUBMITTED', NULL, n % 6 <> 5, n % 6 = 5 OR n % 4 = 0,
+       -0.010 - 0.009 * (n % 5), -0.027 + 0.018 * (n / 5), 1 + n % 6,
+       (ARRAY['Nước dâng nhanh quanh nhà, cần kiểm tra.','Ngập đường vào xóm, cần hỗ trợ.','Gió làm tốc mái, cần chỗ trú.',
+              'Có người sốt cao, đường bị ngập.','Người nhà chưa thoát ra được.','Cần gạo và nước uống cho gia đình.'])[1 + n % 6]
+  FROM generate_series(0, 19) AS n;
+
+CREATE TEMP TABLE central_sos ON COMMIT DROP AS
+SELECT h.hub, h.place, h.campaign_id, c.*, h.lon + c.dlon AS lon, h.lat + c.dlat AS lat,
+       md5('c48-central-request-' || h.hub || '-' || c.slot) AS request_hex,
+       md5('c48-central-event-' || h.hub || '-' || c.slot) AS event_hex,
+       'C48TR' || lpad((h.hub * 100 + c.slot)::text, 6, '0') AS tracking_code
+  FROM central_hub h CROSS JOIN central_case c;
+-- Valid RFC version and variant bits, which the API requires of identifiers.
+ALTER TABLE central_sos ADD COLUMN request_id uuid, ADD COLUMN event_id uuid;
+UPDATE central_sos SET
+  request_id = overlay(overlay(request_hex placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid,
+  event_id = overlay(overlay(event_hex placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid;
+-- Only newly inserted requests get subjects, events and a verification pointer.
+DELETE FROM central_sos s USING assistance_request r WHERE r.id = s.request_id OR r.tracking_code = s.tracking_code;
+
+INSERT INTO assistance_request (id, tracking_code, campaign_id, campaign_match_state, incident_category_code, report_mode,
+  reporter_name, reporter_contact_phone, description, status, priority, priority_basis, needs_rescue, needs_relief_supplies,
+  received_at, version)
+SELECT s.request_id, s.tracking_code, c.id, CASE WHEN c.id IS NULL THEN 'UNMATCHED' ELSE 'MANUAL' END, s.category, 'SELF',
+       'Người dân ' || s.place, '09005' || lpad((s.hub * 100 + s.slot)::text, 5, '0'), s.note || ' Khu vực ' || s.place || '.',
+       s.status::request_status, s.priority, CASE WHEN s.priority IS NOT NULL THEN 'COMPLETE' END, s.rescue, s.goods,
+       now() - make_interval(mins => s.slot * 3 + s.hub), CASE WHEN s.status = 'TRIAGED' THEN 4 ELSE 1 END
+  FROM central_sos s LEFT JOIN campaign c ON c.id = s.campaign_id AND c.status = 'ACTIVE';
+
+INSERT INTO request_subject (request_id, people_affected, location, location_source, contactability)
+SELECT request_id, people, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, 'MANUAL_PIN', 'REACHABLE' FROM central_sos;
+
+INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility, from_status, to_status, payload, occurred_at)
+SELECT s.event_id, s.request_id, '00000000-0000-4000-8000-000000000102', 'REQUEST_VERIFIED', 'REPORTER', 'VERIFYING', 'VERIFIED',
+       jsonb_build_object('public_text_code', 'REQUEST_VERIFIED', 'basis', 'CONTACT_CONFIRMED', 'approved_facts', jsonb_build_object(
+         'report_mode', r.report_mode, 'incident_category_code', r.incident_category_code, 'description', r.description,
+         'reporter_name', r.reporter_name, 'reporter_contact_phone', r.reporter_contact_phone, 'reporter_declared_danger', false,
+         'needs_rescue', r.needs_rescue, 'needs_relief_supplies', r.needs_relief_supplies, 'campaign_id', r.campaign_id,
+         'people_affected', s.people, 'location', jsonb_build_object('type', 'Point', 'coordinates', jsonb_build_array(s.lon, s.lat),
+         'source', 'MANUAL_PIN'))),
+       r.received_at + interval '1 minute'
+  FROM central_sos s JOIN assistance_request r ON r.id = s.request_id WHERE s.status = 'TRIAGED';
+
+INSERT INTO verification_decision (id, request_id, outcome, basis, reviewer_user_id, decided_at)
+SELECT s.event_id, s.request_id, 'VERIFIED', 'CONTACT_CONFIRMED', '00000000-0000-4000-8000-000000000102', now()
+  FROM central_sos s WHERE s.status = 'TRIAGED';
+
+UPDATE assistance_request r SET verification_revision = s.event_id
+  FROM central_sos s WHERE r.id = s.request_id AND s.status = 'TRIAGED';
+
+-- ---------- external teams: two with the skills, one without BOAT/FIRST_AID/CLIMBING (hidden in dispatch) ----------
+CREATE TEMP TABLE central_team ON COMMIT DROP AS
+SELECT h.*, t.*, overlay(overlay(md5('c48-central-team-' || h.hub || '-' || t.no) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS team_id
+  FROM central_hub h CROSS JOIN (VALUES
+    (1, 'Đội xuồng cứu hộ',      ARRAY['BOAT','FIRST_AID'],            0.006,  0.004),
+    (2, 'Đội phản ứng nhanh',    ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.012, -0.006),
+    (3, 'Đội vận tải hậu cần',   ARRAY['TRUCK_DRIVER','RADIO'],        0.003, -0.005)
+  ) AS t(no, label, skills, dlon, dlat);
+
+INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
+SELECT team_id, label || ' ' || place, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban ' || place || ' (giả lập).', 'AVAILABLE'
+  FROM central_team ON CONFLICT (id) DO NOTHING;
+INSERT INTO team_skill (team_id, skill_code)
+SELECT team_id, unnest(skills) FROM central_team ON CONFLICT DO NOTHING;
+INSERT INTO team_position (team_id, location, captured_at, source, set_by_user_id)
+SELECT team_id, ST_SetSRID(ST_MakePoint(lon + dlon, lat + dlat), 4326)::geography, now(), 'COORDINATOR_REPORTED',
+       '00000000-0000-4000-8000-000000000102'
+  FROM central_team
+ON CONFLICT (team_id) DO UPDATE SET captured_at = EXCLUDED.captured_at;

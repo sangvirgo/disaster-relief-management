@@ -1,0 +1,39 @@
+-- Central Vietnam dispatch demo for c48_logistics: one stocked warehouse near each SOS cluster, then non-overlapping
+-- service circles for all seeded warehouses. Additive and idempotent; runs after the base and expansion seeds.
+
+CREATE TEMP TABLE central_warehouse (no int, id uuid, name text, lon float8, lat float8) ON COMMIT DROP;
+INSERT INTO central_warehouse
+SELECT no, ('00000000-0000-4000-8000-0000000a2e0' || no)::uuid, name, lon, lat FROM (VALUES
+  (1, 'Kho demo Đà Nẵng',    108.1720, 16.0420),
+  (2, 'Kho demo Quảng Bình', 106.5680, 17.4680),
+  (3, 'Kho demo Hà Tĩnh',    105.8600, 18.3430),
+  (4, 'Kho demo Quảng Ngãi', 108.7580, 15.1210),
+  (5, 'Kho demo Quy Nhơn',   109.1720, 13.7790),
+  (6, 'Kho demo Huế',        107.5500, 16.4640)
+) AS w(no, name, lon, lat);
+
+INSERT INTO warehouse (id, name, address_note, location, location_public, service_radius_m)
+SELECT id, name, 'Địa điểm giả lập phục vụ trình diễn điều phối', ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, true, 6000
+  FROM central_warehouse ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO stock_balance (warehouse_id, item_id)
+SELECT w.id, i.id FROM central_warehouse w JOIN item i ON i.id IN (
+  '00000000-0000-4000-8000-0000000a1001', '00000000-0000-4000-8000-0000000a1002',
+  '00000000-0000-4000-8000-0000000a1003', '00000000-0000-4000-8000-0000000a1007')
+ON CONFLICT (warehouse_id, item_id) DO NOTHING;
+
+INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_reserved, operation_ref, actor_user_id, reason)
+SELECT b.id, 'OPENING', 500, 0, 'OPEN:CENTRAL:' || w.no || ':' || right(b.item_id::text, 4),
+       '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho demo miền Trung (dữ liệu giả lập)'
+  FROM central_warehouse w JOIN stock_balance b ON b.warehouse_id = w.id
+ WHERE NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.balance_id = b.id);
+
+-- A radius of less than half the distance to the nearest other warehouse guarantees that no two circles overlap.
+UPDATE warehouse w SET service_radius_m = greatest(1, least(w.service_radius_m, floor(nearest.distance_m / 2)::int - 50))
+  FROM (
+    SELECT a.id, min(ST_Distance(a.location, b.location)) AS distance_m
+      FROM warehouse a JOIN warehouse b ON b.id <> a.id AND b.location IS NOT NULL AND b.status = 'ACTIVE'
+     WHERE a.location IS NOT NULL AND a.status = 'ACTIVE'
+     GROUP BY a.id
+  ) AS nearest
+ WHERE w.id = nearest.id AND w.id::text LIKE '00000000-0000-4000-8000-0000000a2%' AND w.service_radius_m IS NOT NULL;
