@@ -75,6 +75,12 @@ export class TeamsQueriesService {
     if (query.member_user_id) {
       add((index) => `EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=$${index}::uuid AND tm.left_at IS NULL)`, query.member_user_id);
     }
+    if (query.eligible_for_request_id) {
+      add((index) => `NOT EXISTS (SELECT 1 FROM assistance_request ar
+        JOIN incident_category_skill required ON required.category_code=ar.incident_category_code
+        WHERE ar.id=$${index}::uuid AND NOT EXISTS (SELECT 1 FROM team_skill ts
+          WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code))`, query.eligible_for_request_id);
+    }
     const pattern = searchPattern(query.q);
     if (pattern) {
       const memberIds = canReadAllTeams ? await this.matchingMemberIds(query.q) : [];

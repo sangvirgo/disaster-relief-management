@@ -56,8 +56,11 @@ export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRoute
       return;
     }
     const hasP1 = remaining.some((i) => points[i]!.priority === 'P1');
+    // A P1 that does not depend on this pickup is reached before the warehouse.
+    const p1WithoutPickup = remaining.some((i) => points[i]!.priority === 'P1' && points[i]!.kind === 'SOS' && !points[i]!.needsPickup);
     for (const index of remaining) {
       const point = points[index]!;
+      if (point.kind === 'WAREHOUSE' && p1WithoutPickup) continue;
       if (point.kind === 'SOS' && ((hasP1 && point.priority !== 'P1') || (point.needsPickup && !pickup))) continue;
       const from = order.length ? order[order.length - 1]! + 1 : 0;
       const travel = matrix.durations[from]?.[index + 1];

@@ -68,6 +68,18 @@ describe('bounded, priority-aware road routing', () => {
     );
     expect(result.order).toEqual([2, 0, 1]);
   });
+  it('reaches a P1 without a pickup dependency before the warehouse', () => {
+    const result = optimizeRoute(
+      [point('p', 'P1'), point('n', 'P2', { needsPickup: true }), point('w', 'P4', { kind: 'WAREHOUSE' })],
+      matrix([
+        [0, 20, 20, 1],
+        [1, 0, 1, 1],
+        [1, 1, 0, 1],
+        [1, 1, 1, 0],
+      ]),
+    );
+    expect(result.order).toEqual([0, 2, 1]);
+  });
   it('rejects a missing pickup point, too many SOS and unreachable routes', () => {
     expect(() =>
       optimizeRoute(

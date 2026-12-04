@@ -77,6 +77,9 @@ type Stop = RoutePoint & {
 
 export const routingError = (code: string, message: string, status = 409) => new AppError(code, { status, userMessage: message });
 const limitM = () => Number(process.env.C48_ROUTING_GROUP_DIAMETER_M || 2000);
+/** A P1 rescue never waits for a warehouse pickup; its unmet goods stay open for a later delivery. */
+const routedSupplyTarget = (r: { priority?: string | null; needs_rescue?: boolean; needs_relief_supplies?: boolean }) =>
+  Boolean(r.needs_relief_supplies) && !(r.priority === 'P1' && r.needs_rescue);
 const terminal = ['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'];
 /** TypeORM PostgreSQL UPDATE returns [rows, affected], while INSERT/SELECT return rows. */
 export function returnedRows<T>(result: unknown): T[] {
@@ -207,7 +210,11 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       row.elderly_count = row.facts.elderly_count;
       row.relief_items_text = (row.facts.relief_items_text ?? row.facts.description)?.slice(0,500);
     }
-    if (new Set(rows.map((r) => r.campaign_id)).size !== 1 || !rows[0]?.campaign_id || new Set(rows.map((r) => r.category)).size !== 1)
+    if (!rows[0]?.campaign_id)
+      throw routingError('ROUTE_CAMPAIGN_REQUIRED', 'SOS chưa thuộc chiến dịch nên chưa tính tuyến được. Hãy giao ngay cho đội.');
+    if (rows.filter((r) => r.priority === 'P1').length > 1)
+      throw routingError('ROUTE_GROUP_P1_LIMIT', 'Mỗi nhiệm vụ chỉ được có một SOS mức P1.');
+    if (new Set(rows.map((r) => r.campaign_id)).size !== 1 || new Set(rows.map((r) => r.category)).size !== 1)
       throw routingError('ROUTE_GROUP_INVALID', 'Các SOS phải cùng loại sự cố và cùng chiến dịch.');
     if (groupDiameterM(rows) > limitM()) throw routingError('ROUTE_GROUP_TOO_WIDE', 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.');
     return rows.map(({ facts: _facts, assigned: _assigned, pending: _pending, ...row }) => row);
@@ -219,7 +226,14 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let candidate: { team: { id: string }; suggested: boolean } | undefined;
     let candidateError: unknown;
     try {
-      const candidates = (await this.operations.teamCandidates(dto.anchor_request_id, {}, request)) as {
+      // The group's most urgent SOS decides how strictly teams are ranked by distance.
+      const [urgent] =
+        dto.request_ids.length > 1
+          ? ((await this.db.query("SELECT id FROM assistance_request WHERE id=ANY($1::uuid[]) AND priority='P1' LIMIT 1", [
+              dto.request_ids,
+            ])) as { id: string }[])
+          : [];
+      const candidates = (await this.operations.teamCandidates(urgent?.id ?? dto.anchor_request_id, {}, request)) as {
         items: { team: { id: string }; suggested: boolean }[];
       };
       candidate = candidates.items.find((c) => c.team.id === dto.team_id);
@@ -368,7 +382,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       );
       if (!row) return;
       const requests = row.input.requests;
-      const supplies = requests.filter((r) => r.needs_relief_supplies);
+      const supplies = requests.filter(routedSupplyTarget);
       const supplyPlan = supplies.length ? await this.supplyPlan(row.campaign_id, supplies) : null;
       const points: RoutePoint[] = requests.map((r) => ({
         ...r,
@@ -479,7 +493,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       try {
         const fresh = await this.supplyPlan(
           preview.campaign_id,
-          preview.input.requests.filter((r) => r.needs_relief_supplies),
+          preview.input.requests.filter(routedSupplyTarget),
         );
         if (canonicalRequestHash(fresh) !== canonicalRequestHash(preview.route_plan.supply_plan))
           stockError = routingError('ROUTE_STALE', 'Phương án lấy hàng đã thay đổi. Vui lòng tính lại tuyến.');

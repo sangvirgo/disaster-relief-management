@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { MissionPlanner } from './MissionPlanner';
+import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -562,6 +562,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   useEffect(() => { setCandidateOffset(''); setActiveOffset(''); setExpandedCandidateHistory(null); }, [selected, setCandidateOffset, setActiveOffset]);
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [candidateError, setCandidateError] = useState('');
+  const [routePick, setRoutePick] = useState<RoutePick<Candidate> | null>(null);
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
   const [duplicateError, setDuplicateError] = useState('');
@@ -1686,9 +1687,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </div>
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
               {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} compact onChange={done} />}
-              {detail.status === 'TRIAGED' && !detail.active_missions?.items.length && showTeamCandidates &&
-                <MissionPlanner key={detail.id} anchor={detail} currentUserId={currentUserId}
-                  teams={(candidates?.items || []).map(c => ({ id: c.team.id, name: c.team.name, suggested: c.suggested }))} onOffered={done} />}
               {detail.status === 'TRIAGED' && (
                 <section className="dispatch-candidates">
                   {latestCompletedMissionId && !completionCheck && <p role="status">Đang đối chiếu nhiệm vụ đã hoàn thành với chu kỳ xử lý hiện tại…</p>}
@@ -1706,7 +1704,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </button>
                     </div>
                   </div>}
-                  {showTeamCandidates && detail.status !== 'TRIAGED' && <>
+                  {showTeamCandidates && <>
                   <div className="dispatch-section-heading"><div><h3>Đội có thể giao nhiệm vụ</h3>
                   {Boolean(candidates?.items.length) && <p className="muted">Gợi ý cân bằng khoảng cách và khối lượng việc. Chọn đội khác cần ghi lý do.</p>}</div>
                   <button type="button" className="icon-button" title="Tải lại đội phù hợp" aria-label="Tải lại đội phù hợp" disabled={candidateLoading} onClick={() => setDetailRevision(value => value + 1)}><span aria-hidden="true">↻</span></button></div>
@@ -1734,7 +1732,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {Boolean(candidates?.items.length) && <>
                   <div className="workspace-table-scroll dispatch-table-scroll"><table className="workspace-table dispatch-table">
                     <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
-                    <tbody>{[...(candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
+                    <tbody>{[...(routePick ? routePick.items ?? [] : candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
                       return <Fragment key={candidate.team.id}>
@@ -1750,7 +1748,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td className="numeric">{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</td>
                       <td>{candidate.position_age_s === null ? 'Chưa có' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</td>
                       <td className="numeric">{candidate.recent_missions_24h}</td><td className="numeric">{candidate.recent_missions_7d}</td>
-                      <td className="dispatch-table__action">{command({
+                      <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
+                        aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
+                        {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn đội'}
+                      </button> : command({
                         title: candidate.suggested ? 'Giao nhiệm vụ' : 'Chọn đội này',
                         // The card already names the team; the inline (suggested) form shows only its button.
                         hideTitle: true,
@@ -1789,14 +1790,17 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </Fragment>;
                     })}</tbody>
                   </table></div>
-                  <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, (candidates?.items.length || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < (candidates?.items.length || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
+                  <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, ((routePick ? routePick.items?.length : candidates?.items.length) || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < ((routePick ? routePick.items?.length : candidates?.items.length) || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
-                  {canReportTeamPosition && <ExternalTeamsPanel canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
+                  {!detail.active_missions?.items.length &&
+                    <MissionPlanner key={detail.id} anchor={detail} currentUserId={currentUserId}
+                      candidates={candidates?.items ?? null} onOffered={done} onRouteChange={setRoutePick} />}
+                  {canReportTeamPosition && <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
                     candidatesLoading={candidateLoading}
                     eligibleTeamIds={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
                     unknownPositionTeamIds={(candidates?.unknown_position ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
                     sosMissions={detail.active_missions?.items ?? []}
-                    renderAssign={(team, onSuccess) => command({
+                    renderAssign={routePick ? undefined : (team, onSuccess) => command({
                       title: 'Giao nhiệm vụ',
                       hideTitle: true,
                       service: 'response',

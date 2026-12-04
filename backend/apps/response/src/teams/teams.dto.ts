@@ -30,6 +30,10 @@ export class TeamPageQueryDto {
   /** Filters to the active team containing this user. */
   @IsOptional() @IsUUID('all')
   declare member_user_id?: string;
+
+  /** Only teams holding every skill required by this request's incident category. */
+  @IsOptional() @IsUUID('all')
+  declare eligible_for_request_id?: string;
 }
 
 export class TeamMembersPageQueryDto {

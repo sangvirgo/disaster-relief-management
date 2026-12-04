@@ -15,6 +15,7 @@ import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { HeatmapPanel } from './HeatmapPanel';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import './mission-planner.css';
+import { blockedBySecondP1, tooFarToGroup, usesRoute } from './dispatchRules';
 
 type Sos = {
   id: string;
@@ -26,7 +27,14 @@ type Sos = {
   assigned?: boolean;
   pending_supplement?: boolean;
   people_affected?: number | null;
+  campaign_id?: string | null;
+  needs_rescue?: boolean;
+  needs_relief_supplies?: boolean;
+  approx_location?: { latitude: number; longitude: number };
 };
+type RouteTeam = { team: { id: string; name: string }; suggested?: boolean };
+/** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
+export type RoutePick<T> = { items: T[] | null; teamId: string; pick: (teamId: string) => void };
 export type PreparedMission = {
   id: string;
   status: string;
@@ -72,16 +80,18 @@ const errors: Record<string, string> = {
   SUPPLY_PLAN_UNAVAILABLE: 'Chưa tải được phương án lấy hàng. Vui lòng thử lại.',
 };
 
-export function MissionPlanner({
+export function MissionPlanner<T extends RouteTeam>({
   anchor,
-  teams,
+  candidates,
   currentUserId,
   onOffered,
+  onRouteChange,
 }: {
   anchor: Sos;
-  teams: { id: string; name: string; suggested?: boolean }[];
+  candidates: T[] | null;
   currentUserId: string;
   onOffered: () => void;
+  onRouteChange: (route: RoutePick<T> | null) => void;
 }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
   const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string }>({
@@ -104,6 +114,7 @@ export function MissionPlanner({
   const [draftNext, setDraftNext] = useState('');
   useEffect(() => {
     setSelected([anchor]);
+    setForceDirect(false);
     setTeamId('');
     setCursor('');
   }, [anchor.id]);
@@ -152,7 +163,32 @@ export function MissionPlanner({
       clearInterval(timer);
     };
   }, [anchor.id, draftCursor, refresh]);
-  const chosenTeam = teams.find((t) => t.id === teamId);
+  const [forceDirect, setForceDirect] = useState(false);
+  const routed = usesRoute(anchor, selected.length, forceDirect);
+  // Teams are ranked for the most urgent SOS in the group, matching the server.
+  const urgentId = selected.find((s) => s.priority === 'P1')?.id;
+  const rankId = urgentId && urgentId !== anchor.id ? urgentId : '';
+  const [urgentTeams, setUrgentTeams] = useState<{ id: string; items: T[] } | null>(null);
+  useEffect(() => {
+    if (!rankId) return;
+    let live = true;
+    api<{ items: T[] }>('response', `/requests/${rankId}/team-candidates`)
+      .then((value) => {
+        if (live) setUrgentTeams({ id: rankId, items: value.items });
+      })
+      .catch((cause) => {
+        if (live) setError(cause.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [rankId, refresh]);
+  const teams = rankId ? (urgentTeams?.id === rankId ? urgentTeams.items : null) : candidates;
+  const chosenTeam = teams?.find((t) => t.team.id === teamId);
+  useEffect(() => {
+    onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
+  }, [routed, teams, teamId, onRouteChange]);
+  useEffect(() => () => onRouteChange(null), [onRouteChange]);
   async function create() {
     if (busy) return;
     setBusy(true);
@@ -188,23 +224,55 @@ export function MissionPlanner({
   }
   return (
     <section className="mission-planner" aria-label="Chuẩn bị nhiệm vụ cứu hộ">
-      <div>
-        <h3>SOS cùng loại ở gần</h3>
-        <p className="muted">
-          Chọn thêm nếu phù hợp, tối đa 5 SOS. Khoảng cách xa nhất giữa hai SOS không quá 2 km. Có
-          thể giao riêng SOS đang xem.
-        </p>
-      </div>
-      <div className="mission-planner__summary">
-        <strong>Đã chọn {selected.length}/5 SOS</strong>
-        <span>{anchor.tracking_code} luôn thuộc nhóm</span>
-      </div>
       {error && (
         <p className="notice error" role="alert">
           {error}
         </p>
       )}
-      {loading && <p role="status">Đang tìm SOS gần đây…</p>}
+      {anchor.needs_relief_supplies && !routed && (
+        <p className="notice" role="note">
+          SOS cần hàng cứu trợ. Giao ngay cho đội; sau khi nhận nhiệm vụ, đội gửi yêu cầu và lấy hàng tại kho.
+        </p>
+      )}
+      {anchor.needs_relief_supplies && !anchor.needs_rescue && selected.length === 1 && anchor.campaign_id && (
+        <label className="mission-planner__direct">
+          <input type="checkbox" checked={forceDirect} onChange={(e) => setForceDirect(e.target.checked)} />
+          Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
+        </label>
+      )}
+      {routed && (
+        <div className="mission-planner__team">
+          <p className="muted">
+            Chọn đội trong bảng trên, rồi tính tuyến. SOS mức P1 được đến trước; P1 cần cả cứu hộ và hàng thì cứu trước,
+            không ghé kho cho SOS đó và hàng được xử lý sau. Các SOS còn lại xếp theo thời gian di chuyển.
+          </p>
+          {chosenTeam && !chosenTeam.suggested && (
+            <label>
+              Lý do chọn đội khác
+              <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+            </label>
+          )}
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
+            onClick={() => void create()}
+          >
+            {busy ? 'Đang tạo…' : chosenTeam ? `Xem tuyến cho ${chosenTeam.team.name}` : 'Xem tuyến (chưa chọn đội)'}
+          </button>
+        </div>
+      )}
+      {!anchor.campaign_id ? (
+        <p className="muted">SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.</p>
+      ) : (
+        <details className="mission-planner__group">
+          <summary>
+            Gộp thêm SOS gần đây{' '}
+            {loading ? '(đang tìm…)' : `(${nearby.items.length}${nearby.more ? '+' : ''} SOS)`} · đã chọn {selected.length}/5
+          </summary>
+          <p className="muted">
+            Cùng loại sự cố, tối đa 5 SOS, hai SOS xa nhất không quá 2 km, mỗi nhiệm vụ chỉ một SOS mức P1.
+          </p>
       {selected.length > 1 && (
         <details>
           <summary>Xem {selected.length} SOS đã chọn</summary>
@@ -257,7 +325,8 @@ export function MissionPlanner({
                     checked={selected.some((s) => s.id === sos.id)}
                     disabled={
                       !sos.selectable ||
-                      (selected.length >= 5 && !selected.some((s) => s.id === sos.id)) ||
+                      (!selected.some((s) => s.id === sos.id) &&
+                        (selected.length >= 5 || blockedBySecondP1(selected, sos) || tooFarToGroup(selected, sos))) ||
                       busy
                     }
                     onChange={(e) =>
@@ -274,6 +343,8 @@ export function MissionPlanner({
                   <StatusBadge status={sos.status} context="sos" />
                   {sos.assigned && <small>Đã có nhiệm vụ</small>}
                   {sos.pending_supplement && <small>Cần xem bổ sung</small>}
+                  {!selected.some((s) => s.id === sos.id) && blockedBySecondP1(selected, sos) && <small>Nhóm đã có SOS P1</small>}
+                  {!selected.some((s) => s.id === sos.id) && tooFarToGroup(selected, sos) && <small>Quá xa SOS đã chọn</small>}
                 </td>
                 <td>{sos.priority || 'Chưa đặt'}</td>
                 <td>
@@ -310,39 +381,7 @@ export function MissionPlanner({
         onNext={() => setCursor(nearby.cursor || '')}
         noun="SOS"
       />
-      {anchor.status === 'TRIAGED' && (
-        <div className="mission-planner__team">
-          <label>
-            Đội cứu hộ
-            <Dropdown value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-              <option value="">Chọn đội phù hợp</option>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                  {team.suggested ? ' · Đề xuất' : ''}
-                </option>
-              ))}
-            </Dropdown>
-          </label>
-          {chosenTeam && !chosenTeam.suggested && (
-            <label>
-              Lý do chọn đội khác
-              <textarea
-                value={reason}
-                maxLength={1000}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-          )}
-          <button
-            type="button"
-            className="button primary"
-            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
-            onClick={() => void create()}
-          >
-            {busy ? 'Đang tạo…' : 'Tạo nhiệm vụ và tính tuyến'}
-          </button>
-        </div>
+        </details>
       )}
       {!!drafts.length && (
         <section>
@@ -390,7 +429,7 @@ export function MissionPlanner({
           onClose={() => setReviewId('')}
           onReady={(sos) => {
             setSelected((current) =>
-              current.some((s) => s.id === sos.id) || current.length >= 5
+              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, sos)
                 ? current
                 : [...current, sos]
             );

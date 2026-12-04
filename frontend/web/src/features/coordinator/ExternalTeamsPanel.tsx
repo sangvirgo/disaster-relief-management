@@ -30,7 +30,9 @@ function ageText(seconds: number): string {
  * always report the position; the status action appears only for a team with an active mission in this SOS and reuses the
  * mission control that the dispatch tab uses, so transitions keep their server-side guards.
  */
-export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign, eligibleTeamIds = [], unknownPositionTeamIds = [], candidatesLoading = false }: {
+export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign, eligibleTeamIds = [], unknownPositionTeamIds = [], candidatesLoading = false }: {
+  /** Hides teams lacking a skill this SOS requires. */
+  requestId?: string;
   eligibleTeamIds?: string[];
   unknownPositionTeamIds?: string[];
   candidatesLoading?: boolean;
@@ -44,7 +46,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
 }) {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('');
-  const query = new URLSearchParams({ reporting_mode: 'COORDINATOR', ...(availability ? { availability } : {}), ...(search.trim() ? { q: search.trim() } : {}) });
+  const query = new URLSearchParams({ reporting_mode: 'COORDINATOR', ...(requestId ? { eligible_for_request_id: requestId } : {}), ...(availability ? { availability } : {}), ...(search.trim() ? { q: search.trim() } : {}) });
   const list = useCursorPages<ExternalTeam>('response', `/teams?${query}`, LIST_PAGE_SIZE);
   const [open, setOpen] = useState<{ teamId: string; kind: 'position' | 'status' } | null>(null);
   const done = (text: string) => { setOpen(null); toast.success(text); list.reload(); onChanged(); };
@@ -54,7 +56,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
     <div className="external-teams__head">
       <div>
         <h3 id="external-teams-title">Đội ngoài hệ thống</h3>
-        <p className="muted">Danh sách gồm mọi đội báo qua điều phối. Nhãn điều kiện cho biết đội có nằm trong nhóm đề xuất của SOS này hay cần kiểm tra thêm.</p>
+        <p className="muted">Danh sách gồm các đội báo qua điều phối có đủ kỹ năng cho loại sự cố này. Nhãn điều kiện cho biết đội có nằm trong nhóm đề xuất của SOS này hay cần kiểm tra thêm.</p>
       </div>
       <button type="button" className="icon-button" title="Tải lại" aria-label="Tải lại đội ngoài hệ thống" disabled={list.loading} onClick={() => { list.reload(); onChanged(); }}><span aria-hidden="true">↻</span></button>
     </div>
@@ -64,7 +66,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
     {list.error && <p className="notice error" role="alert">{list.error}</p>}
     {list.loading && !list.items.length && <p role="status">Đang tải…</p>}
     {!list.loading && !list.error && !list.items.length && (search || availability) && <p className="external-teams__empty">Không có đội ngoài hệ thống phù hợp với bộ lọc.</p>}
-    {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Hệ thống chưa có đội nào được khai báo theo hình thức báo qua điều phối.</p>}
+    {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Chưa có đội báo qua điều phối nào đủ kỹ năng cho SOS này.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
         <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Điều kiện SOS</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
@@ -80,7 +82,7 @@ export function ExternalTeamsPanel({ canReportPosition, onChanged, sosMissions =
           const canSetPosition = canReportPosition && team.status === 'ACTIVE';
           const eligible = eligibleTeamIds.includes(team.id);
           const needsPosition = unknownPositionTeamIds.includes(team.id);
-          const qualificationTitle = 'Đội chưa xuất hiện trong danh sách đề xuất. Có thể do trạng thái đội, nhiệm vụ đang mở, thiếu đầu mối/kỹ năng, vị trí ngoài phạm vi hoặc vị trí GPS chưa mới.';
+          const qualificationTitle = 'Đội chưa xuất hiện trong danh sách đề xuất. Có thể do trạng thái đội, nhiệm vụ đang mở, thiếu đầu mối, vị trí ngoài phạm vi hoặc vị trí GPS chưa mới.';
           return [
             <tr key={team.id}>
               <th scope="row"><span className="external-teams__name">{team.name}</span>

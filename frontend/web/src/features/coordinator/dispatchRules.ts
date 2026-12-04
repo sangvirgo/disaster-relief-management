@@ -1,0 +1,33 @@
+type Needs = { campaign_id?: string | null; needs_rescue?: boolean; needs_relief_supplies?: boolean };
+type Point = { latitude: number; longitude: number };
+
+/**
+ * A rescue goes straight to the team. A route is only computed when there is an order to decide: two or more SOS, or one
+ * delivery-only SOS (warehouse, then SOS). Routes require a campaign.
+ */
+export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boolean): boolean {
+  if (!anchor.campaign_id) return false;
+  if (selectedCount > 1) return true;
+  return !forceDirect && Boolean(anchor.needs_relief_supplies) && !anchor.needs_rescue;
+}
+
+/** One mission carries at most one P1 SOS. */
+export function blockedBySecondP1(selected: { priority?: string | null }[], candidate: { priority?: string | null }): boolean {
+  return candidate.priority === 'P1' && selected.some((s) => s.priority === 'P1');
+}
+
+// Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
+const MAX_APPROX_PAIR_M = 2_000 + 160;
+
+export function tooFarToGroup(selected: { approx_location?: Point }[], candidate: { approx_location?: Point }): boolean {
+  const to = candidate.approx_location;
+  if (!to) return false;
+  const rad = Math.PI / 180;
+  return selected.some(({ approx_location: from }) => {
+    if (!from) return false;
+    const h =
+      Math.sin(((to.latitude - from.latitude) * rad) / 2) ** 2 +
+      Math.cos(from.latitude * rad) * Math.cos(to.latitude * rad) * Math.sin(((to.longitude - from.longitude) * rad) / 2) ** 2;
+    return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h))) > MAX_APPROX_PAIR_M;
+  });
+}

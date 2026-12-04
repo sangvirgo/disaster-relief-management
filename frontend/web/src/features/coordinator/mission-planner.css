@@ -110,3 +110,13 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 @media(max-width:600px){.mission-next-stop__heading{align-items:flex-start;flex-direction:column;}.mission-next-stop__heading a{align-self:stretch;text-align:center;}}
 .mission-planner .workspace-table td .route-supply-shortfall {color:#b45309;}
 @media(max-width:600px){.mission-progress__heading{align-items:flex-start;flex-direction:column;}.mission-progress__legend{display:grid;grid-template-columns:1fr 1fr;}}
+
+.mission-planner__direct {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mission-planner__group > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
