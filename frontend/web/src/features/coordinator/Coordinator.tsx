@@ -914,6 +914,49 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       </div>
     );
   }
+  /** The one AI advice card: same layout for every SOS status and advisory state. */
+  function aiAdviceCard() {
+    if (!detail) return null;
+    const ai = detail.ai_priority_advisory;
+    const extracted = detail.ai_advisory?.extracted_json;
+    const status = ai?.status ?? detail.ai_advisory?.status;
+    const rejected = status === 'COMPLETED' && ai?.review_status === 'REJECTED';
+    const done = ai?.status === 'COMPLETED' && !rejected;
+    const pending = status === 'QUEUED' || status === 'PROCESSING';
+    const weather = done ? weatherImpactText(extracted?.weather_impact) : null;
+    const emptyMessage = pending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.'
+      : status === 'FAILED' || status === 'SKIPPED'
+        ? `${advisoryFailureLabels[detail.ai_advisory?.error_code ?? ''] ?? 'Chưa có kết quả AI dùng được.'} Hãy xác minh thủ công.`
+        : 'Chưa có đánh giá AI dùng được cho SOS này. Hãy xác minh thủ công.';
+    return (
+      <section className="sos-decision__ai" data-state={done ? 'done' : pending ? 'pending' : 'none'} aria-label="Đánh giá của AI">
+        <div className="sos-decision__ai-head">
+          <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> Đánh giá của AI</span>
+          {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
+          {done && extracted?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
+          <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
+        </div>
+        {done ? <>
+          <p className="sos-decision__meta">{ai.score != null ? <>Điểm nguy cơ <b>{ai.score}</b>/100</> : 'Chưa đủ thông tin để chấm điểm nguy cơ'}</p>
+          {extracted?.summary && <p className="sos-decision__ai-summary">{extracted.summary}</p>}
+          {ai.reasons.length > 0 && <p className="sos-decision__ai-summary muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
+          {weather && <p className="sos-decision__ai-weather">
+            <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weather}</span>
+          </p>}
+          {extracted?.ai_source === 'FALLBACK' && <p className="sos-decision__ai-summary muted">
+            Kết quả từ mô hình dự phòng chạy nội bộ do mô hình chính không phản hồi. Mô hình nhỏ nên độ chính xác thấp hơn; hãy đối chiếu kỹ với lời kể trước khi quyết định.
+          </p>}
+          {aiNeedsMismatch && <p className="sos-alert sos-alert--warning" role="status">AI ghi nhận nhu cầu cứu hộ khác với hồ sơ. Hãy đối chiếu thông tin người báo trước khi quyết định.</p>}
+          {aiCountMismatches.length > 0 && <div className="sos-alert sos-alert--warning" role="status">
+            <strong>Cần đối chiếu số người:</strong>
+            {aiCountMismatches.map(key => <p key={key}>{advisoryFactLabels[key]} — hồ sơ: {detail.subject[key] ?? 'Chưa rõ'}; AI: {String(aiFacts?.[key])}.</p>)}
+          </div>}
+          <p className="sos-decision__ai-summary muted"><small>Tóm tắt do AI tạo có thể thiếu hoặc sai chi tiết. Đối chiếu thông tin người báo trước khi quyết định ưu tiên và giao đội.</small></p>
+        </> : <p className="sos-decision__ai-summary muted">{emptyMessage}</p>}
+        {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && aiResubmitAction(status)}
+      </section>
+    );
+  }
   function aiResubmitAction(status: string | undefined) {
     const action = aiResubmitControl(status);
     return action && <div className="sos-ai-resubmit-row">{action}</div>;
@@ -921,9 +964,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   function aiResubmitControl(status: string | undefined) {
     if (!detail) return null;
     if (status === 'COMPLETED' || status === 'QUEUED' || status === 'PROCESSING') return null;
-    if (!reliefDescription(detail.description).narrative.trim() && !detail.description?.trim()) {
-      return <small className="muted">AI cần mô tả tình huống để đánh giá; hồ sơ này chưa có nên hãy xác minh trực tiếp.</small>;
-    }
     const title = status === 'SKIPPED' || status === 'STALE' || !detail.ai_advisory
       ? 'Yêu cầu AI đánh giá' : 'Gửi lại cho AI đánh giá';
     if (status === 'FAILED' && detail.ai_advisory && !detail.ai_advisory.review_status) {
@@ -1308,25 +1348,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 {rule?.score != null && <p className="sos-decision__meta">
                   <span title="Điểm từ dấu hiệu trong hồ sơ SOS; không phải độ tin cậy của AI">Điểm quy tắc <b>{rule.score}</b>/100</span>
                 </p>}
-                <div className="sos-decision__ai" data-state={aiDone ? 'done' : aiStatus === 'QUEUED' || aiStatus === 'PROCESSING' ? 'pending' : 'none'}>
-                  <div className="sos-decision__ai-head">
-                    <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> Đánh giá của AI</span>
-                    {aiDone && ai?.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
-                    {aiDone && detail.ai_advisory?.extracted_json?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
-                    <span className="sos-decision__ai-status">{aiDone ? 'Đã đánh giá' : (advisoryStatusLabels[aiStatus ?? ''] ?? 'Chưa có đánh giá')}</span>
-                  </div>
-                  {aiDone && ai?.score != null && <p className="sos-decision__meta">Điểm nguy cơ <b>{ai.score}</b>/100</p>}
-                  {aiDone && detail.ai_advisory?.extracted_json?.summary
-                    ? <p className="sos-decision__ai-summary">{detail.ai_advisory.extracted_json.summary}</p>
-                    : (aiStatus === 'QUEUED' || aiStatus === 'PROCESSING')
-                      ? <p className="sos-decision__ai-summary muted">AI đang đánh giá, kết quả tự cập nhật sau ít phút.</p>
-                      : !aiDone && <p className="sos-decision__ai-summary muted">Chưa có đánh giá AI dùng được. Hãy xác minh thủ công.</p>}
-                  {aiDone && ai.reasons.length > 0 && <p className="muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
-                  {aiDone && weatherImpactText(detail.ai_advisory?.extracted_json?.weather_impact) && <p className="sos-decision__ai-weather">
-                    <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weatherImpactText(detail.ai_advisory?.extracted_json?.weather_impact)}</span>
-                  </p>}
-                  {aiResubmitAction(aiStatus)}
-                </div>
+                {aiAdviceCard()}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
                   {ft.eligible && <>
                     {command({
@@ -1361,62 +1383,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     concurrences={detail.timeline.items.filter(event => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId).map(event => ({ id: event.id, label: timeLabel(event.occurred_at) }))}
                     onSuccess={() => { done(); changeTab('dispatch'); }} />}
                 </div>
-                {aiDone && aiNeedsMismatch && <p className="sos-alert sos-alert--warning" role="status">AI ghi nhận nhu cầu cứu hộ khác với hồ sơ. Hãy đối chiếu thông tin người báo trước khi quyết định.</p>}
-                {aiDone && aiCountMismatches.length > 0 && <div className="sos-alert sos-alert--warning" role="status">
-                  <strong>Cần đối chiếu số người:</strong>
-                  {aiCountMismatches.map(key => <p key={key}>{advisoryFactLabels[key]} — hồ sơ: {detail.subject[key] ?? 'Chưa rõ'}; AI: {String(aiFacts?.[key])}.</p>)}
-                </div>}
               </section>
               );
             })()}
-            {!(detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status)) && (() => {
-              const ai = detail.ai_priority_advisory;
-              const extracted = detail.ai_advisory?.extracted_json;
-              const done = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
-              const completedAdvisory = detail.ai_advisory?.status === 'COMPLETED' ? detail.ai_advisory : null;
-              const status = ai?.status ?? detail.ai_advisory?.status;
-              return (
-                <section className="sos-ai-card" data-state={completedAdvisory ? 'done' : 'pending'} aria-label="Gợi ý của AI">
-                  <div className="sos-ai-card__head">
-                    <strong>Gợi ý của AI</strong>
-                    <span className="sos-ai-card__status">{done ? 'Đã đánh giá' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
-                  </div>
-                  {done ? (
-                    <>
-                      <p className="sos-ai-card__verdict">
-                        {ai.suggested_priority ? <PriorityBadge priority={ai.suggested_priority} /> : <span>Chưa xác định mức</span>}
-                        {ai.score != null && <span>Điểm nguy cơ <b>{ai.score}</b>/100</span>}
-
-                      </p>
-                      {extracted?.summary && <p>{extracted.summary}</p>}
-                      {ai.reasons.length > 0 && <p className="muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
-                      {weatherImpactText(extracted?.weather_impact) && <p className="muted">Thời tiết: {weatherImpactText(extracted?.weather_impact)}</p>}
-                      {extracted?.ai_source === 'FALLBACK' && (
-                        <p className="muted">
-                          Kết quả từ mô hình dự phòng chạy nội bộ do mô hình chính không phản hồi. Mô hình nhỏ nên độ chính xác thấp hơn; hãy đối chiếu kỹ với lời kể trước khi quyết định.
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="muted">
-                      {status === 'QUEUED' || status === 'PROCESSING'
-                        ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.'
-                        : status === 'FAILED' || status === 'SKIPPED'
-                          ? `${advisoryFailureLabels[detail.ai_advisory?.error_code ?? ''] ?? 'Lượt đánh giá AI không có kết quả dùng được.'} Hãy xác minh thủ công.`
-                          : 'Chưa có đánh giá AI dùng được cho SOS này. Hãy xác minh thủ công.'}
-                    </p>
-                  )}
-                  {done && aiNeedsMismatch && <p className="sos-alert sos-alert--warning" role="status">AI ghi nhận nhu cầu cứu hộ khác với hồ sơ. Hãy đối chiếu thông tin người báo trước khi quyết định.</p>}
-                  {done && aiCountMismatches.length > 0 && <div className="sos-alert sos-alert--warning" role="status">
-                    <strong>Cần đối chiếu số người:</strong>
-                    {aiCountMismatches.map(key => <p key={key}>{advisoryFactLabels[key]} — hồ sơ: {detail.subject[key] ?? 'Chưa rõ'}; AI: {String(aiFacts?.[key])}.</p>)}
-                  </div>}
-                  <p className="sos-ai-card__note">Tóm tắt do AI tạo có thể thiếu hoặc sai chi tiết. Đối chiếu thông tin người báo trước khi quyết định ưu tiên và giao đội.</p>
-                  {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
-                    aiResubmitAction(status)}
-                </section>
-              );
-            })()}
+            {!(detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status)) && aiAdviceCard()}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
             {pendingSupplements.map((event) => {

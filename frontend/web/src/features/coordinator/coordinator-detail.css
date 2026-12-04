@@ -50,7 +50,6 @@
 .sos-profile__facts dt { color: var(--color-text-secondary); font: 600 var(--text-caption) var(--font-family); }
 .sos-profile__facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .sos-profile__duplicate, .sos-profile__note { margin: var(--space-4) 0 0; }
-.sos-detail-content .sos-ai-card { margin: 0; }
 .sos-start-verification { width: min(100%, 240px); align-self: start; }
 .sos-start-verification .command-form { margin: 0; padding: 0; border: 0; }
 .sos-start-verification .command-form > .button { width: fit-content; min-height: 44px; height: 44px; padding: 8px 14px; }
@@ -423,7 +422,7 @@
 .sos-decision .sos-decision__actions .button { min-height: 42px; }
 .sos-decision .sos-decision__actions:empty { display: none; }
 /* Resubmit as a quiet link-style row at the bottom of the AI panel. */
-.sos-decision__ai .sos-ai-resubmit-row, .sos-ai-card .sos-ai-resubmit-row { margin: 0; padding-top: 8px; border-top: 1px solid #ece8fb; }
+.sos-decision__ai .sos-ai-resubmit-row { margin: 0; padding-top: 8px; border-top: 1px solid #ece8fb; }
 .sos-ai-resubmit-row .button.secondary { min-height: 30px; padding: 4px 10px; border-color: #d9d2fb; background: #fff; color: #5b21b6; font-size: 12.5px; }
 .sos-ai-resubmit-row .button.secondary:disabled { border-color: transparent; background: transparent; color: var(--color-text-muted); padding-left: 0; cursor: not-allowed; }
 .sos-ai-resubmit-row .button.secondary:disabled::before { content: '↻ '; }
