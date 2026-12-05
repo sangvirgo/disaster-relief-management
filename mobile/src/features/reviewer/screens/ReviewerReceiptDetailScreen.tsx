@@ -33,7 +33,7 @@ import { THEME } from '../../../constants/theme';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { CatalogItemOption, LogisticsApi } from '../../../api/logisticsApi';
-import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
+import { getApiErrorMessage, isApiErrorCode, MobileApiError } from '../../../api/client';
 import {
   DonationDriveItem,
   DonationEvidenceReference,
@@ -191,8 +191,17 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   };
 
   const handleMutationError = async (err: unknown, fallbackTitle: string) => {
-    const msg = getApiErrorMessage(err, 'Thao tác chưa hoàn tất. Vui lòng thử lại.');
-    Alert.alert(fallbackTitle, msg);
+    const baseMsg = getApiErrorMessage(err, 'Thao tác chưa hoàn tất. Vui lòng thử lại.');
+    let detailMsg = baseMsg;
+    if (err instanceof MobileApiError && err.fieldErrors) {
+      const firstFieldErr = Object.values(err.fieldErrors)
+        .flatMap((v) => (Array.isArray(v) ? v : [v]))
+        .find((v) => typeof v === 'string' && v.trim().length > 0 && !/^[A-Z0-9_]+$/.test(v));
+      if (firstFieldErr && firstFieldErr !== baseMsg) {
+        detailMsg = `${baseMsg}\n(${firstFieldErr})`;
+      }
+    }
+    Alert.alert(fallbackTitle, detailMsg);
     if (
       receiptId &&
       (isApiErrorCode(err, 'VERSION_CONFLICT') || isApiErrorCode(err, 'STALE_REVISION'))
@@ -244,7 +253,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     setSubmitting(true);
     try {
       const updated = await LogisticsApi.recordReceiptCount(receipt.id, {
-        expected_version: receipt.version,
+        expected_version: Number(receipt.version),
         lines,
         ...(note ? { note } : {}),
       });
@@ -452,7 +461,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         held_quantity: formatDecimalInput(line.held_quantity ?? '0'),
         rejected_quantity: formatDecimalInput(line.rejected_quantity ?? '0'),
         condition_note: line.condition_note ?? '',
-        expiry_date: line.expiry_date ?? '',
+        expiry_date: line.expiry_date ? String(line.expiry_date).slice(0, 10) : '',
         original_held: formatDecimalInput(line.held_quantity ?? '0'),
         original_accepted: formatDecimalInput(line.accepted_quantity ?? '0'),
       }));
@@ -515,6 +524,11 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       review?.decision === 'APPROVE' &&
       !isCountAuthor,
   );
+
+  const isWaitingOriginalCounterRecount = Boolean(
+    receipt && status === 'COUNTING' && review?.decision === 'REQUEST_RECOUNT' && !isCountAuthor,
+  );
+  const canEditCount = Boolean(receipt && status === 'COUNTING' && !isWaitingOriginalCounterRecount);
 
   const canAttachEvidence = ['DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED'].includes(status);
 
@@ -760,8 +774,18 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Bảng kết quả kiểm đếm hiện tại (khi không ở chế độ ẩn) */}
-          {count && !isBlindMode && (() => {
+          {/* Thông báo khi phiếu đang chờ người kiểm đếm lần 1 đếm lại (người đã duyệt không thể tự đếm lại) */}
+          {isWaitingOriginalCounterRecount && (
+            <View style={styles.warningCard}>
+              <ShieldAlert size={20} color={THEME.colors.warning.dark} />
+              <Text style={styles.warningText}>
+                Biên nhận đang chờ người kiểm đếm lần 1 thực hiện đếm lại. Tài khoản đã tham gia đối soát/duyệt độc lập biên nhận này không thể tự kiểm đếm lại.
+              </Text>
+            </View>
+          )}
+
+          {/* Bảng kết quả kiểm đếm hiện tại (ẩn khi đang mở form nhập kiểm đếm để tránh lặp 2 lần) */}
+          {count && !isBlindMode && !canEditCount && (() => {
             const totalItems = count.lines.length;
             const heldItemsCount = count.lines.filter((l) => Number(l.held_quantity ?? 0) > 0).length;
             const rejectedItemsCount = count.lines.filter((l) => Number(l.rejected_quantity ?? 0) > 0).length;
@@ -960,8 +984,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             );
           })()}
 
-          {/* Form kiểm đếm lần 1 hoặc kiểm đếm lại khi COUNTING */}
-          {receipt && status === 'COUNTING' && (
+          {/* Form kiểm đếm lần 1 hoặc kiểm đếm lại khi COUNTING (chỉ hiện cho người được phép đếm) */}
+          {canEditCount && receipt && (
             <ReceiptCountEditor
               key={`count-${receipt.id}-v${receipt.version}-${driveItems.length}`}
               mode="count"

@@ -1725,15 +1725,6 @@ export const DonationScreen: React.FC = () => {
                     </Text>
                   </View>
                 </View>
-
-                {trackingResult.receipt?.count_revision ? (
-                  <View style={styles.revisionNotice}>
-                    <CheckCircle2 size={16} color={THEME.colors.success.main} />
-                    <Text style={styles.revisionNoticeText}>
-                      Đã qua đợt kiểm đếm thực tế lần {trackingResult.receipt.count_revision} của thủ kho.
-                    </Text>
-                  </View>
-                ) : null}
               </View>
 
               <View style={styles.evidenceCard}>
@@ -1793,7 +1784,10 @@ export const DonationScreen: React.FC = () => {
               <View style={styles.linesCard}>
                 <Text style={styles.linesSectionTitle}>CHI TIẾT KIỂM ĐẾM TỪNG LOẠI HIỆN VẬT</Text>
 
-                {trackingResult.receipt && trackingResult.receipt.lines && trackingResult.receipt.lines.length > 0 ? (
+                {trackingResult.receipt &&
+                trackingResult.receipt.lines &&
+                trackingResult.receipt.lines.length > 0 &&
+                !['COUNTING', 'PENDING_REVIEW'].includes(trackingResult.status) ? (
                   trackingResult.receipt.lines.map((line, idx) => {
                     // Tìm tên hiện vật từ declaration nếu receipt line thiếu
                     const matchDec = trackingResult.declaration?.lines?.find(

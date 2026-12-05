@@ -709,13 +709,17 @@ export function Donations({ user }: { user: Me | null }) {
             {tracking.receipt ? (
               <>
                 <h3>Phiếu tiếp nhận và kết quả kiểm đếm</h3>
-                <p>Mã phiếu: {tracking.public_code} · Lần kiểm đếm: {tracking.receipt.count_revision}</p>
-                {tracking.status === 'PENDING_REVIEW' && <p className="notice" role="status">Đã có lượt kiểm đếm đầu tiên. Số lượng sẽ hiển thị sau khi người thứ hai xác nhận độc lập.</p>}
-                {tracking.status !== 'PENDING_REVIEW' && <>
+                <p>Mã phiếu: {tracking.public_code}</p>
+                {['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && (
+                  <p className="notice" role="status">
+                    Kho đang kiểm đếm và đối soát độc lập. Số lượng chính thức sẽ hiển thị sau khi xác nhận hoàn tất.
+                  </p>
+                )}
+                {!['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && <>
                 <p className="receipt-count-scroll-hint">Cuộn ngang bảng để xem đủ các cột số lượng.</p>
                 <div className="stock-table-scroll receipt-count-scroll" role="region" aria-label="Kết quả kiểm đếm đóng góp" tabIndex={0}>
                 <table className="stock-table receipt-count-table">
-                  <caption>Số lượng vật phẩm · lần kiểm đếm {tracking.receipt.count_revision}</caption>
+                  <caption>Số lượng vật phẩm đã kiểm đếm</caption>
                   <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Khai báo</th><th scope="col">Kiểm đếm</th><th scope="col">Tiếp nhận</th><th scope="col">Tạm giữ</th><th scope="col">Từ chối</th></tr></thead>
                   <tbody>{tracking.receipt.lines.map((line, i) => {
                   const declared = tracking.declaration?.lines.find((item) => item.item_id === line.item_id);

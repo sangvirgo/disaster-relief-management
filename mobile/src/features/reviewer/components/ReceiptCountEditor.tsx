@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -234,6 +235,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
     }
 
     setValidationError(null);
+    Keyboard.dismiss();
     void onSubmit(payloadLines, note.trim() || undefined);
   };
 

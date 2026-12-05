@@ -516,6 +516,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const count = detail?.count as Row | null | undefined;
   const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
+  const waitingOriginalCounterRecount =
+    status === 'COUNTING' &&
+    (detail?.review as Row | null | undefined)?.decision === 'REQUEST_RECOUNT' &&
+    !countedBefore;
   const receiptReview = receiptReviewState({ page, isDispute: isDisputeSelected, status,
     canReview: rights.has('REVIEWER'), hasReview: Boolean(detail?.review), isOwnCount: ownPendingCount,
     isCountAuthor: countedBefore });
@@ -1179,7 +1183,11 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     kind="donation"
                   /></details>
                 )}
+              {waitingOriginalCounterRecount && receiptId && (
+                <p className="notice">Biên nhận đang chờ người kiểm đếm lần 1 thực hiện đếm lại. Tài khoản đã tham gia đối soát/duyệt độc lập biên nhận này không thể tự kiểm đếm lại.</p>
+              )}
               {canCount &&
+                !waitingOriginalCounterRecount &&
                 receiptId &&
                 version != null &&
                 (page === 'intake' || ['COUNTING', 'POSTED'].includes(status)) &&
