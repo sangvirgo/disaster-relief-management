@@ -28,7 +28,7 @@ import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../
 import { GeoLocation, RescueTeamDetail, Mission, TeamSkillOption } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
-import { RESCUE_TEAM_KIND_LABELS, RESCUE_SKILL_LABELS } from '../../../constants/labels';
+import { RESCUE_TEAM_KIND_LABELS, RESCUE_SKILL_LABELS, formatUserDisplayName } from '../../../constants/labels';
 import { getTeamRoleFromMissionList, type TeamMembershipRole } from '../utils/teamMembershipRole';
 import {
   Radio,
@@ -417,7 +417,7 @@ export const TeamDashboardScreen: React.FC = () => {
     return (
       <ScreenContainer
         title="Đội Cứu Hộ"
-        subtitle={`Xin chào, ${user?.display_name || user?.username || 'Bạn'}`}
+        subtitle={`Xin chào, ${formatUserDisplayName(user, 'Bạn')}`}
         scrollable={false}
         headerRight={
           <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
@@ -443,7 +443,7 @@ export const TeamDashboardScreen: React.FC = () => {
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.volunteerName} numberOfLines={1}>
-                  {user?.display_name || user?.username || 'Người dùng'}
+                  {formatUserDisplayName(user, 'Người dùng')}
                 </Text>
                 <View style={styles.freeBadgeRow}>
                   <View style={styles.freeVolunteerBadge}>
@@ -563,7 +563,7 @@ export const TeamDashboardScreen: React.FC = () => {
   return (
     <ScreenContainer
       title="Bảng Tác Chiến Đội Cứu Hộ"
-      subtitle={`Xin chào, ${user?.display_name || user?.username || 'Đồng chí'}`}
+      subtitle={`Xin chào, ${formatUserDisplayName(user, 'Đồng chí')}`}
       scrollable={false}
       headerRight={
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>

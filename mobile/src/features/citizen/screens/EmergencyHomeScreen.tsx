@@ -16,7 +16,7 @@ import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCode
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { NoticeItem } from '../../../types/api';
-import { formatNoticeDisplay } from '../../../constants/labels';
+import { formatNoticeDisplay, formatUserDisplayName } from '../../../constants/labels';
 import {
   PhoneCall,
   Search,
@@ -271,7 +271,7 @@ export const EmergencyHomeScreen: React.FC = () => {
               <View style={styles.userSessionInfo}>
                 <View style={styles.userNameRow}>
                   <Text style={styles.userSessionName} numberOfLines={1}>
-                    {user.display_name || user.username}
+                    {formatUserDisplayName(user)}
                   </Text>
                   <View style={styles.userRoleTag}>
                     <Text style={styles.userRoleTagText}>{getUserRoleName()}</Text>

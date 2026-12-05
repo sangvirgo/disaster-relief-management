@@ -19,16 +19,15 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
-  Clock,
   Home,
   LogOut,
   MessageSquareWarning,
-  PackageCheck,
   ShieldCheck,
   Warehouse,
   X,
 } from 'lucide-react-native';
 import { THEME } from '../../../constants/theme';
+import { formatUserDisplayName } from '../../../constants/labels';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { ActiveFilterChip, SearchFilterBar } from '../../../components/common/SearchFilterBar';
@@ -57,13 +56,13 @@ type ReviewerTab = 'deliveries' | 'disputes';
 
 const DELIVERY_STATUS_OPTIONS = [
   { label: 'Tất cả trạng thái', value: '' },
-  { label: 'Chờ tiếp nhận (DECLARED)', value: 'DECLARED' },
-  { label: 'Đang kiểm đếm (COUNTING)', value: 'COUNTING' },
-  { label: 'Chờ duyệt độc lập (PENDING_REVIEW)', value: 'PENDING_REVIEW' },
-  { label: 'Đã duyệt · Chờ ghi sổ (APPROVED)', value: 'APPROVED' },
-  { label: 'Đã ghi sổ kho (POSTED)', value: 'POSTED' },
-  { label: 'Đã từ chối (REJECTED)', value: 'REJECTED' },
-  { label: 'Đã hủy (CANCELLED)', value: 'CANCELLED' },
+  { label: 'Chờ tiếp nhận', value: 'DECLARED' },
+  { label: 'Đang kiểm đếm', value: 'COUNTING' },
+  { label: 'Chờ duyệt độc lập', value: 'PENDING_REVIEW' },
+  { label: 'Đã duyệt · Chờ ghi sổ', value: 'APPROVED' },
+  { label: 'Đã ghi sổ kho', value: 'POSTED' },
+  { label: 'Đã từ chối', value: 'REJECTED' },
+  { label: 'Đã hủy', value: 'CANCELLED' },
 ];
 
 const DISPUTE_STATUS_OPTIONS = [
@@ -351,16 +350,12 @@ export const ReviewerDashboardScreen: React.FC = () => {
     );
   }
 
-  const byStatus = dashboard?.deliveries_by_status ?? {};
-  const awaitingCount = (byStatus.DECLARED ?? 0) + (byStatus.COUNTING ?? 0);
-  const pendingReview = dashboard?.pending_review ?? byStatus.PENDING_REVIEW ?? 0;
   const openDisputesCount = dashboard?.open_disputes ?? 0;
-  const postedCount = byStatus.POSTED ?? 0;
 
   return (
     <ScreenContainer
       title="Người duyệt quyên góp"
-      subtitle={user?.display_name || user?.username}
+      subtitle={formatUserDisplayName(user, '')}
       scrollable
       headerRight={
         <View style={styles.headerActions}>
@@ -397,75 +392,6 @@ export const ReviewerDashboardScreen: React.FC = () => {
         subtitle="Thực hiện kiểm đếm, xác nhận độc lập lần hai, ghi sổ kho và giải quyết khiếu nại hàng cứu trợ."
         tone="emerald"
       />
-
-      {/* Thẻ tổng quan công việc */}
-      <View style={styles.metricsGrid}>
-        <TouchableOpacity
-          style={styles.metricTile}
-          activeOpacity={0.8}
-          onPress={() => {
-            setActiveTab('deliveries');
-            setDeliveryStatus('DECLARED');
-            void loadDeliveries({ reset: true, status: 'DECLARED' });
-          }}
-        >
-          <View style={[styles.metricIconBox, { backgroundColor: THEME.colors.primary.bg }]}>
-            <Clock size={18} color={THEME.colors.primary.main} />
-          </View>
-          <Text style={styles.metricValue}>{awaitingCount}</Text>
-          <Text style={styles.metricLabel}>Chờ / Đang kiểm đếm</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.metricTile}
-          activeOpacity={0.8}
-          onPress={() => {
-            setActiveTab('deliveries');
-            setDeliveryStatus('PENDING_REVIEW');
-            void loadDeliveries({ reset: true, status: 'PENDING_REVIEW' });
-          }}
-        >
-          <View style={[styles.metricIconBox, { backgroundColor: '#F3E8FF' }]}>
-            <ClipboardCheck size={18} color="#7C3AED" />
-          </View>
-          <Text style={[styles.metricValue, pendingReview > 0 && { color: '#7C3AED' }]}>{pendingReview}</Text>
-          <Text style={styles.metricLabel}>Chờ duyệt độc lập</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.metricTile}
-          activeOpacity={0.8}
-          onPress={() => {
-            setActiveTab('disputes');
-            setDisputeStatus('OPEN');
-            void loadDisputes({ reset: true, status: 'OPEN' });
-          }}
-        >
-          <View style={[styles.metricIconBox, { backgroundColor: THEME.colors.emergency.bg }]}>
-            <MessageSquareWarning size={18} color={THEME.colors.emergency.main} />
-          </View>
-          <Text style={[styles.metricValue, openDisputesCount > 0 && { color: THEME.colors.emergency.main }]}>
-            {openDisputesCount}
-          </Text>
-          <Text style={styles.metricLabel}>Khiếu nại đang mở</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.metricTile}
-          activeOpacity={0.8}
-          onPress={() => {
-            setActiveTab('deliveries');
-            setDeliveryStatus('POSTED');
-            void loadDeliveries({ reset: true, status: 'POSTED' });
-          }}
-        >
-          <View style={[styles.metricIconBox, { backgroundColor: THEME.colors.success.bg }]}>
-            <PackageCheck size={18} color={THEME.colors.success.dark} />
-          </View>
-          <Text style={[styles.metricValue, { color: THEME.colors.success.dark }]}>{postedCount}</Text>
-          <Text style={styles.metricLabel}>Đã ghi sổ kho</Text>
-        </TouchableOpacity>
-      </View>
 
       {/* Thanh chuyển tab */}
       <View style={styles.tabRow}>

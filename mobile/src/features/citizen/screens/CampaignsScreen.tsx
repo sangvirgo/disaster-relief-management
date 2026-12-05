@@ -5,7 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  ScrollView,
+  FlatList,
   RefreshControl,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -21,6 +21,7 @@ import {
   matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
 import { PublicCampaign } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
@@ -45,6 +46,7 @@ export const CampaignsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
   const [more, setMore] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
@@ -56,13 +58,18 @@ export const CampaignsScreen: React.FC = () => {
 
   const fetchCampaigns = useCallback(async (nextCursor?: string, append = false) => {
     setErrorMsg(null);
+    setLoadMoreError(null);
     try {
-      const res = await ResponseApi.getPublicCampaigns(50, nextCursor);
-      setCampaigns((current) => append ? [...current, ...res.items] : res.items);
+      const res = await ResponseApi.getPublicCampaigns(MOBILE_PAGE_SIZE, nextCursor);
+      setCampaigns((current) => append
+        ? [...current, ...res.items.filter((item) => !current.some((existing) => existing.id === item.id))]
+        : res.items);
       setCursor(res.cursor);
       setMore(res.more);
     } catch (error) {
-      setErrorMsg(getApiErrorMessage(error, 'Không thể tải danh sách chiến dịch. Vui lòng thử lại.'));
+      const message = getApiErrorMessage(error, 'Không thể tải danh sách chiến dịch. Vui lòng thử lại.');
+      if (append) setLoadMoreError(message);
+      else setErrorMsg(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -145,75 +152,81 @@ export const CampaignsScreen: React.FC = () => {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
           style={{ flex: 1 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          <AnimeHeroBanner
-            image={require('../../../../assets/illustrations/campaign-community.jpg')}
-            badge="CỘNG ĐỒNG CHUNG TAY"
-            title="Chiến dịch cứu nạn & tiếp tế toàn dân"
-            subtitle="Theo dõi các điểm nóng thiên tai đang được triển khai lực lượng cứu hộ và nhu yếu phẩm."
-            tone="sky"
-          >
-            <TouchableOpacity
-              style={styles.donationDrivesBtn}
-              onPress={() => router.push('/donations')}
-              activeOpacity={0.8}
-            >
-              <HeartHandshake size={16} color={THEME.colors.primary.main} />
-              <Text style={styles.donationDrivesText}>Xem các đợt tiếp nhận hiện vật</Text>
-            </TouchableOpacity>
-          </AnimeHeroBanner>
+          data={filteredCampaigns}
+          keyExtractor={(camp) => camp.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.colors.primary.main]} />}
+          onEndReached={() => {
+            if (!loadMoreError) loadMore();
+          }}
+          onEndReachedThreshold={0.4}
+          ListHeaderComponent={
+            <>
+              <AnimeHeroBanner
+                image={require('../../../../assets/illustrations/campaign-community.jpg')}
+                badge="CỘNG ĐỒNG CHUNG TAY"
+                title="Chiến dịch cứu nạn & tiếp tế toàn dân"
+                subtitle="Theo dõi các điểm nóng thiên tai đang được triển khai lực lượng cứu hộ và nhu yếu phẩm."
+                tone="sky"
+              >
+                <TouchableOpacity
+                  style={styles.donationDrivesBtn}
+                  onPress={() => router.push('/donations')}
+                  activeOpacity={0.8}
+                >
+                  <HeartHandshake size={16} color={THEME.colors.primary.main} />
+                  <Text style={styles.donationDrivesText}>Xem các đợt tiếp nhận hiện vật</Text>
+                </TouchableOpacity>
+              </AnimeHeroBanner>
 
-          <SearchFilterBar
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="Tìm theo tên hoặc mục tiêu chiến dịch..."
-            showFilterButton
-            activeFilterCount={(statusFilter ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
-            onPressFilter={() => setShowFilterSheet(true)}
-            activeChips={[
-              ...(statusFilter
-                ? [
-                  {
-                    key: 'status',
-                    label: statusFilter === 'ACTIVE' ? 'Đang triển khai' : 'Tạm dừng',
-                    onRemove: () => setStatusFilter(''),
-                  },
-                ]
-                : []),
-              ...(formatDateRangeLabel(dateRange)
-                ? [
-                  {
-                    key: 'date',
-                    label: `Ngày: ${formatDateRangeLabel(dateRange)}`,
-                    onRemove: () => setDateRange(EMPTY_DATE_RANGE),
-                  },
-                ]
-                : []),
-            ]}
-            onClearAllFilters={() => {
-              setStatusFilter('');
-              setDateRange(EMPTY_DATE_RANGE);
-            }}
-          />
-
-          {filteredCampaigns.length === 0 ? (
+              <SearchFilterBar
+                value={searchText}
+                onChangeText={setSearchText}
+                placeholder="Tìm theo tên hoặc mục tiêu chiến dịch..."
+                showFilterButton
+                activeFilterCount={(statusFilter ? 1 : 0) + (hasActiveDateRange(dateRange) ? 1 : 0)}
+                onPressFilter={() => setShowFilterSheet(true)}
+                activeChips={[
+                  ...(statusFilter
+                    ? [
+                      {
+                        key: 'status',
+                        label: statusFilter === 'ACTIVE' ? 'Đang triển khai' : 'Tạm dừng',
+                        onRemove: () => setStatusFilter(''),
+                      },
+                    ]
+                    : []),
+                  ...(formatDateRangeLabel(dateRange)
+                    ? [
+                      {
+                        key: 'date',
+                        label: `Ngày: ${formatDateRangeLabel(dateRange)}`,
+                        onRemove: () => setDateRange(EMPTY_DATE_RANGE),
+                      },
+                    ]
+                    : []),
+                ]}
+                onClearAllFilters={() => {
+                  setStatusFilter('');
+                  setDateRange(EMPTY_DATE_RANGE);
+                }}
+              />
+            </>
+          }
+          ListEmptyComponent={
             <View style={styles.emptyCard}>
               <Flag size={40} color={THEME.colors.text.muted} />
               <Text style={styles.emptyTitle}>Không tìm thấy chiến dịch phù hợp</Text>
               <Text style={styles.emptySubtitle}>Hãy thử thay đổi từ khóa hoặc bộ lọc trạng thái.</Text>
             </View>
-          ) : null}
-
-          {filteredCampaigns.map((camp) => {
+          }
+          renderItem={({ item: camp }) => {
             const badge = getCampaignStatusBadge(camp.status);
             const startDate = formatDate(camp.starts_at);
             const endDate = formatDate(camp.ends_at);
             return (
               <View
-                key={camp.id}
                 style={[styles.campaignCard, { borderLeftWidth: 4, borderLeftColor: badge.color }]}
               >
                 <View style={styles.campaignHeader}>
@@ -242,16 +255,20 @@ export const CampaignsScreen: React.FC = () => {
                     </Text>
                   </View>
                 ) : null}
-
               </View>
             );
-          })}
-          {more ? (
-            <TouchableOpacity style={styles.loadMoreBtn} onPress={loadMore} disabled={loadingMore} accessibilityLabel="Tải thêm chiến dịch">
-              <Text style={styles.actionText}>{loadingMore ? 'Đang tải…' : 'Tải thêm chiến dịch'}</Text>
-            </TouchableOpacity>
-          ) : null}
-        </ScrollView>
+          }}
+          ListFooterComponent={
+            <ListPaginationFooter
+              hasMore={more}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              itemCount={filteredCampaigns.length}
+              noun="chiến dịch"
+              onLoadMore={loadMore}
+            />
+          }
+        />
       )}
 
       <FilterBottomSheet

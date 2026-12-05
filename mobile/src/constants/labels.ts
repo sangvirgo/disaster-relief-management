@@ -215,6 +215,7 @@ export function formatNoticeDisplay(notice: any): {
   title: string;
   message: string;
   requestId?: string;
+  missionId?: string;
   isUrgent?: boolean;
 } {
   if (!notice) {
@@ -370,6 +371,20 @@ export function formatNoticeDisplay(notice: any): {
     title: finalTitle,
     message: finalMessage,
     requestId: requestId ? String(requestId) : undefined,
+    missionId: payload.mission_id ? String(payload.mission_id) : undefined,
     isUrgent: matched?.isUrgent || false,
   };
+}
+
+const GOOGLE_AUTO_USERNAME = /^g_[0-9a-f]{24}$/i;
+
+export function formatUserDisplayName(
+  user?: { display_name?: string | null; username?: string | null } | null,
+  fallback = 'Người dùng',
+): string {
+  const displayName = user?.display_name?.trim();
+  if (displayName) return displayName;
+  const username = user?.username?.trim();
+  if (!username) return fallback;
+  return GOOGLE_AUTO_USERNAME.test(username) ? 'Tài khoản Google' : username;
 }

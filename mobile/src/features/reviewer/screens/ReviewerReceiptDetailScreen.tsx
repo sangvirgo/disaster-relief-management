@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   EyeOff,
+  Image as ImageIcon,
   PackageCheck,
   ShieldAlert,
   User,
@@ -219,6 +220,25 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     }
   };
 
+  const syncReceiptAfterMutation = async (
+    updated: DonationReceiptDetail,
+    markOwnCount = false,
+  ) => {
+    try {
+      const fresh = await LogisticsApi.getDonationReceipt(updated.id);
+      setReceipt(fresh);
+    } catch {
+      if (markOwnCount && updated.count) {
+        setReceipt({
+          ...updated,
+          count: { ...updated.count, is_own_count: true, is_count_author: true },
+        });
+      } else {
+        setReceipt(updated);
+      }
+    }
+  };
+
   const handleRecordCount = async (lines: ReceiptCountLinePayload[], note?: string) => {
     if (!receipt) return;
     setSubmitting(true);
@@ -228,7 +248,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         lines,
         ...(note ? { note } : {}),
       });
-      setReceipt(updated);
+      await syncReceiptAfterMutation(updated, true);
       setShowHeldEditor(false);
       Alert.alert(
         'Đã lưu kết quả kiểm đếm',
@@ -253,7 +273,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         declaration_revision: receipt.count.declaration_revision,
         lines,
       });
-      setReceipt(updated);
+      await syncReceiptAfterMutation(updated);
       if (updated.confirmation?.matched) {
         Alert.alert(
           'Khớp hoàn toàn · Đã ghi sổ kho',
@@ -288,7 +308,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         decision: reviewDecision,
         ...(reviewReason.trim() ? { reason: reviewReason.trim() } : {}),
       });
-      setReceipt(updated);
+      await syncReceiptAfterMutation(updated);
       setReviewModalVisible(false);
       setReviewReason('');
       const decisionLabel = REVIEW_DECISION_META[reviewDecision].label;
@@ -313,7 +333,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             setSubmitting(true);
             try {
               const updated = await LogisticsApi.postDonationReceipt(receipt.id, receipt.version);
-              setReceipt(updated);
+              await syncReceiptAfterMutation(updated);
               Alert.alert('Đã ghi sổ thành công', 'Hàng quyên góp đã được ghi nhận vào tồn kho.');
             } catch (err) {
               await handleMutationError(err, 'Không thể ghi sổ nhập kho');
@@ -340,7 +360,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         declaration_revision: receipt.count.declaration_revision,
         reason: releaseReason.trim(),
       });
-      setReceipt(updated);
+      await syncReceiptAfterMutation(updated);
       setReleaseModalVisible(false);
       setReleaseReason('');
       Alert.alert('Đã nhập bổ sung hàng tạm giữ', 'Phần hàng được duyệt bổ sung đã cộng vào tồn kho.');
@@ -351,20 +371,38 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     }
   };
 
-  const handleUploadEvidencePhoto = async () => {
+  const handleUploadEvidencePhoto = async (source: 'camera' | 'library') => {
     const targetDeliveryId = receipt?.delivery_id || deliveryIdParam;
-    if (!targetDeliveryId) return;
+    if (!targetDeliveryId || uploadingPhoto) return;
 
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Cần quyền truy cập ảnh', 'Vui lòng cấp quyền thư viện ảnh để tải minh chứng kiểm đếm.');
+    let picked: ImagePicker.ImagePickerResult;
+    try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('Cần quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh minh chứng kiểm đếm.');
+          return;
+        }
+        picked = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
+        });
+      } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('Cần quyền truy cập ảnh', 'Vui lòng cấp quyền thư viện ảnh để tải minh chứng kiểm đếm.');
+          return;
+        }
+        picked = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
+        });
+      }
+    } catch {
+      Alert.alert('Thông báo', source === 'camera' ? 'Không thể mở máy ảnh.' : 'Không thể mở thư viện ảnh.');
       return;
     }
 
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
     if (picked.canceled || !picked.assets[0]) return;
 
     const asset = picked.assets[0];
@@ -574,27 +612,42 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             )}
 
             {canAttachEvidence && (
-              <TouchableOpacity
-                style={[styles.photoBtn, uploadingPhoto && { opacity: 0.65 }]}
-                onPress={() => {
-                  void handleUploadEvidencePhoto();
-                }}
-                disabled={uploadingPhoto}
-                activeOpacity={0.8}
-              >
-                {uploadingPhoto ? (
-                  <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                ) : (
-                  <>
-                    <Camera size={15} color={THEME.colors.primary.main} />
-                    <Text style={styles.photoBtnText}>
-                      {evidenceItems.length > 0
-                        ? `Đính kèm thêm ảnh minh chứng (${evidenceItems.length})`
-                        : 'Đính kèm ảnh minh chứng kiểm đếm'}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              <View style={styles.photoBtnRow}>
+                <TouchableOpacity
+                  style={[styles.photoBtn, styles.photoBtnHalf, uploadingPhoto && { opacity: 0.65 }]}
+                  onPress={() => {
+                    void handleUploadEvidencePhoto('camera');
+                  }}
+                  disabled={uploadingPhoto}
+                  activeOpacity={0.8}
+                >
+                  {uploadingPhoto ? (
+                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+                  ) : (
+                    <>
+                      <Camera size={15} color={THEME.colors.primary.main} />
+                      <Text style={styles.photoBtnText}>Chụp ảnh</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.photoBtn, styles.photoBtnHalf, uploadingPhoto && { opacity: 0.65 }]}
+                  onPress={() => {
+                    void handleUploadEvidencePhoto('library');
+                  }}
+                  disabled={uploadingPhoto}
+                  activeOpacity={0.8}
+                >
+                  {uploadingPhoto ? (
+                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+                  ) : (
+                    <>
+                      <ImageIcon size={15} color={THEME.colors.primary.main} />
+                      <Text style={styles.photoBtnText}>Chọn từ thư viện</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
             )}
 
             {evidenceItems.length > 0 && (
@@ -1368,6 +1421,15 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: THEME.colors.text.muted,
     marginTop: 4,
+  },
+  photoBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  photoBtnHalf: {
+    flex: 1,
+    marginTop: 0,
   },
   photoBtn: {
     flexDirection: 'row',

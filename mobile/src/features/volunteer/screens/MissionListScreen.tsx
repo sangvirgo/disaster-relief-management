@@ -23,6 +23,7 @@ import {
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
 import { Mission, MissionStatus } from '../../../types/api';
@@ -40,6 +41,7 @@ export const MissionListScreen: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const hasLoadedOnce = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'OFFERED' | 'ACTIVE' | 'COMPLETED'>(initialTab);
@@ -74,6 +76,7 @@ export const MissionListScreen: React.FC = () => {
 
   const fetchMissions = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
     setErrorMessage(null);
+    setLoadMoreError(null);
     if (append) setLoadingMore(true);
     else if (!retainContent) setLoading(true);
     try {
@@ -86,7 +89,7 @@ export const MissionListScreen: React.FC = () => {
         setHasMore(false);
         return;
       }
-      const page = await ResponseApi.getMyMissions(50, nextCursor, {
+      const page = await ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, nextCursor, {
         view: viewForTab,
         status: statusFilter || undefined,
         q: searchTerm || undefined,
@@ -97,13 +100,21 @@ export const MissionListScreen: React.FC = () => {
       setCursor(page.cursor);
       setHasMore(page.more);
     } catch (e) {
-      setErrorMessage(getApiErrorMessage(e, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.'));
+      const message = getApiErrorMessage(e, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.');
+      if (append) setLoadMoreError(message);
+      else setErrorMessage(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
       setLoadingMore(false);
     }
   }, [searchTerm, statusFilter, viewForTab]);
+
+  const handleLoadMore = useCallback(() => {
+    if (!loading && !loadingMore && hasMore && cursor) {
+      void fetchMissions(cursor, true);
+    }
+  }, [cursor, fetchMissions, hasMore, loading, loadingMore]);
 
   useFocusEffect(
     useCallback(() => {
@@ -315,15 +326,20 @@ export const MissionListScreen: React.FC = () => {
               colors={[THEME.colors.primary.main]}
             />
           }
-          ListFooterComponent={hasMore ? (
-            <TouchableOpacity
-              style={styles.retryButton}
-              onPress={() => cursor && fetchMissions(cursor, true)}
-              disabled={loadingMore || !cursor}
-            >
-              {loadingMore ? <ActivityIndicator color={THEME.colors.primary.main} /> : <Text style={styles.retryButtonText}>Tải thêm</Text>}
-            </TouchableOpacity>
-          ) : undefined}
+          onEndReached={() => {
+            if (!loadMoreError) handleLoadMore();
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              itemCount={filteredMissions.length}
+              noun="nhiệm vụ"
+              onLoadMore={handleLoadMore}
+            />
+          }
         />
       )}
 

@@ -19,6 +19,7 @@ import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { getApiErrorMessage, isApiErrorCode, MobileApiError } from '../../../api/client';
 import type { TeamMember, TeamMemberCandidate, TeamMembersPage } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
+import { MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import type { TeamMembershipRole } from '../utils/teamMembershipRole';
 
 const roleLabels = { LEADER: 'Đội trưởng', MEMBER: 'Thành viên' } as const;
@@ -107,7 +108,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
       setMembersErrorDiagnostic(null);
     }
     try {
-      const page: TeamMembersPage = await ResponseApi.getTeamMembers(teamId, 50, cursor);
+      const page: TeamMembersPage = await ResponseApi.getTeamMembers(teamId, MOBILE_PAGE_SIZE, cursor);
       setMembers((current) => append
         ? [...current, ...page.items.filter((item) => !current.some((old) => old.user_id === item.user_id))]
         : page.items);
@@ -160,7 +161,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
         return;
       }
       setSearching(true);
-      ResponseApi.searchTeamMemberCandidates(teamId, term, 50)
+      ResponseApi.searchTeamMemberCandidates(teamId, term, MOBILE_PAGE_SIZE)
         .then((page) => {
           if (sequence !== searchSequence.current) return;
           setCandidates(page.items);
@@ -197,7 +198,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
     setLoadingMoreCandidates(true);
     setCandidateError(null);
     try {
-      const page = await ResponseApi.searchTeamMemberCandidates(teamId, query.trim(), 50, candidateCursor);
+      const page = await ResponseApi.searchTeamMemberCandidates(teamId, query.trim(), MOBILE_PAGE_SIZE, candidateCursor);
       if (sequence !== searchSequence.current) return;
       setCandidates((current) => [
         ...current,

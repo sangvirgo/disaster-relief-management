@@ -56,6 +56,8 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
         editable={editable}
         multiline={multiline}
         style={[
+          outlined && styles.outlinedInput,
+          outlined && dense && styles.denseOutlinedInput,
           style,
           styles.inputContent,
           multiline && styles.multilineContent,
@@ -104,6 +106,21 @@ const styles = StyleSheet.create({
   wrapper: {
     position: 'relative',
     minWidth: 0,
+  },
+  outlinedInput: {
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    minHeight: 48,
+    fontSize: 14,
+    color: THEME.colors.text.primary,
+  },
+  denseOutlinedInput: {
+    paddingHorizontal: 8,
+    minHeight: 42,
+    borderRadius: 10,
   },
   inputContent: {
     paddingTop: 20,

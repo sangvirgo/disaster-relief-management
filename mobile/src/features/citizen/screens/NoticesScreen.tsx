@@ -6,6 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  FlatList,
   Modal,
   ScrollView,
   RefreshControl,
@@ -23,6 +24,7 @@ import {
   matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
 import { NoticeItem } from '../../../types/api';
@@ -64,7 +66,7 @@ export const NoticesScreen: React.FC = () => {
     try {
       const res = await ResponseApi.getNotices(
         filterUnread ? true : undefined,
-        50,
+        MOBILE_PAGE_SIZE,
         nextCursor,
         searchTerm || undefined,
       );
@@ -204,12 +206,17 @@ export const NoticesScreen: React.FC = () => {
           {loadMoreControl}
         </View>
       ) : (
-        <ScrollView
+        <FlatList
           style={{ flex: 1 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          {errorMessage ? <Text style={styles.loadMoreError}>{errorMessage}</Text> : null}
-          {notices.filter((item) => matchesDateRange(item.created_at, dateRange)).map((item) => {
+          data={notices.filter((item) => matchesDateRange(item.created_at, dateRange))}
+          keyExtractor={(item) => item.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.colors.primary.main]} />}
+          ListHeaderComponent={errorMessage ? <Text style={styles.loadMoreError}>{errorMessage}</Text> : undefined}
+          onEndReached={() => {
+            if (!loadMoreError) loadMoreNotices();
+          }}
+          onEndReachedThreshold={0.4}
+          renderItem={({ item }) => {
             const isUnread = !item.read_at;
             const formatted = formatNoticeDisplay(item);
             const title = formatted.title;
@@ -217,7 +224,6 @@ export const NoticesScreen: React.FC = () => {
 
             return (
               <TouchableOpacity
-                key={item.id}
                 style={[styles.noticeCard, isUnread && styles.noticeCardUnread]}
                 onPress={() => handleOpenNotice(item)}
                 activeOpacity={0.8}
@@ -259,9 +265,18 @@ export const NoticesScreen: React.FC = () => {
                 <ChevronRight size={18} color={THEME.colors.text.muted} />
               </TouchableOpacity>
             );
-          })}
-          {loadMoreControl}
-        </ScrollView>
+          }}
+          ListFooterComponent={
+            <ListPaginationFooter
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              itemCount={notices.filter((item) => matchesDateRange(item.created_at, dateRange)).length}
+              noun="thông báo"
+              onLoadMore={loadMoreNotices}
+            />
+          }
+        />
       )}
 
       {/* MODAL CHI TIẾT THÔNG BÁO */}
@@ -299,12 +314,28 @@ export const NoticesScreen: React.FC = () => {
                   </Text>
                 </ScrollView>
 
+                {formatted?.missionId ? (
+                  <TouchableOpacity
+                    style={styles.modalPrimaryActionButton}
+                    onPress={() => {
+                      const targetMissionId = formatted.missionId!;
+                      setSelectedNotice(null);
+                      router.push({ pathname: '/mission-detail', params: { missionId: targetMissionId } });
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.modalCloseButtonText}>Mở chi tiết nhiệm vụ</Text>
+                  </TouchableOpacity>
+                ) : null}
+
                 <TouchableOpacity
-                  style={styles.modalCloseButton}
+                  style={formatted?.missionId ? styles.modalSecondaryButton : styles.modalCloseButton}
                   onPress={() => setSelectedNotice(null)}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.modalCloseButtonText}>Đã Hiểu</Text>
+                  <Text style={formatted?.missionId ? styles.modalSecondaryButtonText : styles.modalCloseButtonText}>
+                    Đã Hiểu
+                  </Text>
                 </TouchableOpacity>
               </View>
             );
@@ -580,6 +611,30 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.sm,
     color: THEME.colors.text.primary,
     lineHeight: 22,
+  },
+  modalPrimaryActionButton: {
+    backgroundColor: THEME.colors.primary.main,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+    ...THEME.shadows.sm,
+  },
+  modalSecondaryButton: {
+    backgroundColor: THEME.colors.surface.background,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  modalSecondaryButtonText: {
+    color: THEME.colors.text.secondary,
+    fontSize: THEME.typography.fontSizes.sm,
+    fontWeight: '700',
   },
   modalCloseButton: {
     backgroundColor: THEME.colors.primary.main,

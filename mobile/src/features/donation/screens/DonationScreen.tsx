@@ -39,6 +39,7 @@ import {
   matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
+import { MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { LogisticsApi } from '../../../api/logisticsApi';
 import {
   DonationDrive,
@@ -349,7 +350,7 @@ export const DonationScreen: React.FC = () => {
   const fetchDrives = useCallback(async (cursor?: string, append = false) => {
     setDrivesError(null);
     try {
-      const page = await LogisticsApi.getPublicDonationDrives(50, cursor, positionRef.current);
+      const page = await LogisticsApi.getPublicDonationDrives(MOBILE_PAGE_SIZE, cursor, positionRef.current);
       setDrives((current) => append ? [...current, ...page.items] : page.items);
       if (!append) setDriveProgress({});
       void loadDriveProgress(page.items);
@@ -369,7 +370,7 @@ export const DonationScreen: React.FC = () => {
     if (isAuthenticated) {
       if (append) setLoadingMoreMyDonations(true);
       try {
-        const mine = await LogisticsApi.getMyDonations(50, nextCursor, {
+        const mine = await LogisticsApi.getMyDonations(MOBILE_PAGE_SIZE, nextCursor, {
           q: myDonationsQuery || undefined,
           status: myDonationsStatus || undefined,
         });

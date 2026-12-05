@@ -28,6 +28,7 @@ import {
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
 import { MyRequestItem, RequestStatus } from '../../../types/api';
@@ -73,6 +74,7 @@ export const MyRequestsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -90,11 +92,12 @@ export const MyRequestsScreen: React.FC = () => {
 
   const fetchMyRequests = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
     setErrorMsg(null);
+    setLoadMoreError(null);
     if (append) setLoadingMore(true);
     else if (!retainContent) setLoading(true);
     try {
       const result = await ResponseApi.getMyRequests(
-        50,
+        MOBILE_PAGE_SIZE,
         nextCursor,
         searchTerm || undefined,
         statusFilter || undefined,
@@ -106,7 +109,7 @@ export const MyRequestsScreen: React.FC = () => {
       setHasMore(result.more);
     } catch (err: any) {
       const message = getApiErrorMessage(err, 'Không thể tải danh sách yêu cầu. Vui lòng thử lại.');
-      if (append) Alert.alert('Không thể tải thêm yêu cầu', message);
+      if (append) setLoadMoreError(message);
       else if (retainContent) Alert.alert('Không thể cập nhật danh sách', message);
       else setErrorMsg(message);
     } finally {
@@ -361,13 +364,20 @@ export const MyRequestsScreen: React.FC = () => {
           }
           contentContainerStyle={{ paddingBottom: 24 }}
           showsVerticalScrollIndicator={false}
-          ListFooterComponent={hasMore ? (
-            <TouchableOpacity style={styles.loadMoreButton} onPress={loadMoreRequests} disabled={loadingMore || !cursor}>
-              {loadingMore
-                ? <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                : <Text style={styles.loadMoreText}>Tải thêm yêu cầu</Text>}
-            </TouchableOpacity>
-          ) : undefined}
+          onEndReached={() => {
+            if (!loadMoreError) loadMoreRequests();
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              itemCount={items.filter((item) => matchesDateRange(item.received_at, dateRange)).length}
+              noun="yêu cầu"
+              onLoadMore={loadMoreRequests}
+            />
+          }
         />
       )}
 
