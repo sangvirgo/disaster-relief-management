@@ -78,6 +78,7 @@ export function ReceiptCountForm({
   const [note, setNote] = useState(restored?.note || '');
   const [dirty, setDirty] = useState(Boolean(restored));
   const [draftSaved, setDraftSaved] = useState(Boolean(restored));
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [advanced, setAdvanced] = useState(restored?.advanced || Boolean(existing?.lines?.some(line => Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0 || line.condition_note || line.expiry_date)));
   const [error, setError] = useState('');
   const [itemsError, setItemsError] = useState('');
@@ -253,8 +254,8 @@ export function ReceiptCountForm({
     }
   }
   function discardDraft() {
-    if (!window.confirm('Bỏ bản nháp kiểm đếm này và nhập lại?')) return;
     clearCountDraft(draftScope);
+    setConfirmingDiscard(false);
     setRestored(null);
     setDirty(false);
     setDraftSaved(false);
@@ -282,7 +283,18 @@ export function ReceiptCountForm({
     : `minmax(160px, 2fr) repeat(${columns.length}, minmax(76px, 1fr)) 36px`;
   return (
     <form className="count-form" onSubmit={submit} noValidate>
-      {restored && <div className="notice" role="status"><p>Đã khôi phục số liệu bạn đang nhập. Đây là bản nháp chưa gửi.{restored.evidenceName ? ' Tệp minh chứng cần chọn lại nếu muốn đính kèm.' : ''}</p><button type="button" className="button secondary" disabled={busy} onClick={discardDraft}>Bỏ bản nháp</button></div>}
+      {restored && <div className="notice" role="status">
+        <p>Đã khôi phục số liệu bạn đang nhập. Đây là bản nháp chưa gửi.{restored.evidenceName ? ' Tệp minh chứng cần chọn lại nếu muốn đính kèm.' : ''}</p>
+        {confirmingDiscard ? (
+          <div className="action-row">
+            <span>Bỏ bản nháp kiểm đếm này và nhập lại?</span>
+            <button type="button" className="button danger" disabled={busy} onClick={discardDraft}>Xác nhận bỏ</button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmingDiscard(false)}>Giữ lại</button>
+          </div>
+        ) : (
+          <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmingDiscard(true)}>Bỏ bản nháp</button>
+        )}
+      </div>}
       {!restored && dirty && draftSaved && <small className="muted" role="status">Đã lưu bản nháp trong phiên trình duyệt này, giữ 30 phút sau khi rời biểu mẫu. Kết quả chưa được gửi.</small>}
       <header className="count-form__intro">
         <h3>{heldRelease ? 'Kiểm tra lại hàng tạm giữ' : confirm ? 'Xác nhận kiểm đếm độc lập' : 'Nhập kết quả kiểm đếm'}</h3>
@@ -301,11 +313,20 @@ export function ReceiptCountForm({
           <span>Có hàng lỗi, tạm giữ hoặc cần ghi chú</span>
         </label>
         <label className="count-form__toggle">
-          <input type="checkbox" checked={allowUnexpected} disabled={allowUnexpected} onChange={() => {
+          <input type="checkbox" checked={allowUnexpected} onChange={(event) => {
+            const next = event.target.checked;
             setDirty(true);
-            setAllowUnexpected(true);
-            setAdvanced(true);
-            setLines(current => [...current, { ...empty(), outside: true }]);
+            setAllowUnexpected(next);
+            if (next) {
+              setLines(current => current.some(line => line.outside && !line.item_id)
+                ? current
+                : [...current, { ...empty(), outside: true }]);
+            } else {
+              setLines(current => {
+                const kept = current.filter(line => !line.outside);
+                return kept.length ? kept : [empty()];
+              });
+            }
             setItemsError('');
             key.current = null;
           }} />
