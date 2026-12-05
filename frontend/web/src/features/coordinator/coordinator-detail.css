@@ -196,10 +196,6 @@
 .sos-table-signals .queue-danger-chip { width: auto; flex: 0 1 auto; font-size: 12px; font-weight: 600; }
 .sos-table time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sos-detail-page { width: 100%; min-width: 0; }
-.sos-back-to-list { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; width: fit-content; margin-bottom: var(--space-3); padding: 8px 14px; border: 1px solid #93c5fd; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font: 800 14px var(--font-family); cursor: pointer; box-shadow: 0 2px 7px #1d4ed81c; }
-.sos-back-to-list:hover { background: #dbeafe; border-color: #3b82f6; }
-.sos-back-to-list:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-.sos-back-to-list > span { font-size: 20px; line-height: 1; }
 .sos-head__buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .sos-head__buttons .sos-head__next { min-height: 38px; padding: 8px 16px; font-size: 14px; }
 .sos-head__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
@@ -723,3 +719,49 @@
 .sos-actions .sos-action-row > .sos-action-entry > .button, .sos-actions .sos-action-row > .secondary-command .button { min-height: 44px; padding: 10px 16px; }
 .sos-decision__actions > .button { flex: 1 1 200px; min-height: 44px; }
 @media (max-width: 540px) { .sos-actions .candidate { grid-template-columns: minmax(0,1fr); } }
+
+/* Queue signals: colour is reserved for what needs attention. */
+.sos-table-signals :is(.chip, .queue-danger-chip) { min-height: 24px; padding: 3px 9px; font-size: 12px; font-weight: 600; border-radius: 999px; }
+.sos-table-signals .chip--quiet { border-color: transparent; background: transparent; color: var(--color-text-secondary); padding-inline: 0; font-weight: 500; }
+.sos-table-signals .chip--quiet::before { content: '⌖'; margin-right: 4px; }
+.sos-table-signals .chip--handler { border-color: #e2e8f0; background: #f1f5f9; color: #334155; }
+.sos-table-signals .chip--handler::before { content: ''; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #10b981; }
+.sos-table-signals .chip--outside { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.sos-table-signals .chip--suggest[data-priority="P1"] { background: var(--priority-p1-bg); border-color: var(--priority-p1-border); color: var(--priority-p1-text); }
+.sos-table-signals .chip--suggest[data-priority="P2"] { background: var(--priority-p2-bg); border-color: var(--priority-p2-border); color: var(--priority-p2-text); }
+.sos-table-signals .chip--suggest[data-priority="P3"] { background: var(--priority-p3-bg); border-color: var(--priority-p3-border); color: var(--priority-p3-text); }
+.sos-table td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sos-table th, .sos-table td { padding-block: 10px; }
+
+/* SOS record as a drawer beside the sidebar: the list, its filters and scroll position stay behind it. */
+.sos-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: calc(var(--z-sticky) + 2); display: flex; flex-direction: column; background: #fff; outline: none; animation: sos-drawer-in .22s ease-out; }
+@keyframes sos-drawer-in { from { transform: translateX(40px); opacity: 0; } }
+.sos-drawer__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 22px; border-bottom: 1px solid var(--color-surface-border); }
+.sos-drawer__header h2 { margin: 0; font-size: 15px; color: var(--color-text-secondary); }
+.sos-drawer__actions { display: flex; align-items: center; gap: 10px; }
+.sos-drawer__actions .detail-close-button { position: static; }
+.sos-drawer__body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 22px 32px; }
+.sos-drawer .sos-detail-tabs { top: -18px; }
+.sos-drawer .sos-detail-split__map { top: 56px; }
+@media (prefers-reduced-motion: reduce) { .sos-drawer { animation: none; } }
+.sos-drawer__nav { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* Record actions share the title row and stand out (user request 2026-12-05). */
+.sos-detail-split .sos-head, .sos-detail-page .sos-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.sos-head > :not(.sos-head__title, .sos-head__buttons) { flex: 1 0 100%; }
+.sos-detail-split .sos-head__buttons { flex: 1 1 auto; justify-content: flex-end; }
+.sos-head__actions:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.sos-head__actions .secondary-command { margin: 0; }
+.sos-head__actions .button, .sos-head__actions .secondary-action-button { min-height: 40px; margin: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+.sos-head__actions .secondary-command :is(.command-form, .sos-action-entry) > .button { border: 1px solid #f59e0b; background: #fff7ed; color: #9a3412; }
+.sos-head__actions .secondary-command :is(.command-form, .sos-action-entry) > .button:hover:not(:disabled) { border-color: #d97706; background: #ffedd5; color: #7c2d12; }
+.sos-head__actions .secondary-action-button { border: 1px solid var(--color-emergency); background: #fff; color: var(--color-emergency); cursor: pointer; }
+.sos-head__actions .secondary-action-button:hover:not(:disabled) { background: var(--color-emergency); color: #fff; }
+.sos-head__actions .sos-head__resolve.button { border: 1px solid var(--color-primary); background: var(--color-primary); color: #fff; }
+.sos-head__actions .sos-head__resolve.button:hover:not(:disabled) { background: var(--color-primary-dark); }
+.record-detail-dialog.sos-command-dialog { width: min(520px, calc(100vw - 32px)); }
+.sos-command-dialog .detail-surface-header h2 { margin: 0; font-size: 17px; }
+.sos-command-dialog .command-form { margin: 0; padding: 0; border: 0; }
+.sos-command-dialog .command-form label { text-align: left; justify-self: stretch; }
+.sos-command-dialog .command-form > .button { justify-self: end; }
+.external-teams__step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }

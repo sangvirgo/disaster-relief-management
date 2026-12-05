@@ -567,9 +567,6 @@
   .hotspots__suggestion .button { width: 100%; }
 }
 
-/* Bản đồ SOS tab: one compact switch between campaign areas and SOS density. */
-.map-layer-switch { margin: 0 0 12px; }
-
 .sub-coordination__header { gap: 8px 16px; }
 .sub-coordination__header > p { font-weight: 500; color: #334b68; }
 .sub-coordination__continue { padding: 10px 12px; border-radius: 10px; background: #edf2f8; }

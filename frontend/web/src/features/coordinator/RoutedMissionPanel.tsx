@@ -217,7 +217,13 @@ export function RoutedMissionPanel({
   const closeoutDone = terminal && completedStops.length > 0 && closedStops === completedStops.length;
   return (
     <section className="mission-planner" aria-label="Tuyến và tiến độ từng SOS">
-      <h3>Tuyến nhiệm vụ · {labels[view.status]}</h3>
+      <header className="mission-planner__head">
+        <div>
+          <span className="mission-planner__kind">{view.stops.filter(s=>s.kind==='SOS').length > 1 ? `Nhiệm vụ gộp ${view.stops.filter(s=>s.kind==='SOS').length} SOS` : 'Nhiệm vụ một SOS'}</span>
+          <h3>Tuyến nhiệm vụ</h3>
+        </div>
+        <span className={`mission-planner__state mission-planner__state--${view.status.toLowerCase()}`}>{labels[view.status]}</span>
+      </header>
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}
       <MissionProgress stops={view.stops} />
       {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}

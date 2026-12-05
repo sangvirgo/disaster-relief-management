@@ -1,3 +1,4 @@
+import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
@@ -997,9 +998,7 @@ function Tracking({
       {(!user || manualMode) && (
         <section className="card tracking-lookup-card">
           {user && (
-            <button className="tracking-back" type="button" onClick={() => setManualMode(false)}>
-              <span aria-hidden="true">←</span> Quay lại danh sách
-            </button>
+            <BackLink onClick={() => setManualMode(false)}>Quay lại danh sách</BackLink>
           )}
           <h2>Tra cứu SOS bằng mã</h2>
           <p>Nhập mã SOS được cấp khi gửi yêu cầu để xem tiến độ.</p>
@@ -1076,9 +1075,7 @@ function Tracking({
       )}
       {user && initialCode && !data && (
         <section className="card tracking-progress-card">
-          <button className="tracking-back" type="button" onClick={onBack}>
-            <span aria-hidden="true">←</span> Quay lại danh sách
-          </button>
+          <BackLink onClick={onBack}>Quay lại danh sách</BackLink>
           {error ? <p role="alert" className="notice error">{error}</p> : <p role="status">Đang tải tiến độ SOS…</p>}
         </section>
       )}

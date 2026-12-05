@@ -102,7 +102,6 @@
 }
 .volunteer-missions-layout .mission-emergency-view .mission-detail-heading { margin-bottom: 8px; justify-content: flex-start; }
 .volunteer-missions-layout .mission-emergency-view .mission-detail-heading__actions { width: 100%; justify-content: flex-start; }
-.volunteer-missions-layout .mission-emergency-view .mission-back-to-list { margin-bottom: 0; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-detail { gap: 12px; }
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-summary {
   align-items: center;

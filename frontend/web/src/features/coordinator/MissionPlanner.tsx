@@ -13,7 +13,8 @@ import { verifyAndPrioritize } from './verificationPriority';
 import type { EvidenceMedia } from '../../components/EvidenceGallery';
 import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { HeatmapPanel } from './HeatmapPanel';
-import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
+import { label, timeLabel } from '../../i18n/labels';
+import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
 import { blockedBySecondP1, tooFarToGroup, usesRoute } from './dispatchRules';
 
@@ -86,7 +87,9 @@ export function MissionPlanner<T extends RouteTeam>({
   currentUserId,
   onOffered,
   onRouteChange,
+  forceRoute = false,
 }: {
+  forceRoute?: boolean;
   anchor: Sos;
   candidates: T[] | null;
   currentUserId: string;
@@ -164,7 +167,7 @@ export function MissionPlanner<T extends RouteTeam>({
     };
   }, [anchor.id, draftCursor, refresh]);
   const [forceDirect, setForceDirect] = useState(false);
-  const routed = usesRoute(anchor, selected.length, forceDirect);
+  const routed = usesRoute(anchor, selected.length, forceDirect) || (forceRoute && Boolean(anchor.campaign_id));
   // Teams are ranked for the most urgent SOS in the group, matching the server.
   const urgentId = selected.find((s) => s.priority === 'P1')?.id;
   const rankId = urgentId && urgentId !== anchor.id ? urgentId : '';
@@ -189,6 +192,30 @@ export function MissionPlanner<T extends RouteTeam>({
     onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
   }, [routed, teams, teamId, onRouteChange]);
   useEffect(() => () => onRouteChange(null), [onRouteChange]);
+  const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
+  // Why a SOS cannot join the group; empty when it can (or is already in it).
+  const blockReason = (sos: Sos, group: Sos[] = selected) => {
+    if (group.some((s) => s.id === sos.id)) return '';
+    if (!sos.selectable) {
+      if (sos.assigned) return 'Đã có nhiệm vụ';
+      if (sos.pending_supplement) return 'Cần xem bổ sung';
+      return ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status) ? 'Cần xác minh và chọn ưu tiên' : 'Chưa gộp được';
+    }
+    if (group.length >= 5) return 'Nhóm đã đủ 5 SOS';
+    if (blockedBySecondP1(group, sos)) return 'Nhóm đã có SOS P1';
+    return tooFarToGroup(group, sos) ? 'Quá xa SOS đã chọn' : '';
+  };
+  const toggle = (sos: Sos) => {
+    if (busy) return;
+    setSelected((current) => current.some((s) => s.id === sos.id)
+      ? current.filter((s) => s.id !== sos.id)
+      : blockReason(sos, current) ? current : [...current, sos]);
+  };
+  // Fill the group with the nearest eligible SOS on this page; the coordinator still reviews before offering.
+  const fillNearest = (current: Sos[]) => [...nearby.items]
+    .sort((a, b) => (a.distance_m || 0) - (b.distance_m || 0))
+    .reduce((group, sos) => group.some((s) => s.id === sos.id) || blockReason(sos, group) ? group : [...group, sos], current);
+  const canFill = fillNearest(selected).length > selected.length;
   async function create() {
     if (busy) return;
     setBusy(true);
@@ -240,71 +267,41 @@ export function MissionPlanner<T extends RouteTeam>({
           Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
         </label>
       )}
-      {routed && (
-        <div className="mission-planner__team">
-          <p className="muted">
-            Chọn đội trong bảng trên, rồi tính tuyến. SOS mức P1 được đến trước; P1 cần cả cứu hộ và hàng thì cứu trước,
-            không ghé kho cho SOS đó và hàng được xử lý sau. Các SOS còn lại xếp theo thời gian di chuyển.
-          </p>
-          {chosenTeam && !chosenTeam.suggested && (
-            <label>
-              Lý do chọn đội khác
-              <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
-            </label>
-          )}
-          <button
-            type="button"
-            className="button primary"
-            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
-            onClick={() => void create()}
-          >
-            {busy ? 'Đang tạo…' : chosenTeam ? `Xem tuyến cho ${chosenTeam.team.name}` : 'Xem tuyến (chưa chọn đội)'}
-          </button>
-        </div>
-      )}
       {!anchor.campaign_id ? (
         <p className="muted">SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.</p>
       ) : (
         <details className="mission-planner__group">
           <summary>
-            Gộp thêm SOS gần đây{' '}
-            {loading ? '(đang tìm…)' : `(${nearby.items.length}${nearby.more ? '+' : ''} SOS)`} · đã chọn {selected.length}/5
+            <span className="mission-planner__group-icon" aria-hidden="true">⧉</span>
+            <span className="mission-planner__group-title">Gộp thêm SOS gần đây
+              <small>Cùng loại sự cố, tối đa 5 SOS, hai SOS xa nhất không quá 2 km, mỗi nhiệm vụ chỉ một SOS mức P1.</small>
+            </span>
+            <span className="mission-planner__count">{loading ? 'Đang tìm…' : `${nearby.items.length}${nearby.more ? '+' : ''} SOS gần đây`}</span>
+            <span className="mission-planner__count mission-planner__count--picked">Đã chọn {selected.length}/5</span>
           </summary>
-          <p className="muted">
-            Cùng loại sự cố, tối đa 5 SOS, hai SOS xa nhất không quá 2 km, mỗi nhiệm vụ chỉ một SOS mức P1.
-          </p>
       {selected.length > 1 && (
-        <details>
-          <summary>Xem {selected.length} SOS đã chọn</summary>
-          <DetailRecordTable
-            recordKey={anchor.id + '-selected'}
-            columns={['Mã SOS', 'Ưu tiên', 'Thao tác']}
-            noun="SOS"
-            empty="Chưa chọn SOS."
-            rows={selected.map((s) => ({
-              id: s.id,
-              cells: [
-                s.tracking_code,
-                s.priority || 'Chưa đặt',
-                s.id === anchor.id ? (
-                  'SOS đang xem'
-                ) : (
-                  <button
-                    type="button"
-                    className="button secondary small"
-                    disabled={busy}
-                    onClick={() => setSelected((rows) => rows.filter((row) => row.id !== s.id))}
-                  >
-                    Bỏ khỏi nhóm
-                  </button>
-                ),
-              ],
-            }))}
-          />
-        </details>
+        <ul className="mission-planner__picked" aria-label="Các SOS đã chọn">
+          {selected.map((s) => (
+            <li key={s.id}>
+              <strong>{s.tracking_code}</strong>
+              <span>{s.priority || 'Chưa đặt'}</span>
+              {s.id === anchor.id ? <em>Đang xem</em> : (
+                <button type="button" disabled={busy} aria-label={`Bỏ ${s.tracking_code} khỏi nhóm`} title="Bỏ khỏi nhóm"
+                  onClick={() => setSelected((rows) => rows.filter((row) => row.id !== s.id))}>✕</button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
+      <div className="mission-planner__quick">
+        <span className="muted">Bấm vào dòng để chọn hoặc bỏ chọn.</span>
+        <button type="button" className="button secondary small" disabled={busy || !canFill}
+          onClick={() => setSelected(fillNearest)}>Chọn nhanh SOS gần nhất</button>
+        <button type="button" className="button secondary small" disabled={busy || selected.length < 2}
+          onClick={() => setSelected([anchor])}>Bỏ chọn tất cả</button>
+      </div>
       <div className="workspace-table-scroll">
-        <table className="workspace-table">
+        <table className="workspace-table mission-planner__sos">
           <thead>
             <tr>
               <th>Chọn</th>
@@ -317,39 +314,27 @@ export function MissionPlanner<T extends RouteTeam>({
           </thead>
           <tbody>
             {nearby.items.map((sos) => (
-              <tr key={sos.id}>
+              <tr key={sos.id} className={isPicked(sos) ? 'is-picked' : blockReason(sos) ? 'is-blocked' : 'is-open'}
+                onClick={(e) => {
+                  if (!(e.target as HTMLElement).closest('button, input, a')) toggle(sos);
+                }}>
                 <td>
                   <input
                     type="checkbox"
                     aria-label={`Chọn SOS ${sos.tracking_code}`}
-                    checked={selected.some((s) => s.id === sos.id)}
-                    disabled={
-                      !sos.selectable ||
-                      (!selected.some((s) => s.id === sos.id) &&
-                        (selected.length >= 5 || blockedBySecondP1(selected, sos) || tooFarToGroup(selected, sos))) ||
-                      busy
-                    }
-                    onChange={(e) =>
-                      setSelected((current) =>
-                        e.target.checked
-                          ? [...current, sos]
-                          : current.filter((s) => s.id !== sos.id)
-                      )
-                    }
+                    checked={isPicked(sos)}
+                    disabled={busy || Boolean(blockReason(sos))}
+                    onChange={() => toggle(sos)}
                   />
                 </td>
                 <th scope="row">{sos.tracking_code}</th>
                 <td>
                   <StatusBadge status={sos.status} context="sos" />
-                  {sos.assigned && <small>Đã có nhiệm vụ</small>}
-                  {sos.pending_supplement && <small>Cần xem bổ sung</small>}
-                  {!selected.some((s) => s.id === sos.id) && blockedBySecondP1(selected, sos) && <small>Nhóm đã có SOS P1</small>}
-                  {!selected.some((s) => s.id === sos.id) && tooFarToGroup(selected, sos) && <small>Quá xa SOS đã chọn</small>}
+                  {blockReason(sos) && <small>{blockReason(sos)}</small>}
                 </td>
                 <td>{sos.priority || 'Chưa đặt'}</td>
                 <td>
                   {Math.round(sos.distance_m || 0).toLocaleString('vi-VN')} m
-                  <small>Khoảng cách vị trí</small>
                 </td>
                 <td>
                   <button
@@ -382,6 +367,28 @@ export function MissionPlanner<T extends RouteTeam>({
         noun="SOS"
       />
         </details>
+      )}
+      {routed && (
+        <div className="mission-planner__team">
+          <p className="muted">
+            {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.' : 'Chọn đội trong bảng phía trên, rồi tính tuyến.'} SOS mức P1 được đến trước; P1 cần cả cứu hộ và hàng thì cứu trước,
+            không ghé kho cho SOS đó và hàng được xử lý sau. Các SOS còn lại xếp theo thời gian di chuyển.
+          </p>
+          {chosenTeam && !chosenTeam.suggested && (
+            <label>
+              Lý do chọn đội khác
+              <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+            </label>
+          )}
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
+            onClick={() => void create()}
+          >
+            {busy ? 'Đang tạo…' : chosenTeam ? `Xem tuyến cho ${chosenTeam.team.name}` : 'Xem tuyến (chưa chọn đội)'}
+          </button>
+        </div>
       )}
       {!!drafts.length && (
         <section>
@@ -467,11 +474,19 @@ function QuickSosReview({
   type Detail = Sos & {
     description: string;
     report_mode: string;
-    subject: { people_affected: number; location: { coordinates: number[] } };
+    subject: { people_affected: number; children_count?: number | null; elderly_count?: number | null; location: { coordinates: number[] } };
     evidence: { items: EvidenceMedia[] };
     timeline: { items: { id: string; event_type: string; actor_user_id: string }[] };
     fast_track?: { suggested_priority?: string };
     version: number;
+    category?: string;
+    received_at?: string;
+    declared_danger?: boolean;
+    needs_rescue?: boolean;
+    needs_relief_supplies?: boolean;
+    reporter?: { name?: string | null; contact_phone?: string | null };
+    ai_priority_advisory?: { status: string; suggested_priority: string | null; score: number | null; reasons: string[]; review_status: string | null } | null;
+    ai_advisory?: { id: string; status: string; extracted_json?: { summary?: string } | null; review_status?: string | null } | null;
   };
   const [detail, setDetail] = useState<Detail | null>(null);
   const [priority, setPriority] = useState('');
@@ -496,6 +511,31 @@ function QuickSosReview({
       live = false;
     };
   }, [id]);
+  const aiStatus = detail?.ai_priority_advisory?.status ?? detail?.ai_advisory?.status;
+  const aiPending = aiStatus === 'QUEUED' || aiStatus === 'PROCESSING';
+  // Pick up the result while the assessment is running.
+  useEffect(() => {
+    if (!aiPending) return;
+    const timer = window.setInterval(() => {
+      api<Detail>('response', '/requests/' + id).then(setDetail).catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [aiPending, id]);
+  async function requestAi() {
+    if (!detail) return;
+    setBusy(true);
+    setError('');
+    try {
+      const failed = aiStatus === 'FAILED' && detail.ai_advisory && !detail.ai_advisory.review_status;
+      await api('response', failed ? `/requests/${id}/ai-advisories/${detail.ai_advisory!.id}/retry` : `/requests/${id}/ai-advisories`,
+        { method: 'POST', body: { expected_version: detail.version }, idempotencyKey: newCommandKey() });
+      setDetail(await api<Detail>('response', '/requests/' + id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa gửi được yêu cầu đánh giá AI.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
     if (!detail) return;
     setBusy(true);
@@ -543,12 +583,10 @@ function QuickSosReview({
       (e) => e.event_type === 'CONCURRENCE' && e.actor_user_id !== userId
     ) || [];
   return (
-    <DetailSurface
-      modal
-      open
+    <SosDrawer
+      nested
       onClose={onClose}
-      label={detail ? `SOS ${detail.tracking_code}` : 'Xác minh SOS'}
-      heading={detail ? <>
+      title={detail ? <>
         <span className="quick-sos-review__code">{detail.tracking_code}</span>
         <span className="quick-sos-review__tags">
           <StatusBadge status={detail.status} context="sos" />
@@ -559,25 +597,45 @@ function QuickSosReview({
             <Badge tone="warning" kind="meta">Gợi ý {detail.fast_track.suggested_priority}</Badge>}
         </span>
       </> : 'Đang tải SOS…'}
-      className="quick-sos-review"
-      hasUnsavedChanges={!!reason.trim()}
-      protectUnsaved
     >
+      <div className="quick-sos-review">
       {detail && (
-        <>
-          <p>{detail.description}</p>
-          <p>Số người cần hỗ trợ: {detail.subject.people_affected ?? 'Chưa rõ'}</p>
-          <section className="quick-sos-review__map" aria-label="Vị trí SOS và thời tiết">
-            <h3>Vị trí SOS và thời tiết</h3>
-            <p className="muted">{detail.subject.location.coordinates[1].toFixed(5)}, {detail.subject.location.coordinates[0].toFixed(5)}</p>
-            <HeatmapPanel compact showLayers={false} weatherLayers focusZoom={15} selected={{
-              id: detail.id,
-              trackingCode: detail.tracking_code,
-              status: detail.status,
-              longitude: detail.subject.location.coordinates[0],
-              latitude: detail.subject.location.coordinates[1],
-            }} />
-          </section>
+        <div className="quick-sos-review__layout">
+          <div className="quick-sos-review__info">
+          {detail.declared_danger && <p className="notice error" role="alert">Người báo cho biết có nguy hiểm tính mạng — kiểm tra ngay.</p>}
+          <p className="quick-sos-review__story">{detail.description || 'Chưa có mô tả tình huống.'}</p>
+          <dl className="quick-sos-review__facts">
+            <div><dt>Sự cố</dt><dd>{detail.category ? label(detail.category) : 'Chưa rõ'}</dd></div>
+            <div><dt>Tiếp nhận</dt><dd>{detail.received_at ? timeLabel(detail.received_at) : 'Chưa rõ'}</dd></div>
+            <div><dt>Số người</dt><dd>
+              {detail.subject.people_affected == null ? 'Chưa rõ' : `${detail.subject.people_affected} người`}
+              {detail.subject.children_count ? ` · ${detail.subject.children_count} trẻ em` : ''}
+              {detail.subject.elderly_count ? ` · ${detail.subject.elderly_count} người cao tuổi` : ''}
+            </dd></div>
+            <div><dt>Nhu cầu</dt><dd>{[detail.needs_rescue && 'Cứu hộ', detail.needs_relief_supplies && 'Hàng cứu trợ'].filter(Boolean).join(' · ') || 'Chưa khai báo'}</dd></div>
+            <div><dt>Người báo</dt><dd>{detail.reporter?.name || 'Chưa có tên'}{detail.report_mode === 'PROXY' ? ' · Báo hộ' : ''}</dd></div>
+            <div><dt>Liên hệ</dt><dd>{detail.reporter?.contact_phone ? <a href={`tel:${detail.reporter.contact_phone}`}>{detail.reporter.contact_phone}</a> : 'Chưa có số liên hệ'}</dd></div>
+          </dl>
+          {(() => {
+            const ai = detail.ai_priority_advisory;
+            const done = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
+            return <section className="quick-sos-review__ai" aria-label="Đánh giá của AI">
+              <h3><span aria-hidden="true">✦</span> Đánh giá của AI
+                {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority as 'P1' | 'P2' | 'P3' | 'P4'} />}
+                {done && ai.score != null && <span>Điểm nguy cơ {ai.score}/100</span>}
+              </h3>
+              {done ? <>
+                {detail.ai_advisory?.extracted_json?.summary && <p>{detail.ai_advisory.extracted_json.summary}</p>}
+                {ai.reasons.length > 0 && <p className="muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
+                <p className="muted"><small>AI có thể thiếu hoặc sai chi tiết. Đối chiếu trước khi quyết định.</small></p>
+              </> : <>
+                <p className="muted" role="status">{aiPending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.' : 'Chưa có đánh giá AI dùng được cho SOS này.'}</p>
+                {!aiPending && aiStatus !== 'COMPLETED' && <button type="button" className="button secondary small" disabled={busy} onClick={() => void requestAi()}>
+                  {aiStatus === 'FAILED' ? 'Gửi lại cho AI đánh giá' : 'Yêu cầu AI đánh giá'}
+                </button>}
+              </>}
+            </section>;
+          })()}
           <RequestEvidencePanel items={detail.evidence.items.filter((e) => e.state === 'READY')} />
           {detail.status !== 'TRIAGED' && (
             <div className="form-stack">
@@ -642,7 +700,19 @@ function QuickSosReview({
                 ? 'Thêm vào nhóm'
                 : 'Lưu và thêm vào nhóm'}
           </button>
-        </>
+          </div>
+          <section className="quick-sos-review__map" aria-label="Vị trí SOS và thời tiết">
+            <h3>Vị trí SOS và thời tiết</h3>
+            <p className="muted">{detail.subject.location.coordinates[1].toFixed(5)}, {detail.subject.location.coordinates[0].toFixed(5)}</p>
+            <HeatmapPanel compact showLayers={false} weatherLayers focusZoom={15} selected={{
+              id: detail.id,
+              trackingCode: detail.tracking_code,
+              status: detail.status,
+              longitude: detail.subject.location.coordinates[0],
+              latitude: detail.subject.location.coordinates[1],
+            }} />
+          </section>
+        </div>
       )}
       {error && (
         <p role="alert" className="notice error">
@@ -650,7 +720,8 @@ function QuickSosReview({
         </p>
       )}
       {!detail && !error && <p role="status">Đang tải SOS…</p>}
-    </DetailSurface>
+      </div>
+    </SosDrawer>
   );
 }
 

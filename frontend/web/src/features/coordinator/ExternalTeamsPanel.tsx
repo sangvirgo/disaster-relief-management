@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useCursorPages } from '../../api/useCursorPages';
 import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
@@ -30,13 +30,14 @@ function ageText(seconds: number): string {
  * always report the position; the status action appears only for a team with an active mission in this SOS and reuses the
  * mission control that the dispatch tab uses, so transitions keep their server-side guards.
  */
-export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign, eligibleTeamIds = [], unknownPositionTeamIds = [], candidatesLoading = false }: {
+export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign, routing, onRouteRequest }: {
   /** Hides teams lacking a skill this SOS requires. */
   requestId?: string;
-  eligibleTeamIds?: string[];
-  unknownPositionTeamIds?: string[];
-  candidatesLoading?: boolean;
-  /** Only a system-wide coordinator may set a team position; everyone else sees the table read-only. */
+  /** Present when this SOS can be routed: assigning then starts with the team position. */
+  onRouteRequest?: () => void;
+  /** Set while a route is being prepared: a team is picked for the route instead of being assigned here. */
+  routing?: { teamId: string; eligibleIds: string[]; pick: (teamId: string) => void };
+  /** Coordinators may report where an external team is. */
   canReportPosition: boolean;
   onChanged: () => void;
   sosMissions?: SosMission[];
@@ -49,6 +50,15 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
   const query = new URLSearchParams({ reporting_mode: 'COORDINATOR', ...(requestId ? { eligible_for_request_id: requestId } : {}), ...(availability ? { availability } : {}), ...(search.trim() ? { q: search.trim() } : {}) });
   const list = useCursorPages<ExternalTeam>('response', `/teams?${query}`, LIST_PAGE_SIZE);
   const [open, setOpen] = useState<{ teamId: string; kind: 'position' | 'status' } | null>(null);
+  // Route preparation: after the coordinator places a team, pick it as soon as the server lists it as eligible.
+  const [placed, setPlaced] = useState('');
+  useEffect(() => {
+    if (!placed || !routing?.eligibleIds.includes(placed)) return;
+    routing.pick(placed);
+    setPlaced('');
+    toast.success('Đã chọn đội. Bấm “Xem tuyến” để hệ thống tính tuyến.');
+    document.querySelector('.mission-planner__team')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [placed, routing]);
   const done = (text: string) => { setOpen(null); toast.success(text); list.reload(); onChanged(); };
   const missionByTeam = new Map(sosMissions.map((mission) => [mission.team_id, mission]));
 
@@ -56,20 +66,22 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
     <div className="external-teams__head">
       <div>
         <h3 id="external-teams-title">Đội ngoài hệ thống</h3>
-        <p className="muted">Danh sách gồm các đội báo qua điều phối có đủ kỹ năng cho loại sự cố này. Nhãn điều kiện cho biết đội có nằm trong nhóm đề xuất của SOS này hay cần kiểm tra thêm.</p>
+        <p className="muted">Đội báo qua điều phối có đủ kỹ năng cho loại sự cố này. Liên hệ đầu mối trước khi giao.</p>
       </div>
       <button type="button" className="icon-button" title="Tải lại" aria-label="Tải lại đội ngoài hệ thống" disabled={list.loading} onClick={() => { list.reload(); onChanged(); }}><span aria-hidden="true">↻</span></button>
     </div>
     <ListFilters search={search} onSearch={setSearch} searchLabel="Tìm đội ngoài hệ thống" searchPlaceholder="Tên đội hoặc đầu mối liên hệ"
       status={availability} onStatus={setAvailability} statusLabel="Tình trạng đội" allLabel="Mọi tình trạng"
       statuses={[['AVAILABLE', 'Sẵn sàng'], ['UNAVAILABLE', 'Tạm ngưng']]} loading={list.loading} />
+    {routing && <p className="notice" role="note">Đang chuẩn bị tuyến: bấm “Chọn vị trí đội” để đánh dấu nơi đội đang có mặt (trong 10 km quanh SOS), hệ thống sẽ chọn đội đó để tính tuyến.</p>}
+    {routing && placed && <p className="notice warning" role="status">Đã lưu vị trí. Nếu đội chưa được chọn, vị trí có thể cách SOS quá 10 km hoặc đội đang bận.</p>}
     {list.error && <p className="notice error" role="alert">{list.error}</p>}
     {list.loading && !list.items.length && <p role="status">Đang tải…</p>}
     {!list.loading && !list.error && !list.items.length && (search || availability) && <p className="external-teams__empty">Không có đội ngoài hệ thống phù hợp với bộ lọc.</p>}
     {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Chưa có đội báo qua điều phối nào đủ kỹ năng cho SOS này.</p>}
     {list.items.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
-        <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Điều kiện SOS</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th><th scope="col">Nhiệm vụ trong SOS</th><th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
         <tbody>{list.items.map((team) => {
           const resting = team.status !== 'ACTIVE' || team.availability === 'UNAVAILABLE';
           const fresh = team.position !== null && team.position.age_s <= FRESH_S;
@@ -77,41 +89,48 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
           const positionOpen = open?.teamId === team.id && open.kind === 'position';
           const statusOpen = open?.teamId === team.id && open.kind === 'status';
           const canReportStatus = Boolean(mission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) && renderMissionControl);
-          const canAssignMission = !mission && Boolean(renderAssign) && team.status === 'ACTIVE'
-            && team.availability === 'AVAILABLE' && Boolean(team.external_contact_note?.trim());
+          const canAssignMission = !mission && !routing && Boolean(renderAssign) && team.status === 'ACTIVE'
+            && team.availability === 'AVAILABLE'
+            // Omitted (not null) means this role cannot read the contact; the server still rejects a team without one.
+            && (team.external_contact_note === undefined || Boolean(team.external_contact_note?.trim()));
           const canSetPosition = canReportPosition && team.status === 'ACTIVE';
-          const eligible = eligibleTeamIds.includes(team.id);
-          const needsPosition = unknownPositionTeamIds.includes(team.id);
-          const qualificationTitle = 'Đội chưa xuất hiện trong danh sách đề xuất. Có thể do trạng thái đội, nhiệm vụ đang mở, thiếu đầu mối, vị trí ngoài phạm vi hoặc vị trí GPS chưa mới.';
+          const canPick = !mission && Boolean(routing?.eligibleIds.includes(team.id));
           return [
             <tr key={team.id}>
               <th scope="row"><span className="external-teams__name">{team.name}</span>
-                {team.external_contact_note ? <small>{team.external_contact_note}</small> : <small className="external-teams__missing">Chưa khai báo đầu mối liên hệ</small>}</th>
+                {team.external_contact_note ? <small>{team.external_contact_note}</small> : team.external_contact_note !== undefined && <small className="external-teams__missing">Chưa khai báo đầu mối liên hệ</small>}</th>
               <td>{team.status !== 'ACTIVE' ? <span className="ext-pill">Ngừng sử dụng</span>
                 : resting ? <span className="ext-pill">Tạm ngưng</span> : <span className="ext-pill ext-pill--ok">Sẵn sàng</span>}</td>
-              <td>{mission ? <span className="ext-pill ext-pill--info">Đang xử lý SOS này</span>
-                : team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? <span className="ext-pill">Chưa sẵn sàng</span>
-                  : candidatesLoading ? <span className="ext-pill">Đang kiểm tra</span>
-                : eligible ? <span className="ext-pill ext-pill--ok">Đủ điều kiện</span>
-                  : needsPosition ? <span className="ext-pill ext-pill--warn" title="Đội cần vị trí GPS mới trong vòng 30 phút để được đề xuất.">Cần GPS mới</span>
-                    : <span className="ext-pill ext-pill--warn" title={qualificationTitle}>Cần kiểm tra</span>}</td>
               <td>{mission ? <span className="ext-pill ext-pill--info">{label(mission.status)}</span>
                 : <span className="external-teams__none">Chưa giao</span>}</td>
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
                 : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
               <td className="external-teams__action-column"><div className="external-teams__actions">
-                {canAssignMission && renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}
+                {canPick && <button type="button" className="button small" aria-pressed={routing!.teamId === team.id}
+                  onClick={() => routing!.pick(team.id)}>{routing!.teamId === team.id ? 'Đã chọn' : 'Chọn đội'}</button>}
+                {routing && !mission && !canPick && !canSetPosition && <span className="external-teams__none">Không tính tuyến được</span>}
+                {canAssignMission && (onRouteRequest
+                  ? <button type="button" className="button small" aria-expanded={positionOpen} onClick={() => {
+                      if (fresh) { setPlaced(team.id); onRouteRequest(); }
+                      else setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' });
+                    }}>Giao nhiệm vụ</button>
+                  : renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`)))}
                 {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
-                {canSetPosition && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
-                  onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>}
-                {!canAssignMission && !canReportStatus && !canSetPosition && <span className="external-teams__no-action" aria-label="Không có thao tác khả dụng">—</span>}
+                {canSetPosition && !(canAssignMission && onRouteRequest) && <button type="button" className={`button small${!fresh && !resting ? '' : ' secondary'}`} aria-expanded={positionOpen}
+                  onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>{routing && !canPick ? 'Chọn vị trí đội' : 'Báo vị trí'}</button>}
+                {!routing && !canAssignMission && !canReportStatus && !canSetPosition && <span className="external-teams__no-action" aria-label="Không có thao tác khả dụng">—</span>}
               </div></td>
             </tr>,
-            positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={6}>
-              <CoordinatorTeamPositionForm teamId={team.id} teamName={team.name} onSuccess={() => done(`Đã cập nhật vị trí ${team.name}.`)} />
+            positionOpen && <tr key={`${team.id}-position`} className="external-teams__form-row"><td colSpan={5}>
+              {canAssignMission && onRouteRequest && <div className="external-teams__step">
+                <span className="muted">Đánh dấu nơi đội đang có mặt để hệ thống tính tuyến.</span>
+                {renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}
+                <small className="muted">Nút trên giao ngay, không tính tuyến.</small>
+              </div>}
+              <CoordinatorTeamPositionForm teamId={team.id} teamName={team.name} onSuccess={() => { if (routing || onRouteRequest) setPlaced(team.id); onRouteRequest?.(); done(`Đã cập nhật vị trí ${team.name}.`); }} />
             </td></tr>,
-            statusOpen && mission && renderMissionControl && <tr key={`${team.id}-status`} className="external-teams__form-row"><td colSpan={6}>
+            statusOpen && mission && renderMissionControl && <tr key={`${team.id}-status`} className="external-teams__form-row"><td colSpan={5}>
               {renderMissionControl(mission.id, team.id, () => done(`Đã cập nhật tiến độ ${team.name}.`))}
             </td></tr>,
           ];

@@ -91,3 +91,27 @@
  .campaign-area-map-shell--searchable .weather-bar { top: 126px; }
  .campaign-area-map-shell--searchable.campaign-area-map-shell--searchable .weather-storms { top: 126px; }
 }
+
+/* SOS density as a layer of the campaign map. */
+.sos-density-blob { pointer-events: none; }
+.sos-density-blob span { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.sos-density-blob--low span { background: radial-gradient(circle, #facc15b3 0%, #facc1559 40%, #facc1500 70%); }
+.sos-density-blob--mid span { background: radial-gradient(circle, #f97316bf 0%, #fb923c66 40%, #fb923c00 70%); }
+.sos-density-blob--high span { background: radial-gradient(circle, #b91c1cd9 0%, #ef444480 38%, #f9731600 70%); }
+.campaign-area-filters .density-toggle[aria-pressed='true'] { border-color: #ea580c; background: linear-gradient(90deg, #f59e0b, #dc2626); color: #fff; }
+.density-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #fffffff5; box-shadow: 0 4px 18px #0f172a33; font-size: 12.5px; color: #334155; white-space: nowrap; pointer-events: auto; }
+.density-bar .ui-dropdown { width: 170px; flex: none; }
+.density-bar .ui-dropdown__trigger { min-height: 32px; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; }
+.density-bar__legend { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.density-bar__legend i { width: 60px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #facc15, #f97316, #b91c1c); }
+
+/* Dock along the bottom of the map; the wrapper lets drags pass through to the map. */
+.campaign-area-map__dock { position: absolute; z-index: 1001; left: 10px; right: 10px; bottom: 28px; display: flex; align-items: flex-end; justify-content: center; gap: 8px; pointer-events: none; }
+.map-legend { position: relative; pointer-events: auto; font-size: 12.5px; color: #334155; }
+.map-legend > summary { list-style: none; padding: 12px 14px; border-radius: 999px; background: #fffffff5; box-shadow: 0 4px 18px #0f172a33; font-weight: 700; line-height: 20px; cursor: pointer; white-space: nowrap; }
+.map-legend > summary::-webkit-details-marker { display: none; }
+.map-legend__body { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: grid; gap: 7px; width: 270px; padding: 12px 14px; border-radius: 12px; background: #fff; box-shadow: 0 6px 24px #0f172a40; }
+.campaign-area-map-shell:has(.density-bar) .weather-legends { bottom: 86px; }
+/* Narrower maps: lift the dock above the unassigned-SOS alert and let it wrap. */
+@media (max-width: 1500px) { .campaign-area-map-shell:has(.campaign-area-map__alert) .campaign-area-map__dock { bottom: 100px; } }
+@media (max-width: 900px) { .campaign-area-map__dock { flex-wrap: wrap; } .density-bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; white-space: normal; } }

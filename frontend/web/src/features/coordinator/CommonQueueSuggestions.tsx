@@ -8,6 +8,12 @@ import { ListFilters } from '../../components/ui/ListFilters';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
 import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
+import { Badge } from '../../components/ui/Badge';
+import { PriorityBadge } from '../../components/PriorityBadge';
+import { label } from '../../i18n/labels';
+import { useSosDensity, type DensityStatus } from './useSosDensity';
+
+const INCIDENT_CATEGORIES = ['FLOOD', 'STORM', 'LANDSLIDE', 'FIRE', 'TRAPPED', 'MEDICAL', 'SUPPLY_SHORTAGE', 'OTHER', 'UNKNOWN'] as const;
 
 type LatLng = { latitude: number; longitude: number };
 type NearestCampaign = {
@@ -74,7 +80,12 @@ const post = <T,>(path: string, body: unknown) =>
  * Control panel for the primary coordinator. Draw or adjust campaign areas on the map, and decide for each SOS that has no
  * campaign (outside every area, or inside several) whether to attach it to a campaign or start a new one.
  */
-export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: () => void; loads?: CampaignLoad[] }) {
+export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensityChange }: {
+  onChanged: () => void; loads?: CampaignLoad[]; density: boolean; onDensityChange: (on: boolean) => void;
+}) {
+  const [zoom, setZoom] = useState(6);
+  const [densityStatus, setDensityStatus] = useState<DensityStatus>('unverified');
+  const [densityCategory, setDensityCategory] = useState('');
   const [data, setData] = useState<Suggestions | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,6 +110,8 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
   const [draftRadius, setDraftRadius] = useState(NEW_CAMPAIGN_RADIUS_M);
   const [draftName, setDraftName] = useState('');
   const [pendingAdjustment, setPendingAdjustment] = useState(false);
+
+  const heat = useSosDensity(density, zoom, densityStatus, densityCategory, revision);
 
   useEffect(() => {
     let live = true;
@@ -337,7 +350,12 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
       {error && !editMode && <p className="notice error" role="alert">{error}</p>}
       {message && <p className="notice" role="status">{message}</p>}
 
+      {heat.error && <p className="notice error" role="alert">{heat.error}</p>}
+
       <CampaignAreaMap
+        density={heat.points}
+        onZoomChange={setZoom}
+        toolbar={<button type="button" className="density-toggle" aria-pressed={density} onClick={() => onDensityChange(!density)}>🔥 Mật độ SOS</button>}
         viewKey="coordinator-sos-campaigns"
         height="clamp(540px, 76dvh, 880px)"
         focusRequestId={mapFocus}
@@ -350,13 +368,31 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
             setSearchPoint({ ...center, nonce: Date.now() });
             if (editMode) { setDraftCenter(center); if (editMode.kind === 'adjust') setPendingAdjustment(true); }
           }} />}
-        note={editMode ? null : <>
-          <span>💡 Nhấp đúp vào vòng chiến dịch để chỉnh vùng.</span>
-          <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS đã gắn chiến dịch</span>
-          <span><i className="map-sos-swatch map-sos-swatch--unassigned" aria-hidden="true" /> SOS cần phân vùng</span>
-          <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Ưu tiên P1 · phóng gần để hiện mã SOS, bấm chấm để mở hồ sơ</span>
-          <span><i className="map-note-swatch map-note-swatch--solid" aria-hidden="true" /> Đang hoạt động</span>
-          <span><i className="map-note-swatch map-note-swatch--dashed" aria-hidden="true" /> Tạm dừng hoặc bản nháp</span>
+        dock={editMode ? null : <>
+          {density && <div className="density-bar" role="group" aria-label="Lọc lớp mật độ SOS">
+        <div className="segmented" role="group" aria-label="Lớp dữ liệu SOS">
+          <button type="button" aria-pressed={densityStatus === 'unverified'} onClick={() => setDensityStatus('unverified')}>Chưa xác minh</button>
+          <button type="button" aria-pressed={densityStatus === 'confirmed'} onClick={() => setDensityStatus('confirmed')}>Đã xác minh</button>
+        </div>
+        <Dropdown value={densityCategory} onChange={(event) => setDensityCategory(event.target.value)} aria-label="Lọc theo loại sự cố">
+          <option value="">Mọi loại sự cố</option>
+          {INCIDENT_CATEGORIES.map((code) => <option key={code} value={code}>{label(code)}</option>)}
+        </Dropdown>
+        <span role="status">{heat.loading ? 'Đang tải mật độ…' : <><strong>{heat.total}</strong> SOS · 7 ngày gần đây</>}</span>
+        <span className="density-bar__legend">Ít <i aria-hidden="true" /> Nhiều</span>
+      </div>}
+          <details className="map-legend">
+            <summary>ⓘ Chú giải</summary>
+            <div className="map-legend__body">
+              <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS đã gắn chiến dịch</span>
+              <span><i className="map-sos-swatch map-sos-swatch--unassigned" aria-hidden="true" /> SOS cần phân vùng</span>
+              <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Ưu tiên P1</span>
+              <span><i className="map-note-swatch map-note-swatch--solid" aria-hidden="true" /> Đang hoạt động</span>
+              <span><i className="map-note-swatch map-note-swatch--dashed" aria-hidden="true" /> Tạm dừng hoặc bản nháp</span>
+              <span>Số trong chấm: nhiều SOS gần nhau, bấm để phóng to.</span>
+              <span>Nhấp đúp vòng chiến dịch để chỉnh vùng.</span>
+            </div>
+          </details>
         </>}
         alert={data && data.total > 0 ? <button type="button" className="campaign-map-alert"
           onClick={() => document.getElementById('sos-unassigned')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
@@ -418,7 +454,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
           document.getElementById(`sos-suggestion-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }}
       />
-      <p className="muted">{selectedCampaignId ? 'Đang xem SOS còn mở trong chiến dịch. Chọn chiến dịch khác ở danh sách bên dưới hoặc xem toàn cảnh.' : 'Chấm đỏ: SOS chưa gắn chiến dịch (quầng đỏ lớn hơn: trùng nhiều vùng) · chấm xanh: SOS đã gắn chiến dịch và còn mở · chấm lớn: ưu tiên P1 · vòng liền: đang hoạt động · vòng nét đứt: tạm dừng/bản nháp.'}</p>
+      {selectedCampaignId && <p className="muted">Đang xem SOS còn mở trong chiến dịch. Chọn chiến dịch khác ở danh sách bên dưới hoặc xem toàn cảnh.</p>}
       {selectedCampaignId && <button type="button" className="button secondary campaign-map-reset" onClick={() => setSelectedCampaignId(null)}>Xem toàn cảnh</button>}
 
       {data && data.clusters.length > 0 && (
@@ -462,7 +498,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
         {requests.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table suggestion-table">
-        <thead><tr><th scope="col">SOS</th><th scope="col">Chiến dịch gợi ý</th><th scope="col">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Ưu tiên</th><th scope="col">Tình trạng vùng</th><th scope="col">Chiến dịch gần nhất</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{requests.map((item) => {
           const nearest = item.nearest_campaign;
           const nearestCampaign = nearest && data?.campaigns.find((campaign) => campaign.id === nearest.id);
@@ -482,11 +518,12 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
           return <tr className={highlight === item.id ? 'is-highlighted' : ''} key={item.id} id={`sos-suggestion-${item.id}`}>
             <th scope="row"><button type="button" className="suggestion-code-link" title="Xem vị trí SOS trên bản đồ"
               onClick={() => { setSelectedCampaignId(null); cancelEdit(); setHighlight(item.id); setConflictFocus(item.campaign_match_state === 'CONFLICT' ? item.candidate_campaign_ids : null); setMapFocus({ id: item.id, nonce: Date.now() }); }}>{item.tracking_code}</button>
-              <div className="suggestion-table__meta">
-                {item.priority && <span className={item.priority === 'P1' ? 'suggestion-table__urgent' : ''}>{item.priority}</span>}
-                <span>{STATE_VI[item.campaign_match_state] ?? item.campaign_match_state}</span>
-                {item.needs_relief_supplies && <span>Cần hàng cứu trợ</span>}
-              </div></th>
+            </th>
+            <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null} /></td>
+            <td><div className="suggestion-table__tags">
+              <Badge tone={item.campaign_match_state === 'CONFLICT' ? 'danger' : 'warning'} kind="meta">{STATE_VI[item.campaign_match_state] ?? 'Cần phân vùng'}</Badge>
+              {item.needs_relief_supplies && <Badge tone="info" kind="meta">Cần hàng cứu trợ</Badge>}
+            </div></td>
             <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
               {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
               {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
@@ -500,11 +537,11 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
             <td className="suggestion-table__actions"><div className="suggestion-table__attach">
               <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
                 <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
-              </Dropdown><button type="button" className="button" disabled={busy || !selectedTarget} onClick={() => void attach(item,selectedTarget)}>Gắn</button>
-            </div><details className="suggestion-table__more"><summary>Tùy chọn khác</summary>
-              {canExpand && nearestCampaign && nearest && <button type="button" className="button secondary" disabled={busy} onClick={() => void expandArea(nearestCampaign,nearest.suggested_radius_m)}>Mở rộng {nearest.name} đến {km(nearest.suggested_radius_m)} km</button>}
-              <button type="button" className="button secondary" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`,item.location)}>Tạo chiến dịch tại đây</button>
-            </details></td>
+              </Dropdown><button type="button" className="button primary" disabled={busy || !selectedTarget} onClick={() => void attach(item,selectedTarget)}>Gắn</button>
+            </div><div className="suggestion-table__alternatives">
+              <button type="button" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`,item.location)}>＋ Tạo chiến dịch tại đây</button>
+              {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} title={`Mở rộng ${nearest.name} đến ${km(nearest.suggested_radius_m)} km`} onClick={() => void expandArea(nearestCampaign,nearest.suggested_radius_m)}>⤢ Mở rộng vùng gần nhất đến {km(nearest.suggested_radius_m)} km</button>}
+            </div></td>
           </tr>;
         })}</tbody></table></div>}
         <Pager page={pageIndex} hasNext={Boolean(data?.more)} loading={loading || busy} onPrev={prevPage}

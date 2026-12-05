@@ -1,3 +1,4 @@
+import { isSubCoordinator } from '../../auth/session';
 import { Fragment } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
@@ -13,6 +14,7 @@ import { CommandForm, type CommandSpec } from '../../components/CommandForm';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { AsyncRequestForm } from './AsyncRequestForm';
 import { HeatmapPanel } from './HeatmapPanel';
+import { SosDrawer } from './SosDrawer';
 import { ContactAttemptPanel } from './ContactAttemptPanel';
 import { ExternalTeamsPanel } from './ExternalTeamsPanel';
 import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionOperationPanel';
@@ -316,8 +318,8 @@ function SosCommandPopup({ spec, onSuccess, onStale }: { spec: CommandSpec; onSu
   if (!spec.fields) return <CommandForm spec={spec} onSuccess={onSuccess} onStale={onStale} />;
   return <div className="sos-action-entry">
     <button type="button" className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' secondary command-danger' : ''}`} onClick={() => setOpen(true)}>{spec.title}</button>
-    <DetailSurface modal open={open} label={spec.title} className="sos-command-dialog" onClose={() => setOpen(false)}>
-      <CommandForm spec={spec} onSuccess={() => { setOpen(false); onSuccess(); }} onStale={onStale} />
+    <DetailSurface modal open={open} label={spec.title} heading={spec.heading ?? spec.title} className="sos-command-dialog" onClose={() => setOpen(false)}>
+      <CommandForm spec={{ ...spec, hideTitle: true }} onSuccess={() => { setOpen(false); onSuccess(); }} onStale={onStale} />
     </DetailSurface>
   </div>;
 }
@@ -342,10 +344,6 @@ const recordedBasisLabel: Record<string, string> = {
 /** Who reported a coordinator-recorded update and over which channel; empty for updates the team sent itself. */
 function recordedByLabel(basis?: string | null, reportedBy?: string | null): string {
   return basis ? `Ghi nhận thay · ${recordedBasisLabel[basis] ?? 'Cách khác'}${reportedBy ? ` · người báo: ${reportedBy}` : ''}` : '';
-}
-function localDateTimeValue(): string {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 }
 
 function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onStale }: {
@@ -386,27 +384,26 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
     {contactNote && <p className="notice"><strong>Đầu mối liên hệ của đội:</strong> {contactNote}</p>}<CommandForm
     key={`${missionId}-${mission.version}`}
     spec={{
-      title: 'Ghi tiến độ qua liên lạc',
+      title: 'Lưu tiến độ',
       hideTitle: true,
       service: 'response', path: `/missions/${missionId}/record-on-behalf`, version: mission.version,
       fields: [
-        { name: 'to', label: 'Trạng thái được đội báo', type: 'select', required: true,
+        { name: 'to', label: 'Đội báo gì?', type: 'select', required: true, initialValue: next,
           options: [
             { value: next, label: { ACCEPTED: 'Đội đã nhận', EN_ROUTE: 'Đội đang di chuyển', ON_SCENE: 'Đội đã đến nơi', COMPLETED: 'Đội đã hoàn thành' }[next] || 'Tiến độ tiếp theo' },
             ...(mission.status === 'OFFERED' ? [{ value: 'DECLINED', label: 'Đội từ chối nhiệm vụ' }] : []),
             { value: 'FAILED', label: 'Nhiệm vụ thất bại' },
           ] },
-        { name: 'recorded_basis', label: 'Cách nhận thông tin', type: 'select', required: true,
+        { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: 'PHONE',
           options: [{ value: 'RADIO', label: 'Bộ đàm' }, { value: 'PHONE', label: 'Điện thoại' },
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
-        { name: 'reported_by', label: 'Người báo từ đội', required: true, maxLength: 200 },
-        { name: 'occurred_at', label: 'Thời điểm đội báo', type: 'datetime-local', required: true, initialValue: localDateTimeValue() },
-        { name: 'reason', label: 'Nội dung xác nhận', required: true, type: 'textarea', maxLength: 2000 },
+        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200 },
+        { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 2000 },
         { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000,
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
       ],
       build: (values) => ({ to: values.to, recorded_basis: values.recorded_basis, reported_by: values.reported_by,
-        reason: values.reason, occurred_at: new Date(values.occurred_at).toISOString(),
+        reason: values.reason?.trim() || 'Điều phối viên ghi nhận theo thông tin đội báo.', occurred_at: new Date().toISOString(),
         ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) }),
     }}
     onSuccess={() => { setProgressOpen(false); onSuccess(); }} onStale={() => { setProgressOpen(false); onStale(); }}
@@ -555,6 +552,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [candidateError, setCandidateError] = useState('');
   const [routePick, setRoutePick] = useState<RoutePick<Candidate> | null>(null);
+  // An external team was chosen for a single SOS: compute its route from the position just reported.
+  const [routeRequestedFor, setRouteRequestedFor] = useState('');
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
   const [duplicateError, setDuplicateError] = useState('');
@@ -608,7 +607,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   }, [detail?.campaign_id]);
   const refreshReasonRef = useRef<'success' | 'stale' | null>(null);
   const detailPanelRef = useRef<HTMLElement | null>(null);
-  const listScrollRef = useRef(0);
   useEffect(() => {
     const restored = readQueueView(currentUserId, page);
     setQueueStatus(restored.status);
@@ -999,7 +997,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     (completionCheck && !completionCheck.error && (!completedInCurrentCycle || showAdditionalDispatch));
   function openRequest(id: string) {
     if (selected === id) { if (detailError) setDetailRevision(value => value + 1); return; }
-    if (!selected) listScrollRef.current = window.scrollY;
     const url = new URL(window.location.href);
     url.searchParams.set('sos_id', id);
     url.searchParams.delete('sos_tab');
@@ -1009,7 +1006,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setDetail(null);
     setDetailError('');
     setUpdateMessage('');
-    window.scrollTo({ top: 0 });
   }
   function submitQueueSearch(event: React.FormEvent) {
     event.preventDefault();
@@ -1030,21 +1026,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setDetailError('');
     setUpdateMessage('');
     onRequestClosed?.();
-    requestAnimationFrame(() => window.scrollTo({ top: listScrollRef.current }));
   }, [onRequestClosed]);
-  useEffect(() => {
-    if (!selected) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented ||
-        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-      event.preventDefault();
-      returnToList();
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [selected, returnToList]);
   useEffect(() => { if (activeTab === 'dispatch') setMapHidden(true); }, [activeTab]);
   function changeTab(tab: SosTab) {
     setActiveTab(tab);
@@ -1056,7 +1038,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   }
   return (
     <div className="coordinator-layout coordinator-sos-layout">
-      {!selected && <section className="card">
+      <section className="card">
         <form className="filter-bar queue-filter-bar" onSubmit={submitQueueSearch} role="search" aria-label={`Tìm và lọc ${title[page] || title.queue}`}>
           <span className="filter-search">
             <span className="filter-search__icon" aria-hidden="true">⌕</span>
@@ -1118,9 +1100,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {item.review_lane === 'PROXY_QUOTA_REVIEW' && <span className="chip chip--review">Báo hộ cần rà soát</span>}
                     {item.tracking_code.startsWith('C48HM') && <span className="chip">Mô phỏng</span>}
                     {item.campaign_match_state === 'CONFLICT' && <span className="chip chip--review">Trùng nhiều vùng chiến dịch</span>}
-                    {item.campaign_match_state === 'UNMATCHED' && <span className="chip">Ngoài mọi vùng chiến dịch</span>}
-                    {item.campaign_match_state === 'AUTO_ATTACHED' && <span className="chip">Tự động gắn theo vị trí</span>}
-                    {item.handled_by_name && <span className="chip">Đang do {item.handled_by_name} xử lý</span>}
+                    {item.campaign_match_state === 'UNMATCHED' && <span className="chip chip--outside">Ngoài mọi vùng chiến dịch</span>}
+                    {item.campaign_match_state === 'AUTO_ATTACHED' && <span className="chip chip--quiet">Tự động gắn theo vị trí</span>}
+                    {item.handled_by_name && <span className="chip chip--handler">Đang do {item.handled_by_name} xử lý</span>}
                     {['SUBMITTED', 'VERIFYING'].includes(item.status) && item.fast_track && <>
                       {item.fast_track.suggestion_confidence === 'LOW'
                         ? <span className="chip chip--review">Chưa đủ dữ kiện chọn P</span>
@@ -1140,8 +1122,17 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <ListNav page={pageIndex} hasNext={Boolean(queue.more && queue.cursor)} loading={loading} onPrev={prevPage} onNext={() => queue.cursor && setCursor(queue.cursor)} count={queue.items.length} noun="SOS" />
           </>
         )}
-      </section>}
-      {selected && <section className="card coordinator-detail-surface sos-detail-page"><button type="button" className="sos-back-to-list" onClick={returnToList} aria-keyshortcuts="Escape" title="Quay về danh sách SOS"><span aria-hidden="true">←</span> Danh sách SOS</button><section
+      </section>
+      {selected && <SosDrawer key="sos-drawer" onClose={returnToList} actions={(() => {
+          const rows = queue?.items ?? [];
+          const index = rows.findIndex((item) => item.id === selected);
+          if (index < 0) return null;
+          return <div className="sos-drawer__nav">
+            <button type="button" className="icon-button" disabled={index === 0} title="SOS phía trên" aria-label="SOS phía trên trong danh sách" onClick={() => openRequest(rows[index - 1]!.id)}>‹</button>
+            <span>{index + 1}/{rows.length}</span>
+            <button type="button" className="icon-button" disabled={index === rows.length - 1} title="SOS tiếp theo" aria-label="SOS tiếp theo trong danh sách" onClick={() => openRequest(rows[index + 1]!.id)}>›</button>
+          </div>;
+        })()}><div className="coordinator-detail-surface sos-detail-page"><section
         className="queue-detail-card"
         ref={detailPanelRef}
       >
@@ -1200,6 +1191,36 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   confirmOptions: { title: 'Xác nhận chuyển giao', tone: 'warning' },
                   warning: 'Cơ quan tiếp nhận cần chịu trách nhiệm xử lý toàn bộ, Reliva sẽ không tiếp tục theo dõi tín hiệu này',
                 }, undefined, referralDone)}
+              {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && <>
+                  {!routedMissionId && <button type="button" className="button primary sos-head__resolve" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
+                  <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
+                    requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
+              </>}
+              {['RESOLVED', 'CLOSED'].includes(detail.status) && <>
+              {detail.status === 'RESOLVED' &&
+                command({
+                  title: 'Đóng yêu cầu',
+                  successMessage: 'Đã đóng yêu cầu.',
+                  hideTitle: true,
+                  service: 'response',
+                  path: `/requests/${detail.id}/close`,
+                  version: detail.version,
+                  warning: 'Xác nhận đóng yêu cầu đã xử lý?',
+                })}
+              {['RESOLVED', 'CLOSED'].includes(detail.status) &&
+                command({
+                  title: 'Mở lại yêu cầu',
+                  successMessage: 'Đã mở lại yêu cầu.',
+                  tone: 'secondary',
+                  service: 'response',
+                  path: `/requests/${detail.id}/reopen`,
+                  version: detail.version,
+                  warning: 'Xác nhận mở chu kỳ xử lý mới cho yêu cầu này?',
+                  fields: [
+                    { name: 'reason', label: 'Lý do mở lại', type: 'textarea', required: true, maxLength: 2000 },
+                  ],
+                })}
+              </>}
               </fieldset>
               </div>
               {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
@@ -1233,6 +1254,28 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <p className="notice" role="status">Đội đã hoàn thành nhiệm vụ cứu hộ. SOS chưa kết thúc{detail.needs_relief_supplies ? '; nhu cầu vật tư được theo dõi riêng.' : '.'}</p>
                 )}
             </header>
+            {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
+                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
+                  <div className="sos-closeout">
+                  <AsyncRequestForm
+                  key={`resolve-${detail.id}-${detail.version}`}
+                  requestId={detail.id}
+                  version={detail.version}
+                  kind="resolve"
+                  blockers={(detail.active_missions?.items || []).map(mission => ({
+                    text: `${detail.mission_history?.items.find(row => row.id === mission.id)?.team_name || 'Đội cứu hộ'}: ${label(mission.status)} — mở nhiệm vụ để xử lý`,
+                    href: `#active-mission-${mission.id}`,
+                  }))}
+                  hideTitle
+                  suggestedBasis={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED') ? 'RESCUE_COMPLETED' : undefined}
+                  disabledBases={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED')
+                    ? { SUPPLY_ONLY: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.', NO_ACTION_REQUIRED: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.' }
+                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ đội đã hoàn thành.' }}
+                  onCompleted={() => { setCloseoutOpen(false); done(); }}
+                  onStale={() => { setCloseoutOpen(false); refreshAfterConflict(); }}
+                />
+                  </div>
+                  </DetailSurface>}
             {claimError && <p role="alert" className="notice warning">{claimError}</p>}
             <div className="sos-detail-tabs" role="tablist" aria-label="Thông tin hồ sơ SOS" onKeyDown={(event) => {
               const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -1737,52 +1780,28 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </>}
                   {!detail.active_missions?.items.length &&
                     <MissionPlanner key={detail.id} anchor={detail} currentUserId={currentUserId}
-                      candidates={candidates?.items ?? null} onOffered={done} onRouteChange={setRoutePick} />}
-                  {canReportTeamPosition && <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition} onChanged={() => setDetailRevision((value) => value + 1)}
-                    candidatesLoading={candidateLoading}
-                    eligibleTeamIds={(candidates?.items ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
-                    unknownPositionTeamIds={(candidates?.unknown_position ?? []).filter(candidate => candidate.team.reporting_mode === 'COORDINATOR').map(candidate => candidate.team.id)}
+                      candidates={candidates?.items ?? null} onOffered={done} onRouteChange={setRoutePick} forceRoute={routeRequestedFor === detail.id} />}
+                  <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition || Boolean(user && isSubCoordinator(user))} onChanged={() => setDetailRevision((value) => value + 1)}
                     sosMissions={detail.active_missions?.items ?? []}
-                    renderAssign={routePick ? undefined : (team, onSuccess) => command({
+                    routing={routePick ? { teamId: routePick.teamId, eligibleIds: (routePick.items ?? []).map(candidate => candidate.team.id), pick: routePick.pick } : undefined}
+                    onRouteRequest={detail.campaign_id && !detail.active_missions?.items.length ? () => setRouteRequestedFor(detail.id) : undefined}
+                    renderAssign={(team, onSuccess) => command({
                       title: 'Giao nhiệm vụ',
+                      heading: `Giao nhiệm vụ cho ${team.name}`,
                       hideTitle: true,
                       service: 'response',
                       path: `/requests/${detail.id}/missions`,
                       version: detail.version,
                       warning: `Xác nhận giao yêu cầu ${detail.tracking_code} cho ${team.name}?`,
-                      fields: [{ name: 'override_reason', label: 'Lý do chọn đội ngoài hệ thống', type: 'textarea', required: true, maxLength: 2000 }],
+                      fields: [{ name: 'override_reason', label: 'Lý do chọn đội ngoài hệ thống', type: 'textarea', required: true, maxLength: 2000,
+                        placeholder: 'Ví dụ: đã gọi đầu mối, đội xác nhận đang ở gần khu vực và nhận hỗ trợ.' }],
                       build: (values) => ({ team_id: team.id, override_reason: values.override_reason.trim() }),
                     }, onSuccess)}
                     renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
-                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
+                      revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />
                   </>}
                 </section>
               )}
-              {['RESOLVED', 'CLOSED'].includes(detail.status) && <div className="sos-terminal-actions">
-              {detail.status === 'RESOLVED' &&
-                command({
-                  title: 'Đóng yêu cầu',
-                  successMessage: 'Đã đóng yêu cầu.',
-                  hideTitle: true,
-                  service: 'response',
-                  path: `/requests/${detail.id}/close`,
-                  version: detail.version,
-                  warning: 'Xác nhận đóng yêu cầu đã xử lý?',
-                })}
-              {['RESOLVED', 'CLOSED'].includes(detail.status) &&
-                command({
-                  title: 'Mở lại yêu cầu',
-                  successMessage: 'Đã mở lại yêu cầu.',
-                  tone: 'secondary',
-                  service: 'response',
-                  path: `/requests/${detail.id}/reopen`,
-                  version: detail.version,
-                  warning: 'Xác nhận mở chu kỳ xử lý mới cho yêu cầu này?',
-                  fields: [
-                    { name: 'reason', label: 'Lý do mở lại', type: 'textarea', required: true, maxLength: 2000 },
-                  ],
-                })}
-              </div>}
               </div>
             </div>
             </fieldset>
@@ -1822,36 +1841,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 <ListNav page={activePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, detail.active_missions.items.length - Number(activeOffset || 0)))} hasNext={Number(activeOffset || 0) + LIST_PAGE_SIZE < detail.active_missions.items.length} onPrev={previousActive} onNext={() => setActiveOffset(String(Number(activeOffset || 0) + LIST_PAGE_SIZE))} noun="nhiệm vụ" />
               </section>
             )}
-            <fieldset className="dispatch-completion-actions" disabled={claimBlockedBy(detail, currentUserId)}>
-              {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (
-                <div id="resolve-request" className="sos-dispatch-footer">
-                  {!routedMissionId && <button type="button" className={`button${completedInCurrentCycle ? ' primary' : ' secondary'}`} onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
-                  <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
-                    requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
-                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
-                  <div className="sos-closeout">
-                  <AsyncRequestForm
-                  key={`resolve-${detail.id}-${detail.version}`}
-                  requestId={detail.id}
-                  version={detail.version}
-                  kind="resolve"
-                  blockers={(detail.active_missions?.items || []).map(mission => ({
-                    text: `${detail.mission_history?.items.find(row => row.id === mission.id)?.team_name || 'Đội cứu hộ'}: ${label(mission.status)} — mở nhiệm vụ để xử lý`,
-                    href: `#active-mission-${mission.id}`,
-                  }))}
-                  hideTitle
-                  suggestedBasis={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED') ? 'RESCUE_COMPLETED' : undefined}
-                  disabledBases={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED')
-                    ? { SUPPLY_ONLY: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.', NO_ACTION_REQUIRED: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.' }
-                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ đội đã hoàn thành.' }}
-                  onCompleted={() => { setCloseoutOpen(false); done(); }}
-                  onStale={() => { setCloseoutOpen(false); refreshAfterConflict(); }}
-                />
-                  </div>
-                  </DetailSurface>
-                </div>
-              )}
-            </fieldset>
             {detail.mission_history && detail.mission_history.items.length > 0 && (
               <details className="sos-fold" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
               <section>
@@ -1935,13 +1924,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           </aside>
           </div>
         )}
-      </section></section>}
+      </section></div></SosDrawer>}
     </div>
   );
 }
 
-export function CoordinatorMap({ embedded = false }: { embedded?: boolean }) {
-  if (embedded) return <section className="card heatmap-embedded" aria-label="Bản đồ nhiệt SOS"><HeatmapPanel weatherLayers /></section>;
+export function CoordinatorMap() {
   return (
     <section className="card">
       <h2>Bản đồ nhiệt SOS</h2>

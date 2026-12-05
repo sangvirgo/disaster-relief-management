@@ -82,7 +82,8 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
   const [mapRequests, setMapRequests] = useState<CampaignMapRequest[]>([]);
   const [mapRequestError, setMapRequestError] = useState('');
   const [mapRequestsLoading, setMapRequestsLoading] = useState(false);
-  const campaignMapKey = [...new Set(selectedId ? [selectedId] : engagedIds)].sort().join(',');
+  // Like the main coordinator's map: every open SOS of the active campaigns, narrowed when one campaign is selected.
+  const campaignMapKey = (selectedId ? [selectedId] : triage.map((item) => item.id)).sort().join(',');
 
   useEffect(() => {
     let live = true;
@@ -96,7 +97,7 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
     setMapRequests([]);
     const load = async () => {
       const found = new Map<string, CampaignMapRequest>();
-      for (const campaignId of campaignIds) {
+      const results = await Promise.allSettled(campaignIds.map(async (campaignId) => {
         let cursor = '';
         do {
           const params = new URLSearchParams({ limit: '100' });
@@ -117,7 +118,11 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
           }
           cursor = page.more ? page.cursor ?? '' : '';
         } while (cursor);
-      }
+      }));
+      // Show what loaded; report the failure only when nothing did.
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed && !found.size) throw failed.reason;
+      if (live && failed) setMapRequestError('Một số chiến dịch chưa tải được vị trí SOS. Hãy thử tải lại.');
       if (live) { setMapRequests([...found.values()]); setMapRequestsLoading(false); }
     };
     void load().catch((cause: unknown) => {
@@ -237,7 +242,7 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
           Không có SOS đang mở có vị trí hiển thị trong chiến dịch này.
         </p>}
         {mapCampaigns.length > 0
-          ? <CampaignAreaMap requests={visibleMapRequests} campaigns={mapCampaigns} requestColor="#dc2626" height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
+          ? <CampaignAreaMap requests={visibleMapRequests} campaigns={mapCampaigns} height="clamp(380px, 68dvh, 720px)" selectedCampaignId={selectedId} showLegend={false}
             onCampaignSelect={id => select(id)} ariaLabel="Bản đồ điểm nóng các chiến dịch đang hoạt động"
             onSelect={(requestId) => {
               const request = visibleMapRequests.find((item) => item.id === requestId);
@@ -249,7 +254,7 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
             note={<><span><i className="hotspots__swatch hotspots__swatch--hot" aria-hidden="true" /> Nhiều SOS gấp</span>
               <span><i className="hotspots__swatch hotspots__swatch--warm" aria-hidden="true" /> Cần chú ý</span>
               <span><i className="hotspots__swatch hotspots__swatch--calm" aria-hidden="true" /> Ổn định</span>
-              <span><i className="map-sos-swatch map-sos-swatch--unassigned" aria-hidden="true" /> Vị trí SOS đang mở trong chiến dịch đang xem</span>
+              <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS đang mở trong chiến dịch (vị trí gần đúng)</span>
               <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Chấm lớn có viền vàng: SOS P1</span>
               <span>Rê chuột lên chấm để xem ưu tiên và tình trạng quá hạn.</span>
               <span>{selectedId && !engagedIds.includes(selectedId) ? 'Đang xem vị trí gần đúng. Nhận điều phối để mở hồ sơ.' : 'Bấm chấm SOS để mở hồ sơ.'}</span></>} />

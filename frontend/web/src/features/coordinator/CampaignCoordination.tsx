@@ -6,7 +6,7 @@ import { isSubCoordinator, type Me } from '../../auth/session';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Pager } from '../../components/ui/Pager';
 import { ListFilters } from '../../components/ui/ListFilters';
-import { Coordinator, CoordinatorMap } from './Coordinator';
+import { Coordinator } from './Coordinator';
 import { Campaigns } from './Campaigns';
 import { CommonQueueSuggestions } from './CommonQueueSuggestions';
 import { ScopedCampaignMap } from './ScopedCampaignMap';
@@ -32,7 +32,7 @@ type Overview = { items: OverviewCampaign[]; common_queue?: { unmatched: number;
 const OVERVIEW_PAGE_SIZE = 10;
 const MAX_ACTIVE_ENGAGEMENTS = 3;
 const campaignTabs = ['campaigns', 'routing', 'sos', 'workspace', 'history', 'choose', 'my-history'] as const;
-/** The SOS map tab merges campaign routing (areas) and the former 'Tổng quan và bản đồ' density view. */
+/** One SOS map: `density` in the URL turns the SOS density layer on over the campaign areas. */
 export const mapLayers = ['areas', 'density'] as const;
 
 export function CampaignCoordination({ user, initialRequestId = '' }: { user: Me; initialRequestId?: string }) {
@@ -222,14 +222,8 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
       </div>
     </>}
     {tab === 'routing' && isScopedCoordinator && <ScopedCampaignMap campaigns={overviewCampaigns} campaignIds={scopedCampaignIds} />}
-    {tab === 'routing' && !isScopedCoordinator && <div className="segmented map-layer-switch" role="group" aria-label="Chọn lớp bản đồ SOS">
-      <button type="button" aria-pressed={mapLayer === 'areas'} onClick={() => setMapLayer('areas')}>
-        Phân vùng chiến dịch{unassignedRequestCount > 0 && <span className="segmented__count" title="SOS chưa có chiến dịch">{unassignedRequestCount}</span>}
-      </button>
-      <button type="button" aria-pressed={mapLayer === 'density'} onClick={() => setMapLayer('density')}>Mật độ SOS</button>
-    </div>}
-    {tab === 'routing' && !isScopedCoordinator && mapLayer === 'density' && <CoordinatorMap embedded />}
-    {tab === 'routing' && !isScopedCoordinator && mapLayer === 'areas' && <CommonQueueSuggestions onChanged={() => { setQueueRevision((value) => value + 1); setRefresh((value) => value + 1); }}
+    {tab === 'routing' && !isScopedCoordinator && <CommonQueueSuggestions density={mapLayer === 'density'} onDensityChange={(on) => setMapLayer(on ? 'density' : 'areas')}
+      onChanged={() => { setQueueRevision((value) => value + 1); setRefresh((value) => value + 1); }}
       loads={overviewCampaigns.map((campaign) => ({ id: campaign.id, overdue: campaign.overdue_count, coordinators: campaign.active_coordinators.length,
         open: Object.entries(campaign.request_counts ?? {}).filter(([status]) => !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(status)).reduce((sum, [, count]) => sum + count, 0) }))} />}
     {tab === 'sos' && <Coordinator key={`sos-${queueRevision}-${initialRequestId}`} page="queue" currentUserId={user.id} user={user} canSeeUnassigned={!isScopedCoordinator} initialRequestId={initialRequestId} />}

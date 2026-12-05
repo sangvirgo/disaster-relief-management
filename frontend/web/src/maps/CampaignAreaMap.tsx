@@ -53,6 +53,8 @@ export type AreaMapCampaign = {
   label?: number;
 };
 
+export type DensityPoint = { latitude: number; longitude: number; count: number };
+
 /** Below this zoom nearby SOS are merged into one numbered bubble; from it every SOS is drawn on its own. */
 const SOS_DETAIL_ZOOM = 14;
 const SOS_CLUSTER_PX = 48;
@@ -131,8 +133,19 @@ export function CampaignAreaMap({
   showLegend = true,
   highlightCampaignIds,
   viewKey,
+  density,
+  toolbar,
+  dock,
+  onZoomChange,
 }: {
   viewKey?: string;
+  /** SOS density cells drawn as a soft heat layer under the areas and dots; empty or absent hides it. */
+  density?: DensityPoint[] | null;
+  /** Extra controls at the end of the filter row above the map. */
+  toolbar?: ReactNode;
+  /** Panels floating along the bottom of the map, e.g. layer controls and the legend. */
+  dock?: ReactNode;
+  onZoomChange?: (zoom: number) => void;
   requests: AreaMapRequest[];
   /** Override SOS dot color for views that use a single SOS legend. */
   requestColor?: string;
@@ -422,6 +435,29 @@ export function CampaignAreaMap({
     }
   }, [requests, requestColor, zoom, sosFilter]);
 
+  useEffect(() => { onZoomChange?.(zoom); }, [zoom, onZoomChange]);
+
+  useEffect(() => {
+    if (!mapInstance || !density?.length) return;
+    // Own pane between the base map and the campaign circles, so the heat never hides an area or a dot.
+    const pane = mapInstance.getPane('sos-density') ?? mapInstance.createPane('sos-density');
+    pane.style.zIndex = '350';
+    pane.style.pointerEvents = 'none';
+    const max = Math.max(1, ...density.map((point) => point.count));
+    const layer = L.layerGroup(density.map((point) => {
+      const weight = Math.sqrt(point.count / max);
+      const size = Math.round(44 + weight * 76);
+      return L.marker([point.latitude, point.longitude], {
+        pane: 'sos-density', interactive: false, keyboard: false,
+        icon: L.divIcon({
+          className: `sos-density-blob sos-density-blob--${weight >= 0.66 ? 'high' : weight >= 0.4 ? 'mid' : 'low'}`,
+          html: '<span></span>', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+        }),
+      });
+    })).addTo(mapInstance);
+    return () => { layer.remove(); };
+  }, [mapInstance, density]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -518,12 +554,13 @@ export function CampaignAreaMap({
   return (
     <>
       {note && <p className="campaign-area-map__note">{note}{requests.length > 1 && <span>Số trong chấm: nhiều SOS gần nhau, bấm để phóng to.</span>}</p>}
-      {requests.length > 1 && <div className="campaign-area-filters" role="group" aria-label="Lọc SOS trên bản đồ">
-        {SOS_FILTERS.map((item) => {
+      {(requests.length > 1 || toolbar) && <div className="campaign-area-filters" role="group" aria-label="Lọc SOS trên bản đồ">
+        {requests.length > 1 && SOS_FILTERS.map((item) => {
           const count = requests.filter(item.match).length;
           return (count > 0 || item.key === sosFilter) && <button type="button" key={item.key} aria-pressed={sosFilter === item.key}
             onClick={() => setSosFilter(item.key)}>{item.label} <b>{count}</b></button>;
         })}
+        {toolbar}
         <button type="button" className="campaign-area-filters__fit" onClick={() => {
           const shown = requests.filter(SOS_FILTERS.find((item) => item.key === sosFilter)!.match);
           const points = shown.map((item): L.LatLngTuple => [item.location.latitude, item.location.longitude]);
@@ -544,6 +581,7 @@ export function CampaignAreaMap({
         <WeatherLayers map={mapInstance} />
         {search && <div className="campaign-area-map__search">{search}</div>}
         {overlay && <div className="campaign-area-map__tools">{overlay}</div>}
+        {dock && <div className="campaign-area-map__dock">{dock}</div>}
         {alert && <div className="campaign-area-map__alert">{alert}</div>}
         {animation && <div className="campaign-area-map__expansion" role="status">
           {animation.kind === 'draft' ? 'Đang đặt vùng chiến dịch mới…' : `Đang mở rộng ${animation.name}: ${(animation.fromRadiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} → ${(animation.toRadiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`}

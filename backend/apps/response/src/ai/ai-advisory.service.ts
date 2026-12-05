@@ -75,6 +75,10 @@ function maxRetries(): number {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 1;
 }
 
+function backfillEnabled(): boolean {
+  return process.env.GEMINI_BACKFILL_OPEN_REQUESTS === 'true';
+}
+
 function dailyCallLimit(): number {
   const parsed = Number(process.env.GEMINI_DAILY_CALL_LIMIT ?? '0');
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
@@ -194,7 +198,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.timer = setInterval(() => void this.processOne(), 2_000);
     this.timer.unref();
-    if (process.env.GEMINI_BACKFILL_OPEN_REQUESTS === 'true') {
+    if (backfillEnabled()) {
       this.backfillTimer = setInterval(() => void this.backfillOpenRequests(), 60_000);
       this.backfillTimer.unref();
       void this.backfillOpenRequests();
@@ -208,9 +212,8 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Requests created outside the intake API (imports, seed data) never had an advisory queued.
-   * Queue one for open, unverified requests that have none, a few at a time. Advisory only:
-   * a coordinator still reviews every result.
+   * Queue an advisory for every open request without a usable one: never queued (imports, seed data) or only skipped,
+   * a few at a time. Advisory only: a coordinator still reviews every result.
    */
   private async backfillOpenRequests(): Promise<void> {
     let apiKeys: string[];
@@ -224,12 +227,18 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     try {
       const rows = await this.dataSource.query(
         `SELECT r.id FROM assistance_request r
-          WHERE r.status IN ('SUBMITTED','VERIFYING') AND r.review_lane='NORMAL'
-            AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id)
+          WHERE r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING') AND r.review_lane='NORMAL'
+            AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.status<>'SKIPPED')
           ORDER BY r.received_at DESC LIMIT 10`,
       ) as Array<{ id: string }>;
       for (const row of rows) {
-        await this.dataSource.transaction((manager) => enqueueAiAdvisory(manager, row.id));
+        await this.dataSource.transaction(async (manager) => {
+          await enqueueAiAdvisory(manager, row.id);
+          await manager.query(
+            `UPDATE ai_advisory SET status='QUEUED',attempts=0,error_code=NULL,completed_at=NULL,extracted_json=NULL,lease_until=NULL,claim_token=NULL
+              WHERE status='SKIPPED' AND id=(SELECT id FROM ai_advisory WHERE request_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1)`, [row.id],
+          );
+        });
       }
     } catch {
       this.logger.warn('AI_ADVISORY_BACKFILL_FAILED');
@@ -249,10 +258,10 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
            FROM assistance_request r
           WHERE a.request_id=r.id AND a.status='QUEUED'
             AND (r.status IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING')
-              OR (r.received_at<now()-interval '24 hours'
+              OR (NOT $1::boolean AND r.received_at<now()-interval '24 hours'
                 AND NOT EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id
                   AND e.event_type IN ('REPORTER_SUPPLEMENT','SUPPLEMENT_REVIEW','REQUEST_REOPENED','AI_ADVISORY_REQUESTED')
-                  AND e.occurred_at>=now()-interval '24 hours')))`);
+                  AND e.occurred_at>=now()-interval '24 hours')))`, [backfillEnabled()]);
     } catch {
       this.logger.warn('AI_ADVISORY_PRUNE_FAILED');
     }
@@ -449,7 +458,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
         await manager.query("UPDATE ai_advisory SET status='SKIPPED',completed_at=now() WHERE id=$1", [job.id]);
         return undefined;
       }
-      const oldUnchangedRequest = job.receivedAt && Date.now() - new Date(job.receivedAt).getTime() > 24 * 60 * 60_000
+      const oldUnchangedRequest = !backfillEnabled() && job.receivedAt && Date.now() - new Date(job.receivedAt).getTime() > 24 * 60 * 60_000
         && !job.recentFactUpdate;
       if (['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE', 'RESOLVING'].includes(job.requestStatus)
         || oldUnchangedRequest) {

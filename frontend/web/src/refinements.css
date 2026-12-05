@@ -410,19 +410,6 @@
 }
 .team-eligibility-details p { margin: 0 0 10px; line-height: 1.55; }
 .team-eligibility-details p:last-child { margin-bottom: 0; }
-.tracking-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 20px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-primary-dark);
-  font: inherit;
-  font-weight: 700;
-}
-.tracking-back:hover { text-decoration: underline; }
 .tracking-progress-card .timeline { margin-top: 24px; }
 .tracking-progress-card > .request-status { margin-bottom: 10px; }
 .tracking-situation { display: grid; gap: 10px; margin-top: 16px; padding: 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; }
@@ -2020,7 +2007,6 @@
   color: var(--color-text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .hotspots__chip[aria-pressed="true"], .history-filter button[aria-pressed="true"], .common-queue-suggestions .campaign-filters button[aria-pressed="true"] {
   border-color: var(--color-primary, #2563eb); background: var(--color-primary-bg, #eff6ff); color: var(--color-primary-dark, #1d4ed8); }
-.heatmap-embedded { padding-top: 14px; }
 @media (max-width: 640px) {
   .filter-bar__summary { margin-left: 0; flex-basis: 100%; }
   .filter-bar__select { flex: 1 1 100%; }

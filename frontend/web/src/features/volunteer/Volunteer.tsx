@@ -1,3 +1,4 @@
+import { BackLink } from '../../components/BackLink';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
@@ -871,7 +872,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
               <h2 className="visually-hidden" ref={teamHeadingRef} tabIndex={-1}>Thông tin đội</h2>
               {selectedTeam && <div className="mission-detail-heading__actions">
                 <button type="button" className="button secondary refresh-action" disabled={loading || teamLoading || busy} onClick={() => { setCursor(''); setRevision(value => value + 1); }}>Làm mới</button>
-                {!hasSingleTeam && <button type="button" className="button secondary" onClick={returnToTeamList}>← Danh sách đội</button>}
+                {!hasSingleTeam && <BackLink onClick={returnToTeamList}>Danh sách đội</BackLink>}
               </div>}
             </div>
             {!selectedTeam && (
@@ -1020,7 +1021,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
             <div className="mission-detail-heading"><div><h2 className="visually-hidden" ref={missionHeadingRef} tabIndex={-1}>Chi tiết nhiệm vụ</h2></div>
               {activeMission && <div className="mission-detail-heading__actions">
                 <button type="button" className="button secondary refresh-action" disabled={loading || missionLoading || busy || evidencePending} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button>
-                <button type="button" className="button secondary mission-back-to-list" disabled={busy || evidencePending || missionLoading} onClick={returnToMissionList}>← Danh sách nhiệm vụ</button>
+                <BackLink disabled={busy || evidencePending || missionLoading} onClick={returnToMissionList}>Danh sách nhiệm vụ</BackLink>
               </div>}
             </div>
             {!activeMission && (

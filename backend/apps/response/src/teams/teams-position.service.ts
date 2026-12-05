@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
-import { hasPermission } from '@c48/identity-contracts/permissions';
+import { hasPermission, isSubCoordinatorGrant } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { SetTeamPositionDto } from './teams.dto';
 
@@ -53,7 +53,9 @@ export class TeamsPositionService {
       if (!team) throw new AppError('NOT_FOUND', { status: 404 });
 
       if (dto.location.source === 'COORDINATOR_REPORTED') {
-        if (!hasPermission(session.grants, 'TEAM_POSITION_SET_ANY', { campaignId: null })) throw new AppError('FORBIDDEN', { status: 403 });
+        // A sub-coordinator may report where an external team is, so it can route it; app teams report their own.
+        const subForExternal = team.reporting_mode === 'COORDINATOR' && session.grants.some(isSubCoordinatorGrant);
+        if (!subForExternal && !hasPermission(session.grants, 'TEAM_POSITION_SET_ANY', { campaignId: null })) throw new AppError('FORBIDDEN', { status: 403 });
       } else {
         const leaders = team.reporting_mode === 'APP' && team.status === 'ACTIVE'
           ? await manager.query(

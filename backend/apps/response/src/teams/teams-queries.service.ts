@@ -107,7 +107,8 @@ export class TeamsQueriesService {
     const items = rows.slice(0, limit);
     const next = more ? items.at(-1) : undefined;
     return {
-      items: items.map((row) => teamView(row, canReadAllTeams, canReadAllTeams)),
+      // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
+      items: items.map((row) => teamView(row, canReadAllTeams || session.grants.some(isSubCoordinatorGrant), canReadAllTeams)),
       more,
       ...(next ? { cursor: encodeKeysetCursor([next.id], next.id, filters) } : {}),
     };

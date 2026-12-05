@@ -48,6 +48,8 @@ export type Field = {
   radiusRange?: { min: number; max: number };
 };
 export interface CommandSpec {
+  /** Dialog heading when it should say more than the trigger button. */
+  heading?: string;
   title: string;
   service: Service;
   path: string;

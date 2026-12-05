@@ -1,6 +1,5 @@
 .content--tracking .tracking-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .content--tracking .tracking-page { gap: 18px; padding: 24px; }
-.tracking-page .tracking-back { margin: 0; justify-self: start; }
 .tracking-page .tracking-head { align-items: center; }
 .tracking-page .tracking-head__code { margin: 4px 0; font-size: 22px; }
 .tracking-page .tracking-head > div > p { font-size: 12px; }

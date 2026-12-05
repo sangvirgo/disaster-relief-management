@@ -1,3 +1,4 @@
+import { BackLink } from '../../components/BackLink';
 import { itemUnitName } from '../../i18n/units';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -62,7 +63,7 @@ export function WarehouseDetailPage({ warehouseId, warehouseName }: { warehouseI
   }, [warehouseId, cursor, revision]);
 
   return <div className="warehouse-detail">
-    <a className="table-row-link" href="?workspace=operations&page=assets&view=warehouses">← Danh sách kho</a>
+    <BackLink href="?workspace=operations&page=assets&view=warehouses">Danh sách kho</BackLink>
     <div className="warehouse-detail__heading">
       <div>
         <h2>Tồn kho {warehouseName ? `— ${warehouseName}` : ''}</h2>

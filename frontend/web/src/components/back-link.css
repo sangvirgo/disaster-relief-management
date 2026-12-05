@@ -1,0 +1,6 @@
+.topbar-left .back-link, .back-link { display: inline-flex; flex: none; align-items: center; gap: 7px; width: auto; min-height: 34px; margin: 0; padding: 5px 14px; border: 1px solid #bfdbfe; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font: 700 13px var(--font-family); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.topbar-left .back-link { order: 1; margin-left: 8px; }
+.back-link:hover:not(:disabled) { border-color: #2563eb; background: #2563eb; color: #fff; }
+.back-link:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.back-link:disabled { opacity: .5; cursor: default; }
+@media (max-width: 760px) { .topbar-left:has(.back-link) .topbar-breadcrumb { display: none; } .topbar-left .back-link { margin-left: 0; } }

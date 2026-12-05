@@ -1,3 +1,4 @@
+import { BackLink } from '../../components/BackLink';
 import { useEffect, useState } from 'react';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
@@ -51,7 +52,7 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
     catch { setCopied(false); }
   }
   return <section className="card tracking-progress-card tracking-page">
-    {onBack && <button className="tracking-back" type="button" onClick={() => { if (canNavigateAway()) onBack(); }}><span aria-hidden="true">←</span> Quay lại danh sách</button>}
+    {onBack && <BackLink onClick={() => { if (canNavigateAway()) onBack(); }}>Quay lại danh sách</BackLink>}
     <header className="tracking-head">
       <div>
         <span className="eyebrow">Mã theo dõi SOS</span>
