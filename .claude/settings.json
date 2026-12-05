@@ -1,4 +1,8 @@
 {
+  "enabledPlugins": {
+    "diagram-design@diagram-design": true,
+    "playwright@anthropic-plugin-directory": true
+  },
   "extraKnownMarketplaces": {
     "diagram-design": {
       "source": {
@@ -6,8 +10,5 @@
         "repo": "cathrynlavery/diagram-design"
       }
     }
-  },
-  "enabledPlugins": {
-    "diagram-design@diagram-design": true
   }
 }
