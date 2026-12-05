@@ -881,7 +881,7 @@ export function Donations({ user }: { user: Me | null }) {
         {drives.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table donation-drives-table">
           <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Tiến độ</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{drives.map(drive => <tr key={drive.id}>
-            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small></th>
+            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small><small className="donation-drive-mobile-meta">{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'} · {drive.closes_at ? `Đến ${new Date(drive.closes_at).toLocaleDateString('vi-VN')}` : 'Chưa ấn định hạn nhận'}</small></th>
             <td>{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'}{typeof drive.distance_m === 'number' && <small>Cách {distanceLabel(drive.distance_m)}</small>}</td>
             <td className="donation-drive-progress-cell"><DriveProgress drive={drive} /></td>
             <td className="workspace-table__time">{drive.closes_at ? new Date(drive.closes_at).toLocaleString('vi-VN') : 'Chưa ấn định'}{driveUnavailable(drive) && <small className="field-error">{driveUnavailable(drive)}</small>}</td>
@@ -891,7 +891,7 @@ export function Donations({ user }: { user: Me | null }) {
         <Pager page={drivePages.page} hasNext={drivePages.hasNext} loading={drivePages.loading}
           onPrev={() => { setSelected(null); drivePages.prev(); }} onNext={() => { setSelected(null); drivePages.next(); }} count={drives.length} noun="đợt" />
       </section>
-      {selected && !showDeclaration && <DetailSurface modal open heading={selected.title} label="Chi tiết đợt quyên góp" className="donation-drive-dialog" onClose={() => setSelected(null)}>
+      {selected && !showDeclaration && <DetailSurface modal open scrollBody heading={selected.title} label="Chi tiết đợt quyên góp" className="donation-drive-dialog" onClose={() => setSelected(null)}>
         {selected.description && <p className="muted">{selected.description}</p>}
                 <div className="donation-drive-detail" ref={selectedCardRef}>
                   <p>{selected.intake_location?.address_note}</p>

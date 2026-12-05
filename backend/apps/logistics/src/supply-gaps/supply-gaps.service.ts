@@ -275,7 +275,10 @@ export class SupplyGapsService {
       `SELECT DISTINCT cw.warehouse_id FROM campaign_warehouse cw JOIN warehouse w ON w.id=cw.warehouse_id
         WHERE cw.role='PRIMARY' AND w.status='ACTIVE'
        UNION
-       SELECT DISTINCT warehouse_id FROM supply_gap WHERE status='OPEN'`,
+       SELECT DISTINCT warehouse_id FROM supply_gap WHERE status='OPEN'
+       UNION
+       SELECT DISTINCT s.warehouse_id FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
+        WHERE s.status IN ('READY','HANDED_OVER') AND l.requested_quantity>l.reserved_quantity`,
     ) as Array<{ warehouse_id: string }>;
     return rows.map((row) => row.warehouse_id);
   }
@@ -290,8 +293,17 @@ export class SupplyGapsService {
         [warehouseId, [...SUPPLY_GAP_PRIMARY_STATUSES]],
       ) as Array<{ campaign_id: string }>).map((row) => row.campaign_id)
       : [];
-    const gaps = primaryIds.length > 0
-      ? calculateWarehouseGaps(await this.loadWarehouseInput(manager, warehouseId, primaryIds)).gaps
+    const shortfallCampaignIds = warehouse[0]?.status === 'ACTIVE'
+      ? (await manager.query(`SELECT DISTINCT c.campaign_id FROM supply_request s
+          JOIN supply_request_line l ON l.supply_request_id=s.id
+          JOIN relief_need n ON n.id=l.relief_need_id JOIN fulfillment_cycle c ON c.id=n.cycle_id
+          WHERE s.warehouse_id=$1 AND s.status IN ('READY','HANDED_OVER')
+            AND l.requested_quantity>l.reserved_quantity AND c.state='OPEN' AND c.campaign_id IS NOT NULL`,
+          [warehouseId]) as Array<{ campaign_id: string }>).map(row => row.campaign_id)
+      : [];
+    const demandCampaignIds = [...new Set([...primaryIds, ...shortfallCampaignIds])];
+    const gaps = demandCampaignIds.length > 0
+      ? calculateWarehouseGaps(await this.loadWarehouseInput(manager, warehouseId, primaryIds, demandCampaignIds)).gaps
       : [];
 
     const open = await manager.query(
@@ -336,7 +348,7 @@ export class SupplyGapsService {
     });
   }
 
-  private async loadWarehouseInput(manager: EntityManager, warehouseId: string, primaryIds: string[]): Promise<WarehouseGapInput> {
+  private async loadWarehouseInput(manager: EntityManager, warehouseId: string, primaryIds: string[], demandCampaignIds: string[]): Promise<WarehouseGapInput> {
     const needRows = await manager.query(
       `SELECT fc.campaign_id, rn.item_id, rn.source, rn.requested_quantity::text AS requested,
               COALESCE(SUM(c.quantity - c.released_quantity),0)::text AS committed, i.name AS item_name, u.scale
@@ -345,9 +357,13 @@ export class SupplyGapsService {
          JOIN item i ON i.id=rn.item_id
          JOIN unit u ON u.code=i.unit_code
          LEFT JOIN commitment c ON c.relief_need_id=rn.id
-        WHERE fc.campaign_id = ANY($1::uuid[]) AND rn.status = ANY($2::text[])
+        WHERE (fc.campaign_id = ANY($1::uuid[]) OR EXISTS (
+          SELECT 1 FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
+          WHERE s.warehouse_id=$3 AND s.status IN ('READY','HANDED_OVER') AND l.relief_need_id=rn.id
+            AND l.requested_quantity>l.reserved_quantity
+        )) AND rn.status = ANY($2::text[])
         GROUP BY fc.campaign_id, rn.id, rn.item_id, rn.source, rn.requested_quantity, i.name, u.scale`,
-      [primaryIds, [...SUPPLY_GAP_LIVE_NEED_STATUSES]],
+      [primaryIds, [...SUPPLY_GAP_LIVE_NEED_STATUSES], warehouseId],
     ) as NeedRow[];
     const items = new Map<string, ItemScale>();
     const needs: NeedFact[] = needRows.map((row) => {
@@ -363,13 +379,13 @@ export class SupplyGapsService {
     });
     const itemIds = [...items.keys()];
     if (itemIds.length === 0) {
-      return { warehouse_id: warehouseId, primary_campaign_ids: primaryIds, items: [], needs, stock: [], pledges: [], backups: [] };
+      return { warehouse_id: warehouseId, primary_campaign_ids: demandCampaignIds, items: [], needs, stock: [], pledges: [], backups: [] };
     }
 
     const backupRows = await manager.query(
       `SELECT cw.campaign_id, cw.warehouse_id FROM campaign_warehouse cw JOIN warehouse w ON w.id=cw.warehouse_id
         WHERE cw.campaign_id = ANY($1::uuid[]) AND cw.role='BACKUP' AND cw.warehouse_id<>$2 AND w.status='ACTIVE'`,
-      [primaryIds, warehouseId],
+      [demandCampaignIds, warehouseId],
     ) as Array<{ campaign_id: string; warehouse_id: string }>;
     const warehouseIds = [...new Set([warehouseId, ...backupRows.map((row) => row.warehouse_id)])];
     const stockRows = await manager.query(
@@ -414,7 +430,7 @@ export class SupplyGapsService {
 
     return {
       warehouse_id: warehouseId,
-      primary_campaign_ids: primaryIds,
+      primary_campaign_ids: demandCampaignIds,
       items: [...items.values()],
       needs,
       stock,

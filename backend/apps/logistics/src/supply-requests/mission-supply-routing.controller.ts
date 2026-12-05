@@ -127,8 +127,9 @@ export class MissionSupplyRoutingController {
     const mission = await this.missions.getMission(id);
     const targets = mission.supply_targets || [];
     const rows = await this.db.query(
-      `SELECT request_id,status,delivered_at FROM supply_request WHERE mission_id=$1 AND routed_delivery
-      AND status IN ('READY','HANDED_OVER') ORDER BY created_at DESC`,
+      `SELECT t.request_id,s.status,t.delivered_at FROM supply_request s
+      JOIN supply_request_target t ON t.supply_request_id=s.id
+      WHERE s.mission_id=$1 AND s.routed_delivery AND s.status IN ('READY','HANDED_OVER') ORDER BY s.created_at DESC`,
       [id],
     );
     return {

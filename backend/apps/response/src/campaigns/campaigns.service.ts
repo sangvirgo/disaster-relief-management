@@ -77,12 +77,15 @@ export class CampaignsService {
     const session = await this.sessions.require(request);
     const pattern = searchPattern(query.q);
     const filters = { user_id: session.userId, grants: session.grants,
-      ...(query.status ? { status: query.status } : {}), ...(pattern ? { q: query.q } : {}) };
+      ...(query.status ? { status: query.status } : {}), ...(pattern ? { q: query.q } : {}),
+      ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCampaignCursor(cursor.sort, cursor.id)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
     const conditions = [campaignScopePredicate(session.grants, 'CAMPAIGN_READ', values)];
     if (query.status) conditions.push(`status=$${values.push(query.status)}`);
+    if (query.from) conditions.push(`created_at >= $${values.push(query.from)}::timestamptz`);
+    if (query.to) conditions.push(`created_at < $${values.push(query.to)}::timestamptz`);
     if (pattern) {
       const parameter = `$${values.push(pattern)}`;
       conditions.push(`(name ILIKE ${parameter} ESCAPE '!' OR objective ILIKE ${parameter} ESCAPE '!' OR id::text ILIKE ${parameter} ESCAPE '!')`);

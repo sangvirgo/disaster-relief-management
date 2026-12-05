@@ -10,7 +10,7 @@ import { LogisticsResponseMissionClient, ResponseMission } from '../integrations
 import { lockCycle } from '../needs/need-estimate-batch';
 import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import { ResponseAdmission, ResponseAdmissionClient } from '../needs/response-admission.client';
-import { CancelSupplyRequestDto, CreateSupplyRequestDto, HandOverSupplyRequestDto } from './supply-requests.dto';
+import { CancelSupplyRequestDto, CreateSupplyRequestDto, DeliverSupplyRequestDto, HandOverSupplyRequestDto } from './supply-requests.dto';
 import {
   chooseWarehouse, loadSupplyLines, loadSupplyRequest, needStatus, newPickupCode, releaseSupplyReservations, requestState,
   requireHandover, SUPPLY_MISSION_STATUSES, SUPPLY_REQUEST_EXPIRY_HOURS, supplyActor, SupplyRequestCommand, SupplyRequestRow,
@@ -60,8 +60,7 @@ export class SupplyRequestsService {
   async create(dto: CreateSupplyRequestDto, request: SupplyRequestCommand): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
     const key = requireIdempotencyKey(request);
-    const itemIds = dto.lines.map((line) => line.item_id);
-    if (new Set(itemIds).size !== itemIds.length) throw new AppError('SUPPLY_DUPLICATE_ITEM', { status: 400 });
+    const itemIds = [...new Set(dto.lines.map((line) => line.item_id))];
 
     const idempotent = {
       scopeKey: `user:${session.userId}`,
@@ -79,6 +78,7 @@ export class SupplyRequestsService {
     // Cross-service reads finish before the Logistics transaction starts.
     let mission: ResponseMission;
     let admission: ResponseAdmission;
+    const targetAdmissions = new Map<string, ResponseAdmission>();
     let onBehalf: boolean;
     try {
       mission = await this.missions.getMission(dto.mission_id, dto.request_id);
@@ -87,10 +87,27 @@ export class SupplyRequestsService {
       }
       if (mission.external_team) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này.' });
       if(mission.is_routed && (mission.route_state!=='READY' || mission.next_stop_kind!=='WAREHOUSE')) throw new AppError('ROUTE_PICKUP_NOT_CURRENT',{status:409,userMessage:'Chỉ yêu cầu hàng khi kho là điểm tiếp theo và tuyến đã sẵn sàng.'});
-      if (mission.is_routed && !mission.supply_targets?.some(t => t.request_id === dto.request_id && t.work_cycle === mission.work_cycle)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
-      if (mission.is_routed && (!dto.request_id || !dto.warehouse_id || dto.warehouse_id !== mission.route_warehouse_id)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Vui lòng chọn đúng điểm SOS và kho trong lịch trình.' });
+      if (mission.is_routed && (!dto.warehouse_id || dto.warehouse_id !== mission.route_warehouse_id)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Vui lòng chọn đúng kho trong lịch trình.' });
+      const targetIds = mission.supply_targets?.map(t => t.request_id) ?? [];
+      if (mission.is_routed && (targetIds.length === 0 || new Set(targetIds).size !== targetIds.length ||
+        mission.supply_targets?.some(target => target.request_id === mission.request_id && target.work_cycle !== mission.work_cycle) ||
+        dto.lines.some(line => !line.request_id || !targetIds.includes(line.request_id)) ||
+        targetIds.some(id => !dto.lines.some(line => line.request_id === id)))) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+      if (!mission.is_routed && dto.lines.some(line => line.request_id && line.request_id !== mission.request_id)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+      const lineKeys = dto.lines.map(line => `${line.request_id ?? mission.request_id}:${line.item_id}`);
+      if (new Set(lineKeys).size !== lineKeys.length) throw new AppError('SUPPLY_DUPLICATE_ITEM', { status: 400 });
       onBehalf = supplyActor(session.grants, session.userId, mission).onBehalf;
       admission = await this.admission.admit(mission.request_id, mission.work_cycle, session.identityHeaders);
+      targetAdmissions.set(mission.request_id, admission);
+      if (mission.is_routed) {
+        for (const target of mission.supply_targets ?? []) {
+          if (target.request_id !== mission.request_id) {
+            const admitted = await this.admission.admit(target.request_id, target.work_cycle, session.identityHeaders);
+            if (admitted.campaign_id !== admission.campaign_id) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+            targetAdmissions.set(target.request_id, admitted);
+          }
+        }
+      }
     } catch (error) {
       return this.idempotency.execute(this.dataSource, { ...idempotent, execute: async () => { throw error; }, replay });
     }
@@ -106,21 +123,30 @@ export class SupplyRequestsService {
       },
       execute: async (manager) => {
         const cycle = await lockCycle(manager, admission);
+        const cycles = new Map([[mission.request_id, cycle]]);
+        if (mission.is_routed) {
+          for (const target of [...(mission.supply_targets ?? [])].sort((a,b) => a.request_id.localeCompare(b.request_id))) {
+            if (target.request_id === mission.request_id) continue;
+            const admitted = targetAdmissions.get(target.request_id);
+            if (!admitted) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+            cycles.set(target.request_id, await lockCycle(manager, admitted));
+          }
+        }
         // No row lock here: hand-over and cancel lock the request before the cycle, so locking it after the cycle could
         // deadlock. The partial unique index supply_request_live_mission_uq is the guard against a concurrent create.
         const open = await manager.query(
-          "SELECT id FROM supply_request WHERE mission_id=$1 AND request_id=$2 AND status='READY'",
-          [mission.id, mission.request_id],
+          "SELECT id FROM supply_request WHERE mission_id=$1 AND status='READY'",
+          [mission.id],
         ) as Array<{ id: string }>;
         if (open[0]) throw new AppError('SUPPLY_REQUEST_EXISTS', { status: 409 });
 
         const items = await this.loadItems(manager, itemIds);
-        const wanted: Array<WantedLine & { scale: number; quantity: string }> = dto.lines.map((line) => {
+        const wanted: Array<WantedLine & { request_id: string; scale: number; quantity: string }> = dto.lines.map((line) => {
           const item = items.get(line.item_id);
           if (!item || item.status !== 'ACTIVE') throw new AppError('ITEM_NOT_ACTIVE', { status: 409 });
           const scale = Number(item.scale);
           const quantity = validateQuantity(line.quantity, scale);
-          return { item_id: line.item_id, units: quantityUnits(quantity, scale), scale, quantity };
+          return { request_id: line.request_id ?? mission.request_id, item_id: line.item_id, units: quantityUnits(quantity, scale), scale, quantity };
         });
 
         const candidates = await this.warehouseCandidates(manager, mission.campaign_id, itemIds, items);
@@ -130,21 +156,31 @@ export class SupplyRequestsService {
         const code = await this.freeCode(manager);
         const inserted = await manager.query(
           `INSERT INTO supply_request (mission_id,request_id,work_cycle,campaign_id,team_id,team_name,warehouse_id,pickup_code,
-                                       requested_by,on_behalf,expires_at,routed_delivery)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp() + make_interval(hours => $11::int),$12) RETURNING id`,
+                                       requested_by,on_behalf,expires_at,routed_delivery,grouped)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp() + make_interval(hours => $11::int),$12,$13) RETURNING id`,
           [mission.id, mission.request_id, mission.work_cycle, cycle.campaign_id, mission.team_id, mission.team_name.trim() || 'Đội cứu hộ',
-            warehouse.id, code, session.userId, onBehalf, SUPPLY_REQUEST_EXPIRY_HOURS, mission.is_routed === true],
+            warehouse.id, code, session.userId, onBehalf, SUPPLY_REQUEST_EXPIRY_HOURS, mission.is_routed === true, mission.is_routed === true],
         ) as Array<{ id: string }>;
         const id = inserted[0]?.id;
         if (!id) throw new AppError('INTERNAL_ERROR', { status: 500 });
 
-        for (const line of [...wanted].sort((left, right) => left.item_id.localeCompare(right.item_id))) {
-          const needId = await this.confirmNeed(manager, cycle.id, line, session.userId);
+        if (mission.is_routed) {
+          for (const target of mission.supply_targets ?? []) await manager.query(
+            'INSERT INTO supply_request_target (supply_request_id,request_id,work_cycle) VALUES ($1,$2,$3)',
+            [id, target.request_id, target.work_cycle]);
+        }
+        const targetOrder = mission.supply_targets?.map(target => target.request_id) ?? [mission.request_id];
+        for (const line of [...wanted].sort((left, right) =>
+          targetOrder.indexOf(left.request_id) - targetOrder.indexOf(right.request_id) || left.item_id.localeCompare(right.item_id))) {
+          const targetCycle = cycles.get(line.request_id);
+          if (!targetCycle) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId);
           const free = warehouse.free.get(line.item_id) ?? 0n;
           const reserve = free >= line.units ? line.units : free > 0n ? free : 0n;
           const commitmentId = reserve > 0n
             ? await this.reserve(manager, needId, line.item_id, warehouse.id, decimalFromUnits(reserve, line.scale), session.userId)
             : null;
+          warehouse.free.set(line.item_id, free - reserve);
           await manager.query(
             `INSERT INTO supply_request_line (supply_request_id,item_id,relief_need_id,commitment_id,requested_quantity,reserved_quantity)
              VALUES ($1,$2,$3,$4,$5::numeric,$6::numeric)`,
@@ -264,19 +300,23 @@ export class SupplyRequestsService {
   }
 
   /** Active warehouses with their free stock for the requested items, tiered by the campaign assignment. */
-  async deliver(id: string, dto: CancelSupplyRequestDto, request: SupplyRequestCommand): Promise<IdempotentResult<Record<string, unknown>>> {
+  async deliver(id: string, dto: DeliverSupplyRequestDto, request: SupplyRequestCommand): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
     const current = await loadSupplyRequest(this.dataSource, id);
-    const mission = await this.missions.getMission(current.mission_id, current.request_id);
+    const mission = await this.missions.getMission(current.mission_id, dto.request_id ?? current.request_id);
     supplyActor(session.grants, session.userId, mission);
     return this.idempotency.execute(this.dataSource, { scopeKey: `user:${session.userId}`, command: 'logistics.route-supply.deliver',
       key: requireIdempotencyKey(request), requestHash: canonicalRequestHash({ id, dto }), execute: async manager => {
         if (!mission.is_routed || mission.stop_status !== 'ON_SCENE') throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
         const row = await loadSupplyRequest(manager, id, true);
         assertVersion(row, dto.expected_version);
-        if (!row.routed_delivery || row.status !== 'HANDED_OVER' || row.delivered_at) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        if (!row.routed_delivery || row.status !== 'HANDED_OVER') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const targets = await manager.query('SELECT request_id,delivered_at FROM supply_request_target WHERE supply_request_id=$1 ORDER BY request_id FOR UPDATE', [id]) as Array<{ request_id: string; delivered_at: Date | null }>;
+        const targetId = dto.request_id ?? (targets.length === 1 ? targets[0]?.request_id : null);
+        if (!targetId || !targets.some(target => target.request_id === targetId)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+        if (targets.some(target => target.request_id === targetId && target.delivered_at)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const lines = await loadSupplyLines(manager, [id]);
-        for (const line of [...lines].sort((a, b) => a.relief_need_id.localeCompare(b.relief_need_id))) {
+        for (const line of lines.filter(line => line.request_id === targetId).sort((a, b) => a.relief_need_id.localeCompare(b.relief_need_id))) {
           if (!line.commitment_id) continue;
           const [cycle] = await manager.query(`SELECT c.state FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id WHERE n.id=$1 FOR UPDATE OF c`, [line.relief_need_id]);
           if (!cycle || cycle.state !== 'OPEN') throw new AppError(cycle?.state === 'SEALED' ? 'CYCLE_SEALED' : 'CYCLE_FROZEN', { status: 409 });
@@ -286,10 +326,13 @@ export class SupplyRequestsService {
           await manager.query(`UPDATE relief_need n SET status=CASE WHEN (SELECT coalesce(sum(cm.delivered_quantity),0) FROM commitment cm WHERE cm.relief_need_id=n.id)>=n.requested_quantity
             THEN 'FULFILLED' ELSE 'PARTIALLY_FULFILLED' END,version=version+1 WHERE n.id=$1 AND n.status<>'CANCELLED'`, [line.relief_need_id]);
         }
-        await manager.query('UPDATE supply_request SET delivered_at=now(),version=version+1,updated_at=now() WHERE id=$1', [id]);
+        await manager.query('UPDATE supply_request_target SET delivered_at=now() WHERE supply_request_id=$1 AND request_id=$2', [id,targetId]);
+        await manager.query(`UPDATE supply_request SET delivered_at=CASE WHEN NOT EXISTS (
+          SELECT 1 FROM supply_request_target WHERE supply_request_id=$1 AND delivered_at IS NULL
+        ) THEN now() ELSE NULL END,version=version+1,updated_at=now() WHERE id=$1`, [id]);
         const updated = await loadSupplyRequest(manager, id);
-        await writeSupplyAudit(manager, session.userId, 'SUPPLY_DELIVERED_AT_SOS', id, requestState(row), { ...requestState(updated), reason: dto.reason.trim(), request_id: row.request_id });
-        return { status: 200, value: teamView(updated, lines), resource: { type: 'supply_request', id } };
+        await writeSupplyAudit(manager, session.userId, 'SUPPLY_DELIVERED_AT_SOS', id, requestState(row), { ...requestState(updated), reason: dto.reason.trim(), request_id: targetId });
+        return { status: 200, value: teamView(updated, await loadSupplyLines(manager, [id])), resource: { type: 'supply_request', id } };
       }, replay: async (manager, resource) => {
         const row = await loadSupplyRequest(manager, resource!.id);
         return teamView(row, await loadSupplyLines(manager, [row.id]));

@@ -645,6 +645,7 @@
 .dispatch-table__action .sos-action-entry { display: inline-flex; justify-content: center; width: auto; margin: 0; padding: 0; border: 0; background: transparent; }
 .dispatch-table__action .command-form > .button,
 .dispatch-table__action .sos-action-entry > .button { min-height: 40px; padding-inline: 12px; white-space: nowrap; }
+.dispatch-table-scroll ~ .mission-planner { margin-top: 18px; }
 .dispatch-table .dispatch-suggested { background: #f3f7ff; }
 .dispatch-table .dispatch-suggested:hover { background: #eaf1ff; }
 .dispatch-team-warning { display: block; margin-top: 6px; color: #a33b14 !important; font-size: 11.5px !important; font-weight: 600 !important; line-height: 1.4; }

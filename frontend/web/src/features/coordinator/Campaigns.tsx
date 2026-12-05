@@ -10,6 +10,13 @@ import { toast } from '../../components/toast';
 import { label, timeLabel } from '../../i18n/labels';
 import { CampaignWarehousePanel } from '../campaign-warehouses/CampaignWarehousePanel';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { AuditDateRangePicker, type DateRangeValue } from '../admin/AuditDateRangePicker';
+import '../admin/admin-audit.css';
+
+function dayIso(day: string, after = false): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
+}
 
 type Campaign = {
   id: string;
@@ -48,6 +55,9 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   const [revision, setRevision] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [dateDraft, setDateDraft] = useState<DateRangeValue>({ from: '', to: '' });
+  const [dateFilter, setDateFilter] = useState<DateRangeValue>({ from: '', to: '' });
+  const [dateError, setDateError] = useState('');
   useEffect(() => {
     let live = true;
     setError('');
@@ -55,6 +65,8 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (statusFilter) params.set('status', statusFilter);
     if (search) params.set('q', search);
+    if (dateFilter.from) params.set('from', dayIso(dateFilter.from));
+    if (dateFilter.to) params.set('to', dayIso(dateFilter.to, true));
     if (cursor) params.set('cursor', cursor);
     api<{ items: Campaign[]; more: boolean; cursor?: string }>('response', `/campaigns?${params}`)
       .then((value) => {
@@ -73,7 +85,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
     return () => {
       live = false;
     };
-  }, [cursor, revision, statusFilter, search]);
+  }, [cursor, revision, statusFilter, search, dateFilter]);
   function done() {
     setCursor('');
     setDetailTab('overview');
@@ -130,7 +142,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   const id = selected?.id;
   const version = selected?.version;
   const visibleItems = items;
-  const filtered = Boolean(statusFilter || search);
+  const filtered = Boolean(statusFilter || search || dateFilter.from || dateFilter.to);
   const action = (title: string, suffix: string, reason = false) =>
     id &&
     version && (
@@ -197,11 +209,21 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
         <ListFilters search={search} onSearch={changeSearch} searchLabel="Tìm chiến dịch theo tên hoặc mục tiêu"
           searchPlaceholder="Tên hoặc mục tiêu chiến dịch" status={statusFilter} onStatus={changeStatusFilter}
           statusLabel="Trạng thái chiến dịch" statuses={CAMPAIGN_STATUSES.map((status) => [status, label(status)] as const)}
+          extraActive={Boolean(dateFilter.from || dateFilter.to)} onClear={() => { setDateDraft({ from: '', to: '' }); setDateFilter({ from: '', to: '' }); setDateError(''); setCursor(''); }}
           loading={loading} summary={<><strong>{items.length}</strong> chiến dịch trên trang</>}
           actions={<>
             <button type="button" className="button secondary refresh-action" disabled={loading} onClick={done}>Làm mới</button>
             {canSetup && <button type="button" className="button primary" onClick={() => setShowCreate(true)}>Tạo chiến dịch</button>}
-          </>} />
+          </>}>
+          <div className="campaign-date-filter">
+            <AuditDateRangePicker value={dateDraft} invalid={Boolean(dateError)} onChange={(range) => { setDateDraft(range); setDateError(''); }} />
+            <button type="button" className="button secondary" onClick={() => {
+              if (dateDraft.from && dateDraft.to && dateDraft.from > dateDraft.to) { setDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+              setDateFilter(dateDraft); setCursor('');
+            }}>Lọc ngày tạo</button>
+          </div>
+          {dateError && <small className="field-error" role="alert">{dateError}</small>}
+        </ListFilters>
         {conflictNotice && <p className="notice warning" role="status">{conflictNotice}</p>}
         {loading && <p role="status">Đang tải chiến dịch…</p>}
         {error && (

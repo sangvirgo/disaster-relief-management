@@ -11,4 +11,6 @@
 .ui-dropdown__option { width: 100%; min-height: 38px; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
 .ui-dropdown__option:hover, .ui-dropdown__option:focus-visible, .ui-dropdown__option.is-selected { background: var(--sidebar-active-bg); outline: none; }
 .ui-dropdown__option:disabled { opacity: .5; cursor: not-allowed; }
+.ui-dropdown__search { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid #cbd9ed; border-radius: 7px; background: #fff; color: var(--color-text-primary); font: inherit; }
+.ui-dropdown__empty { margin: 6px 8px; color: var(--color-text-muted); }
 .queue-status-select-wrap:has(.ui-dropdown)::after, .heatmap-category-select-wrap:has(.ui-dropdown)::after { display: none; }

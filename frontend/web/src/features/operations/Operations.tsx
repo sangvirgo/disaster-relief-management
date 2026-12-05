@@ -23,6 +23,8 @@ import { useUrlRecord } from '../../app/useUrlRecord';
 import { canNavigateAway } from '../../app/navigationGuard';
 import { assetViews, reportViews, reviewViews } from '../../app/routeViews';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { AuditDateRangePicker, type DateRangeValue } from '../admin/AuditDateRangePicker';
+import '../admin/admin-audit.css';
 
 type Row = Record<string, unknown> & {
   id?: string;
@@ -86,6 +88,17 @@ const headings: Record<string, string> = {
   reports: 'Báo cáo vận hành',
 };
 const string = (value: unknown) => (typeof value === 'string' ? value : '');
+function filterDayIso(day: string, after = false): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
+}
+function driveTime(value: unknown): string {
+  const date = new Date(String(value));
+  if (!Number.isFinite(date.getTime())) return 'Chưa đặt';
+  const parts = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const part = (name: string) => parts.find(item => item.type === name)?.value || '';
+  return `${part('hour')}:${part('minute')}:${part('second')} ${part('day')}/${part('month')}/${part('year')}`;
+}
 const number = (value: unknown) => (typeof value === 'number' ? value : undefined);
 const quantity = formatQuantity;
 function quantityWithUnit(item: Row, value: unknown, fallbackUnit = ''): string {
@@ -191,6 +204,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   // Keyword and status filters for the record lists; reset whenever the list itself changes.
   const [listSearch, setListSearch] = useState('');
   const [listStatus, setListStatus] = useState('');
+  const [driveDateDraft, setDriveDateDraft] = useState<DateRangeValue>({ from: '', to: '' });
+  const [driveDateFilter, setDriveDateFilter] = useState<DateRangeValue>({ from: '', to: '' });
+  const [driveDateError, setDriveDateError] = useState('');
+  const [receiptDateDraft, setReceiptDateDraft] = useState<DateRangeValue>({ from: '', to: '' });
+  const [receiptDateFilter, setReceiptDateFilter] = useState<DateRangeValue>({ from: '', to: '' });
+  const [receiptDateError, setReceiptDateError] = useState('');
   const listKey = `${page}:${reviewTab}:${report}`;
   const previousListKey = useRef(listKey);
   if (previousListKey.current !== listKey) {
@@ -342,12 +361,17 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const isMergedReview = page === 'review' && reviewTab === 'all';
   const isReceiptList = page === 'intake' || (page === 'review' && reviewTab === 'receipts');
   const isDisputeList = page === 'review' && reviewTab === 'disputes';
+  const showReceiptDateFilter = page === 'intake' || page === 'review';
   const isDisputeItem = (item: Row | null | undefined) =>
     Boolean(item && (item._recordKind === 'dispute' || isDisputeList || (item.opened_at != null && item.delivery_id != null)));
   const isDisputeSelected = isDisputeItem(selected);
   const showReceiptScopeFilters = isReceiptList || (isMergedReview && !isDisputeStatus);
   const listFilter = operationListFilter(page, reviewTab);
   if (listFilter && listSearch) params.set('q', listSearch);
+  if (page === 'drives' && driveDateFilter.from) params.set('from', filterDayIso(driveDateFilter.from));
+  if (page === 'drives' && driveDateFilter.to) params.set('to', filterDayIso(driveDateFilter.to, true));
+  if (showReceiptDateFilter && receiptDateFilter.from) params.set('from', filterDayIso(receiptDateFilter.from));
+  if (showReceiptDateFilter && receiptDateFilter.to) params.set('to', filterDayIso(receiptDateFilter.to, true));
   if (listFilter?.statuses && page !== 'review' && !isReceiptList && listStatus) params.set('status', listStatus);
   if (isDisputeList && receiptStatus) params.set('status', receiptStatus);
   if (isReceiptList) {
@@ -391,10 +415,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         if (receiptCampaign) receiptParams.set('campaign_id', receiptCampaign);
         if (receiptWarehouse) receiptParams.set('warehouse_id', receiptWarehouse);
         if (receiptStatus && !isDisputeStatus) receiptParams.set('status', receiptStatus);
+        if (receiptDateFilter.from) receiptParams.set('from', filterDayIso(receiptDateFilter.from));
+        if (receiptDateFilter.to) receiptParams.set('to', filterDayIso(receiptDateFilter.to, true));
         if (parsedCursor.r) receiptParams.set('cursor', parsedCursor.r);
         const disputeParams = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
         if (listSearch) disputeParams.set('q', listSearch);
         if (isDisputeStatus) disputeParams.set('status', receiptStatus);
+        if (receiptDateFilter.from) disputeParams.set('from', filterDayIso(receiptDateFilter.from));
+        if (receiptDateFilter.to) disputeParams.set('to', filterDayIso(receiptDateFilter.to, true));
         if (parsedCursor.d) disputeParams.set('cursor', parsedCursor.d);
         const [receiptRes, disputeRes] = await Promise.all([
           needReceipts ? api<List>('logistics', `/donation-deliveries?${receiptParams}`) : Promise.resolve<List>({ items: [] }),
@@ -566,10 +594,28 @@ export function Operations({ page, user }: { page: string; user: Me }) {
           } : {})}
           extraActive={Boolean(
             (showReceiptScopeFilters && (receiptCampaign || receiptWarehouse)) ||
-            (page === 'review' && reviewTab !== 'all')
+            (page === 'review' && reviewTab !== 'all') ||
+            (page === 'drives' && (driveDateFilter.from || driveDateFilter.to)) ||
+            (showReceiptDateFilter && (receiptDateFilter.from || receiptDateFilter.to))
           )}
-          onClear={page === 'review' || isReceiptList ? clearReceiptFilters : undefined}
+          onClear={() => { if (page === 'review' || isReceiptList) clearReceiptFilters(); if (page === 'drives') { setDriveDateDraft({ from: '', to: '' }); setDriveDateFilter({ from: '', to: '' }); setDriveDateError(''); setCursor(''); } if (showReceiptDateFilter) { setReceiptDateDraft({ from: '', to: '' }); setReceiptDateFilter({ from: '', to: '' }); setReceiptDateError(''); setCursor(''); } }}
           summary={<><strong>{items.length}</strong> mục trên trang</>} actions={pageActions}>
+          {page === 'drives' && <div className="campaign-date-filter">
+            <AuditDateRangePicker value={driveDateDraft} invalid={Boolean(driveDateError)} onChange={(range) => { setDriveDateDraft(range); setDriveDateError(''); }} />
+            <button type="button" className="button secondary" onClick={() => {
+              if (driveDateDraft.from && driveDateDraft.to && driveDateDraft.from > driveDateDraft.to) { setDriveDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+              setDriveDateFilter(driveDateDraft); setCursor('');
+            }}>Lọc ngày mở</button>
+            {driveDateError && <small className="field-error" role="alert">{driveDateError}</small>}
+          </div>}
+          {showReceiptDateFilter && <div className="campaign-date-filter">
+            <AuditDateRangePicker value={receiptDateDraft} invalid={Boolean(receiptDateError)} onChange={(range) => { setReceiptDateDraft(range); setReceiptDateError(''); }} />
+            <button type="button" className="button secondary" onClick={() => {
+              if (receiptDateDraft.from && receiptDateDraft.to && receiptDateDraft.from > receiptDateDraft.to) { setReceiptDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+              setReceiptDateFilter(receiptDateDraft); setCursor('');
+            }}>{isDisputeList ? 'Lọc ngày mở' : 'Lọc ngày tiếp nhận'}</button>
+            {receiptDateError && <small className="field-error" role="alert">{receiptDateError}</small>}
+          </div>}
           {page === 'review' && (
             <span className="filter-bar__select" data-static-label>
               <Dropdown aria-label="Loại hồ sơ" value={reviewTab} onChange={(event) => {
@@ -728,9 +774,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 {page === 'review' && <th scope="col">Loại</th>}
                 {page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
                 {page === 'drives' && <><th scope="col">Nhu cầu và tiến độ</th><th scope="col">Lượt đóng góp</th></>}
-                <th scope="col">{page === 'drives' ? 'Thời gian mở' : isDisputeList ? 'Mở lúc' : isMergedReview ? 'Thời gian' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <th scope="col">{page === 'drives' ? 'Thời gian' : isDisputeList ? 'Mở lúc' : isMergedReview ? 'Thời gian' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{items.map((item) => <tr key={operationRecordKey(item)}>
-                <th scope="row">{page === 'assets' && asset === 'warehouses' && item.id
+                <th scope="row">{page === 'review' && !isDisputeItem(item) ? <button type="button" className="table-row-link" onClick={() => { setDetailTab('overview'); setSelected(item); }}>{recordTitle(page, item)}</button> : page === 'assets' && asset === 'warehouses' && item.id
                   ? <a className="table-row-link" href={`?workspace=operations&page=assets&view=warehouses&warehouse_id=${encodeURIComponent(item.id)}&warehouse_name=${encodeURIComponent(recordTitle(page, item))}`} aria-label={`Xem tồn kho ${recordTitle(page, item)}`}>{recordTitle(page, item)}</a>
                   : recordTitle(page, item)}
                   {page === 'drives' && <small className="drive-row__meta">
@@ -749,7 +795,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   : item.warehouse_name ? string(item.warehouse_name)
                   : item.donor_name ? `Người đóng góp: ${string(item.donor_name)}`
                   : item.receipt_id ? 'Đã lập biên nhận' : '—'}</td>}
-                <td>{page === 'drives' ? <>{item.opens_at ? timeLabel(item.opens_at) : 'Chưa mở'}{item.closes_at && <small className="drive-row__meta">Đóng: {timeLabel(item.closes_at)}</small>}</>
+                <td>{page === 'drives' ? <>{item.opens_at ? driveTime(item.opens_at) : 'Chưa mở'}{item.closes_at && ` → ${driveTime(item.closes_at)}`}</>
                   : (item.created_at || item.opened_at) ? timeLabel(item.created_at || item.opened_at) : '—'}</td>
                 <td>{item.status ? <StatusBadge status={item.status} /> : '—'}</td>
                 <td><button type="button" className="button secondary" aria-label={`Xem chi tiết ${recordTitle(page, item)}`} onClick={() => { setDetailTab('overview'); setSelected(item); }}>Chi tiết</button></td>
@@ -1074,14 +1120,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {count && receiptReview.showCountResult && (
               <div className="candidate">
                 {status === 'POSTED' && !detail.review && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
-                <h3>{ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
+                <h3>{ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : ['APPROVED', 'POSTED'].includes(status) ? 'Kết quả kiểm đếm' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
                 {Boolean(count.note) && <p><strong>Ghi chú kiểm đếm:</strong> {string(count.note)}</p>}
                 {Array.isArray(count.lines) && count.lines.length > 0 ? (
                   <>
                     <p className="receipt-count-scroll-hint">Cuộn ngang bảng để xem đủ các cột số lượng.</p>
                     <div className="stock-table-scroll receipt-count-scroll" role="region" aria-label="Bảng kết quả kiểm đếm vật phẩm" tabIndex={0}>
                       <table className="stock-table receipt-count-table">
-                        <caption>Số lượng từng vật phẩm trong lần kiểm đếm {quantity(count.revision)}</caption>
+                        <caption>{['APPROVED', 'POSTED'].includes(status) ? 'Số lượng từng vật phẩm đã kiểm đếm' : `Số lượng từng vật phẩm trong lần kiểm đếm ${quantity(count.revision)}`}</caption>
                         <thead><tr>
                           <th scope="col">Vật phẩm</th>
                           <th scope="col" className="numeric">Khai báo</th>

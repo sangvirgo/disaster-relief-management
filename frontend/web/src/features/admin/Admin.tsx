@@ -170,10 +170,6 @@ function auditPresetRange(preset: Exclude<AuditDatePreset, 'custom'>, now = new 
   return { from: localDateValue(from), to: localDateValue(to) };
 }
 
-function displayAuditDate(day: string): string {
-  const [year, month, date] = day.split('-');
-  return `${date}/${month}/${year}`;
-}
 
 function AuditChanges({ changes }: { changes: AuditChange[] }) {
   if (!changes.length) return <p className="admin-audit-entry__empty-state">Không ghi nhận trường nào thay đổi.</p>;
@@ -234,19 +230,15 @@ export function Admin({ page }: { page: string }) {
   useEffect(() => { setCursor(''); }, [auditType]);
   const [query, setQuery] = useState('');
   const [userStatus, setUserStatus] = useState('');
+  const [userDateDraft, setUserDateDraft] = useState<AuditDateRange>({ from: '', to: '' });
+  const [userDateFilter, setUserDateFilter] = useState<AuditDateRange>({ from: '', to: '' });
+  const [userDateError, setUserDateError] = useState('');
   const searchTerm = query.trim();
   const queryError = page === 'users' && searchTerm.length > 64 ? 'Từ khóa tìm kiếm không được vượt quá 64 ký tự.' : '';
   const auditParams = new URLSearchParams({ entity_type: auditType });
   if (auditDateFilter.from) auditParams.set('from', localDayStartIso(auditDateFilter.from));
   if (auditDateFilter.to) auditParams.set('to', localDayAfterIso(auditDateFilter.to));
   const listPath = page === 'audit' ? `/audit-logs?${auditParams}` : '/users';
-  const auditDateLabel = auditDateFilter.from && auditDateFilter.to
-    ? `từ ${displayAuditDate(auditDateFilter.from)} đến hết ngày ${displayAuditDate(auditDateFilter.to)}`
-    : auditDateFilter.from
-      ? `từ ngày ${displayAuditDate(auditDateFilter.from)}`
-      : auditDateFilter.to
-        ? `đến hết ngày ${displayAuditDate(auditDateFilter.to)}`
-        : 'trong toàn bộ thời gian';
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -260,6 +252,8 @@ export function Admin({ page }: { page: string }) {
     if (cursor) params.set('cursor', cursor);
     if (searchTerm && listPath === '/users') params.set('query', searchTerm);
     if (userStatus && listPath === '/users') params.set('status', userStatus);
+    if (listPath === '/users' && userDateFilter.from) params.set('from', localDayStartIso(userDateFilter.from));
+    if (listPath === '/users' && userDateFilter.to) params.set('to', localDayAfterIso(userDateFilter.to));
     const path = listPath + (params.size ? `${listPath.includes('?') ? '&' : '?'}${params}` : '');
     api<Page>('identity', path)
       .then((value) => {
@@ -277,7 +271,7 @@ export function Admin({ page }: { page: string }) {
     return () => {
       live = false;
     };
-  }, [listPath, cursor, searchTerm, userStatus, queryError, revision]);
+  }, [listPath, cursor, searchTerm, userStatus, userDateFilter, queryError, revision]);
   useEffect(() => {
     if (!selected) return;
     if (!['users', 'grants', 'overview'].includes(page)) {
@@ -351,24 +345,8 @@ export function Admin({ page }: { page: string }) {
     <div className="grid-two admin-list-layout">
       <section className="card">
         {page === 'audit' && (
-          <form
-            className="admin-audit-filters"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (auditDatePreset !== 'custom') return;
-              if (!auditDateDraft.from || !auditDateDraft.to) {
-                setAuditDateError('Vui lòng chọn ngày bắt đầu và ngày kết thúc.');
-                return;
-              }
-              if (auditDateDraft.from > auditDateDraft.to) {
-                setAuditDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.');
-                return;
-              }
-              setAuditDateError('');
-              setAuditDateFilter(auditDateDraft);
-              setCursor('');
-            }}
-          >
+          <ListFilters>
+            <div className="admin-audit-filters">
             <label className="filter admin-audit-type-filter">
               Loại đối tượng
               <Dropdown
@@ -415,28 +393,36 @@ export function Admin({ page }: { page: string }) {
                 describedBy={auditDateError ? 'admin-audit-date-error' : undefined}
                 onChange={(range) => { setAuditDateDraft(range); setAuditDateError(''); }}
               />
-              {auditDatePreset === 'custom' && <button type="submit" className="button primary admin-audit-apply">Áp dụng</button>}
+              {auditDatePreset === 'custom' && <button type="button" className="button primary admin-audit-apply" onClick={() => {
+                if (!auditDateDraft.from || !auditDateDraft.to) { setAuditDateError('Vui lòng chọn ngày bắt đầu và ngày kết thúc.'); return; }
+                if (auditDateDraft.from > auditDateDraft.to) { setAuditDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+                setAuditDateError(''); setAuditDateFilter(auditDateDraft); setCursor('');
+              }}>Áp dụng</button>}
               {auditDateError && <p className="field-error admin-audit-date-error" id="admin-audit-date-error" role="alert">{auditDateError}</p>}
             </div>
-          </form>
-        )}
-        {page === 'audit' && !loading && !error && (
-          <p className="admin-audit-list-hint">
-            Nhật ký {types[auditType].toLowerCase()} được xếp từ mới đến cũ, {auditDateLabel}. {next
-              ? 'Dùng nút Trang sau bên dưới để xem các bản ghi cũ hơn.'
-              : 'Không còn bản ghi phù hợp ở các trang cũ hơn.'}
-          </p>
+            </div>
+          </ListFilters>
         )}
         {['users', 'grants'].includes(page) && <>
           <ListFilters search={query} onSearch={(value) => { setQuery(value); setCursor(''); }} maxLength={65}
             searchLabel="Tìm người dùng theo tiền tố tên đăng nhập hoặc tên hiển thị" searchPlaceholder="Tên đăng nhập hoặc tên hiển thị"
             status={userStatus} onStatus={(value) => { setUserStatus(value); setCursor(''); }} statusLabel="Trạng thái tài khoản"
             statuses={[['ACTIVE', 'Đang hoạt động'], ['DISABLED', 'Đã vô hiệu hóa']]} loading={loading}
+            extraActive={Boolean(userDateFilter.from || userDateFilter.to)} onClear={() => { setUserDateDraft({ from: '', to: '' }); setUserDateFilter({ from: '', to: '' }); setUserDateError(''); setCursor(''); }}
             summary={<><strong>{items.length}</strong> người dùng trên trang</>}
             actions={page === 'users' && <button type="button" className="button primary list-create-button" onClick={() => { setSelected(null); setShowCreate(true); }}>
               <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M10 3v14M3 10h14" /></svg>
               {createTitle}
-            </button>} />
+            </button>}>
+            <div className="campaign-date-filter">
+              <AuditDateRangePicker value={userDateDraft} invalid={Boolean(userDateError)} onChange={(range) => { setUserDateDraft(range); setUserDateError(''); }} />
+              <button type="button" className="button secondary" onClick={() => {
+                if (userDateDraft.from && userDateDraft.to && userDateDraft.from > userDateDraft.to) { setUserDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+                setUserDateFilter(userDateDraft); setCursor('');
+              }}>Lọc ngày tạo</button>
+              {userDateError && <small className="field-error" role="alert">{userDateError}</small>}
+            </div>
+          </ListFilters>
           {queryError && <small className="field-error" id="admin-search-error" role="alert">{queryError}</small>}
         </>}
         {loading && <p role="status">Đang tải…</p>}
@@ -528,7 +514,6 @@ export function Admin({ page }: { page: string }) {
                 <div className="admin-record-meta">
                   {detail.status && <StatusBadge status={detail.status} />}
                   {detail.must_change_password === true && <span className="admin-flag">Chờ đổi mật khẩu tạm</span>}
-                  {typeof detail.version === 'number' && <span className="admin-version-badge" title="Phiên bản bản ghi, dùng để tránh ghi đè thay đổi của người khác">Phiên bản {detail.version}</span>}
                 </div>
                 {typeof detail.created_at === 'string' && <small className="muted">Tạo lúc {timeLabel(detail.created_at)}</small>}
                 {hasVolunteerGrant && (
@@ -560,7 +545,7 @@ export function Admin({ page }: { page: string }) {
                         <div className="admin-grant-role__actions">
                           <button type="button" className="admin-grant-role__revoke"
                             title={`Thu hồi quyền ${label(grant.role_code)}`} aria-label={`Thu hồi quyền ${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`}
-                            onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>×</button>
+                            onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>Xóa</button>
                         </div>
                       ) : <span />
                     ] : []),

@@ -122,6 +122,7 @@ export function MissionPlanner<T extends RouteTeam>({
     setSelected([anchor]);
     setForceDirect(false);
     setTeamId('');
+    setReason('');
     setCursor('');
   }, [anchor.id]);
   useEffect(() => {
@@ -192,6 +193,7 @@ export function MissionPlanner<T extends RouteTeam>({
   }, [rankId, refresh]);
   const teams = rankId ? (urgentTeams?.id === rankId ? urgentTeams.items : null) : candidates;
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
+  const overrideReason = chosenTeam && !chosenTeam.suggested ? reason.trim() : '';
   useEffect(() => {
     onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
   }, [routed, teams, teamId, onRouteChange]);
@@ -229,7 +231,7 @@ export function MissionPlanner<T extends RouteTeam>({
         anchor: anchor.id,
         ids: selected.map((s) => s.id),
         team: teamId,
-        reason: reason.trim(),
+        reason: overrideReason,
       });
       if (createAttempt.current?.signature !== signature)
         createAttempt.current = { signature, key: newCommandKey() };
@@ -240,7 +242,7 @@ export function MissionPlanner<T extends RouteTeam>({
           anchor_request_id: anchor.id,
           request_ids: selected.map((s) => s.id),
           team_id: teamId,
-          ...(reason.trim() ? { override_reason: reason.trim() } : {}),
+          ...(overrideReason ? { override_reason: overrideReason } : {}),
         },
       });
       setRefresh((v) => v + 1);

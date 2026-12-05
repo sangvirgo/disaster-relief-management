@@ -199,7 +199,7 @@ function QueueRow({ row, disabled, onHandOver, onCancel }: { row: SupplyQueueRow
       <td data-label="Thao tác" className="supply-table__actions">
         {row.status === 'READY' ? <>
           <Button disabled={disabled} onClick={onHandOver}>Giao hàng</Button>
-          <Button variant="ghost" disabled={disabled} onClick={onCancel}>Không giao được</Button>
+          <Button variant="secondary" disabled={disabled} onClick={onCancel}>Không giao được</Button>
         </> : <span className="muted">—</span>}
       </td>
     </tr>

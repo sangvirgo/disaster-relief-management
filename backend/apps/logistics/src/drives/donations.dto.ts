@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength,
   Min, MinLength, ValidateNested,
 } from 'class-validator';
 import { SearchTerm } from '@c48/technical/pagination/search';
@@ -65,6 +65,12 @@ export class DonationRecoveryRedeemDto {
 }
 
 export class DonationPageQueryDto {
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
   @IsOptional() @IsUUID('all')
   drive_id?: string;
 

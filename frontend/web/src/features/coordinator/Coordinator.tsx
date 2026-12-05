@@ -1696,7 +1696,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </div>}
                   {showTeamCandidates && <>
                   <div className="dispatch-section-heading"><div><h3>Đội có thể giao nhiệm vụ</h3>
-                  {Boolean(candidates?.items.length) && <p className="muted">Gợi ý cân bằng khoảng cách và khối lượng việc. Chọn đội khác cần ghi lý do.</p>}</div>
+                  {Boolean(candidates?.items.length) && <p className="muted">Gợi ý cân bằng khoảng cách và khối lượng việc. Bạn có thể chọn đội khác nếu phù hợp hơn.</p>}</div>
                   <button type="button" className="icon-button" title="Tải lại đội phù hợp" aria-label="Tải lại đội phù hợp" disabled={candidateLoading} onClick={() => setDetailRevision(value => value + 1)}><span aria-hidden="true">↻</span></button></div>
                   {candidateError && (
                     <p role="alert" className="notice error">
@@ -1749,11 +1749,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         path: `/requests/${detail.id}/missions`,
                         version: detail.version,
                         warning: `Xác nhận giao yêu cầu ${detail.tracking_code} cho ${candidate.team.name}?`,
-                        fields: candidate.suggested ? undefined : [{
-                          name: 'override_reason', label: 'Lý do chọn đội khác gợi ý', type: 'textarea', required: true, maxLength: 2000,
-                        }],
-                        build: (values) => ({ team_id: candidate.team.id,
-                          ...(values.override_reason?.trim() ? { override_reason: values.override_reason.trim() } : {}),
+                        build: () => ({ team_id: candidate.team.id,
+                          ...(!candidate.suggested ? { override_reason: `Điều phối viên chủ động chọn đội ${candidate.team.name} thay cho đội được gợi ý.` } : {}),
                         }),
                       })}
                       </td>

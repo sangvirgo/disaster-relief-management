@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { useCursorNav } from '../../api/useCursorNav';
 import { DetailSurface } from '../../components/DetailSurface';
@@ -16,7 +16,7 @@ function distanceKm(location: [number, number] | undefined, center: CampaignOpti
   const rad = Math.PI / 180;
   const a = Math.sin((center.lat - lat) * rad / 2) ** 2
     + Math.cos(lat * rad) * Math.cos(center.lat * rad) * Math.sin((center.lng - lng) * rad / 2) ** 2;
-  return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export function AttachCampaignPopup({ requestId, version, location, candidateIds = [], onSuccess, onStale }: {
@@ -35,6 +35,10 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const pendingKey = useRef<string | null>(null);
+  const nearbyCampaigns = useMemo(() => campaigns
+    .map((campaign) => ({ campaign, distance: distanceKm(location, campaign.center) }))
+    .sort((left, right) => (left.distance ?? Number.POSITIVE_INFINITY)
+      - (right.distance ?? Number.POSITIVE_INFINITY)), [campaigns, location]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { setCursor(''); setQuery(search.trim()); }, 250);
@@ -103,9 +107,9 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
               : error ? <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision((value) => value + 1)}>Thử lại</button></p>
                 : campaigns.length ? <table className="operations-record-table attach-campaign-table">
                   <thead><tr><th scope="col">Chiến dịch</th><th scope="col">Khoảng cách</th><th scope="col">Thao tác</th></tr></thead>
-                  <tbody>{campaigns.map((campaign) => <tr key={campaign.id}>
+                  <tbody>{nearbyCampaigns.map(({ campaign, distance }) => <tr key={campaign.id}>
                     <th scope="row">{campaign.name}{candidateIds?.includes(campaign.id) && <small className="attach-campaign-nearby">Trong vùng SOS</small>}</th>
-                    <td>{distanceKm(location, campaign.center) === null ? '—' : `${distanceKm(location, campaign.center)} km`}</td>
+                    <td>{distance === null ? '—' : `${Math.round(distance)} km`}</td>
                     <td><button type="button" className="button secondary" aria-pressed={selected?.id === campaign.id}
                       onClick={() => { setSelected(campaign); pendingKey.current = null; }}>
                       {selected?.id === campaign.id ? 'Đã chọn' : 'Chọn'}

@@ -9,6 +9,12 @@ import { SearchTerm } from '@c48/technical/pagination/search';
 const decimalPattern = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
 export class DrivePageQueryDto {
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
   @IsOptional() @IsString() @MaxLength(2048)
   cursor?: string;
 

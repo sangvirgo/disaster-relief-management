@@ -24,6 +24,12 @@ export const MISSION_VIEW_STATUSES = {
 } as const;
 
 export class MissionMineQueryDto extends MissionPageQueryDto {
+  @IsOptional() @IsDateString()
+  declare from?: string;
+
+  @IsOptional() @IsDateString()
+  declare to?: string;
+
   @IsOptional() @IsIn(['all', 'new', 'active', 'history'])
   declare view?: 'all' | keyof typeof MISSION_VIEW_STATUSES;
 

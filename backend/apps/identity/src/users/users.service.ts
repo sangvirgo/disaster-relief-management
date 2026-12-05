@@ -16,6 +16,7 @@ interface UserRow {
   must_change_password: boolean;
   version: number;
   created_at: Date;
+  cursor_created_at?: string;
 }
 
 function publicUser(row: UserRow): Record<string, unknown> {
@@ -50,7 +51,7 @@ export class UsersService {
 
   async list(dto: UserListQueryDto): Promise<Record<string, unknown>> {
     const query = dto.query?.trim() || null;
-    const filters = { query: query?.toLowerCase() ?? null, status: dto.status ?? null };
+    const filters = { query: query?.toLowerCase() ?? null, status: dto.status ?? null, from: dto.from ?? null, to: dto.to ?? null };
     const cursor = dto.cursor ? decodeKeysetCursor(dto.cursor, filters) : null;
     if (cursor && cursor.sort.length !== 1) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
@@ -58,6 +59,14 @@ export class UsersService {
     if (dto.status) {
       values.push(dto.status);
       where.push(`status = $${values.length}`);
+    }
+    if (dto.from) {
+      values.push(dto.from);
+      where.push(`created_at >= $${values.length}::timestamptz`);
+    }
+    if (dto.to) {
+      values.push(dto.to);
+      where.push(`created_at < $${values.length}::timestamptz`);
     }
     if (query) {
       const escaped = query.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
@@ -72,7 +81,8 @@ export class UsersService {
     }
     values.push(Math.min(dto.limit ?? 50, 100) + 1);
     const rows = await this.dataSource.query(
-      `SELECT id, username, display_name, status, must_change_password, version, created_at
+      `SELECT id, username, display_name, status, must_change_password, version, created_at,
+              created_at::text AS cursor_created_at
          FROM app_user${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
         ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
       values,
@@ -82,7 +92,7 @@ export class UsersService {
     const last = items.at(-1);
     return {
       items: items.map(publicUser),
-      next_cursor: more && last ? encodeKeysetCursor([new Date(last.created_at).toISOString()], last.id, filters) : null,
+      next_cursor: more && last ? encodeKeysetCursor([last.cursor_created_at!], last.id, filters) : null,
     };
   }
 

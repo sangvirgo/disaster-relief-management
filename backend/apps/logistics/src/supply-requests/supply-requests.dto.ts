@@ -14,6 +14,9 @@ export type SupplyRequestStatus = (typeof supplyRequestStatuses)[number];
 export const SUPPLY_REQUEST_MAX_LINES = 30;
 
 export class SupplyRequestLineDto {
+  @IsOptional() @IsUUID('all')
+  request_id?: string;
+
   @IsUUID('all')
   item_id!: string;
 
@@ -45,6 +48,10 @@ export class HandOverSupplyRequestDto extends SupplyRequestVersionDto {
 export class CancelSupplyRequestDto extends SupplyRequestVersionDto {
   @IsString() @MaxLength(1_000) @Matches(/\S/u)
   reason!: string;
+}
+
+export class DeliverSupplyRequestDto extends CancelSupplyRequestDto {
+  @IsOptional() @IsUUID('all') request_id?: string;
 }
 
 export class MissionSupplyQueryDto {

@@ -6,7 +6,7 @@ import type { IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import { markIdempotentReplay as replay, noStore } from '@c48/technical/http/response-headers';
 import {
-  CancelSupplyRequestDto, CreateSupplyRequestDto, HandOverSupplyRequestDto, MissionSupplyQueryDto, SupplyQueueQueryDto,
+  CancelSupplyRequestDto, CreateSupplyRequestDto, DeliverSupplyRequestDto, HandOverSupplyRequestDto, MissionSupplyQueryDto, SupplyQueueQueryDto,
 } from './supply-requests.dto';
 import { SupplyRequestCommand } from './supply-requests.helpers';
 import { SupplyRequestsQueriesService } from './supply-requests-queries.service';
@@ -64,7 +64,7 @@ export class SupplyRequestsController {
   @Post(':id/deliver')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(IdempotencyKeyInterceptor)
-  deliver(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Body() dto: CancelSupplyRequestDto,
+  deliver(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Body() dto: DeliverSupplyRequestDto,
     @Req() request: SupplyRequestCommand, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.commandResult(response, this.commands.deliver(id, dto, request));

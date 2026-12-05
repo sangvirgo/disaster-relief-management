@@ -33,6 +33,13 @@ import './volunteer-team.css';
 import './notices.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { AuditDateRangePicker, type DateRangeValue } from '../admin/AuditDateRangePicker';
+import '../admin/admin-audit.css';
+
+function missionDayIso(day: string, after = false): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
+}
 
 type Mission = ResponseComponents['schemas']['MissionView'] & { is_routed?: boolean };
 type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & { is_routed?: boolean };
@@ -314,6 +321,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const [teamDetailTab, setTeamDetailTab] = useUrlView('team_tab', teamDetailViews, 'overview');
   const [missionFilter, setMissionFilter] = useUrlView('view', missionViews, 'all');
   const [listSearch, setListSearch] = useState('');
+  const [missionDateDraft, setMissionDateDraft] = useState<DateRangeValue>({ from: '', to: '' });
+  const [missionDateFilter, setMissionDateFilter] = useState<DateRangeValue>({ from: '', to: '' });
+  const [missionDateError, setMissionDateError] = useState('');
 
   useEffect(() => {
     if (!isTeam || !selectedTeam?.id) return;
@@ -353,6 +363,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     const path = isTeam ? '/teams' : '/missions/mine';
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (!isTeam && missionFilter !== 'all') params.set('view', missionFilter);
+    if (!isTeam && missionDateFilter.from) params.set('from', missionDayIso(missionDateFilter.from));
+    if (!isTeam && missionDateFilter.to) params.set('to', missionDayIso(missionDateFilter.to, true));
     if (listSearch) params.set('q', listSearch);
     if (cursor) params.set('cursor', cursor);
     api<{ items: Mission[] | Team[]; cursor?: string }>('response', `${path}?${params}`)
@@ -385,7 +397,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     return () => {
       live = false;
     };
-  }, [isTeam, cursor, revision, missionFilter, listSearch]);
+  }, [isTeam, cursor, revision, missionFilter, listSearch, missionDateFilter]);
 
   useEffect(() => {
     if (!isTeam) return;
@@ -765,11 +777,20 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
           searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
           searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
-          extraActive={!isTeam && missionFilter !== 'all'} onClear={() => { if (!isTeam) changeMissionFilter('all'); }}
+          {...(!isTeam ? { status: missionFilter === 'all' ? '' : missionFilter,
+            onStatus: (value: string) => changeMissionFilter((value || 'all') as typeof missionFilter),
+            statuses: [['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const,
+            statusLabel: 'Trạng thái nhiệm vụ', allLabel: 'Tất cả trạng thái' } : {})}
+          extraActive={!isTeam && Boolean(missionDateFilter.from || missionDateFilter.to)}
+          onClear={() => { setMissionDateDraft({ from: '', to: '' }); setMissionDateFilter({ from: '', to: '' }); setMissionDateError(''); setCursor(''); }}
           actions={<button type="button" className="button secondary refresh-action" disabled={loading || busy} onClick={() => { setCursor(''); refreshAll(); }}>Làm mới</button>}>
-          {!isTeam && <div className="segmented mission-filters" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
-            {([['all', 'Tất cả'], ['new', 'Mới nhận'], ['active', 'Đang thực hiện'], ['history', 'Lịch sử']] as const).map(([value, text]) =>
-              <button type="button" aria-pressed={missionFilter === value} disabled={busy || evidencePending || missionLoading} key={value} onClick={() => changeMissionFilter(value)}>{text}</button>)}
+          {!isTeam && <div className="campaign-date-filter">
+            <AuditDateRangePicker value={missionDateDraft} invalid={Boolean(missionDateError)} onChange={(range) => { setMissionDateDraft(range); setMissionDateError(''); }} />
+            <button type="button" className="button secondary" onClick={() => {
+              if (missionDateDraft.from && missionDateDraft.to && missionDateDraft.from > missionDateDraft.to) { setMissionDateError('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.'); return; }
+              setMissionDateFilter(missionDateDraft); setCursor('');
+            }}>Lọc ngày giao</button>
+            {missionDateError && <small className="field-error" role="alert">{missionDateError}</small>}
           </div>}
         </ListFilters>
         {error && (

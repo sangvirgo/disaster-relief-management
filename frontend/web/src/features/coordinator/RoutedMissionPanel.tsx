@@ -62,7 +62,7 @@ type Supply = {
   delivered_at?: string;
   version: number;
   warehouse?: { name: string };
-  lines?: { item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
+  lines?: { request_id: string; delivered_at?: string; item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
 };
 const labels: Record<string, string> = {
   OFFERED: 'Chờ đội nhận',
@@ -162,18 +162,11 @@ export function RoutedMissionPanel({
     target: { request_id: string; lines: { item_id: string; quantity: string }[] },
     existing?: Supply
   ) {
-    if (!view || busy) return;
+    if (!view || busy || !existing) return;
     setBusy(true);
     setError('');
-    const path = existing ? `/supply-requests/${existing.id}/deliver` : '/supply-requests';
-    const body = existing
-      ? { expected_version: existing.version, reason: note.trim() }
-      : {
-          mission_id: missionId,
-          request_id: target.request_id,
-          warehouse_id: view.route.supply_plan!.warehouse.id,
-          lines: target.lines,
-        };
+    const path = `/supply-requests/${existing.id}/deliver`;
+    const body = { expected_version: existing.version, request_id: target.request_id, reason: note.trim() };
     try {
       await api('logistics', path, {
         method: 'POST',
@@ -217,6 +210,7 @@ export function RoutedMissionPanel({
   const displayedRoute = terminal ? overviewRoute : view.route;
   const mapRoute = displayedRoute && {...displayedRoute, stops: (terminal ? view.stops : view.stops.filter(s=>!['COMPLETED','FAILED','CANCELLED'].includes(s.status))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
   const closeoutDone = terminal && completedStops.length > 0 && closedStops === completedStops.length;
+  const completedSupply = supplies.find(s => s.status === 'HANDED_OVER');
   return (
     <section className="mission-planner" aria-label="Tuyến và tiến độ từng SOS">
       <header className="mission-planner__head">
@@ -337,7 +331,7 @@ export function RoutedMissionPanel({
             Kết quả tại điểm / lý do
             <textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <div className="action-grid">
+          <div className="action-grid routed-mission-actions">
             {view.status === 'OFFERED' ? (
               <>
                 <button
@@ -414,35 +408,37 @@ export function RoutedMissionPanel({
               <h4>Hàng cứu trợ của tuyến nhiệm vụ</h4>
               {view.can_manage && <RouteSupplyRequest missionId={missionId} warehouseId={view.route.supply_plan.warehouse.id}
                 names={Object.fromEntries(view.stops.filter(s=>s.request_id).map(s=>[s.request_id!,s.tracking_code || 'SOS']))}
-                targets={view.route.supply_plan.targets.filter(target=>!supplies.some(s=>s.request_id===target.request_id && ['READY','HANDED_OVER'].includes(s.status)) && canRequestRouteSupply(view.status,view.route_state,current?.kind,view.stops.find(s=>s.request_id===target.request_id)?.status))}
+                targets={supplies.some(s=>['READY','HANDED_OVER'].includes(s.status)) ? [] : view.route.supply_plan.targets.filter(target=>canRequestRouteSupply(view.status,view.route_state,current?.kind,view.stops.find(s=>s.request_id===target.request_id)?.status))}
                 onSent={()=>{setRevision(n=>n+1);onChange();}} />}
+              {supplies.find(s=>s.status==='READY')?.pickup_code && <p className="notice" role="status">Một phiếu cho cả nhiệm vụ · Mã lấy hàng: <strong>{supplies.find(s=>s.status==='READY')?.pickup_code}</strong></p>}
               <DetailRecordTable
                 recordKey={missionId + '-supplies'}
-                columns={['SOS', 'Tình trạng', 'Hàng nhận / còn thiếu', 'Mã lấy hàng', 'Thao tác']}
-                noun="phiếu"
-                empty="Không có phiếu hàng."
+                columns={['SOS', 'Tình trạng', 'Hàng nhận / còn thiếu', 'Thao tác']}
+                noun="điểm SOS"
+                empty="Không có yêu cầu hàng."
                 rows={view.route.supply_plan.targets.map((target) => {
                   const receipt = supplies.find(
                     (s) =>
-                      s.request_id === target.request_id &&
+                      (s.request_id === target.request_id || s.lines?.some(line=>line.request_id===target.request_id)) &&
                       ['READY', 'HANDED_OVER'].includes(s.status)
                   );
+                  const targetLines=receipt?.lines?.filter(line=>line.request_id===target.request_id) || [];
+                  const targetDelivered=targetLines.some(line=>Boolean(line.delivered_at));
                   const stop = view.stops.find((s) => s.request_id === target.request_id);
                   return {
                     id: target.request_id,
                     cells: [
                       stop?.tracking_code || 'SOS',
-                      receipt?.delivered_at
-                        ? 'Đã giao tại SOS'
+                      targetDelivered
+                        ? 'Đã xác nhận tại SOS'
                         : receipt
                           ? labels[receipt.status]
                           : 'Chưa yêu cầu lấy hàng',
-                      receipt?.lines?.map(line => <div key={line.item_name}>
+                      targetLines.map(line => <div key={line.item_name}>
                         {line.item_name}: {Number(line.reserved_quantity).toLocaleString('vi-VN')} {line.unit_name}
                         {Number(line.shortfall_quantity) > 0 && <small className="route-supply-shortfall">Còn thiếu {Number(line.shortfall_quantity).toLocaleString('vi-VN')} {line.unit_name}</small>}
-                      </div>) || '—',
-                      receipt?.pickup_code || '—',
-                      receipt?.status === 'HANDED_OVER' && !receipt.delivered_at ? (
+                      </div>),
+                      receipt?.status === 'HANDED_OVER' && !targetDelivered ? (
                         <button
                           className="button secondary small"
                           disabled={
@@ -465,6 +461,33 @@ export function RoutedMissionPanel({
             </section>
           )}
         </div>
+      )}
+      {terminal && view.route?.supply_plan && completedSupply && (
+        <section className="mission-supply-history">
+          <h4>Hàng cứu trợ của nhiệm vụ</h4>
+          <p>Một phiếu tại {completedSupply.warehouse?.name || 'kho'} cho {view.route.supply_plan.targets.length} SOS cần hàng.</p>
+          <DetailRecordTable
+            recordKey={missionId + '-completed-supplies'}
+            columns={['SOS', 'Hàng đã giao / còn thiếu', 'Xác nhận']}
+            noun="điểm SOS"
+            empty="Không có yêu cầu hàng."
+            rows={view.route.supply_plan.targets.map(target => {
+              const stop = view.stops.find(s => s.request_id === target.request_id);
+              const targetLines = completedSupply.lines?.filter(line => line.request_id === target.request_id) || [];
+              return {
+                id: target.request_id,
+                cells: [
+                  stop?.tracking_code || 'SOS',
+                  targetLines.map(line => <div key={line.item_name}>
+                    {line.item_name}: {Number(line.reserved_quantity).toLocaleString('vi-VN')} {line.unit_name}
+                    {Number(line.shortfall_quantity) > 0 && <small className="route-supply-shortfall">Còn thiếu {Number(line.shortfall_quantity).toLocaleString('vi-VN')} {line.unit_name}</small>}
+                  </div>),
+                  targetLines.some(line => Boolean(line.delivered_at)) ? 'Đã giao tại SOS' : 'Chưa xác nhận',
+                ],
+              };
+            })}
+          />
+        </section>
       )}
       <div className="mission-itinerary"><DetailRecordTable
         recordKey={missionId}

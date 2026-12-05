@@ -203,7 +203,7 @@ export class DriveQueriesService {
     const session = await this.sessions.require(request);
     const permissions: Permission[] = ['DONATION_DRIVE_MANAGE', 'DONATION_INTAKE', 'DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-drives', user_id: session.userId, grants: session.grants, status: query.status ?? null,
-      ...(query.q ? { q: query.q } : {}) };
+      ...(query.q ? { q: query.q } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
@@ -213,6 +213,8 @@ export class DriveQueriesService {
       values.push(query.status);
       conditions.push(`d.status=$${values.length}`);
     }
+    if (query.from) conditions.push(`d.opens_at >= $${values.push(query.from)}::timestamptz`);
+    if (query.to) conditions.push(`d.opens_at < $${values.push(query.to)}::timestamptz`);
     const pattern = searchPattern(query.q);
     if (pattern) {
       const parameter = `$${values.push(pattern)}`;

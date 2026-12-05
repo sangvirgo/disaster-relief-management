@@ -13,6 +13,12 @@ export class CampaignPageQueryDto {
 }
 
 export class CampaignListQueryDto extends CampaignPageQueryDto {
+  @IsOptional() @IsDateString()
+  declare from?: string;
+
+  @IsOptional() @IsDateString()
+  declare to?: string;
+
   @IsOptional() @IsIn(['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'])
   declare status?: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
 

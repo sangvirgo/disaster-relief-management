@@ -54,6 +54,7 @@ interface NeedRow {
 interface Scenario {
   warehouseStatus: string;
   primaries: string[];
+  shortfallCampaigns: string[];
   needs: NeedRow[];
   stock: Array<{ warehouse_id: string; item_id: string; on_hand: string; reserved: string }>;
   backups: Array<{ campaign_id: string; warehouse_id: string }>;
@@ -66,6 +67,7 @@ function baseScenario(overrides: Partial<Scenario> = {}): Scenario {
   return {
     warehouseStatus: 'ACTIVE',
     primaries: [CAMP_A],
+    shortfallCampaigns: [],
     needs: [{ campaign_id: CAMP_A, item_id: WATER, source: 'DECLARED', requested: '100', committed: '0', item_name: 'Nước uống', scale: 0 }],
     stock: [{ warehouse_id: W, item_id: WATER, on_hand: '20.000', reserved: '0.000' }],
     backups: [],
@@ -122,6 +124,7 @@ class FakeDb {
     if (sql.includes('SELECT DISTINCT cw.warehouse_id')) return s.warehouseIds.map((warehouse_id) => ({ warehouse_id }));
     if (sql.includes('SELECT status FROM warehouse')) return [{ status: s.warehouseStatus }];
     if (sql.includes("cw.role='PRIMARY' AND s.status = ANY")) return s.primaries.map((campaign_id) => ({ campaign_id }));
+    if (sql.includes('SELECT DISTINCT c.campaign_id FROM supply_request s')) return s.shortfallCampaigns.map((campaign_id) => ({ campaign_id }));
     if (sql.includes('fc.campaign_id, rn.item_id, rn.source')) return s.needs.map((need) => ({ ...need }));
     if (sql.includes("cw.role='BACKUP'")) return s.backups.map((backup) => ({ ...backup }));
     if (sql.includes('FROM stock_balance sb')) return s.stock.map((stock) => ({ ...stock }));
@@ -233,6 +236,13 @@ function fixtures(scenario: Scenario = baseScenario()) {
 }
 
 describe('SupplyGapsService.recompute', () => {
+  it('keeps a donation draft for a routed request shortfall at a non-primary warehouse', async () => {
+    const fx = fixtures(baseScenario({ primaries: [], shortfallCampaigns: [CAMP_A] }));
+    const result = await fx.service.recompute(W);
+    expect(result).toMatchObject({ failed: 0 });
+    expect(fx.db.rows[0]).toMatchObject({ severity: 'RED', campaign_ids: [CAMP_A] });
+    expect(fx.db.rows[0]?.draft).toMatchObject({ intake_warehouse_id: W, campaign_id: CAMP_A });
+  });
   it('lets operations refresh suggestions without creating a drive, and rejects coordinator writes', async () => {
     const fx = fixtures();
     await expect(fx.service.refresh(fx.request)).resolves.toEqual({ warehouses: 1, failed: 0 });

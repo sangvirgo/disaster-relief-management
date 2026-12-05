@@ -358,7 +358,6 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
       <input id="warehouse-draft-name" autoFocus required maxLength={200} value={draftName} onChange={event => { setDraftName(event.target.value); draftKey.current = null; }} placeholder="Nhập tên kho" />
       <button type="submit" className="warehouse-map-editor__confirm" aria-label={draftBusy ? 'Đang tạo kho' : 'Xác nhận tạo kho'} title={draftName.trim() ? 'Xác nhận tạo kho' : 'Nhập tên kho để xác nhận'} disabled={draftBusy || !draftName.trim() || radiusInvalid}>{draftBusy ? '…' : '✓'}</button>
     </div>
-    <label>Bán kính phục vụ (km)<input type="number" min="0.5" max="200" step="0.5" value={draft.radiusM / 1000} disabled={draftBusy} onChange={event => { const radiusM = Number(event.target.value) * 1000; setDraft(current => current ? { ...current, radiusM } : current); draftKey.current = null; }} /></label>
     {draftError && <p className="notice error" role="alert">{draftError}</p>}
     {radiusInvalid && <p className="notice error" role="alert">Bán kính phải từ 0,5 đến 200 km.</p>}
   </form>;

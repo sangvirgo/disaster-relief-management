@@ -86,6 +86,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
   const [zoom, setZoom] = useState(6);
   const [densityStatus, setDensityStatus] = useState<DensityStatus>('unverified');
   const [densityCategory, setDensityCategory] = useState('');
+  const [legendOpen, setLegendOpen] = useState(false);
   const [data, setData] = useState<Suggestions | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -381,9 +382,9 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
         <span role="status">{heat.loading ? 'Đang tải mật độ…' : <><strong>{heat.total}</strong> SOS · 7 ngày gần đây</>}</span>
         <span className="density-bar__legend">Ít <i aria-hidden="true" /> Nhiều</span>
       </div>}
-          <details className="map-legend">
-            <summary>ⓘ Chú giải</summary>
-            <div className="map-legend__body">
+          <div className="map-legend">
+            <button type="button" className="map-legend__toggle" aria-expanded={legendOpen} onClick={() => setLegendOpen(value => !value)}>ⓘ Chú giải</button>
+            {legendOpen && <div className="map-legend__body">
               <span><i className="map-sos-swatch map-sos-swatch--linked" aria-hidden="true" /> SOS đã gắn chiến dịch</span>
               <span><i className="map-sos-swatch map-sos-swatch--unassigned" aria-hidden="true" /> SOS cần phân vùng</span>
               <span><i className="map-sos-swatch map-sos-swatch--urgent" aria-hidden="true" /> Ưu tiên P1</span>
@@ -391,8 +392,8 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
               <span><i className="map-note-swatch map-note-swatch--dashed" aria-hidden="true" /> Tạm dừng hoặc bản nháp</span>
               <span>Số trong chấm: nhiều SOS gần nhau, bấm để phóng to.</span>
               <span>Nhấp đúp vòng chiến dịch để chỉnh vùng.</span>
-            </div>
-          </details>
+            </div>}
+          </div>
         </>}
         alert={data && data.total > 0 ? <button type="button" className="campaign-map-alert"
           onClick={() => document.getElementById('sos-unassigned')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>

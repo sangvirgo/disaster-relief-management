@@ -8,6 +8,12 @@ import { SearchTerm } from '@c48/technical/pagination/search';
 const decimalValue = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
 
 export class DonationDisputePageQueryDto {
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
   @IsOptional() @IsIn(['OPEN', 'RESOLVED'])
   status?: 'OPEN' | 'RESOLVED';
 

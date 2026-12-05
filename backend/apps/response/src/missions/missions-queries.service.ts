@@ -154,10 +154,12 @@ export class MissionsQueriesService {
           AND ($3::timestamptz IS NULL OR (m.created_at,m.id)>($3::timestamptz,$4::uuid))
           AND ($6::text[] IS NULL OR m.status=ANY($6::text[]))
           AND ($7::text IS NULL OR r.tracking_code ILIKE $7 ESCAPE '!' OR t.name ILIKE $7 ESCAPE '!' OR m.id::text ILIKE $7 ESCAPE '!')
+          AND ($8::timestamptz IS NULL OR m.created_at >= $8::timestamptz)
+          AND ($9::timestamptz IS NULL OR m.created_at < $9::timestamptz)
         ORDER BY m.created_at,m.id LIMIT $5`,
       [session.userId, teamIds, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1,
         query.status ? [query.status] : query.view && query.view !== 'all' ? [...MISSION_VIEW_STATUSES[query.view]] : null,
-        searchPattern(query.q)],
+        searchPattern(query.q), query.from ?? null, query.to ?? null],
     ) as MissionRow[];
     const more = rows.length > limit;
     const page = rows.slice(0, limit);

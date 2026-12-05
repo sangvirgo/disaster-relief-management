@@ -45,6 +45,8 @@ export interface SupplyRequestRow {
 }
 
 export interface SupplyLineRow {
+  request_id: string;
+  target_delivered_at: Date | string | null;
   supply_request_id: string;
   item_id: string;
   item_name: string;
@@ -64,9 +66,11 @@ export const supplyRequestSelect = `SELECT s.routed_delivery,s.delivered_at,s.id
     s.cancelled_by,s.cancelled_at,s.cancel_reason,s.version,s.created_at,s.updated_at
   FROM supply_request s JOIN warehouse w ON w.id=s.warehouse_id`;
 
-export const supplyLineSelect = `SELECT l.supply_request_id,l.item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name,u.scale AS unit_scale,
+export const supplyLineSelect = `SELECT l.supply_request_id,c.request_id,t.delivered_at AS target_delivered_at,l.item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name,u.scale AS unit_scale,
     l.relief_need_id,l.commitment_id,l.requested_quantity::text,l.reserved_quantity::text
-  FROM supply_request_line l JOIN item i ON i.id=l.item_id JOIN unit u ON u.code=i.unit_code`;
+  FROM supply_request_line l JOIN relief_need n ON n.id=l.relief_need_id JOIN fulfillment_cycle c ON c.id=n.cycle_id
+    LEFT JOIN supply_request_target t ON t.supply_request_id=l.supply_request_id AND t.request_id=c.request_id
+    JOIN item i ON i.id=l.item_id JOIN unit u ON u.code=i.unit_code`;
 
 export function iso(value: Date | string | null): string | null {
   return value === null ? null : new Date(value).toISOString();
@@ -150,6 +154,8 @@ function lineView(line: SupplyLineRow): Record<string, unknown> {
   const requested = quantityUnits(line.requested_quantity, scale);
   const reserved = quantityUnits(line.reserved_quantity, scale);
   return {
+    request_id: line.request_id,
+    delivered_at: iso(line.target_delivered_at ?? null),
     item_id: line.item_id,
     item_name: line.item_name,
     unit_code: line.unit_code,
@@ -202,6 +208,13 @@ export function teamView(row: SupplyRequestRow, lines: readonly SupplyLineRow[])
  * Only reserved quantities are shown, because only they wait on the shelf.
  */
 export function warehouseQueueView(row: SupplyRequestRow, lines: readonly SupplyLineRow[]): Record<string, unknown> {
+  const grouped = new Map<string, { line: SupplyLineRow; units: bigint }>();
+  for (const line of lines) {
+    const units = quantityUnits(line.reserved_quantity, Number(line.unit_scale));
+    if (units <= 0n) continue;
+    const previous = grouped.get(line.item_id);
+    grouped.set(line.item_id, { line, units: (previous?.units ?? 0n) + units });
+  }
   return {
     id: row.id,
     team_name: row.team_name,
@@ -212,16 +225,15 @@ export function warehouseQueueView(row: SupplyRequestRow, lines: readonly Supply
     cancelled_at: iso(row.cancelled_at),
     version: Number(row.version),
     created_at: iso(row.created_at),
-    lines: lines
-      .filter((line) => quantityUnits(line.reserved_quantity, Number(line.unit_scale)) > 0n)
-      .map((line) => {
+    lines: [...grouped.values()]
+      .map(({line,units}) => {
         const scale = Number(line.unit_scale);
         return {
           item_id: line.item_id,
           item_name: line.item_name,
           unit_code: line.unit_code,
           unit_name: line.unit_name,
-          quantity: decimalFromUnits(quantityUnits(line.reserved_quantity, scale), scale),
+          quantity: decimalFromUnits(units, scale),
         };
       }),
   };

@@ -29,10 +29,9 @@ type Team = {
   position: { age_s: number; accuracy_m?: number | null; source?: string; location?: { coordinates: [number, number] } } | null;
 };
 const TEAM_KIND: Record<string, string> = { VOLUNTEER: 'Đội tình nguyện', MILITARY: 'Lực lượng vũ trang', GOVERNMENT: 'Lực lượng chính quyền', OTHER: 'Đơn vị khác' };
-const REPORTING: Record<string, string> = { APP: 'Đội tự cập nhật trên ứng dụng', COORDINATOR: 'Điều phối viên cập nhật thay đội' };
 const POSITION_SOURCE: Record<string, string> = { GPS: 'GPS của đội', MANUAL_PIN: 'Đội tự ghim', COORDINATOR_REPORTED: 'Điều phối viên cập nhật' };
 
-/** At-a-glance facts for the team dialog: availability, how it reports, where it was last seen. */
+/** At-a-glance facts for the team dialog. */
 function TeamFacts({ team }: { team: Team }) {
   const address = useApproximateAddress(team.position?.location?.coordinates);
   const ready = team.status === 'ACTIVE' && team.availability === 'AVAILABLE';
@@ -43,7 +42,6 @@ function TeamFacts({ team }: { team: Team }) {
       {team.kind && <span className="team-chip">{TEAM_KIND[team.kind] ?? 'Đơn vị khác'}</span>}
     </div>
     <dl className="team-facts__grid">
-      <div><dt>Cách cập nhật</dt><dd>{team.reporting_mode ? REPORTING[team.reporting_mode] ?? 'Chưa rõ' : 'Chưa rõ'}</dd></div>
       <div><dt>Vị trí gần nhất</dt><dd className={team.position ? (fresh ? 'is-fresh' : 'is-stale') : 'is-stale'}>
         {address}
         {team.position && <small>{positionAge(team.position.age_s)}</small>}

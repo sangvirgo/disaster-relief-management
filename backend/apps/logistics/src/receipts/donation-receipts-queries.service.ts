@@ -30,7 +30,8 @@ export class DonationReceiptsQueriesService {
     const permissions: Permission[] = ['DONATION_INTAKE', 'DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-deliveries', user_id: session.userId, grants: session.grants,
       drive_id: query.drive_id ?? null, campaign_id: query.campaign_id ?? null,
-      warehouse_id: query.warehouse_id ?? null, status: query.status ?? null, ...(query.q ? { q: query.q } : {}) };
+      warehouse_id: query.warehouse_id ?? null, status: query.status ?? null, ...(query.q ? { q: query.q } : {}),
+      from: query.from ?? null, to: query.to ?? null };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validTimeCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
 
@@ -40,6 +41,8 @@ export class DonationReceiptsQueriesService {
     if (query.campaign_id) conditions.push(`d.campaign_id=$${values.push(query.campaign_id)}`);
     if (query.warehouse_id) conditions.push(`d.intake_warehouse_id=$${values.push(query.warehouse_id)}`);
     if (query.status) conditions.push(`dd.status=$${values.push(query.status)}`);
+    if (query.from) conditions.push(`dd.created_at >= $${values.push(query.from)}::timestamptz`);
+    if (query.to) conditions.push(`dd.created_at < $${values.push(query.to)}::timestamptz`);
     const deliveryPattern = searchPattern(query.q);
     if (deliveryPattern) {
       const parameter = `$${values.push(deliveryPattern)}`;
@@ -104,13 +107,15 @@ export class DonationReceiptsQueriesService {
     const session = await this.sessions.require(request);
     const permissions: Permission[] = ['DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-disputes', user_id: session.userId, grants: session.grants,
-      status: query.status ?? null, ...(query.q ? { q: query.q } : {}) };
+      status: query.status ?? null, ...(query.q ? { q: query.q } : {}), from: query.from ?? null, to: query.to ?? null };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validTimeCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
 
     const values: unknown[] = [];
     const conditions = [driveScopeSql(session.grants, values, permissions, 'd')];
     if (query.status) conditions.push(`dis.status=$${values.push(query.status)}`);
+    if (query.from) conditions.push(`dis.opened_at >= $${values.push(query.from)}::timestamptz`);
+    if (query.to) conditions.push(`dis.opened_at < $${values.push(query.to)}::timestamptz`);
     const disputePattern = searchPattern(query.q);
     if (disputePattern) {
       const parameter = `$${values.push(disputePattern)}`;
