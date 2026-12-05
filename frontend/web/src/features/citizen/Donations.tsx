@@ -727,7 +727,11 @@ export function Donations({ user }: { user: Me | null }) {
                     Number(line.accepted_quantity ?? 0) > 0 ||
                     Number(line.held_quantity ?? 0) > 0 ||
                     Number(line.rejected_quantity ?? 0) > 0
-                  )).map((line, i) => {
+                  )).sort((a, b) => {
+                    const aOutside = a.declared_quantity == null ? 1 : 0;
+                    const bOutside = b.declared_quantity == null ? 1 : 0;
+                    return aOutside - bOutside;
+                  }).map((line, i) => {
                   const declared = tracking.declaration?.lines.find((item) => item.item_id === line.item_id);
                   const itemName = line.item_name || declared?.item_name || `Vật phẩm ${i + 1}`;
                   const unitName = itemUnitName(line.item_id, line.unit_name || declared?.unit_name);

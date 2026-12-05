@@ -1095,6 +1095,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                           const hasDeclared = line.declared_quantity != null && Number(line.declared_quantity) > 0;
                           const hasCounted = Number(line.counted_quantity ?? 0) > 0 || Number(line.accepted_quantity ?? 0) > 0 || Number(line.held_quantity ?? 0) > 0 || Number(line.rejected_quantity ?? 0) > 0;
                           return hasDeclared || hasCounted;
+                        }).sort((a, b) => {
+                          const aOutside = Array.isArray(a.flags) && a.flags.includes('UNEXPECTED_ITEM') ? 1 : 0;
+                          const bOutside = Array.isArray(b.flags) && b.flags.includes('UNEXPECTED_ITEM') ? 1 : 0;
+                          return aOutside - bOutside;
                         }).map((line, index) => (
                           <tr key={string(line.item_id) || index}>
                             <th scope="row">
