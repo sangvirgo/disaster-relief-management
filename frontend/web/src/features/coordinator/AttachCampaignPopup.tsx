@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, ApiError, newCommandKey } from '../../api/client';
+import { useCursorNav } from '../../api/useCursorNav';
+import { DetailSurface } from '../../components/DetailSurface';
+import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
+import { Pager } from '../../components/ui/Pager';
+
+type CampaignOption = { id: string; name: string; center: { lat: number; lng: number } | null };
+type CampaignPage = { items: CampaignOption[]; more: boolean; cursor?: string };
+const CAMPAIGN_PICKER_PAGE_SIZE = 8;
+
+function distanceKm(location: [number, number] | undefined, center: CampaignOption['center']) {
+  if (!location || !center) return null;
+  const [lng, lat] = location;
+  const rad = Math.PI / 180;
+  const a = Math.sin((center.lat - lat) * rad / 2) ** 2
+    + Math.cos(lat * rad) * Math.cos(center.lat * rad) * Math.sin((center.lng - lng) * rad / 2) ** 2;
+  return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+export function AttachCampaignPopup({ requestId, version, location, candidateIds = [], onSuccess, onStale }: {
+  requestId: string; version: number; location?: [number, number]; candidateIds?: string[] | null;
+  onSuccess: () => void; onStale: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor, prevPage, page] = useCursorNav<string>('');
+  const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
+  const [next, setNext] = useState('');
+  const [selected, setSelected] = useState<CampaignOption | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const pendingKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setCursor(''); setQuery(search.trim()); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, setCursor]);
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setLoading(true);
+    setError('');
+    const params = new URLSearchParams({ status: 'ACTIVE', limit: String(CAMPAIGN_PICKER_PAGE_SIZE) });
+    if (query) params.set('q', query);
+    if (cursor) params.set('cursor', cursor);
+    api<CampaignPage>('response', `/campaigns?${params}`)
+      .then((result) => {
+        if (!live) return;
+        setCampaigns(result.items);
+        setNext(result.more ? result.cursor || '' : '');
+      })
+      .catch((cause) => {
+        if (live) { setCampaigns([]); setNext(''); setError(cause instanceof Error ? cause.message : 'Không thể tải chiến dịch.'); }
+      })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [open, query, cursor, revision]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || busy) return;
+    if (!(await confirmAction('Xác nhận gắn yêu cầu này vào chiến dịch đã chọn?'))) return;
+    setBusy(true);
+    setError('');
+    pendingKey.current ||= newCommandKey();
+    try {
+      await api('response', `/requests/${requestId}/attach-campaign`, {
+        method: 'POST', body: { campaign_id: selected.id, expected_version: version }, idempotencyKey: pendingKey.current,
+      });
+      pendingKey.current = null;
+      setOpen(false);
+      toast.success('Đã gắn SOS vào chiến dịch cứu trợ.');
+      onSuccess();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa gắn được SOS vào chiến dịch.');
+      if (cause instanceof ApiError && ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'].includes(cause.code)) {
+        pendingKey.current = null;
+        onStale();
+      }
+    } finally { setBusy(false); }
+  }
+
+  return <div className="secondary-command">
+    <div className="sos-action-entry">
+      <button type="button" className="button secondary" onClick={() => setOpen(true)}>Gắn vào chiến dịch cứu trợ</button>
+      <DetailSurface modal open={open} onClose={() => setOpen(false)} label="Gắn vào chiến dịch cứu trợ"
+        heading={<span className="attach-campaign-heading"><img src="/reliva-logo.png" alt="" />Gắn vào chiến dịch cứu trợ</span>}
+        className="attach-campaign-dialog" scrollBody>
+        <form className="attach-campaign-form" onSubmit={(event) => { void submit(event); }}>
+          <div className="attach-campaign-search" data-static-label>
+            <label htmlFor="attach-campaign-search">Tìm chiến dịch</label>
+            <input id="attach-campaign-search" type="search" value={search} placeholder="Nhập tên chiến dịch…"
+              onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          <div className="attach-campaign-results" role="region" aria-label="Danh sách chiến dịch" tabIndex={0}>
+            {loading ? <p className="empty" role="status">Đang tải chiến dịch…</p>
+              : error ? <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision((value) => value + 1)}>Thử lại</button></p>
+                : campaigns.length ? <table className="operations-record-table attach-campaign-table">
+                  <thead><tr><th scope="col">Chiến dịch</th><th scope="col">Khoảng cách</th><th scope="col">Thao tác</th></tr></thead>
+                  <tbody>{campaigns.map((campaign) => <tr key={campaign.id}>
+                    <th scope="row">{campaign.name}{candidateIds?.includes(campaign.id) && <small className="attach-campaign-nearby">Trong vùng SOS</small>}</th>
+                    <td>{distanceKm(location, campaign.center) === null ? '—' : `${distanceKm(location, campaign.center)} km`}</td>
+                    <td><button type="button" className="button secondary" aria-pressed={selected?.id === campaign.id}
+                      onClick={() => { setSelected(campaign); pendingKey.current = null; }}>
+                      {selected?.id === campaign.id ? 'Đã chọn' : 'Chọn'}
+                    </button></td>
+                  </tr>)}</tbody>
+                </table> : <p className="empty">Không tìm thấy chiến dịch đang hoạt động phù hợp.</p>}
+          </div>
+          <Pager page={page} hasNext={Boolean(next)} loading={loading} onPrev={prevPage}
+            onNext={() => next && setCursor(next)} count={campaigns.length} noun="chiến dịch" />
+          <div className="attach-campaign-footer">
+            <span>{selected ? <>Đã chọn: <strong>{selected.name}</strong></> : 'Chưa chọn chiến dịch.'}</span>
+            <button className="button" disabled={!selected || busy}>{busy ? 'Đang gắn…' : 'Gắn vào chiến dịch cứu trợ'}</button>
+          </div>
+        </form>
+      </DetailSurface>
+    </div>
+  </div>;
+}

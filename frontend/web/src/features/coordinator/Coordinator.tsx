@@ -19,6 +19,7 @@ import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionO
 import { RequestTimeline } from './RequestTimeline';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
+import { AttachCampaignPopup } from './AttachCampaignPopup';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
@@ -513,15 +514,6 @@ const advisoryFailureLabels: Record<string, string> = {
   AI_INVALID_OUTPUT: 'AI đã trả dữ liệu không hợp lệ nên hệ thống không sử dụng kết quả.',
   AI_DISABLED: 'Chức năng AI hiện chưa được bật.',
 };
-function campaignDistanceMeters(point: [number, number], center: { lat: number; lng: number } | null): number {
-  if (!center) return Number.POSITIVE_INFINITY;
-  const [lng, lat] = point;
-  const latRadians = (center.lat - lat) * Math.PI / 180;
-  const lngRadians = (center.lng - lng) * Math.PI / 180;
-  const meanLatitude = (center.lat + lat) * Math.PI / 360;
-  return Math.hypot(latRadians, lngRadians * Math.cos(meanLatitude)) * 6_371_000;
-}
-
 function advisoryScoreLabel(score: number | null, level: string | null): string {
   if (score === null || !level || !advisoryLevelLabels[level]) return 'Chưa đủ thông tin để đánh giá';
   return `${advisoryLevelLabels[level]} · ${score}/100`;
@@ -604,32 +596,16 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selected, toggleMap]);
-  const [campaignOptions, setCampaignOptions] = useState<{
-    value: string; label: string; center: { lat: number; lng: number } | null
-  }[]>([]);
+  const [attachedCampaign, setAttachedCampaign] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
+    const id = detail?.campaign_id;
+    if (!id) return;
     let live = true;
-    async function loadCampaigns() {
-      try {
-        const campaigns: { id: string; name: string; status: string; center: { lat: number; lng: number } | null }[] = [];
-        let cursor = '';
-        do {
-          const query = new URLSearchParams({ limit: '100' });
-          if (cursor) query.set('cursor', cursor);
-          const page = await api<{ items: typeof campaigns; more: boolean; cursor?: string }>('response', `/campaigns?${query}`);
-          campaigns.push(...page.items);
-          cursor = page.more ? page.cursor || '' : '';
-        } while (cursor);
-        if (live) setCampaignOptions(campaigns
-          .filter((campaign) => campaign.status === 'ACTIVE')
-          .map((campaign) => ({ value: campaign.id, label: campaign.name, center: campaign.center })));
-      } catch {
-        if (live) setCampaignOptions([]);
-      }
-    }
-    void loadCampaigns();
+    api<{ id: string; name: string }>('response', `/campaigns/${id}`)
+      .then((campaign) => { if (live) setAttachedCampaign(campaign); })
+      .catch(() => { if (live) setAttachedCampaign(null); });
     return () => { live = false; };
-  }, [revision]);
+  }, [detail?.campaign_id]);
   const refreshReasonRef = useRef<'success' | 'stale' | null>(null);
   const detailPanelRef = useRef<HTMLElement | null>(null);
   const listScrollRef = useRef(0);
@@ -933,7 +909,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         <div className="sos-decision__ai-head">
           <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> Đánh giá của AI</span>
           {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
-          {done && ai.source === 'DEMO_FIXTURE' && <span className="sos-decision__ai-tag">Dữ liệu mẫu</span>}
           {done && extracted?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
         </div>
@@ -1045,7 +1020,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     if (nextTerm === queueSearchTerm) setRevision((value) => value + 1);
     else setQueueSearchTerm(nextTerm);
   }
-  function returnToList() {
+  const returnToList = useCallback(() => {
     const url = new URL(window.location.href);
     url.searchParams.delete('sos_id');
     url.searchParams.delete('sos_tab');
@@ -1056,7 +1031,20 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setUpdateMessage('');
     onRequestClosed?.();
     requestAnimationFrame(() => window.scrollTo({ top: listScrollRef.current }));
-  }
+  }, [onRequestClosed]);
+  useEffect(() => {
+    if (!selected) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented ||
+        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      event.preventDefault();
+      returnToList();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [selected, returnToList]);
   useEffect(() => { if (activeTab === 'dispatch') setMapHidden(true); }, [activeTab]);
   function changeTab(tab: SosTab) {
     setActiveTab(tab);
@@ -1153,7 +1141,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           </>
         )}
       </section>}
-      {selected && <section className="card coordinator-detail-surface sos-detail-page"><button type="button" className="text-action sos-back-to-list" onClick={returnToList}>← Danh sách SOS</button><section
+      {selected && <section className="card coordinator-detail-surface sos-detail-page"><button type="button" className="sos-back-to-list" onClick={returnToList} aria-keyshortcuts="Escape" title="Quay về danh sách SOS"><span aria-hidden="true">←</span> Danh sách SOS</button><section
         className="queue-detail-card"
         ref={detailPanelRef}
       >
@@ -1217,7 +1205,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
               <div className="sos-head__sub sos-head__meta">
                 <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{label(detail.category)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
-                <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? campaignOptions.find(campaign => campaign.value === detail.campaign_id)?.label ?? 'Chiến dịch đã gắn' : 'Chưa có chiến dịch'}</strong>
+                <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? (attachedCampaign?.id === detail.campaign_id ? attachedCampaign.name : 'Chiến dịch đã gắn') : 'Chưa có chiến dịch'}</strong>
                   {detail.campaign_id && canSeeUnassigned && !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
                     <fieldset className="sos-strip__action" disabled={claimBlockedBy(detail, currentUserId)}>
                       {secondaryCommand({
@@ -1291,7 +1279,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 <div><dt>Khu vực</dt><dd><NearbyAddress coordinates={detail.subject.location?.coordinates} /></dd></div>
                 {detail.report_mode === 'PROXY' && <div><dt>Báo hộ</dt><dd>{detail.subject.reporter_relationship || 'Chưa rõ quan hệ'}{detail.subject.beneficiary_contact_phone ? ` · ${detail.subject.beneficiary_contact_phone}` : ''}</dd></div>}
                 {detail.subject.alternate_contact?.phone && <div><dt>Liên hệ khác</dt><dd>{[detail.subject.alternate_contact.name, detail.subject.alternate_contact.phone].filter(Boolean).join(' · ')}</dd></div>}
-                {detail.campaign_id && <div><dt>Chiến dịch</dt><dd>{campaignOptions.find((campaign) => campaign.value === detail.campaign_id)?.label ?? 'Chiến dịch đã gắn'}</dd></div>}
+                {detail.campaign_id && <div><dt>Chiến dịch</dt><dd>{attachedCampaign?.id === detail.campaign_id ? attachedCampaign.name : 'Chiến dịch đã gắn'}</dd></div>}
               </dl>
               {detail.status === 'DUPLICATE' && <div className="sos-profile__duplicate">{detail.canonical ? (
                 <>
@@ -1438,25 +1426,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <div className="sos-tab-group sos-action-row" hidden={activeTab !== 'dispatch'}>
               {canSeeUnassigned && !detail.campaign_id && !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <div className="dispatch-campaign-bar">
                 <span><span aria-hidden="true">⚑</span> SOS chưa thuộc chiến dịch nào</span>
-                {secondaryCommand({
-                  title: 'Gắn vào chiến dịch cứu trợ',
-                  service: 'response',
-                  path: `/requests/${detail.id}/attach-campaign`,
-                  version: detail.version,
-                  fields: [
-                    { name: 'campaign_id', label: 'Chiến dịch', type: 'choice-cards', required: true, searchable: true,
-                      options: [...campaignOptions].sort((a, b) =>
-                        Number(Boolean(detail.campaign_candidate_ids?.includes(b.value))) - Number(Boolean(detail.campaign_candidate_ids?.includes(a.value))) ||
-                        campaignDistanceMeters(detail.subject.location?.coordinates ?? [0, 0], a.center) -
-                        campaignDistanceMeters(detail.subject.location?.coordinates ?? [0, 0], b.center))
-                        .map(({ value, label: name, center }) => {
-                          const distance = detail.subject.location && center
-                            ? campaignDistanceMeters(detail.subject.location.coordinates, center) : null;
-                          return { value, label: `${detail.campaign_candidate_ids?.includes(value) ? 'Trong vùng · ' : ''}${name}${distance === null ? '' : ` · cách khoảng ${Math.round(distance / 1000)} km`}` };
-                        }) },
-                  ],
-                  warning: 'Xác nhận gắn yêu cầu này vào chiến dịch đã chọn?',
-                })}
+                <AttachCampaignPopup requestId={detail.id} version={detail.version}
+                  location={detail.subject.location?.coordinates} candidateIds={detail.campaign_candidate_ids}
+                  onSuccess={done} onStale={refreshAfterConflict} />
               </div>}
               {detail.timeline.items.some((event) => event.event_type === 'AUTHORITY_REFERRED') && (
                 <p className="notice sos-referral-status" role="status">

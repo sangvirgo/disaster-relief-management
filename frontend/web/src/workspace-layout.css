@@ -13,15 +13,34 @@
 .workspace-table .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .workspace-table__unread th { color: #2458da; }
 .workspace-table__actions, .donation-drive-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.suggestion-table { min-width: 1080px; }
+.suggestion-table { min-width: 0; table-layout: fixed; }
+.suggestion-table thead th:first-child { width: 25%; }
+.suggestion-table thead th:nth-child(2) { width: 34%; }
+.suggestion-table thead th:last-child { width: 41%; }
+.suggestion-table tbody th, .suggestion-table tbody td { min-width: 0; overflow-wrap: anywhere; }
+.suggestion-table .suggestion-code-link { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.suggestion-table__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.suggestion-table__urgent { color: var(--color-emergency-dark); font-weight: 800; }
+.suggestion-table__nearest strong { display: block; font-weight: 600; }
+.suggestion-table__nearest small { display: block; margin-top: 4px; color: var(--color-text-secondary); }
 .suggestion-table .is-highlighted { background: #edf5ff; }
-.suggestion-table__actions { min-width: 230px; }
+.suggestion-table__actions { min-width: 0; }
 .suggestion-table__attach { display: flex; gap: 6px; align-items: start; }
-.suggestion-table__attach > :first-child { flex: 1; min-width: 150px; }
+.suggestion-table__attach > :first-child { flex: 1 1 auto; min-width: 0; max-width: 260px; }
+.suggestion-table__attach > .button { flex: 0 0 auto; }
 .suggestion-table__more, .suggestion-comparison { margin-top: 8px; font-size: 12px; }
 .suggestion-table summary { color: #2458da; cursor: pointer; }
 .suggestion-table__more[open] { display: grid; gap: 8px; }
 .suggestion-comparison .workspace-table-scroll { max-width: 480px; margin-top: 8px; }
+@media (max-width: 700px) {
+  .suggestion-table th, .suggestion-table td { padding: 9px 7px; }
+  .suggestion-table thead th:first-child { width: 29%; }
+  .suggestion-table thead th:nth-child(2) { width: 32%; }
+  .suggestion-table thead th:last-child { width: 39%; }
+  .suggestion-table__attach { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .suggestion-table__attach > :first-child { max-width: none; }
+  .suggestion-table__attach > .button { justify-self: start; }
+}
 .donation-history-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .donation-history-layout > * { min-width: 0; }
 .donation-history-layout > .card { margin: 0; }

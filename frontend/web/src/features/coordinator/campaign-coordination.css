@@ -415,7 +415,6 @@
 .hotspots { display: grid; gap: 14px; min-width: 0; }
 .hotspots__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .hotspots__header h2 { margin: 2px 0 4px; }
-.common-queue-suggestions .suggestion-table__distance { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hotspots__header p { margin: 0; max-width: 62ch; }
 .hotspots__suggestion {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;

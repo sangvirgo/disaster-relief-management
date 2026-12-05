@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import './weather-layers.css';
+import { isVietnamStormEvent } from './stormRegion';
 import {
   TEMP_STOPS, WIND_STOPS, WeatherField, rampCss,
   type FieldMode, type Grid, type GridPoint,
@@ -122,7 +123,8 @@ async function loadStorms(map: L.Map, signal: AbortSignal): Promise<Storm[]> {
   const list = await fetch('https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP?eventlist=TC', { signal });
   if (!list.ok) throw new Error('storm');
   const events = ((await list.json()) as { features?: GdacsFeature[] }).features ?? [];
-  const current = events.filter((f) => f.properties.eventtype === 'TC' && String(f.properties.iscurrent) === 'true');
+  const current = events.filter((f) => f.properties.eventtype === 'TC' &&
+    String(f.properties.iscurrent) === 'true' && isVietnamStormEvent(f));
   ensurePane(map, 'weather-storm', 450, true);
   const storms: Storm[] = [];
 
@@ -201,6 +203,32 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
   const [gridTick, setGridTick] = useState(0);
   const [zoomTooFar, setZoomTooFar] = useState(false);
   const mode: FieldMode | null = active.wind ? 'wind' : active.temp ? 'temp' : null;
+
+  // Weather controls sit above the Leaflet canvas. Their wheel events otherwise scroll the page.
+  useEffect(() => {
+    const shell = map?.getContainer().parentElement;
+    if (!map || !shell) return;
+    let delta = 0;
+    let timer = 0;
+    let point: L.Point | null = null;
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.target instanceof Element) ||
+        !event.target.closest('.weather-bar, .weather-storms, .weather-legends, .weather-note')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = map.getContainer().getBoundingClientRect();
+      point = L.point(event.clientX - rect.left, event.clientY - rect.top);
+      delta += event.deltaY;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (point && delta) map.setZoomAround(point, map.getZoom() + (delta < 0 ? 1 : -1));
+        delta = 0;
+        point = null;
+      }, 40);
+    };
+    shell.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    return () => { shell.removeEventListener('wheel', onWheel, true); window.clearTimeout(timer); };
+  }, [map]);
 
   const setLayerStatus = (key: LayerKey, value: Status) => setStatus((prev) => ({ ...prev, [key]: value }));
 

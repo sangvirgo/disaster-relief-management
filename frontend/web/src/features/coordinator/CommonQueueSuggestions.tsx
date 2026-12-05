@@ -6,7 +6,6 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { ListFilters } from '../../components/ui/ListFilters';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
-import { timeLabel } from '../../i18n/labels';
 import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
 
@@ -463,7 +462,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
         {requests.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table suggestion-table">
-        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Ưu tiên</th><th scope="col">Phân vùng</th><th scope="col">Chiến dịch gần nhất</th><th scope="col">Km</th><th scope="col">Tiếp nhận</th><th scope="col">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">SOS</th><th scope="col">Chiến dịch gợi ý</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{requests.map((item) => {
           const nearest = item.nearest_campaign;
           const nearestCampaign = nearest && data?.campaigns.find((campaign) => campaign.id === nearest.id);
@@ -483,9 +482,13 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
           return <tr className={highlight === item.id ? 'is-highlighted' : ''} key={item.id} id={`sos-suggestion-${item.id}`}>
             <th scope="row"><button type="button" className="suggestion-code-link" title="Xem vị trí SOS trên bản đồ"
               onClick={() => { setSelectedCampaignId(null); cancelEdit(); setHighlight(item.id); setConflictFocus(item.campaign_match_state === 'CONFLICT' ? item.candidate_campaign_ids : null); setMapFocus({ id: item.id, nonce: Date.now() }); }}>{item.tracking_code}</button>
-              {item.needs_relief_supplies && <small>Cần hàng cứu trợ</small>}</th>
-            <td>{item.priority || '—'}</td><td>{STATE_VI[item.campaign_match_state] ?? item.campaign_match_state}</td>
-            <td>{nearest?.name || 'Chưa có chiến dịch'}
+              <div className="suggestion-table__meta">
+                {item.priority && <span className={item.priority === 'P1' ? 'suggestion-table__urgent' : ''}>{item.priority}</span>}
+                <span>{STATE_VI[item.campaign_match_state] ?? item.campaign_match_state}</span>
+                {item.needs_relief_supplies && <span>Cần hàng cứu trợ</span>}
+              </div></th>
+            <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
+              {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
               {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
                 <div className="workspace-table-scroll"><table className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
                 {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
@@ -493,7 +496,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [] }: { onChanged: (
                   <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
                 </tr>; })}</tbody></table></div>
               </details>}
-            </td><td className="numeric suggestion-table__distance">{nearest ? km(nearest.distance_m) : '—'}</td><td className="workspace-table__time">{timeLabel(item.received_at)}</td>
+            </td>
             <td className="suggestion-table__actions"><div className="suggestion-table__attach">
               <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
                 <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
