@@ -106,13 +106,15 @@ export const IdentityApi = {
       id: string;
       username: string;
       display_name: string;
+      email?: string | null;
+      email_verified_at?: string | null;
       must_change_password?: boolean;
       grants: RoleGrant[];
     }>('/identity/me');
 
-    const { id, username, display_name, must_change_password, grants } = response.data;
+    const { id, username, display_name, email, email_verified_at, must_change_password, grants } = response.data;
     return {
-      user: { id, username, display_name, must_change_password },
+      user: { id, username, display_name, email, email_verified_at, must_change_password },
       grants: grants || [],
     };
   },

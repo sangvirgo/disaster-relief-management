@@ -39,7 +39,17 @@ export interface SupplyTeamRequest {
   version: number;
   created_at: string;
   has_shortfall: boolean;
-  lines: { item_id: string; item_name: string; unit_name: string; requested_quantity: string; reserved_quantity: string; shortfall_quantity: string }[];
+  lines: {
+    request_id?: string;
+    delivered_at?: string | null;
+    item_id: string;
+    item_name: string;
+    unit_code?: string;
+    unit_name: string;
+    requested_quantity: string;
+    reserved_quantity: string;
+    shortfall_quantity: string;
+  }[];
 }
 export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolean }
 export interface SupplySuggestionLine {
@@ -66,9 +76,16 @@ export const LogisticsApi = {
     const items: CatalogItemOption[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 10; page += 1) {
-      const response = await apiClient.get<CollectionPage<CatalogItemOption>>('/logistics/items', { params: { limit: 100, ...(cursor ? { cursor } : {}) } });
+      const response = await apiClient.get<{
+        items: CatalogItemOption[];
+        next_cursor?: string | null;
+        more?: boolean;
+        cursor?: string | null;
+      }>('/logistics/items', {
+        params: { status: 'ACTIVE', limit: 100, ...(cursor ? { cursor } : {}) },
+      });
       items.push(...response.data.items);
-      cursor = response.data.more ? response.data.cursor ?? undefined : undefined;
+      cursor = response.data.next_cursor ?? (response.data.more ? response.data.cursor ?? undefined : undefined);
       if (!cursor) break;
     }
     return items.filter((item) => item.status === 'ACTIVE');
@@ -76,7 +93,7 @@ export const LogisticsApi = {
 
   async createSupplyRequest(
     missionId: string,
-    lines: { item_id: string; quantity: string }[],
+    lines: { request_id?: string; item_id: string; quantity: string }[],
     idempotencyKey: string,
     options?: { request_id?: string; warehouse_id?: string },
   ): Promise<SupplyTeamRequest> {
@@ -89,10 +106,18 @@ export const LogisticsApi = {
     return response.data;
   },
 
-  async deliverSupplyRequest(id: string, version: number, reason: string, idempotencyKey: string): Promise<SupplyTeamRequest> {
+  async deliverSupplyRequest(
+    id: string,
+    version: number,
+    reason: string,
+    idempotencyKey: string,
+    requestId?: string,
+  ): Promise<SupplyTeamRequest> {
+    const payload: Record<string, unknown> = { expected_version: version, reason };
+    if (requestId) payload.request_id = requestId;
     const response = await apiClient.post<SupplyTeamRequest>(
       `/logistics/supply-requests/${id}/deliver`,
-      { expected_version: version, reason },
+      payload,
       { headers: { 'Idempotency-Key': idempotencyKey } },
     );
     return response.data;
@@ -331,6 +356,8 @@ export const LogisticsApi = {
     status?: DonationDeliveryStatus;
     q?: string;
     drive_id?: string;
+    from?: string;
+    to?: string;
     cursor?: string;
     limit?: number;
   } = {}): Promise<CollectionPage<StaffDonationDelivery>> {
@@ -338,6 +365,8 @@ export const LogisticsApi = {
     if (params.status) query.status = params.status;
     if (params.q?.trim()) query.q = params.q.trim();
     if (params.drive_id) query.drive_id = params.drive_id;
+    if (params.from) query.from = params.from;
+    if (params.to) query.to = params.to;
     if (params.cursor) query.cursor = params.cursor;
     const response = await apiClient.get<CollectionPage<StaffDonationDelivery>>('/logistics/donation-deliveries', {
       params: query,
@@ -459,12 +488,16 @@ export const LogisticsApi = {
   async getDonationDisputes(params: {
     status?: 'OPEN' | 'RESOLVED';
     q?: string;
+    from?: string;
+    to?: string;
     cursor?: string;
     limit?: number;
   } = {}): Promise<CollectionPage<DonationDisputeItem>> {
     const query: Record<string, string | number> = { limit: params.limit ?? 20 };
     if (params.status) query.status = params.status;
     if (params.q?.trim()) query.q = params.q.trim();
+    if (params.from) query.from = params.from;
+    if (params.to) query.to = params.to;
     if (params.cursor) query.cursor = params.cursor;
     const response = await apiClient.get<CollectionPage<DonationDisputeItem>>('/logistics/donation-disputes', {
       params: query,
@@ -477,8 +510,22 @@ export const LogisticsApi = {
     disputeId: string,
     resolutionNote: string,
     idempotencyKey = generateUUID(),
-  ): Promise<DonationDisputeItem> {
-    const response = await apiClient.post<DonationDisputeItem>(
+  ): Promise<{
+    id: string;
+    status: 'RESOLVED';
+    delivery_id: string;
+    resolution_note: string | null;
+    opened_at: string;
+    resolved_at: string | null;
+  }> {
+    const response = await apiClient.post<{
+      id: string;
+      status: 'RESOLVED';
+      delivery_id: string;
+      resolution_note: string | null;
+      opened_at: string;
+      resolved_at: string | null;
+    }>(
       `/logistics/donation-disputes/${disputeId}/resolve`,
       { resolution_note: resolutionNote.trim() },
       { headers: { 'Idempotency-Key': idempotencyKey } },

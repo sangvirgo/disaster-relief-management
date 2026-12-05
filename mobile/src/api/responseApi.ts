@@ -178,13 +178,15 @@ export const ResponseApi = {
   async getMyMissions(
     limit = 50,
     cursor?: string,
-    filters?: { view?: 'all' | 'new' | 'active' | 'history'; status?: MissionStatus; q?: string },
+    filters?: { view?: 'all' | 'new' | 'active' | 'history'; status?: MissionStatus; q?: string; from?: string; to?: string },
   ): Promise<CollectionPage<Mission>> {
     const params: Record<string, any> = { limit };
     if (cursor) params.cursor = cursor;
     if (filters?.view) params.view = filters.view;
     if (filters?.status) params.status = filters.status;
     if (filters?.q?.trim()) params.q = filters.q.trim();
+    if (filters?.from) params.from = filters.from;
+    if (filters?.to) params.to = filters.to;
     const response = await apiClient.get<CollectionPage<Mission>>('/response/missions/mine', { params });
     return response.data;
   },
@@ -206,8 +208,8 @@ export const ResponseApi = {
     missionId: string,
     payload: MissionRouteActionPayload,
     idempotencyKey?: string,
-  ): Promise<MissionRouteView> {
-    const response = await apiClient.post<MissionRouteView>(
+  ): Promise<{ id: string; status: MissionStatus; version: number }> {
+    const response = await apiClient.post<{ id: string; status: MissionStatus; version: number }>(
       `/response/missions/${missionId}/route-actions`,
       payload,
       {

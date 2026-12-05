@@ -12,6 +12,8 @@ export interface User {
   id: string;
   username: string;
   display_name: string;
+  email?: string | null;
+  email_verified_at?: string | null;
   must_change_password?: boolean;
 }
 
@@ -256,9 +258,10 @@ export interface MissionRouteStop {
 }
 
 export interface MissionRouteSupplyPlan {
-  warehouse: { id: string; name?: string | null };
+  warehouse: { id: string; name?: string | null; location?: { latitude: number; longitude: number } };
   targets: {
     request_id: string;
+    work_cycle?: number;
     lines: { item_id: string; quantity: string }[];
   }[];
 }
@@ -342,7 +345,12 @@ export interface Mission {
   id: string;
   request_id: string;
   is_routed?: boolean;
-  team: { id: string; name: string };
+  team: {
+    id: string;
+    name: string;
+    reporting_mode?: 'APP' | 'COORDINATOR';
+    external_contact_note?: string | null;
+  };
   version: number;
   work_cycle: number;
   status: MissionStatus;
@@ -414,6 +422,8 @@ export interface RescueTeam {
   reporting_mode: 'APP' | 'COORDINATOR';
   skills: string[];
   position: TeamPositionSummary | null;
+  busy?: boolean;
+  external_contact_note?: string | null;
 }
 
 export type TeamMemberRole = 'LEADER' | 'MEMBER';
@@ -525,6 +535,7 @@ export interface DonationDriveItem {
   item_type_name?: string;
   unit_code: string;
   unit_name: string;
+  scale?: number;
   target_quantity: string;
   accepted_total?: string;
   acceptance_note?: string;
@@ -612,6 +623,7 @@ export interface DonationTrackingDetail {
     opened_at: string;
     resolution_note?: string | null;
   }[];
+  attachments?: (DonationEvidenceReference & { dispute_id?: string | null })[];
 }
 
 export interface DonationEvidenceReference {

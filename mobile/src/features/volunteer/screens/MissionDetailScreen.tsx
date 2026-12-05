@@ -27,7 +27,7 @@ import { TimelineStep } from '../../../components/common/TimelineStep';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode, MobileApiError } from '../../../api/client';
 import { MissionDetail, MissionProgressTarget, MissionStatus } from '../../../types/api';
-import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS } from '../../../constants/labels';
+import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, RECORDED_BASIS_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
@@ -174,8 +174,20 @@ export const MissionDetailScreen: React.FC = () => {
         quality: 0.8,
       });
       if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        const mimeType = getSupportedEvidenceMimeType(asset);
+        if (!mimeType) {
+          Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
+          return;
+        }
+        if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+          Alert.alert('Tệp quá lớn', mimeType === 'video/mp4'
+            ? 'Video MP4 phải có dung lượng không quá 50 MB.'
+            : 'Ảnh phải có dung lượng không quá 10 MB.');
+          return;
+        }
         evidenceUploadKey.current = null;
-        setCompletionImage(result.assets[0]);
+        setCompletionImage(asset);
       }
     } catch {
       Alert.alert('Thông báo', 'Không thể mở máy ảnh.');
@@ -632,6 +644,7 @@ export const MissionDetailScreen: React.FC = () => {
       {mission.is_routed ? (
         <RoutedMissionSection
           missionId={mission.id}
+          anchorRequestId={mission.request_id}
           categoryLabel={categoryInfo.label}
           kindInfo={kindInfo}
           declaredDanger={mission.declared_danger}
@@ -811,7 +824,7 @@ export const MissionDetailScreen: React.FC = () => {
               : evt.reason
                 ? `Lý do: ${evt.reason}`
                 : evt.recorded_basis
-                  ? `Điều phối viên ghi thay qua hình thức ${evt.recorded_basis}`
+                  ? `Điều phối viên ghi thay qua ${RECORDED_BASIS_LABELS[evt.recorded_basis] || 'liên lạc khác'}`
                   : `Trạng thái: ${info.label}`;
             return (
               <TimelineStep

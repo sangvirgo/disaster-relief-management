@@ -15,11 +15,11 @@ import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import {
   DateRangeFilter,
+  dateRangeToApiBounds,
   EMPTY_DATE_RANGE,
   FilterBottomSheet,
   formatDateRangeLabel,
   hasActiveDateRange,
-  matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { StatusBadge } from '../../../components/common/StatusBadge';
@@ -89,10 +89,13 @@ export const MissionListScreen: React.FC = () => {
         setHasMore(false);
         return;
       }
+      const { from, to } = dateRangeToApiBounds(dateRange);
       const page = await ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, nextCursor, {
         view: viewForTab,
         status: statusFilter || undefined,
         q: searchTerm || undefined,
+        from,
+        to,
       });
       setMissions((current) => append
         ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]
@@ -108,7 +111,7 @@ export const MissionListScreen: React.FC = () => {
       setRefreshing(false);
       setLoadingMore(false);
     }
-  }, [searchTerm, statusFilter, viewForTab]);
+  }, [dateRange, searchTerm, statusFilter, viewForTab]);
 
   const handleLoadMore = useCallback(() => {
     if (!loading && !loadingMore && hasMore && cursor) {
@@ -129,7 +132,7 @@ export const MissionListScreen: React.FC = () => {
     void fetchMissions(undefined, false, true);
   };
 
-  const filteredMissions = missions.filter((m) => matchesDateRange(m.created_at, dateRange));
+  const filteredMissions = missions;
 
   const renderMissionItem = ({ item }: { item: Mission }) => {
     const categoryInfo = INCIDENT_CATEGORIES[item.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };

@@ -78,20 +78,32 @@ import {
   BarChart3,
 } from 'lucide-react-native';
 
-const quantityError = (value: string): string | undefined => {
-  const quantity = value.trim();
+const normalizeDonationQuantity = (value: string): string => {
+  const trimmed = value.trim().replace(',', '.');
+  if (!trimmed) return '';
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
+  const [rawWhole, rawFraction = ''] = trimmed.split('.');
+  const whole = rawWhole.replace(/^0+(?=\d)/, '');
+  const fraction = rawFraction.replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole;
+};
+
+const quantityError = (value: string, maxScale = 3): string | undefined => {
+  const quantity = normalizeDonationQuantity(value);
   if (value.length > 19) return 'Số lượng không được vượt quá 19 ký tự.';
   if (!quantity) return undefined;
   const match = /^(?:0|[1-9]\d*)(?:\.(\d+))?$/.exec(quantity);
-  if (!match || (match[1]?.length ?? 0) > 3 || quantity.split('.')[0]!.length > 15) {
-    return 'Nhập số lượng không âm, tối đa 15 chữ số nguyên và 3 chữ số thập phân.';
+  if (!match || (match[1]?.length ?? 0) > maxScale || quantity.split('.')[0]!.length > 15) {
+    return maxScale === 0
+      ? 'Mặt hàng này chỉ nhận số nguyên không âm (tối đa 15 chữ số).'
+      : `Nhập số lượng không âm, tối đa 15 chữ số nguyên và ${maxScale} chữ số thập phân.`;
   }
   return undefined;
 };
 
-const isPositiveQuantity = (value: string): boolean => {
-  const quantity = value.trim();
-  return !quantityError(quantity) && /[1-9]/.test(quantity.replace('.', ''));
+const isPositiveQuantity = (value: string, maxScale = 3): boolean => {
+  const quantity = normalizeDonationQuantity(value);
+  return !quantityError(quantity, maxScale) && /[1-9]/.test(quantity.replace('.', ''));
 };
 
 const isDonationUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.trim());
@@ -105,8 +117,8 @@ const donationQueryError = (value: string) => {
   if (isPublicDonationCode(query)) return undefined;
   return 'Mã định danh bản khai không đúng định dạng.';
 };
-const quantityFieldError = (value: string) => quantityError(value) ||
-  (value.trim() && !isPositiveQuantity(value) ? 'Số lượng phải lớn hơn 0.' : undefined);
+const quantityFieldError = (value: string, maxScale = 3) => quantityError(value, maxScale) ||
+  (value.trim() && !isPositiveQuantity(value, maxScale) ? 'Số lượng phải lớn hơn 0.' : undefined);
 const isLoopbackDownloadUrl = (url: string) =>
   /^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::|\/)/i.test(url);
 
@@ -376,6 +388,7 @@ export const DonationScreen: React.FC = () => {
         });
         setMyDonationsCursor(mine.cursor);
         setMoreMyDonations(mine.more);
+        setClaimedDonationIds((prev) => Array.from(new Set([...prev, ...mine.items.map((item) => item.id)])));
         setRecentReceipts((current) => {
           const serverItems = mine.items.map((item) => ({
             id: item.id,
@@ -576,14 +589,16 @@ export const DonationScreen: React.FC = () => {
 
   const handleQuantityChange = (itemId: string, text: string) => {
     const nextQuantities = { ...quantities, [itemId]: text };
+    const driveItem = selectedDrive?.items?.find((item) => item.item_id === itemId);
+    const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
     setQuantities((prev) => ({
       ...prev,
       [itemId]: text,
     }));
     setDonationFormErrors((current) => ({
       ...current,
-      [itemId]: quantityFieldError(text),
-      quantities: Object.values(nextQuantities).some(isPositiveQuantity) ? undefined : current.quantities,
+      [itemId]: quantityFieldError(text, maxScale),
+      quantities: Object.values(nextQuantities).some((val) => isPositiveQuantity(val)) ? undefined : current.quantities,
     }));
   };
 
@@ -607,19 +622,23 @@ export const DonationScreen: React.FC = () => {
       Object.entries(quantities).forEach(([itemId, value]) => {
         const quantity = value.trim();
         if (!quantity) return;
-        const error = quantityFieldError(quantity);
+        const driveItem = selectedDrive?.items?.find((item) => item.item_id === itemId);
+        const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
+        const error = quantityFieldError(quantity, maxScale);
         if (error) errors[itemId] = error;
       });
     }
 
     const lines = Object.entries(quantities).flatMap(([itemId, value]) => {
-      const quantity = value.trim();
+      const quantity = normalizeDonationQuantity(value);
       if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(quantity) || !/[1-9]/.test(quantity.replace('.', ''))) return [];
       return [{ item_id: itemId, declared_quantity: quantity }];
     });
 
     if (!pendingDonationCommand && lines.length === 0) {
       errors.quantities = 'Nhập số lượng lớn hơn 0 cho ít nhất một loại hiện vật.';
+    } else if (!pendingDonationCommand && lines.length > 50) {
+      errors.quantities = 'Mỗi bản khai chỉ hỗ trợ tối đa 50 loại hiện vật.';
     }
     setDonationFormErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -671,6 +690,9 @@ export const DonationScreen: React.FC = () => {
       }
 
       // Lưu biên nhận vào máy để tiện tra cứu
+      if (isAuthenticated) {
+        setClaimedDonationIds((prev) => (prev.includes(res.id) ? prev : [...prev, res.id]));
+      }
       await StorageService.saveDonationReceipt({
         id: res.id,
         public_code: res.public_code,
@@ -1108,11 +1130,20 @@ export const DonationScreen: React.FC = () => {
   const savedTrackingReceipt = trackingResult
     ? recentReceipts.find((receipt) => receipt.id === trackingResult.id || receipt.public_code === trackingResult.public_code)
     : undefined;
-  const trackingEvidence = savedTrackingReceipt?.evidence ?? [];
+  const serverAttachments = trackingResult?.attachments ?? [];
+  const serverAttachmentIds = new Set(serverAttachments.map((item) => item.id));
+  const trackingEvidence: DonationEvidenceReference[] = [
+    ...serverAttachments,
+    ...(savedTrackingReceipt?.evidence ?? []).filter((item) => !serverAttachmentIds.has(item.id)),
+  ];
   const canManageTrackingResult = Boolean(trackingResult?.can_manage || trackingCapabilityAvailable);
   const canUploadTrackingEvidence = canManageTrackingResult;
-  const hasPositiveQuantity = Object.values(quantities).some(isPositiveQuantity);
-  const hasInvalidQuantity = Object.values(quantities).some((value) => Boolean(quantityFieldError(value)));
+  const hasPositiveQuantity = Object.values(quantities).some((value) => isPositiveQuantity(value));
+  const hasInvalidQuantity = Object.entries(quantities).some(([itemId, value]) => {
+    const driveItem = selectedDrive?.items?.find((item) => item.item_id === itemId);
+    const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
+    return Boolean(quantityFieldError(value, maxScale));
+  });
   const declarationSubmitDisabled = isSubmitting || (!pendingDonationCommand && (
     !donorName.trim() || donorName.length > 200 || !normalizePhone(donorPhone) || !isValidPhone(donorPhone) || donorPhone.length > 32 ||
     !hasPositiveQuantity || hasInvalidQuantity
@@ -1612,7 +1643,7 @@ export const DonationScreen: React.FC = () => {
                     setMyDonationsCursor(undefined);
                     setMyDonationsQuery('');
                   }}
-                  placeholder="Tìm theo mã, người gửi hoặc đợt..."
+                  placeholder="Tìm theo mã phiếu hoặc tên đợt quyên góp..."
                   maxLength={120}
                   showFilterButton
                   activeFilterCount={(myDonationsStatus ? 1 : 0) + (hasActiveDateRange(myDonationsDateRange) ? 1 : 0)}
@@ -1734,7 +1765,7 @@ export const DonationScreen: React.FC = () => {
                 </View>
                 {trackingEvidence.length === 0 ? (
                   <Text style={styles.evidenceHint}>
-                    Chưa có minh chứng được lưu trên thiết bị này. Tra cứu biên nhận không trả danh sách tệp.
+                    Chưa có ảnh hoặc video minh chứng cho biên nhận này.
                   </Text>
                 ) : trackingEvidence.map((evidence) => (
                   <TouchableOpacity
@@ -1822,6 +1853,14 @@ export const DonationScreen: React.FC = () => {
                               {line.accepted_quantity != null ? formatNumberVN(line.accepted_quantity) : '--'}
                             </Text>
                           </View>
+                          {line.held_quantity != null && compareQuantities(String(line.held_quantity), '0') > 0 ? (
+                            <View style={styles.lineStatItem}>
+                              <Text style={styles.lineStatLabel}>Tạm giữ:</Text>
+                              <Text style={[styles.lineStatVal, { color: THEME.colors.warning.dark }]}>
+                                {formatNumberVN(line.held_quantity)}
+                              </Text>
+                            </View>
+                          ) : null}
                           {line.rejected_quantity != null && compareQuantities(String(line.rejected_quantity), '0') > 0 ? (
                             <View style={styles.lineStatItem}>
                               <Text style={styles.lineStatLabel}>Từ chối:</Text>
@@ -1860,7 +1899,11 @@ export const DonationScreen: React.FC = () => {
                         <View style={styles.lineStatItem}>
                           <Text style={styles.lineStatLabel}>Tình trạng:</Text>
                           <Text style={[styles.lineStatVal, { color: THEME.colors.text.secondary }]}>
-                            Chờ mở hòm kiểm đếm
+                            {trackingResult.status === 'COUNTING'
+                              ? 'Đang kiểm đếm tại kho'
+                              : trackingResult.status === 'PENDING_REVIEW'
+                                ? 'Đang đối soát duyệt kho'
+                                : 'Chờ mở hòm kiểm đếm'}
                           </Text>
                         </View>
                       </View>
@@ -1904,7 +1947,9 @@ export const DonationScreen: React.FC = () => {
 
               {/* HÀNG NÚT THAO TÁC BIÊN NHẬN */}
               <View style={styles.actionButtonsCol}>
-                {isAuthenticated && trackingCapabilityAvailable && !claimedDonationIds.includes(trackingResult.id) && (
+                {isAuthenticated &&
+                  trackingCapabilityAvailable &&
+                  !claimedDonationIds.includes(trackingResult.id) && (
                   <TouchableOpacity
                     style={styles.claimBtn}
                     onPress={handleClaimDonation}
@@ -2314,12 +2359,14 @@ export const DonationScreen: React.FC = () => {
                           {formatNumberVN(it.accepted)} {it.unit?.display_name || ''}
                         </Text>
                       </View>
-                      <View style={styles.reportStatBox}>
-                        <Text style={styles.reportStatLabel}>Đã phân phối cứu trợ</Text>
-                        <Text style={[styles.reportStatValue, { color: THEME.colors.primary.main }]}>
-                          {formatNumberVN(it.distributed)} {it.unit?.display_name || ''}
-                        </Text>
-                      </View>
+                      {it.distributed !== undefined ? (
+                        <View style={styles.reportStatBox}>
+                          <Text style={styles.reportStatLabel}>Đã phân phối cứu trợ</Text>
+                          <Text style={[styles.reportStatValue, { color: THEME.colors.primary.main }]}>
+                            {formatNumberVN(it.distributed)} {it.unit?.display_name || ''}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
                 ))}

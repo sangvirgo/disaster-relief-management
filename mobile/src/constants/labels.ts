@@ -117,6 +117,13 @@ export const PRIORITY_LABELS: Record<PriorityLevel, { label: string; color: stri
   P4: { label: 'Thông tin / Không khẩn cấp', color: '#16A34A', bg: '#DCFCE7', badge: 'P4 - Ít khẩn' },
 };
 
+export const RECORDED_BASIS_LABELS: Record<string, string> = {
+  RADIO: 'bộ đàm',
+  PHONE: 'điện thoại',
+  IN_PERSON: 'trực tiếp',
+  OTHER: 'hình thức khác',
+};
+
 export const CONTACTABILITY_LABELS = {
   REACHABLE: 'Có thể liên lạc được qua điện thoại',
   UNREACHABLE: 'Mất sóng hoàn toàn / Hết pin',
@@ -148,6 +155,10 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     title: 'Đã điều phối đội thực hiện nhiệm vụ',
     desc: 'Hồ sơ đã được chuyển đến bước điều phối. Theo dõi các cập nhật tiếp theo tại đây.',
   },
+  MISSION_OFFERED: {
+    title: 'Đã gửi phân công cho đội cứu hộ',
+    desc: 'Trung tâm điều phối đã phân công nhiệm vụ và đang chờ đội tiếp nhận.',
+  },
   MISSION_ACCEPTED: {
     title: 'Đội phụ trách đã tiếp nhận nhiệm vụ',
     desc: 'Đội trưởng đã xác nhận sẽ triển khai đến địa điểm được giao.',
@@ -163,6 +174,10 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
   MISSION_COMPLETED: {
     title: 'Đội thực hiện đã báo cáo hoàn thành nhiệm vụ',
     desc: 'Trung tâm điều phối đang ghi nhận kết quả xử lý tại hiện trường.',
+  },
+  MISSION_PARTIALLY_COMPLETED: {
+    title: 'Đội cứu hộ đã hoàn thành một phần nhiệm vụ',
+    desc: 'Đội đã xử lý xong một số điểm và báo cáo kết quả cho trung tâm điều phối.',
   },
   MISSION_DECLINED: {
     title: 'Đội cứu hộ đã từ chối nhiệm vụ',

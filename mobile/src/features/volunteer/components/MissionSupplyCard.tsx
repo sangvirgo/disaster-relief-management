@@ -206,12 +206,23 @@ function RequestForm({ missionId, onCancel, onCreated }: { missionId: string; on
   }
 
   async function submit() {
-    const chosen = lines.filter((line) => /^\d+(?:\.\d+)?$/.test(line.quantity) && Number(line.quantity) > 0);
+    const normalized = lines.map((line) => {
+      const trimmed = line.quantity.trim().replace(',', '.');
+      if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return { ...line, normalized: trimmed };
+      const [rawWhole, rawFraction = ''] = trimmed.split('.');
+      const whole = rawWhole.replace(/^0+(?=\d)/, '');
+      const fraction = rawFraction.replace(/0+$/, '');
+      return { ...line, normalized: fraction ? `${whole}.${fraction}` : whole };
+    });
+    const invalid = normalized.find((line) => line.normalized !== '' && !/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized));
+    if (invalid) { setError(`Số lượng của "${invalid.item_name}" không hợp lệ.`); return; }
+    const chosen = normalized.filter((line) => /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized) && Number(line.normalized) > 0);
     if (!chosen.length) { setError('Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.'); return; }
+    if (chosen.length > 30) { setError('Phiếu hàng tối đa 30 mặt hàng.'); return; }
     setBusy(true);
     setError('');
     try {
-      await LogisticsApi.createSupplyRequest(missionId, chosen.map((line) => ({ item_id: line.item_id, quantity: line.quantity })), key.current);
+      await LogisticsApi.createSupplyRequest(missionId, chosen.map((line) => ({ item_id: line.item_id, quantity: line.normalized })), key.current);
       onCreated();
     } catch (cause) {
       setError(getApiErrorMessage(cause, 'Không gửi được yêu cầu hàng.'));

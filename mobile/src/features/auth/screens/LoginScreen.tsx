@@ -225,7 +225,8 @@ export const LoginScreen: React.FC = () => {
       setRecoveryError('Vui lòng nhập mã xác nhận gồm 6 chữ số.');
       return;
     }
-    if (!recoveryPassword || recoveryPassword.length < 10 || recoveryPassword.length > 256) {
+    const pwLen = [...recoveryPassword].length;
+    if (!recoveryPassword || pwLen < 10 || pwLen > 256) {
       setRecoveryError('Mật khẩu mới cần có từ 10 đến 256 ký tự.');
       return;
     }

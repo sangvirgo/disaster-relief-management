@@ -91,6 +91,39 @@ function formatQuantity(value: string): string {
   return trimmed ? `${grouped},${trimmed}` : grouped;
 }
 
+const DECIMAL_QUANTITY_REGEX = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+const SUPPLY_REQUEST_MAX_LINES = 30;
+
+function normalizeQuantityInput(value: string): string {
+  const trimmed = value.trim().replace(',', '.');
+  if (!trimmed) return '';
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
+  const [rawWhole, rawFraction = ''] = trimmed.split('.');
+  const whole = rawWhole.replace(/^0+(?=\d)/, '');
+  const fraction = rawFraction.replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+function receiptCoversTarget(receipt: SupplyTeamRequest, requestId: string): boolean {
+  if (receipt.lines?.length) {
+    return receipt.lines.some((line) => (line.request_id ?? receipt.request_id) === requestId);
+  }
+  return receipt.request_id === requestId;
+}
+
+function getReceiptLinesForTarget(receipt: SupplyTeamRequest, requestId: string) {
+  return (receipt.lines ?? []).filter((line) => (line.request_id ?? receipt.request_id) === requestId);
+}
+
+function isTargetDelivered(receipt: SupplyTeamRequest | undefined, requestId: string): boolean {
+  if (!receipt) return false;
+  const targetLines = getReceiptLinesForTarget(receipt, requestId);
+  if (targetLines.length > 0) {
+    return targetLines.some((line) => Boolean(line.delivered_at));
+  }
+  return Boolean(receipt.delivered_at);
+}
+
 type SupplyDraftLine = {
   request_id: string;
   item_id: string;
@@ -103,6 +136,7 @@ type ActiveTab = 'action' | 'itinerary' | 'supply';
 
 interface RoutedMissionSectionProps {
   missionId: string;
+  anchorRequestId: string;
   categoryLabel: string;
   kindInfo: { label: string; color: string; bg: string } | null;
   declaredDanger?: boolean;
@@ -114,6 +148,7 @@ interface RoutedMissionSectionProps {
 
 export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   missionId,
+  anchorRequestId,
   categoryLabel,
   kindInfo,
   declaredDanger = false,
@@ -147,6 +182,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     submitLabel: string;
     danger?: boolean;
     supplyReceipt?: SupplyTeamRequest;
+    targetRequestId?: string;
   } | null>(null);
   const [noteValue, setNoteValue] = useState('');
   const [noteError, setNoteError] = useState<string | undefined>();
@@ -340,6 +376,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const openNoteModal = (
     mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'CANCEL_SUPPLY',
     supplyReceipt?: SupplyTeamRequest,
+    targetRequestId?: string,
   ) => {
     setNoteValue('');
     setNoteError(undefined);
@@ -382,6 +419,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         placeholder: 'Ví dụ: Đã bàn giao đủ gạo và nước uống cho hộ dân...',
         submitLabel: 'Xác nhận đã giao hàng',
         supplyReceipt,
+        targetRequestId,
       });
     } else if (mode === 'CANCEL_SUPPLY' && supplyReceipt) {
       setNoteModal({
@@ -396,6 +434,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     }
   };
 
+  const noteMaxLength = noteModal && (noteModal.mode === 'DELIVER_SUPPLY' || noteModal.mode === 'CANCEL_SUPPLY')
+    ? 1000
+    : 2000;
+
   const handleNoteModalSubmit = async () => {
     if (!noteModal || busy) return;
     const text = noteValue.trim();
@@ -403,8 +445,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       setNoteError('Vui lòng nhập nội dung ghi chú / lý do.');
       return;
     }
-    if (text.length > 2000) {
-      setNoteError('Nội dung không được vượt quá 2.000 ký tự.');
+    if (text.length > noteMaxLength) {
+      setNoteError(`Nội dung không được vượt quá ${noteMaxLength.toLocaleString('vi-VN')} ký tự.`);
       return;
     }
     setNoteError(undefined);
@@ -419,12 +461,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       setBusy(true);
       setActionError('');
       try {
-        const sig = `deliver:${noteModal.supplyReceipt.id}:${noteModal.supplyReceipt.version}:${text}`;
+        const targetRequestId = noteModal.targetRequestId || currentStop?.request_id || undefined;
+        const sig = `deliver:${noteModal.supplyReceipt.id}:${noteModal.supplyReceipt.version}:${targetRequestId ?? ''}:${text}`;
         await LogisticsApi.deliverSupplyRequest(
           noteModal.supplyReceipt.id,
           noteModal.supplyReceipt.version,
           text,
           getCommandKey(sig),
+          targetRequestId,
         );
         setNoteModal(null);
         setNoteValue('');
@@ -464,9 +508,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   };
 
   const supplyPlan = view?.route?.supply_plan ?? null;
+  const activeGroupedReceipt = supplies.find((s) => ['READY', 'HANDED_OVER'].includes(s.status));
   const eligibleSupplyTargets = (supplyPlan?.targets ?? []).filter((target) => {
     const hasOpenOrDone = supplies.some(
-      (s) => s.request_id === target.request_id && ['READY', 'HANDED_OVER'].includes(s.status),
+      (s) => ['READY', 'HANDED_OVER'].includes(s.status) && receiptCoversTarget(s, target.request_id),
     );
     if (hasOpenOrDone) return false;
     const stop = view?.stops.find((s) => s.request_id === target.request_id);
@@ -479,9 +524,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     currentStop?.kind === 'SOS' && currentStop.request_id
       ? supplies.find(
           (s) =>
-            s.request_id === currentStop.request_id &&
             s.status === 'HANDED_OVER' &&
-            !s.delivered_at,
+            receiptCoversTarget(s, currentStop.request_id!) &&
+            !isTargetDelivered(s, currentStop.request_id!),
         )
       : undefined;
 
@@ -519,52 +564,57 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
   const submitRouteSupplyRequests = async () => {
     if (!supplyPlan || busy) return;
-    const stopNameMap = Object.fromEntries(
-      (view?.stops ?? []).filter((s) => s.request_id).map((s) => [s.request_id!, s.tracking_code || 'SOS']),
+    const normalizedLines = supplyDraftLines.map((line) => ({
+      ...line,
+      normalized: normalizeQuantityInput(line.quantity),
+    }));
+    const invalidLine = normalizedLines.find(
+      (line) => line.normalized !== '' && !DECIMAL_QUANTITY_REGEX.test(line.normalized),
     );
+    if (invalidLine) {
+      setSupplyDraftError(`Số lượng của "${invalidLine.item_name}" không hợp lệ. Vui lòng nhập số dương hợp lệ.`);
+      return;
+    }
+
+    const wantedLines = normalizedLines
+      .filter((line) => line.normalized !== '' && Number(line.normalized) > 0)
+      .map(({ request_id, item_id, normalized }) => ({
+        request_id,
+        item_id,
+        quantity: normalized,
+      }));
+
     if (
       eligibleSupplyTargets.some(
-        (target) => !supplyDraftLines.some((l) => l.request_id === target.request_id && Number(l.quantity) > 0),
+        (target) => !wantedLines.some((line) => line.request_id === target.request_id),
       )
     ) {
       setSupplyDraftError('Mỗi SOS cần ít nhất một mặt hàng có số lượng lớn hơn 0.');
       return;
     }
+    if (wantedLines.length > SUPPLY_REQUEST_MAX_LINES) {
+      setSupplyDraftError(`Phiếu hàng tối đa ${SUPPLY_REQUEST_MAX_LINES} dòng mặt hàng.`);
+      return;
+    }
 
     setBusy(true);
     setSupplyDraftError('');
-    let sent = 0;
     try {
-      for (const target of eligibleSupplyTargets) {
-        const wanted = supplyDraftLines
-          .filter((l) => l.request_id === target.request_id && Number(l.quantity) > 0)
-          .map(({ item_id, quantity }) => ({ item_id, quantity }));
-        if (!wanted.length) {
-          throw new Error(`Cần ít nhất một vật phẩm cho SOS ${stopNameMap[target.request_id] || ''}.`);
-        }
-        const sig = JSON.stringify({
-          mission_id: missionId,
-          request_id: target.request_id,
-          warehouse_id: supplyPlan.warehouse.id,
-          lines: wanted,
-        });
-        await LogisticsApi.createSupplyRequest(missionId, wanted, getCommandKey(sig), {
-          request_id: target.request_id,
-          warehouse_id: supplyPlan.warehouse.id,
-        });
-        sent += 1;
-      }
-      setSupplyToast(`Đã gửi yêu cầu hàng cho ${sent} SOS. Đọc mã nhận hàng bên dưới cho thủ kho.`);
+      const sig = JSON.stringify({
+        mission_id: missionId,
+        warehouse_id: supplyPlan.warehouse.id,
+        lines: wantedLines,
+      });
+      await LogisticsApi.createSupplyRequest(missionId, wantedLines, getCommandKey(sig), {
+        warehouse_id: supplyPlan.warehouse.id,
+      });
+      setSupplyToast('Đã gửi một phiếu hàng chung cho cả nhiệm vụ. Đọc mã nhận hàng bên dưới cho thủ kho.');
       setSupplyModalOpen(false);
       setActiveTab('supply');
       setRevision((n) => n + 1);
       onChanged();
     } catch (cause) {
       setSupplyDraftError(getApiErrorMessage(cause, 'Chưa gửi được yêu cầu hàng.'));
-      if (sent > 0) {
-        setRevision((n) => n + 1);
-        onChanged();
-      }
     } finally {
       setBusy(false);
     }
@@ -880,7 +930,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               activeOpacity={0.8}
               onPress={() => {
                 if (currentSosUndeliveredReceipt && currentStop.status === 'ON_SCENE') {
-                  openNoteModal('DELIVER_SUPPLY', currentSosUndeliveredReceipt);
+                  openNoteModal('DELIVER_SUPPLY', currentSosUndeliveredReceipt, currentStop.request_id ?? undefined);
                 } else {
                   setActiveTab('supply');
                 }
@@ -891,7 +941,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 {currentSosUndeliveredReceipt && currentStop.status === 'ON_SCENE'
                   ? 'Cần xác nhận giao hàng tại SOS này trước khi hoàn thành điểm'
                   : eligibleSupplyTargets.length > 0
-                    ? `Gửi yêu cầu lấy hàng cho ${eligibleSupplyTargets.length} SOS tại kho`
+                    ? 'Gửi một phiếu lấy hàng chung cho cả nhiệm vụ tại kho'
                     : 'Xem mã nhận hàng tại tab Hàng hóa'}
               </Text>
               <ChevronRight size={16} color="#B45309" />
@@ -930,7 +980,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                   <Text style={styles.mutedText}>Đang tải lên minh chứng...</Text>
                 </View>
               )}
-              {((currentStop.evidence?.length ?? 0) > 0 || requestEvidence.length > 0) && (
+              {((currentStop.evidence?.length ?? 0) > 0 || (currentStop.request_id === anchorRequestId && requestEvidence.length > 0)) && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -952,7 +1002,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                       </Text>
                     </TouchableOpacity>
                   ))}
-                  {requestEvidence.map((ev) => (
+                  {currentStop.request_id === anchorRequestId && requestEvidence.map((ev) => (
                     <TouchableOpacity
                       key={ev.id}
                       style={[styles.evidenceChip, styles.evidenceChipSos]}
@@ -1248,25 +1298,57 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
             >
               <Package size={17} color="#FFFFFF" />
               <Text style={styles.primaryActionText}>
-                Yêu cầu hàng cho {eligibleSupplyTargets.length} SOS
+                Yêu cầu hàng cho cả nhiệm vụ
               </Text>
             </TouchableOpacity>
+          )}
+
+          {activeGroupedReceipt?.status === 'READY' && activeGroupedReceipt.pickup_code && (
+            <View style={[styles.card, { gap: 8 }]}>
+              <TouchableOpacity
+                style={styles.pickupStrip}
+                activeOpacity={0.8}
+                onPress={() => void handleCopyPickupCode(activeGroupedReceipt.pickup_code!)}
+              >
+                <View>
+                  <Text style={styles.pickupStripLabel}>
+                    Mã nhận hàng chung · {activeGroupedReceipt.warehouse?.name || 'Kho'}
+                  </Text>
+                  <Text style={styles.pickupStripCode}>{activeGroupedReceipt.pickup_code}</Text>
+                </View>
+                <View style={styles.copyPill}>
+                  <Copy size={13} color="#1D4ED8" />
+                  <Text style={styles.copyPillText}>Sao chép</Text>
+                </View>
+              </TouchableOpacity>
+              {canManageRoute && (
+                <TouchableOpacity
+                  style={styles.smallDangerBtn}
+                  disabled={busy}
+                  onPress={() => openNoteModal('CANCEL_SUPPLY', activeGroupedReceipt)}
+                >
+                  <Text style={styles.smallDangerBtnText}>Hủy phiếu lấy hàng</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
 
           <View style={styles.listCard}>
             {supplyPlan.targets.map((target, idx) => {
               const receipt = supplies.find(
-                (s) => s.request_id === target.request_id && ['READY', 'HANDED_OVER'].includes(s.status),
+                (s) => ['READY', 'HANDED_OVER'].includes(s.status) && receiptCoversTarget(s, target.request_id),
               );
+              const targetLines = receipt ? getReceiptLinesForTarget(receipt, target.request_id) : [];
+              const targetDelivered = isTargetDelivered(receipt, target.request_id);
               const stop = view.stops.find((s) => s.request_id === target.request_id);
               const canDeliverHere =
                 canManageRoute &&
                 receipt?.status === 'HANDED_OVER' &&
-                !receipt.delivered_at &&
+                !targetDelivered &&
                 currentStop?.id === stop?.id &&
                 currentStop?.status === 'ON_SCENE';
 
-              const statusText = receipt?.delivered_at
+              const statusText = targetDelivered
                 ? 'Đã giao tại SOS'
                 : receipt?.status === 'HANDED_OVER'
                   ? 'Đã lấy từ kho'
@@ -1274,7 +1356,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                     ? 'Chờ nhận tại kho'
                     : 'Chưa yêu cầu';
 
-              const statusColor = receipt?.delivered_at
+              const statusColor = targetDelivered
                 ? '#16A34A'
                 : receipt?.status === 'READY'
                   ? '#D97706'
@@ -1295,27 +1377,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                     <Text style={[styles.supplyStatusPill, { color: statusColor }]}>{statusText}</Text>
                   </View>
 
-                  {receipt?.status === 'READY' && receipt.pickup_code && (
-                    <TouchableOpacity
-                      style={styles.pickupStrip}
-                      activeOpacity={0.8}
-                      onPress={() => void handleCopyPickupCode(receipt.pickup_code!)}
-                    >
-                      <View>
-                        <Text style={styles.pickupStripLabel}>Mã nhận hàng · {receipt.warehouse?.name || 'Kho'}</Text>
-                        <Text style={styles.pickupStripCode}>{receipt.pickup_code}</Text>
-                      </View>
-                      <View style={styles.copyPill}>
-                        <Copy size={13} color="#1D4ED8" />
-                        <Text style={styles.copyPillText}>Sao chép</Text>
-                      </View>
-                    </TouchableOpacity>
-                  )}
-
-                  {receipt?.lines && receipt.lines.length > 0 && (
+                  {targetLines.length > 0 && (
                     <View style={{ gap: 3, marginTop: 6 }}>
-                      {receipt.lines.map((line) => (
-                        <View key={line.item_id} style={styles.rowBetween}>
+                      {targetLines.map((line) => (
+                        <View key={`${line.request_id ?? target.request_id}:${line.item_id}`} style={styles.rowBetween}>
                           <Text style={styles.mutedText}>{line.item_name}</Text>
                           <Text style={styles.itemQtyText}>
                             {formatQuantity(line.reserved_quantity)} {line.unit_name}
@@ -1328,27 +1393,18 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                     </View>
                   )}
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-                    {canDeliverHere && receipt && (
+                  {canDeliverHere && receipt && (
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
                       <TouchableOpacity
                         style={[styles.smallPrimaryBtn, { flex: 1 }]}
                         disabled={busy}
-                        onPress={() => openNoteModal('DELIVER_SUPPLY', receipt)}
+                        onPress={() => openNoteModal('DELIVER_SUPPLY', receipt, target.request_id)}
                       >
                         <CheckCircle2 size={15} color="#FFFFFF" />
                         <Text style={styles.smallPrimaryBtnText}>Xác nhận giao tại SOS</Text>
                       </TouchableOpacity>
-                    )}
-                    {canManageRoute && receipt?.status === 'READY' && (
-                      <TouchableOpacity
-                        style={styles.smallDangerBtn}
-                        disabled={busy}
-                        onPress={() => openNoteModal('CANCEL_SUPPLY', receipt)}
-                      >
-                        <Text style={styles.smallDangerBtnText}>Hủy phiếu</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -1474,12 +1530,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 onChangeText={(value) => {
                   setNoteValue(value);
                   setNoteError(
-                    value.length > 2000 ? 'Nội dung không được vượt quá 2.000 ký tự.' : undefined,
+                    value.length > noteMaxLength
+                      ? `Nội dung không được vượt quá ${noteMaxLength.toLocaleString('vi-VN')} ký tự.`
+                      : undefined,
                   );
                 }}
                 multiline
                 numberOfLines={4}
-                maxLength={2001}
+                maxLength={noteMaxLength + 1}
               />
               <FormFieldError message={noteError} />
 

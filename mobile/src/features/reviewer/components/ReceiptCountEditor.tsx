@@ -51,16 +51,45 @@ interface ReceiptCountEditorProps {
   mode: 'count' | 'confirm' | 'held-release';
   initialLines: EditableCountLine[];
   catalogItems: CatalogItemOption[];
+  driveItemIds?: Set<string>;
   submitting: boolean;
   onSubmit: (lines: ReceiptCountLinePayload[], note?: string) => Promise<void>;
 }
 
-const DATE_YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_YMD_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const QUANTITY_FORMAT_REGEX = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+
+function normalizeDecimalString(raw: string): string {
+  const cleaned = raw.trim().replace(',', '.');
+  if (!cleaned) return '';
+  if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return cleaned;
+  const [rawWhole, rawFraction = ''] = cleaned.split('.');
+  const whole = rawWhole.replace(/^0+(?=\d)/, '');
+  const fraction = rawFraction.replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+function toScaledBigInt(normalized: string, scale: number): bigint {
+  const [whole, fraction = ''] = normalized.split('.');
+  const paddedFraction = fraction.padEnd(scale, '0').slice(0, scale);
+  return BigInt(whole + paddedFraction);
+}
+
+function isValidCalendarYmd(ymd: string): boolean {
+  const match = DATE_YMD_REGEX.exec(ymd);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
 
 export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
   mode,
   initialLines,
   catalogItems,
+  driveItemIds,
   submitting,
   onSubmit,
 }) => {
@@ -76,12 +105,18 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
 
   const availableCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
-    return catalogItems.filter((item) => {
+    const filtered = catalogItems.filter((item) => {
       if (usedItemIds.has(item.id)) return false;
       if (!q) return true;
       return item.name.toLowerCase().includes(q);
     });
-  }, [catalogItems, itemSearch, usedItemIds]);
+    if (!driveItemIds || driveItemIds.size === 0) return filtered;
+    return [...filtered].sort((a, b) => {
+      const aInDrive = driveItemIds.has(a.id) ? 0 : 1;
+      const bInDrive = driveItemIds.has(b.id) ? 0 : 1;
+      return aInDrive - bInDrive;
+    });
+  }, [catalogItems, driveItemIds, itemSearch, usedItemIds]);
 
   const toggleExtras = (itemId: string) => {
     setExpandedExtras((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
@@ -157,21 +192,24 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
     }
 
     const payloadLines: ReceiptCountLinePayload[] = [];
-    let heldReleasedTotal = 0;
+    let heldReleasedTotal = 0n;
 
     for (const line of lines) {
-      const countedStr = line.counted_quantity.trim().replace(',', '.') || '0';
-      const acceptedStr = line.accepted_quantity.trim().replace(',', '.') || '0';
-      const heldStr = line.held_quantity.trim().replace(',', '.') || '0';
-      const rejectedStr = line.rejected_quantity.trim().replace(',', '.') || '0';
+      const rawCounted = line.counted_quantity.trim();
+      const rawAccepted = line.accepted_quantity.trim();
+      if (mode === 'confirm' && (!rawCounted || !rawAccepted)) {
+        setValidationError(`Vui lòng nhập đủ số lượng Kiểm đếm và Tiếp nhận cho "${line.item_name}".`);
+        return;
+      }
 
-      const counted = parseNonNegativeDecimal(countedStr);
-      const accepted = parseNonNegativeDecimal(acceptedStr);
-      const held = parseNonNegativeDecimal(heldStr);
-      const rejected = parseNonNegativeDecimal(rejectedStr);
+      const countedStr = normalizeDecimalString(rawCounted || '0');
+      const acceptedStr = normalizeDecimalString(rawAccepted || '0');
+      const heldStr = normalizeDecimalString(line.held_quantity.trim() || '0');
+      const rejectedStr = normalizeDecimalString(line.rejected_quantity.trim() || '0');
 
-      if (counted === null || accepted === null || held === null || rejected === null) {
-        setValidationError(`Số lượng của "${line.item_name}" không hợp lệ. Vui lòng nhập số không âm.`);
+      const quantities = [countedStr, acceptedStr, heldStr, rejectedStr];
+      if (quantities.some((val) => !QUANTITY_FORMAT_REGEX.test(val) || val.split('.')[0].length > 15)) {
+        setValidationError(`Số lượng của "${line.item_name}" không hợp lệ (số không âm, tối đa 15 chữ số nguyên).`);
         return;
       }
 
@@ -188,22 +226,30 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
         return;
       }
 
-      const factor = Math.pow(10, maxScale);
-      const cUnits = Math.round(counted * factor);
-      const sumUnits = Math.round(accepted * factor) + Math.round(held * factor) + Math.round(rejected * factor);
-      if (cUnits !== sumUnits) {
+      const cUnits = toScaledBigInt(countedStr, maxScale);
+      const aUnits = toScaledBigInt(acceptedStr, maxScale);
+      const hUnits = toScaledBigInt(heldStr, maxScale);
+      const rUnits = toScaledBigInt(rejectedStr, maxScale);
+      if (cUnits !== aUnits + hUnits + rUnits) {
         setValidationError(
           `"${line.item_name}": Tiếp nhận + Tạm giữ + Từ chối phải bằng đúng Kiểm đếm (${countedStr}).`,
         );
         return;
       }
 
+      if (mode === 'count' && line.declared_quantity === null && cUnits === 0n) {
+        // Bỏ qua vật phẩm ngoài bản khai có số lượng kiểm đếm bằng 0 để tránh gắn cờ ngoài bản khai giả.
+        continue;
+      }
+
       if (mode === 'held-release') {
-        const origAcc = parseNonNegativeDecimal(line.original_accepted ?? '0') ?? 0;
-        const origHeld = parseNonNegativeDecimal(line.original_held ?? '0') ?? 0;
-        const deltaAcc = Math.round((accepted - origAcc) * factor);
-        const deltaHeld = Math.round((origHeld - held) * factor);
-        if (deltaAcc < 0 || deltaHeld < 0 || deltaAcc !== deltaHeld) {
+        const origAccStr = normalizeDecimalString(line.original_accepted ?? '0') || '0';
+        const origHeldStr = normalizeDecimalString(line.original_held ?? '0') || '0';
+        const origAccUnits = toScaledBigInt(origAccStr, maxScale);
+        const origHeldUnits = toScaledBigInt(origHeldStr, maxScale);
+        const deltaAcc = aUnits - origAccUnits;
+        const deltaHeld = origHeldUnits - hUnits;
+        if (deltaAcc < 0n || deltaHeld < 0n || deltaAcc !== deltaHeld) {
           setValidationError(
             `"${line.item_name}": Chỉ được chuyển số lượng từ Tạm giữ sang Tiếp nhận, giữ nguyên tổng kiểm đếm và từ chối.`,
           );
@@ -213,8 +259,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       }
 
       const expiry = line.expiry_date.trim();
-      if (expiry && !DATE_YMD_REGEX.test(expiry)) {
-        setValidationError(`"${line.item_name}": Hạn sử dụng phải theo định dạng YYYY-MM-DD (ví dụ 2027-06-30).`);
+      if (expiry && !isValidCalendarYmd(expiry)) {
+        setValidationError(`"${line.item_name}": Hạn sử dụng không hợp lệ (định dạng YYYY-MM-DD, ví dụ 2027-06-30).`);
         return;
       }
 
@@ -229,7 +275,17 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       });
     }
 
-    if (mode === 'held-release' && heldReleasedTotal <= 0) {
+    if (payloadLines.length === 0) {
+      setValidationError('Vui lòng nhập số lượng lớn hơn 0 cho ít nhất một vật phẩm.');
+      return;
+    }
+
+    if (payloadLines.length > 50) {
+      setValidationError('Mỗi lần kiểm đếm chỉ hỗ trợ tối đa 50 dòng vật phẩm.');
+      return;
+    }
+
+    if (mode === 'held-release' && heldReleasedTotal <= 0n) {
       setValidationError('Vui lòng chuyển ít nhất một phần hàng Tạm giữ sang Tiếp nhận.');
       return;
     }

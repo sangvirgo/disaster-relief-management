@@ -33,11 +33,11 @@ import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { ActiveFilterChip, SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import {
   DateRangeFilter,
+  dateRangeToApiBounds,
   formatDateRangeLabel,
   EMPTY_DATE_RANGE,
   FilterBottomSheet,
   FilterSection,
-  matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { useAuthStore } from '../../../store/authStore';
@@ -120,10 +120,12 @@ export const ReviewerDashboardScreen: React.FC = () => {
   }, []);
 
   const loadDeliveries = useCallback(
-    async (opts?: { reset?: boolean; q?: string; status?: string; cursor?: string }) => {
+    async (opts?: { reset?: boolean; q?: string; status?: string; dateRange?: DateRangeFilter; cursor?: string }) => {
       const reset = opts?.reset ?? true;
       const q = opts?.q ?? deliveryQuery;
       const status = (opts?.status ?? deliveryStatus) as DonationDeliveryStatus | '';
+      const activeRange = opts?.dateRange ?? deliveryDateRange;
+      const { from, to } = dateRangeToApiBounds(activeRange);
       if (reset) {
         setLoadingDeliveries(true);
         setDeliveryError(null);
@@ -133,8 +135,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
       try {
         const page = await LogisticsApi.getDonationDeliveries({
           limit: 20,
-          ...(q.trim() ? { q: q.trim() } : {}),
+          ...(q.trim() ? { q: q.trim().slice(0, 100) } : {}),
           ...(status ? { status } : {}),
+          ...(from ? { from } : {}),
+          ...(to ? { to } : {}),
           ...(!reset && opts?.cursor ? { cursor: opts.cursor } : {}),
         });
         setDeliveries((prev) => (reset ? page.items : [...prev, ...page.items]));
@@ -149,14 +153,16 @@ export const ReviewerDashboardScreen: React.FC = () => {
         setLoadingMoreDeliveries(false);
       }
     },
-    [deliveryQuery, deliveryStatus],
+    [deliveryDateRange, deliveryQuery, deliveryStatus],
   );
 
   const loadDisputes = useCallback(
-    async (opts?: { reset?: boolean; q?: string; status?: string; cursor?: string }) => {
+    async (opts?: { reset?: boolean; q?: string; status?: string; dateRange?: DateRangeFilter; cursor?: string }) => {
       const reset = opts?.reset ?? true;
       const q = opts?.q ?? disputeQuery;
       const status = (opts?.status ?? disputeStatus) as 'OPEN' | 'RESOLVED' | '';
+      const activeRange = opts?.dateRange ?? disputeDateRange;
+      const { from, to } = dateRangeToApiBounds(activeRange);
       if (reset) {
         setLoadingDisputes(true);
         setDisputeError(null);
@@ -166,8 +172,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
       try {
         const page = await LogisticsApi.getDonationDisputes({
           limit: 20,
-          ...(q.trim() ? { q: q.trim() } : {}),
+          ...(q.trim() ? { q: q.trim().slice(0, 100) } : {}),
           ...(status ? { status } : {}),
+          ...(from ? { from } : {}),
+          ...(to ? { to } : {}),
           ...(!reset && opts?.cursor ? { cursor: opts.cursor } : {}),
         });
         setDisputes((prev) => (reset ? page.items : [...prev, ...page.items]));
@@ -182,7 +190,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
         setLoadingMoreDisputes(false);
       }
     },
-    [disputeQuery, disputeStatus],
+    [disputeDateRange, disputeQuery, disputeStatus],
   );
 
   const refreshAll = useCallback(async () => {
@@ -209,15 +217,8 @@ export const ReviewerDashboardScreen: React.FC = () => {
     }
   };
 
-  const visibleDeliveries = useMemo(
-    () => deliveries.filter((item) => matchesDateRange(item.created_at, deliveryDateRange)),
-    [deliveries, deliveryDateRange],
-  );
-
-  const visibleDisputes = useMemo(
-    () => disputes.filter((item) => matchesDateRange(item.opened_at, disputeDateRange)),
-    [disputes, disputeDateRange],
-  );
+  const visibleDeliveries = deliveries;
+  const visibleDisputes = disputes;
 
   const deliveryFilterSections: FilterSection[] = useMemo(
     () => [{ key: 'status', title: 'Trạng thái phiếu', options: DELIVERY_STATUS_OPTIONS }],
@@ -247,7 +248,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
       chips.push({
         key: 'date',
         label: dateLabel,
-        onRemove: () => setDeliveryDateRange(EMPTY_DATE_RANGE),
+        onRemove: () => {
+          setDeliveryDateRange(EMPTY_DATE_RANGE);
+          void loadDeliveries({ reset: true, dateRange: EMPTY_DATE_RANGE });
+        },
       });
     }
     return chips;
@@ -271,7 +275,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
       chips.push({
         key: 'date',
         label: dateLabel,
-        onRemove: () => setDisputeDateRange(EMPTY_DATE_RANGE),
+        onRemove: () => {
+          setDisputeDateRange(EMPTY_DATE_RANGE);
+          void loadDisputes({ reset: true, dateRange: EMPTY_DATE_RANGE });
+        },
       });
     }
     return chips;
@@ -445,7 +452,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
             onClearAllFilters={() => {
               setDeliveryStatus('');
               setDeliveryDateRange(EMPTY_DATE_RANGE);
-              void loadDeliveries({ reset: true, status: '' });
+              void loadDeliveries({ reset: true, status: '', dateRange: EMPTY_DATE_RANGE });
             }}
           />
 
@@ -568,7 +575,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
             onClearAllFilters={() => {
               setDisputeStatus('');
               setDisputeDateRange(EMPTY_DATE_RANGE);
-              void loadDisputes({ reset: true, status: '' });
+              void loadDisputes({ reset: true, status: '', dateRange: EMPTY_DATE_RANGE });
             }}
           />
 
@@ -702,12 +709,12 @@ export const ReviewerDashboardScreen: React.FC = () => {
             const nextStatus = nextValues.status ?? '';
             setDeliveryStatus(nextStatus);
             setDeliveryDateRange(nextDateRange);
-            void loadDeliveries({ reset: true, status: nextStatus });
+            void loadDeliveries({ reset: true, status: nextStatus, dateRange: nextDateRange });
           } else {
             const nextStatus = nextValues.status ?? '';
             setDisputeStatus(nextStatus);
             setDisputeDateRange(nextDateRange);
-            void loadDisputes({ reset: true, status: nextStatus });
+            void loadDisputes({ reset: true, status: nextStatus, dateRange: nextDateRange });
           }
         }}
         onClose={() => setFilterSheetOpen(false)}

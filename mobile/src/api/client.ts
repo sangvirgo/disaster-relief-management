@@ -160,6 +160,7 @@ const codeMessages: Record<string, string> = {
   SUPPLY_NOTHING_TO_HAND_OVER: 'Không còn mặt hàng nào để bàn giao cho phiếu này.',
   SUPPLY_CODE_BUSY: 'Hệ thống đang cấp mã nhận hàng. Vui lòng thử lại sau giây lát.',
   UNSETTLED_ISSUED_GOODS: 'Đội đang giữ hàng chưa giao. Cần xử lý hàng trước khi dừng nhiệm vụ.',
+  ROUTING_UNAVAILABLE: 'Dịch vụ tính tuyến tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
 };
 
 const fieldErrorCodeMessages: Record<string, string> = {
@@ -232,7 +233,10 @@ export function formatApiError(error: unknown): MobileApiError {
   const envelope = axiosError?.response?.data;
   const code = typeof envelope?.code === 'string' ? envelope.code : undefined;
   const status = axiosError?.response?.status;
-  const message = code ? codeMessages[code] || messageForStatus(status) : messageForStatus(status);
+  const envelopeMessage = typeof envelope?.message === 'string' && envelope.message.trim()
+    ? envelope.message.trim()
+    : undefined;
+  const message = (code ? codeMessages[code] : undefined) || envelopeMessage || messageForStatus(status);
   const fallback = axiosError?.code === 'ECONNABORTED' || axiosError?.message?.toLowerCase().includes('timeout')
     ? 'Kết nối máy chủ quá thời gian. Vui lòng kiểm tra mạng rồi thử lại.'
     : !axiosError?.response
@@ -326,7 +330,7 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ApiErrorEnvelope>) => {
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/login') ||
-      originalRequest?.url?.includes('/auth/google') ||
+      (originalRequest?.url?.includes('/auth/google') && !originalRequest?.url?.includes('/auth/google/link')) ||
       originalRequest?.url?.includes('/auth/refresh') ||
       originalRequest?.url?.includes('/auth/logout');
     const expiredSessionCode = error.response?.data?.code === 'SESSION_EXPIRED' ||

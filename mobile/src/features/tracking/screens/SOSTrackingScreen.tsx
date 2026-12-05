@@ -159,7 +159,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const isReportEditable = Boolean(data?.can_supplement || pendingSupplementCommand?.kind === 'REPORT_UPDATE');
   const currentDescription = data?.current_description?.trim() ?? '';
   const descriptionChanged = Boolean(supplementNote.trim() && supplementNote.trim() !== currentDescription);
-  const referenceNote = householdReferenceNote.trim();
+  const referenceNote = householdReferenceNote.trim().normalize('NFC');
   const referenceNoteChanged = Boolean(referenceNote && referenceNote !== (data?.current_household_reference_note?.trim() ?? ''));
   const peopleAffected = supplementPeopleAffected.trim() ? Number(supplementPeopleAffected) : undefined;
   const childrenCount = supplementChildrenCount.trim() ? Number(supplementChildrenCount) : undefined;
@@ -316,6 +316,8 @@ export const SOSTrackingScreen: React.FC = () => {
       }
       // The tracking summary returns newest first; render the timeline chronologically.
       setData({ ...result, timeline: [...result.timeline].reverse() });
+      setEventsCursor(result.cursor);
+      setEventsMore(Boolean(result.more));
       const savedEvidence = result?.id
         ? await StorageService.getRequestEvidence(result.id).catch(() => [])
         : [];
@@ -450,14 +452,14 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   const handleSupplementSubmit = async () => {
-    const note = supplementNote.trim();
+    const note = supplementNote.trim().normalize('NFC');
     if (!pendingSupplementCommand && note.length > 2000) {
       setSupplementError('Ghi chú không được vượt quá 2.000 ký tự.');
       return;
     }
     if (!data) return;
 
-    const kind = pendingSupplementCommand?.kind || 'REPORT_UPDATE';
+    const kind = pendingSupplementCommand?.kind || (isUnverifiedRequestStatus(data.status) ? 'REPORT_UPDATE' : 'SUPPLEMENT');
     const isReportUpdate = kind === 'REPORT_UPDATE';
     const peopleError = optionalCountError(supplementPeopleAffected, 'Số người bị ảnh hưởng', false);
     const childrenError = isReportUpdate
@@ -738,7 +740,7 @@ export const SOSTrackingScreen: React.FC = () => {
   return (
     <ScreenContainer
       title="Tiến Độ Cứu Hộ"
-      subtitle={data ? `Mã: ${data.tracking_code}` : 'Tra cứu bằng mã SOS hoặc số điện thoại'}
+      subtitle={data ? `Mã: ${data.tracking_code}` : 'Tra cứu tiến độ xử lý bằng mã SOS'}
       onBack={() => goBackOrHome(router)}
       refreshControl={
         data ? (
@@ -1239,11 +1241,11 @@ export const SOSTrackingScreen: React.FC = () => {
                   <TouchableOpacity
                     style={[
                       styles.pickImageBtn,
-                      (isSubmittingSupplement || selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST) && styles.disabledButton,
+                      (isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST) && styles.disabledButton,
                     ]}
                     onPress={pickImage}
                     activeOpacity={0.8}
-                    disabled={isSubmittingSupplement || selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
+                    disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
                     accessibilityRole="button"
                     accessibilityLabel="Chọn ảnh hoặc video từ thư viện"
                   >
@@ -1251,10 +1253,13 @@ export const SOSTrackingScreen: React.FC = () => {
                     <Text style={styles.pickImageText}>Chọn ảnh/video</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.pickImageBtn, isSubmittingSupplement && styles.disabledButton]}
+                    style={[
+                      styles.pickImageBtn,
+                      (isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST) && styles.disabledButton,
+                    ]}
                     onPress={takePhoto}
                     activeOpacity={0.8}
-                    disabled={isSubmittingSupplement || selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
+                    disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
                     accessibilityRole="button"
                     accessibilityLabel="Chụp ảnh hiện trường"
                   >

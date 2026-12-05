@@ -432,6 +432,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="search"
+              maxLength={64}
               accessibilityLabel="Tìm tài khoản theo tên hoặc tên đăng nhập"
               style={[styles.searchInput, { flex: 0 }]}
             />

@@ -43,6 +43,7 @@ import {
 } from '../../../types/api';
 import { useAuthStore } from '../../../store/authStore';
 import { StorageService } from '../../../utils/secureStore';
+import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import {
   EditableCountLine,
@@ -415,12 +416,21 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     if (picked.canceled || !picked.assets[0]) return;
 
     const asset = picked.assets[0];
+    const mimeType = getSupportedEvidenceMimeType(asset);
+    if (!mimeType || mimeType === 'video/mp4') {
+      Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG hoặc PNG.');
+      return;
+    }
+    if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+      Alert.alert('Tệp quá lớn', 'Ảnh minh chứng phải có dung lượng không quá 10 MB.');
+      return;
+    }
     setUploadingPhoto(true);
     try {
       const uploaded = await LogisticsApi.uploadDonationEvidence(targetDeliveryId, {
         uri: asset.uri,
-        name: asset.fileName || `kiem-dem-${Date.now()}.jpg`,
-        type: asset.mimeType || 'image/jpeg',
+        name: asset.fileName || `kiem-dem-${Date.now()}${mimeType === 'image/png' ? '.png' : '.jpg'}`,
+        type: mimeType,
       });
       await StorageService.addReviewerEvidenceRef(targetDeliveryId, uploaded);
       setEvidenceItems((prev) => [
@@ -442,29 +452,58 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const isCountAuthor = Boolean(count?.is_count_author);
   const isOwnCount = Boolean(count?.is_own_count);
   const isBlindMode = Boolean(
-    status === 'PENDING_REVIEW' && count && !review && !isOwnCount && !isCountAuthor,
+    status === 'PENDING_REVIEW' && count && !review && !isOwnCount,
   );
+  const canConfirmBlind = Boolean(isBlindMode && !isCountAuthor);
+  const driveItemIds = useMemo(() => new Set(driveItems.map((item) => item.item_id)), [driveItems]);
   const hasHeldItems = Boolean(
     count?.lines?.some((line) => Number(line.held_quantity ?? 0) > 0),
   );
 
+  const visibleCountLines = useMemo(() => {
+    if (!count?.lines) return [];
+    const filtered = count.lines.filter((line) => {
+      const undeclared = line.declared_quantity == null || Number(line.declared_quantity) === 0;
+      const countedZero = Number(line.counted_quantity ?? 0) === 0;
+      return !(undeclared && countedZero);
+    });
+    if (driveItemIds.size === 0) return filtered;
+    return [...filtered].sort((a, b) => {
+      const aOutside = driveItemIds.has(a.item_id) ? 0 : 1;
+      const bOutside = driveItemIds.has(b.item_id) ? 0 : 1;
+      return aOutside - bOutside;
+    });
+  }, [count, driveItemIds]);
+
   const countInitialLines: EditableCountLine[] = useMemo(() => {
     if (count && count.lines.length > 0 && !isBlindMode) {
-      return count.lines.map((line) => ({
-        item_id: line.item_id,
-        item_name: line.item_name,
-        unit_name: line.unit_name,
-        unit_scale: Number(line.unit_scale ?? 0),
-        declared_quantity: line.declared_quantity ?? null,
-        counted_quantity: formatDecimalInput(line.counted_quantity ?? line.declared_quantity ?? '0'),
-        accepted_quantity: formatDecimalInput(line.accepted_quantity ?? line.declared_quantity ?? '0'),
-        held_quantity: formatDecimalInput(line.held_quantity ?? '0'),
-        rejected_quantity: formatDecimalInput(line.rejected_quantity ?? '0'),
-        condition_note: line.condition_note ?? '',
-        expiry_date: line.expiry_date ? String(line.expiry_date).slice(0, 10) : '',
-        original_held: formatDecimalInput(line.held_quantity ?? '0'),
-        original_accepted: formatDecimalInput(line.accepted_quantity ?? '0'),
-      }));
+      const mapped = count.lines
+        .filter((line) => {
+          const undeclared = line.declared_quantity == null || Number(line.declared_quantity) === 0;
+          const countedZero = Number(line.counted_quantity ?? 0) === 0;
+          return !(undeclared && countedZero);
+        })
+        .map((line) => ({
+          item_id: line.item_id,
+          item_name: line.item_name,
+          unit_name: line.unit_name,
+          unit_scale: Number(line.unit_scale ?? 0),
+          declared_quantity: line.declared_quantity ?? null,
+          counted_quantity: formatDecimalInput(line.counted_quantity ?? line.declared_quantity ?? '0'),
+          accepted_quantity: formatDecimalInput(line.accepted_quantity ?? line.declared_quantity ?? '0'),
+          held_quantity: formatDecimalInput(line.held_quantity ?? '0'),
+          rejected_quantity: formatDecimalInput(line.rejected_quantity ?? '0'),
+          condition_note: line.condition_note ?? '',
+          expiry_date: line.expiry_date ? String(line.expiry_date).slice(0, 10) : '',
+          original_held: formatDecimalInput(line.held_quantity ?? '0'),
+          original_accepted: formatDecimalInput(line.accepted_quantity ?? '0'),
+        }));
+      if (driveItemIds.size === 0) return mapped;
+      return [...mapped].sort((a, b) => {
+        const aOutside = driveItemIds.has(a.item_id) ? 0 : 1;
+        const bOutside = driveItemIds.has(b.item_id) ? 0 : 1;
+        return aOutside - bOutside;
+      });
     }
     if (driveItems.length > 0) {
       return driveItems.map((item) => {
@@ -473,7 +512,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
           item_id: item.item_id,
           item_name: item.item_name || item.name || 'Vật phẩm',
           unit_name: item.unit_name || matchedCatalog?.unit?.display_name || 'đơn vị',
-          unit_scale: Number(matchedCatalog?.unit?.scale ?? 0),
+          unit_scale: Number(item.scale ?? matchedCatalog?.unit?.scale ?? 0),
           declared_quantity: null,
           counted_quantity: '0',
           accepted_quantity: '0',
@@ -485,7 +524,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       });
     }
     return [];
-  }, [catalogItems, count, driveItems, isBlindMode]);
+  }, [catalogItems, count, driveItemIds, driveItems, isBlindMode]);
 
   const confirmInitialLines: EditableCountLine[] = useMemo(() => {
     if (!count) return [];
@@ -537,8 +576,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       status === 'POSTED' &&
       hasHeldItems &&
       Boolean(review) &&
-      !canReviewExplicitly &&
-      !canReleaseHeld,
+      !canReviewExplicitly,
   );
 
   if (!isAuthenticated || !isReviewer()) {
@@ -786,10 +824,10 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
           {/* Bảng kết quả kiểm đếm hiện tại (ẩn khi đang mở form nhập kiểm đếm để tránh lặp 2 lần) */}
           {count && !isBlindMode && !canEditCount && (() => {
-            const totalItems = count.lines.length;
-            const heldItemsCount = count.lines.filter((l) => Number(l.held_quantity ?? 0) > 0).length;
-            const rejectedItemsCount = count.lines.filter((l) => Number(l.rejected_quantity ?? 0) > 0).length;
-            const alertItemsCount = count.lines.filter((l) =>
+            const totalItems = visibleCountLines.length;
+            const heldItemsCount = visibleCountLines.filter((l) => Number(l.held_quantity ?? 0) > 0).length;
+            const rejectedItemsCount = visibleCountLines.filter((l) => Number(l.rejected_quantity ?? 0) > 0).length;
+            const alertItemsCount = visibleCountLines.filter((l) =>
               (l.flags ?? []).some((f) => f !== 'MATCH'),
             ).length;
 
@@ -874,13 +912,13 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                         <Text style={[styles.tableHeaderCell, styles.colNum]}>TỪ CHỐI</Text>
                       </View>
 
-                      {count.lines.map((line, index) => {
+                      {visibleCountLines.map((line, index) => {
                         const acceptedNum = Number(line.accepted_quantity ?? 0);
                         const heldNum = Number(line.held_quantity ?? 0);
                         const rejectedNum = Number(line.rejected_quantity ?? 0);
                         const warnFlags = (line.flags ?? []).filter((f) => f !== 'MATCH');
                         const isMatched = (line.flags ?? []).includes('MATCH') && warnFlags.length === 0;
-                        const isLast = index === count.lines.length - 1;
+                        const isLast = index === visibleCountLines.length - 1;
 
                         return (
                           <View
@@ -991,21 +1029,32 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               mode="count"
               initialLines={countInitialLines}
               catalogItems={catalogItems}
+              driveItemIds={driveItemIds}
               submitting={submitting}
               onSubmit={handleRecordCount}
             />
           )}
 
           {/* Form xác nhận độc lập lần 2 (blind count) khi PENDING_REVIEW */}
-          {receipt && isBlindMode && (
+          {receipt && canConfirmBlind && (
             <ReceiptCountEditor
               key={`confirm-${receipt.id}-v${receipt.version}`}
               mode="confirm"
               initialLines={confirmInitialLines}
               catalogItems={catalogItems}
+              driveItemIds={driveItemIds}
               submitting={submitting}
               onSubmit={handleConfirmCount}
             />
+          )}
+
+          {receipt && isBlindMode && !canConfirmBlind && (
+            <View style={styles.warningCard}>
+              <ShieldAlert size={20} color={THEME.colors.warning.dark} />
+              <Text style={styles.warningText}>
+                Biên nhận đang chờ người duyệt độc lập đối soát. Tài khoản đã từng tham gia kiểm đếm biên nhận này không thể tự đối soát hoặc duyệt.
+              </Text>
+            </View>
           )}
 
           {/* Hành động duyệt thủ công (Từ chối / Yêu cầu đếm lại / Duyệt bổ sung) */}

@@ -94,6 +94,37 @@ export function formatDateRangeLabel(range?: DateRangeFilter | null): string | n
   return null;
 }
 
+export function dateRangeToApiBounds(
+  range?: DateRangeFilter | null,
+): { from?: string; to?: string } {
+  if (!hasActiveDateRange(range) || !range) return {};
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+  if (range.preset === 'today') {
+    return { from: startOfToday.toISOString(), to: startOfTomorrow.toISOString() };
+  }
+  if (range.preset === '7d') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    return { from: start.toISOString(), to: startOfTomorrow.toISOString() };
+  }
+  if (range.preset === '30d') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    return { from: start.toISOString(), to: startOfTomorrow.toISOString() };
+  }
+  const bounds: { from?: string; to?: string } = {};
+  if (range.from) {
+    const d = parseYmd(range.from);
+    bounds.from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+  }
+  if (range.to) {
+    const d = parseYmd(range.to);
+    bounds.to = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString();
+  }
+  return bounds;
+}
+
 export function matchesDateRange(
   isoDate: string | null | undefined,
   range?: DateRangeFilter | null,

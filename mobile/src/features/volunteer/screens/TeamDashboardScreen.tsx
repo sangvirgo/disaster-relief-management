@@ -87,7 +87,7 @@ export const TeamDashboardScreen: React.FC = () => {
     ? getTeamRoleFromMissionList(missions, team?.id)
     : membershipRole;
   const isTeamLeader = teamRole === 'LEADER';
-  const teamHasActiveMission = missions.some((mission) =>
+  const teamHasActiveMission = Boolean(team?.busy) || missions.some((mission) =>
     ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status),
   );
   const teamCoordinates = team?.position?.location?.coordinates;
@@ -136,8 +136,16 @@ export const TeamDashboardScreen: React.FC = () => {
       setTeamSkills(skillsResult.items);
       const teamsData = teamsPage.items;
       // GET /missions/mine chỉ áp dụng cho tài khoản đã thuộc ít nhất một đội.
+      // Tải riêng view 'new', 'active', 'history' để tránh mất nhiệm vụ mới khi đội có >50 nhiệm vụ cũ.
       const missionsData = teamsData.length > 0
-        ? (await ResponseApi.getMyMissions()).items
+        ? await Promise.all([
+          ResponseApi.getMyMissions(50, undefined, { view: 'new' }),
+          ResponseApi.getMyMissions(50, undefined, { view: 'active' }),
+          ResponseApi.getMyMissions(50, undefined, { view: 'history' }),
+        ]).then(([newPage, activePage, historyPage]) => {
+          const merged = [...newPage.items, ...activePage.items, ...historyPage.items];
+          return merged.filter((m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx);
+        })
         : [];
 
       if (teamsData.length > 0) {
@@ -331,7 +339,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
   const handleSaveTeamProfile = async () => {
     if (!team || !isTeamLeader) return;
-    const name = teamNameDraft.trim();
+    const name = teamNameDraft.trim().normalize('NFC');
     if (!name) {
       setTeamProfileError('Vui lòng nhập tên đội cứu hộ.');
       return;

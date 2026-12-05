@@ -109,11 +109,12 @@ export const NoticesScreen: React.FC = () => {
     setSelectedNotice(notice);
     if (!notice.read_at) {
       try {
-        await ResponseApi.markNoticeRead(notice.id);
+        const result = await ResponseApi.markNoticeRead(notice.id);
+        const readAt = result?.read_at || new Date().toISOString();
         setNotices((prev) => filterUnread
           ? prev.filter((item) => item.id !== notice.id)
           : prev.map((item) => item.id === notice.id
-            ? { ...item, read_at: new Date().toISOString() }
+            ? { ...item, read_at: readAt }
             : item));
       } catch (e) {
         console.warn('Lỗi đánh dấu đã đọc thông báo:', e);
