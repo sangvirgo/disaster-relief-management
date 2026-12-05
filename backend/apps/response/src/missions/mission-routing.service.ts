@@ -768,7 +768,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             next = remaining.length
               ? 'ACCEPTED'
               : routedOutcome(stops.map((s) => ({ kind: s.kind, status: s.id === current.id ? target : s.status })));
-            if (dto.action === 'FAIL_STOP' && remaining.length) await this.replanner.enqueue(manager, id);
+            // The remaining route is recalculated after every handled SOS, so finished legs drop off the map.
+            if (current.kind === 'SOS' && remaining.length) await this.replanner.enqueue(manager, id);
           }
           if (!target) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
           await manager.query(

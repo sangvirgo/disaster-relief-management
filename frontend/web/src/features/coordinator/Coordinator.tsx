@@ -2,6 +2,7 @@ import { isSubCoordinator } from '../../auth/session';
 import { Fragment } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
+import { loadTeamReporter, saveTeamReporter } from './teamReporter';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
@@ -394,17 +395,20 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
             ...(mission.status === 'OFFERED' ? [{ value: 'DECLINED', label: 'Đội từ chối nhiệm vụ' }] : []),
             { value: 'FAILED', label: 'Nhiệm vụ thất bại' },
           ] },
-        { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: 'PHONE',
+        { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: loadTeamReporter(missionId).basis,
           options: [{ value: 'RADIO', label: 'Bộ đàm' }, { value: 'PHONE', label: 'Điện thoại' },
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
-        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200 },
+        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: loadTeamReporter(missionId).name },
         { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 2000 },
         { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000,
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
       ],
-      build: (values) => ({ to: values.to, recorded_basis: values.recorded_basis, reported_by: values.reported_by,
-        reason: values.reason?.trim() || 'Điều phối viên ghi nhận theo thông tin đội báo.', occurred_at: new Date().toISOString(),
-        ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) }),
+      build: (values) => {
+        saveTeamReporter(missionId, { name: values.reported_by, basis: values.recorded_basis });
+        return { to: values.to, recorded_basis: values.recorded_basis, reported_by: values.reported_by,
+          reason: values.reason?.trim() || 'Điều phối viên ghi nhận theo thông tin đội báo.', occurred_at: new Date().toISOString(),
+          ...(values.to === 'COMPLETED' ? { result: { outcome_note: values.outcome_note } } : {}) };
+      },
     }}
     onSuccess={() => { setProgressOpen(false); onSuccess(); }} onStale={() => { setProgressOpen(false); onStale(); }}
   /></DetailSurface>{cancel}</>;

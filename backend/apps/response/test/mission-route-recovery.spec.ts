@@ -33,6 +33,21 @@ describe('per-SOS outcomes and route recovery',()=>{
     expect(writes.length).toBe(stale?0:2);
     if(!stale){const plan=JSON.parse(String(writes[1]!.values[2]));expect(plan.stops.map((s:{id:string})=>s.id)).toEqual(['remaining']);expect(plan.supply_plan.targets).toEqual([]);}
   });
+  it('replans from the just completed SOS when no newer team position exists',async()=>{
+    const mission={id:'mission',team_id:'team',version:8,route_revision:1,route_attempts:1,route_plan:{stops:[]}};
+    const stops=[{id:'stop-a',request_id:'done',kind:'SOS',status:'COMPLETED',sequence:1,version:2,completed_at:new Date(),location:{latitude:10.77,longitude:106.7}},
+      {id:'stop-b',request_id:'remaining',kind:'SOS',status:'PENDING',priority:'P1',sequence:2,version:1,completed_at:null,location:{latitude:10.78,longitude:106.71}}];
+    const query=jest.fn(async(sql:string)=>{
+      if(sql.includes("UPDATE mission SET route_state='COMPUTING'"))return [[mission],1];
+      if(sql.includes('SELECT * FROM mission_stop'))return stops;
+      return [];
+    });
+    const roads={matrix:jest.fn(async()=>({durations:[[0,10],[10,0]],distances:[[0,100],[100,0]]})),route:jest.fn(async()=>({geometry:{type:'LineString',coordinates:[]},distance_m:100,duration_s:10}))};
+    const db={query,transaction:async()=>undefined};
+    await new MissionRouteReplanner(db as never,roads as never).tick();
+    const sent=(roads.route.mock.calls as unknown as [{latitude:number}[]][])[0]![0];
+    expect(sent.map(p=>p.latitude)).toEqual([10.77,10.78]);
+  });
   it('finishes a failed-only itinerary without routing to an unnecessary warehouse, preserving its cancellation audit',async()=>{
     const mission={id:'mission',team_id:'team',version:8,route_revision:1,route_plan:{supply_plan:{targets:[{request_id:'failed'}]}}};
     const stops=[{id:'failed-stop',kind:'SOS',request_id:'failed',status:'FAILED',sequence:1,version:2},

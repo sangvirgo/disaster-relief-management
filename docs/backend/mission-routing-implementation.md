@@ -80,7 +80,7 @@ Validation actually run: Web 107/107 tests and production build; nine focused ba
 
 ### Route presentation follow-up, 2026-12-02
 
-The authorized mission-route response now includes `initial_route`, read from revision 1 when the mission has been replanned, alongside the existing current `route`. Web defaults to the complete assigned itinerary, including completed and failed stops, and offers a separate current-route view. Both use provider road geometry. This preserves the full mission context after recovery reduces the remaining route to a single SOS. The active next-stop section provides directions to that stop; the itinerary no longer displays an empty action column.
+The authorized mission-route response now includes `initial_route`, read from revision 1 when the mission has been replanned, alongside the existing current `route`. Since 2026-12-05 the Web map of a running mission shows only the current route and unfinished stops; the complete assigned itinerary (`initial_route`) is drawn once the mission is finished. The itinerary table keeps every stop. The active next-stop section provides directions to that stop; the itinerary no longer displays an empty action column.
 
 Route dialogs use a fixed header and a separately scrolling body so Leaflet layers cannot cross the header. Closeout feedback is a concise status line directly below the mission heading, without an additional confirmation panel or interaction. Supply-gap refresh shares the search/filter toolbar. Toasts use the existing Reliva logo, a bounded lifetime and a fade-out transition. Successful polling clears transient route-load errors while preserving action errors.
 

@@ -10,6 +10,7 @@ type SupplyPlan = { warehouse: { id: string }; targets: { request_id: string; wo
 type Plan = { stops: (RoutePoint & { sequence: number })[]; supply_plan?: SupplyPlan | null; [key: string]: unknown };
 type Mission = { id: string; team_id: string; version: number; route_revision: number; route_plan: Plan; route_attempts: number };
 type Stop = {
+  completed_at: Date | null;
   id: string;
   request_id: string | null;
   warehouse_id: string | null;
@@ -45,13 +46,21 @@ export class MissionRouteReplanner {
     const mission = rows[0];
     if (!mission) return false;
     try {
-      const [origin] = await this.db.query(
+      const [position] = await this.db.query(
         `SELECT ST_Y(location::geometry) AS latitude,ST_X(location::geometry) AS longitude,captured_at FROM team_position
         WHERE team_id=$1 AND captured_at BETWEEN now()-interval '30 minutes' AND now()`,
         [mission.team_id],
       );
-      if (!origin) throw new Error('ROUTE_ORIGIN_REQUIRED');
       const stops = (await this.db.query('SELECT * FROM mission_stop WHERE mission_id=$1 ORDER BY sequence', [mission.id])) as Stop[];
+      // A team that just completed an SOS is standing there; that beats an older (or missing) position report.
+      const [served] = stops
+        .filter((s) => s.kind === 'SOS' && s.status === 'COMPLETED' && s.completed_at)
+        .sort((a, b) => b.completed_at!.getTime() - a.completed_at!.getTime());
+      const origin =
+        served && (!position || served.completed_at! > position.captured_at)
+          ? { ...served.location, captured_at: served.completed_at }
+          : position;
+      if (!origin) throw new Error('ROUTE_ORIGIN_REQUIRED');
       let active = stops.filter((s) => !finishedStop(s.status));
       const targets = (mission.route_plan.supply_plan?.targets || []).filter((t) => active.some((s) => s.request_id === t.request_id));
       const warehouse = active.find((s) => s.kind === 'WAREHOUSE');

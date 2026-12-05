@@ -9,6 +9,7 @@ import { Dropdown } from '../../components/ui/Dropdown';
 import { MissionProgress } from './MissionProgress';
 import { RouteSupplyRequest } from './RouteSupplyRequest';
 import { StatusBadge } from '../../components/StatusBadge';
+import { loadTeamReporter, saveTeamReporter } from './teamReporter';
 import './mission-planner.css';
 
 type Stop = {
@@ -95,10 +96,9 @@ export function RoutedMissionPanel({
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [note, setNote] = useState('');
-  const [reporter, setReporter] = useState('');
-  const [basis, setBasis] = useState('PHONE');
+  const [reporter, setReporter] = useState(() => loadTeamReporter(missionId).name);
+  const [basis, setBasis] = useState(() => loadTeamReporter(missionId).basis);
   const [closeoutMessage, setCloseoutMessage] = useState('');
-  const [mapMode, setMapMode] = useState<'all' | 'current'>('all');
   const keys = useRef(new Map<string, string>());
   const commandKey = (signature: string) => {
     if (!keys.current.has(signature)) keys.current.set(signature, newCommandKey());
@@ -213,8 +213,9 @@ export function RoutedMissionPanel({
   const completedStops = view.stops.filter(s=>s.kind==='SOS' && s.status==='COMPLETED');
   const closedStops = completedStops.filter(s=>s.request_status==='CLOSED' && s.request_work_cycle===s.work_cycle).length;
   const overviewRoute = view.initial_route || view.route;
-  const displayedRoute = mapMode === 'all' ? overviewRoute : view.route;
-  const mapRoute = displayedRoute && {...displayedRoute, stops: (mapMode === 'all' ? view.stops : view.stops.filter(s=>view.route.stops.some(p=>p.sequence===s.sequence))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
+  // While the mission runs only the remaining route is drawn; a finished mission shows everything it covered.
+  const displayedRoute = terminal ? overviewRoute : view.route;
+  const mapRoute = displayedRoute && {...displayedRoute, stops: (terminal ? view.stops : view.stops.filter(s=>!['COMPLETED','FAILED','CANCELLED'].includes(s.status))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
   const closeoutDone = terminal && completedStops.length > 0 && closedStops === completedStops.length;
   return (
     <section className="mission-planner" aria-label="Tuyến và tiến độ từng SOS">
@@ -268,11 +269,10 @@ export function RoutedMissionPanel({
       )}
       {mapRoute && (routeReady || terminal) && (
         <>
-          {view.route_revision > 1 && <div className="mission-map-switch" role="group" aria-label="Phạm vi tuyến hiển thị"><button type="button" aria-pressed={mapMode==='all'} onClick={()=>setMapMode('all')}>Toàn bộ nhiệm vụ</button><button type="button" aria-pressed={mapMode==='current'} onClick={()=>setMapMode('current')}>Tuyến cập nhật</button></div>}
           <MissionRouteMap route={mapRoute} />
-          <div className="mission-map-legend"><span>● Hoàn thành</span><span>● Không hoàn thành</span><span>● Chưa xử lý</span><span>● Kho</span></div>
+          <div className="mission-map-legend">{terminal && <><span>● Hoàn thành</span><span>● Không hoàn thành</span></>}<span>● Chưa xử lý</span><span>● Kho</span></div>
           <p>
-            {mapMode==='all' && view.route_revision>1 ? 'Tuyến được giao ban đầu · ' : ''}
+            {terminal && view.route_revision>1 ? 'Tuyến được giao ban đầu · ' : ''}
             {(displayedRoute.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}{' '}
             km · khoảng {Math.ceil(displayedRoute.duration_s / 60)} phút di chuyển
           </p>
@@ -308,12 +308,12 @@ export function RoutedMissionPanel({
                 <input
                   value={reporter}
                   maxLength={200}
-                  onChange={(e) => setReporter(e.target.value)}
+                  onChange={(e) => { setReporter(e.target.value); saveTeamReporter(missionId, { name: e.target.value, basis }); }}
                 />
               </label>
               <label>
                 Hình thức liên lạc
-                <Dropdown value={basis} onChange={(e) => setBasis(e.target.value)}>
+                <Dropdown value={basis} onChange={(e) => { setBasis(e.target.value); saveTeamReporter(missionId, { name: reporter, basis: e.target.value }); }}>
                   <option value="PHONE">Điện thoại</option>
                   <option value="RADIO">Bộ đàm</option>
                   <option value="IN_PERSON">Trực tiếp</option>

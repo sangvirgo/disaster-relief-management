@@ -89,14 +89,11 @@
 .mission-next-stop__eyebrow {font-size:12px;color:#64748b;}
 .mission-next-stop>p {margin:12px 0 0;line-height:1.5;}
 .mission-next-stop>p.muted {font-size:12px;color:#64748b;}
-.mission-map-switch {display:flex;gap:4px;padding:4px;border-radius:10px;background:#f1f5f9;justify-self:start;}
-.mission-map-switch button {border:0;border-radius:8px;background:transparent;padding:8px 12px;color:#64748b;cursor:pointer;}
-.mission-map-switch button[aria-pressed=true] {background:white;color:#1d4ed8;box-shadow:0 1px 4px #0f172a15;}
 .mission-map-legend {display:flex;flex-wrap:wrap;gap:16px;font-size:12px;}
-.mission-map-legend span:nth-child(1) {color:#15803d;}
-.mission-map-legend span:nth-child(2) {color:#dc2626;}
-.mission-map-legend span:nth-child(3) {color:#2563eb;}
-.mission-map-legend span:nth-child(4) {color:#b45309;}
+.mission-map-legend span:nth-last-child(4) {color:#15803d;}
+.mission-map-legend span:nth-last-child(3) {color:#dc2626;}
+.mission-map-legend span:nth-last-child(2) {color:#2563eb;}
+.mission-map-legend span:nth-last-child(1) {color:#b45309;}
 dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw - 32px));}
 .mission-itinerary .workspace-table {table-layout:fixed;width:100%;min-width:740px;}
 .mission-itinerary .workspace-table :is(th,td) {vertical-align:top;white-space:normal;overflow-wrap:break-word;}
@@ -195,3 +192,5 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-planner__sos tbody tr.is-open:hover { background: #f8fafc; }
 .mission-planner__sos tbody tr.is-blocked > :not(:last-child) { opacity: .6; }
 .mission-planner__sos input[type="checkbox"] { width: 20px; height: 20px; }
+/* Mission actions sit side by side and wrap only when the dialog is too narrow. */
+.mission-planner .action-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
