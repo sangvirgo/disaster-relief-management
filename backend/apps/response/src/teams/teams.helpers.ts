@@ -17,6 +17,7 @@ export interface TeamRow extends Record<string, unknown> {
   position_source: 'GPS' | 'MANUAL_PIN' | 'COORDINATOR_REPORTED' | null;
   longitude: number | null;
   latitude: number | null;
+  busy?: boolean;
 }
 
 /** `includeContact` is for coordinators only: the contact note of a coordinator-reported team (radio or phone point of contact). */
@@ -40,6 +41,7 @@ export function teamView(row: TeamRow, includeCoordinates = false, includeContac
     ...(includeContact && row.reporting_mode === 'COORDINATOR' ? { external_contact_note: row.external_contact_note ?? null } : {}),
     position,
     version: Number(row.version),
+    ...(row.busy === undefined ? {} : { busy: row.busy }),
   };
 }
 

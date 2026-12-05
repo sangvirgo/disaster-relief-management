@@ -1785,6 +1785,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     sosMissions={detail.active_missions?.items ?? []}
                     routing={routePick ? { teamId: routePick.teamId, eligibleIds: (routePick.items ?? []).map(candidate => candidate.team.id), pick: routePick.pick } : undefined}
                     onRouteRequest={detail.campaign_id && !detail.active_missions?.items.length ? () => setRouteRequestedFor(detail.id) : undefined}
+                    onRouteCancel={routeRequestedFor === detail.id ? () => setRouteRequestedFor('') : undefined}
                     renderAssign={(team, onSuccess) => command({
                       title: 'Giao nhiệm vụ',
                       heading: `Giao nhiệm vụ cho ${team.name}`,

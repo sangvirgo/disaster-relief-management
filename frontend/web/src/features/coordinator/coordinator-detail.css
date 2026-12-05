@@ -765,3 +765,6 @@
 .sos-command-dialog .command-form label { text-align: left; justify-self: stretch; }
 .sos-command-dialog .command-form > .button { justify-self: end; }
 .external-teams__step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.external-teams .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0; padding: 10px 14px; font-size: 14px; }
+.external-teams__table tr.is-picked > * { background: #eff6ff; }
+.external-teams__actions .button { min-height: 36px; padding: 6px 14px; }

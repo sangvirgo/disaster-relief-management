@@ -15,7 +15,8 @@ const teamSelect = `SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_c
                            COALESCE(s.skills,ARRAY[]::text[]) AS skills,
                            CASE WHEN p.team_id IS NULL THEN NULL ELSE greatest(0,floor(extract(epoch FROM clock_timestamp()-p.captured_at)))::int END AS position_age_s,
                            p.accuracy_m AS position_accuracy_m,p.source AS position_source,
-                           ST_X(p.location::geometry)::float8 AS longitude,ST_Y(p.location::geometry)::float8 AS latitude
+                           ST_X(p.location::geometry)::float8 AS longitude,ST_Y(p.location::geometry)::float8 AS latitude,
+                           EXISTS (SELECT 1 FROM mission am WHERE am.team_id=t.id AND am.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')) AS busy
                       FROM rescue_team t
                       LEFT JOIN LATERAL (SELECT array_agg(ts.skill_code ORDER BY ts.skill_code) AS skills
                                            FROM team_skill ts WHERE ts.team_id=t.id) s ON true
@@ -108,7 +109,7 @@ export class TeamsQueriesService {
     const next = more ? items.at(-1) : undefined;
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
-      items: items.map((row) => teamView(row, canReadAllTeams || session.grants.some(isSubCoordinatorGrant), canReadAllTeams)),
+      items: items.map((row) => teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant))),
       more,
       ...(next ? { cursor: encodeKeysetCursor([next.id], next.id, filters) } : {}),
     };

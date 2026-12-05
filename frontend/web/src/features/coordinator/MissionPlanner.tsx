@@ -110,6 +110,9 @@ export function MissionPlanner<T extends RouteTeam>({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState('');
+  const [draftsFor, setDraftsFor] = useState('');
+  const [groupOpen, setGroupOpen] = useState(false);
+  const autoComputed = useRef(new Set<string>());
   const createAttempt = useRef<{ signature: string; key: string } | null>(null);
   const [drafts, setDrafts] = useState<PreparedMission[]>([]);
   const [draftCursor, setDraftCursor, draftPrev, draftPage] = useCursorNav<string>('');
@@ -155,6 +158,7 @@ export function MissionPlanner<T extends RouteTeam>({
             setDrafts(value.items);
             setDraftMore(value.more);
             setDraftNext(value.cursor || '');
+            setDraftsFor(anchor.id);
           }
         })
         .catch(() => undefined);
@@ -216,7 +220,7 @@ export function MissionPlanner<T extends RouteTeam>({
     .sort((a, b) => (a.distance_m || 0) - (b.distance_m || 0))
     .reduce((group, sos) => group.some((s) => s.id === sos.id) || blockReason(sos, group) ? group : [...group, sos], current);
   const canFill = fillNearest(selected).length > selected.length;
-  async function create() {
+  async function create(openDialog = true) {
     if (busy) return;
     setBusy(true);
     setError('');
@@ -240,7 +244,7 @@ export function MissionPlanner<T extends RouteTeam>({
         },
       });
       setRefresh((v) => v + 1);
-      setDraftId(draft.id);
+      if (openDialog) setDraftId(draft.id);
       createAttempt.current = null;
       toast.info('Đang chuẩn bị tuyến. Bạn có thể tiếp tục xử lý hồ sơ khác.');
     } catch (cause) {
@@ -249,6 +253,19 @@ export function MissionPlanner<T extends RouteTeam>({
       setBusy(false);
     }
   }
+  // A route already prepared for this team and these SOS is reused instead of being computed again.
+  const routeKey = `${teamId}:${selected.map((s) => s.id).sort().join(',')}`;
+  const prepared = drafts.find((d) => ['QUEUED', 'COMPUTING', 'READY'].includes(d.status)
+    && `${d.team_id}:${d.requests.map((r) => r.id).sort().join(',')}` === routeKey);
+  // Picking a team computes its route right away; a non-suggested team still needs its reason first.
+  useEffect(() => {
+    if (!routed || !chosenTeam?.suggested || draftsFor !== anchor.id || prepared || busy || autoComputed.current.has(routeKey)) return;
+    autoComputed.current.add(routeKey);
+    void create(false);
+  }, [routed, chosenTeam?.team.id, chosenTeam?.suggested, draftsFor, prepared?.id, busy, routeKey]);
+  useEffect(() => {
+    if (teamId) setGroupOpen(false);
+  }, [teamId]);
   return (
     <section className="mission-planner" aria-label="Chuẩn bị nhiệm vụ cứu hộ">
       {error && (
@@ -270,7 +287,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {!anchor.campaign_id ? (
         <p className="muted">SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.</p>
       ) : (
-        <details className="mission-planner__group">
+        <details className="mission-planner__group" open={groupOpen} onToggle={(e) => setGroupOpen(e.currentTarget.open)}>
           <summary>
             <span className="mission-planner__group-icon" aria-hidden="true">⧉</span>
             <span className="mission-planner__group-title">Gộp thêm SOS gần đây
@@ -374,7 +391,7 @@ export function MissionPlanner<T extends RouteTeam>({
             {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.' : 'Chọn đội trong bảng phía trên, rồi tính tuyến.'} SOS mức P1 được đến trước; P1 cần cả cứu hộ và hàng thì cứu trước,
             không ghé kho cho SOS đó và hàng được xử lý sau. Các SOS còn lại xếp theo thời gian di chuyển.
           </p>
-          {chosenTeam && !chosenTeam.suggested && (
+          {chosenTeam && !chosenTeam.suggested && !prepared && (
             <label>
               Lý do chọn đội khác
               <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
@@ -383,10 +400,11 @@ export function MissionPlanner<T extends RouteTeam>({
           <button
             type="button"
             className="button primary"
-            disabled={busy || !chosenTeam || (!chosenTeam.suggested && !reason.trim())}
-            onClick={() => void create()}
+            disabled={busy || !chosenTeam || (!prepared && !chosenTeam.suggested && !reason.trim())}
+            onClick={() => (prepared ? setDraftId(prepared.id) : void create())}
           >
-            {busy ? 'Đang tạo…' : chosenTeam ? `Xem tuyến cho ${chosenTeam.team.name}` : 'Xem tuyến (chưa chọn đội)'}
+            {busy ? 'Đang tạo…' : !chosenTeam ? 'Xem tuyến (chưa chọn đội)' : prepared?.status === 'READY' ? `Xem tuyến và giao cho ${chosenTeam.team.name}`
+              : prepared ? 'Đang tính tuyến…' : `Tính tuyến cho ${chosenTeam.team.name}`}
           </button>
         </div>
       )}
