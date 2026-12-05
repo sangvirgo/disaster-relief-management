@@ -382,7 +382,9 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       );
       if (!row) return;
       const requests = row.input.requests;
-      const supplies = requests.filter(routedSupplyTarget);
+      // External (coordinator-reported) teams bring their own supplies: no warehouse stop and no pickup.
+      const [team] = (await this.db.query('SELECT reporting_mode FROM rescue_team WHERE id=$1', [row.team_id])) as { reporting_mode: string }[];
+      const supplies = team?.reporting_mode === 'COORDINATOR' ? [] : requests.filter(routedSupplyTarget);
       const supplyPlan = supplies.length ? await this.supplyPlan(row.campaign_id, supplies) : null;
       const points: RoutePoint[] = requests.map((r) => ({
         ...r,
@@ -490,7 +492,11 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     const preview = await this.loadDraft(id, session);
     let stockError: unknown;
     if (preview.status === 'READY' && preview.route_plan?.supply_plan) {
-      try {
+      // A draft prepared with a warehouse stop is no longer valid for an external team.
+      const [team] = (await this.db.query('SELECT reporting_mode FROM rescue_team WHERE id=$1', [preview.team_id])) as { reporting_mode: string }[];
+      if (team?.reporting_mode === 'COORDINATOR') {
+        stockError = routingError('ROUTE_STALE', 'Đội ngoài hệ thống tự lo vật tư. Vui lòng tính lại tuyến.');
+      } else try {
         const fresh = await this.supplyPlan(
           preview.campaign_id,
           preview.input.requests.filter(routedSupplyTarget),

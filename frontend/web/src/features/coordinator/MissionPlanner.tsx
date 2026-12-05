@@ -33,7 +33,7 @@ type Sos = {
   needs_relief_supplies?: boolean;
   approx_location?: { latitude: number; longitude: number };
 };
-type RouteTeam = { team: { id: string; name: string }; suggested?: boolean };
+type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
 export type RoutePick<T> = { items: T[] | null; teamId: string; pick: (teamId: string) => void };
 export type PreparedMission = {
@@ -275,7 +275,7 @@ export function MissionPlanner<T extends RouteTeam>({
       )}
       {anchor.needs_relief_supplies && !routed && (
         <p className="notice" role="note">
-          SOS cần hàng cứu trợ. Giao ngay cho đội; sau khi nhận nhiệm vụ, đội gửi yêu cầu và lấy hàng tại kho.
+          SOS cần hàng cứu trợ. Đội dùng ứng dụng gửi yêu cầu và lấy hàng tại kho sau khi nhận; đội ngoài hệ thống tự lo vật tư.
         </p>
       )}
       {anchor.needs_relief_supplies && !anchor.needs_rescue && selected.length === 1 && anchor.campaign_id && (
@@ -388,8 +388,10 @@ export function MissionPlanner<T extends RouteTeam>({
       {routed && (
         <div className="mission-planner__team">
           <p className="muted">
-            {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.' : 'Chọn đội trong bảng phía trên, rồi tính tuyến.'} SOS mức P1 được đến trước; P1 cần cả cứu hộ và hàng thì cứu trước,
-            không ghé kho cho SOS đó và hàng được xử lý sau. Các SOS còn lại xếp theo thời gian di chuyển.
+            {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.'
+              : !chosenTeam ? 'Chọn đội để tính tuyến.'
+              : chosenTeam.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống tự lo vật tư: tuyến đi thẳng tới SOS, không ghé kho.'
+              : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
           </p>
           {chosenTeam && !chosenTeam.suggested && !prepared && (
             <label>

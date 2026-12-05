@@ -42,6 +42,7 @@ type View = {
   on_behalf: boolean;
   stops: Stop[];
   route: {
+    origin?: { latitude: number; longitude: number };
     geometry: GeoJSON.LineString;
     stops: { latitude: number; longitude: number; sequence: number; kind: string }[];
     distance_m: number;
@@ -287,7 +288,7 @@ export function RoutedMissionPanel({
             className="button primary"
             target="_blank"
             rel="noopener noreferrer"
-            href={`https://www.google.com/maps/dir/?api=1&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
+            href={`https://www.google.com/maps/dir/?api=1${view.route?.origin ? `&origin=${view.route.origin.latitude},${view.route.origin.longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
           >
             Chỉ đường đến đây ↗
           </a>

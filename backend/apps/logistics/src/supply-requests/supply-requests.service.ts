@@ -85,6 +85,7 @@ export class SupplyRequestsService {
       if (!(SUPPLY_MISSION_STATUSES as readonly string[]).includes(mission.status)) {
         throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
       }
+      if (mission.external_team) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này.' });
       if(mission.is_routed && (mission.route_state!=='READY' || mission.next_stop_kind!=='WAREHOUSE')) throw new AppError('ROUTE_PICKUP_NOT_CURRENT',{status:409,userMessage:'Chỉ yêu cầu hàng khi kho là điểm tiếp theo và tuyến đã sẵn sàng.'});
       if (mission.is_routed && !mission.supply_targets?.some(t => t.request_id === dto.request_id && t.work_cycle === mission.work_cycle)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
       if (mission.is_routed && (!dto.request_id || !dto.warehouse_id || dto.warehouse_id !== mission.route_warehouse_id)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Vui lòng chọn đúng điểm SOS và kho trong lịch trình.' });

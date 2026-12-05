@@ -88,7 +88,7 @@ export class MissionsQueriesService {
    */
   async internal(missionId: string, targetRequestId?: string): Promise<Record<string, unknown>> {
     const rows = await this.dataSource.query(
-      `SELECT m.route_state,(SELECT kind FROM mission_stop st WHERE st.mission_id=m.id AND st.status NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY sequence LIMIT 1) AS next_stop_kind,m.route_plan,m.is_routed,m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,m.work_cycle
+      `SELECT m.route_state,(SELECT kind FROM mission_stop st WHERE st.mission_id=m.id AND st.status NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY sequence LIMIT 1) AS next_stop_kind,m.route_plan,m.is_routed,m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,t.reporting_mode AS team_reporting_mode,m.work_cycle
          FROM mission m JOIN assistance_request r ON r.id=m.request_id JOIN rescue_team t ON t.id=m.team_id WHERE m.id=$1`,
       [missionId],
     ) as Array<{ id: string; status: string; request_id: string; campaign_id: string | null; team_id: string; team_name: string; work_cycle: number | string }>;
@@ -105,6 +105,8 @@ export class MissionsQueriesService {
     ) as Array<{ user_id: string; member_role: string }>;
     return {
       id: row.id,
+      // External teams bring their own supplies; Logistics refuses supply requests for them.
+      ...((row as unknown as { team_reporting_mode?: string }).team_reporting_mode === 'COORDINATOR' ? { external_team: true } : {}),
       ...((row as unknown as { is_routed?: boolean }).is_routed ? { is_routed: true,
       route_state:(row as unknown as {route_state?:string}).route_state,
       next_stop_kind:(row as unknown as {next_stop_kind?:string}).next_stop_kind,

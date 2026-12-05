@@ -8,6 +8,7 @@ export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 
 
 /** Allowlisted projection returned by Response GET /internal/missions/:id. No contact data or free text. */
 export interface ResponseMission {
+  external_team?: boolean;
   is_routed?: boolean;
   route_state?: string | undefined;
   next_stop_kind?: string | undefined;
@@ -62,6 +63,7 @@ export class LogisticsResponseMissionClient {
         !(campaignId === null || typeof campaignId === 'string') || !Array.isArray(members) ||
         !members.every((member) => typeof member === 'string')) throw unavailable();
     return {
+      ...(value.external_team === true ? { external_team: true } : {}),
       ...(value.is_routed === true ? { is_routed: true,
       route_state: typeof value.route_state==='string'?value.route_state:undefined,
       next_stop_kind: typeof value.next_stop_kind==='string'?value.next_stop_kind:undefined,

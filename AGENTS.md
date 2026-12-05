@@ -20,6 +20,14 @@ Before analysis, design, implementation, or further research, read:
 - Campaigns, warehouses, vehicles, relief points, resource distribution, dashboards, and reports.
 - SRS, SDD, test cases, installation instructions, user guide, and demonstration evidence.
 
+## External rescue teams (user rule, 2026-12-05)
+
+Applies to every `COORDINATOR`-reported team (government, military and other outside teams):
+
+- They bring and manage their own supplies. Routes have no warehouse stop or `supply_plan`, no supply request is created for their missions, and no coordinator collects goods for them. Keep every Web, Mobile and API flow consistent with this.
+- Both primary and sub-coordinators see them in SOS dispatch, may report their position (routing needs a position newer than 30 minutes within 10 km) and record their progress.
+- Teams busy on another mission are not listed for assignment. Keep their flows short: no step or field that only an app team needs.
+
 ## Working conventions
 
 - Prioritize the SOS → human verification/priority → team assignment/progress → resolution workflow. AI is optional support for coordinators. Following the user's 2026-10-27 scope direction, donations and Logistics are supporting capabilities: keep their demo short and optional; do not expand warehouse/donation depth or require every API operation in Postman. Necessary repeated login, version reads, and state transitions are allowed. Preserve existing stock accounting, independent review, ownership boundaries, and resolution guards when those capabilities are used.
