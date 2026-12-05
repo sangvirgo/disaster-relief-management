@@ -721,7 +721,13 @@ export function Donations({ user }: { user: Me | null }) {
                 <table className="stock-table receipt-count-table">
                   <caption>Số lượng vật phẩm đã kiểm đếm</caption>
                   <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Khai báo</th><th scope="col">Kiểm đếm</th><th scope="col">Tiếp nhận</th><th scope="col">Tạm giữ</th><th scope="col">Từ chối</th></tr></thead>
-                  <tbody>{tracking.receipt.lines.map((line, i) => {
+                  <tbody>{tracking.receipt.lines.filter((line) => (
+                    (line.declared_quantity != null && Number(line.declared_quantity) > 0) ||
+                    Number(line.counted_quantity ?? 0) > 0 ||
+                    Number(line.accepted_quantity ?? 0) > 0 ||
+                    Number(line.held_quantity ?? 0) > 0 ||
+                    Number(line.rejected_quantity ?? 0) > 0
+                  )).map((line, i) => {
                   const declared = tracking.declaration?.lines.find((item) => item.item_id === line.item_id);
                   const itemName = line.item_name || declared?.item_name || `Vật phẩm ${i + 1}`;
                   const unitName = itemUnitName(line.item_id, line.unit_name || declared?.unit_name);

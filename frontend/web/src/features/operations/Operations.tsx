@@ -1090,7 +1090,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                           <th scope="col" className="numeric">Tạm giữ</th>
                           <th scope="col" className="numeric">Từ chối</th>
                         </tr></thead>
-                        <tbody>{(count.lines as Row[]).filter(line => !ownPendingCount || line.has_count_line !== false).map((line, index) => (
+                        <tbody>{(count.lines as Row[]).filter(line => {
+                          if (ownPendingCount && line.has_count_line === false) return false;
+                          const hasDeclared = line.declared_quantity != null && Number(line.declared_quantity) > 0;
+                          const hasCounted = Number(line.counted_quantity ?? 0) > 0 || Number(line.accepted_quantity ?? 0) > 0 || Number(line.held_quantity ?? 0) > 0 || Number(line.rejected_quantity ?? 0) > 0;
+                          return hasDeclared || hasCounted;
+                        }).map((line, index) => (
                           <tr key={string(line.item_id) || index}>
                             <th scope="row">
                               {string(line.item_name) || string(line.item_id)}
