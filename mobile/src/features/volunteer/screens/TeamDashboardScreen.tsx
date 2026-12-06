@@ -14,6 +14,7 @@ import {
   Modal,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
@@ -68,6 +69,9 @@ export const TeamDashboardScreen: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const hasLoadedOnce = useRef(false);
   const [isUpdatingPosition, setIsUpdatingPosition] = useState<boolean>(false);
+  const [isSharingPosition, setIsSharingPosition] = useState<boolean>(false);
+  const [sharingStatusMessage, setSharingStatusMessage] = useState<string | null>(null);
+  const gpsShareTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
   const [showUserIdModal, setShowUserIdModal] = useState<boolean>(false);
   const [teamSkills, setTeamSkills] = useState<TeamSkillOption[]>([]);
@@ -262,20 +266,75 @@ export const TeamDashboardScreen: React.FC = () => {
     }
   };
 
-  // Đội trưởng phát tín hiệu vị trí GPS di quân hiện tại của Đội
-  const handleBroadcastPosition = async () => {
-    if (!isTeamLeader) return;
-    if (!team || !location) {
-      Alert.alert('Chưa có vị trí GPS', 'Đang cập nhật GPS, vui lòng thử lại sau vài giây.');
-      refreshLocation();
-      return;
+  const stopGpsSharing = useCallback((showStoppedMessage = false) => {
+    if (gpsShareTimerRef.current) {
+      clearInterval(gpsShareTimerRef.current);
+      gpsShareTimerRef.current = null;
     }
+    setIsSharingPosition(false);
+    setSharingStatusMessage(showStoppedMessage ? 'Đã ngừng phát tín hiệu GPS tự động.' : null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (gpsShareTimerRef.current) {
+        clearInterval(gpsShareTimerRef.current);
+        gpsShareTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const sendLiveGpsOnce = useCallback(async (teamId: string, silent = false): Promise<boolean> => {
+    let nextLocation: GeoLocation | null = location;
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status === 'granted') {
+        const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        nextLocation = {
+          type: 'Point',
+          coordinates: [fresh.coords.longitude, fresh.coords.latitude],
+          source: 'GPS',
+          accuracy_m: typeof fresh.coords.accuracy === 'number' ? Math.round(fresh.coords.accuracy) : undefined,
+          captured_at: new Date(fresh.timestamp || Date.now()).toISOString(),
+        };
+      }
+    } catch {
+      // Fallback sang vị trí GPS gần nhất từ hook useLocation
+    }
+
+    if (!nextLocation) {
+      if (!silent) {
+        Alert.alert('Chưa có vị trí GPS', 'Đang cập nhật GPS, vui lòng thử lại sau vài giây.');
+        refreshLocation();
+      }
+      return false;
+    }
+
+    await ResponseApi.updateTeamPosition(teamId, nextLocation);
+    recordTeamPositionLocally(nextLocation);
+    const nowTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    setSharingStatusMessage(`Đã phát tín hiệu GPS lúc ${nowTime} · tự động cập nhật mỗi 2 phút khi giữ màn hình mở.`);
+    return true;
+  }, [location, recordTeamPositionLocally, refreshLocation]);
+
+  // Đội trưởng phát tín hiệu vị trí GPS di quân hiện tại của Đội (tự động gửi mỗi 2 phút cho đến khi bấm Ngừng)
+  const handleBroadcastPosition = async () => {
+    if (!isTeamLeader || !team) return;
 
     setIsUpdatingPosition(true);
     try {
-      await ResponseApi.updateTeamPosition(team.id, location);
-      recordTeamPositionLocally(location);
-      Alert.alert('Thành công', 'Đã phát tín hiệu tọa độ hiện tại của đội cứu trợ lên bản đồ điều phối.');
+      const sent = await sendLiveGpsOnce(team.id, false);
+      if (!sent) return;
+      if (gpsShareTimerRef.current) clearInterval(gpsShareTimerRef.current);
+      setIsSharingPosition(true);
+      const activeTeamId = team.id;
+      gpsShareTimerRef.current = setInterval(() => {
+        void sendLiveGpsOnce(activeTeamId, true).catch(() => undefined);
+      }, 120_000);
+      Alert.alert(
+        'Đang phát tín hiệu GPS',
+        'Đã gửi tọa độ hiện tại của đội lên bản đồ điều phối và bật tự động cập nhật mỗi 2 phút. Bạn có thể bấm "Ngừng phát tín hiệu GPS" bất kỳ lúc nào.',
+      );
     } catch (err: any) {
       if (isApiErrorCode(err, 'FORBIDDEN')) {
         Alert.alert(
@@ -387,6 +446,7 @@ export const TeamDashboardScreen: React.FC = () => {
         text: 'Đăng xuất',
         style: 'destructive',
         onPress: async () => {
+          stopGpsSharing(false);
           await logout();
           router.replace('/');
         },
@@ -710,21 +770,37 @@ export const TeamDashboardScreen: React.FC = () => {
 
           {isTeamLeader && (
             <>
-              <TouchableOpacity
-                style={[styles.beaconButton, isUpdatingPosition && { opacity: 0.7 }]}
-                onPress={handleBroadcastPosition}
-                disabled={isUpdatingPosition}
-                activeOpacity={0.85}
-              >
-                {isUpdatingPosition ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Radio size={20} color="#FFFFFF" />
-                    <Text style={styles.beaconButtonText}>Phát tín hiệu GPS hiện tại</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              {isSharingPosition ? (
+                <TouchableOpacity
+                  style={styles.stopBeaconButton}
+                  onPress={() => stopGpsSharing(true)}
+                  activeOpacity={0.85}
+                >
+                  <Radio size={20} color="#FFFFFF" />
+                  <Text style={styles.beaconButtonText}>Ngừng phát tín hiệu GPS</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.beaconButton, isUpdatingPosition && { opacity: 0.7 }]}
+                  onPress={handleBroadcastPosition}
+                  disabled={isUpdatingPosition}
+                  activeOpacity={0.85}
+                >
+                  {isUpdatingPosition ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Radio size={20} color="#FFFFFF" />
+                      <Text style={styles.beaconButtonText}>Phát tín hiệu GPS hiện tại</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+              {sharingStatusMessage ? (
+                <Text style={[styles.memberNote, isSharingPosition && { color: THEME.colors.success.dark, fontStyle: 'normal', fontWeight: '600' }]}>
+                  {sharingStatusMessage}
+                </Text>
+              ) : null}
               <TouchableOpacity
                 style={[styles.manualPositionButton, isUpdatingPosition && { opacity: 0.7 }]}
                 onPress={() => setShowPositionPicker(true)}
@@ -1326,6 +1402,15 @@ const styles = StyleSheet.create({
   beaconButton: {
     flexDirection: 'row',
     backgroundColor: THEME.colors.primary.main,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...THEME.shadows.md,
+  },
+  stopBeaconButton: {
+    flexDirection: 'row',
+    backgroundColor: THEME.colors.emergency.main,
     height: 48,
     borderRadius: 12,
     alignItems: 'center',

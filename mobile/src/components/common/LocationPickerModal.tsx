@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   Modal,
   View,
@@ -59,13 +59,6 @@ interface SearchPlaceItem {
 const DEFAULT_LATITUDE = 10.9289;
 const DEFAULT_LONGITUDE = 106.8595;
 
-function parseCoordinate(value: string): number | null {
-  const normalized = value.trim();
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
-  const coordinate = Number(normalized);
-  return Number.isFinite(coordinate) ? coordinate : null;
-}
-
 export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   visible,
   initialCoordinates,
@@ -85,18 +78,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   const [latitude, setLatitude] = useState<number>(
     initialCoordinates ? initialCoordinates[1] : DEFAULT_LATITUDE,
   );
-  const [lngInput, setLngInput] = useState<string>(
-    initialCoordinates
-      ? initialCoordinates[0].toFixed(6)
-      : DEFAULT_LONGITUDE.toFixed(6),
-  );
-  const [latInput, setLatInput] = useState<string>(
-    initialCoordinates
-      ? initialCoordinates[1].toFixed(6)
-      : DEFAULT_LATITUDE.toFixed(6),
-  );
   const [isLocationSelected, setIsLocationSelected] = useState<boolean>(Boolean(initialCoordinates));
-  const [hasManualCoordinates, setHasManualCoordinates] = useState<boolean>(false);
   const [coordinateError, setCoordinateError] = useState<string | undefined>();
   const [addressNote, setAddressNote] = useState<string>(initialAddressNote);
   const [detectedAddress, setDetectedAddress] = useState<string>("");
@@ -150,10 +132,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLongitude(initLng);
       setLatitude(initLat);
-      setLngInput(initialCoordinates ? initLng.toFixed(6) : "");
-      setLatInput(initialCoordinates ? initLat.toFixed(6) : "");
       setIsLocationSelected(Boolean(initialCoordinates));
-      setHasManualCoordinates(false);
       setCoordinateError(undefined);
       setAddressNote(initialAddressNote || "");
       setSearchQuery("");
@@ -210,8 +189,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           setLatitude(newLat);
           setLongitude(newLng);
           setIsLocationSelected(true);
-          setLatInput(newLat.toFixed(6));
-          setLngInput(newLng.toFixed(6));
+          setCoordinateError(undefined);
           if (!disableExternalGeocoding) void resolveSelectedAddress(newLat, newLng);
         }
       }
@@ -384,10 +362,9 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     setAddressLookupError(false);
     setLongitude(newLng);
     setLatitude(newLat);
-    setLngInput(newLng.toFixed(6));
-    setLatInput(newLat.toFixed(6));
     setDetectedAddress(item.fullAddress);
     setIsLocationSelected(true);
+    setCoordinateError(undefined);
     setSearchResults([]);
     setSearchQuery(item.name);
 
@@ -427,8 +404,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       setLatitude(newLat);
       setLongitude(newLng);
       setIsLocationSelected(true);
-      setLatInput(newLat.toFixed(6));
-      setLngInput(newLng.toFixed(6));
+      setCoordinateError(undefined);
       if (!disableExternalGeocoding) void resolveSelectedAddress(newLat, newLng);
 
       // Di chuyển bản đồ tới tọa độ GPS mới
@@ -448,31 +424,6 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     }
   };
 
-  // Áp dụng tọa độ nhập từ bàn phím
-  const handleApplyManualInputs = () => {
-    if (!lngInput.trim() || !latInput.trim()) {
-      setCoordinateError(undefined);
-      return;
-    }
-    const parsedLng = parseCoordinate(lngInput);
-    const parsedLat = parseCoordinate(latInput);
-    if (parsedLng === null || parsedLat === null || parsedLng < -180 || parsedLng > 180 || parsedLat < -90 || parsedLat > 90) {
-      setCoordinateError("Kinh độ phải từ -180 đến 180 và vĩ độ từ -90 đến 90.");
-      return;
-    }
-    setCoordinateError(undefined);
-    setLongitude(parsedLng);
-    setLatitude(parsedLat);
-    setIsLocationSelected(true);
-    if (!disableExternalGeocoding) void resolveSelectedAddress(parsedLat, parsedLng);
-    webViewRef.current?.injectJavaScript(`
-      if (typeof window.updateMapLocation === 'function') {
-        window.updateMapLocation(${parsedLat}, ${parsedLng}, 16);
-      }
-      true;
-    `);
-  };
-
   // Áp dụng địa chỉ nhận diện vào ô ghi chú
   const handleApplyDetectedToNote = () => {
     if (detectedAddress) {
@@ -482,27 +433,24 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
   // Xác nhận vị trí
   const handleConfirm = () => {
-    const parsedLng = parseCoordinate(lngInput);
-    const parsedLat = parseCoordinate(latInput);
-    if (parsedLng === null || parsedLat === null || parsedLng < -180 || parsedLng > 180 || parsedLat < -90 || parsedLat > 90) {
-      setCoordinateError("Nhập kinh độ từ -180 đến 180 và vĩ độ từ -90 đến 90.");
-      return;
-    }
-    if (!isLocationSelected && !hasManualCoordinates) {
-      setCoordinateError("Hãy chọn vị trí trên bản đồ hoặc nhập cả kinh độ và vĩ độ.");
+    if (!isLocationSelected || !Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      setCoordinateError("Hãy chạm lên bản đồ hoặc dùng GPS để chọn vị trí.");
       return;
     }
     setCoordinateError(undefined);
     onConfirm(
-      [parsedLng, parsedLat],
+      [longitude, latitude],
       addressNote.trim() || undefined,
       detectedAddress || undefined,
     );
     onClose();
   };
 
-  // Mã nguồn HTML Leaflet nhúng trong WebView
-  const leafletHtml = `
+  const initialMapLat = initialCoordinates ? initialCoordinates[1] : DEFAULT_LATITUDE;
+  const initialMapLng = initialCoordinates ? initialCoordinates[0] : DEFAULT_LONGITUDE;
+
+  // Mã nguồn HTML Leaflet nhúng trong WebView (đồng bộ lớp thời tiết với bản web: Mưa, Mây vệ tinh, Gió, Nhiệt độ)
+  const leafletHtml = useMemo(() => `
     <!DOCTYPE html>
     <html>
       <head>
@@ -517,6 +465,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             margin: 0;
             padding: 0;
             background-color: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           }
           .custom-pin {
             width: 34px;
@@ -538,53 +487,90 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             position: absolute;
             border-radius: 50%;
           }
-          .rain-control {
+          .weather-control {
             border: 0;
             background: transparent;
             box-shadow: none;
+            max-width: calc(100vw - 64px);
           }
-          .rain-toggle {
-            display: block;
-            padding: 7px 12px;
+          .weather-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 5px;
+          }
+          .weather-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 9px;
             border: 1px solid #cbd5e1;
             border-radius: 999px;
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.96);
             color: #334155;
-            font-size: 13px;
+            font-size: 11.5px;
             font-weight: 700;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
           }
-          .rain-toggle.active {
+          .weather-chip.active {
             border-color: #1d6fd6;
             background: #1d6fd6;
             color: #ffffff;
           }
-          .rain-details {
+          .weather-chip .chip-state {
+            font-size: 10px;
+            opacity: 0.9;
+          }
+          .weather-panel {
             display: grid;
-            gap: 4px;
-            min-width: 205px;
+            gap: 5px;
+            min-width: 190px;
+            max-width: 235px;
             margin-top: 6px;
+            margin-left: auto;
             padding: 6px 9px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.94);
             color: #334155;
-            font-size: 11px;
-            line-height: 15px;
+            font-size: 10.5px;
+            line-height: 14px;
             box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
           }
-          .rain-gradient {
-            height: 8px;
-            border-radius: 4px;
-            background: linear-gradient(90deg, #88ddee, #00a3e0, #005588, #ffee00, #ffaa00, #ff4400);
-          }
-          .rain-labels {
-            display: grid;
-            grid-template-columns: repeat(3, auto);
-            gap: 2px 8px;
-            text-align: center;
-          }
-          .rain-status:empty {
+          .weather-panel:empty {
             display: none;
+          }
+          .legend-block {
+            display: grid;
+            gap: 2px;
+          }
+          .legend-ramp {
+            height: 7px;
+            border-radius: 4px;
+          }
+          .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            color: #475569;
+          }
+          .weather-status {
+            color: #475569;
+          }
+          .weather-label-icon {
+            background: transparent;
+            border: 0;
+          }
+          .weather-label {
+            display: inline-block;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 16px;
+            white-space: nowrap;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.28);
           }
         </style>
       </head>
@@ -594,46 +580,296 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           var map = L.map('map', {
             zoomControl: true,
             attributionControl: true
-          }).setView([${latitude}, ${longitude}], 15);
+          }).setView([${initialMapLat}, ${initialMapLng}], 15);
 
           L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap contributors'
           }).addTo(map);
 
-          var rainLayer = null;
-          var rainController = null;
-          var rainRequestId = 0;
-          var rainToggleButton = null;
-          var rainStatus = null;
-          var rainDetails = null;
-          var rainEnabled = true;
-          var rainControl = L.control({ position: 'topright' });
+          function ensurePane(name, zIndex) {
+            var pane = map.getPane(name);
+            if (!pane) pane = map.createPane(name);
+            pane.style.zIndex = String(zIndex);
+            pane.style.pointerEvents = 'none';
+            return pane;
+          }
 
-          rainControl.onAdd = function() {
-            var container = L.DomUtil.create('div', 'rain-control leaflet-control');
+          var TEMP_STOPS = [
+            [-10, [120, 60, 200]], [0, [60, 100, 220]], [10, [40, 170, 225]], [18, [60, 190, 120]],
+            [24, [190, 215, 70]], [28, [250, 205, 50]], [32, [250, 150, 40]], [36, [225, 70, 40]], [42, [150, 25, 60]]
+          ];
+          var WIND_STOPS = [
+            [0, [50, 80, 175]], [8, [45, 130, 200]], [18, [50, 170, 150]], [30, [110, 190, 80]],
+            [45, [225, 200, 60]], [60, [240, 130, 45]], [80, [215, 50, 60]], [110, [170, 40, 150]]
+          ];
+          var TEMP_RANGE = [-10, 42];
+          var WIND_RANGE = [0, 110];
+          var GRID_COLS = 8;
+          var GRID_ROWS = 6;
+          var MIN_GRID_ZOOM = 4;
+          var GRID_TTL_MS = 10 * 60 * 1000;
+          var CELL = 6;
+
+          function buildLut(stops, range) {
+            var min = range[0], max = range[1];
+            var lut = new Uint8ClampedArray(256 * 3);
+            for (var i = 0; i < 256; i++) {
+              var v = min + (i / 255) * (max - min);
+              var k = 0;
+              while (k < stops.length - 2 && v > stops[k + 1][0]) k++;
+              var v0 = stops[k][0], c0 = stops[k][1];
+              var v1 = stops[k + 1][0], c1 = stops[k + 1][1];
+              var t = Math.min(1, Math.max(0, (v - v0) / (v1 - v0)));
+              for (var c = 0; c < 3; c++) lut[i * 3 + c] = c0[c] + (c1[c] - c0[c]) * t;
+            }
+            return lut;
+          }
+          var LUTS = { temp: buildLut(TEMP_STOPS, TEMP_RANGE), wind: buildLut(WIND_STOPS, WIND_RANGE) };
+
+          function rampCss(stops) {
+            var min = stops[0][0], max = stops[stops.length - 1][0];
+            return 'linear-gradient(90deg, ' + stops.map(function(s) {
+              var pct = (((s[0] - min) / (max - min)) * 100).toFixed(0);
+              return 'rgb(' + s[1][0] + ',' + s[1][1] + ',' + s[1][2] + ') ' + pct + '%';
+            }).join(', ') + ')';
+          }
+
+          function frac(arr, v) {
+            var last = arr.length - 1;
+            if (v <= arr[0]) return 0;
+            if (v >= arr[last]) return last;
+            var i = 0;
+            while (i < last - 1 && v > arr[i + 1]) i++;
+            return i + (v - arr[i]) / (arr[i + 1] - arr[i]);
+          }
+
+          function WeatherField(mapInst, pane) {
+            this.map = mapInst;
+            this.colour = document.createElement('canvas');
+            this.trail = document.createElement('canvas');
+            this.low = document.createElement('canvas');
+            this.grid = null;
+            this.mode = 'wind';
+            this.cols = 0;
+            this.rowsN = 0;
+            this.U = new Float32Array(0);
+            this.V = new Float32Array(0);
+            this.particles = [];
+            this.raf = 0;
+            this.alive = true;
+            var self = this;
+            [this.colour, this.trail].forEach(function(c) {
+              c.style.position = 'absolute';
+              c.style.left = '0';
+              c.style.top = '0';
+              c.style.pointerEvents = 'none';
+              pane.appendChild(c);
+            });
+            this.colour.style.opacity = '0.58';
+            this.trail.style.opacity = '0.88';
+            this._onRefresh = function() { self.refresh(); };
+            this._onHide = function() {
+              self.colour.style.visibility = 'hidden';
+              self.trail.style.visibility = 'hidden';
+            };
+            mapInst.on('moveend zoomend resize', this._onRefresh);
+            mapInst.on('zoomstart', this._onHide);
+          }
+          WeatherField.prototype.setData = function(grid, mode) {
+            this.grid = grid;
+            this.mode = mode;
+            this.refresh();
+          };
+          WeatherField.prototype.destroy = function() {
+            this.alive = false;
+            cancelAnimationFrame(this.raf);
+            this.map.off('moveend zoomend resize', this._onRefresh);
+            this.map.off('zoomstart', this._onHide);
+            this.colour.remove();
+            this.trail.remove();
+          };
+          WeatherField.prototype.refresh = function() {
+            if (!this.alive) return;
+            cancelAnimationFrame(this.raf);
+            var size = this.map.getSize();
+            var origin = this.map.containerPointToLayerPoint([0, 0]);
+            [this.colour, this.trail].forEach(function(c) {
+              c.width = size.x;
+              c.height = size.y;
+              c.style.visibility = 'visible';
+              L.DomUtil.setPosition(c, origin);
+            });
+            var ctx = this.colour.getContext('2d');
+            if (!ctx) return;
+            ctx.clearRect(0, 0, size.x, size.y);
+            var tctx = this.trail.getContext('2d');
+            if (tctx) tctx.clearRect(0, 0, size.x, size.y);
+            if (!this.grid) return;
+
+            var lats = this.grid.lats, lons = this.grid.lons, rows = this.grid.rows;
+            this.cols = Math.ceil(size.x / CELL);
+            this.rowsN = Math.ceil(size.y / CELL);
+            this.low.width = this.cols;
+            this.low.height = this.rowsN;
+            var lctx = this.low.getContext('2d');
+            if (!lctx) return;
+            var image = lctx.createImageData(this.cols, this.rowsN);
+            this.U = new Float32Array(this.cols * this.rowsN);
+            this.V = new Float32Array(this.cols * this.rowsN);
+            var lut = LUTS[this.mode];
+            var range = this.mode === 'temp' ? TEMP_RANGE : WIND_RANGE;
+            var min = range[0], max = range[1];
+            var maxR = rows.length - 1;
+            var maxC = lons.length - 1;
+
+            for (var j = 0; j < this.rowsN; j++) {
+              for (var i = 0; i < this.cols; i++) {
+                var ll = this.map.containerPointToLatLng([i * CELL + CELL / 2, j * CELL + CELL / 2]);
+                var fr = frac(lats, ll.lat);
+                var fc = frac(lons, ll.lng);
+                var r0 = Math.min(Math.floor(fr), maxR - 1);
+                var c0 = Math.min(Math.floor(fc), maxC - 1);
+                var tr = fr - r0;
+                var tc = fc - c0;
+                var a = rows[r0][c0], b = rows[r0][c0 + 1], c = rows[r0 + 1][c0], d = rows[r0 + 1][c0 + 1];
+                var u = (a.u * (1 - tc) + b.u * tc) * (1 - tr) + (c.u * (1 - tc) + d.u * tc) * tr;
+                var v = (a.v * (1 - tc) + b.v * tc) * (1 - tr) + (c.v * (1 - tc) + d.v * tc) * tr;
+                var tempVal = (a.temp * (1 - tc) + b.temp * tc) * (1 - tr) + (c.temp * (1 - tc) + d.temp * tc) * tr;
+                var value = this.mode === 'temp' ? tempVal : Math.hypot(u, v);
+                var idx = Math.round(Math.min(1, Math.max(0, (value - min) / (max - min))) * 255) * 3;
+                var o = (j * this.cols + i) * 4;
+                image.data[o] = lut[idx];
+                image.data[o + 1] = lut[idx + 1];
+                image.data[o + 2] = lut[idx + 2];
+                image.data[o + 3] = 255;
+                this.U[j * this.cols + i] = u;
+                this.V[j * this.cols + i] = v;
+              }
+            }
+            lctx.putImageData(image, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(this.low, 0, 0, size.x, size.y);
+            if (this.mode === 'wind') this.startParticles(size.x, size.y);
+          };
+          WeatherField.prototype.startParticles = function(w, h) {
+            var count = Math.min(700, Math.round((w * h) / 680));
+            this.particles = [];
+            for (var k = 0; k < count; k++) {
+              this.particles.push({ x: Math.random() * w, y: Math.random() * h, age: Math.floor(Math.random() * 80) });
+            }
+            var ctx = this.trail.getContext('2d');
+            if (!ctx) return;
+            var self = this;
+            function step() {
+              if (!self.alive) return;
+              ctx.globalCompositeOperation = 'destination-out';
+              ctx.fillStyle = 'rgba(0,0,0,0.09)';
+              ctx.fillRect(0, 0, w, h);
+              ctx.globalCompositeOperation = 'source-over';
+              ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              for (var i = 0; i < self.particles.length; i++) {
+                var p = self.particles[i];
+                var ci = Math.floor(p.x / CELL);
+                var cj = Math.floor(p.y / CELL);
+                if (p.age > 90 || ci < 0 || cj < 0 || ci >= self.cols || cj >= self.rowsN) {
+                  p.x = Math.random() * w; p.y = Math.random() * h; p.age = 0;
+                  continue;
+                }
+                var u = self.U[cj * self.cols + ci];
+                var v = self.V[cj * self.cols + ci];
+                var nx = p.x + u * 0.07;
+                var ny = p.y - v * 0.07;
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(nx, ny);
+                p.x = nx; p.y = ny; p.age += 1;
+              }
+              ctx.stroke();
+              self.raf = requestAnimationFrame(step);
+            }
+            this.raf = requestAnimationFrame(step);
+          };
+
+          var activeLayers = { rain: true, cloud: false, wind: false, temp: false };
+          var layerStatus = { rain: 'idle', cloud: 'idle', wind: 'idle', temp: 'idle' };
+          var rainReadyText = '';
+          var rainLayer = null, rainController = null, rainRequestId = 0;
+          var cloudLayer = null;
+          var fieldInstance = null, tempLabelGroup = null, gridCache = {}, gridController = null, gridTimer = null, latestGrid = null, zoomTooFar = false;
+          var chipEls = {};
+          var panelEl = null;
+
+          var weatherControl = L.control({ position: 'topright' });
+          weatherControl.onAdd = function() {
+            var container = L.DomUtil.create('div', 'weather-control leaflet-control');
             container.innerHTML =
-              '<button type="button" class="rain-toggle active" aria-pressed="true">🌧 Lớp mưa</button>' +
-              '<div class="rain-details" aria-label="Chú giải cường độ mưa">' +
-                '<div>Radar quan trắc gần nhất · cường độ phản hồi</div>' +
-                '<div class="rain-gradient" aria-hidden="true"></div>' +
-                '<div class="rain-labels"><span>Nhẹ</span><span>Vừa</span><span>Mạnh</span></div>' +
-                '<div class="rain-status" role="status" aria-live="polite">Đang tải radar mưa…</div>' +
-              '</div>';
-            rainToggleButton = container.querySelector('.rain-toggle');
-            rainStatus = container.querySelector('.rain-status');
-            rainDetails = container.querySelector('.rain-details');
+              '<div class="weather-bar" role="group" aria-label="Chọn lớp thời tiết">' +
+                '<button type="button" class="weather-chip active" data-layer="rain">🌧 Mưa<span class="chip-state"></span></button>' +
+                '<button type="button" class="weather-chip" data-layer="cloud">☁️ Mây vệ tinh<span class="chip-state"></span></button>' +
+                '<button type="button" class="weather-chip" data-layer="wind">💨 Gió<span class="chip-state"></span></button>' +
+                '<button type="button" class="weather-chip" data-layer="temp">🌡 Nhiệt độ<span class="chip-state"></span></button>' +
+              '</div>' +
+              '<div class="weather-panel"></div>';
+            panelEl = container.querySelector('.weather-panel');
+            container.querySelectorAll('.weather-chip').forEach(function(btn) {
+              var key = btn.getAttribute('data-layer');
+              chipEls[key] = btn;
+              btn.addEventListener('click', function() { toggleLayer(key); });
+            });
             L.DomEvent.disableClickPropagation(container);
             L.DomEvent.disableScrollPropagation(container);
-            rainToggleButton.addEventListener('click', function() {
-              setRainEnabled(!rainEnabled);
-            });
             return container;
           };
-          rainControl.addTo(map);
+          weatherControl.addTo(map);
 
-          function setRainStatus(message) {
-            if (rainStatus) rainStatus.textContent = message;
+          function renderWeatherUi() {
+            ['rain', 'cloud', 'wind', 'temp'].forEach(function(key) {
+              var btn = chipEls[key];
+              if (!btn) return;
+              btn.classList.toggle('active', activeLayers[key]);
+              btn.setAttribute('aria-pressed', String(activeLayers[key]));
+              var stateEl = btn.querySelector('.chip-state');
+              if (stateEl) {
+                if (!activeLayers[key]) stateEl.textContent = '';
+                else if (layerStatus[key] === 'loading') stateEl.textContent = ' …';
+                else if (layerStatus[key] === 'error') stateEl.textContent = ' !';
+                else stateEl.textContent = '';
+              }
+            });
+            if (!panelEl) return;
+            var html = '';
+            if (activeLayers.rain) {
+              html += '<div class="legend-block">' +
+                '<div class="legend-ramp" style="background:linear-gradient(90deg,#88ddee,#00a3e0,#005588,#ffee00,#ffaa00,#ff4400)"></div>' +
+                '<div class="legend-labels"><span>Mưa nhẹ</span><span>Mưa lớn</span></div>' +
+                (layerStatus.rain === 'loading' ? '<div class="weather-status">Đang tải radar mưa…</div>' :
+                  layerStatus.rain === 'error' ? '<div class="weather-status">Chưa tải được radar mưa.</div>' :
+                  rainReadyText ? '<div class="weather-status">' + rainReadyText + '</div>' : '') +
+              '</div>';
+            }
+            if (activeLayers.cloud) {
+              html += '<div class="weather-status">' +
+                (layerStatus.cloud === 'loading' ? 'Đang tải ảnh mây vệ tinh…' :
+                  layerStatus.cloud === 'error' ? 'Chưa tải được ảnh mây vệ tinh.' :
+                  'Ảnh mây vệ tinh Himawari-9 (NASA GIBS).') +
+              '</div>';
+            }
+            var mode = activeLayers.wind ? 'wind' : activeLayers.temp ? 'temp' : null;
+            if (mode) {
+              if (zoomTooFar) {
+                html += '<div class="weather-status">Phóng to bản đồ để xem ' + (mode === 'wind' ? 'gió' : 'nhiệt độ') + '.</div>';
+              } else {
+                html += '<div class="legend-block">' +
+                  '<div class="legend-ramp" style="background:' + rampCss(mode === 'wind' ? WIND_STOPS : TEMP_STOPS) + '"></div>' +
+                  '<div class="legend-labels"><span>' + (mode === 'wind' ? '0 km/h' : '-10 °C') + '</span><span>' + (mode === 'wind' ? 'Gió mạnh 60+ km/h' : '42 °C') + '</span></div>' +
+                  (layerStatus[mode] === 'loading' ? '<div class="weather-status">Đang tải dữ liệu ' + (mode === 'wind' ? 'gió' : 'nhiệt độ') + '…</div>' :
+                    layerStatus[mode] === 'error' ? '<div class="weather-status">Chưa tải được dữ liệu ' + (mode === 'wind' ? 'gió' : 'nhiệt độ') + '.</div>' : '') +
+                '</div>';
+              }
+            }
+            panelEl.innerHTML = html;
           }
 
           async function loadRainRadar() {
@@ -641,84 +877,228 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             if (rainController) rainController.abort();
             var controller = new AbortController();
             rainController = controller;
-            setRainStatus('Đang tải radar mưa…');
-
+            layerStatus.rain = 'loading';
+            rainReadyText = '';
+            renderWeatherUi();
             try {
-              var response = await fetch('https://api.rainviewer.com/public/weather-maps.json', {
-                signal: controller.signal
-              });
+              var response = await fetch('https://api.rainviewer.com/public/weather-maps.json', { signal: controller.signal });
               if (!response.ok) throw new Error('radar');
               var body = await response.json();
               var frames = body && body.radar && body.radar.past;
               var frame = frames && frames.length ? frames[frames.length - 1] : null;
               if (!body.host || !frame || !frame.path) throw new Error('radar');
-              if (controller.signal.aborted || requestId !== rainRequestId || !rainEnabled) return;
-
-              var pane = map.getPane('rain');
-              if (!pane) pane = map.createPane('rain');
-              pane.style.zIndex = '350';
-              pane.style.pointerEvents = 'none';
+              if (controller.signal.aborted || requestId !== rainRequestId || !activeLayers.rain) return;
+              ensurePane('weather-rain', 350);
               if (rainLayer) rainLayer.remove();
-
               var layer = L.tileLayer(body.host + frame.path + '/256/{z}/{x}/{y}/2/1_1.png', {
-                pane: 'rain',
-                opacity: 0.65,
-                maxNativeZoom: 7,
-                maxZoom: 19,
-                attribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">Radar mưa: RainViewer.com</a>'
+                pane: 'weather-rain', opacity: 0.65, maxNativeZoom: 7, maxZoom: 19,
+                attribution: 'Radar mưa: RainViewer.com'
               });
               rainLayer = layer;
               var frameTime = Number.isFinite(frame.time)
                 ? new Date(frame.time * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                 : null;
-              var readyMessage = frameTime
-                ? 'Khung radar gần nhất: ' + frameTime + ' (giờ địa phương).'
-                : 'Đang hiển thị khung radar quan trắc gần nhất.';
-              var tileLoaded = false;
-              var tileTimeout = setTimeout(function() {
-                if (!tileLoaded && rainLayer === layer && rainEnabled) {
-                  setRainStatus('Chưa tải được radar mưa.');
-                }
-              }, 8000);
-              layer.on('tileload', function() {
-                tileLoaded = true;
-                clearTimeout(tileTimeout);
-                if (rainLayer === layer && rainEnabled) setRainStatus(readyMessage);
+              rainReadyText = frameTime ? ('Khung radar: ' + frameTime) : '';
+              layer.on('load', function() {
+                if (rainLayer === layer && activeLayers.rain) { layerStatus.rain = 'ready'; renderWeatherUi(); }
               });
-              layer.on('tileerror', function() {
-                if (!tileLoaded && rainLayer === layer && rainEnabled) {
-                  clearTimeout(tileTimeout);
-                  setRainStatus('Chưa tải được radar mưa.');
-                }
+              layer.on('tileload', function() {
+                if (rainLayer === layer && activeLayers.rain && layerStatus.rain !== 'ready') { layerStatus.rain = 'ready'; renderWeatherUi(); }
               });
               layer.addTo(map);
-            } catch (error) {
+              layerStatus.rain = 'ready';
+              renderWeatherUi();
+            } catch (err) {
               if (!controller.signal.aborted && requestId === rainRequestId) {
-                setRainStatus('Chưa tải được radar mưa.');
+                layerStatus.rain = 'error';
+                renderWeatherUi();
               }
             } finally {
               if (rainController === controller) rainController = null;
             }
           }
 
-          function setRainEnabled(enabled) {
-            rainEnabled = Boolean(enabled);
-            if (rainToggleButton) {
-              rainToggleButton.classList.toggle('active', rainEnabled);
-              rainToggleButton.setAttribute('aria-pressed', String(rainEnabled));
-            }
-            if (rainDetails) rainDetails.style.display = rainEnabled ? 'grid' : 'none';
+          function syncCloudLayer() {
+            if (cloudLayer) { cloudLayer.remove(); cloudLayer = null; }
+            if (!activeLayers.cloud) { layerStatus.cloud = 'idle'; renderWeatherUi(); return; }
+            layerStatus.cloud = 'loading';
+            renderWeatherUi();
+            ensurePane('weather-cloud', 340);
+            var failures = 0;
+            var layer = L.tileLayer(
+              'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
+              { pane: 'weather-cloud', opacity: 0.6, maxNativeZoom: 6, maxZoom: 19, attribution: 'Mây vệ tinh: NASA GIBS / JMA Himawari-9' }
+            );
+            cloudLayer = layer;
+            layer.on('load', function() {
+              if (cloudLayer === layer && activeLayers.cloud) { layerStatus.cloud = 'ready'; renderWeatherUi(); }
+            });
+            layer.on('tileload', function() {
+              if (cloudLayer === layer && activeLayers.cloud && layerStatus.cloud !== 'ready') { layerStatus.cloud = 'ready'; renderWeatherUi(); }
+            });
+            layer.on('tileerror', function() {
+              failures += 1;
+              if (failures > 6 && cloudLayer === layer && activeLayers.cloud) { layerStatus.cloud = 'error'; renderWeatherUi(); }
+            });
+            layer.addTo(map);
+          }
 
-            if (!rainEnabled) {
-              rainRequestId += 1;
-              if (rainController) rainController.abort();
-              rainController = null;
-              if (rainLayer) rainLayer.remove();
-              rainLayer = null;
+          function clearFieldLayers() {
+            if (fieldInstance) { fieldInstance.destroy(); fieldInstance = null; }
+            if (tempLabelGroup) { tempLabelGroup.remove(); tempLabelGroup = null; }
+          }
+
+          function renderFieldLayers() {
+            var mode = activeLayers.wind ? 'wind' : activeLayers.temp ? 'temp' : null;
+            clearFieldLayers();
+            if (!mode || zoomTooFar || !latestGrid) return;
+            fieldInstance = new WeatherField(map, ensurePane('weather-field', 345));
+            fieldInstance.setData(latestGrid, mode);
+            if (mode === 'temp') {
+              ensurePane('weather-marks', 380);
+              tempLabelGroup = L.layerGroup();
+              latestGrid.rows.forEach(function(row, r) {
+                row.forEach(function(p, c) {
+                  if (r % 2 === 0 && c % 2 === 0) {
+                    tempLabelGroup.addLayer(L.marker([latestGrid.lats[r], latestGrid.lons[c]], {
+                      pane: 'weather-marks',
+                      icon: L.divIcon({
+                        className: 'weather-label-icon',
+                        iconSize: [40, 20],
+                        iconAnchor: [20, 10],
+                        html: '<span class="weather-label">' + Math.round(p.temp) + '°</span>'
+                      }),
+                      interactive: false,
+                      keyboard: false
+                    }));
+                  }
+                });
+              });
+              tempLabelGroup.addTo(map);
+            }
+          }
+
+          async function loadWeatherGrid() {
+            var mode = activeLayers.wind ? 'wind' : activeLayers.temp ? 'temp' : null;
+            if (!mode) return;
+            if (map.getZoom() < MIN_GRID_ZOOM) {
+              zoomTooFar = true;
+              clearFieldLayers();
+              renderWeatherUi();
               return;
             }
+            zoomTooFar = false;
+            var b = map.getBounds();
+            var south = Math.max(b.getSouth(), -80), north = Math.min(b.getNorth(), 80);
+            var west = Math.max(b.getWest(), -180), east = Math.min(b.getEast(), 180);
+            var lats = [], lons = [];
+            for (var r = 0; r < GRID_ROWS; r++) lats.push(Math.round((south + ((r + 0.5) / GRID_ROWS) * (north - south)) * 100) / 100);
+            for (var c = 0; c < GRID_COLS; c++) lons.push(Math.round((west + ((c + 0.5) / GRID_COLS) * (east - west)) * 100) / 100);
+            var cacheKey = lats[0] + '|' + lats[lats.length - 1] + '|' + lons[0] + '|' + lons[lons.length - 1];
+            var hit = gridCache[cacheKey];
+            if (hit && Date.now() - hit.at < GRID_TTL_MS) {
+              latestGrid = hit.grid;
+              layerStatus[mode] = 'ready';
+              renderFieldLayers();
+              renderWeatherUi();
+              return;
+            }
+            if (gridController) gridController.abort();
+            var controller = new AbortController();
+            gridController = controller;
+            layerStatus[mode] = 'loading';
+            renderWeatherUi();
+            try {
+              var latList = [], lonList = [];
+              for (var rr = 0; rr < lats.length; rr++) {
+                for (var cc = 0; cc < lons.length; cc++) {
+                  latList.push(lats[rr]);
+                  lonList.push(lons[cc]);
+                }
+              }
+              var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latList.join(',') +
+                '&longitude=' + lonList.join(',') +
+                '&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&wind_speed_unit=kmh&timezone=GMT';
+              var resp = await fetch(url, { signal: controller.signal });
+              if (!resp.ok) throw new Error('grid');
+              var body = await resp.json();
+              var list = Array.isArray(body) ? body : [body];
+              if (list.length !== latList.length) throw new Error('grid');
+              var rows = [];
+              for (var i = 0; i < lats.length; i++) rows.push([]);
+              list.forEach(function(item, idx) {
+                var cur = item && item.current;
+                if (!cur) throw new Error('grid');
+                var rad = (cur.wind_direction_10m * Math.PI) / 180;
+                rows[Math.floor(idx / GRID_COLS)].push({
+                  temp: cur.temperature_2m,
+                  wind: cur.wind_speed_10m,
+                  gust: cur.wind_gusts_10m,
+                  pressure: cur.pressure_msl,
+                  u: -cur.wind_speed_10m * Math.sin(rad),
+                  v: -cur.wind_speed_10m * Math.cos(rad)
+                });
+              });
+              if (controller.signal.aborted) return;
+              latestGrid = { lats: lats, lons: lons, rows: rows };
+              gridCache[cacheKey] = { at: Date.now(), grid: latestGrid };
+              layerStatus[mode] = 'ready';
+              renderFieldLayers();
+              renderWeatherUi();
+            } catch (err) {
+              if (!controller.signal.aborted) {
+                layerStatus[mode] = 'error';
+                renderWeatherUi();
+              }
+            } finally {
+              if (gridController === controller) gridController = null;
+            }
+          }
 
-            void loadRainRadar();
+          function scheduleGridRefresh() {
+            if (!activeLayers.wind && !activeLayers.temp) return;
+            clearTimeout(gridTimer);
+            gridTimer = setTimeout(function() { void loadWeatherGrid(); }, 650);
+          }
+          map.on('moveend', scheduleGridRefresh);
+
+          function toggleLayer(key) {
+            activeLayers[key] = !activeLayers[key];
+            if (activeLayers[key] && key === 'wind') activeLayers.temp = false;
+            if (activeLayers[key] && key === 'temp') activeLayers.wind = false;
+
+            if (key === 'rain') {
+              if (activeLayers.rain) {
+                void loadRainRadar();
+              } else {
+                rainRequestId += 1;
+                if (rainController) rainController.abort();
+                rainController = null;
+                if (rainLayer) { rainLayer.remove(); rainLayer = null; }
+                layerStatus.rain = 'idle';
+                rainReadyText = '';
+                renderWeatherUi();
+              }
+              return;
+            }
+            if (key === 'cloud') {
+              syncCloudLayer();
+              return;
+            }
+            if (!activeLayers.wind && !activeLayers.temp) {
+              clearTimeout(gridTimer);
+              if (gridController) gridController.abort();
+              clearFieldLayers();
+              layerStatus.wind = 'idle';
+              layerStatus.temp = 'idle';
+              renderWeatherUi();
+              return;
+            }
+            if (latestGrid && map.getZoom() >= MIN_GRID_ZOOM) {
+              renderFieldLayers();
+            }
+            void loadWeatherGrid();
+            renderWeatherUi();
           }
 
           var pinIcon = L.divIcon({
@@ -764,7 +1144,8 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             map.setView([lat, lng], zoomLevel || 16);
           };
 
-          setRainEnabled(true);
+          void loadRainRadar();
+          renderWeatherUi();
 
           // Báo cho React Native biết map đã sẵn sàng
           if (window.ReactNativeWebView) {
@@ -773,7 +1154,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
         </script>
       </body>
     </html>
-  `;
+  `, [initialMapLat, initialMapLng]);
 
   return (
     <Modal
@@ -964,46 +1345,12 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           ) : null}
         </View> : null}
 
-        {/* Khu vực Nhập / Chỉnh sửa Chi tiết Tọa độ */}
+        {/* Khu vực Ghi chú vị trí */}
         <ScrollView
           style={styles.formContainer}
           keyboardShouldPersistTaps="always"
         >
-          <View style={styles.coordInputsRow}>
-            <View style={styles.coordInputCol}>
-              <CompactTextInput
-                label="Kinh độ"
-                style={styles.input}
-                value={lngInput}
-                onChangeText={(value) => {
-                  setLngInput(value);
-                  setHasManualCoordinates(true);
-                  setCoordinateError(undefined);
-                }}
-                onBlur={handleApplyManualInputs}
-                keyboardType="numeric"
-                placeholder="106.859509"
-                placeholderTextColor={THEME.colors.text.muted}
-              />
-            </View>
-            <View style={styles.coordInputCol}>
-              <CompactTextInput
-                label="Vĩ độ"
-                style={styles.input}
-                value={latInput}
-                onChangeText={(value) => {
-                  setLatInput(value);
-                  setHasManualCoordinates(true);
-                  setCoordinateError(undefined);
-                }}
-                onBlur={handleApplyManualInputs}
-                keyboardType="numeric"
-                placeholder="10.928944"
-                placeholderTextColor={THEME.colors.text.muted}
-              />
-            </View>
-          </View>
-            <FormFieldError message={coordinateError} />
+          <FormFieldError message={coordinateError} />
 
           <View style={styles.noteInputGroup}>
             <CompactTextInput

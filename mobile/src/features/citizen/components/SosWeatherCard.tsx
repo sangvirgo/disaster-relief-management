@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { MobileApiError } from '../../../api/client';
 import { ResponseApi } from '../../../api/responseApi';
 import { THEME } from '../../../constants/theme';
@@ -58,6 +59,7 @@ export function SosWeatherCard({ point }: { point: { latitude: number; longitude
     loading: false,
   });
   const [retryVersion, setRetryVersion] = useState(0);
+  const [expanded, setExpanded] = useState(true);
 
   useEffect(() => {
     if (queryLatitude === undefined || queryLongitude === undefined) return undefined;
@@ -127,55 +129,71 @@ export function SosWeatherCard({ point }: { point: { latitude: number; longitude
 
   return (
     <View style={[styles.card, cardStyle]} accessibilityLabel="Dự báo thời tiết tại vị trí SOS">
-      <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.header}
+        onPress={() => setExpanded((prev) => !prev)}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={expanded ? 'Thu gọn khung thời tiết' : 'Mở rộng khung thời tiết'}
+      >
         <Text style={styles.title}>Thời tiết tại vị trí đã chọn</Text>
-        {loading ? <ActivityIndicator size="small" color={severityStyle?.color ?? THEME.colors.primary.main} /> : null}
-      </View>
-      <Text style={styles.subtitle}>Dự báo trong 24 giờ tới · vị trí làm tròn khoảng 11 km</Text>
-
-      {error === 'outside' && !data ? (
-        <Text style={styles.body}>Vị trí này nằm ngoài vùng có dự báo. Bạn vẫn có thể gửi yêu cầu SOS.</Text>
-      ) : error === 'unavailable' && !data ? (
-        <Text style={styles.body}>Chưa cập nhật được thời tiết. Bạn vẫn có thể gửi yêu cầu SOS.</Text>
-      ) : loading && !data ? (
-        <Text style={styles.body}>Đang kiểm tra dự báo thời tiết…</Text>
-      ) : null}
-
-      {data ? (
+        <View style={styles.headerRight}>
+          {loading ? <ActivityIndicator size="small" color={severityStyle?.color ?? THEME.colors.primary.main} /> : null}
+          {expanded
+            ? <ChevronUp size={18} color={THEME.colors.text.secondary} />
+            : <ChevronDown size={18} color={THEME.colors.text.secondary} />}
+        </View>
+      </TouchableOpacity>
+      {expanded ? (
         <>
-          {alerts.length > 0 ? alerts.map((alert) => {
-            const level = WEATHER_LEVELS[alert.level];
-            return (
-              <View key={alert.code} style={[styles.alert, { backgroundColor: level.background }]}>
-                <Text style={[styles.alertLabel, { color: level.color }]}>{level.label} · {alert.message}</Text>
+          <Text style={styles.subtitle}>Dự báo trong 24 giờ tới · vị trí làm tròn khoảng 11 km</Text>
+
+          {error === 'outside' && !data ? (
+            <Text style={styles.body}>Vị trí này nằm ngoài vùng có dự báo. Bạn vẫn có thể gửi yêu cầu SOS.</Text>
+          ) : error === 'unavailable' && !data ? (
+            <Text style={styles.body}>Chưa cập nhật được thời tiết. Bạn vẫn có thể gửi yêu cầu SOS.</Text>
+          ) : loading && !data ? (
+            <Text style={styles.body}>Đang kiểm tra dự báo thời tiết…</Text>
+          ) : null}
+
+          {data ? (
+            <>
+              {alerts.length > 0 ? alerts.map((alert) => {
+                const level = WEATHER_LEVELS[alert.level];
+                return (
+                  <View key={alert.code} style={[styles.alert, { backgroundColor: level.background }]}>
+                    <Text style={[styles.alertLabel, { color: level.color }]}>{level.label} · {alert.message}</Text>
+                  </View>
+                );
+              }) : <Text style={styles.body}>Hiện chưa có cảnh báo mưa lớn hoặc gió mạnh tại đây.</Text>}
+
+              <View style={styles.metrics}>
+                {typeof data.temperature_c === 'number' && Number.isFinite(data.temperature_c) ? (
+                  <Text style={styles.metric}>Nhiệt độ: {formatNumber(data.temperature_c)} °C</Text>
+                ) : null}
+                <Text style={styles.metric}>Mưa 24 giờ: {formatNumber(data.rain_24h_mm)} mm</Text>
+                <Text style={styles.metric}>Mưa lớn nhất: {formatNumber(data.peak_rain_1h_mm)} mm/giờ</Text>
+                <Text style={styles.metric}>Gió giật tối đa: {formatNumber(data.max_gust_kmh)} km/giờ</Text>
               </View>
-            );
-          }) : <Text style={styles.body}>Hiện chưa có cảnh báo mưa lớn hoặc gió mạnh tại đây.</Text>}
+              {data.stale ? <Text style={styles.note}>Dữ liệu dự báo có thể đã cũ.</Text> : null}
+              {error === 'unavailable' ? <Text style={styles.note}>Chưa tải được bản cập nhật mới; đang hiển thị dữ liệu đã nhận trước đó.</Text> : null}
+              <Text style={styles.note}>Cập nhật lúc {formatTime(data.fetched_at)} · {data.attribution}</Text>
+              <Text style={styles.disclaimer}>{data.disclaimer}</Text>
+            </>
+          ) : null}
 
-          <View style={styles.metrics}>
-            {typeof data.temperature_c === 'number' && Number.isFinite(data.temperature_c) ? (
-              <Text style={styles.metric}>Nhiệt độ: {formatNumber(data.temperature_c)} °C</Text>
-            ) : null}
-            <Text style={styles.metric}>Mưa 24 giờ: {formatNumber(data.rain_24h_mm)} mm</Text>
-            <Text style={styles.metric}>Mưa lớn nhất: {formatNumber(data.peak_rain_1h_mm)} mm/giờ</Text>
-            <Text style={styles.metric}>Gió giật tối đa: {formatNumber(data.max_gust_kmh)} km/giờ</Text>
-          </View>
-          {data.stale ? <Text style={styles.note}>Dữ liệu dự báo có thể đã cũ.</Text> : null}
-          {error === 'unavailable' ? <Text style={styles.note}>Chưa tải được bản cập nhật mới; đang hiển thị dữ liệu đã nhận trước đó.</Text> : null}
-          <Text style={styles.note}>Cập nhật lúc {formatTime(data.fetched_at)} · {data.attribution}</Text>
-          <Text style={styles.disclaimer}>{data.disclaimer}</Text>
+          {error ? (
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => setRetryVersion((version) => version + 1)}
+              accessibilityRole="button"
+              accessibilityLabel="Thử tải lại dự báo thời tiết"
+            >
+              <Text style={styles.retryText}>Thử tải lại</Text>
+            </TouchableOpacity>
+          ) : null}
         </>
-      ) : null}
-
-      {error ? (
-        <TouchableOpacity
-          style={styles.retryButton}
-          onPress={() => setRetryVersion((version) => version + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Thử tải lại dự báo thời tiết"
-        >
-          <Text style={styles.retryText}>Thử tải lại</Text>
-        </TouchableOpacity>
       ) : null}
     </View>
   );
@@ -212,6 +230,7 @@ const styles = StyleSheet.create({
     borderLeftColor: THEME.colors.emergency.main,
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flex: 1, color: THEME.colors.text.primary, fontSize: THEME.typography.fontSizes.base, fontWeight: '700' },
   subtitle: { color: THEME.colors.text.secondary, fontSize: THEME.typography.fontSizes.xs },
   body: { color: THEME.colors.text.primary, fontSize: THEME.typography.fontSizes.sm, lineHeight: 21 },

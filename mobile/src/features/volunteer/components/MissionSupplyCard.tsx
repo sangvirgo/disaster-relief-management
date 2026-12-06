@@ -163,7 +163,13 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
       </View>
       {request.has_shortfall ? <Text style={styles.warn}>Kho chưa đủ một số mặt hàng; phần thiếu đã được ghi nhận để bổ sung.</Text> : null}
       {canCancel && !cancelling ? (
-        <TouchableOpacity onPress={() => setCancelling(true)} accessibilityRole="button"><Text style={styles.link}>Hủy yêu cầu</Text></TouchableOpacity>
+        <TouchableOpacity
+          style={styles.cancelOutlineBtn}
+          onPress={() => setCancelling(true)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.cancelOutlineText}>Hủy yêu cầu</Text>
+        </TouchableOpacity>
       ) : null}
       {cancelling ? (
         <View style={{ gap: 8 }}>
@@ -360,4 +366,15 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surface.card,
   },
   secondaryText: { color: THEME.colors.primary.main, fontWeight: '700' },
+  cancelOutlineBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: THEME.colors.emergency.border,
+    backgroundColor: THEME.colors.emergency.bg,
+  },
+  cancelOutlineText: { color: THEME.colors.emergency.dark, fontWeight: '700', fontSize: THEME.typography.fontSizes.sm },
 });

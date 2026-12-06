@@ -233,7 +233,7 @@ export const CreateSOSScreen: React.FC = () => {
   const submitDisabled = isSubmitting || restoringPending || Boolean(descriptionError(description)) ||
     Boolean(headcountError(peopleAffected)) || Boolean(vulnerableCountsError(childrenCount, elderlyCount, peopleAffected)) ||
     Boolean(needsRelief && reliefItemsError(reliefItemsText)) ||
-    Boolean(reporterPhone.trim() && reporterPhoneError(reporterPhone)) ||
+    Boolean(reporterPhoneError(reporterPhone)) ||
     (!pendingCommand && (!location || (!needsRescue && !needsRelief)));
 
   const handleDiscardPending = () => {
