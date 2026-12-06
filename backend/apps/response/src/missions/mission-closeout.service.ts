@@ -24,7 +24,7 @@ export class MissionCloseoutService {
     if (!['COMPLETED', 'PARTIALLY_COMPLETED'].includes(view.status))
       throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
     const items = [];
-    // Bounded to five SOS. Each existing resolution command retains its own guards and audit.
+    // Only completed stops close. A failed SOS returns to the queue and remains open for another team.
     for (const stop of view.stops.filter((s: {kind: string; status: string}) => s.kind === 'SOS' && s.status === 'COMPLETED')) {
       const requestId = String(stop.request_id);
       const commandKey = (stage: string) => {
@@ -40,7 +40,7 @@ export class MissionCloseoutService {
             expected_version: Number(row.version), outcome_basis: 'RESCUE_COMPLETED',
             resolution_reason: 'Điều phối viên kết thúc xử lý nhiệm vụ, xác nhận kết quả tại SOS: ' + (stop.outcome_note || 'Đã hoàn thành hỗ trợ.'),
             close_after_resolution: true,
-          }, commandKey('resolve'), request);
+          }, commandKey('resolve:RESCUE_COMPLETED'), request);
           [row] = await this.db.query('SELECT id,status,version,work_cycle FROM assistance_request WHERE id=$1', [requestId]);
         }
         if (row.status === 'RESOLVED') {

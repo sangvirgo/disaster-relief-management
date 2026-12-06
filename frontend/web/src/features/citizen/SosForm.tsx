@@ -9,6 +9,7 @@ import { requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { LocationPicker } from '../../maps/LocationPicker';
 import { SosWeatherAlerts, type PointWeather } from './SosWeatherAlerts';
 import { Button } from '../../components/ui/Button';
+import { confirmAction } from '../../components/confirmAction';
 import { Card } from '../../components/ui/Card';
 import { clearSosDraft, readSosDraft, writeSosDraft, type SosDraft } from './sosDraft';
 
@@ -39,6 +40,14 @@ function secret32(): string {
     .replaceAll('/', '_')
     .replaceAll('=', '');
 }
+const recentSosKey = 'c48-recent-sos-location';
+function isRecentSamePlace(actor: string, longitude: number, latitude: number): boolean {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(recentSosKey) || 'null') as { actor?: string; longitude?: number; latitude?: number; at?: number } | null;
+    return saved?.actor === actor && typeof saved.at === 'number' && Date.now() - saved.at < 3 * 60_000 &&
+      Math.abs((saved.longitude ?? Infinity) - longitude) < 0.001 && Math.abs((saved.latitude ?? Infinity) - latitude) < 0.001;
+  } catch { return false; }
+}
 
 export function SosForm({
   user,
@@ -62,7 +71,7 @@ export function SosForm({
   const [people, setPeople] = useState(initialDraft?.people ?? '');
   const [children, setChildren] = useState(initialDraft?.children ?? '');
   const [elderly, setElderly] = useState(initialDraft?.elderly ?? '');
-  const [name, setName] = useState(initialDraft?.name ?? '');
+  const [name, setName] = useState(initialDraft?.name ?? user?.display_name ?? '');
   const [phone, setPhone] = useState(initialDraft?.phone ?? '');
   const [beneficiaryPhone, setBeneficiaryPhone] = useState(initialDraft?.beneficiaryPhone ?? '');
   const [alternateName, setAlternateName] = useState(initialDraft?.alternateName ?? '');
@@ -119,7 +128,7 @@ export function SosForm({
     clearSosDraft(user?.id);
     setRestored(false);
     setMode('SELF'); setCategory(''); setDescription(''); setPeople(''); setChildren('');
-    setElderly(''); setName(''); setPhone(''); setBeneficiaryPhone('');
+    setElderly(''); setName(user?.display_name ?? ''); setPhone(''); setBeneficiaryPhone('');
     setAlternateName(''); setAlternatePhone(''); setDanger(false); setNeedsRescue(true);
     setNeedsRelief(false); setReliefItems(''); setLongitude(''); setLatitude(''); setSource('MANUAL_PIN');
     setMapWeather(null);
@@ -285,6 +294,8 @@ export function SosForm({
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-sos-field="${field}"]`)?.focus());
       return;
     }
+    if (mode === 'SELF' && isRecentSamePlace(user?.id ?? 'guest', Number(longitude), Number(latitude)) &&
+      !await confirmAction('Bạn vừa gửi một SOS gần vị trí này. Nếu là cùng tình huống, hãy dùng mã theo dõi đã nhận. Chỉ gửi tiếp khi có tình huống mới.', { title: 'Kiểm tra SOS vừa gửi', tone: 'warning' })) return;
     setBusy(true);
     try {
       const command = pending.current || build();
@@ -305,6 +316,9 @@ export function SosForm({
         headers: command.secret ? { 'X-Tracking-Secret': command.secret } : {},
       });
       clearSosDraft(user?.id);
+      if (mode === 'SELF') {
+        try { sessionStorage.setItem(recentSosKey, JSON.stringify({ actor: user?.id ?? 'guest', longitude: Number(longitude), latitude: Number(latitude), at: Date.now() })); } catch { /* Private browsing can disable session storage. */ }
+      }
       setCreated(result);
       if (files.length) {
         let failed = 0;
@@ -597,7 +611,7 @@ export function SosForm({
               Mô tả tình hình
               <textarea
                 data-sos-field="description"
-                maxLength={2001}
+                maxLength={2000}
                 aria-invalid={fieldInvalid('description')}
                 value={description}
                 onChange={(e) => {
@@ -757,6 +771,7 @@ export function SosForm({
         </ul>
       </div>}
       <div className={`sos-submit-bar${busy || (Object.keys(clientErrors).length === 0 && !fieldError) ? ' is-ready' : ''}`}>
+      {!busy && (fieldError?.message || Object.values(clientErrors)[0]) && <small className="sos-submit-hint" role="status">{fieldError?.message || Object.values(clientErrors)[0]}</small>}
       <Button
         type="submit"
         variant="emergency"

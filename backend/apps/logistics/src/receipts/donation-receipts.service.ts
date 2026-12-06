@@ -399,6 +399,8 @@ export class DonationReceiptsService {
         const dispute = await this.disputeContext(manager, id, true);
         requireReceiptPermission(session.grants, 'DONATION_REVIEW', dispute);
         if (dispute.status !== 'OPEN') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
+        for (const receipt of receipts) await this.assertNeverCounted(manager, receipt.id, session.userId, 'dispute');
         await this.assertUnrelatedToDelivery(manager, dispute.delivery_id, session.userId);
         if (decision === 'ALLOW_RECOUNT') {
           const counts = await manager.query(
@@ -581,9 +583,9 @@ export class DonationReceiptsService {
     if (!rows.length) throw new AppError('RECEIPT_NOT_APPROVED', { status: 409 });
   }
 
-  private async assertNeverCounted(manager: EntityManager, receiptId: string, actorId: string): Promise<void> {
+  private async assertNeverCounted(manager: EntityManager, receiptId: string, actorId: string, context: 'receipt' | 'dispute' = 'receipt'): Promise<void> {
     const rows = await manager.query('SELECT 1 FROM receipt_count WHERE receipt_id=$1 AND counted_by_user_id=$2 LIMIT 1', [receiptId, actorId]) as unknown[];
-    if (rows.length) throw new AppError('SELF_REVIEW_FORBIDDEN', { status: 403 });
+    if (rows.length) throw new AppError('SELF_REVIEW_FORBIDDEN', { status: 403, ...(context === 'dispute' ? { userMessage: 'Người kiểm đếm không được giải quyết khiếu nại của phiếu mình.' } : {}) });
   }
 
   private async acceptedLines(manager: EntityManager, receiptId: string, revision: number): Promise<Array<{ item_id: string; accepted_quantity: string; unit_scale: number }>> {

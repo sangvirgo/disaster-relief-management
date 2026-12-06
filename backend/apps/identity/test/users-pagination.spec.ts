@@ -2,6 +2,18 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { UsersService } from '../src/users/users.service';
 
 describe('Admin user pagination', () => {
+  it('searches escaped substrings in username and display name', async () => {
+    const query = jest.fn(async () => []);
+    const service = Object.assign(Object.create(UsersService.prototype), { dataSource: { query } }) as UsersService;
+    await service.list({ query: 'tmp_1206', limit: 20 });
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe('%tmp\\_1206%');
+    expect(query.mock.calls[0]?.[0]).toContain('translate(lower(display_name)');
+    expect(query.mock.calls[0]?.[0]).toContain('LIKE $1');
+    expect(query.mock.calls[0]?.[0]).toContain('translate(lower(display_name), $2, $3) LIKE $1');
+    expect(query.mock.calls[0]?.[1]?.[1]).toContain('ắ');
+    await service.list({ query: 'tài khoản', limit: 20 });
+    expect(query.mock.calls[1]?.[1]?.[0]).toBe('%tai khoan%');
+  });
   it('keeps PostgreSQL microseconds in the cursor when users share a creation time', async () => {
     const created = '2026-12-05 17:33:40.123456+07';
     const rows = [2, 1].map((suffix) => ({

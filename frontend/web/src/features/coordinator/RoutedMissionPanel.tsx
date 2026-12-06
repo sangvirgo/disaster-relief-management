@@ -6,6 +6,7 @@ import { api, newCommandKey } from '../../api/client';
 import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
+import { confirmAction } from '../../components/confirmAction';
 import { MissionProgress } from './MissionProgress';
 import { RouteSupplyRequest } from './RouteSupplyRequest';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -64,6 +65,7 @@ type Supply = {
   version: number;
   warehouse?: { name: string };
   lines?: { request_id: string; delivered_at?: string; item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
+  returns?: { request_id: string; status: 'REQUESTED' | 'CONFIRMED' }[];
 };
 const labels: Record<string, string> = {
   OFFERED: 'Chờ đội nhận',
@@ -111,7 +113,7 @@ export function RoutedMissionPanel({
       try {
         const next = await api<View>('response', `/missions/${missionId}/route`);
         if (live) { setView(next); setLoadError(''); }
-        if (!compact && next.route?.supply_plan) {
+        if (next.route?.supply_plan) {
           const result = await api<{ items: Supply[] }>(
             'logistics',
             `/supply-requests?mission_id=${missionId}`
@@ -193,6 +195,20 @@ export function RoutedMissionPanel({
     } catch(cause) { setError(cause instanceof Error ? cause.message : 'Chưa kết thúc được nhiệm vụ.'); }
     finally {setBusy(false);}
   }
+  async function requestReturn(supply: Supply, stop: Stop) {
+    if (!stop.request_id || busy) return;
+    if (!await confirmAction(`Phần hàng chưa giao cho SOS ${stop.tracking_code || ''} sẽ được đội mang lại ${supply.warehouse?.name || 'kho đã nhận'}. Quản lý vận hành sẽ kiểm đếm và xác nhận nhập lại kho. Tiếp tục?`,
+      { title: 'Yêu cầu trả hàng về kho', tone: 'warning' })) return;
+    setBusy(true); setError('');
+    try {
+      const body = { expected_version: supply.version, request_id: stop.request_id,
+        reason: 'Điểm SOS trong tuyến không hoàn thành; hàng chưa giao được đội mang về kho.' };
+      await api('logistics', `/supply-requests/${supply.id}/returns`, { method: 'POST', body,
+        idempotencyKey: commandKey(`return:${supply.id}:${stop.request_id}:${supply.version}`) });
+      setRevision((value) => value + 1); onChange();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa gửi được yêu cầu trả hàng.'); }
+    finally { setBusy(false); }
+  }
   function openRoute() {
     const url=new URL(location.href);url.searchParams.set('mission_route',missionId);
     history.replaceState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));
@@ -204,13 +220,16 @@ export function RoutedMissionPanel({
   const progress = routeProgress(view.stops);
   const routeReady = view.route_state === 'READY';
   const blocked = busy || uploadBusy || (view.on_behalf && !reporter.trim());
-  const completedStops = view.stops.filter(s=>s.kind==='SOS' && s.status==='COMPLETED');
-  const closedStops = completedStops.filter(s=>s.request_status==='CLOSED' && s.request_work_cycle===s.work_cycle).length;
+  const sosStops = view.stops.filter(s=>s.kind==='SOS');
+  const closableStops = sosStops.filter(s=>s.status==='COMPLETED');
+  const isClosed = (stop: Stop) => stop.request_status==='CLOSED' && stop.request_work_cycle===stop.work_cycle;
+  const openClosableStops = closableStops.filter(s=>!isClosed(s));
+  const closedStops = sosStops.filter(isClosed).length;
   const overviewRoute = view.initial_route || view.route;
   // While the mission runs only the remaining route is drawn; a finished mission shows everything it covered.
   const displayedRoute = terminal ? overviewRoute : view.route;
   const mapRoute = displayedRoute && {...displayedRoute, stops: (terminal ? view.stops : view.stops.filter(s=>!['COMPLETED','FAILED','CANCELLED'].includes(s.status))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
-  const closeoutDone = terminal && completedStops.length > 0 && closedStops === completedStops.length;
+  const closeoutDone = terminal && sosStops.length > 0 && closedStops === sosStops.length;
   const completedSupply = supplies.find(s => s.status === 'HANDED_OVER');
   const pickupComplete = supplies.some(s => s.status === 'HANDED_OVER');
   const refusedSupply = [...supplies].reverse().find(s => s.status === 'CANCELLED' && s.cancel_reason);
@@ -224,14 +243,15 @@ export function RoutedMissionPanel({
         <span className={`mission-planner__state mission-planner__state--${view.status.toLowerCase()}`}>{labels[view.status]}</span>
       </header>
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}
+      {terminal && !closeoutDone && closedStops > 0 && <p className="mission-closeout-status" role="status">Đã đóng {closedStops}/{sosStops.length} SOS; các SOS còn lại cần xử lý riêng hoặc rà soát kết quả thất bại.</p>}
       <MissionProgress stops={view.stops} />
       {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}
       {closeoutMessage && !closeoutDone && <p className="notice" role="status">{closeoutMessage}</p>}
       {refusedSupply && !pickupComplete && <p className="notice warning" role="status">Kho chưa giao được hàng: {refusedSupply.cancel_reason}. Có thể gửi lại yêu cầu hoặc ghi lý do và báo không lấy được hàng để tiếp tục cứu hộ. Nhu cầu hàng chưa được đáp ứng vẫn cần xử lý sau.</p>}
 
-      {(compact || (terminal && view.can_closeout && completedStops.length > 0 && !closeoutDone)) && <div className="mission-planner__summary-actions">
+      {(compact || (terminal && view.can_closeout && openClosableStops.length > 0)) && <div className="mission-planner__summary-actions">
         {compact && <button type="button" className="button secondary" onClick={openRoute}>{terminal ? 'Xem tuyến và kết quả từng điểm' : 'Xem tuyến và cập nhật từng điểm'}</button>}
-        {terminal && view.can_closeout && completedStops.length > 0 && !closeoutDone && <button type="button" className="button primary" disabled={busy} onClick={()=>void closeout()}>{busy ? 'Đang kết thúc…' : 'Kết thúc xử lý nhiệm vụ'}</button>}
+        {terminal && view.can_closeout && openClosableStops.length > 0 && <button type="button" className="button primary" disabled={busy} onClick={()=>void closeout()}>{busy ? 'Đang kết thúc…' : 'Kết thúc xử lý nhiệm vụ'}</button>}
       </div>}
       {terminal && progress.failed > 0 && !closeoutDone && <p className="muted">SOS không hoàn thành được trả về hàng đợi ngay khi báo thất bại nếu không còn đội khác đang xử lý.</p>}
       {!compact && <>
@@ -412,6 +432,8 @@ export function RoutedMissionPanel({
               </button>
             )}
           </div>
+          {!blocked && !note.trim() && (view.status === 'OFFERED' || current?.status === 'EN_ROUTE' || current?.status === 'ON_SCENE' || view.can_cancel) &&
+            <p className="muted" role="status">Nhập kết quả tại điểm hoặc lý do để dùng các nút đang bị khóa.</p>}
           {current?.kind === 'WAREHOUSE' && current.status === 'ON_SCENE' && !pickupComplete &&
             <p className="muted" role="status">{supplies.some(s => s.status === 'READY')
               ? 'Chờ nhân viên kho giao hàng và xác nhận mã lấy hàng trước khi chuyển điểm.'
@@ -483,7 +505,7 @@ export function RoutedMissionPanel({
           <p>Một phiếu tại {completedSupply.warehouse?.name || 'kho'} cho {view.route.supply_plan.targets.length} SOS cần hàng.</p>
           <DetailRecordTable
             recordKey={missionId + '-completed-supplies'}
-            columns={['SOS', 'Hàng đã giao / còn thiếu', 'Xác nhận']}
+            columns={['SOS', 'Hàng đã giao / còn thiếu', 'Xác nhận', 'Trả hàng về kho']}
             noun="điểm SOS"
             empty="Không có yêu cầu hàng."
             rows={view.route.supply_plan.targets.map(target => {
@@ -498,6 +520,14 @@ export function RoutedMissionPanel({
                     {Number(line.shortfall_quantity) > 0 && <small className="route-supply-shortfall">Còn thiếu {Number(line.shortfall_quantity).toLocaleString('vi-VN')} {line.unit_name}</small>}
                   </div>),
                   targetLines.some(line => Boolean(line.delivered_at)) ? 'Đã giao tại SOS' : 'Chưa xác nhận',
+                  (() => {
+                    const returned = completedSupply.returns?.find((entry) => entry.request_id === target.request_id);
+                    if (returned?.status === 'CONFIRMED') return 'Kho đã nhận lại';
+                    if (returned?.status === 'REQUESTED') return 'Chờ kho xác nhận';
+                    return stop?.status === 'FAILED' && view.can_manage && !targetLines.some((line) => Boolean(line.delivered_at))
+                      ? <button type="button" className="button secondary small" disabled={busy} onClick={() => void requestReturn(completedSupply, stop)}>Yêu cầu trả hàng</button>
+                      : '—';
+                  })(),
                 ],
               };
             })}

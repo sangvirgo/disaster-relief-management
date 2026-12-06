@@ -1471,6 +1471,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             })}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
+            {detail.needs_relief_supplies && !detail.needs_rescue && <p className="notice" role="status">SOS chỉ cần hàng cứu trợ. Nếu giao đội, hãy chọn đội có thể nhận hàng tại kho và bàn giao cho người cần hỗ trợ; không cần thao tác cứu hộ tại hiện trường.</p>}
             {detail.status === 'RESOLVING' && (pendingOperationId ? (
               <ResolutionOperationPanel
                 key={pendingOperationId}

@@ -75,11 +75,12 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
       scope_type: row.scope_type,
       campaign_id: row.campaign_id,
     }] : []);
-    const active = first.status === 'ACTIVE' && !first.must_change_password && !first.revoked_at &&
-      Number(first.user_authz_version) === Number(first.family_authz_version) &&
+    const currentSession = !first.revoked_at && Number(first.user_authz_version) === Number(first.family_authz_version) &&
       new Date(first.absolute_expires_at).getTime() > Date.now();
+    const active = first.status === 'ACTIVE' && !first.must_change_password && currentSession;
     return {
       active,
+      password_change_required: first.status === 'ACTIVE' && first.must_change_password && currentSession,
       user_id: first.user_id,
       display_name: first.display_name,
       status: first.status,

@@ -26,6 +26,7 @@ interface SuggestionRow {
   requested_quantity: string;
   delivered: string;
   reserved: string;
+  unsettled: string;
 }
 
 /** Read side of supply requests: the team's mission view, the AI/norm suggestion and the warehouse queue. */
@@ -47,8 +48,16 @@ export class SupplyRequestsQueriesService {
       [mission.id],
     ) as SupplyRequestRow[];
     const lines = await loadSupplyLines(this.dataSource, rows.map((row) => row.id));
+    const returns = rows.length ? await this.dataSource.query(
+      `SELECT supply_request_id,request_id,status,requested_at,confirmed_at FROM supply_return
+        WHERE supply_request_id=ANY($1::uuid[]) ORDER BY requested_at,id`, [rows.map((row) => row.id)],
+    ) as Array<{ supply_request_id: string; request_id: string; status: string; requested_at: Date; confirmed_at: Date | null }> : [];
     return {
-      items: rows.map((row) => teamView(row, lines.filter((line) => line.supply_request_id === row.id))),
+      items: rows.map((row) => ({ ...teamView(row, lines.filter((line) => line.supply_request_id === row.id)),
+        returns: returns.filter((entry) => entry.supply_request_id === row.id).map((entry) => ({
+          request_id: entry.request_id, status: entry.status, requested_at: new Date(entry.requested_at).toISOString(),
+          confirmed_at: entry.confirmed_at ? new Date(entry.confirmed_at).toISOString() : null,
+        })) })),
       can_request: this.canRequest(session.grants, session.userId, mission),
     };
   }
@@ -65,7 +74,8 @@ export class SupplyRequestsQueriesService {
       `SELECT n.id AS relief_need_id,n.item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name,u.scale AS unit_scale,
               n.source,(n.estimate_basis ? 'extraction') AS from_text,n.requested_quantity::text,
               COALESCE(SUM(cm.delivered_quantity),0)::text AS delivered,
-              COALESCE(SUM(cm.quantity-cm.released_quantity-cm.issued_quantity),0)::text AS reserved
+              COALESCE(SUM(cm.quantity-cm.released_quantity-cm.issued_quantity),0)::text AS reserved,
+              COALESCE(SUM(cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity),0)::text AS unsettled
          FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id
          JOIN item i ON i.id=n.item_id JOIN unit u ON u.code=i.unit_code
          LEFT JOIN commitment cm ON cm.relief_need_id=n.id
@@ -76,7 +86,7 @@ export class SupplyRequestsQueriesService {
     ) as SuggestionRow[];
     const lines = rows.flatMap((row) => {
       const scale = Number(row.unit_scale);
-      const open = quantityUnits(row.requested_quantity, scale) - quantityUnits(row.delivered, scale) - quantityUnits(row.reserved, scale);
+      const open = quantityUnits(row.requested_quantity, scale) - quantityUnits(row.delivered, scale) - quantityUnits(row.reserved, scale) - quantityUnits(row.unsettled, scale);
       if (open <= 0n) return [];
       return [{
         item_id: row.item_id,

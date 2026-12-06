@@ -94,6 +94,7 @@ const messages: Record<string, string> = {
   GOOGLE_ALREADY_LINKED: 'Tài khoản Reliva này đã liên kết với một Google khác. Không thể thay thế liên kết bằng thao tác này.',
   UNAUTHENTICATED: 'Bạn cần đăng nhập để tiếp tục.',
   SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  PASSWORD_CHANGE_REQUIRED: 'Cần đổi mật khẩu tạm trước khi sử dụng tài khoản.',
   REFRESH_REUSED: 'Phiên đăng nhập không còn an toàn. Vui lòng đăng nhập lại.',
   REFRESH_RACE: 'Phiên đang được làm mới ở cửa sổ khác. Vui lòng thử lại.',
   FORBIDDEN: 'Bạn không có quyền xem hoặc thực hiện thao tác này.',
@@ -245,6 +246,7 @@ export async function api<T>(
       payload,
       'Yêu cầu chưa hoàn tất. Vui lòng thử lại.'
     );
+    if (credentials !== 'omit' && error.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event('c48:password-change-required'));
     if (credentials !== 'omit' && options.retryAuth === false && path !== '/auth/login') notifyExpiredSession(error);
     throw error;
   }

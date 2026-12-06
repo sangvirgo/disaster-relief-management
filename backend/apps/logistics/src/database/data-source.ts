@@ -1,5 +1,6 @@
 import { AddRoutedSupplyDelivery1796688000000 } from './migrations/AddRoutedSupplyDelivery1796688000000';
 import { GroupRoutedSupplyByMission1796774400000 } from './migrations/GroupRoutedSupplyByMission1796774400000';
+import { AddRoutedSupplyReturn1796860800000 } from './migrations/AddRoutedSupplyReturn1796860800000';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { postgresOptions } from '@c48/technical';
@@ -25,7 +26,8 @@ import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemU
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
 
-export default new DataSource(postgresOptions([AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000, AddDisputeRecount1796860800000,
+export default new DataSource(postgresOptions([AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
+  AddDisputeRecount1796860800000, AddRoutedSupplyReturn1796860800000,
   InitialLogistics1710000000000,
   RemoveRegionAttribution1794700800000,
   RemoveOrganizationLogistics1794787200000,

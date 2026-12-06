@@ -77,7 +77,7 @@ describe('FulfillmentCyclesService', () => {
     const { service, sqlCalls } = setup({ settlement: { has_open_needs: true, has_reserved: false, has_delivered: true } });
     await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' })).resolves.toMatchObject({ cycle_state: 'SEALED' });
     expect(sqlCalls.some(sql => /(?:UPDATE|DELETE FROM) relief_need/u.test(sql))).toBe(false);
-    expect(sqlCalls.find(sql => sql.includes('has_unsettled_issued'))).not.toMatch(/returned_quantity|lost_quantity/u);
+    expect(sqlCalls.find(sql => sql.includes('has_unsettled_issued'))).toContain('cm.returned_quantity');
   });
 
   it('keeps the reservation and physical settlement guards for rescue closure', async () => {

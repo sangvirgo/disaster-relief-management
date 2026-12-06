@@ -40,6 +40,12 @@ describe('Identity internal active user check service', () => {
 });
 
 describe('Identity internal session introspection service', () => {
+  it('distinguishes a valid session awaiting password change from an expired session', async () => {
+    const query = jest.fn(async () => [{ user_id: 'user', display_name: 'Người dùng', status: 'ACTIVE', must_change_password: true,
+      user_authz_version: 1, family_authz_version: 1, revoked_at: null, absolute_expires_at: new Date(Date.now() + 60_000), grant_id: null }]);
+    const service = Object.assign(Object.create(InternalService.prototype), { introspectionDataSource: { query } }) as InternalService;
+    await expect(service.introspect({ sid: 'session', sub: 'user' })).resolves.toMatchObject({ active: false, password_change_required: true });
+  });
   it('returns grant transport fields without database-only grant identifiers', async () => {
     const query = jest.fn(async () => [{
       user_id: '00000000-0000-4000-8000-000000000001',

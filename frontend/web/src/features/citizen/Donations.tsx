@@ -536,7 +536,7 @@ export function Donations({ user }: { user: Me | null }) {
               <input id="donation-history-search" type="search" value={ownedSearch} maxLength={120} disabled={ownedLoading}
                 onChange={(event) => setOwnedSearch(event.target.value)} placeholder="Nhập từ khóa cần tìm" />
               <span className="filter-bar__select" data-static-label>
-                <Dropdown value={ownedStatus} aria-label="Lọc phiếu theo trạng thái" disabled={ownedLoading} onChange={(event) => setOwnedStatus(event.target.value)}>
+                <Dropdown value={ownedStatus} searchable={false} aria-label="Lọc phiếu theo trạng thái" disabled={ownedLoading} onChange={(event) => setOwnedStatus(event.target.value)}>
                   <option value="">Tất cả trạng thái</option>
                   {DONATION_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                 </Dropdown>
@@ -938,6 +938,7 @@ export function Donations({ user }: { user: Me | null }) {
                         />
                       </label>
                       {showQuantityError && <small className="field-error" role="alert">{quantityError}</small>}
+                      {compatible && remaining !== null && Number(quantities[item.item_id] || 0) > Number(remaining) && <small className="donation-declaration-progress-unavailable" role="status">Số lượng mang đến vượt mức còn cần ({formatQuantity(remaining)} {itemUnitName(item.item_id, item.unit_name)}). Bạn vẫn có thể gửi; kho sẽ kiểm đếm số lượng thực nhận.</small>}
                     </div>
                   );
                 })}

@@ -36,8 +36,8 @@ Roles are a code catalog. The current role set has six codes: `ADMIN`, `COORDINA
 | `DONATION_REVIEW` (approve and post receipts; may also create receipts, count, confirm a count independently and attach counting evidence — user decision 2026-11-21) |  |  |  |  | ● |  |
 | `NEED_MANAGE` (define, reduce or cancel need; operations staff no longer hold it, 2026-11-26) |  |  | ● |  |  |  |
 | `NEED_ESTIMATE_CONFIRM` (generate SOS need estimates, confirm or edit them, read `GET /need-proposals`; moved from operations to coordinators on 2026-11-26) |  |  | ● |  |  |  |
-| `SUPPLY_REQUEST_CREATE` (ask for goods for a live mission and cancel the open request; a VOLUNTEER must lead the mission team, a COORDINATOR acts on behalf in its campaign scope; 2026-11-26) |  | ● | ● |  |  |  |
-| `SUPPLY_REQUEST_HANDOVER` (warehouse queue without SOS data, hand-over against the team's pickup code, cancel when goods are unavailable; 2026-11-26) |  |  |  | ● |  |  |
+| `SUPPLY_REQUEST_CREATE` (ask for goods for a live mission, cancel the open request, and request full return of unused goods after a failed routed SOS; a VOLUNTEER must lead the mission team, a COORDINATOR acts on behalf in its campaign scope; updated 2026-12-06) |  | ● | ● |  |  |  |
+| `SUPPLY_REQUEST_HANDOVER` (warehouse queue without SOS data, hand-over against the team's pickup code, cancel when goods are unavailable, and independently confirm full physical return to the original warehouse; updated 2026-12-06) |  |  |  | ● |  |  |
 | `NEED_NORM_MANAGE` (need norm table; system scope) |  |  |  | ● |  |  |
 | `ADJUSTMENT_REVIEW` (approve or reject a stock adjustment; requester must differ from approver) |  |  |  | ● |  |  |
 | `STOCK_ADJUST_REQUEST` |  |  |  | ● |  |  |

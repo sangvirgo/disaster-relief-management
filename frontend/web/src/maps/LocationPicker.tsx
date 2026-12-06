@@ -7,6 +7,7 @@ import { setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { WeatherLayers } from './WeatherLayers';
+import { currentAdministrativeAddress } from './administrativeNames';
 
 setWorkerUrl(workerUrl);
 
@@ -237,6 +238,7 @@ export function LocationPicker({
           if (response.ok) address = nearbyAddress(await response.json());
         }
         if (controller.signal.aborted) return;
+        if (address) address = currentAdministrativeAddress(address);
         if (address) {
           addressCacheRef.current.set(key, address);
           addressResolvedRef.current?.(point, address);
@@ -886,12 +888,11 @@ export function LocationPicker({
               type="button"
               className="location-locate-button"
               onClick={onLocate}
-              aria-label="Dùng vị trí hiện tại"
-              title="Dùng vị trí hiện tại"
+              aria-label="GPS của tôi"
+              title="GPS của tôi"
             >
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" />
-              </svg>
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m21 3-7.3 18-2.8-7.9L3 10.3 21 3Z" /><path d="m10.9 13.1 5-5" /></svg>
+              <span>GPS của tôi</span>
             </button>}
             {mapEngine === 'osm' && (
               <div

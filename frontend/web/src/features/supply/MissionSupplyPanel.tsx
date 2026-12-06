@@ -203,6 +203,7 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
       {canCancel && !cancelling && <div className="supply-open__actions"><Button variant="ghost" size="sm" onClick={() => setCancelling(true)}>Hủy yêu cầu</Button></div>}
       {cancelling && (
         <form className="supply-inline-form" onSubmit={cancel}>
+          <p className="muted">Hủy phiếu chỉ trả phần hàng đang giữ về kho. Nhu cầu của SOS vẫn còn và có thể tiếp tục xuất hiện trong cảnh báo thiếu hàng.</p>
           <label>
             <span>Lý do hủy</span>
             <input value={reason} maxLength={1000} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: đã nhận hàng từ nguồn khác" />
@@ -366,6 +367,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
         <Button type="button" variant="secondary" onClick={onCancel}>Hủy</Button>
         <Button type="submit" loading={busy} disabled={!lines.length}>Gửi yêu cầu</Button>
       </div>
+      {!lines.length && <small className="field-error" role="status">Thêm ít nhất một vật phẩm để gửi yêu cầu.</small>}
     </form>
   );
 }

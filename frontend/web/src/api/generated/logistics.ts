@@ -1704,6 +1704,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supply-requests/{id}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Team requests return of undelivered goods after a failed routed SOS stop
+         * @description Route exported from backend/apps/logistics/src/supply-requests/supply-requests.controller.ts#SupplyRequestsController.requestReturn. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        post: operations["logisticsSupplyRequestsRequestReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-requests/returns/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Operations manager confirms physical return and credits the original warehouse
+         * @description Route exported from backend/apps/logistics/src/supply-requests/supply-requests.controller.ts#SupplyRequestsController.confirmReturn. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        post: operations["logisticsSupplyRequestsConfirmReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-requests/returns/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SupplyRequestsController.returnQueue
+         * @description Paginated warehouse queue of requested returns. Team, warehouse and goods only; no SOS, mission or pickup code.
+         */
+        get: operations["logisticsSupplyRequestsReturnQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4465,6 +4525,8 @@ export interface operations {
                             issued_unsettled?: string;
                             /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                             delivered?: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            returned?: string;
                             /** Format: uuid */
                             created_by_user_id?: string;
                             /** Format: date-time */
@@ -5626,6 +5688,8 @@ export interface operations {
                                     issued_unsettled?: string;
                                     /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                                     delivered?: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    returned?: string;
                                     /** Format: uuid */
                                     created_by_user_id?: string;
                                     /** Format: date-time */
@@ -8504,6 +8568,15 @@ export interface operations {
                                 /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                                 shortfall_quantity: string;
                             }[];
+                            returns?: {
+                                /** Format: uuid */
+                                request_id?: string;
+                                /** @enum {string} */
+                                status?: "REQUESTED" | "CONFIRMED";
+                                /** Format: date-time */
+                                requested_at?: string;
+                                confirmed_at?: string | null;
+                            }[];
                         }[];
                         can_request: boolean;
                     };
@@ -8633,6 +8706,15 @@ export interface operations {
                             /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                             shortfall_quantity: string;
                         }[];
+                        returns?: {
+                            /** Format: uuid */
+                            request_id?: string;
+                            /** @enum {string} */
+                            status?: "REQUESTED" | "CONFIRMED";
+                            /** Format: date-time */
+                            requested_at?: string;
+                            confirmed_at?: string | null;
+                        }[];
                     };
                 };
             };
@@ -8760,6 +8842,15 @@ export interface operations {
                             reserved_quantity: string;
                             /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                             shortfall_quantity: string;
+                        }[];
+                        returns?: {
+                            /** Format: uuid */
+                            request_id?: string;
+                            /** @enum {string} */
+                            status?: "REQUESTED" | "CONFIRMED";
+                            /** Format: date-time */
+                            requested_at?: string;
+                            confirmed_at?: string | null;
                         }[];
                     } | {
                         /** Format: uuid */
@@ -9460,6 +9551,265 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyRequestsRequestReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** Format: uuid */
+                    request_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supply_request_id: string;
+                        /** Format: uuid */
+                        request_id: string;
+                        /** @enum {string} */
+                        status: "REQUESTED" | "CONFIRMED";
+                        /** Format: date-time */
+                        requested_at: string;
+                        confirmed_at?: string | null;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyRequestsConfirmReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supply_request_id: string;
+                        /** Format: uuid */
+                        request_id: string;
+                        /** @enum {string} */
+                        status: "REQUESTED" | "CONFIRMED";
+                        /** Format: date-time */
+                        requested_at: string;
+                        confirmed_at?: string | null;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyRequestsReturnQueue: {
+        parameters: {
+            query?: {
+                warehouse_id?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            id?: string;
+                            team_name?: string;
+                            warehouse?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            };
+                            /** Format: date-time */
+                            requested_at?: string;
+                            version?: number;
+                            lines?: {
+                                /** Format: uuid */
+                                item_id: string;
+                                item_name: string;
+                                unit_name: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                quantity: string;
+                            }[];
+                        }[];
+                        more?: boolean;
+                        cursor?: string;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

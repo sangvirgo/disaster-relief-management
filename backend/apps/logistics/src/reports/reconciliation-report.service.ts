@@ -87,12 +87,12 @@ export class ReconciliationReportService {
              FROM stock_movement movement WHERE movement.balance_id=b.id
          ) movements ON TRUE
          LEFT JOIN LATERAL (
-           -- Supply hand-over issues and delivers in one step, so delivered must equal issued, and issued must equal the
-           -- ISSUE movements written for the commitment.
+           -- Issued goods must be delivered or returned, and issued must equal ISSUE movements.
            SELECT SUM(commitment.delivered_quantity) AS delivered,
                   BOOL_OR(
-                    commitment.delivered_quantity<>commitment.issued_quantity OR
-                    commitment.issued_quantity<>COALESCE(issues.issued,0)
+                    commitment.delivered_quantity+commitment.returned_quantity<>commitment.issued_quantity OR
+                    commitment.issued_quantity<>COALESCE(issues.issued,0) OR
+                    commitment.returned_quantity<>COALESCE(returns.returned,0)
                   ) AS counter_mismatch
              FROM commitment
              LEFT JOIN LATERAL (
@@ -100,6 +100,11 @@ export class ReconciliationReportService {
                  FROM stock_movement movement
                 WHERE movement.commitment_id=commitment.id AND movement.movement_type='ISSUE'
              ) issues ON TRUE
+             LEFT JOIN LATERAL (
+               SELECT SUM(movement.delta_on_hand) AS returned
+                 FROM stock_movement movement
+                WHERE movement.commitment_id=commitment.id AND movement.movement_type='RETURN'
+             ) returns ON TRUE
             WHERE commitment.warehouse_id=b.warehouse_id AND commitment.item_id=b.item_id
          ) commitments ON TRUE
         WHERE ${conditions.join(' AND ')}

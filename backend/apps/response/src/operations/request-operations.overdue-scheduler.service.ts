@@ -60,8 +60,9 @@ export class RequestOperationsOverdueSchedulerService implements OnModuleInit, O
     await this.dataSource.query(
       `INSERT INTO notice (source_id,source_version,recipient_user_id,notice_type,payload)
        SELECT entry.source_id,entry.source_version,entry.recipient_user_id,'REQUEST_OVERDUE',
-              jsonb_build_object('text_code','REQUEST_OVERDUE','request_id',entry.source_id)
+              jsonb_build_object('text_code','REQUEST_OVERDUE','request_id',entry.source_id,'tracking_code',r.tracking_code)
          FROM unnest($1::uuid[],$2::int[],$3::uuid[]) AS entry(source_id,source_version,recipient_user_id)
+         JOIN assistance_request r ON r.id=entry.source_id
        ON CONFLICT (source_id,source_version,recipient_user_id,notice_type) DO NOTHING`,
       [notices.map((item) => item.sourceId), notices.map((item) => item.version), notices.map((item) => item.recipient)],
     );

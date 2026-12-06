@@ -302,7 +302,8 @@ export async function restoreSupplyNeeds(
       [needId, supplyRequestId],
     ) as unknown[];
     const [used] = await manager.query(
-      `SELECT 1 FROM commitment WHERE relief_need_id=$1 AND (issued_quantity>0 OR delivered_quantity>0) LIMIT 1`, [needId],
+      `SELECT 1 FROM commitment WHERE relief_need_id=$1
+        AND (issued_quantity>returned_quantity OR delivered_quantity>0) LIMIT 1`, [needId],
     ) as unknown[];
     if (other || used) continue;
     const before = await readNeed(manager, needId);

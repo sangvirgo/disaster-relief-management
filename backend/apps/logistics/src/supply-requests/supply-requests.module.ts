@@ -12,6 +12,8 @@ import {
 } from './supply-requests-expiry.service';
 import { SupplyRequestsQueriesService } from './supply-requests-queries.service';
 import { SupplyRequestsService } from './supply-requests.service';
+import { SupplyReturnsService } from './supply-returns.service';
+import { SupplyReturnsQueriesService } from './supply-returns-queries.service';
 
 @Module({
   imports: [LogisticsAuthModule, ResponseCampaignModule, NeedsModule],
@@ -22,6 +24,8 @@ import { SupplyRequestsService } from './supply-requests.service';
     IdempotencyKeyInterceptor,
     SupplyRequestsService,
     SupplyRequestsQueriesService,
+    SupplyReturnsService,
+    SupplyReturnsQueriesService,
     SupplyRequestExpiryService,
     { provide: SUPPLY_REQUEST_JOB_CONFIG, useFactory: () => loadSupplyRequestJobConfig() },
     SupplyRequestScheduler,

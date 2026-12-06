@@ -41,7 +41,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 export function SupplyGapInbox({ user }: { user: Me }) {
   const seenProposals = useSeenSupplyGaps(user.id);
   const canManage = canManageSupplyGaps(roles(user));
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState('OPEN');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SupplyGap[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
@@ -269,7 +269,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                     <td>{quantityText(gap.demand, unit)}</td>
                     <td>{quantityText(gap.supply, unit)}</td>
                     <td>{quantityText(gap.pledged, unit)}</td>
-                    <td><strong>{quantityText(gap.gap_qty, unit)}</strong></td>
+                    <td><strong>{Number(gap.gap_qty) <= 0 ? 'Đủ hàng' : quantityText(gap.gap_qty, unit)}</strong></td>
                     <td>
                       <Badge tone={labelFor(supplyGapStatusTones, gap.status, 'neutral') as BadgeTone}>
                         {labelFor(supplyGapStatusLabels, gap.status, 'Chưa rõ trạng thái')}
@@ -374,7 +374,7 @@ function SupplyGapDetail({
         <div><dt>Nhu cầu đang chờ</dt><dd>{quantityText(gap.demand, unit)}</dd></div>
         <div><dt>Nguồn hàng khả dụng</dt><dd>{quantityText(gap.supply, unit)}</dd></div>
         <div><dt>Đã có đợt quyên góp</dt><dd>{quantityText(gap.pledged, unit)}</dd></div>
-        <div><dt>Còn thiếu</dt><dd>{quantityText(gap.gap_qty, unit)}</dd></div>
+        <div><dt>Còn thiếu</dt><dd>{Number(gap.gap_qty) <= 0 ? 'Đủ hàng' : quantityText(gap.gap_qty, unit)}</dd></div>
         <div><dt>Nhu cầu ước tính (chưa tính vào thiếu hàng)</dt><dd>{quantityText(gap.forecast_demand, unit)}</dd></div>
         <div><dt>Cập nhật lúc</dt><dd>{gap.computed_at ? timeLabel(gap.computed_at) : 'Chưa rõ'}</dd></div>
       </dl>

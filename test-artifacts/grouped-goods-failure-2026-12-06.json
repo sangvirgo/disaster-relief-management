@@ -1,0 +1,39 @@
+{
+  "label": "KIỂM THỬ LOCAL SOS GỘP CÓ HÀNG 2026-12-06",
+  "at": "2026-12-06T09:00:48.779Z",
+  "requests": [
+    {
+      "id": "52ae6579-4422-4d56-afd6-c9192b0dc2a1"
+    },
+    {
+      "id": "9bfd814d-7998-4060-9f08-9323d8f2561e"
+    }
+  ],
+  "campaign_id": "00000000-0000-4000-8000-0000000000c3",
+  "team_id": "833436e3-971f-4539-a6c5-4d141a8e09ac",
+  "draft_id": "69d7d2bc-ed56-47b7-9048-e47b477b2c96",
+  "mission_id": "04a1b1b8-57f3-41c8-854d-1500b0c1a236",
+  "supply_request_id": "7a71631d-b908-440a-bac0-044a7773e37a",
+  "closeout": {
+    "closed": 1,
+    "blocked": 1,
+    "items": [
+      {
+        "request_id": "52ae6579-4422-4d56-afd6-c9192b0dc2a1",
+        "status": "CLOSED"
+      },
+      {
+        "request_id": "9bfd814d-7998-4060-9f08-9323d8f2561e",
+        "status": "BLOCKED",
+        "code": "RESOLUTION_BLOCKED"
+      }
+    ]
+  },
+  "supply_return_id": "26ac4b37-ecb5-47e0-ae3f-38d1f9a3d8e6",
+  "return_check": {
+    "status": "CONFIRMED",
+    "stock_before": "79.000",
+    "stock_after": "80.000",
+    "sos_status": "TRIAGED"
+  }
+}

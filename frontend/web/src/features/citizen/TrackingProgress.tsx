@@ -68,9 +68,9 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
 
     {onUpdate && <button type="button" className="button tracking-quick-update" onClick={onUpdate}>Cập nhật tình hình</button>}
     {!stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
-      {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
+      {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
         aria-current={index === visibleCurrent ? 'step' : undefined}>
-        <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent ? '✓' : index + 1}</span>
+        <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? '✓' : index + 1}</span>
         <span>{step.title}</span>
       </li>)}
     </ol>}

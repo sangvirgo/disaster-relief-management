@@ -10,6 +10,7 @@ Every error the API can return has one row here. The implementation loads this t
 | `TOO_MANY_LINES` | 400 | shared | Số dòng vượt quá giới hạn cho phép trong một thao tác (tối đa 50). |
 | `UNAUTHENTICATED` | 401 | shared | Bạn cần đăng nhập để thực hiện thao tác này. |
 | `SESSION_EXPIRED` | 401 | shared | Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại. |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | shared | Cần đổi mật khẩu tạm trước khi sử dụng tài khoản. |
 | `FORBIDDEN` | 403 | shared | Bạn không có quyền thực hiện thao tác này. |
 | `CSRF_INVALID` | 403 | shared | Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang. |
 | `NOT_FOUND` | 404 | shared | Không tìm thấy dữ liệu yêu cầu. |
@@ -144,7 +145,7 @@ Every error the API can return has one row here. The implementation loads this t
 | `SUPPLY_NOTHING_TO_HAND_OVER` | 409 | Logistics | Yêu cầu này không còn hàng nào để giao. |
 | `ITEM_NOT_ACTIVE` | 409 | Logistics | Có mặt hàng đã ngừng sử dụng. Vui lòng chọn mặt hàng khác. |
 
-Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts are **removed** (use `STATE_TRANSITION_INVALID`; in-flight duplicates simply wait for the first command, see 00 §3). A revoked or expired session is always `SESSION_EXPIRED`; a missing credential is `UNAUTHENTICATED`.
+Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts are **removed** (use `STATE_TRANSITION_INVALID`; in-flight duplicates simply wait for the first command, see 00 §3). A revoked or expired session is `SESSION_EXPIRED`; a valid session awaiting mandatory password change is `PASSWORD_CHANGE_REQUIRED`; a missing credential is `UNAUTHENTICATED`.
 
 ## Focused logic-review code
 

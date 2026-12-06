@@ -72,6 +72,9 @@ export function assertResolutionReady(input: ResolutionReadiness): void {
       if (completedMissions.length > 0 || delivered || reserved) {
         throw new AppError('RESOLUTION_BASIS_INVALID', { status: 409 });
       }
+      if (input.needs.some(({ unsettledIssued }) => isPositiveQuantity(unsettledIssued))) {
+        block(['UNSETTLED_ISSUE']);
+      }
       return;
   }
 }

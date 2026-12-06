@@ -428,7 +428,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         await this.db.transaction(async (manager) => {
           const [failed] = returnedRows<{ status: string; version: number }>(
             await manager.query(
-              `UPDATE mission_draft SET status=CASE WHEN attempts<3 AND $3='ROUTING_UNAVAILABLE' THEN 'QUEUED' ELSE 'FAILED' END,
+              `UPDATE mission_draft SET status=CASE WHEN attempts<3 AND $3 IN ('ROUTING_UNAVAILABLE','ROUTE_NOT_FOUND') THEN 'QUEUED' ELSE 'FAILED' END,
             retry_at=now()+interval '20 seconds',error_code=$3,version=version+1,updated_at=now()
             WHERE id=$1 AND claim_token=$2 AND status='COMPUTING' RETURNING status,version`,
               [row!.id, token, code],

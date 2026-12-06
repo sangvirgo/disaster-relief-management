@@ -60,6 +60,7 @@ interface ContributionRow extends Record<string, unknown> {
   released_quantity: string;
   issued_quantity: string;
   delivered_quantity: string;
+  returned_quantity: string;
   created_by_user_id: string;
   created_at: Date | string;
   cursor_created_at: string;
@@ -106,7 +107,7 @@ function needTotalsQuery(includeContributions = false): string {
          n.item_id,i.name AS item_name,u.code AS unit_code,u.display_name AS unit_name,u.scale AS unit_scale,
          n.original_quantity::text AS original,n.requested_quantity::text AS requested,
          COALESCE(sum(cm.quantity-cm.released_quantity-cm.issued_quantity),0)::text AS committed_reserved,
-         COALESCE(sum(cm.issued_quantity-cm.delivered_quantity),0)::text AS issued_unsettled,
+         COALESCE(sum(cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity),0)::text AS issued_unsettled,
          COALESCE(sum(cm.delivered_quantity),0)::text AS delivered,
          n.cancelled_remaining::text AS cancelled_remaining,n.status,n.source,n.estimate_basis,
          ${referenceEstimateSql} AS reference_estimate_quantity,
@@ -124,13 +125,13 @@ const boardContributionsJoin = `
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
              'id',x.id,'warehouse_id',x.warehouse_id,'warehouse_name',x.warehouse_name,
              'quantity',x.quantity,'released_quantity',x.released_quantity,'issued_quantity',x.issued_quantity,
-             'delivered_quantity',x.delivered_quantity,'created_by_user_id',x.created_by_user_id,'created_at',x.created_at
+             'delivered_quantity',x.delivered_quantity,'returned_quantity',x.returned_quantity,'created_by_user_id',x.created_by_user_id,'created_at',x.created_at
            ) ORDER BY x.created_at,x.id) FILTER (WHERE x.row_number <= 20),'[]'::jsonb) AS contributions,
            count(*) > 20 AS contributions_more
       FROM (
         SELECT cm.id,cm.warehouse_id,w.name AS warehouse_name,cm.quantity::text AS quantity,
                cm.released_quantity::text AS released_quantity,cm.issued_quantity::text AS issued_quantity,
-               cm.delivered_quantity::text AS delivered_quantity,cm.created_by_user_id,cm.created_at,
+               cm.delivered_quantity::text AS delivered_quantity,cm.returned_quantity::text AS returned_quantity,cm.created_by_user_id,cm.created_at,
                row_number() OVER (ORDER BY cm.created_at,cm.id) AS row_number
           FROM commitment cm JOIN warehouse w ON w.id=cm.warehouse_id
          WHERE cm.relief_need_id=n.id ORDER BY cm.created_at,cm.id LIMIT 21
@@ -143,7 +144,7 @@ function normalized(value: string | null, scale: number): string | null {
 
 function contributionValue(row: ContributionRow, scale: number): Record<string, unknown> {
   const issued = quantityUnits(row.issued_quantity, scale);
-  const settled = quantityUnits(row.delivered_quantity, scale);
+  const settled = quantityUnits(row.delivered_quantity, scale) + quantityUnits(row.returned_quantity ?? '0', scale);
   const released = quantityUnits(row.released_quantity, scale);
   const quantity = quantityUnits(row.quantity, scale);
   return {
@@ -154,6 +155,7 @@ function contributionValue(row: ContributionRow, scale: number): Record<string, 
     reserved_remaining: decimalFromUnits(quantity - released - issued, scale),
     issued_unsettled: decimalFromUnits(issued - settled, scale),
     delivered: decimalFromUnits(quantityUnits(row.delivered_quantity, scale), scale),
+    returned: decimalFromUnits(quantityUnits(row.returned_quantity ?? '0', scale), scale),
     created_by_user_id: row.created_by_user_id,
     created_at: new Date(row.created_at).toISOString(),
   };
@@ -313,7 +315,7 @@ export class NeedsQueriesService {
     values.push(limit + 1);
     const rows = await this.dataSource.query(
       `SELECT cm.id,cm.warehouse_id,w.name AS warehouse_name,cm.quantity::text,
-              cm.released_quantity::text,cm.issued_quantity::text,cm.delivered_quantity::text,
+              cm.released_quantity::text,cm.issued_quantity::text,cm.delivered_quantity::text,cm.returned_quantity::text,
               cm.created_by_user_id,cm.created_at,
               to_char(cm.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
          FROM commitment cm JOIN warehouse w ON w.id=cm.warehouse_id

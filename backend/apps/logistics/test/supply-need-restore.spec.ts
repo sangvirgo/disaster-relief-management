@@ -1,7 +1,7 @@
 import { restoreSupplyNeeds } from '../src/supply-requests/supply-requests.helpers';
 
 describe('cancelled supply request need restoration', () => {
-  it('restores the previous estimate only when this request made the latest need change', async () => {
+  it('restores the previous estimate after all previously issued goods were returned', async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
     const query = async (sql: string, values: unknown[] = []): Promise<unknown[]> => {
       calls.push({ sql, values });
@@ -11,6 +11,9 @@ describe('cancelled supply request need restoration', () => {
         after_state: { version: 2 },
       }];
       if (sql.includes('SELECT requested_quantity::text,version,status FROM relief_need')) return [{ requested_quantity: '999999', version: 2, status: 'OPEN' }];
+      if (sql.includes('FROM commitment WHERE relief_need_id')) {
+        return sql.includes('issued_quantity>returned_quantity') ? [] : [{ used: true }];
+      }
       if (sql.includes('SELECT n.id,n.cycle_id')) return [{
         id: 'need-1', cycle_id: 'cycle-1', request_id: 'sos-1', work_cycle: 1, campaign_id: null,
         item_id: 'item-1', item_name: 'Nước uống', unit_code: 'BOTTLE', unit_name: 'chai', unit_scale: 0,

@@ -60,11 +60,27 @@ describe('durable route jobs', () => {
     const ready = query.mock.calls.find(([sql]) => sql.includes("status='READY'"));
     expect(ready).toBeDefined();
   });
-  it('records a failed result and owner notice when no road route exists', async () => {
+  it('queues a transient NoRoute result for another attempt before notifying the owner', async () => {
     const calls: string[] = [];
     const query = jest.fn(async (sql: string) => {
       calls.push(sql);
       if (sql.includes("status='COMPUTING',claim_token")) return [[draft], 1];
+      if (sql.includes('RETURNING status,version')) return [[{ status: 'QUEUED', version: 2 }], 1];
+      return [];
+    });
+    const db = { query, transaction: async (fn: (m: { query: typeof query }) => Promise<unknown>) => fn({ query }) };
+    const router = { matrix: jest.fn(async () => { throw new Error('ROUTE_NOT_FOUND'); }) };
+    const service = new MissionRoutingService(db as never, {} as never, {} as never, router as never,
+      {} as never, {} as never, {} as never, { tick: async () => false } as never);
+    await service.tick();
+    expect(calls.some((sql) => sql.includes("$3 IN ('ROUTING_UNAVAILABLE','ROUTE_NOT_FOUND')"))).toBe(true);
+    expect(calls.some((sql) => sql.includes('MISSION_ROUTE_FAILED'))).toBe(false);
+  });
+  it('records a failed result and owner notice after route attempts are exhausted', async () => {
+    const calls: string[] = [];
+    const query = jest.fn(async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("status='COMPUTING',claim_token")) return [[{ ...draft, attempts: 3 }], 1];
       if (sql.includes('RETURNING status,version')) return [[{ status: 'FAILED', version: 2 }], 1];
       return [];
     });

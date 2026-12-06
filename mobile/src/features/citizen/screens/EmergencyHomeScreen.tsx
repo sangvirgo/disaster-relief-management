@@ -56,7 +56,7 @@ export const EmergencyHomeScreen: React.FC = () => {
 
   const loadHomeData = useCallback(async () => {
     if (isAuthenticated && !user?.must_change_password && (
-      isCitizen() || isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id
+      !isCitizen() && (isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id)
     )) {
       try {
         const res = await ResponseApi.getNotices();
@@ -322,7 +322,7 @@ export const EmergencyHomeScreen: React.FC = () => {
       )}
 
       {/* Thông báo khẩn cấp từ Ban Chỉ Huy Cứu Trợ (Notices) */}
-      {isAuthenticated && notices.length > 0 && (
+      {isAuthenticated && !isCitizen() && notices.length > 0 && (
         <View style={styles.noticesCard}>
           <View style={styles.noticesHeaderRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>

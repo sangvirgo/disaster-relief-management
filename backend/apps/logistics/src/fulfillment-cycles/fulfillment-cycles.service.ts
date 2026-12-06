@@ -230,7 +230,7 @@ export class FulfillmentCyclesService {
          EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
                   WHERE n.cycle_id=$1 AND cm.delivered_quantity>0) AS has_delivered,
          EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
-                  WHERE n.cycle_id=$1 AND cm.issued_quantity-cm.delivered_quantity>0) AS has_unsettled_issued`,
+                  WHERE n.cycle_id=$1 AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS has_unsettled_issued`,
       [cycleId],
     ) as CycleSettlement[];
     const settlement = rows[0];

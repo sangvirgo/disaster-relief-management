@@ -23,6 +23,7 @@ import './supply.css';
 import './compact-operations.css';
 import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
+import { SupplyReturnsQueue } from './SupplyReturnsQueue';
 
 const STATUS_TABS: Array<{ id: SupplyStatus | 'all'; label: string }> = [
   { id: 'all', label: 'Tất cả' },
@@ -122,6 +123,7 @@ export function SupplyQueuePage() {
 
   return (
     <div className="operations-workspace supply-page">
+      <SupplyReturnsQueue />
       <section className="card supply-queue">
         <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
           searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading}
@@ -276,7 +278,7 @@ function CancelDialog({ row, onClose, onDone }: { row: SupplyQueueRow; onClose: 
   return (
     <DetailSurface modal open heading="Không giao được hàng" label="Hủy yêu cầu hàng" onClose={onClose} className="supply-dialog">
       <form onSubmit={submit} className="supply-dialog__body">
-        <p>Hàng đang giữ cho <strong>{row.team_name}</strong> sẽ trả lại kệ. Đội có thể gửi yêu cầu mới.</p>
+        <p>Hàng đang giữ cho <strong>{row.team_name}</strong> sẽ trả lại kệ. Đội có thể gửi yêu cầu mới. Nhu cầu SOS vẫn còn và tiếp tục được tính vào cảnh báo thiếu hàng.</p>
         <label htmlFor={reasonId} className="supply-code-field">
           <span>Lý do</span>
           <textarea id={reasonId} rows={3} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)}

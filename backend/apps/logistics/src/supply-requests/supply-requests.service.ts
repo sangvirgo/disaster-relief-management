@@ -332,7 +332,7 @@ export class SupplyRequestsService {
           if (!cycle || cycle.state !== 'OPEN') throw new AppError(cycle?.state === 'SEALED' ? 'CYCLE_SEALED' : 'CYCLE_FROZEN', { status: 409 });
           await manager.query('SELECT id FROM relief_need WHERE id=$1 FOR UPDATE', [line.relief_need_id]);
           await manager.query('SELECT id FROM commitment WHERE id=$1 FOR UPDATE', [line.commitment_id]);
-          await manager.query('UPDATE commitment SET delivered_quantity=issued_quantity,version=version+1 WHERE id=$1', [line.commitment_id]);
+          await manager.query('UPDATE commitment SET delivered_quantity=issued_quantity-returned_quantity,version=version+1 WHERE id=$1', [line.commitment_id]);
           await manager.query(`UPDATE relief_need n SET status=CASE WHEN (SELECT coalesce(sum(cm.delivered_quantity),0) FROM commitment cm WHERE cm.relief_need_id=n.id)>=n.requested_quantity
             THEN 'FULFILLED' ELSE 'PARTIALLY_FULFILLED' END,version=version+1 WHERE n.id=$1 AND n.status<>'CANCELLED'`, [line.relief_need_id]);
         }

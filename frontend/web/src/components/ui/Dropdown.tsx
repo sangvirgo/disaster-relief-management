@@ -6,6 +6,7 @@ type Option = { value: string; label: ReactNode; disabled: boolean };
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'value' | 'defaultValue'> & {
   children: ReactNode;
   value: string | number;
+  searchable?: boolean;
 };
 
 function readOptions(children: ReactNode): Option[] {
@@ -23,7 +24,7 @@ function readOptions(children: ReactNode): Option[] {
 }
 
 /** A bounded, inline alternative to the browser's unbounded native select menu. */
-export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, ...rest }: Props) {
+export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, searchable: allowSearch = true, ...rest }: Props) {
   const options = readOptions(children);
   const selected = options.find((option) => option.value === String(value)) ?? options[0];
   const menuOptions = required ? options.filter((option) => option.value !== '') : options;
@@ -34,7 +35,7 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
   const list = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const searchable = menuOptions.length >= 4;
+  const searchable = allowSearch && menuOptions.length >= 4;
   const visibleOptions = searchable && search.trim()
     ? menuOptions.filter((option) => String(option.label ?? '').toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN')))
     : menuOptions;

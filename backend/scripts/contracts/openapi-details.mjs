@@ -607,6 +607,11 @@ const logisticsDetails = {
   logisticsMissionSupplyRoutingPreview:{request:request(object({campaign_id:id,latitude:{type:'number'},longitude:{type:'number'},requests:{...item({request_id:id,work_cycle:integer()},['request_id','work_cycle']),minItems:1,maxItems:5}},['campaign_id','latitude','longitude','requests'])),response:response(object({warehouse:{type:['object','null']},targets:item({request_id:id,work_cycle:integer(),lines:item({item_id:id,quantity})})}))},
   logisticsMissionSupplyRoutingPickup:{response:response(object({ready:boolean(),unsettled:boolean(),targets:item({request_id:id,delivered:boolean()})}))},
   logisticsSupplyRequestsDeliver:{summary:'Confirm final delivery at the current SOS stop',request:request(versionBody({reason:text},['reason'])),response:response({type:'object',description:'Updated supply request with delivered_at; same scoped team projection as create.'})},
+  logisticsSupplyRequestsRequestReturn: { summary: 'Team requests return of undelivered goods after a failed routed SOS stop',
+    request: request(versionBody({ request_id: id, reason: text }, ['request_id', 'reason'])) },
+  logisticsSupplyRequestsConfirmReturn: { summary: 'Operations manager confirms physical return and credits the original warehouse',
+    request: request(versionBody()) },
+  logisticsSupplyRequestsReturnQueue: { description: 'Paginated warehouse queue of requested returns. Team, warehouse and goods only; no SOS, mission or pickup code.' },
   logisticsDrivesPublicContributions: {
     description: 'Returns paginated contributions for a public OPEN drive. Each row is one donation with quantities aggregated from posted receipt and held-release stock movements. Names appear only when the donor explicitly opted in; contact details and donation identifiers are omitted.',
   },
@@ -792,12 +797,21 @@ const supplyTeamViewSchema = object({
     item_id: id, item_name: text, unit_code: text, unit_name: text,
     requested_quantity: quantity, reserved_quantity: quantity, shortfall_quantity: quantity,
   }, ['item_id', 'item_name', 'unit_code', 'unit_name', 'requested_quantity', 'reserved_quantity', 'shortfall_quantity']),
+  returns: item({ request_id: id, status: { type: 'string', enum: ['REQUESTED','CONFIRMED'] },
+    requested_at: dateTime, confirmed_at: nullableValue(dateTime) }),
 }, ['id', 'mission_id', 'team_id', 'team_name', 'status', 'pickup_code', 'on_behalf', 'warehouse', 'expires_at', 'version', 'created_at', 'lines', 'has_shortfall']);
 const supplyQueueViewSchema = object({
   id, team_name: text, status: supplyStatusSchema, warehouse: object({ id, name: text }, ['id', 'name']),
   expires_at: dateTime, handed_over_at: nullableValue(dateTime), cancelled_at: nullableValue(dateTime), version, created_at: dateTime,
   lines: item({ item_id: id, item_name: text, unit_code: text, unit_name: text, quantity }, ['item_id', 'item_name', 'unit_code', 'unit_name', 'quantity']),
 }, ['id', 'team_name', 'status', 'warehouse', 'expires_at', 'version', 'created_at', 'lines']);
+const supplyReturnViewSchema = object({ id, supply_request_id: id, request_id: id,
+  status: { type: 'string', enum: ['REQUESTED','CONFIRMED'] }, requested_at: dateTime,
+  confirmed_at: nullableValue(dateTime), version }, ['id','supply_request_id','request_id','status','requested_at','version']);
+const supplyReturnQueueViewSchema = object({ id, team_name: text,
+  warehouse: object({ id, name: text }, ['id','name']), requested_at: dateTime, version,
+  lines: item({ item_id: id, item_name: text, unit_name: text, quantity }, ['item_id','item_name','unit_name','quantity']) },
+['id','team_name','warehouse','requested_at','version','lines']);
 const needItemSchema = object({ id, name: text, unit: catalogUnitSchema });
 const needValueSchema = object({
   id, cycle_id: id, request_id: id, work_cycle: integer(),
@@ -812,7 +826,7 @@ const needSummarySchema = object({
 });
 const contributionSchema = object({
   id, warehouse_id: id, warehouse_name: text, quantity, reserved_remaining: quantity, issued_unsettled: quantity,
-  delivered: quantity, created_by_user_id: id, created_at: dateTime,
+  delivered: quantity, returned: quantity, created_by_user_id: id, created_at: dateTime,
 });
 const driveItemSchema = object({
   item_id: id, item_name: text, item_type_name: text, unit_code: text, unit_name: text, scale: integer(),
@@ -992,8 +1006,11 @@ const sharedLogisticsResponses = {
     }, ['item_id', 'item_name', 'unit_code', 'unit_name', 'quantity', 'basis']),
   }, ['mission_id', 'lines']),
   logisticsSupplyRequestsQueue: page({ ...supplyQueueViewSchema.properties }),
+  logisticsSupplyRequestsReturnQueue: page({ ...supplyReturnQueueViewSchema.properties }),
   logisticsSupplyRequestsCreate: supplyTeamViewSchema,
   logisticsSupplyRequestsHandOver: supplyQueueViewSchema,
+  logisticsSupplyRequestsRequestReturn: supplyReturnViewSchema,
+  logisticsSupplyRequestsConfirmReturn: supplyReturnViewSchema,
   logisticsSupplyRequestsCancel: { anyOf: [supplyTeamViewSchema, supplyQueueViewSchema], description: 'Team view for the team or coordinator; queue view for warehouse staff.' },
   logisticsSupplyGapsAccept: supplyGapViewSchema,
   logisticsSupplyGapsDismiss: supplyGapViewSchema,
@@ -1042,7 +1059,7 @@ const sharedLogisticsResponses = {
     needs: array(object({ ...needSummarySchema.properties, contributions: object({ items: array(contributionSchema), more: boolean() }) })),
     cycle_state: text, generated_at: dateTime,
   }),
-  logisticsNeedsContributions: page({ id, warehouse_id: id, warehouse_name: text, quantity, reserved_remaining: quantity, issued_unsettled: quantity, delivered: quantity, created_by_user_id: id, created_at: dateTime }),
+  logisticsNeedsContributions: page({ id, warehouse_id: id, warehouse_name: text, quantity, reserved_remaining: quantity, issued_unsettled: quantity, delivered: quantity, returned: quantity, created_by_user_id: id, created_at: dateTime }),
   logisticsNeedsInternalFulfillment: object({ needs: array(needSummarySchema), cycle_state: text, generated_at: dateTime }),
   logisticsNeedsIncrease: needValueSchema,
   logisticsNeedsReduce: needValueSchema,
@@ -1092,6 +1109,7 @@ const logisticsQueries = {
   logisticsSupplyGapsList: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
   logisticsSupplyRequestsForMission: ['mission_id'], logisticsSupplyRequestsSuggestion: ['mission_id'],
   logisticsSupplyRequestsQueue: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
+  logisticsSupplyRequestsReturnQueue: ['warehouse_id', 'cursor', 'limit'],
   logisticsDonationReceiptsDeliveries: ['drive_id', 'campaign_id', 'warehouse_id', 'status', 'q', 'cursor', 'limit'], logisticsDonationReceiptsDisputes: ['status', 'q', 'cursor', 'limit'],
   logisticsNeedsList: ['request_id', 'work_cycle', 'cursor', 'limit'], logisticsNeedsContributions: ['cursor', 'limit'],
   logisticsNeedsFulfillment: ['work_cycle'], logisticsNeedsInternalFulfillment: ['work_cycle'], logisticsRequestsFulfillment: ['work_cycle'],
@@ -1228,6 +1246,9 @@ const routeErrorCodes = {
   logisticsSupplyRequestsForMission: ['VALIDATION_FAILED', 'SUPPLY_MISSION_NOT_FOUND', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN'],
   logisticsSupplyRequestsSuggestion: ['VALIDATION_FAILED', 'SUPPLY_MISSION_NOT_FOUND', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN'],
   logisticsSupplyRequestsQueue: ['VALIDATION_FAILED', 'CURSOR_INVALID', 'FORBIDDEN'],
+  logisticsSupplyRequestsReturnQueue: ['VALIDATION_FAILED', 'CURSOR_INVALID', 'FORBIDDEN'],
+  logisticsSupplyRequestsRequestReturn: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
+  logisticsSupplyRequestsConfirmReturn: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SELF_REVIEW_FORBIDDEN', 'CYCLE_FROZEN', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsCreate: ['VALIDATION_FAILED', 'QUANTITY_SCALE_INVALID', 'SUPPLY_DUPLICATE_ITEM', 'SUPPLY_MISSION_NOT_FOUND', 'SUPPLY_MISSION_NOT_ACTIVE', 'SUPPLY_REQUEST_EXISTS', 'SUPPLY_NO_STOCK', 'SUPPLY_CODE_BUSY', 'ITEM_NOT_ACTIVE', 'INSUFFICIENT_STOCK', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'REQUEST_NOT_VERIFIED', 'PENDING_SUPPLEMENT_REVIEW', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsHandOver: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_REQUEST_EXPIRED', 'SUPPLY_CODE_MISMATCH', 'SUPPLY_NOTHING_TO_HAND_OVER', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'INSUFFICIENT_STOCK', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsCancel: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_MISSION_NOT_FOUND', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],

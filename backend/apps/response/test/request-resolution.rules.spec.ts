@@ -111,6 +111,14 @@ describe('assertResolutionReady', () => {
     })).toThrow(expect.objectContaining({ code: 'RESOLUTION_BASIS_INVALID' }));
   });
 
+  it('blocks NO_ACTION_REQUIRED before creating an intent while a team holds issued goods', () => {
+    expect(() => assertResolutionReady({
+      basis: 'NO_ACTION_REQUIRED', reason: 'Đã đối chiếu kết quả.', hasPendingSupplement: false,
+      missions: noMissions,
+      needs: [{ status: 'OPEN', delivered: '0.000', reserved: '0.000', unsettledIssued: '1.000' }],
+    })).toThrow(expect.objectContaining({ code: 'RESOLUTION_BLOCKED', details: { reasons: ['UNSETTLED_ISSUE'] } }));
+  });
+
   it('requires material supplement review to finish first', () => {
     expect(() => assertResolutionReady({
       basis: 'NO_ACTION_REQUIRED',

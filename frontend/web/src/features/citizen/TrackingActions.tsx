@@ -237,7 +237,6 @@ export function TrackingActions({
     <section className="card tracking-activity">
       <div className="tracking-activity__toolbar">
         <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
-        {tracking.can_supplement && <button type="button" className="button" disabled={busy} onClick={() => setUpdating(true)}>{hasSubmission ? 'Tiếp tục cập nhật' : 'Cập nhật tình hình'}</button>}
       </div>
       <div role="tabpanel" id="tracking-activity-tabpanel" aria-labelledby={`tracking-activity-tab-${activity}`}>
         {activity === 'history' && <TrackingTimeline requestId={tracking.id} code={code} initial={tracking.timeline} olderCursor={tracking.cursor} />}

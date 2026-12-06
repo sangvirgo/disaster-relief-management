@@ -54,9 +54,10 @@ describe('ReconciliationReportService', () => {
     expect(result.more).toBe(false);
     expect(typeof result.generated_at).toBe('string');
     const reportSql = String(query.mock.calls[1]?.[0]);
-    expect(reportSql).toContain('commitment.delivered_quantity<>commitment.issued_quantity');
+    expect(reportSql).toContain('commitment.delivered_quantity+commitment.returned_quantity<>commitment.issued_quantity');
     expect(reportSql).toContain("movement.movement_type='ISSUE'");
-    expect(reportSql).not.toMatch(/distribution|handoff|settlement|returned_quantity|lost_quantity/u);
+    expect(reportSql).toContain("movement.movement_type='RETURN'");
+    expect(reportSql).not.toMatch(/distribution|handoff|lost_quantity/u);
   });
 
   it('returns not found if the requested warehouse is outside the caller scope', async () => {

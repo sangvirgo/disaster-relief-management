@@ -285,6 +285,7 @@ export class ReporterSessionService implements OnModuleDestroy {
     if (result.status >= 500) throw unavailable();
     if (result.status !== 200 || !result.body || typeof result.body !== 'object') throw unavailable();
     const value = result.body as Record<string, unknown>;
+    if (value.password_change_required === true && value.user_id === claims.sub) throw new AppError('PASSWORD_CHANGE_REQUIRED', { status: 403 });
     if (value.active === false && value.user_id === claims.sub) throw new AppError('SESSION_EXPIRED', { status: 401 });
     if (value.active !== true || value.user_id !== claims.sub || !Array.isArray(value.grants) || !value.grants.every(validGrant)) throw unavailable();
     const grants = value.grants as Grant[];

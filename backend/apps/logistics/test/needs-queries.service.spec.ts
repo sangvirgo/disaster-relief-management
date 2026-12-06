@@ -71,7 +71,7 @@ describe('NeedsQueriesService', () => {
           items: [{
             id: '66666666-6666-4666-8666-666666666666', warehouse_id: '77777777-7777-4777-8777-777777777777',
             warehouse_name: 'Kho Bắc', quantity: '10', reserved_remaining: '10', issued_unsettled: '0',
-            delivered: '0', created_by_user_id: '88888888-8888-4888-8888-888888888888',
+            delivered: '0', returned: '0', created_by_user_id: '88888888-8888-4888-8888-888888888888',
             created_at: '2026-10-13T00:00:00.000Z',
           }],
           more: false,

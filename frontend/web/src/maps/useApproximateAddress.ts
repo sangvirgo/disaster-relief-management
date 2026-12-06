@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { currentAdministrativeAddress } from './administrativeNames';
 
 /** Reuse the application's reverse lookup; never persist provider results. */
 export function useApproximateAddress(coordinates?: [number, number]) {
@@ -16,7 +17,7 @@ export function useApproximateAddress(coordinates?: [number, number]) {
         if (controller.signal.aborted) return;
         const address = value.address?.LongLabel || value.address?.Match_addr;
         if (!address) throw new Error('ADDRESS_NOT_FOUND');
-        setResult({ key, address: `Gần ${address}` });
+        setResult({ key, address: `Gần ${currentAdministrativeAddress(address)}` });
       })
       .catch(async () => {
         if (controller.signal.aborted) return;
@@ -31,7 +32,7 @@ export function useApproximateAddress(coordinates?: [number, number]) {
             address.city_district || address.district, address.city || address.town || address.village, address.state]
             .filter((part): part is string => typeof part === 'string' && Boolean(part.trim()));
           const summary = [...new Set(parts)].join(', ') || value.display_name;
-          if (!controller.signal.aborted) setResult({ key, address: summary ? `Gần ${summary}` : 'Chưa xác định được địa chỉ gần đúng.' });
+          if (!controller.signal.aborted) setResult({ key, address: summary ? `Gần ${currentAdministrativeAddress(summary)}` : 'Chưa xác định được địa chỉ gần đúng.' });
         } catch {
           if (!controller.signal.aborted) setResult({ key, address: 'Chưa xác định được địa chỉ gần đúng.' });
         }

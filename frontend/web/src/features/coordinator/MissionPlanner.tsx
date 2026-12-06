@@ -431,7 +431,7 @@ export function MissionPlanner<T extends RouteTeam>({
                   <tr key={d.id}>
                     <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>{missionCode(d.id)}</th>
                     <td>{d.requests.length}</td>
-                    <td>{stateLabel[d.status]}</td>
+                    <td>{d.status === 'QUEUED' && d.error_code ? 'Đang thử lại tính tuyến' : stateLabel[d.status]}</td>
                     <td>
                       <button className="button secondary small" onClick={() => setDraftId(d.id)}>
                         {d.status === 'READY' ? 'Mở để giao' : 'Xem'}
@@ -821,8 +821,9 @@ export function PreparedMissionDialog({
           )}
           {['QUEUED', 'COMPUTING'].includes(draft.status) && (
             <p>
-              Bạn có thể đóng cửa sổ và tiếp tục công việc khác. Hệ thống sẽ thông báo khi tuyến sẵn
-              sàng.
+              {draft.error_code === 'ROUTE_NOT_FOUND' || draft.error_code === 'ROUTING_UNAVAILABLE'
+                ? 'Dịch vụ đường đi chưa trả được tuyến. Hệ thống đang tự thử lại; nếu vẫn thất bại, mã lỗi và nút Tính lại tuyến sẽ hiện ở đây.'
+                : 'Bạn có thể đóng cửa sổ và tiếp tục công việc khác. Hệ thống sẽ thông báo khi tuyến sẵn sàng.'}
             </p>
           )}
           {draft.route && (

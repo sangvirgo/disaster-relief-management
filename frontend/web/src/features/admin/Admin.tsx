@@ -1,7 +1,9 @@
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useState } from 'react';
-import { api } from '../../api/client';
+import { api, newCommandKey } from '../../api/client';
+import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { CommandForm, type CommandSpec } from '../../components/CommandForm';
@@ -58,7 +60,7 @@ const roleHints: Record<string, string> = {
   ADMIN: 'Quản lý người dùng, quyền truy cập và lịch sử thao tác.',
 };
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = name.trim().split(/\s+/).map(part => part.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean);
   return ((parts.at(-1)?.[0] ?? '') + (parts.length > 1 ? parts[0]![0] : '')).toUpperCase() || '?';
 }
 const types: Record<string, string> = {
@@ -200,10 +202,10 @@ export function Admin({ page }: { page: string }) {
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [memberTeam, setMemberTeam] = useState<{ status: 'idle' | 'loading' | 'loaded' | 'error'; team: { id: string; name: string; status: string } | null }>({ status: 'idle', team: null });
-  const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'revoke' | 'grant' | null>(null);
-  const [revokeGrantId, setRevokeGrantId] = useState('');
+  const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'grant' | null>(null);
+  const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
   const [campaignOptions, setCampaignOptions] = useState<{ value: string; label: string }[]>([]);
-  useEffect(() => { setUserAction(null); setRevokeGrantId(''); }, [selected]);
+  useEffect(() => { setUserAction(null); }, [selected]);
   // Campaign names for grant scopes: a bounded lookup so admins pick a campaign by name instead of pasting its id.
   useEffect(() => {
     if (page !== 'users') return;
@@ -315,8 +317,20 @@ export function Admin({ page }: { page: string }) {
     setShowCreate(false);
     setDetail(null);
     setUserAction(null);
-    setRevokeGrantId('');
     setRevision((value) => value + 1);
+  }
+  async function revokeGrant(grant: NonNullable<Detail['grants']>[number]) {
+    if (revokeBusy || !detail) return;
+    const title = `${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`;
+    if (!await confirmAction(`Xóa quyền ${title} của ${detail.display_name || detail.username}?`, { title: 'Xác nhận xóa quyền', tone: 'warning' })) return;
+    setRevokeBusy(grant.id);
+    try {
+      await api('identity', `/grants/${grant.id}/revoke`, { method: 'POST', body: { reason: `Thu hồi theo xác nhận của quản trị viên · ${crypto.randomUUID().slice(0, 8)}` }, idempotencyKey: newCommandKey() });
+      toast.success('Đã thu hồi quyền.');
+      success();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Chưa thu hồi được quyền.');
+    } finally { setRevokeBusy(null); }
   }
   const userCreate: CommandSpec = {
     title: 'Tạo người dùng',
@@ -485,13 +499,12 @@ export function Admin({ page }: { page: string }) {
           </div>
         </DetailSurface>
       )}
-      <DetailSurface modal open={Boolean(selected) || showCreate} scrollBody={Boolean(selected)} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); setRevokeGrantId(''); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
+      <DetailSurface modal open={Boolean(selected) || showCreate} scrollBody={Boolean(selected)} onClose={() => { setSelected(null); setDetail(null); setShowCreate(false); setUserAction(null); }} heading={selected ? (['users', 'grants', 'overview'].includes(page) ? 'Chi tiết người dùng' : 'Thông tin quản trị') : undefined}
         headerActions={selected && ['users', 'grants', 'overview'].includes(page) && detail ? (<details className="admin-action-menu" key={detail.id}>
           <summary aria-label="Tác vụ người dùng" title="Tác vụ người dùng">⋯</summary>
           <div className="admin-action-options">
-            <button type="button" onClick={event => { setUserAction(detail.status === 'ACTIVE' ? 'disable' : 'enable'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>{detail.status === 'ACTIVE' ? 'Vô hiệu hóa người dùng' : 'Kích hoạt người dùng'}</button>
-            {page === 'users' && <button type="button" onClick={event => { setUserAction('reset'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Đặt lại mật khẩu tạm</button>}
-            {page === 'users' && <button type="button" disabled={!detail.grants?.some(grant => !grant.revoked_at)} onClick={event => { setUserAction('revoke'); setRevokeGrantId(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Thu hồi quyền</button>}
+            <button type="button" onClick={event => { setUserAction(detail.status === 'ACTIVE' ? 'disable' : 'enable'); event.currentTarget.closest('details')?.removeAttribute('open'); }}>{detail.status === 'ACTIVE' ? 'Vô hiệu hóa người dùng' : 'Kích hoạt người dùng'}</button>
+            {page === 'users' && <button type="button" onClick={event => { setUserAction('reset'); event.currentTarget.closest('details')?.removeAttribute('open'); }}>Đặt lại mật khẩu tạm</button>}
           </div>
         </details>) : undefined}
         label={selected ? 'Chi tiết bản ghi' : createTitle} className={showCreate && page === 'users' ? 'admin-create-dialog' : ''}>
@@ -533,7 +546,7 @@ export function Admin({ page }: { page: string }) {
             <section className="admin-grants" aria-labelledby="admin-grants-title">
                 <div className="admin-grants-heading">
                   <h3 id="admin-grants-title">Quyền hiện có</h3>
-                  {page === 'users' && <button type="button" className={`button ${userAction === 'grant' ? 'secondary' : 'primary'}`} aria-expanded={userAction === 'grant'} onClick={() => { setUserAction(current => current === 'grant' ? null : 'grant'); setRevokeGrantId(''); }}>{userAction === 'grant' ? 'Hủy cấp quyền' : '＋ Cấp quyền'}</button>}
+                  {page === 'users' && <button type="button" className={`button ${userAction === 'grant' ? 'secondary' : 'primary'}`} aria-expanded={userAction === 'grant'} onClick={() => { setUserAction(current => current === 'grant' ? null : 'grant'); }}>{userAction === 'grant' ? 'Hủy cấp quyền' : '＋ Cấp quyền'}</button>}
                 </div>
                 <DetailRecordTable recordKey={detail.id || selected || ''} columns={page === 'users' ? ['Vai trò', 'Phạm vi', 'Hiệu lực', ''] : ['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
                   rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
@@ -545,14 +558,13 @@ export function Admin({ page }: { page: string }) {
                         <div className="admin-grant-role__actions">
                           <button type="button" className="admin-grant-role__revoke"
                             title={`Thu hồi quyền ${label(grant.role_code)}`} aria-label={`Thu hồi quyền ${label(grant.role_code)} · ${grantScopeLabel(grant)}${grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}`}
-                            onClick={() => { setUserAction('revoke'); setRevokeGrantId(grant.id); }}>Xóa</button>
+                            disabled={revokeBusy === grant.id} onClick={() => void revokeGrant(grant)}>Xóa</button>
                         </div>
                       ) : <span />
                     ] : []),
                   ] }))} />
             </section>
             <div className="action-grid admin-user-actions">
-              {page === 'users' && userAction === 'revoke' && <div className="admin-selected-action"><label>Quyền cần thu hồi<Dropdown value={revokeGrantId} onChange={event => setRevokeGrantId(event.target.value)}><option value="">Chọn quyền</option>{detail.grants?.filter(grant => !grant.revoked_at).map(grant => <option key={grant.id} value={grant.id}>{label(grant.role_code)} · {grantScopeLabel(grant)}{grant.campaign_id ? ` · Chiến dịch ${grant.campaign_id}` : ''}</option>)}</Dropdown></label>{revokeGrantId && <CommandForm key={revokeGrantId} spec={{ title: 'Thu hồi quyền', service: 'identity', path: `/grants/${revokeGrantId}/revoke`, warning: `Thu hồi quyền này của ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}?`, fields: [{ name: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true, maxLength: 500 }] }} onSuccess={success} />}</div>}
               {['users', 'grants', 'overview'].includes(page) && userAction === 'disable' && detail.status === 'ACTIVE' && (
                 <CommandForm
                   spec={{

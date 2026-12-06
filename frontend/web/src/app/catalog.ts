@@ -21,7 +21,6 @@ export const pages: Record<Workspace, Page[]> = {
       note: 'Cho biết tình huống và vị trí của người cần hỗ trợ để gửi yêu cầu.',
     },
     { id: 'track', title: 'Theo dõi SOS', icon: 'track', note: 'Xem các SOS của bạn và tiến độ xử lý.' },
-    { id: 'notices', title: 'Thông báo', icon: 'notice', service: 'response', path: '/notices' },
     {
       id: 'drives',
       title: 'Đợt quyên góp',

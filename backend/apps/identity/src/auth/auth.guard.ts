@@ -76,7 +76,7 @@ export class IdentitySessionGuard implements CanActivate {
       throw new AppError('SESSION_EXPIRED', { status: 401 });
     }
     if (session.must_change_password && !['/me', '/auth/change-password', '/auth/logout'].some((path) => request.path?.endsWith(path))) {
-      throw new AppError('FORBIDDEN', { status: 403, userMessage: 'Cần đổi mật khẩu tạm trước khi sử dụng tài khoản.' });
+      throw new AppError('PASSWORD_CHANGE_REQUIRED', { status: 403 });
     }
     request.auth = { userId: session.user_id, sessionId: claims.sid, clientKind };
     return true;

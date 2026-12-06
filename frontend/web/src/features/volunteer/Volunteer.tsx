@@ -217,7 +217,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
-          <th scope="row">{noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.tracking_code === 'string' ? item.payload.tracking_code : typeof item.payload.mission_id === 'string' ? missionCode(item.payload.mission_id) : typeof item.payload.request_id === 'string' ? 'Hồ sơ SOS' : ''}</small></th>
+          <th scope="row">{typeof item.payload.tracking_code === 'string' ? `SOS ${item.payload.tracking_code}: ${typeof item.payload.text_code === 'string' && item.notice_type === 'REQUEST_STATUS_CHANGED' ? label(item.payload.text_code) : noticeNames[item.notice_type] || 'Có cập nhật mới'}` : noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.mission_id === 'string' ? missionCode(item.payload.mission_id) : typeof item.payload.request_id === 'string' && typeof item.payload.tracking_code !== 'string' ? 'Hồ sơ SOS' : ''}</small></th>
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
@@ -285,10 +285,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   const [evidencePending, setEvidencePending] = useState(false);
 
   const [teamActivityLoaded, setTeamActivityLoaded] = useState(false);
+  const [noTeam, setNoTeam] = useState(false);
   const [teamActivityError, setTeamActivityError] = useState('');
   const [busyTeamIds, setBusyTeamIds] = useState<Set<string>>(new Set());
   useEffect(() => {
-    if (!isTeam) return;
+    if (!isTeam || !items.length) return;
     setTeamActivityLoaded(false);
     setTeamActivityError('');
     let live = true;
@@ -299,7 +300,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       setTeamActivityError('Chưa kiểm tra được nhiệm vụ của đội. Bấm Làm mới để thử lại trước khi xác nhận sẵn sàng.');
     } });
     return () => { live = false; };
-  }, [isTeam, revision]);
+  }, [isTeam, revision, items.length]);
   // Team management state
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [teamSelectionRevision, setTeamSelectionRevision] = useState(0);
@@ -369,11 +370,19 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     if (!isTeam && missionDateFilter.to) params.set('to', missionDayIso(missionDateFilter.to, true));
     if (listSearch) params.set('q', listSearch);
     if (cursor) params.set('cursor', cursor);
-    api<{ items: Mission[] | Team[]; cursor?: string }>('response', `${path}?${params}`)
+    (async () => {
+      if (!isTeam) {
+        const teams = await api<{ items: Team[] }>('response', '/teams?limit=1');
+        if (!teams.items.length) { if (live) setNoTeam(true); return { items: [] as Mission[], cursor: '' }; }
+        if (live) setNoTeam(false);
+      }
+      return api<{ items: Mission[] | Team[]; cursor?: string }>('response', `${path}?${params}`);
+    })()
       .then((value) => {
         if (live) {
           if (isTeam) {
             const teams = value.items as Team[];
+            if (!listSearch && !cursor) setNoTeam(!teams.length);
             setItems(teams);
             if (!cursor && teams.length === 1 && !value.cursor) {
               setSelectedTeam(current => current?.id === teams[0].id ? current : teams[0]);
@@ -802,7 +811,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         )}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
         {!loading && !items.length && !error && (
-          <div className="empty">{listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
+          <div className="empty">{noTeam ? 'Bạn chưa thuộc đội cứu hộ.' : listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
         )}
         {isTeam ? (
           (items as Team[]).length > 0 &&

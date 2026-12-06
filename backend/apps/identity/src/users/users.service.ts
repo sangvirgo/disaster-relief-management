@@ -8,6 +8,12 @@ import { AuthService } from '../auth/auth.service';
 import { AdminRequest, IdentityAdminSupport } from '../admin/admin-security';
 import { CreateUserDto, ResetPasswordDto, UserListQueryDto, UserVersionActionDto } from './users.dto';
 
+const vietnameseAccents = 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ';
+function foldVietnamese(value: string): string {
+  return value.toLocaleLowerCase('vi-VN').normalize('NFD').replace(/[\u0300-\u036f]/gu, '').replaceAll('đ', 'd');
+}
+const plainVietnamese = foldVietnamese(vietnameseAccents);
+
 interface UserRow {
   id: string;
   username: string;
@@ -51,7 +57,7 @@ export class UsersService {
 
   async list(dto: UserListQueryDto): Promise<Record<string, unknown>> {
     const query = dto.query?.trim() || null;
-    const filters = { query: query?.toLowerCase() ?? null, status: dto.status ?? null, from: dto.from ?? null, to: dto.to ?? null };
+    const filters = { query: query ? foldVietnamese(query) : null, status: dto.status ?? null, from: dto.from ?? null, to: dto.to ?? null };
     const cursor = dto.cursor ? decodeKeysetCursor(dto.cursor, filters) : null;
     if (cursor && cursor.sort.length !== 1) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
@@ -69,10 +75,10 @@ export class UsersService {
       where.push(`created_at < $${values.length}::timestamptz`);
     }
     if (query) {
-      const escaped = query.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
-      values.push(escaped);
+      const escaped = '%' + foldVietnamese(query).replace(/[\\%_]/g, '\\$&') + '%';
+      values.push(escaped, vietnameseAccents, plainVietnamese);
       const index = values.length;
-      where.push(`(lower(username::text) LIKE $${index} ESCAPE E'\\\\' OR lower(display_name) LIKE $${index} ESCAPE E'\\\\')`);
+      where.push(`(lower(username::text) LIKE $${index - 2} ESCAPE E'\\\\' OR translate(lower(display_name), $${index - 1}, $${index}) LIKE $${index - 2} ESCAPE E'\\\\')`);
     }
     if (cursor) {
       if (typeof cursor.sort[0] !== 'string') throw new AppError('CURSOR_INVALID', { status: 400 });

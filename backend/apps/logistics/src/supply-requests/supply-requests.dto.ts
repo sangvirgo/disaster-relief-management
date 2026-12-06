@@ -54,6 +54,16 @@ export class DeliverSupplyRequestDto extends CancelSupplyRequestDto {
   @IsOptional() @IsUUID('all') request_id?: string;
 }
 
+export class RequestSupplyReturnDto extends CancelSupplyRequestDto {
+  @IsUUID('all') request_id!: string;
+}
+
+export class SupplyReturnQueueQueryDto {
+  @IsOptional() @IsUUID('all') warehouse_id?: string;
+  @IsOptional() @IsString() @MaxLength(2_000) cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+}
+
 export class MissionSupplyQueryDto {
   @IsOptional() @IsUUID('all') request_id?: string;
   @IsUUID('all')

@@ -107,7 +107,12 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
                 {team.skill_eligible === false && <small className="external-teams__missing">Thiếu kỹ năng cho loại sự cố này</small>}
                 {team.external_contact_note ? <small>{team.external_contact_note}</small> : team.external_contact_note !== undefined && <small className="external-teams__missing">Chưa khai báo đầu mối liên hệ</small>}</th>
               <td>{team.status !== 'ACTIVE' ? <span className="ext-pill">Ngừng sử dụng</span>
-                : resting ? <span className="ext-pill">Tạm ngưng</span> : <span className="ext-pill ext-pill--ok">Sẵn sàng</span>}</td>
+                : mission ? <span className="ext-pill ext-pill--info">Đang thực hiện</span>
+                : resting ? <span className="ext-pill">Tạm ngưng</span>
+                : team.skill_eligible === false ? <span className="ext-pill ext-pill--warn">Thiếu kỹ năng</span>
+                : !fresh || !nearby ? <span className="ext-pill ext-pill--warn">Cần báo vị trí</span>
+                : team.external_contact_note !== undefined && !team.external_contact_note?.trim() ? <span className="ext-pill ext-pill--warn">Thiếu đầu mối</span>
+                : <span className="ext-pill ext-pill--ok">Sẵn sàng</span>}</td>
               {hasMissions && <td>{mission ? <span className="ext-pill ext-pill--info">{label(mission.status)}</span>
                 : <span className="external-teams__none">Chưa giao</span>}</td>}
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
