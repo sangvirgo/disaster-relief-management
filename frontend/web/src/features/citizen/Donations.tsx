@@ -71,6 +71,8 @@ function driveUnavailable(drive: Drive): string {
   return '';
 }
 type OwnedDonation = { id: string; public_code: string; status: string; created_at: string; drive_title: string; has_count_result: boolean };
+/** A donation accepts at most this many disputes (enforced by the server). */
+const MAX_DISPUTES = 2;
 type Tracking = {
   id: string;
   public_code: string;
@@ -766,7 +768,7 @@ export function Donations({ user }: { user: Me | null }) {
               requestOptions={{ credentials: guestCredentials, headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {} }}
               items={(tracking.attachments || []).map(item => ({ ...item, state: 'READY' }))} />}
             <details className="donation-feedback">
-            <summary><span>Phản hồi và yêu cầu rà soát</span><small>{tracking.disputes?.length ? `${tracking.disputes.length} phản hồi` : 'Mở khi cần hỗ trợ'}</small></summary>
+            <summary><span>Phản hồi và yêu cầu rà soát</span><small>{tracking.disputes?.length ? `${tracking.disputes.length}/${MAX_DISPUTES} khiếu nại` : 'Mở khi cần hỗ trợ'}</small></summary>
             <div className="donation-feedback__body">
             {tracking.disputes?.length ? (
               tracking.disputes.map((item) => (
@@ -778,7 +780,9 @@ export function Donations({ user }: { user: Me | null }) {
             ) : (
               <p>Chưa có khiếu nại.</p>
             )}
-            {tracking.can_manage ? <>
+            {tracking.can_manage && (tracking.disputes?.length ?? 0) >= MAX_DISPUTES ? (
+              <p className="notice donation-readonly-note" role="status">Bạn đã gửi đủ {MAX_DISPUTES} khiếu nại cho lần quyên góp này nên không thể gửi thêm.</p>
+            ) : tracking.can_manage ? <>
           <form className="form-stack donation-dispute-form" onSubmit={dispute} noValidate>
               <label>
                 <span>Nội dung cần rà soát <span className="required-mark" aria-hidden="true">*</span></span>

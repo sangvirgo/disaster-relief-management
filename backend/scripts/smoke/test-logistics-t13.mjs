@@ -86,6 +86,7 @@ try {
   const manager = await registerAndLogin('manager', ['OPERATIONS_MANAGER', 'COORDINATOR']);
   const counter = await registerAndLogin('counter', ['OPERATIONS_MANAGER', 'REVIEWER']);
   const reviewer = await registerAndLogin('reviewer', ['REVIEWER']);
+  const disputeResolver = await registerAndLogin('dispute_resolver', ['REVIEWER']);
   const donor = await registerAndLogin('donor', []);
   const suffix = randomBytes(5).toString('hex').toUpperCase();
   const itemType = await call(logisticsUrl, 'item-types', {
@@ -272,14 +273,35 @@ try {
     method: 'POST', actor: donor, idempotencyKey: key(), body: { reason: 'Tôi muốn trao đổi về kết quả kiểm đếm.' },
   });
   expectSuccess(dispute, 201);
-  const disputePage = await call(logisticsUrl, 'donation-disputes?status=OPEN&limit=10', { actor: reviewer });
+  // Involved users (counter, reviewer) neither see nor resolve the dispute; an unrelated reviewer does.
+  const involvedPage = await call(logisticsUrl, 'donation-disputes?status=OPEN&limit=10', { actor: reviewer });
+  expectSuccess(involvedPage);
+  assert.ok(!involvedPage.value.items.some((row) => row.id === dispute.value.id));
+  const blocked = await call(logisticsUrl, `donation-disputes/${dispute.value.id}/resolve`, {
+    method: 'POST', actor: reviewer, idempotencyKey: key(), body: { resolution_note: 'Không được tự xử lý.' },
+  });
+  expectVietnameseError(blocked, 403, 'DISPUTE_CONFLICT_OF_INTEREST');
+  const disputePage = await call(logisticsUrl, 'donation-disputes?status=OPEN&limit=10', { actor: disputeResolver });
   expectSuccess(disputePage);
   assert.ok(disputePage.value.items.some((row) => row.id === dispute.value.id));
+  const second = await call(logisticsUrl, `public/donations/${delivery.value.id}/disputes`, {
+    method: 'POST', actor: donor, idempotencyKey: key(), body: { reason: 'Khiếu nại thứ hai.' },
+  });
+  expectSuccess(second, 201);
+  const third = await call(logisticsUrl, `public/donations/${delivery.value.id}/disputes`, {
+    method: 'POST', actor: donor, idempotencyKey: key(), body: { reason: 'Khiếu nại thứ ba.' },
+  });
+  expectVietnameseError(third, 409, 'DISPUTE_LIMIT_REACHED');
   const resolved = await call(logisticsUrl, `donation-disputes/${dispute.value.id}/resolve`, {
-    method: 'POST', actor: reviewer, idempotencyKey: key(), body: { resolution_note: 'Đã giải thích kết quả và cập nhật xử lý.' },
+    method: 'POST', actor: disputeResolver, idempotencyKey: key(), body: { decision: 'CLOSE', resolution_note: 'Đã giải thích kết quả và cập nhật xử lý.' },
   });
   expectSuccess(resolved);
   assert.equal(resolved.value.status, 'RESOLVED');
+  const allowed = await call(logisticsUrl, `donation-disputes/${second.value.id}/resolve`, {
+    method: 'POST', actor: disputeResolver, idempotencyKey: key(), body: { decision: 'ALLOW_RECOUNT', resolution_note: 'Cho phép đếm lại một lần.' },
+  });
+  expectSuccess(allowed);
+  assert.equal(allowed.value.status, 'RECOUNT_ALLOWED');
 
   const notices = await logisticsDb.query(
     `SELECT source_id,notice_type,payload FROM notice WHERE recipient_user_id=$1 AND source_id=ANY($2::uuid[])`,

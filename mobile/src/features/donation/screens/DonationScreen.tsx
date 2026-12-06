@@ -106,6 +106,8 @@ const isPositiveQuantity = (value: string, maxScale = 3): boolean => {
   return !quantityError(quantity, maxScale) && /[1-9]/.test(quantity.replace('.', ''));
 };
 
+/** A donation accepts at most this many disputes (enforced by the server). */
+const MAX_DISPUTES = 2;
 const isDonationUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.trim());
 const isPublicDonationCode = (value: string) => /^[0-9A-HJKMNP-TV-Z]{8,16}$/i.test(value.trim());
 const isValidDonationQuery = (value: string) => isDonationUuid(value) || isPublicDonationCode(value);
@@ -1917,7 +1919,7 @@ export const DonationScreen: React.FC = () => {
                 <View style={styles.disputeSectionCard}>
                   <View style={styles.disputeHeaderRow}>
                     <MessageSquareWarning size={18} color={THEME.colors.warning.main} />
-                    <Text style={styles.disputeSectionTitle}>KHIẾU NẠI KIỂM ĐẾM ({trackingResult.disputes.length})</Text>
+                    <Text style={styles.disputeSectionTitle}>KHIẾU NẠI KIỂM ĐẾM ({trackingResult.disputes.length}/{MAX_DISPUTES})</Text>
                   </View>
                   {trackingResult.disputes.map((disp) => (
                     <View key={disp.id} style={styles.disputeItem}>
@@ -1931,7 +1933,7 @@ export const DonationScreen: React.FC = () => {
                             { color: disp.status === 'RESOLVED' ? THEME.colors.success.main : THEME.colors.warning.main },
                           ]}
                         >
-                          {disp.status === 'RESOLVED' ? 'Đã đối soát' : 'Đang xử lý'}
+                          {disp.status === 'RESOLVED' ? 'Đã giải quyết' : disp.status === 'RECOUNT_ALLOWED' ? 'Chờ đếm lại' : 'Đang xử lý'}
                         </Text>
                       </View>
                       <Text style={styles.disputeReasonText}>Lý do: {disp.reason}</Text>
@@ -1967,7 +1969,11 @@ export const DonationScreen: React.FC = () => {
                   </TouchableOpacity>
                 )}
 
-                {canManageTrackingResult ? (
+                {canManageTrackingResult && (trackingResult.disputes?.length ?? 0) >= MAX_DISPUTES ? (
+                  <Text style={styles.disputeResolutionText}>
+                    Bạn đã gửi đủ {MAX_DISPUTES} khiếu nại cho lần quyên góp này nên không thể gửi thêm.
+                  </Text>
+                ) : canManageTrackingResult ? (
                   <TouchableOpacity
                     style={styles.disputeBtn}
                     onPress={() => {

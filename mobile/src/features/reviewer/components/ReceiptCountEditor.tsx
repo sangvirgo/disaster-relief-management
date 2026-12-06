@@ -51,7 +51,7 @@ export interface EditableCountLine {
 }
 
 interface ReceiptCountEditorProps {
-  mode: 'count' | 'confirm' | 'held-release';
+  mode: 'count' | 'confirm' | 'recount' | 'held-release';
   initialLines: EditableCountLine[];
   catalogItems: CatalogItemOption[];
   driveItemIds?: Set<string>;
@@ -202,7 +202,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
     for (const line of lines) {
       const rawCounted = line.counted_quantity.trim();
       const rawAccepted = line.accepted_quantity.trim();
-      if (mode === 'confirm' && (!rawCounted || !rawAccepted)) {
+      if ((mode === 'confirm' || mode === 'recount') && (!rawCounted || !rawAccepted)) {
         setValidationError(`Vui lòng nhập đủ số lượng Kiểm đếm và Tiếp nhận cho "${line.item_name}".`);
         return;
       }
@@ -301,21 +301,27 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
   };
 
   const title =
-    mode === 'confirm'
+    mode === 'recount'
+      ? 'Đếm lại theo khiếu nại'
+      : mode === 'confirm'
       ? 'Xác nhận kiểm đếm độc lập (Lần 2)'
       : mode === 'held-release'
         ? 'Chuyển hàng tạm giữ sang tiếp nhận'
         : 'Ghi nhận số liệu kiểm đếm';
 
   const subtitle =
-    mode === 'confirm'
+    mode === 'recount'
+      ? 'Chỉ cần một người đếm lại hàng thực tế, không cần đếm lần hai. Kết quả được đối chiếu và ghi vào hồ sơ khiếu nại.'
+      : mode === 'confirm'
       ? 'Nhập lại số lượng thực tế bạn tự đếm. Trùng khớp lần 1 sẽ tự động duyệt và ghi sổ kho.'
       : mode === 'held-release'
         ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận để gửi duyệt bổ sung.'
         : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối. Nhập Kiểm đếm sẽ tự điền Tiếp nhận.';
 
   const submitLabel =
-    mode === 'confirm'
+    mode === 'recount'
+      ? 'Gửi kết quả đếm lại'
+      : mode === 'confirm'
       ? 'Gửi xác nhận độc lập'
       : mode === 'held-release'
         ? 'Gửi kiểm đếm bổ sung'

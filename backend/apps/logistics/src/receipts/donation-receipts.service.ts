@@ -10,10 +10,10 @@ import { requireWarehousePermission, hasWarehouseScope } from '../stock/stock.sc
 import { decimalFromUnits } from '../common/quantity';
 import {
   CreateDonationReceiptDto, RecordReceiptCountDto, ReleaseHeldDonationDto, ResolveDonationDisputeDto,
-  ReviewDonationReceiptDto, PostDonationReceiptDto, ReceiptCountLineDto, ConfirmReceiptCountDto,
+  ReviewDonationReceiptDto, PostDonationReceiptDto, ReceiptCountLineDto, ConfirmReceiptCountDto, RecountDonationDisputeDto,
 } from './donation-receipts.dto';
 import {
-  assertHeldReleaseConserved, assertUniqueCountItems, ReceiptLineFacts, receiptQuantityUnits, validateCountSplit,
+  assertHeldReleaseConserved, assertUniqueCountItems, involvedInDeliverySql, ReceiptLineFacts, receiptQuantityUnits, validateCountSplit,
 } from './donation-receipts.helpers';
 import { readReceiptLines, readReceiptView } from './donation-receipts.read';
 import { cleanDriveText } from '../drives/drives.helpers';
@@ -379,23 +379,43 @@ export class DonationReceiptsService {
     });
   }
 
+  /**
+   * Resolves a dispute. The resolver must be unrelated to the delivery (never counted, reviewed, posted or opened it).
+   * CLOSE finishes it; ALLOW_RECOUNT moves it to RECOUNT_ALLOWED so ONE independent recount can finish it (see recountDispute).
+   */
   async resolveDispute(id: string, dto: ResolveDonationDisputeDto, request: ReceiptRequest): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
     const initial = await this.disputeContext(this.dataSource, id);
     requireReceiptPermission(session.grants, 'DONATION_REVIEW', initial);
     const resolutionNote = cleanDriveText(dto.resolution_note, true)!;
+    const decision = dto.decision ?? 'CLOSE';
 
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
       command: 'logistics.donation-disputes.resolve',
       key: key(request),
-      requestHash: canonicalRequestHash({ dispute_id: id, dto }),
+      requestHash: canonicalRequestHash({ dispute_id: id, dto: { ...dto, decision } }),
       execute: async (manager) => {
         const dispute = await this.disputeContext(manager, id, true);
         requireReceiptPermission(session.grants, 'DONATION_REVIEW', dispute);
         if (dispute.status !== 'OPEN') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
-        for (const receipt of receipts) await this.assertNeverCounted(manager, receipt.id, session.userId);
+        await this.assertUnrelatedToDelivery(manager, dispute.delivery_id, session.userId);
+        if (decision === 'ALLOW_RECOUNT') {
+          const counts = await manager.query(
+            `SELECT 1 FROM receipt_count rc JOIN donation_receipt r ON r.id=rc.receipt_id WHERE r.delivery_id=$1 LIMIT 1`, [dispute.delivery_id],
+          ) as unknown[];
+          if (!counts.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+          const [rows] = await manager.query(
+            `UPDATE donation_dispute SET status='RECOUNT_ALLOWED',resolution_note=$2,recount_allowed_by_user_id=$3,recount_allowed_at=now()
+              WHERE id=$1 AND status='OPEN' RETURNING id,status,delivery_id,resolution_note,opened_at,resolved_at`,
+            [id, resolutionNote, session.userId],
+          ) as [Array<Record<string, unknown> & { id: string }>, number];
+          if (!rows[0]) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+          await this.notifyDonor(manager, dispute.donor_user_id, id, 1, 'DONATION_DISPUTE_RECOUNT_ALLOWED', 'Khiếu nại đã được chấp nhận: hàng sẽ được đếm lại một lần.');
+          await this.audit(manager, session.userId, 'DONATION_DISPUTE_RECOUNT_ALLOWED', 'donation_dispute', id,
+            { status: 'OPEN' }, { status: 'RECOUNT_ALLOWED' }, resolutionNote);
+          return { status: 200, value: { ...rows[0], resolved_at: null }, resource: { type: 'donation_dispute', id } };
+        }
         const [updatedRows] = await manager.query(
           `UPDATE donation_dispute SET status='RESOLVED',resolution_note=$2,resolved_by_user_id=$3,resolved_at=now()
             WHERE id=$1 AND status='OPEN' RETURNING id,status,delivery_id,resolution_note,opened_at,resolved_at`,
@@ -411,6 +431,65 @@ export class DonationReceiptsService {
       },
       replay: async (manager, resource) => this.replayDispute(manager, resource),
     });
+  }
+
+  /**
+   * The single recount allowed by a dispute: one person unrelated to the delivery counts the goods again. No second
+   * confirmation is needed. The figures are compared with the posted count and kept in the audit log; stock is not
+   * changed here, a difference is reported to the donor and left for the warehouse to reconcile.
+   */
+  async recountDispute(id: string, dto: RecountDonationDisputeDto, request: ReceiptRequest): Promise<IdempotentResult<Record<string, unknown>>> {
+    const session = await this.sessions.require(request);
+    const initial = await this.disputeContext(this.dataSource, id);
+    requireReceiptPermission(session.grants, 'DONATION_REVIEW', initial);
+    const itemIds = assertUniqueCountItems(dto.lines);
+    this.validateLines(dto.lines, await this.itemScales(this.dataSource, itemIds));
+    const note = cleanDriveText(dto.note);
+
+    return this.idempotency.execute(this.dataSource, {
+      scopeKey: `user:${session.userId}`,
+      command: 'logistics.donation-disputes.recount',
+      key: key(request),
+      requestHash: canonicalRequestHash({ dispute_id: id, dto }),
+      execute: async (manager) => {
+        const dispute = await this.disputeContext(manager, id, true);
+        requireReceiptPermission(session.grants, 'DONATION_REVIEW', dispute);
+        if (dispute.status !== 'RECOUNT_ALLOWED') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        await this.assertUnrelatedToDelivery(manager, dispute.delivery_id, session.userId);
+        const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
+        const receiptId = receipts[0]?.id;
+        if (!receiptId) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const revisionRows = await manager.query('SELECT max(revision)::int AS revision FROM receipt_count WHERE receipt_id=$1', [receiptId]) as Array<{ revision: number | null }>;
+        const revision = Number(revisionRows[0]?.revision ?? 0);
+        if (!revision) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const scales = await this.itemScales(manager, itemIds);
+        this.validateLines(dto.lines, scales);
+        const mismatches = compareCounts(await this.countLines(manager, receiptId, revision), dto.lines, scales);
+        const matched = mismatches.length === 0;
+        const outcome = matched
+          ? 'Đếm lại một lần: số liệu trùng khớp với kết quả đã ghi sổ.'
+          : `Đếm lại một lần: có chênh lệch ở ${mismatches.length} vật phẩm so với kết quả đã ghi sổ; đã ghi nhận để kho đối soát.`;
+        const resolutionNote = note ? `${outcome} ${note}` : outcome;
+        const [rows] = await manager.query(
+          `UPDATE donation_dispute SET status='RESOLVED',resolution_note=$2,resolved_by_user_id=$3,resolved_at=now(),recount_matched=$4
+            WHERE id=$1 AND status='RECOUNT_ALLOWED' RETURNING id,status,delivery_id,resolution_note,opened_at,resolved_at,recount_matched`,
+          [id, resolutionNote, session.userId, matched],
+        ) as [Array<Record<string, unknown> & { id: string; resolved_at: Date | string }>, number];
+        const row = rows[0];
+        if (!row) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        await this.notifyDonor(manager, dispute.donor_user_id, id, 2, 'DONATION_DISPUTE_RESOLVED',
+          matched ? 'Hàng đã được đếm lại: số liệu trùng khớp.' : 'Hàng đã được đếm lại: có chênh lệch đã được ghi nhận.');
+        await this.audit(manager, session.userId, 'DONATION_DISPUTE_RECOUNTED', 'donation_dispute', id,
+          { status: 'RECOUNT_ALLOWED' }, { status: 'RESOLVED', matched, mismatched_items: mismatches, recount_lines: dto.lines }, resolutionNote);
+        return { status: 200, value: { ...row, resolved_at: new Date(row.resolved_at).toISOString() }, resource: { type: 'donation_dispute', id } };
+      },
+      replay: async (manager, resource) => this.replayDispute(manager, resource),
+    });
+  }
+
+  private async assertUnrelatedToDelivery(manager: EntityManager, deliveryId: string, userId: string): Promise<void> {
+    const rows = await manager.query(`SELECT ${involvedInDeliverySql('$1::uuid', '$2::uuid')} AS involved`, [deliveryId, userId]) as Array<{ involved: boolean }>;
+    if (rows[0]?.involved) throw new AppError('DISPUTE_CONFLICT_OF_INTEREST', { status: 403 });
   }
 
   private assertCreateScope(grants: Parameters<typeof hasWarehouseScope>[0], delivery: DeliveryCreateContext): void {
@@ -639,7 +718,7 @@ export class DonationReceiptsService {
   private async replayDispute(manager: EntityManager, resource: ResourceRef | null): Promise<Record<string, unknown>> {
     if (!resource || resource.type !== 'donation_dispute') throw new AppError('INTERNAL_ERROR', { status: 500 });
     const rows = await manager.query(
-      'SELECT id,delivery_id,status,resolution_note,opened_at,resolved_at FROM donation_dispute WHERE id=$1', [resource.id],
+      'SELECT id,delivery_id,status,resolution_note,opened_at,resolved_at,recount_matched FROM donation_dispute WHERE id=$1', [resource.id],
     ) as Array<Record<string, unknown> & { resolved_at: Date | string | null }>;
     const dispute = rows[0];
     if (!dispute) throw new AppError('NOT_FOUND', { status: 404 });

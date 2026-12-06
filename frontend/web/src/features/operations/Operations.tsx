@@ -12,6 +12,7 @@ import { dateLabel, label, timeLabel } from '../../i18n/labels';
 import { formatQuantity } from '../../i18n/quantity';
 import { itemUnitName } from '../../i18n/units';
 import { ReceiptCountForm } from './ReceiptCountForm';
+import { toast } from '../../components/toast';
 import { receiptReviewState } from './receiptReviewState';
 import { operationRecordKey } from './recordKey';
 import { RecoveryIssue } from '../../components/RecoveryIssue';
@@ -45,8 +46,8 @@ type List = {
 };
 type ReferenceOptions = Record<string, { value: string; label: string }[]>;
 const referenceCache = new Map<string, { expiresAt: number; options: ReferenceOptions }>();
-const disputeStatuses = ['OPEN', 'RESOLVED'] as const;
-const allReviewStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED', 'OPEN', 'RESOLVED'] as const;
+const disputeStatuses = ['OPEN', 'RECOUNT_ALLOWED', 'RESOLVED'] as const;
+const allReviewStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED', 'POSTED', 'REJECTED', 'OPEN', 'RECOUNT_ALLOWED', 'RESOLVED'] as const;
 const receiptStatusOptions = [
   ['DECLARED', 'Đã khai báo'],
   ['COUNTING', 'Đang kiểm đếm'],
@@ -57,6 +58,7 @@ const receiptStatusOptions = [
 ] as const;
 const disputeStatusOptions = [
   ['OPEN', 'Khiếu nại · Đang mở'],
+  ['RECOUNT_ALLOWED', 'Khiếu nại · Chờ đếm lại'],
   ['RESOLVED', 'Khiếu nại · Đã giải quyết'],
 ] as const;
 const allReviewStatusOptions = [
@@ -820,7 +822,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               <div className="dispute-detail__status-head"><strong>Trạng thái khiếu nại</strong><StatusBadge status={status} /></div>
               <p>{status === 'RESOLVED'
                 ? `Đã xử lý${detail.resolved_at ? ` lúc ${timeLabel(detail.resolved_at)}` : ''}. Kết quả xác minh được lưu bên dưới.`
-                : 'Đang mở · chờ nhân viên ghi nhận kết quả xác minh và xử lý.'}</p>
+                : status === 'RECOUNT_ALLOWED'
+                  ? 'Đã cho phép đếm lại · chờ một người không liên quan đếm lại hàng một lần.'
+                  : 'Đang mở · chờ một người không liên quan đến biên nhận xác minh và xử lý.'}</p>
             </section>
             <section className={`dispute-detail__callout${status === 'OPEN' ? ' is-open' : ''}`} aria-label="Nội dung khiếu nại">
               <span className="dispute-detail__eyebrow">Nội dung khiếu nại</span>
@@ -868,24 +872,54 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 <p className="dispute-detail__body">{string(detail.resolution_note)}</p>
               </section>
             )}
+            {id && status === 'RECOUNT_ALLOWED' && rights.has('REVIEWER') && (
+              <section className="dispute-detail__resolve" aria-label="Đếm lại theo khiếu nại">
+                <ReceiptCountForm
+                  userId={user.id}
+                  key={`recount-${id}`}
+                  receiptId=""
+                  deliveryId={string(detail.delivery_id) || string(selected.delivery_id)}
+                  driveId={string(detail.drive_id) || string(selected.drive_id)}
+                  driveTitle={string(detail.drive_title) || string(selected.drive_title)}
+                  version={0}
+                  existing={null}
+                  recount={{ disputeId: id }}
+                  onSuccess={() => {
+                    setDetail(null);
+                    setSelected(null);
+                    setRevision((value) => value + 1);
+                    toast.success('Đã ghi nhận kết quả đếm lại. Khiếu nại được đóng.');
+                  }}
+                />
+              </section>
+            )}
             {id && status === 'OPEN' && rights.has('REVIEWER') && (
               <section className="dispute-detail__resolve" aria-label="Giải quyết khiếu nại">
                 <div className="dispute-detail__resolve-head">
                   <h3>Giải quyết khiếu nại</h3>
-                  <p>Ghi rõ kết quả xác minh và căn cứ xử lý. Người đóng góp sẽ được thông báo sau khi xác nhận.</p>
+                  <p>Chỉ người chưa từng đếm, duyệt hoặc ghi sổ quyên góp này mới xử lý được. Chọn đã giải quyết xong, hoặc cho phép đếm lại: chỉ cần một người đếm lại một lần.</p>
                 </div>
                 <CommandForm key={`resolve-dispute-${id}`} spec={{
                   title: 'Xác nhận giải quyết',
                   hideTitle: true,
                   service: 'logistics',
                   path: `/donation-disputes/${id}/resolve`,
-                  successMessage: 'Khiếu nại đã được đánh dấu là đã xử lý.',
-                  fields: [{ name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000 }],
+                  successMessage: 'Đã ghi nhận kết quả xử lý khiếu nại.',
+                  fields: [
+                    { name: 'decision', label: 'Hướng xử lý', type: 'select', required: true, initialValue: 'CLOSE', options: [
+                      { value: 'CLOSE', label: 'Đã giải quyết xong' },
+                      { value: 'ALLOW_RECOUNT', label: 'Cho phép đếm lại (một lần)' },
+                    ] },
+                    { name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000 },
+                  ],
                   warning: 'Xác nhận kết quả xử lý khiếu nại? Người đóng góp sẽ được thông báo.',
                 }} onSuccess={(result) => {
                   const resolved = result && typeof result === 'object' ? result as Row : {};
                   const resolvedAt = string(resolved.resolved_at) || new Date().toISOString();
-                  const updated = { ...resolved, status: 'RESOLVED', resolved_at: resolvedAt };
+                  const recountAllowed = string(resolved.status) === 'RECOUNT_ALLOWED';
+                  const updated = recountAllowed
+                    ? { ...resolved, status: 'RECOUNT_ALLOWED', resolved_at: null }
+                    : { ...resolved, status: 'RESOLVED', resolved_at: resolvedAt };
                   setDetail(current => current ? { ...current, ...updated } : current);
                   setSelected(current => current ? { ...current, ...updated } : current);
                   setRefreshDisputesOnClose(true);

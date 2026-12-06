@@ -168,17 +168,30 @@ CREATE INDEX receipt_review_receipt_idx ON receipt_review (receipt_id, reviewed_
 CREATE TABLE donation_dispute (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   delivery_id uuid NOT NULL REFERENCES donation_delivery(id),
-  status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','RESOLVED')),
+  status text NOT NULL DEFAULT 'OPEN' CONSTRAINT donation_dispute_status_check CHECK (status IN ('OPEN','RECOUNT_ALLOWED','RESOLVED')),
   opened_by_kind text NOT NULL CHECK (opened_by_kind IN ('DONOR','STAFF')),
   opened_by_user_id uuid,                                   -- NULL for a donor acting through the capability secret
   reason text NOT NULL CHECK (btrim(reason) <> ''),
   resolution_note text, resolved_by_user_id uuid,
+  recount_allowed_by_user_id uuid, recount_allowed_at timestamptz,   -- a resolver unrelated to the receipt allowed ONE recount
+  recount_matched boolean,                                  -- result of the single recount (NULL when closed without recount)
   opened_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz,
-  CHECK ((status = 'OPEN') = (resolved_at IS NULL)),
-  CHECK (status <> 'RESOLVED' OR (coalesce(btrim(resolution_note), '') <> '' AND resolved_by_user_id IS NOT NULL))
+  CONSTRAINT donation_dispute_resolved_at_check CHECK ((status = 'RESOLVED') = (resolved_at IS NOT NULL)),
+  CONSTRAINT donation_dispute_resolved_note_check CHECK (status <> 'RESOLVED' OR (coalesce(btrim(resolution_note), '') <> '' AND resolved_by_user_id IS NOT NULL)),
+  CONSTRAINT donation_dispute_recount_check CHECK (status <> 'RECOUNT_ALLOWED' OR (recount_allowed_by_user_id IS NOT NULL AND recount_allowed_at IS NOT NULL))
 );
 CREATE INDEX dispute_delivery_idx ON donation_dispute (delivery_id);
-CREATE INDEX dispute_open_idx ON donation_dispute (opened_at, id) WHERE status = 'OPEN';
+CREATE INDEX dispute_open_idx ON donation_dispute (opened_at, id) WHERE status IN ('OPEN','RECOUNT_ALLOWED');
+
+-- A donation can carry at most two disputes (the service also checks this under the delivery row lock).
+CREATE FUNCTION check_dispute_limit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (SELECT count(*) FROM donation_dispute WHERE delivery_id = NEW.delivery_id) >= 2 THEN
+    RAISE EXCEPTION 'a donation can have at most 2 disputes' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER donation_dispute_limit BEFORE INSERT ON donation_dispute FOR EACH ROW EXECUTE FUNCTION check_dispute_limit();
 
 -- ---------- stock balance (written only by the movement trigger) ----------
 CREATE TABLE stock_balance (

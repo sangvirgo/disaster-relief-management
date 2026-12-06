@@ -107,3 +107,20 @@ function normalizeQuantity(value: string): string {
   const fraction = match[2].replace(/0+$/u, '');
   return fraction ? `${match[1]}.${fraction}` : match[1]!;
 }
+
+/** A donation can carry at most this many disputes. */
+export const MAX_DISPUTES_PER_DONATION = 2;
+
+/**
+ * SQL predicate: the user (a bind placeholder) took part in this delivery's receipt: counted it, reviewed or confirmed it,
+ * posted stock for it, opened a dispute on it or is the donor. Such a user must neither see nor resolve its disputes.
+ */
+export function involvedInDeliverySql(deliveryIdSql: string, userParam: string): string {
+  return `(EXISTS (SELECT 1 FROM receipt_count rc JOIN donation_receipt rr ON rr.id=rc.receipt_id
+                    WHERE rr.delivery_id=${deliveryIdSql} AND rc.counted_by_user_id=${userParam})
+        OR EXISTS (SELECT 1 FROM receipt_review rv WHERE rv.delivery_id=${deliveryIdSql} AND rv.reviewer_user_id=${userParam})
+        OR EXISTS (SELECT 1 FROM stock_movement sm JOIN donation_receipt rr ON rr.id=sm.receipt_id
+                    WHERE rr.delivery_id=${deliveryIdSql} AND sm.actor_user_id=${userParam})
+        OR EXISTS (SELECT 1 FROM donation_dispute od WHERE od.delivery_id=${deliveryIdSql} AND od.opened_by_user_id=${userParam})
+        OR EXISTS (SELECT 1 FROM donation_delivery od2 WHERE od2.id=${deliveryIdSql} AND od2.donor_user_id=${userParam}))`;
+}

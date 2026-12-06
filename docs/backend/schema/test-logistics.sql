@@ -203,6 +203,10 @@ SELECT expect_fail('recovery needs a real delivery', $$INSERT INTO capability_re
 SELECT expect_fail('idempotency resource pair', $$INSERT INTO idempotency_record (scope_key,command,idempotency_key,request_hash,resource_type) VALUES ('s','c',gen_random_uuid(),'h','DELIVERY')$$);
 SELECT expect_fail('attachment needs exactly one owner', $$INSERT INTO logistics_attachment (object_key,declared_bytes) VALUES ('k1',10)$$);
 SELECT expect_fail('dispute WITHDRAWN no longer exists', $$INSERT INTO donation_dispute (delivery_id,status,opened_by_kind,reason) VALUES ('00000000-0000-0000-0000-000000000a11','WITHDRAWN','DONOR','x')$$);
+SELECT expect_fail('RECOUNT_ALLOWED dispute needs the resolver who allowed it', $$INSERT INTO donation_dispute (delivery_id,status,opened_by_kind,reason) VALUES ('00000000-0000-0000-0000-000000000a11','RECOUNT_ALLOWED','DONOR','x')$$);
+INSERT INTO donation_dispute (delivery_id,opened_by_kind,reason) VALUES ('00000000-0000-0000-0000-000000000a11','DONOR','first');
+INSERT INTO donation_dispute (delivery_id,opened_by_kind,reason) VALUES ('00000000-0000-0000-0000-000000000a11','DONOR','second');
+SELECT expect_fail('a donation can have at most 2 disputes', $$INSERT INTO donation_dispute (delivery_id,opened_by_kind,reason) VALUES ('00000000-0000-0000-0000-000000000a11','DONOR','third')$$);
 
 -- ================= organization guards (01 §7) =================
 INSERT INTO warehouse (id,organization_id,name) VALUES ('00000000-0000-0000-0000-0000000000d3','00000000-0000-0000-0000-00000000aaa2','Kho tổ chức khác');

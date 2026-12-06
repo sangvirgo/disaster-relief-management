@@ -82,7 +82,7 @@ Sections appear **only if the caller's grants carry the matching permission**, a
 ```json
 {
   "intake": {"deliveries_by_status": {"DECLARED": 5, "PENDING_REVIEW": 1, "POSTED": 2}, "awaiting_count_or_review": 6, "pending_review": 1,
-             "open_disputes": 1, "drives_by_status": {"DRAFT": 1, "OPEN": 2}, "reviews_last_7d": {"APPROVE": 3}},
+             "open_disputes": 2, "drives_by_status": {"DRAFT": 1, "OPEN": 2}, "reviews_last_7d": {"APPROVE": 3}},
   "distribution": {"by_status": {"DRAFT": 2, "DISPATCHED": 1, "RECONCILED": 1}, "dispatched_not_reconciled": 1, "handoffs_last_7d": 4},
   "stock": {"warehouses": 3, "tracked_item_lines": 20, "out_of_stock_lines": 4, "low_stock_lines": 4, "pending_adjustments": 1, "low_threshold_units": 50},
   "needs": {"by_status": {"OPEN": 0, "PARTIALLY_FULFILLED": 1, "CANCELLED": 1}, "outstanding": 1},

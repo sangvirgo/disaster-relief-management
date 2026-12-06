@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import {
   CreateDonationReceiptDto, DonationDisputePageQueryDto,
-  ConfirmReceiptCountDto, PostDonationReceiptDto, RecordReceiptCountDto, ReleaseHeldDonationDto, ResolveDonationDisputeDto,
+  ConfirmReceiptCountDto, PostDonationReceiptDto, RecordReceiptCountDto, RecountDonationDisputeDto, ReleaseHeldDonationDto, ResolveDonationDisputeDto,
   ReviewDonationReceiptDto,
 } from './donation-receipts.dto';
 import { DonationPageQueryDto } from '../drives/donations.dto';
@@ -136,6 +136,21 @@ export class DonationReceiptsController {
   ) {
     noStore(response);
     const result = await this.receipts.resolveDispute(id, dto, request);
+    replay(response, result.replay);
+    return result.value;
+  }
+
+  @Post('donation-disputes/:id/recount')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async recountDispute(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Body() dto: RecountDonationDisputeDto,
+    @Req() request: ReceiptCommandRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.receipts.recountDispute(id, dto, request);
     replay(response, result.replay);
     return result.value;
   }

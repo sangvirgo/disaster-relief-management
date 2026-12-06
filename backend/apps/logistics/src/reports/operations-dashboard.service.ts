@@ -67,7 +67,7 @@ export class OperationsDashboardService {
     if (visible(intake)) {
       const [deliveries, openDisputes, drives, reviews7d] = await Promise.all([
         this.q<{ key: string; total: number }>(`SELECT d.status AS key, COUNT(*)::int AS total FROM donation_delivery d JOIN donation_drive dr ON dr.id = d.drive_id WHERE ${inCampaign('dr.campaign_id')} GROUP BY d.status`, intake),
-        this.q<{ total: number }>(`SELECT COUNT(*)::int AS total FROM donation_dispute x JOIN donation_delivery d ON d.id = x.delivery_id JOIN donation_drive dr ON dr.id = d.drive_id WHERE x.status = 'OPEN' AND ${inCampaign('dr.campaign_id')}`, intake),
+        this.q<{ total: number }>(`SELECT COUNT(*)::int AS total FROM donation_dispute x JOIN donation_delivery d ON d.id = x.delivery_id JOIN donation_drive dr ON dr.id = d.drive_id WHERE x.status IN ('OPEN','RECOUNT_ALLOWED') AND ${inCampaign('dr.campaign_id')}`, intake),
         this.q<{ key: string; total: number }>(`SELECT d.status AS key, COUNT(*)::int AS total FROM donation_drive d WHERE ${inCampaign('d.campaign_id')} GROUP BY d.status`, intake),
         this.q<{ key: string; total: number }>(`SELECT r.decision AS key, COUNT(*)::int AS total FROM receipt_review r JOIN donation_delivery d ON d.id = r.delivery_id JOIN donation_drive dr ON dr.id = d.drive_id WHERE r.reviewed_at >= now() - interval '7 days' AND ${inCampaign('dr.campaign_id')} GROUP BY r.decision`, intake),
       ]);

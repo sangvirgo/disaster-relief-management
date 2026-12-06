@@ -102,7 +102,7 @@ INSERT INTO drive_item (drive_id, item_id, target_quantity, acceptance_note) VAL
   ('00000000-0000-4000-8000-0000000a6002', '00000000-0000-4000-8000-0000000a1006', 40,      NULL);
 
 -- ---------- donations ----------
--- IDs: deliveries a7001..a7004, receipts a8002..a8004 (no receipt for the declared-only delivery), dispute a9001.
+-- IDs: deliveries a7001..a7004, receipts a8002..a8004 (no receipt for the declared-only delivery), disputes a9001..a9003.
 INSERT INTO donation_delivery (id, public_code, drive_id, donor_name, donor_phone, capability_hash, status, created_at) VALUES
   ('00000000-0000-4000-8000-0000000a7001', 'GD7K2M01', '00000000-0000-4000-8000-0000000a6001',
    'Nhà hảo tâm giả lập 01', '0900000001', 'demo-capability-hash-0001', 'DECLARED', now() - interval '1 hour'),
@@ -166,10 +166,21 @@ INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_rese
 UPDATE donation_delivery SET status = 'POSTED'         WHERE id IN ('00000000-0000-4000-8000-0000000a7002', '00000000-0000-4000-8000-0000000a7003');
 UPDATE donation_delivery SET status = 'PENDING_REVIEW' WHERE id = '00000000-0000-4000-8000-0000000a7004';
 
--- One OPEN dispute on D2 (opened by the donor through the capability secret; approval may proceed while it is open).
-INSERT INTO donation_dispute (id, delivery_id, status, opened_by_kind, opened_by_user_id, reason, opened_at) VALUES
+-- Disputes (a donation carries at most 2). The resolver must be unrelated to the donation's count/review/posting:
+-- D2 was counted by ops_seed and reviewed/posted by reviewer1, so reviewer2 (109) may handle it; D3 involved 105, 108, 109 and 112.
+--   D2: one OPEN dispute (donor via capability secret) and one RECOUNT_ALLOWED (reviewer2 allowed a single independent recount).
+--   D3: one RESOLVED dispute closed by the admin account with no part in the receipt.
+INSERT INTO donation_dispute (id, delivery_id, status, opened_by_kind, opened_by_user_id, reason, opened_at,
+                              resolution_note, resolved_by_user_id, resolved_at, recount_allowed_by_user_id, recount_allowed_at) VALUES
   ('00000000-0000-4000-8000-0000000a9001', '00000000-0000-4000-8000-0000000a7002', 'OPEN', 'DONOR', NULL,
-   'Tôi bàn giao 60 gói nhưng biên nhận ghi đã đếm 58 gói, đề nghị đối chiếu lại.', now() - interval '5 days 10 hours');
+   'Tôi bàn giao 60 gói nhưng biên nhận ghi đã đếm 58 gói, đề nghị đối chiếu lại.', now() - interval '5 days 10 hours',
+   NULL, NULL, NULL, NULL, NULL),
+  ('00000000-0000-4000-8000-0000000a9002', '00000000-0000-4000-8000-0000000a7002', 'RECOUNT_ALLOWED', 'DONOR', NULL,
+   'Số gói bị loại do rách bao bì chưa đúng với thực tế khi tôi bàn giao.', now() - interval '5 days 8 hours',
+   'Đồng ý cho đếm lại một lần để đối chiếu số gói bị loại.', NULL, NULL, '00000000-0000-4000-8000-000000000109', now() - interval '5 days 6 hours'),
+  ('00000000-0000-4000-8000-0000000a9003', '00000000-0000-4000-8000-0000000a7003', 'RESOLVED', 'DONOR', NULL,
+   'Đề nghị giải thích vì sao 5 chai được giữ lại ban đầu.', now() - interval '3 days 12 hours',
+   'Đã giải thích: 5 chai được giữ lại để kiểm tra hạn dùng và đã được chuyển sang tiếp nhận.', '00000000-0000-4000-8000-000000000101', now() - interval '3 days 6 hours', NULL, NULL);
 
 -- ---------- fulfillment of the aid request (cycle OPEN, attribution copied from Response) ----------
 INSERT INTO fulfillment_cycle (id, request_id, work_cycle, campaign_id, state, created_at) VALUES

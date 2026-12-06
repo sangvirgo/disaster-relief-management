@@ -1724,6 +1724,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/donation-disputes/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DonationReceiptsController.recountDispute
+         * @description Route exported from backend/apps/logistics/src/receipts/donation-receipts.controller.ts#DonationReceiptsController.recountDispute. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        post: operations["logisticsDonationReceiptsRecountDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1988,6 +2008,7 @@ export interface operations {
                             /** Format: date-time */
                             opened_at?: string;
                             resolved_at?: string | null;
+                            recount_matched?: boolean | null;
                             public_code?: string;
                             /** Format: uuid */
                             drive_id?: string;
@@ -2040,6 +2061,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    decision?: "CLOSE" | "ALLOW_RECOUNT";
                     resolution_note: string;
                 };
             };
@@ -2053,15 +2076,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        id?: string;
-                        status?: string;
+                        id: string;
+                        status: string;
                         /** Format: uuid */
-                        delivery_id?: string;
-                        resolution_note?: string;
+                        delivery_id: string;
+                        resolution_note: string;
                         /** Format: date-time */
-                        opened_at?: string;
-                        /** Format: date-time */
-                        resolved_at?: string;
+                        opened_at: string;
+                        resolved_at?: string | null;
+                        recount_matched?: boolean | null;
                     };
                 };
             };
@@ -2076,6 +2099,15 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5307,6 +5339,15 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9578,6 +9619,97 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsDonationReceiptsRecountDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        item_id: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        counted_quantity: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        accepted_quantity: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        held_quantity: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        rejected_quantity: string;
+                        condition_note?: string;
+                        /** Format: date */
+                        expiry_date?: string;
+                    }[];
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        status?: string;
+                        /** Format: uuid */
+                        delivery_id?: string;
+                        resolution_note?: string;
+                        /** Format: date-time */
+                        opened_at?: string;
+                        /** Format: date-time */
+                        resolved_at?: string;
+                        recount_matched?: boolean;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

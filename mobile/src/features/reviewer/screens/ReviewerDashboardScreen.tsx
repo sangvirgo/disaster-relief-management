@@ -41,12 +41,14 @@ import {
 } from '../../../components/common/FilterBottomSheet';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { useAuthStore } from '../../../store/authStore';
-import { LogisticsApi } from '../../../api/logisticsApi';
+import { CatalogItemOption, LogisticsApi } from '../../../api/logisticsApi';
+import { ReceiptCountEditor, EditableCountLine } from '../components/ReceiptCountEditor';
 import { getApiErrorMessage } from '../../../api/client';
 import {
   DonationDeliveryStatus,
   DonationDisputeItem,
   OperationsIntakeDashboard,
+  ReceiptCountLinePayload,
   StaffDonationDelivery,
 } from '../../../types/api';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
@@ -68,8 +70,14 @@ const DELIVERY_STATUS_OPTIONS = [
 const DISPUTE_STATUS_OPTIONS = [
   { label: 'Tất cả trạng thái', value: '' },
   { label: 'Đang mở', value: 'OPEN' },
-  { label: 'Đã xử lý', value: 'RESOLVED' },
+  { label: 'Chờ đếm lại', value: 'RECOUNT_ALLOWED' },
+  { label: 'Đã giải quyết', value: 'RESOLVED' },
 ];
+
+const DISPUTE_DECISION_OPTIONS = [
+  { value: 'CLOSE', label: 'Đã giải quyết xong' },
+  { value: 'ALLOW_RECOUNT', label: 'Cho phép đếm lại (một lần)' },
+] as const;
 
 export const ReviewerDashboardScreen: React.FC = () => {
   const router = useRouter();
@@ -109,6 +117,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
   const [resolvingDispute, setResolvingDispute] = useState<DonationDisputeItem | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [resolveBusy, setResolveBusy] = useState(false);
+  const [resolveDecision, setResolveDecision] = useState<'CLOSE' | 'ALLOW_RECOUNT'>('CLOSE');
+  const [recountingDispute, setRecountingDispute] = useState<DonationDisputeItem | null>(null);
+  const [recountLines, setRecountLines] = useState<EditableCountLine[]>([]);
+  const [recountCatalog, setRecountCatalog] = useState<CatalogItemOption[]>([]);
+  const [recountLoading, setRecountLoading] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -160,7 +173,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
     async (opts?: { reset?: boolean; q?: string; status?: string; dateRange?: DateRangeFilter; cursor?: string }) => {
       const reset = opts?.reset ?? true;
       const q = opts?.q ?? disputeQuery;
-      const status = (opts?.status ?? disputeStatus) as 'OPEN' | 'RESOLVED' | '';
+      const status = (opts?.status ?? disputeStatus) as 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED' | '';
       const activeRange = opts?.dateRange ?? disputeDateRange;
       const { from, to } = dateRangeToApiBounds(activeRange);
       if (reset) {
@@ -310,13 +323,72 @@ export const ReviewerDashboardScreen: React.FC = () => {
     }
     setResolveBusy(true);
     try {
-      await LogisticsApi.resolveDonationDispute(resolvingDispute.id, resolutionNote.trim());
+      await LogisticsApi.resolveDonationDispute(resolvingDispute.id, resolutionNote.trim(), resolveDecision);
       setResolvingDispute(null);
       setResolutionNote('');
-      Alert.alert('Đã xử lý khiếu nại', 'Kết quả xử lý đã được ghi nhận và thông báo tới người quyên góp.');
+      Alert.alert(
+        resolveDecision === 'ALLOW_RECOUNT' ? 'Đã cho phép đếm lại' : 'Đã giải quyết khiếu nại',
+        resolveDecision === 'ALLOW_RECOUNT'
+          ? 'Khiếu nại chuyển sang chờ đếm lại. Chỉ cần một người không liên quan đếm lại một lần.'
+          : 'Kết quả xử lý đã được ghi nhận và thông báo tới người quyên góp.',
+      );
       await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
     } catch (err) {
       Alert.alert('Không thể xử lý khiếu nại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
+    } finally {
+      setResolveBusy(false);
+    }
+  };
+
+  const openRecount = async (item: DonationDisputeItem) => {
+    setRecountLoading(true);
+    try {
+      const [drive, catalog] = await Promise.all([
+        LogisticsApi.getDonationDriveDetail(item.drive_id),
+        LogisticsApi.getCatalogItems().catch(() => [] as CatalogItemOption[]),
+      ]);
+      setRecountCatalog(catalog);
+      setRecountLines(
+        (drive.items ?? []).map((driveItem) => {
+          const matched = catalog.find((c) => c.id === driveItem.item_id);
+          return {
+            item_id: driveItem.item_id,
+            item_name: driveItem.item_name || 'Vật phẩm',
+            unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
+            unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
+            declared_quantity: null,
+            counted_quantity: '',
+            accepted_quantity: '',
+            held_quantity: '0',
+            rejected_quantity: '0',
+            condition_note: '',
+            expiry_date: '',
+          };
+        }),
+      );
+      setRecountingDispute(item);
+    } catch (err) {
+      Alert.alert('Không thể mở form đếm lại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
+    } finally {
+      setRecountLoading(false);
+    }
+  };
+
+  const handleRecountSubmit = async (lines: ReceiptCountLinePayload[], note?: string) => {
+    if (!recountingDispute) return;
+    setResolveBusy(true);
+    try {
+      const result = await LogisticsApi.recountDonationDispute(recountingDispute.id, { lines, ...(note ? { note } : {}) });
+      setRecountingDispute(null);
+      Alert.alert(
+        'Đã ghi nhận kết quả đếm lại',
+        result.recount_matched
+          ? 'Số liệu đếm lại trùng khớp với kết quả đã ghi sổ. Khiếu nại đã được đóng.'
+          : 'Số liệu đếm lại có chênh lệch so với kết quả đã ghi sổ; đã ghi nhận để kho đối soát. Khiếu nại đã được đóng.',
+      );
+      await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
+    } catch (err) {
+      Alert.alert('Không thể gửi kết quả đếm lại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
     } finally {
       setResolveBusy(false);
     }
@@ -609,6 +681,8 @@ export const ReviewerDashboardScreen: React.FC = () => {
             <>
               {visibleDisputes.map((item) => {
                 const isOpen = item.status === 'OPEN';
+                const isRecount = item.status === 'RECOUNT_ALLOWED';
+                const isPending = isOpen || isRecount;
                 return (
                   <View key={item.id} style={styles.recordCard}>
                     <View style={styles.recordHeader}>
@@ -617,7 +691,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
                         style={[
                           styles.statusBadge,
                           {
-                            backgroundColor: isOpen
+                            backgroundColor: isPending
                               ? THEME.colors.emergency.bg
                               : THEME.colors.success.bg,
                           },
@@ -627,13 +701,13 @@ export const ReviewerDashboardScreen: React.FC = () => {
                           style={[
                             styles.statusBadgeText,
                             {
-                              color: isOpen
+                              color: isPending
                                 ? THEME.colors.emergency.main
                                 : THEME.colors.success.dark,
                             },
                           ]}
                         >
-                          {isOpen ? 'Đang mở' : 'Đã xử lý'}
+                          {isOpen ? 'Đang mở' : isRecount ? 'Chờ đếm lại' : 'Đã giải quyết'}
                         </Text>
                       </View>
                     </View>
@@ -662,10 +736,23 @@ export const ReviewerDashboardScreen: React.FC = () => {
                           onPress={() => {
                             setResolvingDispute(item);
                             setResolutionNote('');
+                            setResolveDecision('CLOSE');
                           }}
                           activeOpacity={0.85}
                         >
                           <Text style={styles.resolveBtnText}>Xử lý khiếu nại</Text>
+                        </TouchableOpacity>
+                      )}
+                      {isRecount && (
+                        <TouchableOpacity
+                          style={[styles.resolveBtn, recountLoading && { opacity: 0.6 }]}
+                          onPress={() => {
+                            void openRecount(item);
+                          }}
+                          disabled={recountLoading}
+                          activeOpacity={0.85}
+                        >
+                          <Text style={styles.resolveBtnText}>Đếm lại</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -772,6 +859,25 @@ export const ReviewerDashboardScreen: React.FC = () => {
                 </View>
               )}
 
+              <Text style={styles.decisionLabel}>Hướng xử lý</Text>
+              <View style={styles.decisionRow}>
+                {DISPUTE_DECISION_OPTIONS.map((option) => {
+                  const active = resolveDecision === option.value;
+                  return (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={[styles.decisionChip, active && styles.decisionChipActive]}
+                      onPress={() => setResolveDecision(option.value)}
+                      disabled={resolveBusy}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.decisionChipText, active && styles.decisionChipTextActive]}>{option.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <CompactTextInput
                 label="Kết quả xử lý khiếu nại"
                 required
@@ -802,11 +908,48 @@ export const ReviewerDashboardScreen: React.FC = () => {
                 {resolveBusy ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Xác nhận xử lý</Text>
+                  <Text style={styles.modalConfirmText}>{resolveDecision === 'ALLOW_RECOUNT' ? 'Cho phép đếm lại' : 'Xác nhận giải quyết'}</Text>
                 )}
               </TouchableOpacity>
             </View>
           </View>
+        </View>
+      </Modal>
+
+      {/* Modal đếm lại một lần theo khiếu nại */}
+      <Modal
+        visible={Boolean(recountingDispute)}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (!resolveBusy) setRecountingDispute(null);
+        }}
+      >
+        <View style={[styles.recountScreen, { paddingTop: Math.max(insets.top, 12) }]}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{recountingDispute?.public_code ?? 'Đếm lại'}</Text>
+            <TouchableOpacity
+              onPress={() => {
+                if (!resolveBusy) setRecountingDispute(null);
+              }}
+              style={{ padding: 4 }}
+            >
+              <X size={20} color={THEME.colors.text.primary} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
+            {recountingDispute ? (
+              <ReceiptCountEditor
+                key={`recount-${recountingDispute.id}`}
+                mode="recount"
+                initialLines={recountLines}
+                catalogItems={recountCatalog}
+                driveItemIds={new Set(recountLines.map((line) => line.item_id))}
+                submitting={resolveBusy}
+                onSubmit={handleRecountSubmit}
+              />
+            ) : null}
+          </ScrollView>
         </View>
       </Modal>
     </ScreenContainer>
@@ -814,6 +957,42 @@ export const ReviewerDashboardScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  recountScreen: {
+    flex: 1,
+    backgroundColor: THEME.colors.surface.background,
+  },
+  decisionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.text.secondary,
+    marginBottom: 6,
+  },
+  decisionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  decisionChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  decisionChipActive: {
+    backgroundColor: THEME.colors.primary.main,
+    borderColor: THEME.colors.primary.main,
+  },
+  decisionChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: THEME.colors.text.primary,
+  },
+  decisionChipTextActive: {
+    color: '#FFFFFF',
+  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',

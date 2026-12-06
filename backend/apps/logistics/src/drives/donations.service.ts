@@ -13,6 +13,7 @@ import {
   OpenDonationDisputeDto, DonationLineDto,
 } from './donations.dto';
 import { DonationPhoneThrottle } from './donation-phone-throttle.service';
+import { MAX_DISPUTES_PER_DONATION } from '../receipts/donation-receipts.helpers';
 import { assertDriveWindow, assertExpectedVersion, cleanDriveText, generatePublicCode, requireDrivePermission } from './drives.helpers';
 import { DONATION_SECRET_CONFIG, DonationSecretConfig, donationCapabilityHash, verifyDonationCapability } from './donations.helpers';
 import { requireIdempotencyKey as key } from '@c48/technical/http/response-headers';
@@ -191,6 +192,8 @@ export class DonationsService {
       execute: async (manager) => {
         const delivery = await this.findDelivery(manager, id, true);
         this.assertDonorAccess(delivery, session, secret);
+        const used = await manager.query('SELECT count(*)::int AS total FROM donation_dispute WHERE delivery_id=$1', [id]) as Array<{ total: number }>;
+        if (Number(used[0]?.total ?? 0) >= MAX_DISPUTES_PER_DONATION) throw new AppError('DISPUTE_LIMIT_REACHED', { status: 409 });
         const rows = await manager.query(
           `INSERT INTO donation_dispute (delivery_id,opened_by_kind,opened_by_user_id,reason)
            VALUES ($1,'DONOR',$2,$3) RETURNING id,status,reason,opened_at`,

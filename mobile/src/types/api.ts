@@ -814,12 +814,13 @@ export interface ReceiptCountLinePayload {
 export interface DonationDisputeItem {
   id: string;
   delivery_id: string;
-  status: 'OPEN' | 'RESOLVED';
+  status: 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED';
   opened_by_kind: string;
   reason: string;
   resolution_note: string | null;
   opened_at: string;
   resolved_at: string | null;
+  recount_matched?: boolean | null;
   public_code: string;
   drive_id: string;
   drive_title: string;

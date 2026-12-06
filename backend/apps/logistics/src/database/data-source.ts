@@ -23,8 +23,9 @@ import { AllowApproverDispatch1796428800000 } from './migrations/AllowApproverDi
 import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations/ReplaceDistributionWithSupplyRequests1796515200000';
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
+import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
 
-export default new DataSource(postgresOptions([AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
+export default new DataSource(postgresOptions([AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000, AddDisputeRecount1796860800000,
   InitialLogistics1710000000000,
   RemoveRegionAttribution1794700800000,
   RemoveOrganizationLogistics1794787200000,

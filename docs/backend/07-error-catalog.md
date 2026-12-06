@@ -104,6 +104,8 @@ Every error the API can return has one row here. The implementation loads this t
 | `COUNT_SPLIT_MISMATCH` | 400 | Logistics | Số đã đếm phải bằng tổng số nhận, giữ lại và từ chối. |
 | `STALE_REVISION` | 409 | Logistics | Phiên bản khai báo hoặc kiểm đếm đã thay đổi. Vui lòng tải lại. |
 | `SELF_REVIEW_FORBIDDEN` | 403 | Logistics | Người kiểm đếm không được tự duyệt phiếu của mình. |
+| `DISPUTE_LIMIT_REACHED` | 409 | Logistics | Mỗi lần quyên góp chỉ được gửi tối đa 2 khiếu nại. |
+| `DISPUTE_CONFLICT_OF_INTEREST` | 403 | Logistics | Bạn đã tham gia kiểm đếm, duyệt hoặc ghi sổ quyên góp này nên không thể xử lý khiếu nại của nó. |
 | `RECEIPT_NOT_APPROVED` | 409 | Logistics | Phiếu nhận chưa được duyệt độc lập. |
 | `ALREADY_POSTED` | 409 | Logistics | Phiếu nhận đã được ghi vào kho. |
 | **Logistics — needs / fulfillment** | | | |

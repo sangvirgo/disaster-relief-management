@@ -19,6 +19,7 @@ export const statusLabels: Record<string, string> = {
   DISABLED: 'Đã vô hiệu hóa',
   PAUSED: 'Tạm dừng',
   OPEN: 'Đang mở',
+  RECOUNT_ALLOWED: 'Chờ đếm lại',
   DECLARED: 'Đã khai báo',
   COUNTED: 'Đã kiểm đếm',
   HELD: 'Tạm giữ',

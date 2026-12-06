@@ -57,6 +57,16 @@ export interface SupplySuggestionLine {
 }
 export interface CatalogItemOption { id: string; name: string; status: string; unit?: { display_name?: string; scale?: number } }
 
+export interface DonationDisputeResolution {
+  id: string;
+  status: 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED';
+  delivery_id: string;
+  resolution_note: string | null;
+  opened_at: string;
+  resolved_at: string | null;
+  recount_matched?: boolean | null;
+}
+
 export const LogisticsApi = {
   async getMissionSupply(missionId: string, requestId?: string): Promise<MissionSupply> {
     const params: Record<string, string> = { mission_id: missionId };
@@ -486,7 +496,7 @@ export const LogisticsApi = {
 
   // Danh sách khiếu nại kiểm đếm (GET /logistics/donation-disputes)
   async getDonationDisputes(params: {
-    status?: 'OPEN' | 'RESOLVED';
+    status?: 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED';
     q?: string;
     from?: string;
     to?: string;
@@ -506,28 +516,30 @@ export const LogisticsApi = {
   },
 
   // Xử lý khiếu nại kiểm đếm (POST /logistics/donation-disputes/:id/resolve)
+  // decision: CLOSE = đã giải quyết xong; ALLOW_RECOUNT = cho phép đếm lại (chỉ một người đếm lại một lần).
   async resolveDonationDispute(
     disputeId: string,
     resolutionNote: string,
+    decision: 'CLOSE' | 'ALLOW_RECOUNT' = 'CLOSE',
     idempotencyKey = generateUUID(),
-  ): Promise<{
-    id: string;
-    status: 'RESOLVED';
-    delivery_id: string;
-    resolution_note: string | null;
-    opened_at: string;
-    resolved_at: string | null;
-  }> {
-    const response = await apiClient.post<{
-      id: string;
-      status: 'RESOLVED';
-      delivery_id: string;
-      resolution_note: string | null;
-      opened_at: string;
-      resolved_at: string | null;
-    }>(
+  ): Promise<DonationDisputeResolution> {
+    const response = await apiClient.post<DonationDisputeResolution>(
       `/logistics/donation-disputes/${disputeId}/resolve`,
-      { resolution_note: resolutionNote.trim() },
+      { decision, resolution_note: resolutionNote.trim() },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
+  // Đếm lại một lần theo khiếu nại đã được cho phép (POST /logistics/donation-disputes/:id/recount)
+  async recountDonationDispute(
+    disputeId: string,
+    payload: { lines: ReceiptCountLinePayload[]; note?: string },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationDisputeResolution> {
+    const response = await apiClient.post<DonationDisputeResolution>(
+      `/logistics/donation-disputes/${disputeId}/recount`,
+      payload,
       { headers: { 'Idempotency-Key': idempotencyKey } },
     );
     return response.data;

@@ -592,6 +592,16 @@
                               }
                             ]
                           },
+                          "recount_matched": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "public_code": {
                             "type": "string"
                           },
@@ -779,10 +789,34 @@
                       "format": "date-time"
                     },
                     "resolved_at": {
-                      "type": "string",
-                      "format": "date-time"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recount_matched": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
-                  }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "delivery_id",
+                    "resolution_note",
+                    "opened_at"
+                  ]
                 }
               }
             }
@@ -838,6 +872,34 @@
                       "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
+                  },
+                  "DISPUTE_CONFLICT_OF_INTEREST": {
+                    "summary": "DISPUTE_CONFLICT_OF_INTEREST",
+                    "value": {
+                      "code": "DISPUTE_CONFLICT_OF_INTEREST",
+                      "message": "Bạn đã tham gia kiểm đếm, duyệt hoặc ghi sổ quyên góp này nên không thể xử lý khiếu nại của nó.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "STATE_TRANSITION_INVALID": {
+                    "summary": "STATE_TRANSITION_INVALID",
+                    "value": {
+                      "code": "STATE_TRANSITION_INVALID",
+                      "message": "Trạng thái hiện tại không cho phép thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
                   }
                 }
               }
@@ -852,6 +914,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "CLOSE",
+                      "ALLOW_RECOUNT"
+                    ]
+                  },
                   "resolution_note": {
                     "type": "string"
                   }
@@ -10358,6 +10427,26 @@
                     "value": {
                       "code": "CSRF_INVALID",
                       "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "DISPUTE_LIMIT_REACHED": {
+                    "summary": "DISPUTE_LIMIT_REACHED",
+                    "value": {
+                      "code": "DISPUTE_LIMIT_REACHED",
+                      "message": "Mỗi lần quyên góp chỉ được gửi tối đa 2 khiếu nại.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -22761,6 +22850,245 @@
           }
         ],
         "x-c48-contract-gap": "The API specification does not define this operation’s JSON request body."
+      }
+    },
+    "/donation-disputes/{id}/recount": {
+      "post": {
+        "operationId": "logisticsDonationReceiptsRecountDispute",
+        "summary": "DonationReceiptsController.recountDispute",
+        "description": "Route exported from backend/apps/logistics/src/receipts/donation-receipts.controller.ts#DonationReceiptsController.recountDispute. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "delivery_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "resolution_note": {
+                      "type": "string"
+                    },
+                    "opened_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "resolved_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "recount_matched": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "COUNT_SPLIT_MISMATCH": {
+                    "summary": "COUNT_SPLIT_MISMATCH",
+                    "value": {
+                      "code": "COUNT_SPLIT_MISMATCH",
+                      "message": "Số đã đếm phải bằng tổng số nhận, giữ lại và từ chối.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "QUANTITY_SCALE_INVALID": {
+                    "summary": "QUANTITY_SCALE_INVALID",
+                    "value": {
+                      "code": "QUANTITY_SCALE_INVALID",
+                      "message": "Số lượng có quá nhiều chữ số thập phân so với đơn vị tính.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "DISPUTE_CONFLICT_OF_INTEREST": {
+                    "summary": "DISPUTE_CONFLICT_OF_INTEREST",
+                    "value": {
+                      "code": "DISPUTE_CONFLICT_OF_INTEREST",
+                      "message": "Bạn đã tham gia kiểm đếm, duyệt hoặc ghi sổ quyên góp này nên không thể xử lý khiếu nại của nó.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "STATE_TRANSITION_INVALID": {
+                    "summary": "STATE_TRANSITION_INVALID",
+                    "value": {
+                      "code": "STATE_TRANSITION_INVALID",
+                      "message": "Trạng thái hiện tại không cho phép thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/receipts/donation-receipts.controller.ts#DonationReceiptsController.recountDispute",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "counted_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "accepted_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "held_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "rejected_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "condition_note": {
+                          "type": "string"
+                        },
+                        "expiry_date": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      },
+                      "required": [
+                        "item_id",
+                        "counted_quantity",
+                        "accepted_quantity",
+                        "held_quantity",
+                        "rejected_quantity"
+                      ]
+                    }
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lines"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   },

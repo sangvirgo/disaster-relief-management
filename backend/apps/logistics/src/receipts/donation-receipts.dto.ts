@@ -14,8 +14,8 @@ export class DonationDisputePageQueryDto {
   @IsOptional() @IsDateString()
   to?: string;
 
-  @IsOptional() @IsIn(['OPEN', 'RESOLVED'])
-  status?: 'OPEN' | 'RESOLVED';
+  @IsOptional() @IsIn(['OPEN', 'RECOUNT_ALLOWED', 'RESOLVED'])
+  status?: 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED';
 
   /** Matches the delivery public code, the drive title or the dispute reason. */
   @SearchTerm()
@@ -121,6 +121,18 @@ export class ReleaseHeldDonationDto {
 }
 
 export class ResolveDonationDisputeDto {
+  /** CLOSE resolves the dispute now; ALLOW_RECOUNT lets one independent person count the goods again. */
+  @IsOptional() @IsIn(['CLOSE', 'ALLOW_RECOUNT'])
+  decision?: 'CLOSE' | 'ALLOW_RECOUNT';
+
   @IsString() @MaxLength(2_000) @Matches(/\S/u)
   resolution_note!: string;
+}
+
+export class RecountDonationDisputeDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => ReceiptCountLineDto)
+  lines!: ReceiptCountLineDto[];
+
+  @IsOptional() @IsString() @MaxLength(1_000)
+  note?: string;
 }
