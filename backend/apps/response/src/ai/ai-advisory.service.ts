@@ -163,6 +163,14 @@ function fallbackAfterFailures(): number {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 1;
 }
 
+/**
+ * AI_PROVIDER=ollama sends every advisory to the local Ollama model only (no Gemini call, no Gemini quota used), so
+ * models can be compared by changing OLLAMA_MODEL. Any other value keeps Gemini primary with Ollama as the fallback.
+ */
+function ollamaOnly(): boolean {
+  return process.env.AI_PROVIDER?.trim().toLowerCase() === 'ollama';
+}
+
 function sourceOf(value: Record<string, unknown>): AiAdvisorySource {
   if (value.ai_source === 'FALLBACK') return 'ollama';
   return value.ai_source === 'GEMINI_BACKUP' ? 'gemini_backup' : 'gemini_primary';
@@ -193,6 +201,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
 
   constructor(@InjectDataSource() private readonly dataSource: DataSource, private readonly weather?: WeatherService) {
     setAiFallbackConfigured(this.fallback !== null);
+    if (ollamaOnly() && !this.fallback) this.logger.warn('AI_PROVIDER_OLLAMA_NOT_CONFIGURED');
   }
 
   onModuleInit(): void {
@@ -277,7 +286,8 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
 
   private async processOne(): Promise<void> {
     // When every Gemini model cools down after 429/503, the local fallback (when configured) serves one job at a time.
-    const allCooling = this.geminiModels(process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite').length === 0;
+    // AI_PROVIDER=ollama behaves as if every Gemini model were cooling down permanently.
+    const allCooling = ollamaOnly() || this.geminiModels(process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite').length === 0;
     if (this.running || (allCooling && !this.fallback)) return;
     this.running = true;
     try {
