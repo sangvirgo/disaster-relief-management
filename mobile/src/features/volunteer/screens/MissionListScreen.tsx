@@ -132,7 +132,9 @@ export const MissionListScreen: React.FC = () => {
     void fetchMissions(undefined, false, true);
   };
 
-  const filteredMissions = missions;
+  const filteredMissions = activeTab === 'COMPLETED'
+    ? [...missions].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    : missions;
 
   const renderMissionItem = ({ item }: { item: Mission }) => {
     const categoryInfo = INCIDENT_CATEGORIES[item.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };

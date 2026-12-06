@@ -27,14 +27,14 @@ async function resolveMobileActor(): Promise<MobileActor> {
   const auth = useAuthStore.getState();
   if (auth.isVolunteerOrLeader()) return 'team';
   if (auth.isReviewer()) return 'reviewer';
-  if (auth.isCitizen()) return 'citizen';
 
-  // Team membership is an authorization relationship in Response. Members do
-  // not need a VOLUNTEER grant just to read their assigned missions.
+  // Thành viên đội cứu hộ có thể mang grant CITIZEN kèm quan hệ thành viên đội trong Response.
+  // Kiểm tra quyền đội trước khi đưa về giao diện Công dân.
   try {
     await ResponseApi.getMyMissions(1);
     return 'team';
   } catch (error) {
+    if (auth.isCitizen()) return 'citizen';
     if (isApiErrorCode(error, 'FORBIDDEN')) return 'unsupported';
     Alert.alert(
       'Chưa thể xác minh quyền thành viên đội',
@@ -98,44 +98,12 @@ export const LoginScreen: React.FC = () => {
         router.replace('/login');
         return;
       }
-      const currentUser = useAuthStore.getState().user;
-      const displayName = currentUser?.display_name || trimmedUsername;
-
       if (mobileActor === 'team') {
-        Alert.alert(
-          'Đăng nhập thành công',
-          `Chào mừng thành viên đội cứu hộ: ${displayName}!`,
-          [
-            {
-              text: 'Vào Bảng Điều Khiển Cứu Hộ',
-              onPress: () => router.replace('/team'),
-            },
-          ]
-        );
+        router.replace('/team');
       } else if (mobileActor === 'reviewer') {
-        Alert.alert(
-          'Đăng nhập thành công',
-          `Chào mừng người duyệt: ${displayName}! Bạn có thể kiểm đếm, duyệt biên nhận và xử lý khiếu nại quyên góp ngay trên ứng dụng.`,
-          [
-            {
-              text: 'Vào Màn Hình Người Duyệt',
-              onPress: () => router.replace('/reviewer'),
-            },
-          ]
-        );
+        router.replace('/reviewer');
       } else {
-        Alert.alert(
-          'Đăng nhập thành công',
-          `Chào mừng công dân: ${displayName}! Bạn đã có thể báo tin cứu hộ cho người thân và theo dõi các yêu cầu khẩn cấp.`,
-          [
-            {
-              text: 'Tiếp tục',
-              onPress: () => {
-                goBackOrHome(router);
-              },
-            },
-          ]
-        );
+        goBackOrHome(router);
       }
     } catch (err: any) {
       const errorMsg = getApiErrorMessage(err, 'Tên đăng nhập hoặc mật khẩu không chính xác.');

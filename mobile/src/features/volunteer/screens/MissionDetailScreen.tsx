@@ -19,6 +19,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import * as ImagePicker from 'expo-image-picker';
+import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
@@ -49,7 +50,6 @@ import {
   Flag,
   AlertTriangle,
   FileCheck,
-  Camera,
   ImageIcon,
   Video,
   X,
@@ -137,7 +137,7 @@ export const MissionDetailScreen: React.FC = () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images', 'videos'],
-        allowsEditing: true,
+        allowsEditing: false,
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
         quality: 0.8,
       });
@@ -162,36 +162,20 @@ export const MissionDetailScreen: React.FC = () => {
     }
   };
 
-  const takePhoto = async () => {
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh minh chứng tại hiện trường.');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        quality: 0.8,
-      });
-      if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        const mimeType = getSupportedEvidenceMimeType(asset);
-        if (!mimeType) {
-          Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
-          return;
-        }
-        if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
-          Alert.alert('Tệp quá lớn', mimeType === 'video/mp4'
-            ? 'Video MP4 phải có dung lượng không quá 50 MB.'
-            : 'Ảnh phải có dung lượng không quá 10 MB.');
-          return;
-        }
-        evidenceUploadKey.current = null;
-        setCompletionImage(asset);
-      }
-    } catch {
-      Alert.alert('Thông báo', 'Không thể mở máy ảnh.');
+  const handleCapturedPhoto = (asset: ImagePicker.ImagePickerAsset) => {
+    const mimeType = getSupportedEvidenceMimeType(asset);
+    if (!mimeType) {
+      Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
+      return;
     }
+    if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+      Alert.alert('Tệp quá lớn', mimeType === 'video/mp4'
+        ? 'Video MP4 phải có dung lượng không quá 50 MB.'
+        : 'Ảnh phải có dung lượng không quá 10 MB.');
+      return;
+    }
+    evidenceUploadKey.current = null;
+    setCompletionImage(asset);
   };
 
   const fetchDetail = useCallback(async () => {
@@ -712,8 +696,7 @@ export const MissionDetailScreen: React.FC = () => {
           </Text>
           {mission.current_situation.location?.coordinates ? (
             <Text style={styles.situationUpdateMeta}>
-              Tọa độ mới: {mission.current_situation.location.coordinates[0].toFixed(5)},{' '}
-              {mission.current_situation.location.coordinates[1].toFixed(5)}
+              Đã cập nhật vị trí mới trên bản đồ
             </Text>
           ) : null}
         </View>
@@ -725,7 +708,7 @@ export const MissionDetailScreen: React.FC = () => {
         {mission.location?.coordinates ? (
           <>
             <Text style={styles.coordsText}>
-              Tọa độ: {mission.location.coordinates[0].toFixed(5)}, {mission.location.coordinates[1].toFixed(5)}
+              Đã ghim vị trí hiện trường trên bản đồ
             </Text>
 
             <TouchableOpacity style={styles.navigateBtn} onPress={openExternalMaps} activeOpacity={0.85}>
@@ -1095,16 +1078,12 @@ export const MissionDetailScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
               ) : (
-                <View style={styles.imageBtnRow}>
-                  <TouchableOpacity style={styles.imagePickerBtn} onPress={takePhoto} activeOpacity={0.8}>
-                    <Camera size={16} color={THEME.colors.primary.main} />
-                    <Text style={styles.imagePickerBtnText}>Chụp Ảnh</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.imagePickerBtn} onPress={pickEvidence} activeOpacity={0.8}>
-                    <Video size={16} color={THEME.colors.primary.main} />
-                    <Text style={styles.imagePickerBtnText}>Ảnh / Video</Text>
-                  </TouchableOpacity>
-                </View>
+                <MediaPickerButton
+                  onCapturePhoto={handleCapturedPhoto}
+                  onPickLibrary={pickEvidence}
+                  label="Thêm ảnh / video minh chứng"
+                  subLabel="Mở máy ảnh hoặc chọn từ thư viện"
+                />
               )}
             </View>
 

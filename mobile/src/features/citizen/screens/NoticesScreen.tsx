@@ -30,7 +30,7 @@ import { getApiErrorMessage } from '../../../api/client';
 import { NoticeItem } from '../../../types/api';
 import { formatNoticeDisplay } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
-import { Bell, AlertCircle, CheckCircle2, ChevronRight, RefreshCw, X } from 'lucide-react-native';
+import { Bell, AlertCircle, CheckCircle2, ChevronRight, RefreshCw } from 'lucide-react-native';
 
 export const NoticesScreen: React.FC = () => {
   const router = useRouter();
@@ -294,12 +294,6 @@ export const NoticesScreen: React.FC = () => {
                       {formatted?.title || 'Chi Tiết Thông Báo'}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    style={styles.closeBtn}
-                    onPress={() => setSelectedNotice(null)}
-                  >
-                    <X size={20} color={THEME.colors.text.secondary} />
-                  </TouchableOpacity>
                 </View>
 
                 <Text style={styles.modalTime}>

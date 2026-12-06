@@ -93,13 +93,17 @@ export function useKeyboardAutoScroll(
     });
   }, [extraOffset, scrollOffsetRef, scrollRef]);
 
-  // Scroll when keyboard opens or changes height
+  // Scroll when keyboard opens or changes height (re-check after Android layout settles)
   useEffect(() => {
     if (metrics.height <= 0) return;
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(scrollFocusedIntoView, Platform.OS === 'android' ? 80 : 40);
+    timerRef.current = setTimeout(scrollFocusedIntoView, Platform.OS === 'android' ? 90 : 40);
+    const secondTimer = Platform.OS === 'android'
+      ? setTimeout(scrollFocusedIntoView, 240)
+      : null;
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (secondTimer) clearTimeout(secondTimer);
     };
   }, [metrics.height, metrics.top, scrollFocusedIntoView]);
 

@@ -86,7 +86,7 @@ const formatLocalSituationDate = (value: string): string => {
   return `${day}/${month}/${date.getFullYear()} · ${hour}:${minute}`;
 };
 
-export const ProxySOSScreen: React.FC = () => {
+export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const router = useRouter();
   const { isAuthenticated } = useAuthStore();
 
@@ -304,23 +304,27 @@ export const ProxySOSScreen: React.FC = () => {
 
   // Nếu chưa đăng nhập, bắt buộc đăng nhập để bảo đảm trách nhiệm báo tin (UC-15)
   if (!isAuthenticated) {
+    const authCard = (
+      <View style={styles.authRequiredCard}>
+        <AlertCircle size={48} color={THEME.colors.primary.main} />
+        <Text style={styles.authRequiredTitle}>YÊU CẦU ĐĂNG NHẬP TÀI KHOẢN</Text>
+        <Text style={styles.authRequiredDesc}>
+          Hãy đăng nhập bằng tài khoản công dân để báo tin cho người thân.
+        </Text>
+        <TouchableOpacity
+          style={styles.loginNowButton}
+          onPress={() => router.push('/login')}
+          activeOpacity={0.85}
+        >
+          <LogIn size={20} color="#FFFFFF" />
+          <Text style={styles.loginNowText}>Đăng Nhập Hoặc Đăng Ký Ngay</Text>
+        </TouchableOpacity>
+      </View>
+    );
+    if (embedded) return authCard;
     return (
       <ScreenContainer title="Báo Cứu Trợ Người Thân" onBack={() => goBackOrHome(router)}>
-        <View style={styles.authRequiredCard}>
-          <AlertCircle size={48} color={THEME.colors.primary.main} />
-          <Text style={styles.authRequiredTitle}>YÊU CẦU ĐĂNG NHẬP TÀI KHOẢN</Text>
-          <Text style={styles.authRequiredDesc}>
-            Hãy đăng nhập bằng tài khoản công dân để báo tin cho người thân.
-          </Text>
-          <TouchableOpacity
-            style={styles.loginNowButton}
-            onPress={() => router.push('/login')}
-            activeOpacity={0.85}
-          >
-            <LogIn size={20} color="#FFFFFF" />
-            <Text style={styles.loginNowText}>Đăng Nhập Hoặc Đăng Ký Ngay</Text>
-          </TouchableOpacity>
-        </View>
+        {authCard}
       </ScreenContainer>
     );
   }
@@ -438,12 +442,8 @@ export const ProxySOSScreen: React.FC = () => {
     }
   };
 
-  return (
-    <ScreenContainer
-      title="Báo Cứu Trợ Người Thân"
-      subtitle="Báo tin hiện trường cho người thân"
-      onBack={() => goBackOrHome(router)}
-    >
+  const content = (
+    <>
       {/* Banner khôi phục bản gửi cũ */}
       {pendingCommand ? (
         <View style={styles.pendingBanner}>
@@ -496,11 +496,11 @@ export const ProxySOSScreen: React.FC = () => {
           <Text style={styles.openMapBtnText}>Ghim vị trí trên bản đồ tương tác</Text>
         </TouchableOpacity>
 
-        {/* Khung hiển thị tọa độ đã ghim */}
+        {/* Khung hiển thị trạng thái vị trí đã ghim */}
         <View style={styles.selectedCoordsBox}>
-          <Text style={styles.selectedCoordsTitle}>Tọa độ đã chọn:</Text>
+          <Text style={styles.selectedCoordsTitle}>Vị trí hộ gia đình:</Text>
           <Text style={styles.selectedCoordsText}>
-            {householdLocation ? `Kinh độ: ${householdLng} | Vĩ độ: ${householdLat}` : 'Chưa xác nhận vị trí hộ gia đình'}
+            {householdLocation ? 'Đã xác nhận vị trí trên bản đồ' : 'Chưa xác nhận vị trí hộ gia đình'}
           </Text>
         </View>
 
@@ -518,26 +518,6 @@ export const ProxySOSScreen: React.FC = () => {
           />
         </View>
 
-        <View style={styles.coordRow}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <CompactTextInput
-              label="Kinh độ"
-              style={styles.textInput}
-              value={householdLng}
-              onChangeText={(value) => { setHouseholdLng(value); setHouseholdLocation(null); }}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <CompactTextInput
-              label="Vĩ độ"
-              style={styles.textInput}
-              value={householdLat}
-              onChangeText={(value) => { setHouseholdLat(value); setHouseholdLocation(null); }}
-              keyboardType="numeric"
-            />
-          </View>
-        </View>
         <FormFieldError message={formErrors.location} />
       </View>
 
@@ -1021,6 +1001,18 @@ export const ProxySOSScreen: React.FC = () => {
           }}
         />
       ) : null}
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <ScreenContainer
+      title="Gửi Yêu Cầu Cứu Nạn"
+      subtitle="Báo cho bản thân hoặc người thân gặp nạn"
+      onBack={() => goBackOrHome(router)}
+    >
+      {content}
     </ScreenContainer>
   );
 };

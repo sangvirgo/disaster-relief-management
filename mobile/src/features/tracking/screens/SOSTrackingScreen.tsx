@@ -15,10 +15,12 @@ import {
   Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import { consumeTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
+import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
@@ -51,7 +53,6 @@ import {
   PlusCircle,
   AlertCircle,
   ShieldCheck,
-  Camera,
   ImageIcon,
   Video,
   X,
@@ -114,6 +115,7 @@ function booleanForChoice(choice: OptionalBooleanChoice): boolean | undefined {
 
 export const SOSTrackingScreen: React.FC = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const supplementScrollRef = useRef<ScrollViewRef>(null);
   const supplementScrollOffsetRef = useRef(0);
   const { height: keyboardHeight } = useKeyboardAutoScroll(supplementScrollRef, supplementScrollOffsetRef, 36);
@@ -253,23 +255,8 @@ export const SOSTrackingScreen: React.FC = () => {
     }
   };
 
-  const takePhoto = async () => {
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh hiện trường.');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        quality: 0.8,
-      });
-      if (!result.canceled && result.assets[0]) {
-        addSelectedEvidence([result.assets[0]]);
-      }
-    } catch {
-      Alert.alert('Thông báo', 'Không thể mở máy ảnh.');
-    }
+  const handleCapturedPhoto = (asset: ImagePicker.ImagePickerAsset) => {
+    addSelectedEvidence([asset]);
   };
 
   const fetchTrackingData = useCallback(async (codeInput?: string) => {
@@ -699,6 +686,7 @@ export const SOSTrackingScreen: React.FC = () => {
       }
     >
       {!data && !loading ? (
+        <View style={styles.lookupCenterWrap}>
         <View style={styles.lookupCard}>
           <Text style={styles.lookupTitle}>Tra cứu yêu cầu cứu trợ</Text>
           {!isAuthenticated ? (
@@ -746,6 +734,7 @@ export const SOSTrackingScreen: React.FC = () => {
             <Text style={styles.retryBtnText}>Tra cứu</Text>
           </TouchableOpacity>
 
+        </View>
         </View>
       ) : loading ? (
         <View style={styles.centerBox}>
@@ -1147,7 +1136,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 </View>
                 {supplementLocation ? (
                   <Text style={styles.supplementLocationText}>
-                    {locationChanged ? 'Vị trí mới' : 'Vị trí đang ghi nhận'}: {supplementLocation.coordinates[1].toFixed(5)}, {supplementLocation.coordinates[0].toFixed(5)}
+                    {locationChanged ? 'Đã chọn vị trí mới trên bản đồ' : 'Đang giữ vị trí đã ghi nhận'}
                   </Text>
                 ) : null}
               </View>
@@ -1160,36 +1149,13 @@ export const SOSTrackingScreen: React.FC = () => {
                   </View>
                   <Text style={styles.evidenceLimit}>{MAX_EVIDENCE_FILES_PER_REQUEST} tệp tối đa</Text>
                 </View>
-                <View style={styles.imageButtonRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.pickImageBtn,
-                      (isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST) && styles.disabledButton,
-                    ]}
-                    onPress={pickImage}
-                    activeOpacity={0.8}
-                    disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
-                    accessibilityRole="button"
-                    accessibilityLabel="Chọn ảnh hoặc video từ thư viện"
-                  >
-                    <ImageIcon size={16} color={THEME.colors.primary.main} style={{ marginRight: 4 }} />
-                    <Text style={styles.pickImageText}>Chọn ảnh/video</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.pickImageBtn,
-                      (isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST) && styles.disabledButton,
-                    ]}
-                    onPress={takePhoto}
-                    activeOpacity={0.8}
-                    disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
-                    accessibilityRole="button"
-                    accessibilityLabel="Chụp ảnh hiện trường"
-                  >
-                    <Camera size={16} color={THEME.colors.primary.main} style={{ marginRight: 4 }} />
-                    <Text style={styles.pickImageText}>Chụp ảnh mới</Text>
-                  </TouchableOpacity>
-                </View>
+                <MediaPickerButton
+                  onCapturePhoto={handleCapturedPhoto}
+                  onPickLibrary={pickImage}
+                  label="Thêm ảnh / video hiện trường"
+                  subLabel="Mở máy ảnh hoặc chọn từ thư viện"
+                  disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
+                />
 
                 {selectedImages.length > 0 && (
                   <>
@@ -1237,7 +1203,7 @@ export const SOSTrackingScreen: React.FC = () => {
               </View>
             </ScrollView>
 
-            <View style={styles.supplementFooter}>
+            <View style={[styles.supplementFooter, { paddingBottom: Math.max(insets.bottom, 14) }]}>
               <View style={styles.supplementErrorContainer}>
                 <FormFieldError message={supplementError} />
               </View>
@@ -1313,6 +1279,11 @@ export const SOSTrackingScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  lookupCenterWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 24,
+  },
   lookupCard: {
     backgroundColor: THEME.colors.surface.card,
     borderRadius: 14,

@@ -29,7 +29,6 @@ import {
 import { THEME } from '../../../constants/theme';
 import { formatUserDisplayName } from '../../../constants/labels';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
-import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { ActiveFilterChip, SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import {
   DateRangeFilter,
@@ -464,14 +463,6 @@ export const ReviewerDashboardScreen: React.FC = () => {
         />
       }
     >
-      <AnimeHeroBanner
-        image={require('../../../../assets/illustrations/donation-anime.jpg')}
-        badge="NGƯỜI DUYỆT ĐỘC LẬP"
-        title="Kiểm đếm minh bạch & Duyệt hai lớp"
-        subtitle="Thực hiện kiểm đếm, xác nhận độc lập lần hai, ghi sổ kho và giải quyết khiếu nại hàng cứu trợ."
-        tone="emerald"
-      />
-
       {/* Thanh chuyển tab */}
       <View style={styles.tabRow}>
         <TouchableOpacity

@@ -14,15 +14,13 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
-  Camera,
   CheckCircle2,
-  ClipboardCheck,
   EyeOff,
-  Image as ImageIcon,
   PackageCheck,
   ShieldAlert,
   User,
@@ -211,25 +209,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     }
   };
 
-  const handleCreateReceipt = async () => {
-    if (!deliveryIdParam || !warehouseIdParam) {
-      Alert.alert('Thiếu thông tin phiếu', 'Không xác định được mã phiếu hoặc kho tiếp nhận.');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const created = await LogisticsApi.createDonationReceipt(deliveryIdParam, warehouseIdParam);
-      setReceiptId(created.id);
-      setReceipt(created);
-      void loadSupportingData(created.drive_id || driveIdParam);
-      Alert.alert('Đã tạo biên nhận', 'Bạn có thể nhập kết quả kiểm đếm lần 1 ngay bên dưới.');
-    } catch (err) {
-      await handleMutationError(err, 'Không thể tạo biên nhận');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const syncReceiptAfterMutation = async (
     updated: DonationReceiptDetail,
     markOwnCount = false,
@@ -250,11 +229,20 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   };
 
   const handleRecordCount = async (lines: ReceiptCountLinePayload[], note?: string) => {
-    if (!receipt) return;
     setSubmitting(true);
     try {
-      const updated = await LogisticsApi.recordReceiptCount(receipt.id, {
-        expected_version: Number(receipt.version),
+      let targetReceipt = receipt;
+      if (!targetReceipt) {
+        if (!deliveryIdParam || !warehouseIdParam) {
+          Alert.alert('Thiếu thông tin phiếu', 'Không xác định được mã phiếu hoặc kho tiếp nhận.');
+          return;
+        }
+        targetReceipt = await LogisticsApi.createDonationReceipt(deliveryIdParam, warehouseIdParam);
+        setReceiptId(targetReceipt.id);
+        setReceipt(targetReceipt);
+      }
+      const updated = await LogisticsApi.recordReceiptCount(targetReceipt.id, {
+        expected_version: Number(targetReceipt.version),
         lines,
         ...(note ? { note } : {}),
       });
@@ -381,41 +369,10 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     }
   };
 
-  const handleUploadEvidencePhoto = async (source: 'camera' | 'library') => {
+  const uploadEvidenceAsset = async (asset: ImagePicker.ImagePickerAsset) => {
     const targetDeliveryId = receipt?.delivery_id || deliveryIdParam;
     if (!targetDeliveryId || uploadingPhoto) return;
 
-    let picked: ImagePicker.ImagePickerResult;
-    try {
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          Alert.alert('Cần quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh minh chứng kiểm đếm.');
-          return;
-        }
-        picked = await ImagePicker.launchCameraAsync({
-          mediaTypes: ['images'],
-          quality: 0.8,
-        });
-      } else {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) {
-          Alert.alert('Cần quyền truy cập ảnh', 'Vui lòng cấp quyền thư viện ảnh để tải minh chứng kiểm đếm.');
-          return;
-        }
-        picked = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'],
-          quality: 0.8,
-        });
-      }
-    } catch {
-      Alert.alert('Thông báo', source === 'camera' ? 'Không thể mở máy ảnh.' : 'Không thể mở thư viện ảnh.');
-      return;
-    }
-
-    if (picked.canceled || !picked.assets[0]) return;
-
-    const asset = picked.assets[0];
     const mimeType = getSupportedEvidenceMimeType(asset);
     if (!mimeType || mimeType === 'video/mp4') {
       Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG hoặc PNG.');
@@ -442,6 +399,27 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       Alert.alert('Không thể tải ảnh minh chứng', getApiErrorMessage(err, 'Vui lòng thử lại.'));
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handlePickEvidenceFromLibrary = async () => {
+    const targetDeliveryId = receipt?.delivery_id || deliveryIdParam;
+    if (!targetDeliveryId || uploadingPhoto) return;
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Cần quyền truy cập ảnh', 'Vui lòng cấp quyền thư viện ảnh để tải minh chứng kiểm đếm.');
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+      });
+      if (!picked.canceled && picked.assets[0]) {
+        await uploadEvidenceAsset(picked.assets[0]);
+      }
+    } catch {
+      Alert.alert('Thông báo', 'Không thể mở thư viện ảnh.');
     }
   };
 
@@ -567,7 +545,10 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const isWaitingOriginalCounterRecount = Boolean(
     receipt && status === 'COUNTING' && review?.decision === 'REQUEST_RECOUNT' && !isCountAuthor,
   );
-  const canEditCount = Boolean(receipt && status === 'COUNTING' && !isWaitingOriginalCounterRecount);
+  const canEditCount = Boolean(
+    (!receipt && status === 'DECLARED' && deliveryIdParam && warehouseIdParam) ||
+      (receipt && status === 'COUNTING' && !isWaitingOriginalCounterRecount),
+  );
 
   const canAttachEvidence = ['DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED'].includes(status);
 
@@ -664,42 +645,15 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             )}
 
             {canAttachEvidence && (
-              <View style={styles.photoBtnRow}>
-                <TouchableOpacity
-                  style={[styles.photoBtn, styles.photoBtnHalf, uploadingPhoto && { opacity: 0.65 }]}
-                  onPress={() => {
-                    void handleUploadEvidencePhoto('camera');
-                  }}
-                  disabled={uploadingPhoto}
-                  activeOpacity={0.8}
-                >
-                  {uploadingPhoto ? (
-                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                  ) : (
-                    <>
-                      <Camera size={15} color={THEME.colors.primary.main} />
-                      <Text style={styles.photoBtnText}>Chụp ảnh</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.photoBtn, styles.photoBtnHalf, uploadingPhoto && { opacity: 0.65 }]}
-                  onPress={() => {
-                    void handleUploadEvidencePhoto('library');
-                  }}
-                  disabled={uploadingPhoto}
-                  activeOpacity={0.8}
-                >
-                  {uploadingPhoto ? (
-                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                  ) : (
-                    <>
-                      <ImageIcon size={15} color={THEME.colors.primary.main} />
-                      <Text style={styles.photoBtnText}>Chọn từ thư viện</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
+              <MediaPickerButton
+                imagesOnly
+                loading={uploadingPhoto}
+                disabled={uploadingPhoto}
+                label="Thêm ảnh minh chứng"
+                subLabel="Mở máy ảnh hoặc chọn từ thư viện"
+                onCapturePhoto={uploadEvidenceAsset}
+                onPickLibrary={handlePickEvidenceFromLibrary}
+              />
             )}
 
             {evidenceItems.length > 0 && (
@@ -738,35 +692,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               </View>
             )}
           </View>
-
-          {/* Trường hợp chưa tạo biên nhận (DECLARED) */}
-          {!receipt && status === 'DECLARED' && (
-            <View style={styles.card}>
-              <View style={styles.noticeRow}>
-                <ClipboardCheck size={20} color={THEME.colors.primary.main} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.noticeTitle}>Phiếu đang chờ tiếp nhận tại kho</Text>
-                  <Text style={styles.noticeBody}>
-                    Bắt đầu tạo biên nhận để chuyển phiếu sang trạng thái Đang kiểm đếm và nhập số liệu kiểm đếm lần 1.
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={[styles.primaryBtn, submitting && { opacity: 0.65 }]}
-                onPress={() => {
-                  void handleCreateReceipt();
-                }}
-                disabled={submitting}
-                activeOpacity={0.85}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Tạo biên nhận & Bắt đầu kiểm đếm</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          )}
 
           {/* Thông báo kết quả duyệt gần nhất */}
           {review && (
@@ -1022,10 +947,10 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             );
           })()}
 
-          {/* Form kiểm đếm lần 1 hoặc kiểm đếm lại khi COUNTING (chỉ hiện cho người được phép đếm) */}
-          {canEditCount && receipt && (
+          {/* Form kiểm đếm lần 1 (kể cả khi DECLARED chưa tạo biên nhận) hoặc kiểm đếm lại khi COUNTING */}
+          {canEditCount && (
             <ReceiptCountEditor
-              key={`count-${receipt.id}-v${receipt.version}-${driveItems.length}`}
+              key={`count-${receipt?.id ?? deliveryIdParam}-v${receipt?.version ?? 0}-${driveItems.length}`}
               mode="count"
               initialLines={countInitialLines}
               catalogItems={catalogItems}

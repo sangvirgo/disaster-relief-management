@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
+import { AppBottomNav } from '../components/common/AppBottomNav';
 
 export default function RootLayout() {
   const restoreSession = useAuthStore((state) => state.restoreSession);
@@ -9,5 +11,21 @@ export default function RootLayout() {
     void restoreSession();
   }, [restoreSession]);
 
-  return <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />;
+  return (
+    <View style={styles.root}>
+      <View style={styles.stackContainer}>
+        <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+      </View>
+      <AppBottomNav />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  stackContainer: {
+    flex: 1,
+  },
+});

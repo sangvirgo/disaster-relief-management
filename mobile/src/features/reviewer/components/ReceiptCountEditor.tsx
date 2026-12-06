@@ -101,6 +101,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
   const androidKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const [lines, setLines] = useState<EditableCountLine[]>(initialLines);
   const [expandedExtras, setExpandedExtras] = useState<Record<string, boolean>>({});
+  const [expandedAdjustments, setExpandedAdjustments] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState('');
   const [pickerVisible, setPickerVisible] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
@@ -316,7 +317,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       ? 'Nhập lại số lượng thực tế bạn tự đếm. Trùng khớp lần 1 sẽ tự động duyệt và ghi sổ kho.'
       : mode === 'held-release'
         ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận để gửi duyệt bổ sung.'
-        : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối. Nhập Kiểm đếm sẽ tự điền Tiếp nhận.';
+        : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối.\nNhập Kiểm đếm sẽ tự điền Tiếp nhận.';
 
   const submitLabel =
     mode === 'recount'
@@ -424,7 +425,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                   </TouchableOpacity>
                 )}
 
-                {/* 4 ô số lượng gọn trên cùng 1 hàng */}
+                {/* 2 ô số lượng chính (Kiểm đếm & Tiếp nhận) rộng thoáng */}
                 <View style={styles.qtyRow}>
                   <View style={styles.qtyCol}>
                     <Text style={styles.qtyLabel}>Kiểm đếm</Text>
@@ -455,38 +456,54 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                       selectTextOnFocus
                     />
                   </View>
-
-                  <View style={styles.qtyCol}>
-                    <Text style={[styles.qtyLabel, { color: THEME.colors.warning.dark }]}>Tạm giữ</Text>
-                    <TextInput
-                      style={[styles.qtyInput, styles.qtyInputWarning]}
-                      keyboardType="decimal-pad"
-                      value={line.held_quantity}
-                      onChangeText={(text) => updateLine(index, { held_quantity: text })}
-                      placeholder="0"
-                      placeholderTextColor={THEME.colors.text.muted}
-                      selectTextOnFocus
-                    />
-                  </View>
-
-                  <View style={styles.qtyCol}>
-                    <Text style={[styles.qtyLabel, { color: THEME.colors.emergency.main }]}>Từ chối</Text>
-                    <TextInput
-                      style={[
-                        styles.qtyInput,
-                        styles.qtyInputDanger,
-                        mode === 'held-release' && styles.qtyInputDisabled,
-                      ]}
-                      keyboardType="decimal-pad"
-                      editable={mode !== 'held-release'}
-                      value={line.rejected_quantity}
-                      onChangeText={(text) => updateLine(index, { rejected_quantity: text })}
-                      placeholder="0"
-                      placeholderTextColor={THEME.colors.text.muted}
-                      selectTextOnFocus
-                    />
-                  </View>
                 </View>
+
+                {/* Chỉ hiện Tạm giữ / Từ chối khi có số liệu hoặc người dùng bấm mở */}
+                {(Boolean(expandedAdjustments[line.item_id]) || held > 0 || rejected > 0 || mode === 'held-release') ? (
+                  <View style={[styles.qtyRow, styles.qtyRowSecondary]}>
+                    <View style={styles.qtyCol}>
+                      <Text style={[styles.qtyLabel, { color: THEME.colors.warning.dark }]}>Tạm giữ</Text>
+                      <TextInput
+                        style={[styles.qtyInput, styles.qtyInputWarning]}
+                        keyboardType="decimal-pad"
+                        value={line.held_quantity}
+                        onChangeText={(text) => updateLine(index, { held_quantity: text })}
+                        placeholder="0"
+                        placeholderTextColor={THEME.colors.text.muted}
+                        selectTextOnFocus
+                      />
+                    </View>
+
+                    <View style={styles.qtyCol}>
+                      <Text style={[styles.qtyLabel, { color: THEME.colors.emergency.main }]}>Từ chối</Text>
+                      <TextInput
+                        style={[
+                          styles.qtyInput,
+                          styles.qtyInputDanger,
+                          mode === 'held-release' && styles.qtyInputDisabled,
+                        ]}
+                        keyboardType="decimal-pad"
+                        editable={mode !== 'held-release'}
+                        value={line.rejected_quantity}
+                        onChangeText={(text) => updateLine(index, { rejected_quantity: text })}
+                        placeholder="0"
+                        placeholderTextColor={THEME.colors.text.muted}
+                        selectTextOnFocus
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.adjustToggleBtn}
+                    onPress={() =>
+                      setExpandedAdjustments((prev) => ({ ...prev, [line.item_id]: true }))
+                    }
+                    activeOpacity={0.75}
+                  >
+                    <Plus size={13} color={THEME.colors.warning.dark} />
+                    <Text style={styles.adjustToggleText}>Có hàng tạm giữ / từ chối</Text>
+                  </TouchableOpacity>
+                )}
 
                 {!isBalanced && (
                   <Text style={styles.mismatchInline}>
@@ -840,7 +857,28 @@ const styles = StyleSheet.create({
   },
   qtyRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 10,
+  },
+  qtyRowSecondary: {
+    marginTop: 8,
+  },
+  adjustToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: THEME.colors.warning.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.warning.border,
+  },
+  adjustToggleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.colors.warning.dark,
   },
   qtyCol: {
     flex: 1,

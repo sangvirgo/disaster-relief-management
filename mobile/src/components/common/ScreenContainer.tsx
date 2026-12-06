@@ -13,10 +13,12 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
 import { type ScrollViewRef, useKeyboardAutoScroll } from '../../hooks/useKeyboardHeight';
+import { shouldShowBottomNav } from './AppBottomNav';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -39,12 +41,14 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   showLogo,
   refreshControl,
 }) => {
+  const pathname = usePathname();
+  const hasBottomNav = shouldShowBottomNav(pathname);
   const scrollViewRef = useRef<ScrollViewRef>(null);
   const scrollOffsetRef = useRef(0);
   const [enterOpacity] = useState(() => new Animated.Value(0));
   const [enterTranslateY] = useState(() => new Animated.Value(10));
-  const { height: keyboardHeight } = useKeyboardAutoScroll(scrollViewRef, scrollOffsetRef, 36);
-  const androidKeyboardPadding = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight + 64 : 0;
+  const { height: keyboardHeight } = useKeyboardAutoScroll(scrollViewRef, scrollOffsetRef, 56);
+  const androidKeyboardOffset = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight : 0;
 
   useEffect(() => {
     Animated.parallel([
@@ -64,7 +68,10 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   }, [enterOpacity, enterTranslateY]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={hasBottomNav ? ['top', 'right', 'left'] : ['top', 'right', 'bottom', 'left']}
+    >
       <StatusBar style="dark" />
 
       {(title || onBack || headerRight || showLogo) && (
@@ -98,7 +105,10 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
         ]}
       >
         <KeyboardAvoidingView
-          style={styles.keyboardArea}
+          style={[
+            styles.keyboardArea,
+            androidKeyboardOffset > 0 ? { paddingBottom: androidKeyboardOffset } : null,
+          ]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={0}
         >
@@ -108,7 +118,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
               style={styles.scrollView}
               contentContainerStyle={[
                 styles.scrollContent,
-                androidKeyboardPadding > 0 ? { paddingBottom: androidKeyboardPadding } : null,
+                androidKeyboardOffset > 0 ? { paddingBottom: 48 } : null,
               ]}
               onScroll={(event) => {
                 scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -123,12 +133,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
               {children}
             </ScrollView>
           ) : (
-            <View
-              style={[
-                styles.content,
-                androidKeyboardPadding > 0 ? { paddingBottom: Math.max(androidKeyboardPadding - 12, 16) } : null,
-              ]}
-            >
+            <View style={styles.content}>
               {children}
             </View>
           )}

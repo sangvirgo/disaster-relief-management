@@ -16,7 +16,6 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
-import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
@@ -49,7 +48,6 @@ import {
   PackageCheck,
   Flag,
   Bell,
-  X,
 } from 'lucide-react-native';
 
 export const TeamDashboardScreen: React.FC = () => {
@@ -649,21 +647,23 @@ export const TeamDashboardScreen: React.FC = () => {
           />
         }
       >
-        {/* 1. THÔNG TIN ĐỘI & VAI TRÒ TÁC CHIẾN (TÍCH HỢP ANIME HERO) */}
+        {/* 1. THÔNG TIN ĐỘI & VAI TRÒ TÁC CHIẾN */}
         <View style={styles.teamCard}>
-          <AnimeHeroBanner
-            image={require('../../../../assets/illustrations/team-rescue.jpg')}
-            badge={
-              teamRole === 'LEADER'
-                ? 'ĐỘI TRƯỞNG CỨU HỘ'
-                : teamRole === 'MEMBER'
-                  ? 'THÀNH VIÊN ĐỘI CỨU HỘ'
-                  : 'ĐỘI CỨU HỘ CƠ ĐỘNG'
-            }
-            title={team.name}
-            subtitle={`Lực lượng: ${RESCUE_TEAM_KIND_LABELS[team.kind] || 'Lực lượng cứu hộ'}`}
-            tone={isAvailable ? 'primary' : 'sky'}
-          />
+          <View style={styles.teamPlainHeader}>
+            <View style={styles.teamRolePill}>
+              <Text style={styles.teamRolePillText}>
+                {teamRole === 'LEADER'
+                  ? 'ĐỘI TRƯỞNG CỨU HỘ'
+                  : teamRole === 'MEMBER'
+                    ? 'THÀNH VIÊN ĐỘI CỨU HỘ'
+                    : 'ĐỘI CỨU HỘ CƠ ĐỘNG'}
+              </Text>
+            </View>
+            <Text style={styles.teamPlainTitle}>{team.name}</Text>
+            <Text style={styles.teamPlainSub}>
+              Lực lượng: {RESCUE_TEAM_KIND_LABELS[team.kind] || 'Lực lượng cứu hộ'}
+            </Text>
+          </View>
 
           {/* Danh sách kỹ năng chuyên môn của đội */}
           {team.skills && team.skills.length > 0 && (
@@ -815,7 +815,7 @@ export const TeamDashboardScreen: React.FC = () => {
           {teamCoordinatesKey ? (
             <View style={styles.teamPositionInfo}>
               <Text style={styles.teamPositionCoordinates}>
-                Kinh độ: {teamLongitude?.toFixed(5) ?? ''}, Vĩ độ: {teamLatitude?.toFixed(5) ?? ''}
+                Đã ghi nhận vị trí hiện tại của đội
               </Text>
               <View style={styles.teamPositionAddressRow}>
                 {isResolvingTeamPositionArea ? (
@@ -908,9 +908,6 @@ export const TeamDashboardScreen: React.FC = () => {
           <KeyboardAvoidingView style={styles.profileModalBox} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
             <View style={styles.modalHeaderRow}>
               <Text style={styles.modalTitle}>Chỉnh sửa hồ sơ đội</Text>
-              <TouchableOpacity onPress={() => setShowTeamProfileModal(false)} disabled={isSavingTeamProfile}>
-                <X size={20} color={THEME.colors.text.muted} />
-              </TouchableOpacity>
             </View>
             <ScrollView
               style={styles.profileFormScroll}
@@ -1634,5 +1631,34 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.xs,
     lineHeight: 18,
     paddingVertical: 8,
+  },
+  teamPlainHeader: {
+    marginBottom: 10,
+  },
+  teamRolePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: THEME.colors.primary.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginBottom: 6,
+  },
+  teamRolePillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: THEME.colors.primary.dark,
+    letterSpacing: 0.4,
+  },
+  teamPlainTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.text.primary,
+  },
+  teamPlainSub: {
+    fontSize: 12.5,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
   },
 });

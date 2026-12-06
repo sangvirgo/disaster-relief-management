@@ -16,6 +16,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import * as Location from "expo-location";
 import { THEME } from "../../constants/theme";
+import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { CompactTextInput } from "./CompactTextInput";
 import { FormFieldError } from "./FormFieldError";
 import {
@@ -71,6 +72,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 }) => {
   const webViewRef = useRef<WebView<object>>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const keyboardHeight = useKeyboardHeight();
 
   const [longitude, setLongitude] = useState<number>(
     initialCoordinates ? initialCoordinates[0] : DEFAULT_LONGITUDE,
@@ -293,7 +295,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
         return [{
           id: `device_${idx}_${item.longitude}_${item.latitude}`,
           name: q,
-          fullAddress: `${q} (${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)})`,
+          fullAddress: q,
           coordinates: [item.longitude, item.latitude],
         }];
       });
@@ -801,18 +803,16 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           var chipEls = {};
           var panelEl = null;
 
-          var weatherControl = L.control({ position: 'topright' });
-          weatherControl.onAdd = function() {
+          var weatherChipsControl = L.control({ position: 'topright' });
+          weatherChipsControl.onAdd = function() {
             var container = L.DomUtil.create('div', 'weather-control leaflet-control');
             container.innerHTML =
               '<div class="weather-bar" role="group" aria-label="Chọn lớp thời tiết">' +
                 '<button type="button" class="weather-chip active" data-layer="rain">🌧 Mưa<span class="chip-state"></span></button>' +
-                '<button type="button" class="weather-chip" data-layer="cloud">☁️ Mây vệ tinh<span class="chip-state"></span></button>' +
+                '<button type="button" class="weather-chip" data-layer="cloud">☁️ Mây<span class="chip-state"></span></button>' +
                 '<button type="button" class="weather-chip" data-layer="wind">💨 Gió<span class="chip-state"></span></button>' +
                 '<button type="button" class="weather-chip" data-layer="temp">🌡 Nhiệt độ<span class="chip-state"></span></button>' +
-              '</div>' +
-              '<div class="weather-panel"></div>';
-            panelEl = container.querySelector('.weather-panel');
+              '</div>';
             container.querySelectorAll('.weather-chip').forEach(function(btn) {
               var key = btn.getAttribute('data-layer');
               chipEls[key] = btn;
@@ -822,7 +822,21 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             L.DomEvent.disableScrollPropagation(container);
             return container;
           };
-          weatherControl.addTo(map);
+          weatherChipsControl.addTo(map);
+
+          var weatherPanelControl = L.control({ position: 'bottomleft' });
+          weatherPanelControl.onAdd = function() {
+            var container = L.DomUtil.create('div', 'weather-control leaflet-control');
+            container.style.marginBottom = '10px';
+            container.style.marginLeft = '8px';
+            container.style.maxWidth = '210px';
+            container.innerHTML = '<div class="weather-panel" style="margin-top:0;"></div>';
+            panelEl = container.querySelector('.weather-panel');
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.disableScrollPropagation(container);
+            return container;
+          };
+          weatherPanelControl.addTo(map);
 
           function renderWeatherUi() {
             ['rain', 'cloud', 'wind', 'temp'].forEach(function(key) {
@@ -1166,7 +1180,10 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       <SafeAreaProvider style={styles.container}>
         <SafeAreaView style={styles.container} edges={["top", "right", "bottom", "left"]}>
           <KeyboardAvoidingView
-            style={styles.container}
+            style={[
+              styles.container,
+              Platform.OS === 'android' && keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+            ]}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
           >
@@ -1176,13 +1193,6 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             <MapPin size={22} color={THEME.colors.emergency.main} />
             <Text style={styles.headerTitle}>{title}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={onClose}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <X size={22} color={THEME.colors.text.secondary} />
-          </TouchableOpacity>
         </View>
 
         {/* Thanh Tìm Kiếm Địa Điểm Thông Minh (Search Bar) */}
@@ -1345,11 +1355,8 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           ) : null}
         </View> : null}
 
-        {/* Khu vực Ghi chú vị trí */}
-        <ScrollView
-          style={styles.formContainer}
-          keyboardShouldPersistTaps="always"
-        >
+        {/* Khu vực Ghi chú vị trí (đẩy sát xuống đáy ngay trên thanh nút) */}
+        <View style={styles.formContainer}>
           <FormFieldError message={coordinateError} />
 
           <View style={styles.noteInputGroup}>
@@ -1363,7 +1370,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
               multiline={false}
             />
           </View>
-        </ScrollView>
+        </View>
 
         {/* Nút Hành Động Ở Đáy */}
         <View style={styles.footer}>
@@ -1524,7 +1531,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   mapContainer: {
-    height: 300,
+    flex: 1,
+    minHeight: 340,
     width: "100%",
     position: "relative",
     backgroundColor: "#E2E8F0",
@@ -1609,8 +1617,11 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   formContainer: {
-    flex: 1,
-    padding: 14,
+    flexShrink: 0,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
+    backgroundColor: THEME.colors.surface.card,
   },
   coordInputsRow: {
     flexDirection: "row",
@@ -1636,7 +1647,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.text.primary,
   },
   noteInputGroup: {
-    marginTop: 12,
+    marginTop: 2,
   },
   footer: {
     flexDirection: "row",

@@ -15,10 +15,10 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
+import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertTriangle,
-  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -55,6 +55,7 @@ import { THEME } from '../../../constants/theme';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { MissionRouteMapCard } from './MissionRouteMapCard';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { generateUUID } from '../../../utils/secureStore';
@@ -175,7 +176,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const [descExpanded, setDescExpanded] = useState(false);
 
   const [noteModal, setNoteModal] = useState<{
-    mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'CANCEL_SUPPLY';
+    mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'RETURN_SUPPLY' | 'CANCEL_SUPPLY';
     title: string;
     subtitle: string;
     placeholder: string;
@@ -306,48 +307,26 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     }
   };
 
-  const handleUploadStopEvidence = async (source: 'camera' | 'library') => {
+  const uploadStopEvidenceAsset = async (asset: ImagePicker.ImagePickerAsset) => {
     if (!currentStop || currentStop.kind !== 'SOS' || uploadBusy || busy) return;
-    try {
-      let result: ImagePicker.ImagePickerResult;
-      if (source === 'camera') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (perm.status !== 'granted') {
-          Alert.alert('Quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh minh chứng tại hiện trường.');
-          return;
-        }
-        result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.8 });
-      } else {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (perm.status !== 'granted') {
-          Alert.alert('Quyền thư viện', 'Vui lòng cấp quyền truy cập thư viện ảnh/video.');
-          return;
-        }
-        result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images', 'videos'],
-          allowsEditing: false,
-          quality: 0.8,
-        });
-      }
-      if (result.canceled || !result.assets[0]) return;
-      const asset = result.assets[0];
-      const mimeType = getSupportedEvidenceMimeType(asset);
-      if (!mimeType) {
-        Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
-        return;
-      }
-      if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
-        Alert.alert(
-          'Tệp quá lớn',
-          mimeType === 'video/mp4'
-            ? 'Video MP4 phải có dung lượng không quá 50 MB.'
-            : 'Ảnh phải có dung lượng không quá 10 MB.',
-        );
-        return;
-      }
+    const mimeType = getSupportedEvidenceMimeType(asset);
+    if (!mimeType) {
+      Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
+      return;
+    }
+    if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+      Alert.alert(
+        'Tệp quá lớn',
+        mimeType === 'video/mp4'
+          ? 'Video MP4 phải có dung lượng không quá 50 MB.'
+          : 'Ảnh phải có dung lượng không quá 10 MB.',
+      );
+      return;
+    }
 
-      setUploadBusy(true);
-      setActionError('');
+    setUploadBusy(true);
+    setActionError('');
+    try {
       const uploadId = generateUUID();
       await ResponseApi.uploadMissionEvidence(
         missionId,
@@ -373,8 +352,29 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     }
   };
 
+  const handlePickStopEvidenceFromLibrary = async () => {
+    if (!currentStop || currentStop.kind !== 'SOS' || uploadBusy || busy) return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert('Quyền thư viện', 'Vui lòng cấp quyền truy cập thư viện ảnh/video.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsEditing: false,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        await uploadStopEvidenceAsset(result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Thông báo', 'Không thể mở thư viện ảnh và video.');
+    }
+  };
+
   const openNoteModal = (
-    mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'CANCEL_SUPPLY',
+    mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'RETURN_SUPPLY' | 'CANCEL_SUPPLY',
     supplyReceipt?: SupplyTeamRequest,
     targetRequestId?: string,
   ) => {
@@ -421,6 +421,18 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         supplyReceipt,
         targetRequestId,
       });
+    } else if (mode === 'RETURN_SUPPLY' && supplyReceipt) {
+      setNoteValue('Điểm SOS trong tuyến không hoàn thành; hàng chưa giao được đội mang về kho.');
+      setNoteModal({
+        mode,
+        title: 'Yêu cầu trả hàng về kho',
+        subtitle: `Phần hàng chưa giao sẽ được mang về ${supplyReceipt.warehouse?.name || 'kho đã nhận'} để quản lý vận hành kiểm đếm và xác nhận nhập lại kho:`,
+        placeholder: 'Nhập lý do trả lại hàng về kho...',
+        submitLabel: 'Gửi yêu cầu trả hàng',
+        danger: true,
+        supplyReceipt,
+        targetRequestId,
+      });
     } else if (mode === 'CANCEL_SUPPLY' && supplyReceipt) {
       setNoteModal({
         mode,
@@ -434,7 +446,11 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     }
   };
 
-  const noteMaxLength = noteModal && (noteModal.mode === 'DELIVER_SUPPLY' || noteModal.mode === 'CANCEL_SUPPLY')
+  const noteMaxLength = noteModal && (
+    noteModal.mode === 'DELIVER_SUPPLY' ||
+    noteModal.mode === 'RETURN_SUPPLY' ||
+    noteModal.mode === 'CANCEL_SUPPLY'
+  )
     ? 1000
     : 2000;
 
@@ -477,6 +493,33 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         onChanged();
       } catch (cause) {
         const msg = getApiErrorMessage(cause, 'Không thể xác nhận giao hàng.');
+        setActionError(msg);
+        Alert.alert('Lỗi', msg);
+      } finally {
+        setBusy(false);
+      }
+    } else if (noteModal.mode === 'RETURN_SUPPLY' && noteModal.supplyReceipt && noteModal.targetRequestId) {
+      setBusy(true);
+      setActionError('');
+      try {
+        const sig = `return:${noteModal.supplyReceipt.id}:${noteModal.targetRequestId}:${noteModal.supplyReceipt.version}`;
+        await LogisticsApi.settleSupplyRequest(
+          noteModal.supplyReceipt.id,
+          'returns',
+          {
+            expected_version: noteModal.supplyReceipt.version,
+            request_id: noteModal.targetRequestId,
+            reason: text,
+          },
+          getCommandKey(sig),
+        );
+        setNoteModal(null);
+        setNoteValue('');
+        Alert.alert('Đã gửi yêu cầu trả hàng', 'Quản lý vận hành sẽ kiểm đếm và xác nhận nhập lại kho.');
+        setRevision((n) => n + 1);
+        onChanged();
+      } catch (cause) {
+        const msg = getApiErrorMessage(cause, 'Không thể gửi yêu cầu trả hàng về kho.');
         setActionError(msg);
         Alert.alert('Lỗi', msg);
       } finally {
@@ -784,6 +827,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         ) : null}
       </View>
 
+      {/* Bản đồ tuyến đường SOS (giống giao diện Web) */}
+      <MissionRouteMapCard view={view} currentStopId={currentStop?.id} />
+
       {/* 2. THANH CHUYỂN TAB GỌN GÀNG */}
       <View style={styles.tabBar}>
         {!isTerminal && (
@@ -894,7 +940,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
             <View style={styles.metaChip}>
               <MapPin size={13} color={THEME.colors.text.secondary} />
               <Text style={styles.metaChipText}>
-                {currentStop.location.latitude.toFixed(4)}, {currentStop.location.longitude.toFixed(4)}
+                Đã ghim vị trí trên bản đồ
               </Text>
             </View>
           </View>
@@ -955,24 +1001,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 <Text style={styles.subLabel}>
                   Minh chứng ({currentStop.evidence?.length || 0})
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    style={[styles.smallOutlineBtn, (uploadBusy || busy) && { opacity: 0.5 }]}
-                    disabled={uploadBusy || busy}
-                    onPress={() => void handleUploadStopEvidence('camera')}
-                  >
-                    <Camera size={14} color={THEME.colors.primary.main} />
-                    <Text style={styles.smallOutlineText}>Chụp</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.smallOutlineBtn, (uploadBusy || busy) && { opacity: 0.5 }]}
-                    disabled={uploadBusy || busy}
-                    onPress={() => void handleUploadStopEvidence('library')}
-                  >
-                    <Video size={14} color={THEME.colors.primary.main} />
-                    <Text style={styles.smallOutlineText}>Ảnh/Video</Text>
-                  </TouchableOpacity>
-                </View>
+                <MediaPickerButton
+                  variant="compact"
+                  label="Thêm ảnh/video"
+                  loading={uploadBusy}
+                  disabled={uploadBusy || busy}
+                  onCapturePhoto={uploadStopEvidenceAsset}
+                  onPickLibrary={handlePickStopEvidenceFromLibrary}
+                />
               </View>
               {uploadBusy && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
@@ -1348,17 +1384,29 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 currentStop?.id === stop?.id &&
                 currentStop?.status === 'ON_SCENE';
 
+              const returned = receipt?.returns?.find((entry) => entry.request_id === target.request_id);
+              const canReturnHere =
+                view.can_manage &&
+                receipt?.status === 'HANDED_OVER' &&
+                !targetDelivered &&
+                !returned &&
+                stop?.status === 'FAILED';
+
               const statusText = targetDelivered
                 ? 'Đã giao tại SOS'
-                : receipt?.status === 'HANDED_OVER'
-                  ? 'Đã lấy từ kho'
-                  : receipt?.status === 'READY'
-                    ? 'Chờ nhận tại kho'
-                    : 'Chưa yêu cầu';
+                : returned?.status === 'CONFIRMED'
+                  ? 'Kho đã nhận lại'
+                  : returned?.status === 'REQUESTED'
+                    ? 'Chờ kho xác nhận trả'
+                    : receipt?.status === 'HANDED_OVER'
+                      ? 'Đã lấy từ kho'
+                      : receipt?.status === 'READY'
+                        ? 'Chờ nhận tại kho'
+                        : 'Chưa yêu cầu';
 
-              const statusColor = targetDelivered
+              const statusColor = targetDelivered || returned?.status === 'CONFIRMED'
                 ? '#16A34A'
-                : receipt?.status === 'READY'
+                : returned?.status === 'REQUESTED' || receipt?.status === 'READY'
                   ? '#D97706'
                   : receipt?.status === 'HANDED_OVER'
                     ? '#2563EB'
@@ -1402,6 +1450,20 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                       >
                         <CheckCircle2 size={15} color="#FFFFFF" />
                         <Text style={styles.smallPrimaryBtnText}>Xác nhận giao tại SOS</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {canReturnHere && receipt && (
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.smallOutlineBtn, { flex: 1, justifyContent: 'center', borderColor: THEME.colors.warning.border, backgroundColor: THEME.colors.warning.bg }]}
+                        disabled={busy}
+                        onPress={() => openNoteModal('RETURN_SUPPLY', receipt, target.request_id)}
+                      >
+                        <Text style={[styles.smallOutlineText, { color: THEME.colors.warning.dark }]}>
+                          Yêu cầu trả hàng về kho
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   )}

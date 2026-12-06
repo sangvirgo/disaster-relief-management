@@ -21,11 +21,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import * as ImagePicker from 'expo-image-picker';
+import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
-import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
@@ -66,7 +66,6 @@ import {
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  Camera,
   Copy,
   ImageIcon,
   Video,
@@ -451,12 +450,32 @@ export const DonationScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    // Load drives and restore any command left pending by an interrupted submission.
+    let active = true;
+    const initDrivesWithNearest = async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (active && perm.status === 'granted') {
+          const quickFix = await Location.getLastKnownPositionAsync({});
+          const fix = quickFix ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          if (active && fix?.coords) {
+            positionRef.current = { lat: fix.coords.latitude, lng: fix.coords.longitude };
+            setNearbyActive(true);
+          }
+        }
+      } catch {
+        // Nếu chưa lấy được vị trí, vẫn tải danh sách mặc định bình thường.
+      }
+      if (active) {
+        await fetchDrives();
+      }
+    };
+
+    // Load drives (mặc định ưu tiên sắp xếp gần tôi nhất) and restore any pending command.
+    void initDrivesWithNearest();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchDrives();
-    loadRecentReceipts();
+    void loadRecentReceipts();
     StorageService.getPendingDonation().then(async (pending) => {
-      if (!pending) return;
+      if (!pending || !active) return;
       setPendingDonationCommand(pending);
       setDonorName(pending.payload.donor_name);
       setDonorPhone(pending.payload.donor_phone);
@@ -467,8 +486,13 @@ export const DonationScreen: React.FC = () => {
       } catch {
         // The pending command can still be retried with its original payload and key.
       }
-      setSelectedDrive(knownDrive || { id: pending.driveId, title: pending.driveTitle, status: 'OPEN', items: [] });
+      if (active) {
+        setSelectedDrive(knownDrive || { id: pending.driveId, title: pending.driveTitle, status: 'OPEN', items: [] });
+      }
     }).catch(() => Alert.alert('Không thể khôi phục lần khai báo', 'Không đọc được bản khai đang chờ trên thiết bị.'));
+    return () => {
+      active = false;
+    };
   }, [fetchDrives, loadRecentReceipts]);
 
   const toggleNearby = async () => {
@@ -557,33 +581,17 @@ export const DonationScreen: React.FC = () => {
     if (asset) setDonationPhoto(asset);
   };
 
-  const takeDonationPhoto = async () => {
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Quyền máy ảnh', 'Vui lòng cấp quyền máy ảnh để chụp ảnh kiện hàng cứu trợ.');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        quality: 0.8,
-      });
-      if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        const mimeType = getSupportedEvidenceMimeType(asset);
-        if (!mimeType) {
-          Alert.alert('Định dạng chưa hỗ trợ', 'Ảnh chụp cần ở định dạng JPEG hoặc PNG.');
-          return;
-        }
-        if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
-          Alert.alert('Tệp quá lớn', 'Ảnh phải có dung lượng không quá 10 MB.');
-          return;
-        }
-        setDonationPhoto(asset);
-      }
-    } catch {
-      Alert.alert('Thông báo', 'Không thể mở máy ảnh.');
+  const handleCapturedDonationPhoto = (asset: ImagePicker.ImagePickerAsset) => {
+    const mimeType = getSupportedEvidenceMimeType(asset);
+    if (!mimeType) {
+      Alert.alert('Định dạng chưa hỗ trợ', 'Ảnh chụp cần ở định dạng JPEG hoặc PNG.');
+      return;
     }
+    if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+      Alert.alert('Tệp quá lớn', 'Ảnh phải có dung lượng không quá 10 MB.');
+      return;
+    }
+    setDonationPhoto(asset);
   };
 
   const handleQuantityChange = (itemId: string, text: string) => {
@@ -1305,7 +1313,7 @@ export const DonationScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             <Plus size={18} color="#FFFFFF" />
-            <Text style={styles.donateActionText}>Khai Báo Bàn Giao</Text>
+            <Text style={styles.donateActionText}>Ủng hộ vật phẩm</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1390,14 +1398,6 @@ export const DonationScreen: React.FC = () => {
       {/* NỘI DUNG TAB 1: DANH SÁCH ĐỢT TIẾP NHẬN */}
       {activeTab === 'DRIVES' ? (
         <View>
-          <AnimeHeroBanner
-            image={require('../../../../assets/illustrations/donation-anime.jpg')}
-            badge="MINH BẠCH · HIỆN VẬT 100%"
-            title="Tiếp nhận hiện vật cứu trợ minh bạch"
-            subtitle="Chỉ tiếp nhận nhu yếu phẩm thực tế, kiểm đếm độc lập tại kho và công khai phân phối."
-            tone="emerald"
-          />
-
           <SearchFilterBar
             value={driveSearchText}
             onChangeText={setDriveSearchText}
@@ -1435,7 +1435,7 @@ export const DonationScreen: React.FC = () => {
                 {nearestDrive.title} · {nearestDrive.intake_location?.warehouse_name ?? nearestDrive.intake_warehouse_name} · cách khoảng {formatDistance(nearestDrive.distance_m as number)}
               </Text>
               <TouchableOpacity style={[styles.searchButton, { alignSelf: 'flex-start', marginLeft: 0, marginTop: 8 }]} onPress={() => handleOpenDonateModal(nearestDrive)}>
-                <Text style={styles.searchButtonText}>Khai báo cho đợt này</Text>
+                <Text style={styles.searchButtonText}>Ủng hộ cho đợt này</Text>
               </TouchableOpacity>
             </View>
           ) : null}
@@ -1917,8 +1917,18 @@ export const DonationScreen: React.FC = () => {
         </View>
       )}
 
-      {/* MODAL KHAI BÁO BÀN GIAO */}
-      <Modal visible={!!selectedDrive} transparent={true} animationType="slide">
+      {/* MODAL ỦNG HỘ VẬT PHẨM (bottom sheet bo tròn đồng bộ các modal khác) */}
+      {selectedDrive ? (
+      <Modal
+        visible={true}
+        transparent={true}
+        animationType="slide"
+        hardwareAccelerated
+        onRequestClose={() => {
+          setSelectedDrive(null);
+          setDonationPhoto(null);
+        }}
+      >
         <KeyboardAvoidingView
           style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1929,7 +1939,7 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { paddingBottom: Math.max(insets.bottom, 16) + 14 },
             ]}
             onScroll={(event) => {
               declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -1939,9 +1949,9 @@ export const DonationScreen: React.FC = () => {
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.modalTitle}>KHAI BÁO HÀNG ĐÃ BÀN GIAO</Text>
+            <Text style={styles.modalTitle}>ỦNG HỘ VẬT PHẨM</Text>
             <Text style={styles.modalSubtitle}>
-              Khai báo số lượng thực tế bạn mang đến kho để đối chiếu kiểm đếm:
+              {selectedDrive.title} · Nhập số lượng vật phẩm bạn sẽ mang đến điểm tiếp nhận:
             </Text>
 
             <View style={styles.inputGroup}>
@@ -2103,16 +2113,12 @@ export const DonationScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
               ) : (
-                <View style={styles.photoBtnRow}>
-                  <TouchableOpacity style={styles.photoActionBtn} onPress={takeDonationPhoto} activeOpacity={0.8}>
-                    <Camera size={16} color={THEME.colors.primary.main} />
-                    <Text style={styles.photoActionBtnText}>Chụp Ảnh</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.photoActionBtn} onPress={pickDonationPhoto} activeOpacity={0.8}>
-                    <ImageIcon size={16} color={THEME.colors.primary.main} />
-                    <Text style={styles.photoActionBtnText}>Chọn Từ Máy</Text>
-                  </TouchableOpacity>
-                </View>
+                <MediaPickerButton
+                  onCapturePhoto={handleCapturedDonationPhoto}
+                  onPickLibrary={pickDonationPhoto}
+                  label="Thêm ảnh / video"
+                  subLabel="Mở máy ảnh hoặc chọn từ thư viện"
+                />
               )}
             </View>
 
@@ -2134,13 +2140,14 @@ export const DonationScreen: React.FC = () => {
                 {isSubmitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalSubmitText}>Gửi Khai Báo</Text>
+                  <Text style={styles.modalSubmitText}>Gửi Ủng Hộ</Text>
                 )}
               </TouchableOpacity>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+      ) : null}
 
       {/* MODAL MỞ KHIẾU NẠI KIỂM ĐẾM */}
       <Modal visible={showDisputeModal} transparent={true} animationType="slide">
@@ -3196,6 +3203,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
+  },
+  declareFullModalRoot: {
+    flex: 1,
+    backgroundColor: THEME.colors.surface.background,
+  },
+  declareFullModalHeader: {
+    backgroundColor: THEME.colors.surface.card,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.surface.border,
+  },
+  declareFullModalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.text.primary,
+  },
+  declareFullModalSub: {
+    fontSize: 12.5,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
+  },
+  declareFullModalScroll: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 14,
   },
   modalContent: {
     backgroundColor: THEME.colors.surface.card,
