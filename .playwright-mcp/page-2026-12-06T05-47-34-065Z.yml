@@ -1,0 +1,158 @@
+- generic [ref=e10]:
+  - generic [ref=e11]:
+    - banner [ref=e12]:
+      - generic [ref=e13]:
+        - button "Mở trình đơn" [ref=e14] [cursor=pointer]
+        - generic [ref=e17]:
+          - generic [ref=e18]: Người dân
+          - generic [ref=e19]: /
+          - generic [ref=e20]: Gửi yêu cầu SOS
+      - generic [ref=e22]:
+        - generic [ref=e23]: Khách vãng lai
+        - button "Đăng nhập" [ref=e24] [cursor=pointer]
+    - note "Thông tin khẩn cấp" [ref=e25]:
+      - generic [ref=e28]:
+        - generic [aria-hidden] [ref=e29]: "!"
+        - strong [ref=e30]: Khẩn cấp? Gọi ngay
+        - generic [ref=e31]:
+          - link "113 Công an" [ref=e32] [cursor=pointer]:
+            - /url: tel:113
+          - link "114 Cứu hỏa" [ref=e33] [cursor=pointer]:
+            - /url: tel:114
+          - link "115 Cấp cứu" [ref=e34] [cursor=pointer]:
+            - /url: tel:115
+    - main [ref=e35]:
+      - generic [ref=e37]:
+        - generic [ref=e38]: Khẩn cấp
+        - heading "Gửi yêu cầu SOS" [level=1] [ref=e39]
+        - paragraph [ref=e40]: Cho biết tình huống và vị trí của người cần hỗ trợ để gửi yêu cầu.
+      - generic [ref=e42]:
+        - region "Vị trí cần hỗ trợ" [ref=e44]:
+          - heading "Vị trí cần hỗ trợ" [level=2] [ref=e45]
+          - generic [ref=e47]:
+            - generic [ref=e48]:
+              - searchbox "Tìm địa chỉ hoặc địa điểm" [ref=e49]
+              - generic [ref=e50]: Tìm địa chỉ hoặc chạm bản đồ để đặt ghim. Vị trí tự xác nhận sau 5 giây không thao tác trên bản đồ.
+            - generic [ref=e51]:
+              - group "Chọn lớp thời tiết" [ref=e52]:
+                - button "Radar mưa" [pressed] [ref=e53] [cursor=pointer]
+                - button "Mây vệ tinh" [ref=e54] [cursor=pointer]
+                - button "Gió" [ref=e55] [cursor=pointer]
+                - button "Nhiệt độ" [ref=e56] [cursor=pointer]
+                - button "Bão" [pressed] [ref=e123] [cursor=pointer]
+              - generic:
+                - generic "Chú giải cường độ mưa":
+                  - generic: Mưa nhẹ
+                  - generic: Lớn (nguy cơ ngập)
+              - button "Dùng vị trí hiện tại" [ref=e59] [cursor=pointer]
+              - application "Bản đồ OpenStreetMap chọn vị trí" [ref=e64]:
+                - generic [ref=e66]:
+                  - generic:
+                    - region "Bản đồ"
+                - generic:
+                  - generic [ref=e67]:
+                    - button "Phóng to" [ref=e68] [cursor=pointer]: +
+                    - button "Thu nhỏ" [ref=e69] [cursor=pointer]: −
+                  - generic [ref=e70]:
+                    - link "Leaflet" [ref=e124] [cursor=pointer]:
+                      - /url: https://leafletjs.com
+                    - text: "| Radar mưa: RainViewer.com,"
+                    - link "OpenFreeMap" [ref=e129] [cursor=pointer]:
+                      - /url: https://openfreemap.org
+                    - link "© OpenMapTiles" [ref=e130] [cursor=pointer]:
+                      - /url: https://www.openmaptiles.org/
+                    - text: Data from
+                    - link "OpenStreetMap" [ref=e131] [cursor=pointer]:
+                      - /url: https://www.openstreetmap.org/copyright
+        - generic [ref=e76]:
+          - region "Tình huống" [ref=e77]:
+            - heading "Tình huống" [level=2] [ref=e78]
+            - generic [ref=e79]:
+              - text: Loại sự cố *
+              - combobox "Loại sự cố" [ref=e80]:
+                - option "Chọn loại sự cố" [selected]
+                - option "Ngập lụt"
+                - option "Sạt lở đất"
+                - option "Bão, gió lốc"
+                - option "Cháy"
+                - option "Cấp cứu y tế"
+                - option "Người bị mắc kẹt"
+                - option "Thiếu lương thực, nhu yếu phẩm"
+                - option "Khác"
+                - option "Chưa rõ"
+            - generic [ref=e81] [cursor=pointer]:
+              - generic [aria-hidden] [ref=e82]: "!"
+              - generic [ref=e83]:
+                - strong [ref=e84]: Có dấu hiệu nguy hiểm tính mạng?
+                - generic [ref=e85]: Đánh dấu theo thông tin bạn biết.
+              - checkbox "Có dấu hiệu nguy hiểm tính mạng? Đánh dấu theo thông tin bạn biết." [ref=e86]
+            - group "Nhu cầu cần hỗ trợ" [ref=e87]:
+              - generic [ref=e88]: Nhu cầu cần hỗ trợ *
+              - generic [ref=e89] [cursor=pointer]:
+                - checkbox "Cần đội đến cứu hộ tại hiện trường" [checked] [ref=e90]
+                - text: Cần đội đến cứu hộ tại hiện trường
+              - generic [ref=e91] [cursor=pointer]:
+                - checkbox "Cần hàng cứu trợ (lương thực, nước uống, vật dụng)" [ref=e92]
+                - text: Cần hàng cứu trợ (lương thực, nước uống, vật dụng)
+          - region "Chi tiết thêm" [ref=e93]:
+            - heading "Chi tiết thêm" [level=2] [ref=e94]
+            - generic [ref=e95]:
+              - generic [ref=e96]:
+                - text: Số người cần hỗ trợ Số người cần hỗ trợ
+                - spinbutton "Số người cần hỗ trợ" [ref=e97]
+              - generic [ref=e98]:
+                - generic [ref=e99]:
+                  - text: Trẻ em Trẻ em
+                  - spinbutton "Trẻ em" [ref=e100]
+                - generic [ref=e101]:
+                  - text: Người cao tuổi Người cao tuổi
+                  - spinbutton "Người cao tuổi" [ref=e102]
+            - generic [ref=e103]:
+              - text: Mô tả tình hình Mô tả tình hình
+              - textbox "Mô tả tình hình" [ref=e104]:
+                - /placeholder: Mô tả ngắn tình trạng và điều cần hỗ trợ
+              - generic [ref=e105]: 0/2.000 ký tự
+            - generic [ref=e106]:
+              - text: Ảnh hoặc video hiện trường (không bắt buộc, tối đa 5 tệp)
+              - generic [ref=e107] [cursor=pointer]:
+                - button "Ảnh hoặc video hiện trường (không bắt buộc, tối đa 5 tệp) Chọn tệp Chưa chọn tệp" [ref=e108]
+                - generic [ref=e109]: Chọn tệp
+                - generic [ref=e113]: Chưa chọn tệp
+            - generic [ref=e114]: Chưa chọn tệp
+          - region "Người liên hệ" [ref=e115]:
+            - heading "Người liên hệ" [level=2] [ref=e116]
+            - generic [ref=e117]:
+              - generic [ref=e118]:
+                - text: Họ tên người báo Họ tên người báo
+                - textbox "Họ tên người báo" [ref=e119]
+              - generic [ref=e120]:
+                - text: Số điện thoại liên hệ * Số điện thoại liên hệ
+                - textbox "Số điện thoại liên hệ" [ref=e121]:
+                  - /placeholder: "Ví dụ: 0912345678"
+  - dialog "Đăng nhập" [ref=e132]:
+    - generic [ref=e133]:
+      - button "Đóng cửa sổ" [active] [ref=e134] [cursor=pointer]: ✕
+      - generic [ref=e137]: reliva
+      - heading "Đăng nhập" [level=2] [ref=e138]
+      - generic [ref=e139]:
+        - generic [ref=e140]:
+          - text: Tên đăng nhập *
+          - textbox "Tên đăng nhập" [ref=e141]:
+            - /placeholder: Nhập tên đăng nhập
+        - generic [ref=e142]:
+          - text: Mật khẩu *
+          - generic [ref=e143]:
+            - textbox "Mật khẩu" [ref=e144]:
+              - /placeholder: Nhập mật khẩu
+            - button "Hiện mật khẩu" [ref=e145] [cursor=pointer]
+        - button "Đăng nhập" [disabled] [ref=e152]
+      - generic [ref=e153]:
+        - generic [ref=e154]: hoặc tiếp tục với
+        - generic "Đăng nhập bằng Google" [ref=e155]:
+          - generic [ref=e156]:
+            - button "Đăng nhập bằng GoogleMở trong thẻ mới" [ref=e158] [cursor=pointer]:
+              - generic [ref=e160]: Đăng nhập bằng Google
+            - iframe
+      - generic [ref=e170]:
+        - button "Quên mật khẩu?" [ref=e171] [cursor=pointer]
+        - button "Chưa có tài khoản? Đăng ký ngay" [ref=e172] [cursor=pointer]

@@ -96,6 +96,29 @@ main_compose up -d --no-deps --force-recreate response-api     # picks up OLLAMA
 
 Check: `docker stats --no-stream reliva-ollama` (about 1.4 GB while answering, measured locally) and the `c48_ai_fallback_attempts_total` metric. To turn it off, set `C48_AI_FALLBACK=off` and empty `OLLAMA_BASE_URL`; the next release removes the container (so `ContainerNotRunning` does not fire) and keeps the model in the `ollama-data` volume. The `ollama-data` volume keeps the model and is never removed by a reset.
 
+### Comparing Ollama models: `AI_PROVIDER=ollama` (no Gemini call)
+
+`AI_PROVIDER` (default `gemini`) chooses who answers SOS advisories. With `ollama`, every advisory goes to the local model only: no Gemini call and no Gemini quota used. Change `OLLAMA_MODEL` to compare models; each saved result keeps its model name. It needs `C48_AI_FALLBACK=on` plus `OLLAMA_BASE_URL` and `OLLAMA_MODEL`; without them response-api logs `AI_PROVIDER_OLLAMA_NOT_CONFIGURED` and answers nothing. The running image must already contain the `AI_PROVIDER` code (deploy a release built from it first). The variable is read when response-api starts, so changing `.env` is not enough: recreate the container (`docker restart` and `compose restart` keep the old environment and do not work).
+
+```bash
+# Host (sudo -i), after editing /opt/c48/backend/.env: AI_PROVIDER=ollama and OLLAMA_MODEL=<model>
+cd /opt/c48 && source backend/scripts/dev/lib.sh
+main_compose --profile ai-fallback up -d --wait ollama
+main_compose --profile ai-fallback exec -T ollama ollama pull <model>     # only when the model is not pulled yet
+main_compose up -d --no-deps --force-recreate response-api               # picks up AI_PROVIDER / OLLAMA_MODEL
+main_compose exec -T response-api printenv AI_PROVIDER OLLAMA_MODEL      # check the new values are live
+
+# Local stack (from backend/), same idea:
+docker compose -p c48 --env-file .env -f infra/compose.yaml --profile ai-fallback up -d ollama
+docker compose -p c48 --env-file .env -f infra/compose.yaml --profile ai-fallback exec -T ollama ollama pull <model>
+docker compose -p c48 --env-file .env -f infra/compose.yaml up -d --no-deps --force-recreate response-api
+
+# Back to Gemini: set AI_PROVIDER=gemini in .env, then recreate response-api again
+main_compose up -d --no-deps --force-recreate response-api
+```
+
+Check which model answered: Grafana panels on `c48_ai_advisory_results_total{source="ollama"}`, `c48_ai_fallback_attempts_total` and `c48_ai_fallback_duration_seconds`, or `SELECT model, count(*) FROM ai_advisory WHERE status='COMPLETED' GROUP BY 1` on `c48_response`.
+
 ### Resetting the demo data on the host
 
 The data on this host is synthetic seed data, so it can be wiped and reloaded on purpose. Use the dedicated command, as root (`sudo -i`, because `backend/.env` is mode 600), from `/opt/c48`:
