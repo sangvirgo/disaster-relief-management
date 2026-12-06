@@ -394,6 +394,8 @@ export class DonationReceiptsService {
         const dispute = await this.disputeContext(manager, id, true);
         requireReceiptPermission(session.grants, 'DONATION_REVIEW', dispute);
         if (dispute.status !== 'OPEN') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
+        for (const receipt of receipts) await this.assertNeverCounted(manager, receipt.id, session.userId);
         const [updatedRows] = await manager.query(
           `UPDATE donation_dispute SET status='RESOLVED',resolution_note=$2,resolved_by_user_id=$3,resolved_at=now()
             WHERE id=$1 AND status='OPEN' RETURNING id,status,delivery_id,resolution_note,opened_at,resolved_at`,

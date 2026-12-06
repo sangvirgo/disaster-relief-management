@@ -57,10 +57,10 @@ export class IdentitySessionGuard implements CanActivate {
     }
 
     const claims = verifyAccessToken(token, this.config);
-    let rows: Array<{ user_id: string; user_status: string; user_authz_version: number; family_authz_version: number; revoked_at: Date | null; absolute_expires_at: Date }>;
+    let rows: Array<{ user_id: string; user_status: string; must_change_password: boolean; user_authz_version: number; family_authz_version: number; revoked_at: Date | null; absolute_expires_at: Date }>;
     try {
       rows = await this.dataSource.query(
-        `SELECT sf.user_id, u.status AS user_status, u.authz_version AS user_authz_version,
+        `SELECT sf.user_id, u.status AS user_status, u.must_change_password, u.authz_version AS user_authz_version,
                 sf.authz_version AS family_authz_version, sf.revoked_at, sf.absolute_expires_at
            FROM session_family sf JOIN app_user u ON u.id = sf.user_id
           WHERE sf.id = $1 AND sf.user_id = $2`,
@@ -74,6 +74,9 @@ export class IdentitySessionGuard implements CanActivate {
         Number(session.user_authz_version) !== Number(session.family_authz_version) ||
         new Date(session.absolute_expires_at).getTime() <= Date.now()) {
       throw new AppError('SESSION_EXPIRED', { status: 401 });
+    }
+    if (session.must_change_password && !['/me', '/auth/change-password', '/auth/logout'].some((path) => request.path?.endsWith(path))) {
+      throw new AppError('FORBIDDEN', { status: 403, userMessage: 'Cần đổi mật khẩu tạm trước khi sử dụng tài khoản.' });
     }
     request.auth = { userId: session.user_id, sessionId: claims.sid, clientKind };
     return true;

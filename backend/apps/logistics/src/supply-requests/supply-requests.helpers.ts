@@ -4,6 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { grantPermissions, hasPermission, type Grant } from '@c48/identity-contracts/permissions';
 import { decimalFromUnits, quantityUnits } from '../common/quantity';
+import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import type { ResponseMission } from '../integrations/response/response-mission.client';
 import type { SupplyRequestStatus } from './supply-requests.dto';
 
@@ -278,6 +279,50 @@ export async function loadSupplyLines(manager: Pick<EntityManager, 'query'>, ids
  * Releases the unissued part of every reservation on the request (cancel and expiry). Locks cycle, then need, then
  * commitment, the same order as the need commands. Movements are attributed to `actorId`.
  */
+/** Undo only the need confirmation made by this request, if nobody changed or used that need afterward. */
+export async function restoreSupplyNeeds(
+  manager: Pick<EntityManager, 'query'>,
+  lines: readonly SupplyLineRow[],
+  actorId: string | null,
+  supplyRequestId: string,
+): Promise<void> {
+  for (const needId of new Set(lines.map((line) => line.relief_need_id))) {
+    const [audit] = await manager.query(
+      `SELECT action,reason,before_state,after_state FROM audit_log
+        WHERE entity_type='relief_need' AND entity_id=$1 ORDER BY id DESC LIMIT 1`, [needId],
+    ) as Array<{ action: string; reason: string | null; before_state: Record<string, unknown> | null; after_state: Record<string, unknown> }>;
+    if (audit?.action !== 'NEED_REQUESTED_BY_TEAM' || audit.reason !== `supply_request:${supplyRequestId}`) continue;
+    const [current] = await manager.query(
+      `SELECT requested_quantity::text,version,status FROM relief_need WHERE id=$1 FOR UPDATE`, [needId],
+    ) as Array<{ requested_quantity: string; version: number; status: string }>;
+    if (!current || current.status === 'CANCELLED' || Number(current.version) !== Number(audit.after_state.version)) continue;
+    const [other] = await manager.query(
+      `SELECT 1 FROM supply_request_line line JOIN supply_request request ON request.id=line.supply_request_id
+        WHERE line.relief_need_id=$1 AND request.id<>$2 AND request.status IN ('READY','HANDED_OVER') LIMIT 1`,
+      [needId, supplyRequestId],
+    ) as unknown[];
+    const [used] = await manager.query(
+      `SELECT 1 FROM commitment WHERE relief_need_id=$1 AND (issued_quantity>0 OR delivered_quantity>0) LIMIT 1`, [needId],
+    ) as unknown[];
+    if (other || used) continue;
+    const before = await readNeed(manager, needId);
+    const original = audit.before_state;
+    if (original) {
+      await manager.query(
+        `UPDATE relief_need SET requested_quantity=$2::numeric,source=$3,status=$4,version=version+1 WHERE id=$1`,
+        [needId, original.requested_quantity, original.source, original.status],
+      );
+    } else {
+      await manager.query(
+        `UPDATE relief_need SET status='CANCELLED',cancelled_remaining=requested_quantity,version=version+1 WHERE id=$1`,
+        [needId],
+      );
+    }
+    await writeNeedAudit(manager, actorId, original ? 'NEED_REDUCED' : 'NEED_CANCELLED', needId, before,
+      await readNeed(manager, needId), 'Phiếu yêu cầu hàng đã hủy hoặc hết hạn.');
+  }
+}
+
 export async function releaseSupplyReservations(
   manager: Pick<EntityManager, 'query'>,
   lines: readonly SupplyLineRow[],

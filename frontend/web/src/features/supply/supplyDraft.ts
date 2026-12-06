@@ -1,7 +1,7 @@
 import { quantityFitsScale } from '../../i18n/quantity.ts';
 
 export function validSupplyQuantity(value: string, scale: number): boolean {
-  return quantityFitsScale(value.trim(), scale) && Number.isFinite(Number(value)) && Number(value) > 0;
+  return quantityFitsScale(value.trim(), scale) && Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= 1000;
 }
 
 /** A visible line is either included or blocks the whole command; never submit a filtered partial request. */

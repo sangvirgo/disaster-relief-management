@@ -9,6 +9,7 @@ interface IntrospectionRow {
   user_id: string;
   display_name: string;
   status: 'ACTIVE' | 'DISABLED';
+  must_change_password: boolean;
   user_authz_version: number;
   family_authz_version: number;
   revoked_at: Date | null;
@@ -58,7 +59,7 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
 
   async introspect(input: { sid: string; sub: string }): Promise<Record<string, unknown>> {
     const rows = await this.introspectionDataSource.query(
-      `SELECT sf.user_id, u.display_name, u.status, u.authz_version AS user_authz_version,
+      `SELECT sf.user_id, u.display_name, u.status, u.must_change_password, u.authz_version AS user_authz_version,
               sf.authz_version AS family_authz_version, sf.revoked_at, sf.absolute_expires_at,
               g.id AS grant_id, g.role_code, g.scope_type, g.campaign_id
          FROM session_family sf JOIN app_user u ON u.id = sf.user_id
@@ -74,7 +75,7 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
       scope_type: row.scope_type,
       campaign_id: row.campaign_id,
     }] : []);
-    const active = first.status === 'ACTIVE' && !first.revoked_at &&
+    const active = first.status === 'ACTIVE' && !first.must_change_password && !first.revoked_at &&
       Number(first.user_authz_version) === Number(first.family_authz_version) &&
       new Date(first.absolute_expires_at).getTime() > Date.now();
     return {

@@ -277,7 +277,8 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
 
   const scaleOf = (itemId: string) => catalog.find((item) => item.id === itemId)?.scale ?? -1;
   const quantityError = (line: DraftLine) => scaleOf(line.item_id) < 0 ? 'Chưa tải được đơn vị vật phẩm. Hãy thử tải lại danh mục.'
-    : validSupplyQuantity(line.quantity, scaleOf(line.item_id)) ? '' : scaleOf(line.item_id) === 0 ? 'Nhập số nguyên lớn hơn 0.' : `Nhập số lớn hơn 0, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
+    : validSupplyQuantity(line.quantity, scaleOf(line.item_id)) ? '' : Number(line.quantity) > 1000 ? 'Mỗi vật phẩm cho một SOS tối đa 1.000 đơn vị.'
+      : scaleOf(line.item_id) === 0 ? 'Nhập số nguyên lớn hơn 0.' : `Nhập số lớn hơn 0, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
   const available = catalog.filter((item) => !lines.some((line) => line.item_id === item.id));
 
   function update(index: number, quantity: string) {

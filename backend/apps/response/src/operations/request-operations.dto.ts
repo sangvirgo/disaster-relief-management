@@ -30,6 +30,9 @@ export class RequestQueueQueryDto extends RequestOperationPageDto {
   @IsOptional() @IsIn(statuses)
   declare status?: string;
 
+  @IsOptional() @IsIn(['true', 'false'])
+  declare open_only?: string;
+
   @IsOptional() @IsIn(priorities)
   declare priority?: string;
 

@@ -16,6 +16,8 @@ const teamReasons: Record<string, string> = {
   SKILL_MISSING: 'Đội thiếu kỹ năng mà loại sự cố này yêu cầu.',
   SCOPE_MISMATCH: 'Đội nằm ngoài phạm vi chiến dịch này.',
   CONTACT_MISSING: 'Đội ngoài hệ thống chưa có đầu mối liên lạc. Cập nhật đầu mối trong mục Đội cứu hộ.',
+  POSITION_STALE_OR_MISSING: 'Cần cập nhật vị trí đội trong 30 phút gần đây.',
+  TOO_FAR: 'Đội ở cách SOS quá 10 km. Hãy chọn đội gần hơn.',
 };
 
 export function resolutionErrorCopy(code: string, details: unknown): string | undefined {

@@ -143,6 +143,7 @@ export class MissionSupplyRoutingController {
           rows.some((r: { request_id: string; status: string }) => r.request_id === t.request_id && r.status === 'HANDED_OVER'),
         ),
       unsettled: rows.some((r: { status: string; delivered_at: unknown }) => r.status === 'HANDED_OVER' && !r.delivered_at),
+      open_request: rows.some((r: { status: string }) => r.status === 'READY'),
     };
   }
 }

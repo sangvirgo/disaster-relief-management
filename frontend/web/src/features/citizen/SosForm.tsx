@@ -369,6 +369,9 @@ export function SosForm({
             Theo dõi tiến độ
           </button>
         )}
+        <button type="button" className="button secondary" onClick={() => {
+          discardDraft(); setCreated(null); setUploadReport(''); setCopyMessage('');
+        }}>Gửi SOS khác</button>
       </section>
     );
   return (

@@ -80,7 +80,8 @@ export function cleanCampaignName(value: string): string {
 }
 
 export function validateCampaignDates(startsAt: Date | string | null | undefined, endsAt: Date | string | null | undefined): void {
-  if (startsAt && endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
+  if (endsAt && (new Date(endsAt).getTime() <= Date.now() ||
+      startsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime())) {
     throw new AppError('VALIDATION_FAILED', { status: 400, fieldErrors: { ends_at: ['VALIDATION_FAILED'] } });
   }
 }

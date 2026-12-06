@@ -3,7 +3,7 @@ import { DetailCloseButton } from './DetailCloseButton';
 import { confirmAction } from './confirmAction';
 import { useModalScrollLock } from './modalScrollLock';
 
-export function DetailSurface({ modal, open, onClose, children, label = 'Chi tiết biên nhận', className = '', heading, headerActions, explicitCloseOnly = false, protectUnsaved = false, hasUnsavedChanges, canClose, scrollBody = false }: {
+export function DetailSurface({ modal, open, onClose, children, label, className = '', heading, headerActions, explicitCloseOnly = false, protectUnsaved = false, hasUnsavedChanges, canClose, scrollBody = false }: {
   label?: string; className?: string; heading?: ReactNode; modal: boolean; open: boolean; onClose: () => void; children: ReactNode; explicitCloseOnly?: boolean; protectUnsaved?: boolean; hasUnsavedChanges?: boolean;
   canClose?: () => boolean;
   headerActions?: ReactNode;
@@ -48,7 +48,7 @@ export function DetailSurface({ modal, open, onClose, children, label = 'Chi ti�
   if (!open) return null;
   return <dialog ref={ref} className={`record-detail-dialog ${className} ${scrollBody ? 'detail-surface--contained' : ''} ${closing ? 'is-closing' : ''}`}
     onChangeCapture={() => { if (protectUnsaved) setDirty(true); }}
-    aria-label={label} onCancel={(event) => {
+    aria-label={label || (typeof heading === 'string' ? heading : 'Chi tiết')} onCancel={(event) => {
       if (event.target !== event.currentTarget) return;
       event.preventDefault();
       event.stopPropagation();

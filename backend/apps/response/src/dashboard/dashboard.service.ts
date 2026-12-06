@@ -93,6 +93,10 @@ export class DashboardService {
         ), scoped AS (SELECT * FROM teams t WHERE ${tq.where})
         SELECT COUNT(*)::int AS total,
                COUNT(*) FILTER (WHERE availability = 'AVAILABLE')::int AS available,
+               COUNT(*) FILTER (WHERE availability = 'AVAILABLE'
+                 AND EXISTS (SELECT 1 FROM team_position p WHERE p.team_id=scoped.id
+                   AND p.captured_at BETWEEN now()-(${freshParam}::int * interval '1 minute') AND now())
+                 AND NOT EXISTS (SELECT 1 FROM mission m WHERE m.team_id=scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS dispatch_ready,
                COUNT(*) FILTER (WHERE availability <> 'AVAILABLE')::int AS unavailable,
                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM mission m WHERE m.team_id = scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS on_mission,
                COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM team_position p WHERE p.team_id = scoped.id
@@ -125,7 +129,7 @@ export class DashboardService {
       },
       missions: { active_by_status: toMap(msRow.active_by_status), overdue_offers: n(msRow.overdue_offers) },
       teams: {
-        total: n(tmRow.total), available: n(tmRow.available), unavailable: n(tmRow.unavailable),
+        total: n(tmRow.total), available: n(tmRow.available), dispatch_ready: n(tmRow.dispatch_ready), unavailable: n(tmRow.unavailable),
         on_mission: n(tmRow.on_mission),
         position_missing_or_stale: n(tmRow.position_missing_or_stale),
       },

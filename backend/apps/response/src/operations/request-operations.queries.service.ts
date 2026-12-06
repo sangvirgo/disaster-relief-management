@@ -59,6 +59,7 @@ export class RequestOperationsQueriesService {
     const add = (clause: (index: number) => string, value: unknown) => { values.push(value); conditions.push(clause(values.length)); };
     if (!(query.overdue === 'true' && query.review_lane === undefined)) add((index) => `r.review_lane=$${index}`, query.review_lane ?? 'NORMAL');
     if (query.status) add((index) => `r.status=$${index}`, query.status);
+    if (query.open_only === 'true') conditions.push("r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE')");
     if (query.campaign_id) add((index) => `r.campaign_id=$${index}::uuid`, query.campaign_id);
     if (query.priority) add((index) => `r.priority=$${index}`, query.priority);
     if (query.category) add((index) => `r.incident_category_code=$${index}`, query.category);

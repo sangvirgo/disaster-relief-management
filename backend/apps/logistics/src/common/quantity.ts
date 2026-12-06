@@ -26,6 +26,13 @@ export function validateQuantity(
   return value;
 }
 
+/** A workflow cap in whole item units, independent of the item's decimal scale. */
+export function assertQuantityCap(value: string, scale: number, maximum: number): void {
+  if (quantityUnits(validateQuantity(value, scale), scale) > BigInt(maximum) * 10n ** BigInt(scale)) {
+    throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: `Số lượng vượt giới hạn ${maximum.toLocaleString('vi-VN')} cho mỗi vật phẩm. Vui lòng kiểm tra lại.` });
+  }
+}
+
 export function quantityUnits(value: string, scale: number): bigint {
   const normalized = trimTrailingFractionZeros(value);
   validateQuantity(normalized, scale, { allowNegative: true, allowZero: true });

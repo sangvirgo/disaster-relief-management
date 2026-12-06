@@ -34,6 +34,10 @@ export class TeamPageQueryDto {
   /** Only teams holding every skill required by this request's incident category. */
   @IsOptional() @IsUUID('all')
   declare eligible_for_request_id?: string;
+
+  /** Keep visible teams in the page and explain missing incident skills instead of hiding them. */
+  @IsOptional() @IsIn(['true'])
+  declare include_ineligible?: 'true';
 }
 
 export class TeamMembersPageQueryDto {

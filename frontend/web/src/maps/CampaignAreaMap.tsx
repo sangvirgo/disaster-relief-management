@@ -209,7 +209,12 @@ export function CampaignAreaMap({
     const saved = viewKey ? savedViews.get(viewKey) : undefined;
     if (saved) { initialFitRef.current = true; viewChosenRef.current = true; }
     const map = L.map(containerRef.current, { center: saved ? [saved.lat, saved.lng] : [16.1, 107.7], zoom: saved?.zoom ?? 6, zoomControl: false, doubleClickZoom: false });
-    map.on('moveend', () => { if (viewKey) { const at = map.getCenter(); savedViews.set(viewKey, { lat: at.lat, lng: at.lng, zoom: map.getZoom() }); } });
+    const saveView = () => {
+      if (!viewKey) return;
+      const at = map.getCenter();
+      savedViews.set(viewKey, { lat: at.lat, lng: at.lng, zoom: map.getZoom() });
+    };
+    map.on('moveend', saveView);
     L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
     if (tileUrl) {
       L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
@@ -262,6 +267,7 @@ export function CampaignAreaMap({
     return () => {
       resize?.disconnect();
       window.clearTimeout(timer);
+      map.off('moveend', saveView);
       map.off('zoomend', updateZoom);
       map.remove();
       setMapInstance(null);

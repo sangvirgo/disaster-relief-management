@@ -1,6 +1,8 @@
 import { isSubCoordinator } from '../../auth/session';
 import { Fragment } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
+import { missionCode } from './missionCode';
+import { hasCurrentFailureReview } from './missionFailureReview';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
 import { loadTeamReporter, saveTeamReporter } from './teamReporter';
 import { Dropdown } from '../../components/ui/Dropdown';
@@ -316,11 +318,19 @@ function MissionOutcomeNote({ id }: { id: string }) {
 
 function SosCommandPopup({ spec, onSuccess, onStale }: { spec: CommandSpec; onSuccess: () => void; onStale: () => void }) {
   const [open, setOpen] = useState(false);
+  const isDetachCampaign = spec.path.endsWith('/detach-campaign');
   if (!spec.fields) return <CommandForm spec={spec} onSuccess={onSuccess} onStale={onStale} />;
   return <div className="sos-action-entry">
     <button type="button" className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' secondary command-danger' : ''}`} onClick={() => setOpen(true)}>{spec.title}</button>
-    <DetailSurface modal open={open} label={spec.title} heading={spec.heading ?? spec.title} className="sos-command-dialog" onClose={() => setOpen(false)}>
-      <CommandForm spec={{ ...spec, hideTitle: true }} onSuccess={() => { setOpen(false); onSuccess(); }} onStale={onStale} />
+    <DetailSurface modal open={open} label={spec.title} heading={isDetachCampaign ? 'Gỡ SOS khỏi chiến dịch?' : spec.heading ?? spec.title}
+      className={`sos-command-dialog${isDetachCampaign ? ' sos-command-dialog--detach' : ''}`} scrollBody={isDetachCampaign} onClose={() => setOpen(false)}>
+      {isDetachCampaign && <p className="sos-command-dialog__question">Bạn có muốn gỡ SOS này khỏi chiến dịch không?</p>}
+      <div className={isDetachCampaign ? 'sos-command-dialog__actions' : undefined}>
+        {isDetachCampaign && <button type="button" className="button secondary sos-command-dialog__cancel" onClick={() => setOpen(false)}>Giữ trong chiến dịch</button>}
+        <CommandForm spec={isDetachCampaign
+          ? { ...spec, title: 'Xác nhận gỡ', hideTitle: true, warning: undefined, successMessage: 'Đã gỡ SOS khỏi chiến dịch.' }
+          : { ...spec, hideTitle: true }} onSuccess={() => { setOpen(false); onSuccess(); }} onStale={onStale} />
+      </div>
     </DetailSurface>
   </div>;
 }
@@ -420,7 +430,8 @@ const stateFilter: Record<string, string> = {
   assign: 'TRIAGED',
 };
 const queueStatuses = [
-  ['', 'Tất cả trạng thái'],
+  ['', 'SOS đang mở'],
+  ['ALL', 'Tất cả trạng thái'],
   ['SUBMITTED', 'Chờ xác minh'],
   ['VERIFYING', 'Đang xác minh'],
   ['VERIFIED', 'Đã xác minh'],
@@ -700,7 +711,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setLoading(true);
     setError('');
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
-    if (queueStatus) params.set('status', queueStatus);
+    if (queueStatus && queueStatus !== 'ALL') params.set('status', queueStatus);
+    if (page === 'queue' && !queueStatus) params.set('open_only', 'true');
     if (cursor) params.set('cursor', cursor);
     if (reviewLane) params.set('review_lane', reviewLane);
     if (overdue) params.set('overdue', 'true');
@@ -745,7 +757,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               url.searchParams.set('sos_tab', 'dispatch');
               window.history.replaceState(null, '', url);
             }
-            setQueueStatus(value.status);
+            // Keep the work queue searchable after a transition; narrowing to the just-saved
+            // status hides the next SOS and makes an exact-code search appear to fail.
+            setQueueStatus('');
             setCursor('');
             setUpdateMessage(reason === 'success'
                 ? `Đã cập nhật. Trạng thái hiện tại: ${requestStatusLabel(value.status)}.`
@@ -997,6 +1011,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const completedInCurrentCycle = Boolean(detail && completionCheck &&
     completionCheck.cycle === detail.work_cycle);
   const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
+  const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
+    m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
   const showTeamCandidates = !latestCompletedMissionId ||
     (completionCheck && !completionCheck.error && (!completedInCurrentCycle || showAdditionalDispatch));
   function openRequest(id: string) {
@@ -1247,8 +1263,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   ? detail.handled_by === currentUserId ? 'Bạn' : detail.handled_by_name || 'Điều phối viên khác'
                   : 'Chưa có'}</strong>
                   {detail.handled_by === currentUserId && claimActive(detail)
-                    ? <button type="button" className="text-action" disabled={claimBusy} onClick={() => void runClaim('release')}>Trả về hàng đợi</button>
-                    : !claimBlockedBy(detail, currentUserId) && <button type="button" className="text-action" disabled={claimBusy}
+                    ? <button type="button" className="button secondary small sos-head__meta-action sos-head__meta-action--release" disabled={claimBusy} onClick={() => void runClaim('release')}>Trả về hàng đợi</button>
+                    : !claimBlockedBy(detail, currentUserId) && <button type="button" className="button secondary small sos-head__meta-action sos-head__meta-action--claim" disabled={claimBusy}
                       title="Bạn cũng tự được ghi nhận khi xác minh, đặt ưu tiên hoặc giao đội." onClick={() => void runClaim('claim')}>Nhận xử lý</button>}
                   {claimBlockedBy(detail, currentUserId) && <em> (bạn chỉ xem)</em>}
                 </div>}
@@ -1257,6 +1273,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
                   <p className="notice" role="status">Đội đã hoàn thành nhiệm vụ cứu hộ. SOS chưa kết thúc{detail.needs_relief_supplies ? '; nhu cầu vật tư được theo dõi riêng.' : '.'}</p>
                 )}
+              {unreviewedFailures.length > 0 && <p className="notice warning" role="status">
+                Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Giao đội và theo dõi”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
+              </p>}
             </header>
             {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
                   <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
@@ -1794,7 +1813,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       service: 'response',
                       path: `/requests/${detail.id}/missions`,
                       version: detail.version,
-                      warning: `Xác nhận giao yêu cầu ${detail.tracking_code} cho ${team.name}?`,
                       fields: [{ name: 'override_reason', label: 'Lý do chọn đội ngoài hệ thống', type: 'textarea', required: true, maxLength: 2000,
                         placeholder: 'Ví dụ: đã gọi đầu mối, đội xác nhận đang ở gần khu vực và nhận hỗ trợ.' }],
                       build: (values) => ({ team_id: team.id, override_reason: values.override_reason.trim() }),
@@ -1834,7 +1852,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <thead><tr><th scope="col">Đội / nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm giao</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>{detail.active_missions.items.slice(Number(activeOffset || 0), Number(activeOffset || 0) + LIST_PAGE_SIZE).map(m => <Fragment key={m.id}>
                     <tr id={`active-mission-${m.id}`}>
-                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>NV-{m.id.slice(0, 8)}</small></th>
+                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>{missionCode(m.id)}</small></th>
                       <td><StatusBadge status={m.status} /></td><td>{timeLabel(m.created_at)}</td>
                       <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} revision={revision} onSuccess={done} onStale={refreshAfterConflict} /></div></td>
                     </tr>
@@ -1854,6 +1872,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         <th scope="col">Trạng thái</th>
                         <th scope="col">Thời điểm</th>
                         <th scope="col">Ghi nhận / Lý do</th>
+                        <th scope="col">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1861,7 +1880,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         const notes = [
                           mission.last_reason ? (mission.status === 'DECLINED' ? `Lý do từ chối: ${mission.last_reason}` : mission.last_reason) : '',
                           mission.last_outcome_note ?? '',
-                          mission.override_reason ? `Đổi đội đề xuất: ${mission.override_reason}` : '',
+                          mission.override_reason ? `Lý do chọn đội: ${mission.override_reason}` : '',
                         ]
                           .map((value) => value.trim())
                           .filter((value, index, list) => Boolean(value) && list.indexOf(value) === index);
@@ -1871,7 +1890,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           <tr key={mission.id}>
                             <th scope="row">
                               {mission.team_name}
-                              <small>{label(mission.mission_kind)}</small>
+                              <small>{missionCode(mission.id)} · {label(mission.mission_kind)}</small>
                             </th>
                             <td>
                               {label(mission.status)}
@@ -1882,6 +1901,27 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               {mission.last_occurred_at && <small>Cập nhật: {timeLabel(mission.last_occurred_at)}</small>}
                             </td>
                             <td>{notes.length > 0 ? notes.join(' · ') : (needFallbackNote ? <MissionOutcomeNote id={mission.id} /> : '—')}</td>
+                            <td>{unreviewedFailures.some(row => row.id === mission.id) ? command({
+                              title: 'Rà soát thất bại', heading: `Rà soát ${missionCode(mission.id)}`,
+                              service: 'response', path: `/missions/${mission.id}/review-failure`,
+                              fields: [
+                                { name: 'disposition', label: 'Kết luận rà soát', type: 'select', required: true,
+                                  options: [
+                                    { value: 'NO_FURTHER_ACTION', label: 'Không cần hành động thêm' },
+                                    { value: 'REPLACED', label: 'Đã có nhiệm vụ thay thế hoàn thành' },
+                                    { value: 'REFERRED', label: 'Đã chuyển cơ quan chức năng' },
+                                  ] },
+                                { name: 'replacement_mission_id', label: 'Nhiệm vụ thay thế', type: 'select',
+                                  requiredWhen: { field: 'disposition', values: ['REPLACED'] },
+                                  visibleWhen: { field: 'disposition', value: 'REPLACED' },
+                                  options: detail.mission_history!.items.filter(row => row.id !== mission.id && row.status === 'COMPLETED' && row.work_cycle === detail.work_cycle)
+                                    .map(row => ({ value: row.id, label: `${missionCode(row.id)} · ${row.team_name}` })) },
+                                { name: 'reason', label: 'Lý do kết luận', type: 'textarea', required: true, maxLength: 2000 },
+                              ],
+                              build: values => ({ expected_version: detail.version, request_id: detail.id,
+                                disposition: values.disposition, reason: values.reason,
+                                ...(values.disposition === 'REPLACED' ? { replacement_mission_id: values.replacement_mission_id } : {}) }),
+                            }) : '—'}</td>
                           </tr>
                         );
                       })}

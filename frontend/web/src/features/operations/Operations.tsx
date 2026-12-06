@@ -190,6 +190,7 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
 
 export function Operations({ page, user }: { page: string; user: Me }) {
   const rights = roles(user);
+  const reviewerOnly = rights.has('REVIEWER') && !rights.has('OPERATIONS_MANAGER');
   const [asset] = useUrlView('view', assetViews, 'warehouses');
   const [reviewTab, setReviewTab] = useUrlView('view', reviewViews, 'all');
   const [report, setReport] = useUrlView('view', reportViews, 'stock-summary');
@@ -273,7 +274,8 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       ['campaigns', 'response', '/campaigns'],
       ['publicCampaigns', 'response', '/public/campaigns'],
     ] as const;
-    void Promise.allSettled(sources.map(([, service, path]) => fetchAll<Row>(service, path))).then((results) => {
+    void Promise.allSettled(sources.map(([key, service, path]) =>
+      reviewerOnly && key === 'warehouses' ? Promise.resolve([] as Row[]) : fetchAll<Row>(service, path))).then((results) => {
       if (!live) return;
       const options: Record<string, { value: string; label: string }[]> = {};
       results.forEach((result, index) => {
@@ -325,7 +327,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       referenceCache.set(user.id, { expiresAt: Date.now() + 30_000, options });
     });
     return () => { live = false; };
-  }, [revision, user.id]);
+  }, [revision, user.id, reviewerOnly]);
   const warehouseOptions = [...(references.warehouses || [])];
   useEffect(() => {
     if (!initialReportFilters.current.warehouse && warehouseOptions.length) {

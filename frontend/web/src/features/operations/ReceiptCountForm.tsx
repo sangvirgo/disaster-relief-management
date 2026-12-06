@@ -141,6 +141,10 @@ export function ReceiptCountForm({
     }
     if (line.condition_note.length > 1000)
       fieldErrors[`${index}.condition_note`] = 'Ghi chú tình trạng không được vượt quá 1.000 ký tự.';
+    if ((Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0) && !line.condition_note.trim())
+      fieldErrors[`${index}.condition_note`] = 'Ghi rõ lý do tạm giữ hoặc từ chối vật phẩm.';
+    if (Number(line.accepted_quantity) > 0 && line.expiry_date && line.expiry_date <= new Date().toISOString().slice(0, 10))
+      fieldErrors[`${index}.expiry_date`] = 'Vật phẩm hết hạn không được tiếp nhận vào tồn kho.';
     const quantities = [line.counted_quantity, line.accepted_quantity, line.held_quantity, line.rejected_quantity];
     if (quantities.every((quantity) => quantity.trim() && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(quantity.trim())) &&
       Math.abs(Number(line.counted_quantity) - Number(line.accepted_quantity) - Number(line.held_quantity) - Number(line.rejected_quantity)) > 1e-9)

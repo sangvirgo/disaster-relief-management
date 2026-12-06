@@ -73,6 +73,7 @@ describe('MissionsCommandsService UPDATE RETURNING handling', () => {
         id: teamId, reporting_mode: 'COORDINATOR',
         availability: 'AVAILABLE', status: 'ACTIVE', external_contact_note: 'Liên hệ điều phối',
       }];
+      if (sql.includes('FROM team_position p CROSS JOIN request_subject s')) return [{ fresh: true, distance_m: 500 }];
       if (sql.includes('FROM incident_category_skill')) return [];
       if (sql.includes('FROM mission WHERE team_id=$1')) return [];
       if (sql.startsWith('INSERT INTO mission')) return [{

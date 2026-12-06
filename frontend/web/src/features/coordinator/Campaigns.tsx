@@ -121,6 +121,8 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
       { name: 'radius_m', label: 'Bán kính tự động gắn (500–300.000 m)', type: 'number', min: 500, max: 300000, integer: true },
     ],
     build: (values) => {
+      if (values.ends_at && new Date(values.ends_at).getTime() <= Date.now())
+        throw new Error('Thời điểm kết thúc chiến dịch phải nằm trong tương lai.');
       if (values.starts_at && values.ends_at && new Date(values.ends_at) <= new Date(values.starts_at))
         throw new Error('Thời điểm kết thúc phải sau thời điểm bắt đầu.');
       const center = centerFromValue(values.center);

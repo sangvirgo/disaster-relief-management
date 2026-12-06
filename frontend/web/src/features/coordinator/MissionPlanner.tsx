@@ -3,6 +3,7 @@ import { api, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { DetailSurface } from '../../components/DetailSurface';
+import { missionCode } from './missionCode';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Badge } from '../../components/ui/Badge';
 import { PriorityBadge } from '../../components/PriorityBadge';
@@ -428,7 +429,7 @@ export function MissionPlanner<T extends RouteTeam>({
               <tbody>
                 {drafts.map((d) => (
                   <tr key={d.id}>
-                    <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>NV-{d.id.slice(-8).toUpperCase()}</th>
+                    <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>{missionCode(d.id)}</th>
                     <td>{d.requests.length}</td>
                     <td>{stateLabel[d.status]}</td>
                     <td>

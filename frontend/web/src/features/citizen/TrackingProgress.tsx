@@ -15,7 +15,7 @@ type Tracking = {
 const STEPS: Array<{ title: string; statuses: string[] }> = [
   { title: 'Đã tiếp nhận', statuses: ['SUBMITTED'] },
   { title: 'Đang xác minh', statuses: ['VERIFYING'] },
-  { title: 'Đã xác minh', statuses: ['VERIFIED', 'TRIAGED'] },
+  { title: 'Đã xác minh', statuses: ['VERIFIED'] },
   { title: 'Đội cứu hộ', statuses: ['DISPATCHED', 'IN_PROGRESS', 'RESOLVING'] },
   { title: 'Hoàn tất', statuses: ['RESOLVED', 'CLOSED'] },
 ];
@@ -40,12 +40,14 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [data.tracking_code]);
   const stopped = STOPPED.includes(data.status);
-  const current = STEPS.findIndex((step) => step.statuses.includes(data.status));
+  const current = data.status === 'TRIAGED' ? 3 : STEPS.findIndex((step) => step.statuses.includes(data.status));
+  const visibleCurrent = data.rescue_progress?.completed && current >= 3 ? Math.max(current, 3) : current;
   const progress = rescueProgressMessage(data.status, data.rescue_progress);
   const nextStep = progress ? (data.rescue_progress!.active > 0
     ? 'Làm theo hướng dẫn của đội khi gặp. Nếu tình huống thay đổi, hãy bổ sung thông tin.'
     : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.') : NEXT_STEP[data.status];
-  const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+  const eventRank: Record<string, number> = { REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3 };
+  const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || (eventRank[b.event_type] || 0) - (eventRank[a.event_type] || 0));
   const latest = events[0];
   async function copy() {
     try { await navigator.clipboard.writeText(data.tracking_code); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
@@ -66,9 +68,9 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
 
     {onUpdate && <button type="button" className="button tracking-quick-update" onClick={onUpdate}>Cập nhật tình hình</button>}
     {!stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
-      {STEPS.map((step, index) => <li key={step.title} className={index < current ? 'is-done' : index === current ? 'is-current' : ''}
-        aria-current={index === current ? 'step' : undefined}>
-        <span className="tracking-steps__dot" aria-hidden="true">{index < current ? '✓' : index + 1}</span>
+      {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
+        aria-current={index === visibleCurrent ? 'step' : undefined}>
+        <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent ? '✓' : index + 1}</span>
         <span>{step.title}</span>
       </li>)}
     </ol>}

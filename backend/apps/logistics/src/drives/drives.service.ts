@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult, ResourceRef } from '@c48/technical/idempotency/idempotency';
-import { validateQuantity } from '../common/quantity';
+import { assertQuantityCap } from '../common/quantity';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { DriveItemDto, CreateDriveDto, PatchDriveDto, DriveReasonActionDto, DriveVersionActionDto } from './drives.dto';
 import { ResponseCampaign, LogisticsResponseCampaignClient } from '../integrations/response/response-campaign.client';
@@ -232,6 +232,9 @@ export class DrivesService {
         requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', current);
         assertExpectedVersion(current.version, dto.expected_version);
         const status = this.nextStatus(current.status, action);
+        if ((action === 'open' || action === 'resume') && current.closes_at && new Date(current.closes_at).getTime() <= Date.now()) {
+          throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Hạn kết thúc đợt quyên góp đã qua. Vui lòng cập nhật thời gian.' });
+        }
         const campaignStatus = campaign?.status ?? current.campaign_status;
         const [updated] = await manager.query(
           `UPDATE donation_drive SET status=$3,campaign_status=$4,
@@ -268,7 +271,8 @@ export class DrivesService {
   }
 
   private validateWindow(opensAt: Date | string | null, closesAt: Date | string | null): void {
-    if (opensAt && Number.isNaN(new Date(opensAt).getTime()) || closesAt && Number.isNaN(new Date(closesAt).getTime()) ||
+    if (closesAt && new Date(closesAt).getTime() <= Date.now() ||
+        opensAt && Number.isNaN(new Date(opensAt).getTime()) || closesAt && Number.isNaN(new Date(closesAt).getTime()) ||
         opensAt && closesAt && new Date(closesAt).getTime() <= new Date(opensAt).getTime()) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
@@ -285,7 +289,7 @@ export class DrivesService {
     ) as Array<{ item_id: string; scale: number }>;
     if (rows.length !== items.length) throw new AppError('NOT_FOUND', { status: 404 });
     const scales = new Map(rows.map((row) => [row.item_id, row.scale]));
-    for (const line of items) validateQuantity(line.target_quantity, scales.get(line.item_id)!);
+    for (const line of items) assertQuantityCap(line.target_quantity, scales.get(line.item_id)!, 100000);
     return items;
   }
 

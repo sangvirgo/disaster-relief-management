@@ -63,6 +63,7 @@ interface MissionRow {
   version: number;
   created_at: Date | string;
   suggested_team_id: string | null;
+  coordinator_user_id?: string | null;
 }
 
 type ChangeMode = 'LEADER' | 'ON_BEHALF' | 'ASSIGN';
@@ -158,6 +159,16 @@ export class MissionsCommandsService {
     if (team.status !== 'ACTIVE') throw this.teamNotEligible('INACTIVE');
     if (team.availability !== 'AVAILABLE') throw this.teamNotEligible('UNAVAILABLE');
     if (team.reporting_mode === 'COORDINATOR' && !team.external_contact_note?.trim()) throw this.teamNotEligible('CONTACT_MISSING');
+    if (team.reporting_mode === 'COORDINATOR') {
+      const position = await manager.query(
+        `SELECT p.captured_at >= clock_timestamp() - interval '30 minutes' AND p.captured_at <= clock_timestamp() AS fresh,
+                ST_Distance(p.location,s.location)::float8 AS distance_m
+           FROM team_position p CROSS JOIN request_subject s WHERE p.team_id=$1 AND s.request_id=$2`,
+        [team.id, requestId],
+      ) as Array<{ fresh: boolean; distance_m: number }>;
+      if (!position[0]?.fresh) throw this.teamNotEligible('POSITION_STALE_OR_MISSING');
+      if (Number(position[0].distance_m) > 10_000) throw this.teamNotEligible('TOO_FAR');
+    }
 
     const missingSkills = await manager.query(
       `SELECT 1 FROM incident_category_skill required
@@ -277,7 +288,7 @@ export class MissionsCommandsService {
     }
 
     const missions = await manager.query(
-      `SELECT id,request_id,team_id,work_cycle,status,mission_kind,version,created_at,suggested_team_id,is_routed
+      `SELECT id,request_id,team_id,work_cycle,status,mission_kind,version,created_at,suggested_team_id,is_routed,coordinator_user_id
          FROM mission WHERE id=$1 AND request_id=$2 AND team_id=$3 FOR UPDATE`, [missionId, requestId, teamId],
     ) as MissionRow[];
     const mission = missions[0];
@@ -310,6 +321,15 @@ export class MissionsCommandsService {
       manager, missionId, session.userId, mission.status, change.target, change.recordedBasis ?? null,
       reason, outcomeNote, change.occurredAt ?? null, change.reportedBy ?? null,
     );
+
+    if (change.target === 'FAILED' && mission.coordinator_user_id) {
+      await manager.query(
+        `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
+         VALUES ($1,$2,$3,'MISSION_FAILED',jsonb_build_object('text_code','MISSION_FAILED','mission_id',$2::uuid,'request_id',$4::uuid))
+         ON CONFLICT DO NOTHING`,
+        [mission.coordinator_user_id, missionId, Number(mission.version) + 1, requestId],
+      );
+    }
 
     await this.recomputeRequest(manager, request, session.userId, missionId);
     return { status: 200, value: this.commandView(updated!), resource: { type: 'mission', id: missionId } };
@@ -413,7 +433,7 @@ export class MissionsCommandsService {
     };
   }
 
-  private teamNotEligible(reason: 'INACTIVE' | 'UNAVAILABLE' | 'SCOPE_MISMATCH' | 'SKILL_MISSING' | 'CONTACT_MISSING'): AppError {
+  private teamNotEligible(reason: 'INACTIVE' | 'UNAVAILABLE' | 'SCOPE_MISMATCH' | 'SKILL_MISSING' | 'CONTACT_MISSING' | 'POSITION_STALE_OR_MISSING' | 'TOO_FAR'): AppError {
     return new AppError('TEAM_NOT_ELIGIBLE', { status: 409, details: { reason } });
   }
 }

@@ -1496,7 +1496,7 @@ function normalizeSubview(url: URL, workspace: Workspace, page: string, user: Me
     url.searchParams.delete('campaign_tab');
   if (!(workspace === 'coordinator' && page === 'campaigns' && ['areas', 'density'].includes(url.searchParams.get('map_layer') || ''))) url.searchParams.delete('map_layer');
   const allowedViews: readonly string[] = workspace === 'citizen' && page === 'drives' ? donationViews
-    : (workspace === 'volunteer' || workspace === 'coordinator') && page === 'notices' ? noticeViews
+    : (workspace === 'citizen' || workspace === 'volunteer' || workspace === 'coordinator') && page === 'notices' ? noticeViews
     : workspace === 'volunteer' && page === 'missions' ? missionViews
     : workspace === 'operations' && page === 'assets' ? assetViews
     : workspace === 'operations' && page === 'reports' ? reportViews
@@ -1570,7 +1570,7 @@ function App() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', purge); };
   }, []);
   const [user, setUser] = useState<Me | null>(null);
-  const noticeCount = useUnreadNoticeCount(user && (roles(user).has('VOLUNTEER') || roles(user).has('COORDINATOR')) ? user.id : null);
+  const noticeCount = useUnreadNoticeCount(user && (roles(user).has('CITIZEN') || roles(user).has('VOLUNTEER') || roles(user).has('COORDINATOR')) ? user.id : null);
   const supplyGapCount = useSupplyGapCount(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
@@ -2142,7 +2142,7 @@ function App() {
                   <Coordinator key={`${selected.id}:${selectedRequestId}`} page={selected.id} currentUserId={user!.id}
                     user={user!} initialRequestId={selectedRequestId}
                     canSeeUnassigned={user!.grants.some((grant) => grant.role_code === 'COORDINATOR' && grant.scope_type === 'SYSTEM' && !grant.campaign_id)} />
-                ) : ['volunteer', 'coordinator'].includes(workspace) &&
+                ) : ['citizen', 'volunteer', 'coordinator'].includes(workspace) &&
                   selected.id === 'notices' ? (
                   <Notices key={workspace} onOpenRequest={workspace === 'coordinator' ? (requestId) => {
                     setSelectedRequestId(requestId);

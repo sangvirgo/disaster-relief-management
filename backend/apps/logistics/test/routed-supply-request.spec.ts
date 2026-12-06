@@ -24,6 +24,26 @@ describe('routed supply request membership', () => {
     const service=new SupplyRequestsService({} as never,idem as never,sessions as never,{getMission:async()=>({...mission,request_id:'not-in-plan'})} as never,{} as never);
     await expect(service.create({mission_id:'mission',request_id:'not-in-plan',warehouse_id:'warehouse',lines:[{item_id:'rice',quantity:'1'}]},{idempotencyKey:'key'} as never)).rejects.toMatchObject({code:'SUPPLY_TARGET_REQUIRED'});
   });
+  it('authorizes remaining targets after the anchor SOS is completed', async () => {
+    const admit = jest.fn(async (requestId: string) => {
+      if (requestId === 'completed-anchor') throw Object.assign(new Error('Forbidden'), { code: 'FORBIDDEN' });
+      return { request_id: requestId, work_cycle: 1, campaign_id: 'campaign' };
+    });
+    const idem = { execute: jest.fn(async (_source: unknown, command: IdempotentCommand<Record<string, unknown>>) =>
+      command.execute({ query: async (sql: string) => {
+        if (sql.includes('FROM fulfillment_cycle WHERE request_id=$1')) return [{ id: 'cycle', request_id: 'remaining', work_cycle: 1, campaign_id: 'campaign', state: 'OPEN' }];
+        if (sql.includes('SELECT id FROM supply_request WHERE mission_id=$1')) return [{ id: 'already-open' }];
+        return [];
+      } } as never)) };
+    const missionView = { ...mission, request_id: 'completed-anchor', supply_targets: [{ request_id: 'remaining', work_cycle: 1 }] };
+    const service = new SupplyRequestsService({} as never, idem as never, sessions as never,
+      { getMission: async () => missionView } as never, { admit } as never);
+    await expect(service.create({ mission_id: 'mission', warehouse_id: 'warehouse', lines: [
+      { request_id: 'remaining', item_id: 'water', quantity: '1' },
+    ] }, { idempotencyKey: 'key' } as never)).rejects.toMatchObject({ code: 'SUPPLY_REQUEST_EXISTS' });
+    expect(admit).toHaveBeenCalledWith('remaining', 1, expect.anything());
+    expect(admit).not.toHaveBeenCalledWith('completed-anchor', 1, expect.anything());
+  });
   it('creates one pickup code and splits limited stock across two SOS lines', async()=>{
     const targets=[{request_id:'sos-a',work_cycle:1},{request_id:'sos-b',work_cycle:1}];
     const createdLines: unknown[][]=[];

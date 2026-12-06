@@ -597,6 +597,18 @@
 .sos-head__fact .sos-strip__action { border: 0; padding: 0; margin: 0; min-width: 0; }
 .sos-head__fact .text-action, .sos-head__fact .button { font-size: 12px; padding: 0; min-height: 24px; }
 .sos-head__fact .command-form { border: 0; padding: 0; margin: 0; background: none; }
+.sos-head__fact .sos-strip__action .button,
+.sos-head__fact .sos-head__meta-action { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; height: auto; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 12.5px; line-height: 1.3; font-weight: 700; text-decoration: none; cursor: pointer; }
+.sos-head__fact .sos-strip__action .button { border-color: #f4bd69; background: #fff0d9; color: #9a3412; }
+.sos-head__fact .sos-strip__action .button:hover:not(:disabled) { border-color: #e7a33c; background: #ffe3b5; color: #7c2d12; text-decoration: none; }
+.sos-head__fact .sos-head__meta-action--claim { border-color: #b9d3ff; background: #e7f0ff; color: #1d4ed8; }
+.sos-head__fact .sos-head__meta-action--claim:hover:not(:disabled) { border-color: #8fb9f8; background: #d8e9ff; color: #1e40af; }
+.sos-head__fact .sos-head__meta-action--release { border-color: #f3d49c; background: #fff5e8; color: #9a5615; }
+.sos-head__fact .sos-head__meta-action--release:hover:not(:disabled) { border-color: #e7bd73; background: #ffebce; color: #7c3f0c; }
+.sos-head__fact .sos-strip__action .button:focus-visible,
+.sos-head__fact .sos-head__meta-action:focus-visible { outline: 3px solid #8bb8ff; outline-offset: 2px; }
+.sos-head__fact .sos-head__meta-action:disabled,
+.sos-head__fact .sos-strip__action:disabled .button { opacity: .5; cursor: not-allowed; }
 .dispatch-table thead th { text-align: left; vertical-align: bottom; line-height: 1.4; }
 .dispatch-table :is(th,td).numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dispatch-table th:first-child { width: 32%; }
@@ -765,6 +777,14 @@
 .sos-command-dialog .command-form { margin: 0; padding: 0; border: 0; }
 .sos-command-dialog .command-form label { text-align: left; justify-self: stretch; }
 .sos-command-dialog .command-form > .button { justify-self: end; }
+.sos-command-dialog--detach .detail-surface-body { padding: 0; }
+.sos-command-dialog--detach .sos-command-dialog__question { margin: 0 0 20px; color: var(--color-text-secondary); line-height: 1.5; }
+.sos-command-dialog--detach .sos-command-dialog__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.sos-command-dialog--detach .command-form { display: block; width: auto; }
+dialog.record-detail-dialog.sos-command-dialog--detach .sos-command-dialog__actions .button { min-height: 40px; padding: 8px 14px; border-radius: 8px; font-size: 14px; text-decoration: none; }
+dialog.record-detail-dialog.sos-command-dialog--detach .sos-command-dialog__cancel { border: 1px solid var(--color-surface-border); background: #fff; color: var(--color-text-secondary); }
+dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button { border: 1px solid #e7a33c; background: #fff0d9; color: #9a3412; }
+dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:hover:not(:disabled) { border-color: #d97706; background: #ffe3b5; color: #7c2d12; }
 .external-teams__step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .external-teams .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0; padding: 10px 14px; font-size: 14px; }
 .external-teams__table tr.is-picked > * { background: #eff6ff; }

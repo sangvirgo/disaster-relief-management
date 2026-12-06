@@ -188,6 +188,18 @@ dialog.record-detail-dialog:not(.detail-surface--contained) > :is(.detail-surfac
   background: var(--color-surface-card, #fff);
   pointer-events: none;
 }
+/* The body scrolls behind sticky headings. Cover their bottom margin as well. */
+dialog.record-detail-dialog:not(.detail-surface--contained):not(.operations-management-dialog) > :is(.detail-surface-header, .admin-detail-heading)::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: var(--color-surface-card, #fff);
+  border-bottom: 1px solid var(--color-surface-border, #dce4ee);
+  pointer-events: none;
+}
 dialog.record-detail-dialog.donation-tracking-dialog,
 dialog.record-detail-dialog.tracking-update-dialog { --detail-dialog-padding: 24px; }
 dialog.record-detail-dialog > .detail-surface-header > h2 { min-width: 0; overflow-wrap: anywhere; }
@@ -224,29 +236,33 @@ dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) 
   overscroll-behavior: contain;
 }
 
-/* Keep the two public donation actions side by side in the table row. */
-.donation-drives-table .donation-drive-actions { flex-wrap: nowrap; gap: 5px; }
+/* Keep both actions and their labels on one line at every table width. */
+.donation-drives-table .donation-drive-actions { flex-wrap: nowrap; gap: 6px; width: max-content; }
 .donation-drives-table .donation-drive-actions .button {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 5px 4px;
-  font-size: 11px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  padding: 7px 10px;
+  font-size: 12px;
   text-align: center;
-  white-space: normal;
-  line-height: 1.15;
+  white-space: nowrap;
+  line-height: 1.2;
 }
+.donation-drive-action__compact { display: none; }
 .donation-drive-mobile-meta { display: none; }
 @media (max-width: 640px) {
   .donation-drives-table { min-width: 0 !important; width: 100%; table-layout: fixed; }
   .donation-drives-table :is(th,td):nth-child(2),
   .donation-drives-table :is(th,td):nth-child(3),
   .donation-drives-table :is(th,td):nth-child(4) { display: none; }
-  .donation-drives-table :is(th,td):first-child { width: 54%; }
-  .donation-drives-table :is(th,td):last-child { width: 46%; }
+  .donation-drives-table :is(th,td):first-child { width: 46%; }
+  .donation-drives-table :is(th,td):last-child { width: 54%; }
   .donation-drives-table :is(th,td) { padding: 10px 6px; overflow-wrap: anywhere; }
   .donation-drive-mobile-meta { display: block; margin-top: 6px; color: var(--color-text-secondary); font-weight: 400; }
-  .donation-drives-table .donation-drive-actions { width: 100%; }
-  .donation-drives-table .donation-drive-actions .button { min-height: 42px; }
+  .donation-drives-table .donation-drive-actions { width: max-content; max-width: 100%; }
+  .donation-drives-table .donation-drive-actions .button { min-height: 42px; padding-inline: 8px; }
+  .donation-drives-table .donation-drive-action__full { display: none; }
+  .donation-drives-table .donation-drive-action__compact { display: inline; }
 }
 .routed-mission-actions { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; }
 .routed-mission-actions > .button { flex: 0 1 auto !important; width: auto !important; max-width: 100%; }
@@ -256,8 +272,7 @@ dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) 
 .opening-stock-form > .form-actions { justify-content: flex-end; margin-top: 12px; }
 .receipt-detail-summary { margin-bottom: 16px; }
 .map-legend > summary { user-select: none; -webkit-user-select: none; }
-dialog.record-detail-dialog.campaign-management-dialog > .detail-surface-header { position: sticky; top: 0; z-index: 12; margin: 0 0 16px !important; padding: 12px 0 14px !important; background: #fff; }
-dialog.record-detail-dialog.campaign-management-dialog > .detail-surface-header::before { display: none; }
+dialog.record-detail-dialog.campaign-management-dialog:not(.detail-surface--contained) > .detail-surface-header { position: sticky; top: 0; z-index: 12; margin: 0 0 16px !important; padding: 12px 0 14px !important; background: #fff; }
 .operations-workspace .list-toolbar > .list-filters { flex-basis: 100%; }
 .operations-workspace .list-filters .filter-search { flex: 1 1 300px; }
 .operations-workspace .list-filters .filter-bar__select { flex: 1 1 170px; min-width: 145px; }

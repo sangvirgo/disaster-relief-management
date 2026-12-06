@@ -5,14 +5,14 @@ import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { requireIdempotencyKey } from '@c48/technical/http/response-headers';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
-import { decimalFromUnits, quantityUnits, validateQuantity } from '../common/quantity';
+import { assertQuantityCap, decimalFromUnits, quantityUnits, validateQuantity } from '../common/quantity';
 import { LogisticsResponseMissionClient, ResponseMission } from '../integrations/response/response-mission.client';
 import { lockCycle } from '../needs/need-estimate-batch';
 import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import { ResponseAdmission, ResponseAdmissionClient } from '../needs/response-admission.client';
 import { CancelSupplyRequestDto, CreateSupplyRequestDto, DeliverSupplyRequestDto, HandOverSupplyRequestDto } from './supply-requests.dto';
 import {
-  chooseWarehouse, loadSupplyLines, loadSupplyRequest, needStatus, newPickupCode, releaseSupplyReservations, requestState,
+  chooseWarehouse, loadSupplyLines, loadSupplyRequest, needStatus, newPickupCode, releaseSupplyReservations, restoreSupplyNeeds, requestState,
   requireHandover, SUPPLY_MISSION_STATUSES, SUPPLY_REQUEST_EXPIRY_HOURS, supplyActor, SupplyRequestCommand, SupplyRequestRow,
   teamView, WantedLine, WarehouseCandidate, warehouseQueueView, writeSupplyAudit,
 } from './supply-requests.helpers';
@@ -97,11 +97,16 @@ export class SupplyRequestsService {
       const lineKeys = dto.lines.map(line => `${line.request_id ?? mission.request_id}:${line.item_id}`);
       if (new Set(lineKeys).size !== lineKeys.length) throw new AppError('SUPPLY_DUPLICATE_ITEM', { status: 400 });
       onBehalf = supplyActor(session.grants, session.userId, mission).onBehalf;
-      admission = await this.admission.admit(mission.request_id, mission.work_cycle, session.identityHeaders);
-      targetAdmissions.set(mission.request_id, admission);
+      // A routed mission may have completed its anchor SOS before reaching the warehouse.
+      // Authorize the remaining supply targets, never a completed stop.
+      const firstTarget = mission.is_routed ? mission.supply_targets?.[0] :
+        { request_id: mission.request_id, work_cycle: mission.work_cycle };
+      if (!firstTarget) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+      admission = await this.admission.admit(firstTarget.request_id, firstTarget.work_cycle, session.identityHeaders);
+      targetAdmissions.set(firstTarget.request_id, admission);
       if (mission.is_routed) {
         for (const target of mission.supply_targets ?? []) {
-          if (target.request_id !== mission.request_id) {
+          if (target.request_id !== firstTarget.request_id) {
             const admitted = await this.admission.admit(target.request_id, target.work_cycle, session.identityHeaders);
             if (admitted.campaign_id !== admission.campaign_id) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
             targetAdmissions.set(target.request_id, admitted);
@@ -123,10 +128,13 @@ export class SupplyRequestsService {
       },
       execute: async (manager) => {
         const cycle = await lockCycle(manager, admission);
-        const cycles = new Map([[mission.request_id, cycle]]);
+        const firstTarget = mission.is_routed ? mission.supply_targets?.[0] :
+          { request_id: mission.request_id, work_cycle: mission.work_cycle };
+        if (!firstTarget) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+        const cycles = new Map([[firstTarget.request_id, cycle]]);
         if (mission.is_routed) {
           for (const target of [...(mission.supply_targets ?? [])].sort((a,b) => a.request_id.localeCompare(b.request_id))) {
-            if (target.request_id === mission.request_id) continue;
+            if (target.request_id === firstTarget.request_id) continue;
             const admitted = targetAdmissions.get(target.request_id);
             if (!admitted) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
             cycles.set(target.request_id, await lockCycle(manager, admitted));
@@ -146,6 +154,7 @@ export class SupplyRequestsService {
           if (!item || item.status !== 'ACTIVE') throw new AppError('ITEM_NOT_ACTIVE', { status: 409 });
           const scale = Number(item.scale);
           const quantity = validateQuantity(line.quantity, scale);
+          assertQuantityCap(quantity, scale, 1000);
           return { request_id: line.request_id ?? mission.request_id, item_id: line.item_id, units: quantityUnits(quantity, scale), scale, quantity };
         });
 
@@ -158,7 +167,7 @@ export class SupplyRequestsService {
           `INSERT INTO supply_request (mission_id,request_id,work_cycle,campaign_id,team_id,team_name,warehouse_id,pickup_code,
                                        requested_by,on_behalf,expires_at,routed_delivery,grouped)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp() + make_interval(hours => $11::int),$12,$13) RETURNING id`,
-          [mission.id, mission.request_id, mission.work_cycle, cycle.campaign_id, mission.team_id, mission.team_name.trim() || 'Đội cứu hộ',
+          [mission.id, firstTarget.request_id, firstTarget.work_cycle, cycle.campaign_id, mission.team_id, mission.team_name.trim() || 'Đội cứu hộ',
             warehouse.id, code, session.userId, onBehalf, SUPPLY_REQUEST_EXPIRY_HOURS, mission.is_routed === true, mission.is_routed === true],
         ) as Array<{ id: string }>;
         const id = inserted[0]?.id;
@@ -174,7 +183,7 @@ export class SupplyRequestsService {
           targetOrder.indexOf(left.request_id) - targetOrder.indexOf(right.request_id) || left.item_id.localeCompare(right.item_id))) {
           const targetCycle = cycles.get(line.request_id);
           if (!targetCycle) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
-          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId);
+          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id);
           const free = warehouse.free.get(line.item_id) ?? 0n;
           const reserve = free >= line.units ? line.units : free > 0n ? free : 0n;
           const commitmentId = reserve > 0n
@@ -277,6 +286,7 @@ export class SupplyRequestsService {
           [id, session.userId, dto.reason.trim(), dto.expected_version],
         ) as Array<{ id: string }>;
         if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409 });
+        await restoreSupplyNeeds(manager, await loadSupplyLines(manager, [id]), session.userId, id);
         const row = await loadSupplyRequest(manager, id);
         await writeSupplyAudit(manager, session.userId, 'SUPPLY_REQUEST_CANCELLED', id, requestState(locked), requestState(row), dto.reason.trim());
         const lines = await loadSupplyLines(manager, [id]);
@@ -384,6 +394,7 @@ export class SupplyRequestsService {
     cycleId: string,
     line: WantedLine & { scale: number; quantity: string },
     actorId: string,
+    supplyRequestId: string,
   ): Promise<string> {
     const rows = await manager.query(
       `SELECT id,item_id,requested_quantity::text,status,source,version FROM relief_need
@@ -399,7 +410,7 @@ export class SupplyRequestsService {
       ) as Array<{ id: string }>;
       const id = inserted[0]?.id;
       if (!id) throw new AppError('INTERNAL_ERROR', { status: 500 });
-      await writeNeedAudit(manager, actorId, 'NEED_REQUESTED_BY_TEAM', id, null, await readNeed(manager, id), null);
+      await writeNeedAudit(manager, actorId, 'NEED_REQUESTED_BY_TEAM', id, null, await readNeed(manager, id), `supply_request:${supplyRequestId}`);
       return id;
     }
 
@@ -413,7 +424,7 @@ export class SupplyRequestsService {
       `UPDATE relief_need SET requested_quantity=$2::numeric,source='CONFIRMED',status=$3,version=version+1 WHERE id=$1`,
       [need.id, decimalFromUnits(next, line.scale), needStatus(totals.delivered, next)],
     );
-    await writeNeedAudit(manager, actorId, 'NEED_REQUESTED_BY_TEAM', need.id, before, await readNeed(manager, need.id), null);
+    await writeNeedAudit(manager, actorId, 'NEED_REQUESTED_BY_TEAM', need.id, before, await readNeed(manager, need.id), `supply_request:${supplyRequestId}`);
     return need.id;
   }
 

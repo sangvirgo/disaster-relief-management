@@ -451,7 +451,7 @@ export function Admin({ page }: { page: string }) {
                   </span>
                   <span className="admin-audit-entry__subject">
                     <span>{types[String(item.entity_type)] || 'Đối tượng'}</span>
-                    <code title={String(item.entity_id || '')}>{String(item.entity_id || '')}</code>
+                    <span title={String(item.entity_id || '')}>{String(item.subject_display_name || auditState(item.after_state)?.display_name || auditState(item.before_state)?.display_name || auditState(item.after_state)?.username || auditState(item.before_state)?.username || `Mã ${String(item.entity_id || '').slice(0, 8)}`)}</span>
                   </span>
                   {Boolean(item.reason) && <span className="admin-audit-entry__reason"><strong>Lý do:</strong> {String(item.reason)}</span>}
                 </span>

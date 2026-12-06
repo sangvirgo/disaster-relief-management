@@ -1,5 +1,6 @@
 import { BackLink } from '../../components/BackLink';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
+import { missionCode } from '../coordinator/missionCode';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -75,6 +76,7 @@ const missionDetailTabs: { id: MissionDetailTab; label: string }[] = [
 type Notice = ResponseComponents['schemas']['Notice'];
 
 const noticeNames: Record<string, string> = {
+  MISSION_FAILED: 'Nhiệm vụ gặp trở ngại, cần điều phối viên rà soát',
   MISSION_ROUTE_READY: 'Tuyến nhiệm vụ đã sẵn sàng',
   MISSION_ROUTE_FAILED: 'Chưa tính được tuyến nhiệm vụ',
   MISSION_OFFERED: 'Có nhiệm vụ mới',
@@ -215,7 +217,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
-          <th scope="row">{noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.tracking_code === 'string' ? item.payload.tracking_code : typeof item.payload.mission_id === 'string' ? `NV-${item.payload.mission_id.replaceAll('-', '').slice(-6).toUpperCase()}` : typeof item.payload.request_id === 'string' ? 'Hồ sơ SOS' : ''}</small></th>
+          <th scope="row">{noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.tracking_code === 'string' ? item.payload.tracking_code : typeof item.payload.mission_id === 'string' ? missionCode(item.payload.mission_id) : typeof item.payload.request_id === 'string' ? 'Hồ sơ SOS' : ''}</small></th>
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
@@ -867,7 +869,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     key={mission.id}
                     onClick={() => selectMission(mission)}
                   >
-                    <td><code className="mission-table-code" title={mission.id}>NV-{mission.id.slice(-6).toUpperCase()}</code></td>
+                    <td><code className="mission-table-code" title={mission.id}>{missionCode(mission.id)}</code></td>
                     <td>
                       <strong>{mission.category ? label(mission.category) : 'Chưa có loại sự cố'}</strong>
                       {(mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
@@ -875,7 +877,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     <td><span className="mission-table-team">{mission.team.name}</span></td>
                     <td><span className={`chip mission-status mission-status-${mission.status.toLowerCase()}`}>{label(mission.status)}</span></td>
                     <td><time className="mission-table-time" dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time></td>
-                    <td><button type="button" className="button secondary" aria-label={`Xem nhiệm vụ NV-${mission.id.slice(-6).toUpperCase()}`} onClick={event => { event.stopPropagation(); selectMission(mission); }}>Chi tiết</button></td>
+                    <td><button type="button" className="button secondary" aria-label={`Xem nhiệm vụ ${missionCode(mission.id)}`} onClick={event => { event.stopPropagation(); selectMission(mission); }}>Chi tiết</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -1057,8 +1059,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 <div className="volunteer-mission-hero">
                   <div className="volunteer-mission-summary">
                     <div className="volunteer-mission-summary__identity">
-                      <small>NV-{activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()} · Giao {timeLabel(activeMission.created_at)}</small>
-                      <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ NV-${activeMission.id.replaceAll('-', '').slice(-6).toUpperCase()}`}</h3>
+                      <small>{missionCode(activeMission.id)} · Giao {timeLabel(activeMission.created_at)}</small>
+                      <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ ${missionCode(activeMission.id)}`}</h3>
                       <p>{activeMission.team.name}</p>
                     </div>
                     <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>

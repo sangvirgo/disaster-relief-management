@@ -2,7 +2,7 @@ import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { claimBatch, JobRunner } from '@c48/technical/persistence/jobs';
-import { loadSupplyLines, loadSupplyRequest, releaseSupplyReservations, requestState, writeSupplyAudit } from './supply-requests.helpers';
+import { loadSupplyLines, loadSupplyRequest, releaseSupplyReservations, restoreSupplyNeeds, requestState, writeSupplyAudit } from './supply-requests.helpers';
 
 export const SUPPLY_REQUEST_JOB_CONFIG = Symbol('SUPPLY_REQUEST_JOB_CONFIG');
 export const SUPPLY_REQUEST_JOB_NAME = 'logistics.supply-request-expiry';
@@ -46,6 +46,7 @@ export class SupplyRequestExpiryService {
           WHERE id=$1 AND status='READY'`,
         [id],
       );
+      await restoreSupplyNeeds(manager, await loadSupplyLines(manager, [id]), row.requested_by, id);
       await writeSupplyAudit(manager, null, 'SUPPLY_REQUEST_EXPIRED', id, requestState(row),
         { ...requestState(row), status: 'EXPIRED', version: Number(row.version) + 1 }, 'Hết hạn nhận hàng');
       expired += 1;

@@ -705,6 +705,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         if (mission.version !== dto.expected_version) throw new AppError('VERSION_CONFLICT', { status: 409 });
         if (finishedMission(mission.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         let next = mission.status;
+        let failedStopRequestId: string | null = null;
         if (dto.action === 'RETRY_ROUTE') {
           if (mission.route_state !== 'FAILED') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
           await this.replanner.enqueue(manager, id);
@@ -750,26 +751,26 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             (dto.action === 'FAIL_STOP' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status))
           ) {
             if (!dto.note?.trim()) throw routingError('ROUTE_NOTE_REQUIRED', 'Vui lòng ghi kết quả tại điểm này.', 400);
-            if (current.kind === 'WAREHOUSE' && dto.action === 'FAIL_STOP')
-              throw routingError(
-                'ROUTE_PICKUP_REQUIRED',
-                'Chưa thể bỏ qua kho đã chọn. Liên hệ điều phối viên để xử lý hàng và điều chỉnh nhiệm vụ.',
-              );
+            if (current.kind === 'WAREHOUSE' && dto.action === 'FAIL_STOP' &&
+                (pickup?.unsettled || pickup?.open_request))
+              throw routingError('ROUTE_PICKUP_REQUIRED', 'Cần hủy phiếu lấy hàng đang mở hoặc xử lý hàng đã nhận trước khi bỏ qua kho.');
             if (current.kind === 'WAREHOUSE' && dto.action === 'COMPLETE_STOP' && !pickup?.ready)
               throw routingError('ROUTE_PICKUP_REQUIRED', 'Kho cần bàn giao đủ các phiếu lấy hàng trước khi đội chuyển điểm.');
             if (
               current.kind === 'SOS' &&
               dto.action === 'COMPLETE_STOP' &&
+              !stops.some((stop) => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED') &&
               pickup?.targets.some((t) => t.request_id === current.request_id && !t.delivered)
             )
               throw routingError('ROUTE_DELIVERY_REQUIRED', 'Vui lòng xác nhận giao hàng tại SOS này trước khi hoàn thành điểm.');
             target = dto.action === 'COMPLETE_STOP' ? 'COMPLETED' : 'FAILED';
+            if (target === 'FAILED') failedStopRequestId = current.request_id ?? mission.request_id;
             const remaining = stops.filter((s) => s.id !== current.id && !['COMPLETED', 'FAILED', 'CANCELLED'].includes(s.status));
             next = remaining.length
               ? 'ACCEPTED'
               : routedOutcome(stops.map((s) => ({ kind: s.kind, status: s.id === current.id ? target : s.status })));
             // The remaining route is recalculated after every handled SOS, so finished legs drop off the map.
-            if (current.kind === 'SOS' && remaining.length) await this.replanner.enqueue(manager, id);
+            if ((current.kind === 'SOS' || current.kind === 'WAREHOUSE' && target === 'FAILED') && remaining.length) await this.replanner.enqueue(manager, id);
           }
           if (!target) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
           await manager.query(
@@ -812,6 +813,14 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         const [updated] = returnedRows(
           await manager.query('UPDATE mission SET status=$2,version=version+1 WHERE id=$1 RETURNING id,status,version', [id, next]),
         );
+        if (failedStopRequestId && mission.coordinator_user_id) {
+          await manager.query(
+            `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
+             VALUES ($1,$2,$3,'MISSION_FAILED',jsonb_build_object('text_code','MISSION_FAILED','mission_id',$2::uuid,'request_id',$4::uuid))
+             ON CONFLICT DO NOTHING`,
+            [mission.coordinator_user_id, id, Number((updated as { version: number }).version), failedStopRequestId],
+          );
+        }
         await manager.query(
           `INSERT INTO mission_event(mission_id,actor_user_id,from_status,to_status,recorded_basis,reported_by,reason,outcome_note)
           VALUES($1,$2,$3,$4,$5,$6,$7,$7)`,
@@ -858,7 +867,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   }
   private async pickupState(
     id: string,
-  ): Promise<{ ready: boolean; unsettled: boolean; targets: { request_id: string; delivered: boolean }[] }> {
+  ): Promise<{ ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean }[] }> {
     const token = await this.sessions.serviceToken('logistics');
     const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
     try {
@@ -867,7 +876,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error();
-      return (await response.json()) as { ready: boolean; unsettled: boolean; targets: { request_id: string; delivered: boolean }[] };
+      return (await response.json()) as { ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean }[] };
     } catch {
       throw routingError('SUPPLY_PLAN_UNAVAILABLE', 'Chưa kiểm tra được tình trạng hàng. Vui lòng thử lại.', 503);
     }

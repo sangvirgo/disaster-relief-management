@@ -5,6 +5,7 @@ import { ReceiptCountLineDto } from '../src/receipts/donation-receipts.dto';
 
 const countLine: ReceiptCountLineDto = {
   item_id: 'item-1', counted_quantity: '2.30', accepted_quantity: '1.20', held_quantity: '1.00', rejected_quantity: '0.10',
+  condition_note: 'Một phần bao bì hỏng, cần giữ và loại bỏ.',
 };
 
 function facts(overrides: Partial<Parameters<typeof receiptLineFlags>[0]> = {}): Parameters<typeof receiptLineFlags>[0] {
@@ -18,6 +19,12 @@ describe('donation receipt count helpers', () => {
   it('compares count splits using exact scaled integers', () => {
     expect(() => validateCountSplit(countLine, 2)).not.toThrow();
     expect(() => validateCountSplit({ ...countLine, accepted_quantity: '1.21' }, 2)).toThrow('COUNT_SPLIT_MISMATCH');
+  });
+
+  it('requires a reason and never accepts expired goods into available stock', () => {
+    expect(() => validateCountSplit({ ...countLine, condition_note: '' }, 2)).toThrow();
+    expect(() => validateCountSplit({ ...countLine, expiry_date: '2020-01-01' }, 2)).toThrow();
+    expect(() => validateCountSplit({ ...countLine, accepted_quantity: '0', held_quantity: '2.20', expiry_date: '2020-01-01' }, 2)).not.toThrow();
   });
 
   it('derives matching and near-expiry flags without auto-approving', () => {

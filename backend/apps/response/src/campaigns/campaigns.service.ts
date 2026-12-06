@@ -207,6 +207,9 @@ export class CampaignsService {
         this.assertCampaignPermission(session, row, transitionPermission(action));
         this.assertVersion(row, dto.expected_version);
         const status = campaignNextStatus(row.status, action);
+        if ((action === 'activate' || action === 'resume') && row.ends_at && new Date(row.ends_at).getTime() <= Date.now()) {
+          throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Chiến dịch đã quá hạn kết thúc. Vui lòng cập nhật thời gian.' });
+        }
         const reason = 'reason' in dto ? dto.reason : null;
         if ((action === 'pause' || action === 'close') && (!reason || !reason.trim())) {
           throw new AppError('VALIDATION_FAILED', { status: 400, fieldErrors: { reason: ['VALIDATION_FAILED'] } });

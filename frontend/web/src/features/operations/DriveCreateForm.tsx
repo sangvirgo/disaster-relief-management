@@ -65,9 +65,9 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
     const quantity = Number(line.target_quantity);
     const duplicate = Boolean(line.item_id && lines.filter(other => other.item_id === line.item_id).length > 1);
     const quantityError = !line.target_quantity.trim() ? 'Số lượng mục tiêu là bắt buộc.'
-      : !Number.isFinite(quantity) || quantity <= 0 || !/^\d+(?:\.\d+)?$/.test(line.target_quantity)
+      : !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000 || !/^\d+(?:\.\d+)?$/.test(line.target_quantity)
         || (line.target_quantity.split('.')[1]?.replace(/0+$/, '').length || 0) > scale
-        ? `Số lượng mục tiêu phải lớn hơn 0 và có tối đa ${scale} chữ số thập phân theo đơn vị vật phẩm.` : '';
+        ? `Số lượng mục tiêu phải từ 1 đến 100.000 và có tối đa ${scale} chữ số thập phân theo đơn vị vật phẩm.` : '';
     return {
       item: !line.item_id ? 'Vật phẩm là bắt buộc.' : duplicate ? 'Mỗi vật phẩm chỉ được thêm một lần.' : '',
       quantity: quantityError,
@@ -96,13 +96,14 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
     for (const line of lines) {
       const scale = Number(itemScales.find(item => item.value === line.item_id)?.label ?? 0);
       const quantity = Number(line.target_quantity);
-      if (!Number.isFinite(quantity) || quantity <= 0 || !/^\d+(?:\.\d+)?$/.test(line.target_quantity) ||
+      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100000 || !/^\d+(?:\.\d+)?$/.test(line.target_quantity) ||
         (line.target_quantity.split('.')[1]?.replace(/0+$/, '').length || 0) > scale) {
-        setError(`Số lượng mục tiêu phải lớn hơn 0 và có tối đa ${scale} chữ số thập phân theo đơn vị vật phẩm.`); return;
+        setError(`Số lượng mục tiêu phải từ 1 đến 100.000 và có tối đa ${scale} chữ số thập phân theo đơn vị vật phẩm.`); return;
       }
     }
     if (locationError || !location) { setError(locationError || 'Hãy chọn vị trí điểm quyên góp.'); return; }
     if (opensAt && closesAt && new Date(closesAt) <= new Date(opensAt)) { setError('Thời điểm kết thúc phải sau thời điểm bắt đầu.'); return; }
+    if (closesAt && new Date(closesAt).getTime() <= Date.now()) { setError('Hạn nhận hàng phải nằm trong tương lai.'); return; }
     const itemBody = lines.map(line => ({ item_id: line.item_id, target_quantity: line.target_quantity,
       ...(line.acceptance_note.trim() ? { acceptance_note: line.acceptance_note.trim().normalize('NFC') } : {}) }));
     if (!pending.current) pending.current = { key: newCommandKey(), body: edit ? {

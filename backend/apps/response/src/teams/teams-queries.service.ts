@@ -76,7 +76,7 @@ export class TeamsQueriesService {
     if (query.member_user_id) {
       add((index) => `EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=$${index}::uuid AND tm.left_at IS NULL)`, query.member_user_id);
     }
-    if (query.eligible_for_request_id) {
+    if (query.eligible_for_request_id && query.include_ineligible !== 'true') {
       add((index) => `NOT EXISTS (SELECT 1 FROM assistance_request ar
         JOIN incident_category_skill required ON required.category_code=ar.incident_category_code
         WHERE ar.id=$${index}::uuid AND NOT EXISTS (SELECT 1 FROM team_skill ts
@@ -107,9 +107,31 @@ export class TeamsQueriesService {
     const more = rows.length > limit;
     const items = rows.slice(0, limit);
     const next = more ? items.at(-1) : undefined;
+    const distances = query.eligible_for_request_id && items.length
+      ? await this.dataSource.query(
+        `SELECT p.team_id,round(ST_Distance(p.location,s.location)::numeric)::int AS distance_m
+           FROM team_position p CROSS JOIN request_subject s
+          WHERE p.team_id=ANY($1::uuid[]) AND s.request_id=$2`,
+        [items.map((row) => row.id), query.eligible_for_request_id],
+      ) as Array<{ team_id: string; distance_m: number }>
+      : [];
+    const distanceByTeam = new Map(distances.map((row) => [row.team_id, Number(row.distance_m)]));
+    const skillRows = query.eligible_for_request_id && query.include_ineligible === 'true' && items.length
+      ? await this.dataSource.query(
+        `SELECT t.id,NOT EXISTS (SELECT 1 FROM assistance_request ar
+          JOIN incident_category_skill required ON required.category_code=ar.incident_category_code
+          WHERE ar.id=$2::uuid AND NOT EXISTS (SELECT 1 FROM team_skill ts
+            WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code)) AS skill_eligible
+         FROM rescue_team t WHERE t.id=ANY($1::uuid[])`,
+        [items.map((row) => row.id), query.eligible_for_request_id],
+      ) as Array<{ id: string; skill_eligible: boolean }>
+      : [];
+    const skillByTeam = new Map(skillRows.map((row) => [row.id, row.skill_eligible]));
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
-      items: items.map((row) => teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant))),
+      items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant)),
+        ...(distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
+        ...(skillByTeam.has(row.id) ? { skill_eligible: skillByTeam.get(row.id) } : {}) })),
       more,
       ...(next ? { cursor: encodeKeysetCursor([next.id], next.id, filters) } : {}),
     };

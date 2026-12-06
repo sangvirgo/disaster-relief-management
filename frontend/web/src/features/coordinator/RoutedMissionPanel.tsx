@@ -60,6 +60,7 @@ type Supply = {
   status: string;
   pickup_code?: string;
   delivered_at?: string;
+  cancel_reason?: string | null;
   version: number;
   warehouse?: { name: string };
   lines?: { request_id: string; delivered_at?: string; item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
@@ -211,6 +212,8 @@ export function RoutedMissionPanel({
   const mapRoute = displayedRoute && {...displayedRoute, stops: (terminal ? view.stops : view.stops.filter(s=>!['COMPLETED','FAILED','CANCELLED'].includes(s.status))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
   const closeoutDone = terminal && completedStops.length > 0 && closedStops === completedStops.length;
   const completedSupply = supplies.find(s => s.status === 'HANDED_OVER');
+  const pickupComplete = supplies.some(s => s.status === 'HANDED_OVER');
+  const refusedSupply = [...supplies].reverse().find(s => s.status === 'CANCELLED' && s.cancel_reason);
   return (
     <section className="mission-planner" aria-label="Tuyến và tiến độ từng SOS">
       <header className="mission-planner__head">
@@ -224,6 +227,7 @@ export function RoutedMissionPanel({
       <MissionProgress stops={view.stops} />
       {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}
       {closeoutMessage && !closeoutDone && <p className="notice" role="status">{closeoutMessage}</p>}
+      {refusedSupply && !pickupComplete && <p className="notice warning" role="status">Kho chưa giao được hàng: {refusedSupply.cancel_reason}. Có thể gửi lại yêu cầu hoặc ghi lý do và báo không lấy được hàng để tiếp tục cứu hộ. Nhu cầu hàng chưa được đáp ứng vẫn cần xử lý sau.</p>}
 
       {(compact || (terminal && view.can_closeout && completedStops.length > 0 && !closeoutDone)) && <div className="mission-planner__summary-actions">
         {compact && <button type="button" className="button secondary" onClick={openRoute}>{terminal ? 'Xem tuyến và kết quả từng điểm' : 'Xem tuyến và cập nhật từng điểm'}</button>}
@@ -378,11 +382,16 @@ export function RoutedMissionPanel({
                     Báo cáo gặp trở ngại / Không hoàn thành SOS này
                   </button>
                 )}
+                {current?.kind === 'WAREHOUSE' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && !pickupComplete && !supplies.some(s => s.status === 'READY') && (
+                  <button className="button secondary" disabled={blocked || !note.trim()} onClick={() => void act('FAIL_STOP')}>
+                    Không lấy được hàng, tiếp tục cứu hộ
+                  </button>
+                )}
                 {current?.status === 'ON_SCENE' && (
                   <>
                     <button
                       className="button primary"
-                      disabled={blocked || !note.trim()}
+                      disabled={blocked || !note.trim() || (current.kind === 'WAREHOUSE' && !pickupComplete)}
                       onClick={() => void act('COMPLETE_STOP')}
                     >
                       {current.kind === 'WAREHOUSE'
@@ -403,6 +412,12 @@ export function RoutedMissionPanel({
               </button>
             )}
           </div>
+          {current?.kind === 'WAREHOUSE' && current.status === 'ON_SCENE' && !pickupComplete &&
+            <p className="muted" role="status">{supplies.some(s => s.status === 'READY')
+              ? 'Chờ nhân viên kho giao hàng và xác nhận mã lấy hàng trước khi chuyển điểm.'
+              : 'Chưa có yêu cầu hàng đang chờ. Gửi yêu cầu hàng cho tuyến ở bên dưới trước khi chuyển điểm.'}</p>}
+          {current?.kind === 'SOS' && current.status === 'ON_SCENE' && !note.trim() &&
+            <p className="muted" role="status">Nhập kết quả tại điểm để xác nhận hoàn thành và giao hàng tại SOS.</p>}
           {view.route?.supply_plan && (
             <section>
               <h4>Hàng cứu trợ của tuyến nhiệm vụ</h4>

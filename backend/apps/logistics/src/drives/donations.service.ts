@@ -6,7 +6,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult, ResourceRef } from '@c48/technical/idempotency/idempotency';
 import { hashPurposeBoundSecret } from '@c48/technical/security/secret-hash';
-import { validateQuantity } from '../common/quantity';
+import { assertQuantityCap } from '../common/quantity';
 import { LogisticsSessionService, AuthenticatedLogisticsSession } from '../auth/logistics-session.service';
 import {
   CreateDonationDeliveryDto, DeclarationRevisionDto, DonationRecoveryIssueDto, DonationRecoveryRedeemDto,
@@ -451,13 +451,25 @@ export class DonationsService {
 
   private async validateDriveLines(manager: Pick<EntityManager, 'query'>, driveId: string, lines: DonationLineDto[]): Promise<void> {
     const rows = await manager.query(
-      `SELECT di.item_id,u.scale FROM drive_item di JOIN item i ON i.id=di.item_id JOIN unit u ON u.code=i.unit_code
+      `SELECT di.item_id,u.scale,di.target_quantity::text AS target_quantity,
+              COALESCE((SELECT SUM(sm.delta_on_hand) FROM donation_delivery dd
+                JOIN donation_receipt r ON r.delivery_id=dd.id
+                JOIN stock_movement sm ON sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+                JOIN stock_balance sb ON sb.id=sm.balance_id AND sb.item_id=di.item_id
+               WHERE dd.drive_id=di.drive_id),0)::text AS accepted_total
+         FROM drive_item di JOIN item i ON i.id=di.item_id JOIN unit u ON u.code=i.unit_code
         WHERE di.drive_id=$1 AND di.item_id=ANY($2::uuid[]) AND i.status='ACTIVE'`,
       [driveId, lines.map((line) => line.item_id)],
-    ) as Array<{ item_id: string; scale: number }>;
+    ) as Array<{ item_id: string; scale: number; target_quantity: string; accepted_total: string }>;
     if (rows.length !== lines.length) throw new AppError('ITEM_NOT_ON_DRIVE', { status: 400 });
     const scales = new Map(rows.map((row) => [row.item_id, row.scale]));
-    for (const line of lines) validateQuantity(line.declared_quantity, scales.get(line.item_id)!);
+    for (const line of lines) {
+      assertQuantityCap(line.declared_quantity, scales.get(line.item_id)!, 10000);
+      const item = rows.find((row) => row.item_id === line.item_id)!;
+      if (Number(item.accepted_total) >= Number(item.target_quantity)) {
+        throw new AppError('VALIDATION_FAILED', { status: 409, userMessage: 'Vật phẩm này đã đạt mục tiêu tiếp nhận. Vui lòng chọn vật phẩm khác.' });
+      }
+    }
   }
 
   private async insertDeclarationLines(manager: Pick<EntityManager, 'query'>, deliveryId: string, revision: number, lines: DonationLineDto[]): Promise<void> {

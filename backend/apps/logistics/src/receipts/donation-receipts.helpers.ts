@@ -26,6 +26,12 @@ export function validateCountSplit(line: ReceiptCountLineDto, scale: number): vo
   const held = quantityUnits(validateQuantity(line.held_quantity, scale, { allowZero: true }), scale);
   const rejected = quantityUnits(validateQuantity(line.rejected_quantity, scale, { allowZero: true }), scale);
   if (counted !== accepted + held + rejected) throw new AppError('COUNT_SPLIT_MISMATCH', { status: 400 });
+  if ((held > 0n || rejected > 0n) && !line.condition_note?.trim()) {
+    throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Vui lòng ghi rõ tình trạng hàng bị giữ lại hoặc từ chối.' });
+  }
+  if (accepted > 0n && line.expiry_date && String(line.expiry_date).slice(0, 10) < new Date().toISOString().slice(0, 10)) {
+    throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Hàng đã hết hạn không thể được chấp nhận vào kho.' });
+  }
 }
 
 export function assertHeldReleaseConserved(

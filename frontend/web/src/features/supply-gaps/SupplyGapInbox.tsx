@@ -291,6 +291,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
           key={selectedId}
           modal
           open
+          scrollBody
           onClose={() => { setSelectedId(null); setAction(null); setNotice(''); }}
           label={detail ? `Chi tiết đề xuất ${detail.warehouse_name} ${detail.item_name}` : 'Chi tiết đề xuất quyên góp'}
           heading={detail ? `${detail.warehouse_name} · ${detail.item_name}` : 'Chi tiết đề xuất'}

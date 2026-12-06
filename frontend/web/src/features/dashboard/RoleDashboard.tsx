@@ -11,7 +11,7 @@ type ResponseOverview = {
     received_last_24h: number; resolved_total: number; verification_overdue: number;
     declared_danger_waiting: number; awaiting_team_assignment: number };
   missions: { active_by_status: Counts; overdue_offers: number };
-  teams: { total: number; available: number; unavailable: number;
+  teams: { total: number; available: number; dispatch_ready: number; unavailable: number;
     on_mission: number; position_missing_or_stale: number };
   thresholds: { verification_overdue_minutes: number; offer_overdue_minutes: number; team_position_fresh_minutes: number };
   generated_at: string;
@@ -166,7 +166,7 @@ function ResponseOverviewPanels({ view, compact = false }: { view: 'overview' | 
       <Bars title="Đội cứu hộ" counts={{ AVAILABLE: data.teams.available, ON_MISSION: data.teams.on_mission,
         UNAVAILABLE: data.teams.unavailable }}
         order={['AVAILABLE', 'ON_MISSION', 'UNAVAILABLE']}
-        labelFor={(code) => ({ AVAILABLE: 'Sẵn sàng', ON_MISSION: 'Đang làm nhiệm vụ', UNAVAILABLE: 'Không sẵn sàng' }[code] || code)} />
+        labelFor={(code) => ({ AVAILABLE: 'Báo sẵn sàng (chưa xét vị trí)', ON_MISSION: 'Đang làm nhiệm vụ', UNAVAILABLE: 'Không sẵn sàng' }[code] || code)} />
     </div>}
     {data && <a className="dash-link" href="?workspace=coordinator&page=campaigns&campaign_tab=routing&map_layer=density">Xem bản đồ nhiệt SOS ›</a>}
   </Panel>{!compact && <WeekSummaryPanel />}</>;
@@ -183,7 +183,7 @@ function ResponseOverviewPanels({ view, compact = false }: { view: 'overview' | 
         { title: 'SOS đang mở', value: data.requests.open_total },
         { title: 'Nhận trong 24 giờ', value: data.requests.received_last_24h },
         { title: 'Nhiệm vụ đang chạy', value: missions },
-        { title: 'Đội sẵn sàng', value: `${data.teams.available}/${data.teams.total}` },
+        { title: 'Đội có thể xét giao', value: `${data.teams.dispatch_ready}/${data.teams.total}`, hint: 'Đội báo sẵn sàng, không bận và có vị trí mới; vẫn cần kiểm tra khoảng cách với SOS.' },
         ...(compact ? [] : [{ title: 'SOS đã giải quyết', value: data.requests.resolved_total, hint: 'Tổng từ trước đến nay' }]),
       ]} />
     </>}

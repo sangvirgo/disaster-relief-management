@@ -67,6 +67,7 @@ function driveUnavailable(drive: Drive): string {
   if (drive.campaign_status && drive.campaign_status !== 'ACTIVE') return 'Chiến dịch hiện không tiếp nhận đóng góp.';
   if (drive.opens_at && Date.parse(drive.opens_at) > Date.now()) return 'Chưa đến thời gian nhận vật phẩm.';
   if (drive.closes_at && Date.parse(drive.closes_at) <= Date.now()) return 'Đã hết thời gian nhận vật phẩm.';
+  if (drive.items.length > 0 && drive.items.every(item => Number(item.accepted_total) >= Number(item.target_quantity))) return 'Đợt quyên góp đã nhận đủ các vật phẩm.';
   return '';
 }
 type OwnedDonation = { id: string; public_code: string; status: string; created_at: string; drive_title: string; has_count_result: boolean };
@@ -167,7 +168,7 @@ export function Donations({ user }: { user: Me | null }) {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [declarationFiles, setDeclarationFiles] = useState<File[]>([]);
   const [declarationSaved, setDeclarationSaved] = useState(false);
-  const [donorName, setDonorName] = useState('');
+  const [donorName, setDonorName] = useState(user?.display_name ?? '');
   const [donorPhone, setDonorPhone] = useState('');
   const [shareNamePublicly, setShareNamePublicly] = useState(false);
   const [error, setError] = useState('');
@@ -221,6 +222,14 @@ export function Donations({ user }: { user: Me | null }) {
   for (const item of selected?.items || []) {
     const value = (quantities[item.item_id] || '').trim();
     if (!value) continue;
+    if (Number(value) > 10000) {
+      declarationErrors[`quantity:${item.item_id}`] = 'Mỗi vật phẩm trong một lần đóng góp tối đa 10.000 đơn vị.';
+      continue;
+    }
+    if (Number(item.accepted_total) >= Number(item.target_quantity)) {
+      declarationErrors[`quantity:${item.item_id}`] = 'Vật phẩm này đã đạt mục tiêu tiếp nhận.';
+      continue;
+    }
     if (!/^\d+(?:\.\d+)?$/.test(value) || Number(value) < 0)
       declarationErrors[`quantity:${item.item_id}`] = 'Số lượng phải là số không âm.';
     else if ((value.split('.')[1]?.length || 0) > item.scale)
@@ -347,6 +356,7 @@ export function Donations({ user }: { user: Me | null }) {
       pending.current = null;
       setQuantities({});
       setDeclarationFiles([]); setDeclarationSaved(false);
+      if (user) setDonorName(user.display_name);
       setShareNamePublicly(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể mở đợt quyên góp.');
@@ -844,11 +854,14 @@ export function Donations({ user }: { user: Me | null }) {
   const driveActions = (drive: Drive) => (
     <div className="donation-drive-actions">
       <button type="button" className="button secondary" aria-expanded={selected?.id === drive.id}
+        aria-label={selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}
         onClick={() => selected?.id === drive.id ? setSelected(null) : choose(drive.id)}>
-        {selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}
+        <span className="donation-drive-action__full" aria-hidden="true">{selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}</span>
+        <span className="donation-drive-action__compact" aria-hidden="true">{selected?.id === drive.id ? 'Ẩn' : 'Xem'}</span>
       </button>
-      <button type="button" className="button" disabled={Boolean(driveUnavailable(drive))} onClick={() => choose(drive.id, true)}>
-        Ủng hộ vật phẩm
+      <button type="button" className="button" aria-label="Ủng hộ vật phẩm" disabled={Boolean(driveUnavailable(drive))} onClick={() => choose(drive.id, true)}>
+        <span className="donation-drive-action__full" aria-hidden="true">Ủng hộ vật phẩm</span>
+        <span className="donation-drive-action__compact" aria-hidden="true">Ủng hộ</span>
       </button>
     </div>
   );
@@ -1005,6 +1018,8 @@ export function Donations({ user }: { user: Me | null }) {
                         <input
                           type="number"
                           min="0"
+                          max="10000"
+                          disabled={Number(item.accepted_total) >= Number(item.target_quantity)}
                           step={item.scale ? 1 / 10 ** item.scale : 1}
                           aria-describedby={compatible && remaining !== null ? `declaration-progress-${item.item_id}` : undefined}
                           aria-invalid={Boolean((declarationAttempted || declarationTouched[`quantity:${item.item_id}`]) && quantityError)}

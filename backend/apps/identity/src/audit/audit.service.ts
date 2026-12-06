@@ -66,7 +66,17 @@ export class AuditService {
       values,
     ) as AuditRow[];
     const more = rows.length > (dto.limit ?? 50);
-    const items = rows.slice(0, dto.limit ?? 50).map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() }));
+    const page = rows.slice(0, dto.limit ?? 50);
+    const ids = page.filter((row) => ['app_user', 'role_grant'].includes(row.entity_type) &&
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(row.entity_id)).map((row) => row.entity_id);
+    const subjects = ids.length ? await this.dataSource.query(
+      `SELECT id::text,display_name FROM app_user WHERE id=ANY($1::uuid[])
+       UNION ALL SELECT g.id::text,u.display_name FROM role_grant g JOIN app_user u ON u.id=g.user_id WHERE g.id=ANY($1::uuid[])`,
+      [ids],
+    ) as Array<{ id: string; display_name: string }> : [];
+    const subjectNames = new Map(subjects.map((subject) => [subject.id, subject.display_name]));
+    const items = page.map((row) => ({ ...row, subject_display_name: subjectNames.get(row.entity_id) ?? null,
+      created_at: new Date(row.created_at).toISOString() }));
     const last = rows[Math.min(rows.length, dto.limit ?? 50) - 1];
     return {
       items,

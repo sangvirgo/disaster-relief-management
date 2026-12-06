@@ -1259,7 +1259,7 @@
 }
 .campaign-public-dialog { width: min(600px, calc(100vw - 32px)); max-height: min(80dvh, 700px); overflow-y: auto; overscroll-behavior: contain; padding: 0; border: 1px solid #dce5f0; border-radius: 20px; background: #fff; color: var(--color-text-primary); box-shadow: 0 28px 70px #0b254455; animation: reliefReveal .22s ease-out; }
 .campaign-public-dialog::backdrop { background: #10243a99; backdrop-filter: blur(4px); animation: reliefFade .2s ease-out; }
-.campaign-dialog-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px 26px 18px; border-bottom: 1px solid var(--color-surface-border); }
+.campaign-dialog-header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px 26px 18px; border-bottom: 1px solid var(--color-surface-border); background: #fff; }
 .campaign-dialog-header h2 { margin: 7px 0 0; font-size: clamp(19px, 3vw, 24px); line-height: 1.25; }
 .campaign-dialog-header .modal-close-button { position: static; flex-shrink: 0; }
 .campaign-dialog-objective { margin: 0; padding: 22px 26px 10px; line-height: 1.6; }
@@ -1282,6 +1282,7 @@
 .donation-modal-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; overflow: hidden; overscroll-behavior: contain; padding: 20px; background: rgba(15, 23, 42, .55); backdrop-filter: blur(4px); }
 .donation-modal { width: min(680px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 18px; box-shadow: 0 25px 60px rgba(15, 23, 42, .3); padding: 0 24px 24px; }
 .donation-modal-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 0; margin-bottom: 10px; background: #fff; cursor: grab; touch-action: none; border-bottom: 1px solid var(--color-surface-border); }
+.donation-modal-header::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 10px; background: #fff; pointer-events: none; }
 .donation-modal-header:active { cursor: grabbing; }
 .donation-modal-header h2 { margin: 0; }
 .donation-modal-header .modal-close-button { position: static; cursor: pointer; }

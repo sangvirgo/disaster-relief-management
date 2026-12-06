@@ -27,6 +27,7 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
     try{
       if(targets.some(target=>!lines.some(l=>l.request_id===target.request_id && Number(l.quantity)>0)))
         throw new Error('Mỗi SOS cần ít nhất một vật phẩm có số lượng lớn hơn 0.');
+      if (lines.some(line => Number(line.quantity) > 1000)) throw new Error('Mỗi vật phẩm cho một SOS chỉ được yêu cầu tối đa 1.000 đơn vị.');
       const body={mission_id:missionId,warehouse_id:warehouseId,lines:lines.filter(l=>Number(l.quantity)>0).map(({request_id,item_id,quantity})=>({request_id,item_id,quantity}))};
       const hash=JSON.stringify(body);if(!keys.current.has(hash))keys.current.set(hash,newCommandKey());
       await api('logistics','/supply-requests',{method:'POST',body,idempotencyKey:keys.current.get(hash)!});
@@ -41,8 +42,8 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
     {open && <>
       <h4>Hàng cần mang theo cho tuyến nhiệm vụ</h4>
       <p className="muted">Số lượng được đề xuất theo nhu cầu từng SOS còn trong tuyến. Bạn có thể chỉnh trước khi gửi; kho sẽ giữ phần hàng hiện có và ghi nhận phần còn thiếu.</p>
-      {loading ? <p role="status">Đang tổng hợp nhu cầu…</p> : <DetailRecordTable recordKey={missionId+'-supply-draft'} columns={['SOS','Vật phẩm','Số lượng','Đơn vị']} noun="vật phẩm" empty="Chưa có đề xuất hàng. Hãy tải lại sau ít phút." rows={lines.map((l,i)=>({id:l.request_id+':'+l.item_id,cells:[names[l.request_id] || 'SOS',l.item_name,<input type="number" min="0" step="any" aria-label={`Số lượng ${l.item_name} cho SOS ${names[l.request_id] || ''}`} value={l.quantity} disabled={busy} onChange={e=>setLines(current=>current.map((v,j)=>j===i?{...v,quantity:e.target.value}:v))}/>,l.unit_name]}))}/>}
-      <div className="mission-planner__summary-actions"><button type="button" className="button primary" disabled={busy || loading || !lines.length || lines.some(l=>!Number.isFinite(Number(l.quantity)) || Number(l.quantity)<0)} onClick={()=>void send()}>{busy?'Đang gửi yêu cầu…':'Gửi yêu cầu hàng cho cả tuyến'}</button><button type="button" className="button secondary" disabled={busy} onClick={()=>setOpen(false)}>Để sau</button></div>
+      {loading ? <p role="status">Đang tổng hợp nhu cầu…</p> : <DetailRecordTable recordKey={missionId+'-supply-draft'} columns={['SOS','Vật phẩm','Số lượng','Đơn vị']} noun="vật phẩm" empty="Chưa có đề xuất hàng. Hãy tải lại sau ít phút." rows={lines.map((l,i)=>({id:l.request_id+':'+l.item_id,cells:[names[l.request_id] || 'SOS',l.item_name,<input type="number" min="0" max="1000" step="any" aria-label={`Số lượng ${l.item_name} cho SOS ${names[l.request_id] || ''}`} value={l.quantity} disabled={busy} onChange={e=>setLines(current=>current.map((v,j)=>j===i?{...v,quantity:e.target.value}:v))}/>,l.unit_name]}))}/>}
+      <div className="mission-planner__summary-actions"><button type="button" className="button primary" disabled={busy || loading || !lines.length || lines.some(l=>!Number.isFinite(Number(l.quantity)) || Number(l.quantity)<0 || Number(l.quantity)>1000)} onClick={()=>void send()}>{busy?'Đang gửi yêu cầu…':'Gửi yêu cầu hàng cho cả tuyến'}</button><button type="button" className="button secondary" disabled={busy} onClick={()=>setOpen(false)}>Để sau</button></div>
     </>}
   </section>;
 }

@@ -9,7 +9,7 @@ import { label } from '../../i18n/labels';
 
 export type ExternalTeam = {
   id: string; name: string; version: number; status: 'ACTIVE' | 'INACTIVE'; availability: 'AVAILABLE' | 'UNAVAILABLE';
-  reporting_mode: 'COORDINATOR'; external_contact_note?: string | null; busy?: boolean; position: { age_s: number } | null;
+  reporting_mode: 'COORDINATOR'; external_contact_note?: string | null; busy?: boolean; distance_m?: number; skill_eligible?: boolean; position: { age_s: number } | null;
 };
 
 /** Missions of the SOS currently open in the coordinator's detail view. */
@@ -31,7 +31,7 @@ function ageText(seconds: number): string {
  * mission control that the dispatch tab uses, so transitions keep their server-side guards.
  */
 export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign, routing, onRouteRequest, onRouteCancel }: {
-  /** Hides teams lacking a skill this SOS requires. */
+  /** Checks which visible teams have the skills this SOS requires. */
   requestId?: string;
   /** Present when this SOS can be routed: assigning then starts with the team position. */
   onRouteRequest?: () => void;
@@ -49,7 +49,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
 }) {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('');
-  const query = new URLSearchParams({ reporting_mode: 'COORDINATOR', ...(requestId ? { eligible_for_request_id: requestId } : {}), ...(availability ? { availability } : {}), ...(search.trim() ? { q: search.trim() } : {}) });
+  const query = new URLSearchParams({ reporting_mode: 'COORDINATOR', ...(requestId ? { eligible_for_request_id: requestId, include_ineligible: 'true' } : {}), ...(availability ? { availability } : {}), ...(search.trim() ? { q: search.trim() } : {}) });
   const list = useCursorPages<ExternalTeam>('response', `/teams?${query}`, LIST_PAGE_SIZE);
   const [open, setOpen] = useState<{ teamId: string; kind: 'position' | 'status' } | null>(null);
   // Route preparation: after the coordinator places a team, pick it as soon as the server lists it as eligible.
@@ -71,7 +71,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
     <div className="external-teams__head">
       <div>
         <h3 id="external-teams-title">Đội ngoài hệ thống</h3>
-        <p className="muted">Đội báo qua điều phối có đủ kỹ năng cho loại sự cố này. Liên hệ đầu mối trước khi giao.</p>
+        <p className="muted">Xem kỹ năng, vị trí và đầu mối trước khi giao đội. Đội đang làm nhiệm vụ khác không có trong danh sách.</p>
       </div>
       <button type="button" className="icon-button" title="Tải lại" aria-label="Tải lại đội ngoài hệ thống" disabled={list.loading} onClick={() => { list.reload(); onChanged(); }}><span aria-hidden="true">↻</span></button>
     </div>
@@ -83,7 +83,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
     {list.error && <p className="notice error" role="alert">{list.error}</p>}
     {list.loading && !list.items.length && <p role="status">Đang tải…</p>}
     {!list.loading && !list.error && !list.items.length && (search || availability) && <p className="external-teams__empty">Không có đội ngoài hệ thống phù hợp với bộ lọc.</p>}
-    {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Chưa có đội báo qua điều phối nào đủ kỹ năng cho SOS này.</p>}
+    {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Chưa có đội báo qua điều phối nào để xét giao SOS này.</p>}
     {teams.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
       <table className="external-teams__table">
         <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th>{hasMissions && <th scope="col">Nhiệm vụ trong SOS</th>}<th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
@@ -94,7 +94,8 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
           const positionOpen = open?.teamId === team.id && open.kind === 'position';
           const statusOpen = open?.teamId === team.id && open.kind === 'status';
           const canReportStatus = Boolean(mission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) && renderMissionControl);
-          const canAssignMission = !mission && !routing && Boolean(renderAssign) && team.status === 'ACTIVE'
+          const nearby = typeof team.distance_m === 'number' && team.distance_m <= 10_000;
+          const canAssignMission = !mission && !routing && team.skill_eligible !== false && fresh && nearby && Boolean(renderAssign) && team.status === 'ACTIVE'
             && team.availability === 'AVAILABLE'
             // Omitted (not null) means this role cannot read the contact; the server still rejects a team without one.
             && (team.external_contact_note === undefined || Boolean(team.external_contact_note?.trim()));
@@ -103,22 +104,21 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
           return [
             <tr key={team.id} className={routing?.teamId === team.id ? 'is-picked' : undefined}>
               <th scope="row"><span className="external-teams__name">{team.name}</span>
+                {team.skill_eligible === false && <small className="external-teams__missing">Thiếu kỹ năng cho loại sự cố này</small>}
                 {team.external_contact_note ? <small>{team.external_contact_note}</small> : team.external_contact_note !== undefined && <small className="external-teams__missing">Chưa khai báo đầu mối liên hệ</small>}</th>
               <td>{team.status !== 'ACTIVE' ? <span className="ext-pill">Ngừng sử dụng</span>
                 : resting ? <span className="ext-pill">Tạm ngưng</span> : <span className="ext-pill ext-pill--ok">Sẵn sàng</span>}</td>
               {hasMissions && <td>{mission ? <span className="ext-pill ext-pill--info">{label(mission.status)}</span>
                 : <span className="external-teams__none">Chưa giao</span>}</td>}
               <td>{team.position === null ? <span className="ext-pill ext-pill--warn">Chưa có</span>
-                : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
+                : <span className={fresh && nearby ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}{typeof team.distance_m === 'number' ? ` · ${(team.distance_m / 1000).toFixed(1)} km` : ''}{fresh && !nearby ? ' · quá 10 km' : ''}</span>}</td>
               <td className="external-teams__action-column"><div className="external-teams__actions">
                 {canPick && <button type="button" className="button small" aria-pressed={routing!.teamId === team.id}
                   onClick={() => routing!.pick(team.id)}>{routing!.teamId === team.id ? 'Đã chọn' : 'Chọn đội'}</button>}
                 {routing && !mission && !canPick && !canSetPosition && <span className="external-teams__none">Không tính tuyến được</span>}
                 {canAssignMission && (onRouteRequest
-                  ? <button type="button" className="button small" aria-expanded={positionOpen} onClick={() => {
-                      if (fresh) { setPlaced(team.id); onRouteRequest(); }
-                      else setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' });
-                    }}>Giao nhiệm vụ</button>
+                  ? <><button type="button" className="button small" onClick={() => { setPlaced(team.id); onRouteRequest(); }}>Xem tuyến</button>
+                      {renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`))}</>
                   : renderAssign!(team, () => done(`Đã giao nhiệm vụ cho ${team.name}.`)))}
                 {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
