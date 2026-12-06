@@ -1,0 +1,46 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import { assertNeedQuantityCap } from '../src/needs/need-quantity-cap';
+import { CatalogService } from '../src/catalog/catalog.service';
+import { NeedNormsService } from '../src/needs/need-norms.service';
+
+describe('evening findings: quantity and catalog boundaries', () => {
+  const session = { userId: 'operator', grants: [{ role_code: 'OPERATIONS_MANAGER', scope_type: 'SYSTEM' }] };
+  const sessions = { require: async () => session };
+  it.each(['qty_adult', 'qty_child', 'qty_elderly', 'fixed_quantity', 'people_per_unit'])(
+    'G37 rejects excessive %s before changing a norm', async field => {
+      const transaction = jest.fn();
+      const service = new NeedNormsService({ transaction } as never, sessions as never);
+      await expect(service.update('norm', { expected_version: 1, [field]: '999999999' } as never, {} as never))
+        .rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400 });
+      expect(transaction).not.toHaveBeenCalled();
+    });
+  it('G41 refuses an unknown unit before inserting an item', async () => {
+    const query = jest.fn(async () => []);
+    const idempotency = { execute: async (_db: unknown, command: { execute(manager: unknown): Promise<unknown> }) => command.execute({ query }) };
+    const service = new CatalogService({} as never, idempotency as never, sessions as never);
+    await expect(service.createItem({ name: 'Gạo thử nghiệm', unit_code: 'XXX', item_type_code: 'LUONG_THUC' },
+      { idempotencyKey: '00000000-0000-4000-8000-000000000001' } as never))
+      .rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400, fieldErrors: { unit_code: expect.any(Array) } });
+  });
+  function manager(unit = 'KG', scale = 3, norm = true) {
+    return { query: async (sql: string) => sql.includes('FROM item i') ? [{ item_type_code: 'FOOD', unit_code: unit, scale }] : norm ? [{
+      id: 'norm', category: 'FOOD', item_type_code: 'FOOD', quantity_basis: 'BY_GROUP',
+      qty_adult: '1', qty_child: '0.5', qty_elderly: '1', people_per_unit: null, fixed_quantity: null,
+      default_item_id: 'rice', active: true, version: 1,
+    }] : [] };
+  }
+  const facts = { people_affected: 2, children_count: 0, elderly_count: 0 };
+  it('G19/G36 caps two people at three times the norm, including decimal boundary', async () => {
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '6.000', facts)).resolves.toBeUndefined();
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '6.001', facts)).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT', details: { limit: '6.000' } });
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '999999', facts)).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT' });
+  });
+  it('uses the kg floor and defaults missing household size to four', async () => {
+    await expect(assertNeedQuantityCap(manager('KG', 3, false) as never, 'rice', '5', facts)).resolves.toBeUndefined();
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '12', { ...facts, people_affected: null })).resolves.toBeUndefined();
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '12.001', { ...facts, people_affected: null })).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT' });
+  });
+  it('retains the absolute ceiling for large households', async () => {
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '1001', { ...facts, people_affected: 10000 })).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT', details: { limit: '1000.000' } });
+  });
+});

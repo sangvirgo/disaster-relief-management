@@ -23,6 +23,7 @@ interface RequestRow {
   logistics_admitted_at: Date | string | null;
 }
 interface MissionEvidenceRow {
+  mission_kind: string;
   status: string;
   has_outcome_evidence: boolean;
   failure_reviewed: boolean;
@@ -159,7 +160,12 @@ export class RequestResolutionService {
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     assertRequestPermission(session, 'REQUEST_RESOLVE', row);
-    if (!resolvableStatuses.includes(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+    if (!resolvableStatuses.includes(row.status)) {
+      const referrals = basis === 'NO_ACTION_REQUIRED' && ['VERIFYING', 'VERIFIED'].includes(row.status)
+        ? await manager.query("SELECT 1 FROM request_event WHERE request_id=$1 AND event_type='AUTHORITY_REFERRED' AND COALESCE((payload->>'work_cycle')::int,1)=$2 LIMIT 1", [requestId, row.work_cycle]) as unknown[]
+        : [];
+      if (!referrals.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+    }
     if (Number(row.version) !== expectedVersion) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
 
     const pendingSupplements = await manager.query(
@@ -171,7 +177,7 @@ export class RequestResolutionService {
         LIMIT 1`, [requestId],
     ) as unknown[];
     const missionRows = await manager.query(
-      `SELECT m.status,m.version,
+      `SELECT m.status,m.version,m.mission_kind,
               (CASE WHEN m.is_routed THEN m.stop_outcome_note IS NOT NULL ELSE (EXISTS (SELECT 1 FROM mission_event me WHERE me.mission_id=m.id AND me.to_status='COMPLETED' AND me.outcome_note IS NOT NULL)
                 OR EXISTS (SELECT 1 FROM evidence_metadata em WHERE em.mission_id=m.id AND em.state='READY')) END) AS has_outcome_evidence,
               EXISTS (SELECT 1 FROM request_event review WHERE review.request_id=m.request_id
@@ -181,6 +187,7 @@ export class RequestResolutionService {
     ) as MissionEvidenceRow[];
     const missions: ResolutionMissionEvidence[] = missionRows.map((mission) => ({
       status: mission.status,
+      missionKind: mission.mission_kind,
       hasOutcomeEvidence: mission.has_outcome_evidence,
       failureReviewed: mission.failure_reviewed,
     }));

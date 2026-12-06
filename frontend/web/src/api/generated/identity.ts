@@ -747,6 +747,8 @@ export interface components {
             correlation_id: string | null;
             /** Format: date-time */
             created_at: string;
+            actor_display_name?: string | null;
+            subject_display_name?: string | null;
         };
         AuditPage: {
             items: components["schemas"]["AuditRecord"][];

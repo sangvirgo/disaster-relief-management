@@ -8,6 +8,8 @@ import {
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { decimalFromUnits, quantityUnits, validateQuantity } from '../common/quantity';
 import { AdjustNeedQuantityDto, CancelNeedDto, ConfirmNeedDto } from './needs.dto';
+import { ResponseAdmissionClient } from './response-admission.client';
+import { assertNeedQuantityCap } from './need-quantity-cap';
 import {
   NeedCommandRequest, NeedRow, needCommandKey, needValue, readNeed, requireNeedEstimateConfirm, requireNeedManage,
   writeNeedAudit,
@@ -203,6 +205,7 @@ export class NeedCommandsService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly idempotency: IdempotencyService,
     private readonly sessions: LogisticsSessionService,
+    private readonly admission: ResponseAdmissionClient,
   ) {}
 
   increase(id: string, dto: AdjustNeedQuantityDto, request: NeedCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
@@ -222,12 +225,13 @@ export class NeedCommandsService {
     const session = await this.sessions.require(request);
     const idempotencyKey = needCommandKey(request);
     const scopeRows = await this.dataSource.query(
-      `SELECT c.campaign_id
+      `SELECT c.campaign_id,c.request_id,c.work_cycle
          FROM relief_need n JOIN fulfillment_cycle c ON c.id=n.cycle_id WHERE n.id=$1`,
       [id],
-    ) as Array<Pick<CycleRow, 'campaign_id'>>;
+    ) as Array<Pick<CycleRow, 'campaign_id'> & { request_id: string; work_cycle: number }>;
     if (!scopeRows[0]) throw new AppError('NOT_FOUND', { status: 404 });
     requireNeedEstimateConfirm(session.grants, scopeRows[0]);
+    const facts = await this.admission.admit(scopeRows[0].request_id, scopeRows[0].work_cycle, session.identityHeaders);
 
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
@@ -270,6 +274,7 @@ export class NeedCommandsService {
         const changed = swap || (dto.quantity !== undefined && quantityUnits(dto.quantity, scale) !== baseUnits);
         if (changed && !dto.reason?.trim()) throw new AppError('VALIDATION_FAILED', { status: 400 });
         const quantity = dto.quantity === undefined ? decimalFromUnits(baseUnits, scale) : validateQuantity(dto.quantity, scale);
+        await assertNeedQuantityCap(manager, target.id, quantity, facts);
         const next = quantityUnits(quantity, scale);
         const before = needValue(need);
         const commitments = await lockCommitments(manager, id);
@@ -305,12 +310,14 @@ export class NeedCommandsService {
     const session = await this.sessions.require(request);
     const idempotencyKey = needCommandKey(request);
     const scopeRows = await this.dataSource.query(
-      `SELECT c.campaign_id
+      `SELECT c.campaign_id,c.request_id,c.work_cycle
          FROM relief_need n JOIN fulfillment_cycle c ON c.id=n.cycle_id WHERE n.id=$1`,
       [id],
-    ) as Array<Pick<CycleRow, 'campaign_id'>>;
+    ) as Array<Pick<CycleRow, 'campaign_id'> & { request_id: string; work_cycle: number }>;
     if (!scopeRows[0]) throw new AppError('NOT_FOUND', { status: 404 });
     requireNeedManage(session.grants, scopeRows[0]);
+    const facts = action === 'increase'
+      ? await this.admission.admit(scopeRows[0].request_id, scopeRows[0].work_cycle, session.identityHeaders) : null;
 
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
@@ -335,6 +342,7 @@ export class NeedCommandsService {
         const commitments = await lockCommitments(manager, id);
         const current = totals(commitments, Number(need.unit_scale));
         if (action === 'cancel') return this.cancelInTransaction(manager, need, commitments, current, session.userId, dto as CancelNeedDto, before);
+        if (facts) await assertNeedQuantityCap(manager, need.item_id, (dto as AdjustNeedQuantityDto).quantity, facts);
         return this.adjustInTransaction(manager, action, need, current, session.userId, dto as AdjustNeedQuantityDto, before);
       },
       replay: async (manager, resource: ResourceRef | null) => {

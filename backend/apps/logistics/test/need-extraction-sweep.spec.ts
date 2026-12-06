@@ -274,7 +274,7 @@ describe('NeedExtractionSweepService', () => {
       status: 200,
       json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ item_ids: [riceId, 'hacked'], unmatched_terms: [] }) }] } }] }),
     } as unknown as Response);
-    const sweep = new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1, { relief_items_text: 'cần gạo' })])]) as never);
+    const sweep = new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1, { relief_items_text: 'cần thực phẩm nấu cơm' })])]) as never);
 
     const summary = await sweep.runOnce({ GEMINI_API_KEYS: '["test-key"]', GEMINI_MODEL: 'test-model', GEMINI_DAILY_CALL_LIMIT: '10' });
 
@@ -346,7 +346,7 @@ describe('NeedExtractionScheduler and the job flag', () => {
       { enabled: true, intervalMs: NEED_EXTRACTION_JOB_INTERVAL_MS }, { runOnce: jest.fn() } as never, {} as never,
     );
     scheduler.onModuleInit();
-    expect(schedule).toHaveBeenCalledWith(NEED_EXTRACTION_JOB_NAME, 5 * 60_000, expect.any(Function), true);
+    expect(schedule).toHaveBeenCalledWith(NEED_EXTRACTION_JOB_NAME, 10_000, expect.any(Function), true);
     expect(NEED_EXTRACTION_JOB_NAME).toBe('logistics.need-extraction-sweep');
     scheduler.onModuleDestroy();
   });

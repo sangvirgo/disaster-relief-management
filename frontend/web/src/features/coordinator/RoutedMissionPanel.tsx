@@ -234,7 +234,7 @@ export function RoutedMissionPanel({
   const pickupComplete = supplies.some(s => s.status === 'HANDED_OVER');
   const refusedSupply = [...supplies].reverse().find(s => s.status === 'CANCELLED' && s.cancel_reason);
   return (
-    <section className="mission-planner" aria-label="Tuyến và tiến độ từng SOS">
+    <section className="mission-planner mission-route-panel" aria-label="Tuyến và tiến độ từng SOS">
       <header className="mission-planner__head">
         <div>
           <span className="mission-planner__kind">{view.stops.filter(s=>s.kind==='SOS').length > 1 ? `Nhiệm vụ gộp ${view.stops.filter(s=>s.kind==='SOS').length} SOS` : 'Nhiệm vụ một SOS'}</span>
@@ -411,7 +411,7 @@ export function RoutedMissionPanel({
                   <>
                     <button
                       className="button primary"
-                      disabled={blocked || !note.trim() || (current.kind === 'WAREHOUSE' && !pickupComplete)}
+                      disabled={blocked || (current.kind !== 'WAREHOUSE' && !note.trim()) || (current.kind === 'WAREHOUSE' && !pickupComplete)}
                       onClick={() => void act('COMPLETE_STOP')}
                     >
                       {current.kind === 'WAREHOUSE'
@@ -425,7 +425,7 @@ export function RoutedMissionPanel({
             {view.can_cancel && (
               <button
                 className="button danger"
-                disabled={blocked || !note.trim()}
+                disabled={busy || uploadBusy || !note.trim()}
                 onClick={() => void act('CANCEL')}
               >
                 Dừng nhiệm vụ
@@ -433,7 +433,9 @@ export function RoutedMissionPanel({
             )}
           </div>
           {!blocked && !note.trim() && (view.status === 'OFFERED' || current?.status === 'EN_ROUTE' || current?.status === 'ON_SCENE' || view.can_cancel) &&
-            <p className="muted" role="status">Nhập kết quả tại điểm hoặc lý do để dùng các nút đang bị khóa.</p>}
+            <p className="muted" role="status">{current?.kind === 'WAREHOUSE' && current.status === 'ON_SCENE' && pickupComplete
+              ? 'Đã nhận hàng tại kho: có thể hoàn thành điểm mà không cần ghi chú. Dừng hoặc bỏ qua vẫn cần lý do.'
+              : 'Nhập kết quả tại điểm hoặc lý do để dùng các nút đang bị khóa.'}</p>}
           {current?.kind === 'WAREHOUSE' && current.status === 'ON_SCENE' && !pickupComplete &&
             <p className="muted" role="status">{supplies.some(s => s.status === 'READY')
               ? 'Chờ nhân viên kho giao hàng và xác nhận mã lấy hàng trước khi chuyển điểm.'

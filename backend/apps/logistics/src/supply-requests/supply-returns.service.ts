@@ -48,9 +48,11 @@ export class SupplyReturnsService {
     const supply = await loadSupplyRequest(this.db, id);
     const mission = await this.missions.getMission(supply.mission_id, dto.request_id);
     supplyActor(session.grants, session.userId, mission);
-    if (!mission.is_routed || !['PARTIALLY_COMPLETED', 'FAILED'].includes(mission.status) || mission.stop_status !== 'FAILED' ||
-        supply.status !== 'HANDED_OVER') throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
-      userMessage: 'Chỉ yêu cầu trả hàng sau khi tuyến kết thúc và điểm SOS chưa hoàn thành.' });
+    const returnable = mission.is_routed
+      ? ['PARTIALLY_COMPLETED', 'FAILED'].includes(mission.status) && mission.stop_status === 'FAILED'
+      : ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(mission.status);
+    if (!returnable || supply.status !== 'HANDED_OVER') throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
+      userMessage: 'Chỉ yêu cầu trả phần hàng đã nhận nhưng chưa giao cho người dân.' });
     const key = requireIdempotencyKey(request);
     return this.idempotency.execute(this.db, {
       scopeKey: `user:${session.userId}`, command: 'logistics.supply-return.request', key,

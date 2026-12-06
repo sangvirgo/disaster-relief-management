@@ -98,7 +98,7 @@ export function MissionPlanner<T extends RouteTeam>({
   onRouteChange: (route: RoutePick<T> | null) => void;
 }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
-  const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string }>({
+  const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string; grouping_reason?: string }>({
     items: [],
     more: false,
   });
@@ -288,7 +288,7 @@ export function MissionPlanner<T extends RouteTeam>({
         </label>
       )}
       {!anchor.campaign_id ? (
-        <p className="muted">SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.</p>
+        <p className="muted">{nearby.grouping_reason === 'CAMPAIGN_PAUSED' ? 'Chiến dịch trong khu vực đang tạm dừng nên chưa thể gộp SOS.' : 'SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.'}</p>
       ) : (
         <details className="mission-planner__group" open={groupOpen} onToggle={(e) => setGroupOpen(e.currentTarget.open)}>
           <summary>

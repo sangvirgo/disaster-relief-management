@@ -10,7 +10,7 @@ const idempotencyKey = '44444444-4444-4444-8444-444444444444';
 const point = { type: 'Point', coordinates: [106.63, 10.82] };
 
 function setup(storedRow: Record<string, unknown> | null = null) {
-  const query = jest.fn(async () => (storedRow ? [storedRow] : []));
+  const query = jest.fn(async (sql: string) => sql.includes('pg_advisory_xact_lock') || sql.includes('lower(regexp_replace') ? [] : (storedRow ? [storedRow] : []));
   const sessions = { require: jest.fn().mockResolvedValue({
     userId: '11111111-1111-4111-8111-111111111111',
     grants: [{ role_code: 'OPERATIONS_MANAGER', scope_type: 'SYSTEM' }],

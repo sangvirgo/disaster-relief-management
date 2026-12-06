@@ -29,6 +29,7 @@ export interface RequestIntakeConfig {
 }
 
 export interface CreatedRequest {
+  repeat_sos_warning?: boolean;
   id: string;
   tracking_code: string;
   status: 'SUBMITTED';
@@ -151,7 +152,7 @@ export function validateProxyRequest(dto: CreateProxyRequestDto): void {
   ] as const) {
     if (value != null && (value.trim() === '' || value !== value.normalize('NFC'))) throw invalidField(field, 'VALIDATION_FAILED');
   }
-  if (!validUtcTimestamp(dto.last_known_situation_at)) {
+  if (!validUtcTimestamp(dto.last_known_situation_at) || new Date(dto.last_known_situation_at).getTime() > Date.now()) {
     throw invalidField('last_known_situation_at', 'VALIDATION_FAILED');
   }
   if (!['REACHABLE', 'UNREACHABLE', 'UNKNOWN'].includes(dto.contactability)) throw invalidField('contactability', 'VALIDATION_FAILED');
@@ -268,6 +269,7 @@ export class RequestIntakeService {
         if (!proxy && !reporterUserId && !dto.reporter_contact_phone?.trim()) {
           throw invalidField('reporter_contact_phone', 'PHONE_REQUIRED_FOR_GUEST');
         }
+        if (!reporterUserId && phone) await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`sos-phone:${phone}`]);
         const throttleRows = await manager.query(
           `WITH intake_time AS MATERIALIZED (SELECT clock_timestamp() AS at)
            SELECT intake_time.at AS received_at,
@@ -278,6 +280,12 @@ export class RequestIntakeService {
         ) as Array<{ received_at: Date; phone_count: string; ip_count: string }>;
         const throttle = throttleRows[0];
         if (!throttle) throw new AppError('INTERNAL_ERROR', { status: 500 });
+        if (!reporterUserId && Number(throttle.phone_count) >= 8) throw new AppError('SOS_RATE_CEILING', { status: 429,
+          retryAfterSeconds: 60, userMessage: 'Số điện thoại này đã gửi nhiều SOS liên tiếp. Vui lòng theo dõi yêu cầu đã gửi hoặc thử lại sau một phút.' });
+        const repeats = phone ? await manager.query(`SELECT 1 FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
+          WHERE r.reporter_contact_phone=$1 AND r.received_at>=clock_timestamp()-interval '3 minutes'
+            AND ST_DWithin(s.location,ST_SetSRID(ST_MakePoint($2,$3),4326)::geography,100) LIMIT 1`,
+        [phone, location.coordinates[0], location.coordinates[1]]) as unknown[] : [];
         let proxyQuotaReached = false;
         if (proxy) {
           const proxyCounts = await manager.query(
@@ -329,7 +337,7 @@ export class RequestIntakeService {
         await manager.query(
           `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, from_status, to_status, payload)
            VALUES ($1,$2,'REQUEST_SUBMITTED','REPORTER',NULL,'SUBMITTED',$3::jsonb)`,
-          [request.id, reporterUserId, JSON.stringify({ public_text_code: 'RECEIVED', review_lane: request.review_lane })],
+          [request.id, reporterUserId, JSON.stringify({ public_text_code: 'RECEIVED', review_lane: request.review_lane, repeat_sos_warning: repeats.length > 0 })],
         );
         await applyAutomaticCampaignMatch(manager, {
           requestId: request.id, trackingCode: request.tracking_code, status: request.status, version: request.version,
@@ -337,18 +345,20 @@ export class RequestIntakeService {
         await enqueueAiAdvisory(manager, request.id);
         if (proxy) await this.recordProxyActivityFlag(manager, request.id, reporterUserId!, phone, throttle.received_at);
         const value = createdResponse(request);
+        value.repeat_sos_warning = repeats.length > 0;
         return { status: 201, value, resource: { type: 'assistance_request', id: request.id } };
       },
       replay: async (manager: EntityManager, resource) => {
         if (!resource || resource.type !== 'assistance_request') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const rows = await manager.query(
-          `SELECT r.id, r.tracking_code, r.received_at, COALESCE(e.payload->>'review_lane', r.review_lane) AS review_lane
+          `SELECT r.id, r.tracking_code, r.received_at, COALESCE(e.payload->>'review_lane', r.review_lane) AS review_lane,
+                  (e.payload->>'repeat_sos_warning')::boolean AS repeat_sos_warning
              FROM assistance_request r JOIN request_event e ON e.request_id = r.id
             WHERE r.id = $1 AND e.event_type = 'REQUEST_SUBMITTED'`,
           [resource.id],
         ) as Array<{ id: string; tracking_code: string; received_at: Date | string; review_lane: string }>;
         if (!rows[0]) throw new AppError('INTERNAL_ERROR', { status: 500 });
-        return createdResponse(rows[0]);
+        return { ...createdResponse(rows[0]), repeat_sos_warning: (rows[0] as typeof rows[0] & { repeat_sos_warning?: boolean }).repeat_sos_warning === true };
       },
     });
   }

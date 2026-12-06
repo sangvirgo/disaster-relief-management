@@ -26,7 +26,7 @@ const categories = [
   ['OTHER', 'Khác'],
   ['UNKNOWN', 'Chưa rõ'],
 ] as const;
-type Created = ResponseComponents['schemas']['CreatedSelfRequest'];
+type Created = ResponseComponents['schemas']['CreatedSelfRequest'] & { repeat_sos_warning?: boolean };
 type Pending = {
   key: string;
   secret: string;
@@ -375,6 +375,7 @@ export function SosForm({
         <div className="sos-confirmation-heading"><span className="sos-confirmation-icon" aria-hidden="true">✓</span><div><span className="eyebrow">Đã gửi thành công</span><h2>Yêu cầu đã được tiếp nhận</h2></div></div>
         <div className="sos-tracking-receipt"><div><span>Mã theo dõi</span><strong>{created.tracking_code}</strong></div><button type="button" className="button secondary" onClick={() => copyReceipt(created.tracking_code)}>Sao chép mã</button></div>
         <p className="sos-confirmation-meta"><span>Trạng thái: <strong>{requestStatusLabel(created.status)}</strong></span><span>Tiếp nhận lúc {timeLabel(created.received_at)}</span></p>
+        {created.repeat_sos_warning && <p className="notice warning">Số điện thoại này vừa gửi một SOS gần vị trí trên. Nếu cùng tình huống, hãy cập nhật yêu cầu đã gửi để tránh trùng lặp.</p>}
         <p>
           Điều phối viên sẽ xác minh và quyết định ưu tiên. Nếu đang nguy hiểm, hãy gọi 113, 114
           hoặc 115.

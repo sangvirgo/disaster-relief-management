@@ -66,6 +66,7 @@ export class NoticesService {
     const more = rows.length > limit;
     const page = rows.slice(0, limit);
     const next = more ? page.at(-1) : undefined;
+    const [unread] = await this.dataSource.query('SELECT count(*)::int AS count FROM notice WHERE recipient_user_id=$1 AND read_at IS NULL', [session.userId]) as Array<{ count: number }>;
 
     return {
       items: page.map((row) => ({
@@ -76,6 +77,7 @@ export class NoticesService {
         read_at: row.read_at === null ? null : toIso(row.read_at),
       })),
       more,
+      unread_count: Number(unread?.count ?? 0),
       ...(next ? { cursor: encodeKeysetCursor([next.cursor_created_at], next.id, filters) } : {}),
     };
   }

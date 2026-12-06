@@ -116,7 +116,12 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   async nearby(id: string, query: DraftPageDto, request: Request) {
     const session = await this.sessions.require(request);
     const source = await this.readSource(id, session);
-    if (!source.campaign_id) return { items: [], more: false, max_group_diameter_m: limitM() };
+    if (!source.campaign_id) {
+      const paused = await this.db.query(`SELECT 1 FROM campaign WHERE status='PAUSED'
+        AND ST_DWithin(center,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography,radius_m) LIMIT 1`, [source.longitude, source.latitude]) as unknown[];
+      return { items: [], more: false, max_group_diameter_m: limitM(),
+        grouping_reason: paused.length ? 'CAMPAIGN_PAUSED' : 'CAMPAIGN_REQUIRED' };
+    }
     const filters = { route: 'nearby-mission', id, user: session.userId, campaign: source.campaign_id };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const values: unknown[] = [id, source.campaign_id, source.category, source.longitude, source.latitude, limitM()];
@@ -697,7 +702,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           [id, session.userId],
         );
         const leader = members[0]?.member_role === 'LEADER' && members[0]?.reporting_mode === 'APP' && members[0]?.status === 'ACTIVE';
-        if (!leader && (!canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', refs[0]) || !dto.recorded_basis || !dto.reported_by?.trim()))
+        if (dto.action !== 'CANCEL' && !leader && (!canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', refs[0]) || !dto.recorded_basis || !dto.reported_by?.trim()))
           throw new AppError('FORBIDDEN', { status: 403 });
         const [mission] = await manager.query('SELECT * FROM mission WHERE id=$1 FOR UPDATE', [id]);
         if (!mission?.is_routed) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
@@ -750,7 +755,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             (dto.action === 'COMPLETE_STOP' && current.status === 'ON_SCENE') ||
             (dto.action === 'FAIL_STOP' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status))
           ) {
-            if (!dto.note?.trim()) throw routingError('ROUTE_NOTE_REQUIRED', 'Vui lòng ghi kết quả tại điểm này.', 400);
+            if (!(current.kind === 'WAREHOUSE' && dto.action === 'COMPLETE_STOP') && !dto.note?.trim())
+              throw routingError('ROUTE_NOTE_REQUIRED', 'Vui lòng ghi kết quả tại điểm này.', 400);
             if (current.kind === 'WAREHOUSE' && dto.action === 'FAIL_STOP' &&
                 (pickup?.unsettled || pickup?.open_request))
               throw routingError('ROUTE_PICKUP_REQUIRED', 'Cần hủy phiếu lấy hàng đang mở hoặc xử lý hàng đã nhận trước khi bỏ qua kho.');

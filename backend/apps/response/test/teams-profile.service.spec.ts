@@ -32,6 +32,7 @@ const team: TeamRow = {
 function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team, role: 'ADMIN' | 'COORDINATOR' = 'ADMIN') {
   const dataSource = { query: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue([]) } as unknown as DataSource;
   const managerQuery = jest.fn<(...args: unknown[]) => Promise<unknown>>().mockImplementation(async (...args) => {
+    if (String(args[0]).includes('pg_advisory_xact_lock') || String(args[0]).includes('lower(regexp_replace')) return [];
     if (String(args[0]).includes('FROM mission WHERE team_id=$1')) return activeMissions;
     return [[], 0];
   });
@@ -98,7 +99,7 @@ describe('TeamsProfileService', () => {
     await expect(service.update(teamId, { expected_version: 4, name: 'Đội phản ứng nhanh' }, idempotencyKey, request))
       .rejects.toMatchObject({ code: 'VERSION_CONFLICT', status: 409, details: { current_version: 4 } });
 
-    expect(managerQuery).toHaveBeenCalledTimes(1);
+    expect(managerQuery.mock.calls.filter(([sql]) => String(sql).includes('UPDATE rescue_team'))).toHaveLength(1);
   });
 
   it('does not mark a team unavailable while it has an offered mission', async () => {

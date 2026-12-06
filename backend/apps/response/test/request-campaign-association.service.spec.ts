@@ -103,7 +103,7 @@ describe('RequestCampaignAssociationService', () => {
 
     await expect(service.attach(requestId, { campaign_id: campaignId, expected_version: 4 }, key, request))
       .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
-    expect(managerQuery).toHaveBeenCalledTimes(4);
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('rejects attaching to a campaign that is not active', async () => {
@@ -127,7 +127,7 @@ describe('RequestCampaignAssociationService', () => {
 
     await expect(service.attach(requestId, { campaign_id: campaignId, expected_version: 4 }, key, request))
       .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
-    expect(managerQuery).toHaveBeenCalledTimes(3);
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('does not allow a campaign grant to attach an unassigned request to another campaign', async () => {
@@ -138,7 +138,7 @@ describe('RequestCampaignAssociationService', () => {
 
     await expect(service.attach(requestId, { campaign_id: sourceCampaignId, expected_version: 4 }, key, request))
       .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
-    expect(managerQuery).toHaveBeenCalledTimes(3);
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('allows the primary coordinator to change campaign attribution after Logistics admission', async () => {
@@ -230,7 +230,7 @@ describe('RequestCampaignAssociationService', () => {
     expect((failure as { fieldErrors?: unknown }).fieldErrors).toBeUndefined();
     expect((failure as Error).message).not.toContain(campaignId);
     expect((failure as Error).message).not.toContain(currentCampaignId);
-    expect(managerQuery).toHaveBeenCalledTimes(2);
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('keeps the original event campaign permission check on replay', async () => {
@@ -251,7 +251,7 @@ describe('RequestCampaignAssociationService', () => {
     expect((failure as { details?: unknown }).details).toBeUndefined();
     expect((failure as Error).message).not.toContain(campaignId);
     expect((failure as Error).message).not.toContain(currentCampaignId);
-    expect(managerQuery).toHaveBeenCalledTimes(2);
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('locks the request before reading its replay event and current projection', async () => {

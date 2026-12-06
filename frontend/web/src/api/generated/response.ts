@@ -435,43 +435,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/requests/{id}/recovery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue a one-time reporter recovery code
-         * @description Requires REQUEST_VERIFY in scope and an independently recorded successful reporter contact. The plaintext code is returned once; an idempotent replay returns issuance metadata only.
-         */
-        post: operations["issueRequestRecoveryCode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/requests/recover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Redeem a one-time recovery code */
-        post: operations["redeemRequestRecoveryCode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/requests/{id}/evidence": {
         parameters: {
             query?: never;
@@ -2140,6 +2103,8 @@ export interface components {
             received_at: string;
             /** @enum {string} */
             review_lane: "NORMAL" | "RATE_LIMITED_REVIEW" | "PROXY_QUOTA_REVIEW";
+            /** @description A recent SOS with the same reporter phone and location exists; no other tracking code is disclosed. */
+            repeat_sos_warning?: boolean;
         };
         TrackingCodeBody: {
             tracking_code: string;
@@ -2245,21 +2210,6 @@ export interface components {
             id: string;
             /** @constant */
             tracking_secret_revoked: true;
-        };
-        RecoveryIssue: {
-            expected_version: number;
-            reason: string;
-            /** Format: uuid */
-            contact_attempt_id: string;
-            source_note?: string;
-        };
-        RecoveryIssued: {
-            /** Format: uuid */
-            issuance_id: string;
-            /** @description Only present in the original issuance response; omitted by replay. */
-            recovery_code?: string;
-            /** Format: date-time */
-            expires_at: string;
         };
         Evidence: {
             /** Format: uuid */
@@ -2492,6 +2442,7 @@ export interface components {
             /** @enum {string} */
             campaign_match_state: "UNMATCHED" | "AUTO_ATTACHED" | "CONFLICT" | "MANUAL";
             campaign_candidate_ids: string[] | null;
+            priority_review_required?: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -2635,7 +2586,7 @@ export interface components {
                 number
             ];
             /** @enum {string} */
-            source: "GPS" | "MANUAL_PIN" | "COORDINATOR_REPORTED";
+            source?: "GPS" | "MANUAL_PIN" | "COORDINATOR_REPORTED";
         };
         SetTeamPosition: {
             location: components["schemas"]["TeamPositionLocation"];
@@ -3045,6 +2996,8 @@ export interface components {
             items: components["schemas"]["Notice"][];
             more: boolean;
             cursor?: string;
+            /** @description All unread notices for the authenticated recipient, independent of page/filter. */
+            unread_count?: number;
         };
         NoticeRead: {
             /** Format: uuid */
@@ -4072,7 +4025,16 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            /** @description Vietnamese error message; clients branch on the stable code. */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             500: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -4643,138 +4605,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    issueRequestRecoveryCode: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                /** @description Required for cookie-authenticated writes. */
-                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
-            };
-            path: {
-                id: components["parameters"]["RequestId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecoveryIssue"];
-            };
-        };
-        responses: {
-            /** @description One-time plaintext recovery code and expiry. */
-            201: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    "Idempotent-Replay": components["headers"]["IdempotentReplay"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecoveryIssued"];
-                };
-            };
-            400: components["responses"]["Error"];
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            401: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            403: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            404: components["responses"]["Error"];
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            409: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            500: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    redeemRequestRecoveryCode: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                /** @description Purpose-bound, one-time recovery proof; never logged or returned after issuance. */
-                "X-Recovery-Code": components["parameters"]["RecoveryCode"];
-                /** @description Required for cookie-authenticated writes. */
-                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrackingCodeBody"];
-            };
-        };
-        responses: {
-            /** @description Request linked to the active reporter; the recovery code and old capability are consumed. */
-            200: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    "Idempotent-Replay": components["headers"]["IdempotentReplay"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReporterMutationResult"];
-                };
-            };
-            400: components["responses"]["Error"];
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            401: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            403: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Vietnamese error message; clients branch on the stable code. */
-            404: {
-                headers: {
-                    "Cache-Control": components["headers"]["CacheControlNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            409: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     responseRequestOperationsEvidence: {
         parameters: {
             query?: {
@@ -5096,6 +4926,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             500: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -7419,6 +7258,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     responseTeamsDetail: {
@@ -7558,6 +7406,15 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

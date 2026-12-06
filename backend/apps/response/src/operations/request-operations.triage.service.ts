@@ -7,6 +7,7 @@ import { TriageRequestDto } from './request-operations.dto';
 import { RequestOperationsCommandRunner } from './request-operations.command-runner.service';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { checkVersion, cleanText } from './request-operations.helpers';
+import { hasPendingSupplement } from './request-operations.verification.helpers';
 
 @Injectable()
 export class RequestOperationsTriageService {
@@ -23,14 +24,12 @@ export class RequestOperationsTriageService {
       async (manager) => {
         const row = await this.persistence.staffRequest(manager, requestId, session, 'REQUEST_TRIAGE', true);
         checkVersion(Number(row.version), dto.expected_version);
+        if (await hasPendingSupplement(manager, row.id)) throw new AppError('PENDING_SUPPLEMENT_REVIEW', { status: 409 });
         if (!['VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const oldRank = row.priority ? Number(row.priority.slice(1)) : null;
         const nextRank = Number(dto.priority.slice(1));
         if (oldRank !== null && oldRank < 3 && nextRank > oldRank && !reason) throw new AppError('REASON_REQUIRED', { status: 400 });
         const nextStatus = row.status === 'VERIFIED' ? 'TRIAGED' : row.status;
-        if (nextStatus === row.status && row.priority === dto.priority && row.priority_basis === dto.priority_basis) {
-          return { status: 200, value: { id: row.id, status: row.status, version: Number(row.version), priority: row.priority, priority_basis: row.priority_basis }, resource: { type: 'assistance_request', id: row.id } };
-        }
         const eventType = row.status === 'VERIFIED' ? 'REQUEST_TRIAGED' : oldRank !== null && nextRank > oldRank ? 'PRIORITY_REDUCED' : 'PRIORITY_CHANGED';
         const [updated] = await manager.query(
           `UPDATE assistance_request SET status=$3,priority=$4,priority_basis=$5,version=version+1

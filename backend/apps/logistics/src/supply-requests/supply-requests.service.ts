@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertNeedQuantityCap, type CapFacts } from '../needs/need-quantity-cap';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
@@ -34,6 +35,7 @@ interface NeedLockRow {
 }
 
 interface CommitmentTotals {
+  unsettled: bigint;
   delivered: bigint;
   reserved: bigint;
 }
@@ -85,7 +87,7 @@ export class SupplyRequestsService {
       if (!(SUPPLY_MISSION_STATUSES as readonly string[]).includes(mission.status)) {
         throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
       }
-      if (mission.external_team) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này.' });
+      if (mission.external_team) throw new AppError('EXTERNAL_TEAM_SELF_SUPPLIED', { status: 409, userMessage: 'Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này.' });
       if(mission.is_routed && (mission.route_state!=='READY' || mission.next_stop_kind!=='WAREHOUSE')) throw new AppError('ROUTE_PICKUP_NOT_CURRENT',{status:409,userMessage:'Chỉ yêu cầu hàng khi kho là điểm tiếp theo và tuyến đã sẵn sàng.'});
       if (mission.is_routed && (!dto.warehouse_id || dto.warehouse_id !== mission.route_warehouse_id)) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409, userMessage: 'Vui lòng chọn đúng kho trong lịch trình.' });
       const targetIds = mission.supply_targets?.map(t => t.request_id) ?? [];
@@ -158,6 +160,11 @@ export class SupplyRequestsService {
           return { request_id: line.request_id ?? mission.request_id, item_id: line.item_id, units: quantityUnits(quantity, scale), scale, quantity };
         });
 
+        for (const line of wanted) {
+          const facts = targetAdmissions.get(line.request_id);
+          if (!facts) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
+          await assertNeedQuantityCap(manager, line.item_id, line.quantity, facts);
+        }
         const candidates = await this.warehouseCandidates(manager, mission.campaign_id, itemIds, items);
         const warehouse = mission.is_routed ? candidates.find(c => c.id === dto.warehouse_id) : chooseWarehouse(candidates, wanted);
         if (!warehouse) throw new AppError('SUPPLY_NO_STOCK', { status: 409 });
@@ -168,13 +175,13 @@ export class SupplyRequestsService {
                                        requested_by,on_behalf,expires_at,routed_delivery,grouped)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp() + make_interval(hours => $11::int),$12,$13) RETURNING id`,
           [mission.id, firstTarget.request_id, firstTarget.work_cycle, cycle.campaign_id, mission.team_id, mission.team_name.trim() || 'Đội cứu hộ',
-            warehouse.id, code, session.userId, onBehalf, SUPPLY_REQUEST_EXPIRY_HOURS, mission.is_routed === true, mission.is_routed === true],
+            warehouse.id, code, session.userId, onBehalf, SUPPLY_REQUEST_EXPIRY_HOURS, true, mission.is_routed === true],
         ) as Array<{ id: string }>;
         const id = inserted[0]?.id;
         if (!id) throw new AppError('INTERNAL_ERROR', { status: 500 });
 
-        if (mission.is_routed) {
-          for (const target of mission.supply_targets ?? []) await manager.query(
+        {
+          for (const target of mission.is_routed ? mission.supply_targets ?? [] : [firstTarget]) await manager.query(
             'INSERT INTO supply_request_target (supply_request_id,request_id,work_cycle) VALUES ($1,$2,$3)',
             [id, target.request_id, target.work_cycle]);
         }
@@ -183,7 +190,7 @@ export class SupplyRequestsService {
           targetOrder.indexOf(left.request_id) - targetOrder.indexOf(right.request_id) || left.item_id.localeCompare(right.item_id))) {
           const targetCycle = cycles.get(line.request_id);
           if (!targetCycle) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
-          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id);
+          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id, targetAdmissions.get(line.request_id)!);
           const free = warehouse.free.get(line.item_id) ?? 0n;
           const reserve = free >= line.units ? line.units : free > 0n ? free : 0n;
           const commitmentId = reserve > 0n
@@ -317,7 +324,8 @@ export class SupplyRequestsService {
     supplyActor(session.grants, session.userId, mission);
     return this.idempotency.execute(this.dataSource, { scopeKey: `user:${session.userId}`, command: 'logistics.route-supply.deliver',
       key: requireIdempotencyKey(request), requestHash: canonicalRequestHash({ id, dto }), execute: async manager => {
-        if (!mission.is_routed || mission.stop_status !== 'ON_SCENE') throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
+        if (mission.is_routed ? mission.stop_status !== 'ON_SCENE' : !['ON_SCENE', 'COMPLETED'].includes(mission.status))
+          throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
         const row = await loadSupplyRequest(manager, id, true);
         assertVersion(row, dto.expected_version);
         if (!row.routed_delivery || row.status !== 'HANDED_OVER') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
@@ -395,6 +403,7 @@ export class SupplyRequestsService {
     line: WantedLine & { scale: number; quantity: string },
     actorId: string,
     supplyRequestId: string,
+    facts: CapFacts,
   ): Promise<string> {
     const rows = await manager.query(
       `SELECT id,item_id,requested_quantity::text,status,source,version FROM relief_need
@@ -416,8 +425,9 @@ export class SupplyRequestsService {
 
     const totals = await this.commitmentTotals(manager, need.id, line.scale);
     const requested = quantityUnits(need.requested_quantity, line.scale);
-    const floor = totals.delivered + totals.reserved + line.units;
+    const floor = totals.delivered + totals.reserved + totals.unsettled + line.units;
     const next = requested > floor ? requested : floor;
+    await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts);
     if (next === requested && need.source !== 'ESTIMATED') return need.id;
     const before = await readNeed(manager, need.id);
     await manager.query(
@@ -430,15 +440,16 @@ export class SupplyRequestsService {
 
   private async commitmentTotals(manager: EntityManager, needId: string, scale: number): Promise<CommitmentTotals> {
     const rows = await manager.query(
-      `SELECT quantity::text,released_quantity::text,issued_quantity::text,delivered_quantity::text
+      `SELECT quantity::text,released_quantity::text,issued_quantity::text,delivered_quantity::text,returned_quantity::text
          FROM commitment WHERE relief_need_id=$1 ORDER BY id FOR UPDATE`,
       [needId],
-    ) as Array<{ quantity: string; released_quantity: string; issued_quantity: string; delivered_quantity: string }>;
+    ) as Array<{ quantity: string; released_quantity: string; issued_quantity: string; delivered_quantity: string; returned_quantity: string }>;
     return rows.reduce<CommitmentTotals>((sum, row) => ({
       delivered: sum.delivered + quantityUnits(row.delivered_quantity, scale),
+      unsettled: sum.unsettled + quantityUnits(row.issued_quantity, scale) - quantityUnits(row.delivered_quantity, scale) - quantityUnits(row.returned_quantity ?? '0', scale),
       reserved: sum.reserved + quantityUnits(row.quantity, scale) - quantityUnits(row.released_quantity, scale) -
         quantityUnits(row.issued_quantity, scale),
-    }), { delivered: 0n, reserved: 0n });
+    }), { delivered: 0n, reserved: 0n, unsettled: 0n });
   }
 
   /** Reserves stock for one need at the chosen warehouse (commitment + RESERVE movement, the same shape as before). */

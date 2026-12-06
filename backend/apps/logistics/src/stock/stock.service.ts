@@ -221,6 +221,7 @@ export class StockService {
       requestHash: canonicalRequestHash({ actor_user_id: session.userId, dto }),
       databaseErrorMappings: { unique: { stock_adjustment_compensates_uq: 'STATE_TRANSITION_INVALID' } },
       execute: async (manager) => {
+        await this.assertAdjustmentStock(manager, dto.balance_id, dto.delta_on_hand);
         const rows = await manager.query(
           `INSERT INTO stock_adjustment (balance_id,delta_on_hand,reason,requested_by_user_id,compensates_movement_id)
            VALUES ($1,$2::numeric,$3,$4,$5) RETURNING id`,
@@ -272,7 +273,7 @@ export class StockService {
       key: requestKey(request),
       requestHash: canonicalRequestHash({ actor_user_id: session.userId, adjustment_id: id, dto }),
       databaseErrorMappings: STOCK_ADJUSTMENT_ERROR_MAPPINGS,
-      async execute(manager) {
+      execute: async (manager) => {
         const rows = await manager.query(
           `SELECT id,balance_id,requested_by_user_id,delta_on_hand::text AS delta_on_hand,status,review_note
              FROM stock_adjustment WHERE id=$1 FOR UPDATE`,
@@ -287,6 +288,7 @@ export class StockService {
         assertIndependentAdjustmentReviewer(locked.requested_by_user_id, session.userId);
         const balanceRows = await manager.query('SELECT id FROM stock_balance WHERE id=$1', [locked.balance_id]) as Array<{ id: string }>;
         if (!balanceRows[0]) throw new AppError('NOT_FOUND', { status: 404 });
+        if (dto.decision === 'APPROVE') await this.assertAdjustmentStock(manager, locked.balance_id, locked.delta_on_hand);
         const status = dto.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
         const updated = await manager.query(
           `UPDATE stock_adjustment SET status=$2,reviewed_by_user_id=$3,reviewed_at=now(),review_note=$4 WHERE id=$1 RETURNING id`,
@@ -313,6 +315,17 @@ export class StockService {
         return readAdjustment(manager, resource.id);
       },
     });
+  }
+
+  private async assertAdjustmentStock(manager: EntityManager, balanceId: string, delta: string): Promise<void> {
+    const [balance] = await manager.query(
+      // The application may not UPDATE stock_balance; the stock ledger's privileged trigger owns its lock.
+      'SELECT on_hand + $2::numeric >= reserved AS sufficient FROM stock_balance WHERE id=$1',
+      [balanceId, delta],
+    ) as Array<{ sufficient: boolean }>;
+    if (!balance) throw new AppError('NOT_FOUND', { status: 404 });
+    if (!balance.sufficient) throw new AppError('STOCK_INSUFFICIENT', { status: 409,
+      userMessage: 'Tồn kho khả dụng không đủ để điều chỉnh. Vui lòng kiểm tra số hàng đang giữ chỗ.' });
   }
 
   private async assertCompensation(

@@ -113,6 +113,19 @@ export class RequestOperationsTeamCandidatesService {
       recent_missions_24h: Number(row.recent_missions_24h), has_active_work: false, in_band: false, suggested: false,
       recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [],
     }));
+    if (!source.needs_rescue && source.needs_relief_supplies && items.some(item => item.team.reporting_mode === 'APP')) {
+      try {
+        const token = await this.sessions.serviceToken('logistics');
+        const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
+        const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/requests/${requestId}/stock-available`, {
+          headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000),
+        });
+        if (response.ok && ((await response.json()) as { available?: boolean }).available) {
+          const app = items.find(item => item.team.reporting_mode === 'APP');
+          for (const item of items) item.suggested = item === app;
+        }
+      } catch { /* Suggestions remain advisory; a stock lookup must not hide eligible teams. */ }
+    }
     return { parameters, items, unknown_position: unknownPosition };
   }
 }

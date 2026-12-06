@@ -57,6 +57,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
   const [revision, setRevision] = useState(0);
   const [composing, setComposing] = useState(() => LIVE_MISSION.includes(missionStatus) && readSupplyDraft(userId, missionId) !== null);
   const [showHistory, setShowHistory] = useState(false);
+  const [settlingId, setSettlingId] = useState<string | null>(null);
   const [historyCursor, setHistoryCursor, previousHistory, historyPage] = useCursorNav<string>('');
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
       if (document.visibilityState === 'hidden') { timer = window.setTimeout(() => void refresh(), 3000); return; }
       running = true; setLoading(true);
       try {
-        const value = await api<MissionSupply>('logistics', '/supply-requests?mission_id=' + encodeURIComponent(missionId));
+        const value = await api<MissionSupply>('logistics', '/supply-requests?mission_id=' + encodeURIComponent(missionId) + `&limit=${LIST_PAGE_SIZE}${historyCursor ? '&cursor=' + encodeURIComponent(historyCursor) : ''}`);
         if (live) { setData(value); setHidden(false); setError(''); }
       } catch (cause) {
         if (!live) return;
@@ -86,14 +87,14 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
     window.addEventListener('focus', wake); window.addEventListener(SUPPLY_UPDATED, wake);
     window.addEventListener('storage', storage); document.addEventListener('visibilitychange', wake);
     return () => { live = false; window.clearTimeout(timer); window.removeEventListener('focus', wake); window.removeEventListener(SUPPLY_UPDATED, wake); window.removeEventListener('storage', storage); document.removeEventListener('visibilitychange', wake); };
-  }, [missionId, revision, userId]);
+  }, [missionId, revision, userId, historyCursor]);
 
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const history = (data?.items ?? []).filter((item) => item !== open);
   const received = history.find(item => item.status === 'HANDED_OVER');
-  const historyOffset = Number(historyCursor || 0);
-  const visibleHistory = history.slice(historyOffset, historyOffset + LIST_PAGE_SIZE);
-  const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
+  const visibleHistory = history;
+  const unsettled = history.find(item => item.id === settlingId) ?? history.find(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at && !item.returns?.some(entry => entry.status === 'CONFIRMED'));
+  const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus) && !historyCursor;
   useEffect(() => {
     if (open || !LIVE_MISSION.includes(missionStatus)) clearSupplyDraft(userId, missionId);
   }, [open?.id, missionStatus, userId, missionId]);
@@ -109,6 +110,9 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
       {error && <p className="notice error" role="alert">{error}</p>}
       {data && open && <OpenRequest request={open} canCancel={canRequest} onChanged={() => setRevision((value) => value + 1)} />}
       {!open && received && <div className="supply-received" role="status"><strong>✓ Đã nhận hàng cứu trợ</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
+      {data?.can_settle && unsettled && <SupplySettlement key={unsettled.id} supply={unsettled} missionStatus={missionStatus} onChanged={() => {
+          announceSupplyUpdate(); setRevision(value => value + 1);
+        }} />}
       {data && !open && !composing && (
         <div className="supply-panel__empty">
           <p className="muted">
@@ -129,23 +133,50 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
             {showHistory ? 'Ẩn yêu cầu trước' : `Xem ${history.length} yêu cầu trước`}
           </button>
           {showHistory && (
-            <ul>
+            <div className="workspace-table-scroll"><table className="workspace-table"><thead><tr><th>Kho</th><th>Trạng thái</th><th>Hàng</th><th>Thời điểm</th><th>Thao tác</th></tr></thead><tbody>
               {visibleHistory.map((item) => (
-                <li key={item.id}>
-                  <Badge tone={supplyStatusTones[item.status]}>{supplyStatusLabels[item.status]}</Badge>
-                  <span>{item.warehouse.name} · {timeLabel(item.handed_over_at || item.cancelled_at || item.created_at)}</span>
-                  <span className="muted">{item.lines.map((line) => `${line.item_name} ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join(', ')}</span>
-                  {item.cancel_reason && <span className="muted">Lý do: {item.cancel_reason}</span>}
-                </li>
+                <tr key={item.id}><td>{item.warehouse.name}</td>
+                  <td><Badge tone={supplyStatusTones[item.status]}>{supplyStatusLabels[item.status]}</Badge></td>
+                  <td>{item.lines.map((line) => `${line.item_name} ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join(', ')}</td>
+                  <td>{timeLabel(item.handed_over_at || item.cancelled_at || item.created_at)}</td>
+                  <td>{data?.can_settle && item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at ? <Button variant="secondary" onClick={() => setSettlingId(item.id)}>Xử lý hàng</Button> : item.cancel_reason || '—'}</td>
+                </tr>
               ))}
-            </ul>
+            </tbody></table></div>
           )}
-          {showHistory && <ListNav page={historyPage} count={visibleHistory.length} hasNext={historyOffset + LIST_PAGE_SIZE < history.length}
-            onPrev={previousHistory} onNext={() => setHistoryCursor(String(historyOffset + LIST_PAGE_SIZE))} noun="yêu cầu" />}
+          {showHistory && <ListNav page={historyPage} count={visibleHistory.length} hasNext={Boolean(data?.more && data.cursor)}
+            onPrev={previousHistory} onNext={() => setHistoryCursor(data?.cursor || '')} noun="yêu cầu" />}
         </div>
       )}
     </section>
   );
+}
+
+function SupplySettlement({ supply, missionStatus, onChanged }: { supply: SupplyTeamRequest; missionStatus: string; onChanged: () => void }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const returned = supply.returns?.find(item => item.request_id === supply.request_id);
+  async function settle(action: 'deliver' | 'returns') {
+    setBusy(true); setError('');
+    try {
+      await sendRetryableCommand(`supply-${action}:${supply.id}`, 'logistics', `/supply-requests/${supply.id}/${action}`, {
+        expected_version: supply.version, request_id: supply.request_id, reason: reason.trim(),
+      });
+      onChanged();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa ghi nhận được kết quả xử lý hàng.'); }
+    finally { setBusy(false); }
+  }
+  if (returned) return <p className="notice">{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng. Nhiệm vụ chỉ kết thúc sau khi xử lý xong hàng.'}</p>;
+  return <div className="form-stack">
+    <p>Hàng của {supply.warehouse.name} cần được xác nhận đã giao hoặc trả về kho trước khi kết thúc nhiệm vụ.</p>
+    <label>Ghi nhận giao hoặc trả hàng<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
+    <div className="button-row">
+      <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>
+      <Button variant="secondary" disabled={busy || !reason.trim()} onClick={() => void settle('returns')}>Yêu cầu trả hàng về kho</Button>
+    </div>
+    {error && <p className="notice error" role="alert">{error}</p>}
+  </div>;
 }
 
 function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamRequest; canCancel: boolean; onChanged: () => void }) {
@@ -230,6 +261,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [suggestionNotice, setSuggestionNotice] = useState('');
+  const [warehousePreview, setWarehousePreview] = useState('');
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
   const [restored, setRestored] = useState(false);
@@ -247,7 +279,8 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
     ]).then(([suggestion, items]) => {
       if (!live) return;
       if (suggestion.status === 'fulfilled') {
-        if (!suggestion.value.lines.length) setSuggestionNotice('Chưa có gợi ý vật phẩm từ dữ liệu đã xử lý. Bạn có thể chọn hàng và số lượng theo nhu cầu thực tế của đội.');
+        setWarehousePreview(suggestion.value.warehouse_preview?.name ?? '');
+          if (!suggestion.value.lines.length) setSuggestionNotice('Đang tổng hợp hoặc chưa có nhu cầu hàng còn thiếu. Bạn có thể tải lại gợi ý hoặc chọn hàng theo nhu cầu thực tế.');
         setLines(current => current.length ? current : suggestion.value.lines.map((line) => ({
           item_id: line.item_id, item_name: line.item_name, unit_name: itemUnitName(line.item_id, line.unit_name), quantity: quantityInput(line.quantity), basis: line.basis,
         })));
@@ -351,6 +384,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
         </ul>
       )}
       {suggestionNotice && <p className="notice" role="status">{suggestionNotice}</p>}
+      {warehousePreview && <p className="notice">Kho dự kiến theo danh sách gợi ý: <strong>{warehousePreview}</strong>. Kho được chọn lại theo hàng và tồn kho khi gửi yêu cầu.</p>}
       {catalogFailed && <div className="notice error" role="alert"><p>Chưa tải được danh mục và đơn vị vật phẩm. Các số lượng đang nhập được giữ nguyên.</p><Button type="button" variant="secondary" onClick={() => setLookupRevision(value => value + 1)}>Thử tải lại danh mục</Button></div>}
       {available.length > 0 && (
         <label className="filter supply-form__add" htmlFor={addId}>

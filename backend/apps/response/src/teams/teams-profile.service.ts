@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertUniqueName } from '@c48/technical/persistence/unique-name';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -75,6 +76,7 @@ export class TeamsProfileService {
       requestHash: canonicalRequestHash({ actor_user_id: session.userId, dto }),
       databaseErrorMappings: memberErrorMappings,
       execute: async (manager) => {
+        await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN');
         const inserted = await manager.query(
           `INSERT INTO rescue_team
              (name,team_kind,reporting_mode,external_contact_note)
@@ -125,6 +127,7 @@ export class TeamsProfileService {
         const row = await this.queries.findTeam(manager, teamId, true);
         if (!row) throw new AppError('NOT_FOUND', { status: 404 });
         await this.assertCanManage(row, session, manager);
+        if (name !== undefined) await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN', teamId);
         validateExpectedVersion(Number(row.version), dto.expected_version);
         if ((dto.status !== undefined || dto.external_contact_note !== undefined) &&
             (row.reporting_mode !== 'COORDINATOR' ||

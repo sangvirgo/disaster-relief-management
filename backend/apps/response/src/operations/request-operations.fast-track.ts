@@ -1,3 +1,4 @@
+import { duplicateSimilaritySql } from './duplicate-similarity';
 import type { EntityManager } from 'typeorm';
 import type { Grant } from '@c48/identity-contracts/permissions';
 import { requestScopeFilter } from '../requests/request-scope';
@@ -123,6 +124,7 @@ export async function hasPossibleDuplicate(manager: Pick<EntityManager, 'query'>
       WHERE target.id=$1 AND ${candidateScope}
         AND candidate.status NOT IN ('DUPLICATE','REJECTED','CANCELLED','CLOSED','RESOLVED')
         AND candidate.incident_category_code=target.incident_category_code
+          AND ${duplicateSimilaritySql}
         AND candidate.received_at BETWEEN target.received_at-interval '24 hours' AND target.received_at+interval '24 hours'
         AND ST_DWithin(ts.location,cs.location,1000)
       LIMIT 1`, values,

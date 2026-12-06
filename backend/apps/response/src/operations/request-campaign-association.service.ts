@@ -48,6 +48,7 @@ export class RequestCampaignAssociationService {
     requestId: string, dto: AttachCampaignDto, key: string, request: Request,
   ): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
+    this.assertPermission(session, dto.campaign_id);
     return this.commandRunner.runCommand(requestId, session, key, 'response.requests.attach-campaign', dto,
       async (manager) => {
         const pointer = await this.campaignPointer(manager, requestId);

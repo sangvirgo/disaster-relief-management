@@ -9,6 +9,7 @@ import { AuthenticatedLogisticsSession, LogisticsSessionService } from '../auth/
 import { hasCatalogManageGrant } from './catalog.helpers';
 import { CatalogPageQueryDto, CreateItemDto, CreateItemTypeDto, CreateUnitDto, DeactivateItemDto, ItemPageQueryDto, UpdateItemAliasesDto } from './catalog.dto';
 import { cleanItemAliases } from './item-aliases';
+import { assertUniqueName } from '@c48/technical/persistence/unique-name';
 import { requireIdempotencyKey as key } from '@c48/technical/http/response-headers';
 
 type Queryable = Pick<DataSource | EntityManager, 'query'>;
@@ -168,7 +169,7 @@ export class CatalogService {
       command: 'logistics.units.create',
       key: key(request),
       requestHash: canonicalRequestHash(dto),
-      databaseErrorMappings: { unique: { unit_pkey: 'STATE_TRANSITION_INVALID' } },
+      databaseErrorMappings: { unique: { unit_pkey: 'UNIT_CODE_TAKEN' } },
       execute: async (manager) => {
         await manager.query('INSERT INTO unit (code, display_name, scale) VALUES ($1, $2, $3)', [dto.code, displayName, dto.scale]);
         return { status: 201, value: await readCode(manager, 'unit', dto.code), resource: null };
@@ -188,7 +189,15 @@ export class CatalogService {
       requestHash: canonicalRequestHash(dto),
       databaseErrorMappings: { unique: { item_name_unit_uq: 'ITEM_NAME_TAKEN' } },
       execute: async (manager) => {
+        for (const [table, field, value] of [
+          ['unit', 'unit_code', dto.unit_code], ['item_type', 'item_type_code', dto.item_type_code],
+        ] as const) {
+          const existing = await manager.query(`SELECT code FROM ${table} WHERE code=$1 FOR SHARE`, [value]) as unknown[];
+          if (!existing.length) throw new AppError('VALIDATION_FAILED', { status: 400,
+            fieldErrors: { [field]: ['Giá trị không có trong danh mục. Vui lòng chọn lại.'] } });
+        }
         const aliases = cleanItemAliases(dto.aliases ?? []);
+        await assertUniqueName(manager, 'item', name, 'ITEM_NAME_TAKEN', null, dto.unit_code);
         const rows = await manager.query(
           `INSERT INTO item (item_type_code, unit_code, name, aliases) VALUES ($1, $2, $3, $4::text[]) RETURNING id`,
           [dto.item_type_code, dto.unit_code, name, aliases],
@@ -218,6 +227,11 @@ export class CatalogService {
       requestHash: canonicalRequestHash({ item_id: itemId, expected_version: dto.expected_version, name, aliases }),
       databaseErrorMappings: { unique: { item_name_unit_uq: 'ITEM_NAME_TAKEN' } },
       execute: async (manager) => {
+        if (name !== undefined) {
+          const [item] = await manager.query('SELECT unit_code FROM item WHERE id=$1', [itemId]) as Array<{ unit_code: string }>;
+          if (!item) throw new AppError('NOT_FOUND', { status: 404 });
+          await assertUniqueName(manager, 'item', name, 'ITEM_NAME_TAKEN', itemId, item.unit_code);
+        }
         const rows = await manager.query('SELECT version FROM item WHERE id = $1 FOR UPDATE', [itemId]) as Array<{ version: number }>;
         const before = rows[0];
         if (!before) throw new AppError('NOT_FOUND', { status: 404 });

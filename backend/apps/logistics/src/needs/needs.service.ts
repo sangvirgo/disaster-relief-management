@@ -7,6 +7,7 @@ import {
 } from '@c48/technical/idempotency/idempotency';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { validateQuantity } from '../common/quantity';
+import { assertNeedQuantityCap } from './need-quantity-cap';
 import { CreateNeedDto, EstimateNeedsDto } from './needs.dto';
 import {
   NeedCommandRequest, needCommandKey, readNeed, requireNeedEstimateConfirm, requireNeedManage, writeNeedAudit,
@@ -95,6 +96,7 @@ export class NeedsService {
         requireNeedManage(session.grants, cycle);
         const item = await loadItem(manager, dto.item_id);
         const quantity = validateQuantity(dto.quantity, Number(item.scale));
+        await assertNeedQuantityCap(manager, item.id, quantity, admission);
         const inserted = await manager.query(
           `INSERT INTO relief_need (cycle_id,item_id,original_quantity,requested_quantity)
            VALUES ($1,$2,$3,$3) RETURNING id`,

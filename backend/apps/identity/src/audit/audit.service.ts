@@ -23,6 +23,8 @@ export class AuditService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async list(dto: AuditListQueryDto): Promise<Record<string, unknown>> {
+    if (!['app_user', 'role_grant'].includes(dto.entity_type)) throw new AppError('VALIDATION_FAILED', { status: 400,
+      fieldErrors: { entity_type: ['Loại bản ghi hợp lệ: app_user, role_grant.'] }, details: { allowed: ['app_user', 'role_grant'] } });
     if (dto.from && dto.to && Date.parse(dto.from) >= Date.parse(dto.to)) {
       throw new AppError('VALIDATION_FAILED', {
         status: 400,
@@ -69,6 +71,7 @@ export class AuditService {
     const page = rows.slice(0, dto.limit ?? 50);
     const ids = page.filter((row) => ['app_user', 'role_grant'].includes(row.entity_type) &&
       /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(row.entity_id)).map((row) => row.entity_id);
+    ids.push(...page.map(row => row.actor_user_id).filter((id): id is string => typeof id === 'string'));
     const subjects = ids.length ? await this.dataSource.query(
       `SELECT id::text,display_name FROM app_user WHERE id=ANY($1::uuid[])
        UNION ALL SELECT g.id::text,u.display_name FROM role_grant g JOIN app_user u ON u.id=g.user_id WHERE g.id=ANY($1::uuid[])`,
@@ -76,6 +79,7 @@ export class AuditService {
     ) as Array<{ id: string; display_name: string }> : [];
     const subjectNames = new Map(subjects.map((subject) => [subject.id, subject.display_name]));
     const items = page.map((row) => ({ ...row, subject_display_name: subjectNames.get(row.entity_id) ?? null,
+      actor_display_name: row.actor_user_id ? subjectNames.get(row.actor_user_id) ?? null : null,
       created_at: new Date(row.created_at).toISOString() }));
     const last = rows[Math.min(rows.length, dto.limit ?? 50) - 1];
     return {

@@ -36,6 +36,13 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
   const [description, setDescription] = useState(edit?.initial.description ?? '');
   const [warehouseId, setWarehouseId] = useState(lockedWarehouseId ?? '');
   const [campaignId, setCampaignId] = useState(edit?.initial.campaignId ?? '');
+  const [campaignArea, setCampaignArea] = useState<{ center: { lat: number; lng: number } | null; radius_m: number | null } | null>(null);
+  useEffect(() => {
+    let live = true; setCampaignArea(null);
+    if (campaignId) void api<{ center: { lat: number; lng: number } | null; radius_m: number | null }>('response', `/campaigns/${campaignId}`)
+      .then(value => { if (live) setCampaignArea(value); }).catch(() => { if (live) setCampaignArea(null); });
+    return () => { live = false; };
+  }, [campaignId]);
   const [opensAt, setOpensAt] = useState(toLocalInput(edit?.initial.opensAt ?? null));
   const [closesAt, setClosesAt] = useState(toLocalInput(edit?.initial.closesAt ?? null));
   const [location, setLocation] = useState<Point | null>(edit?.initial.location ?? initialLocation ?? null);
@@ -167,7 +174,9 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
     <label><span>Hạn nhận hàng (nếu có)</span><input type="datetime-local" value={closesAt} onChange={event => { setClosesAt(event.target.value); pending.current = null; }} /></label>
     </div></details>
 
-    {error && <p className="notice error" role="alert">{error}</p>}
+      {area && campaignArea?.center && campaignArea.radius_m != null && distanceMetres(area, { latitude: campaignArea.center.lat, longitude: campaignArea.center.lng }) > campaignArea.radius_m &&
+        <p className="notice warning" role="status">Kho tiếp nhận nằm ngoài vùng chiến dịch. Hãy kiểm tra khả năng vận chuyển trước khi mở đợt quyên góp.</p>}
+      {error && <p className="notice error" role="alert">{error}</p>}
     <div className="form-actions"><button className="button" disabled={busy || hasInvalidFields}>{busy ? (edit ? 'Đang lưu…' : 'Đang tạo…') : (edit ? 'Lưu thay đổi' : 'Tạo đợt quyên góp')}</button>{hasInvalidFields && !busy && <span className="muted">Điền đủ tên, mô tả, kho, vị trí trong vùng phục vụ và vật phẩm.</span>}</div>
   </form>;
 }

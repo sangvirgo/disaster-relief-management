@@ -1,3 +1,4 @@
+import { duplicateSimilaritySql } from './duplicate-similarity';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -223,13 +224,19 @@ export class RequestOperationsQueriesService {
       rejected_request_ids: asObject(event.payload).rejected_request_ids ?? [],
     }));
     const [claim] = await this.dataSource.query(
-      'SELECT handled_by,handled_at FROM assistance_request WHERE id=$1', [row.id],
-    ) as Array<{ handled_by: string | null; handled_at: Date | string | null }>;
+      `SELECT handled_by,handled_at,EXISTS (
+        SELECT 1 FROM request_event e WHERE e.request_id=$1 AND e.event_type='SUPPLEMENT_REVIEW'
+          AND e.payload->>'priority_review_required'='true' AND e.occurred_at > COALESCE((
+            SELECT max(p.occurred_at) FROM request_event p WHERE p.request_id=$1
+              AND p.event_type IN ('REQUEST_TRIAGED','PRIORITY_CHANGED','PRIORITY_REDUCED')), '-infinity'::timestamptz)
+      ) AS priority_review_required FROM assistance_request WHERE id=$1`, [row.id],
+    ) as Array<{ handled_by: string | null; handled_at: Date | string | null; priority_review_required?: boolean }>;
     const holderName = claim?.handled_by ? (await this.holderNames([claim.handled_by])).get(claim.handled_by) ?? null : null;
     return {
       handled_by: claim?.handled_by ?? null,
       handled_at: claim?.handled_at ? toIso(claim.handled_at) : null,
       handled_by_name: holderName,
+      priority_review_required: claim?.priority_review_required === true,
       id: row.id, tracking_code: row.tracking_code, report_mode: row.report_mode,
       status: row.status, version: Number(row.version), work_cycle: Number(row.work_cycle),
       priority: row.priority, priority_basis: row.priority_basis, review_lane: row.review_lane,
@@ -367,6 +374,7 @@ export class RequestOperationsQueriesService {
          JOIN request_subject other ON other.request_id=candidate.id
         WHERE target.id=$1 AND candidate.status NOT IN ('DUPLICATE','REJECTED','CANCELLED')
           AND candidate.incident_category_code=target.incident_category_code
+          AND ${duplicateSimilaritySql}
           AND candidate.received_at BETWEEN $2::timestamptz-interval '24 hours' AND $2::timestamptz+interval '24 hours'
           AND ST_DWithin(subject.location,other.location,1000) AND ${scope} ${independence}
         ORDER BY candidate.received_at,candidate.id LIMIT 21`,

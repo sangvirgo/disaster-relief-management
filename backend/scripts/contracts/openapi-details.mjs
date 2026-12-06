@@ -607,7 +607,7 @@ const logisticsDetails = {
   logisticsMissionSupplyRoutingPreview:{request:request(object({campaign_id:id,latitude:{type:'number'},longitude:{type:'number'},requests:{...item({request_id:id,work_cycle:integer()},['request_id','work_cycle']),minItems:1,maxItems:5}},['campaign_id','latitude','longitude','requests'])),response:response(object({warehouse:{type:['object','null']},targets:item({request_id:id,work_cycle:integer(),lines:item({item_id:id,quantity})})}))},
   logisticsMissionSupplyRoutingPickup:{response:response(object({ready:boolean(),unsettled:boolean(),targets:item({request_id:id,delivered:boolean()})}))},
   logisticsSupplyRequestsDeliver:{summary:'Confirm final delivery at the current SOS stop',request:request(versionBody({reason:text},['reason'])),response:response({type:'object',description:'Updated supply request with delivered_at; same scoped team projection as create.'})},
-  logisticsSupplyRequestsRequestReturn: { summary: 'Team requests return of undelivered goods after a failed routed SOS stop',
+  logisticsSupplyRequestsRequestReturn: { summary: 'Team requests return of undelivered goods for a single mission or a failed routed SOS stop',
     request: request(versionBody({ request_id: id, reason: text }, ['request_id', 'reason'])) },
   logisticsSupplyRequestsConfirmReturn: { summary: 'Operations manager confirms physical return and credits the original warehouse',
     request: request(versionBody()) },
@@ -997,8 +997,9 @@ const sharedLogisticsResponses = {
   logisticsSupplyGapsList: object({ items: array(supplyGapViewSchema), more: boolean(), cursor: text, generated_at: dateTime }, ['items', 'more', 'generated_at']),
   logisticsSupplyGapsDetail: supplyGapViewSchema,
   logisticsSupplyGapsRefresh: object({ warehouses: integer(), failed: integer() }, ['warehouses', 'failed']),
-  logisticsSupplyRequestsForMission: object({ items: array(supplyTeamViewSchema), can_request: boolean() }, ['items', 'can_request']),
+  logisticsSupplyRequestsForMission: object({ items: array(supplyTeamViewSchema), can_request: boolean(), can_settle: boolean(), more: boolean(), cursor: text }, ['items', 'can_request']),
   logisticsSupplyRequestsSuggestion: object({
+    warehouse_preview: nullableValue(object({ id, name: text })),
     mission_id: id,
     lines: item({
       item_id: id, item_name: text, unit_code: text, unit_name: text, quantity,
@@ -1107,7 +1108,7 @@ const logisticsQueries = {
   logisticsDrivesList: ['status', 'q', 'cursor', 'limit'], logisticsDrivesPublicList: ['lat', 'lng', 'cursor', 'limit'],
   logisticsDrivesPublicContributions: ['cursor', 'limit'],
   logisticsSupplyGapsList: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
-  logisticsSupplyRequestsForMission: ['mission_id'], logisticsSupplyRequestsSuggestion: ['mission_id'],
+  logisticsSupplyRequestsForMission: ['mission_id', 'request_id', 'cursor', 'limit'], logisticsSupplyRequestsSuggestion: ['mission_id', 'request_id'],
   logisticsSupplyRequestsQueue: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
   logisticsSupplyRequestsReturnQueue: ['warehouse_id', 'cursor', 'limit'],
   logisticsDonationReceiptsDeliveries: ['drive_id', 'campaign_id', 'warehouse_id', 'status', 'q', 'cursor', 'limit'], logisticsDonationReceiptsDisputes: ['status', 'q', 'cursor', 'limit'],
@@ -1182,11 +1183,9 @@ const routeErrorCodes = {
   listReporterEvents: ['NOT_FOUND'],
   supplementSelfRequest: ['STATE_TRANSITION_INVALID', 'VERSION_CONFLICT'],
   responseTrackingUpdateReport: ['NOT_FOUND', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
-  responseRequestOperationsReviewAiAdvisory: ['NOT_FOUND', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
+  responseRequestOperationsReviewAiAdvisory: ['REQUEST_CLAIM_REQUIRED', 'NOT_FOUND', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   responseRequestOperationsRetryAiAdvisory: ['NOT_FOUND', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   claimSelfRequest: ['ALREADY_CLAIMED', 'SESSION_EXPIRED'],
-  issueRequestRecoveryCode: ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],
-  redeemRequestRecoveryCode: ['NOT_FOUND', 'SESSION_EXPIRED'],
   uploadRequestEvidence: ['EVIDENCE_LIMIT_REACHED', 'PAYLOAD_TOO_LARGE', 'LENGTH_REQUIRED', 'UNSUPPORTED_MEDIA', 'STORAGE_UNAVAILABLE'],
   uploadMissionEvidence: ['EVIDENCE_LIMIT_REACHED', 'PAYLOAD_TOO_LARGE', 'LENGTH_REQUIRED', 'UNSUPPORTED_MEDIA', 'STORAGE_UNAVAILABLE'],
   acceptMission: ['TEAM_BUSY', 'TEAM_NOT_ELIGIBLE', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'CAMPAIGN_PAUSED'],
@@ -1227,11 +1226,11 @@ const routeErrorCodes = {
   logisticsCatalogCreateItem: ['ITEM_NAME_TAKEN', 'VALIDATION_FAILED'],
   logisticsCatalogUpdateItemAliases: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'ITEM_NAME_TAKEN', 'NOT_FOUND'],
   logisticsCatalogDeleteItem: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'ITEM_IN_USE', 'NOT_FOUND'],
-  logisticsNeedsCreate: ['QUANTITY_SCALE_INVALID', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'VALIDATION_FAILED', 'NEED_EXISTS'],
+  logisticsNeedsCreate: ['QUANTITY_OVER_LIMIT', 'QUANTITY_SCALE_INVALID', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'VALIDATION_FAILED', 'NEED_EXISTS'],
   logisticsNeedsEstimate: ['VALIDATION_FAILED', 'NEED_NORM_NOT_FOUND', 'NEED_ITEM_REQUIRED', 'NEED_ITEM_TYPE_MISMATCH', 'NEED_ALREADY_DECLARED', 'NEED_RELIEF_NOT_REQUESTED', 'NEED_PEOPLE_MISSING', 'NEED_EXISTS', 'NOT_FOUND', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'REQUEST_NOT_VERIFIED', 'RESPONSE_UNAVAILABLE'],
-  logisticsNeedsConfirm: ['VALIDATION_FAILED', 'NEED_NOT_ESTIMATED', 'NEED_ITEM_TYPE_MISMATCH', 'NEED_EXISTS', 'NOT_FOUND', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'BELOW_PROTECTED_QUANTITY', 'QUANTITY_SCALE_INVALID'],
+  logisticsNeedsConfirm: ['QUANTITY_OVER_LIMIT', 'VALIDATION_FAILED', 'NEED_NOT_ESTIMATED', 'NEED_ITEM_TYPE_MISMATCH', 'NEED_EXISTS', 'NOT_FOUND', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'BELOW_PROTECTED_QUANTITY', 'QUANTITY_SCALE_INVALID'],
   logisticsNeedsUpdateNorm: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'NOT_FOUND', 'NEED_NORM_SHAPE_INVALID', 'NEED_DEFAULT_ITEM_INVALID'],
-  logisticsNeedsIncrease: ['QUANTITY_SCALE_INVALID', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'NEED_ESTIMATE_NOT_CONFIRMED', 'VERSION_CONFLICT'],
+  logisticsNeedsIncrease: ['QUANTITY_OVER_LIMIT', 'QUANTITY_SCALE_INVALID', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'NEED_ESTIMATE_NOT_CONFIRMED', 'VERSION_CONFLICT'],
   logisticsNeedsReduce: ['QUANTITY_SCALE_INVALID', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'NEED_ESTIMATE_NOT_CONFIRMED', 'BELOW_PROTECTED_QUANTITY', 'VERSION_CONFLICT'],
   logisticsNeedsCancel: ['CYCLE_SEALED', 'STATE_TRANSITION_INVALID', 'UNSETTLED_ISSUED_GOODS', 'VERSION_CONFLICT'],
   logisticsFulfillmentCyclesFreeze: ['CYCLE_FROZEN', 'CYCLE_SEALED', 'STATE_TRANSITION_INVALID'],
@@ -1249,7 +1248,7 @@ const routeErrorCodes = {
   logisticsSupplyRequestsReturnQueue: ['VALIDATION_FAILED', 'CURSOR_INVALID', 'FORBIDDEN'],
   logisticsSupplyRequestsRequestReturn: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsConfirmReturn: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SELF_REVIEW_FORBIDDEN', 'CYCLE_FROZEN', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
-  logisticsSupplyRequestsCreate: ['VALIDATION_FAILED', 'QUANTITY_SCALE_INVALID', 'SUPPLY_DUPLICATE_ITEM', 'SUPPLY_MISSION_NOT_FOUND', 'SUPPLY_MISSION_NOT_ACTIVE', 'SUPPLY_REQUEST_EXISTS', 'SUPPLY_NO_STOCK', 'SUPPLY_CODE_BUSY', 'ITEM_NOT_ACTIVE', 'INSUFFICIENT_STOCK', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'REQUEST_NOT_VERIFIED', 'PENDING_SUPPLEMENT_REVIEW', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
+  logisticsSupplyRequestsCreate: ['QUANTITY_OVER_LIMIT', 'EXTERNAL_TEAM_SELF_SUPPLIED', 'VALIDATION_FAILED', 'QUANTITY_SCALE_INVALID', 'SUPPLY_DUPLICATE_ITEM', 'SUPPLY_MISSION_NOT_FOUND', 'SUPPLY_MISSION_NOT_ACTIVE', 'SUPPLY_REQUEST_EXISTS', 'SUPPLY_NO_STOCK', 'SUPPLY_CODE_BUSY', 'ITEM_NOT_ACTIVE', 'INSUFFICIENT_STOCK', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'REQUEST_NOT_VERIFIED', 'PENDING_SUPPLEMENT_REVIEW', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsHandOver: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_REQUEST_EXPIRED', 'SUPPLY_CODE_MISMATCH', 'SUPPLY_NOTHING_TO_HAND_OVER', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'INSUFFICIENT_STOCK', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsCancel: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_MISSION_NOT_FOUND', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyGapsAccept: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'SUPPLY_GAP_NOT_OPEN', 'SUPPLY_GAP_WARNING_ONLY', 'QUANTITY_SCALE_INVALID', 'CAMPAIGN_NOT_ACTIVE', 'RESPONSE_UNAVAILABLE'],
@@ -1275,14 +1274,20 @@ const routeErrorCodes = {
   logisticsDonationReceiptsResolveDispute: ['DISPUTE_CONFLICT_OF_INTEREST', 'STATE_TRANSITION_INVALID'],
   logisticsDonationReceiptsRecountDispute: ['DISPUTE_CONFLICT_OF_INTEREST', 'COUNT_SPLIT_MISMATCH', 'QUANTITY_SCALE_INVALID', 'STATE_TRANSITION_INVALID'],
   logisticsCatalogDeactivateItem: ['VERSION_CONFLICT'],
-  logisticsStockReviewAdjustment: ['ADJUSTMENT_VIOLATES_RESERVED', 'STATE_TRANSITION_INVALID'],
-  logisticsAssetsPatchWarehouse: ['VERSION_CONFLICT'],
-  logisticsAssetsDeactivateWarehouse: ['VERSION_CONFLICT'],
+  logisticsStockReviewAdjustment: ['STOCK_INSUFFICIENT', 'ADJUSTMENT_VIOLATES_RESERVED', 'STATE_TRANSITION_INVALID'],
+  logisticsAssetsPatchWarehouse: ['WAREHOUSE_NAME_TAKEN', 'VERSION_CONFLICT'],
+  logisticsAssetsDeactivateWarehouse: ['WAREHOUSE_HAS_STOCK', 'VERSION_CONFLICT'],
   logisticsReportsPublicDonationSummary: ['VALIDATION_FAILED'],
   logisticsDrivesPublicDetail: ['NOT_FOUND'],
   logisticsDrivesPublicContributions: ['NOT_FOUND'],
-  logisticsStockCreateAdjustment: ['QUANTITY_SCALE_INVALID'],
+  logisticsStockCreateAdjustment: ['STOCK_INSUFFICIENT', 'QUANTITY_SCALE_INVALID'],
   logisticsStockOpening: ['QUANTITY_SCALE_INVALID'],
+  triageRequest: ['PENDING_SUPPLEMENT_REVIEW'],
+  setTeamPosition: ['POSITION_IMPLAUSIBLE'],
+  responseTeamsCreate: ['TEAM_NAME_TAKEN'],
+  responseTeamsUpdate: ['TEAM_NAME_TAKEN'],
+  logisticsCatalogCreateUnit: ['UNIT_CODE_TAKEN'],
+  logisticsAssetsCreateWarehouse: ['WAREHOUSE_NAME_TAKEN'],
 };
 
 const routeErrorCodesToRemove = {
@@ -1306,7 +1311,6 @@ const serviceSecuritySchemes = {
     CsrfToken: { type: 'apiKey', in: 'header', name: 'X-CSRF-Token' },
     TrackingSecret: { type: 'apiKey', in: 'header', name: 'X-Tracking-Secret' },
     TrackingCode: { type: 'apiKey', in: 'header', name: 'X-Tracking-Code' },
-    RecoveryCode: { type: 'apiKey', in: 'header', name: 'X-Recovery-Code' },
     ActorAuthorization: { type: 'apiKey', in: 'header', name: 'X-Actor-Authorization', description: 'Bearer token issued by Identity for the acting user.' },
   },
   logistics: {
@@ -1361,7 +1365,6 @@ function routeSecurity(service, routePath, method, operationId) {
       ];
     }
     if (operationId === 'claimSelfRequest') return sessionSecurity(service, true).map((requirement) => ({ ...requirement, TrackingSecret: [] }));
-    if (operationId === 'redeemRequestRecoveryCode') return sessionSecurity(service, true).map((requirement) => ({ ...requirement, RecoveryCode: [] }));
     if (routePath.startsWith('/internal/')) {
       return operationId === 'responseRequestAdmissionAdmit'
         ? [{ ServiceToken: [], ActorAuthorization: [] }]
@@ -1389,7 +1392,7 @@ function requiresExactSecurity(service, routePath, operationId) {
   if (service === 'response') {
     return routePath.startsWith('/internal/') || routePath === '/public/campaigns' || [
       'createSelfRequest', 'trackSelfRequest', 'listReporterEvents', 'supplementSelfRequest',
-      'responseTrackingUpdateReport', 'uploadRequestEvidence', 'claimSelfRequest', 'redeemRequestRecoveryCode',
+      'responseTrackingUpdateReport', 'uploadRequestEvidence', 'claimSelfRequest',
     ].includes(operationId);
   }
   return routePath.startsWith('/internal/') || [

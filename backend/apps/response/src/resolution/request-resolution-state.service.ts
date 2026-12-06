@@ -121,8 +121,9 @@ export class RequestResolutionStateService {
 
     const [updated] = await manager.query(
       `UPDATE assistance_request
-          SET status='TRIAGED',work_cycle=work_cycle+1,campaign_id=$3,
+          SET status=CASE WHEN priority IS NOT NULL THEN 'TRIAGED' WHEN verification_revision IS NOT NULL THEN 'VERIFIED' ELSE 'VERIFYING' END,work_cycle=work_cycle+1,campaign_id=$3,
               attribution_locked_at=NULL,logistics_admitted_at=NULL,resolution_seal_id=NULL,resolved_at=NULL,
+              verifying_since=CASE WHEN priority IS NULL AND verification_revision IS NULL THEN clock_timestamp() ELSE NULL END,
               version=version+1
         WHERE id=$1 AND version=$2 AND status=ANY($4::request_status[])
         RETURNING id,status,version,work_cycle,campaign_id,reporter_user_id`,
@@ -132,11 +133,11 @@ export class RequestResolutionStateService {
     if (!result) throw new AppError('VERSION_CONFLICT', { status: 409 });
     await manager.query(
       `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
-       VALUES ($1,$2,'REQUEST_REOPENED','STAFF',$3,'TRIAGED',$4,$5::jsonb)`,
+       VALUES ($1,$2,'REQUEST_REOPENED','STAFF',$3,$6,$4,$5::jsonb)`,
       [requestId, session.userId, row.status, cleanText(dto.reason, true), JSON.stringify({
         previous_work_cycle: Number(row.work_cycle), work_cycle: Number(result.work_cycle),
         previous_campaign_id: row.campaign_id, campaign_id: result.campaign_id
-      })],
+      }), result.status],
     );
     await enqueueAiAdvisory(manager, requestId);
     await this.notifyReporter(manager, result, 'REQUEST_REOPENED');

@@ -625,15 +625,15 @@ Sign in with the **username** (not an email) on the live demo or on your own sta
 | Role | Usernames | Can do |
 |---|---|---|
 | Admin | `admin` | Accounts, grants, audit |
-| Coordinator (main) | `coord1` | Verify, prioritize, assign teams, campaign queue |
+| Coordinator (main) | `coord1`, `coord_seed` | Verify, prioritize, assign teams, campaign queue |
 | Coordinator (campaign) | `coord2`, `coord3` | Only the campaigns they engage |
-| Operations manager | `ops_mgr`, `ops_seed`, `ops_camp1` | Campaigns, warehouses, stock, distribution |
-| Reviewer | `reviewer1`, `reviewer2` | Count review for donations |
+| Operations manager | `ops_mgr`, `ops_seed`, `ops_camp1` | Warehouses, donations and goods hand-over; cannot create/activate campaigns |
+| Reviewer | `reviewer1`, `reviewer2`, `citizen3` | Independent donation review; citizen3 also has CITIZEN |
 | Resident | `citizen1`, `citizen2`, `citizen3` | Send and track SOS, donate |
 | Team leader | `vol_leader1` .. `vol_leader4` | Accept missions, manage the team |
 | Volunteer | `vol_member1`, `vol_free1` | Team member / not yet in a team |
 
-Main demo flow: `citizen1` sends an SOS → `coord1` verifies and assigns → `vol_leader1` accepts and completes the mission. The full list and role rules are in [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md).
+Main demo flow: `citizen1` sends an SOS → `coord1` verifies and assigns → `vol_leader1` accepts and completes the mission. The full list and role rules are in [demo account roles](docs/test-accounts.md).
 
 ## Tech stack
 

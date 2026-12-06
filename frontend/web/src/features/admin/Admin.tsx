@@ -447,31 +447,15 @@ export function Admin({ page }: { page: string }) {
         )}
         {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : searchTerm || userStatus ? 'Không có người dùng phù hợp với bộ lọc.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
         {items.length > 0 && page === 'audit' && (
-          <div className="record-list admin-audit-list">
-            {items.map((item, index) => (
-              <button
-                type="button"
-                className="admin-audit-entry"
-                key={item.id || index}
-                aria-haspopup="dialog"
-                aria-label={String(label(item.action)) + ', ' + (types[String(item.entity_type)] || 'Đối tượng') + ', mở nội dung thay đổi'}
-                onClick={() => setSelectedAudit(item)}
-              >
-                <span className="admin-audit-entry__marker" aria-hidden="true" />
-                <span className="admin-audit-entry__body">
-                  <span className="admin-audit-entry__head">
-                    <strong>{label(item.action)}</strong>
-                    {Boolean(item.created_at) && <time dateTime={String(item.created_at)}>{timeLabel(item.created_at)}</time>}
-                  </span>
-                  <span className="admin-audit-entry__subject">
-                    <span>{types[String(item.entity_type)] || 'Đối tượng'}</span>
-                    <span title={String(item.entity_id || '')}>{String(item.subject_display_name || auditState(item.after_state)?.display_name || auditState(item.before_state)?.display_name || auditState(item.after_state)?.username || auditState(item.before_state)?.username || `Mã ${String(item.entity_id || '').slice(0, 8)}`)}</span>
-                  </span>
-                  {Boolean(item.reason) && <span className="admin-audit-entry__reason"><strong>Lý do:</strong> {String(item.reason)}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
+          <div className="workspace-table-scroll"><table className="workspace-table">
+            <thead><tr><th>Thời điểm</th><th>Thay đổi</th><th>Đối tượng</th><th>Người thực hiện</th><th>Thao tác</th></tr></thead>
+            <tbody>{items.map((item, index) => <tr key={item.id || index}>
+              <td>{timeLabel(item.created_at)}</td><td>{label(item.action)}</td>
+              <td>{types[String(item.entity_type)] || 'Đối tượng'}: {String(item.subject_display_name || auditState(item.after_state)?.display_name || auditState(item.before_state)?.display_name || 'Bản ghi đã lưu')}</td>
+              <td>{String(item.actor_display_name || (item.actor_user_id ? 'Tài khoản đã lưu' : 'Hệ thống'))}</td>
+              <td><button className="button secondary" onClick={() => setSelectedAudit(item)}>Chi tiết</button></td>
+            </tr>)}</tbody>
+          </table></div>
         )}
         {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><table className="workspace-table">
           <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>

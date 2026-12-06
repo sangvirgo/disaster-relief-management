@@ -125,9 +125,12 @@ export class MissionSupplyRoutingController {
   @Header('Cache-Control', 'no-store')
   async pickup(@Param('id', new ParseUUIDPipe()) id: string) {
     const mission = await this.missions.getMission(id);
-    const targets = mission.supply_targets || [];
+    const targets = mission.is_routed ? mission.supply_targets || [] : [{ request_id: mission.request_id }];
     const rows = await this.db.query(
-      `SELECT t.request_id,s.status,t.delivered_at FROM supply_request s
+      `SELECT t.request_id,s.status,t.delivered_at,
+        EXISTS (SELECT 1 FROM supply_request_line l JOIN commitment cm ON cm.id=l.commitment_id
+          WHERE l.supply_request_id=s.id AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS outstanding
+      FROM supply_request s
       JOIN supply_request_target t ON t.supply_request_id=s.id
       WHERE s.mission_id=$1 AND s.routed_delivery AND s.status IN ('READY','HANDED_OVER') ORDER BY s.created_at DESC`,
       [id],
@@ -142,8 +145,19 @@ export class MissionSupplyRoutingController {
         targets.every((t) =>
           rows.some((r: { request_id: string; status: string }) => r.request_id === t.request_id && r.status === 'HANDED_OVER'),
         ),
-      unsettled: rows.some((r: { status: string; delivered_at: unknown }) => r.status === 'HANDED_OVER' && !r.delivered_at),
+      unsettled: rows.some((r: { status: string; outstanding: boolean }) => r.status === 'HANDED_OVER' && r.outstanding),
       open_request: rows.some((r: { status: string }) => r.status === 'READY'),
     };
+  }
+
+  @Get('requests/:id/stock-available')
+  @Header('Cache-Control', 'no-store')
+  async stockAvailable(@Param('id', new ParseUUIDPipe()) id: string) {
+    const rows = await this.db.query(`SELECT 1 FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id
+      JOIN campaign_warehouse cw ON cw.campaign_id=c.campaign_id JOIN warehouse w ON w.id=cw.warehouse_id
+      JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=n.item_id
+      WHERE c.request_id=$1 AND c.state='OPEN' AND n.status IN ('OPEN','PARTIALLY_FULFILLED')
+        AND w.status='ACTIVE' AND b.on_hand>b.reserved LIMIT 1`, [id]) as unknown[];
+    return { available: rows.length > 0 };
   }
 }

@@ -87,9 +87,10 @@ export function parseItemExtraction(value: unknown, catalogIds: ReadonlySet<stri
 
 /** Items in order of first mention. The alias matcher gives membership; the position of the alias gives the order. */
 export function aliasItemOrder(text: string, catalog: readonly ExtractionCatalogItem[]): string[] {
-  const matched = new Set(matchAliases(text, catalog));
-  const haystack = ` ${normalizeAlias(text)} `;
-  return catalog
+  const withNames = catalog.map(item => ({ ...item, aliases: [item.name, ...item.aliases] }));
+  const matched = new Set(matchAliases(text, withNames));
+  const haystack = ` ${normalizeAlias(text).replace(/[^\p{L}\p{N}\s]/gu, ' ')} `;
+  return withNames
     .filter((item) => matched.has(item.id))
     .map((item) => {
       const positions = item.aliases
@@ -97,9 +98,9 @@ export function aliasItemOrder(text: string, catalog: readonly ExtractionCatalog
         .filter((needle) => needle !== '')
         .map((needle) => haystack.indexOf(` ${needle} `))
         .filter((position) => position >= 0);
-      return { id: item.id, position: positions.length ? Math.min(...positions) : Number.MAX_SAFE_INTEGER };
+      return { id: item.id, nameLength: item.name.length, position: positions.length ? Math.min(...positions) : Number.MAX_SAFE_INTEGER };
     })
-    .sort((left, right) => left.position - right.position)
+    .sort((left, right) => left.position - right.position || left.nameLength - right.nameLength)
     .map((entry) => entry.id);
 }
 
@@ -122,8 +123,9 @@ export function mapItemsToLines(
   for (const itemId of orderedItemIds) {
     const item = catalog.get(itemId);
     if (!item) continue;
-    const categories = norms
-      .filter((norm) => norm.item_type_code === item.item_type_code)
+    const exact = norms.filter(norm => norm.default_item_id === item.id);
+    const representedType = !exact.length && [...chosen.values()].some(id => catalog.get(id)?.item_type_code === item.item_type_code);
+    const categories = (exact.length ? exact : norms.filter(norm => norm.item_type_code === item.item_type_code))
       .map((norm) => norm.category)
       .sort();
     if (categories.length === 0) {
@@ -131,6 +133,7 @@ export function mapItemsToLines(
       continue;
     }
     mentioned.push({ item_id: itemId, category: categories[0]! });
+    if (representedType) continue;
     for (const category of categories) {
       if (!chosen.has(category)) chosen.set(category, itemId);
     }
@@ -192,6 +195,10 @@ export async function extractNeedLines(
     lines: defaultBundleLines(catalogById, input.norms),
   });
   if (text === '' || catalog.length === 0) return defaultLines();
+
+  // Explicit catalog names are deterministic and available immediately; AI handles ambiguous prose.
+  const named = mapItemsToLines(aliasItemOrder(text, catalog), catalogById, input.norms);
+  if (named.lines.length) return { basis: basis('ALIAS', ['ALIAS_MATCHED'], [], named.mentioned), lines: named.lines };
 
   if (deps.gemini) {
     if (!(await deps.takeGeminiQuota())) {

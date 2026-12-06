@@ -24,6 +24,10 @@ export interface SupplyTeamLine {
 
 /** What the team leader, its members and the coordinator see: includes the pickup code. */
 export interface SupplyTeamRequest {
+  request_id: string;
+  routed_delivery?: boolean;
+  delivered_at?: string | null;
+  returns?: Array<{ request_id: string; status: 'REQUESTED' | 'CONFIRMED' }>;
   id: string;
   mission_id: string;
   team_id: string;
@@ -43,6 +47,9 @@ export interface SupplyTeamRequest {
 }
 
 export interface MissionSupply {
+  more?: boolean;
+  cursor?: string;
+  can_settle?: boolean;
   items: SupplyTeamRequest[];
   can_request: boolean;
 }
@@ -50,6 +57,7 @@ export interface MissionSupply {
 export type SuggestionBasis = 'AI_TEXT' | 'NORM' | 'CONFIRMED';
 
 export interface SupplySuggestion {
+  warehouse_preview?: { id: string; name: string } | null;
   mission_id: string;
   lines: Array<{ item_id: string; item_name: string; unit_code: string; unit_name: string; quantity: string; basis: SuggestionBasis }>;
 }

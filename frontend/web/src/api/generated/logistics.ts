@@ -1714,7 +1714,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Team requests return of undelivered goods after a failed routed SOS stop
+         * Team requests return of undelivered goods for a single mission or a failed routed SOS stop
          * @description Route exported from backend/apps/logistics/src/supply-requests/supply-requests.controller.ts#SupplyRequestsController.requestReturn. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
          */
         post: operations["logisticsSupplyRequestsRequestReturn"];
@@ -1756,6 +1756,26 @@ export interface paths {
          * @description Paginated warehouse queue of requested returns. Team, warehouse and goods only; no SOS, mission or pickup code.
          */
         get: operations["logisticsSupplyRequestsReturnQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/mission-routing/requests/{id}/stock-available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MissionSupplyRoutingController.stockAvailable
+         * @description Route exported from backend/apps/logistics/src/supply-requests/mission-supply-routing.controller.ts#MissionSupplyRoutingController.stockAvailable. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsMissionSupplyRoutingStockAvailable"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6010,6 +6030,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     logisticsStockReviewAdjustment: {
@@ -6263,6 +6292,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     logisticsAssetsWarehouses: {
@@ -6396,6 +6434,15 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8509,6 +8556,9 @@ export interface operations {
         parameters: {
             query: {
                 mission_id: string;
+                request_id?: string;
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -8579,6 +8629,9 @@ export interface operations {
                             }[];
                         }[];
                         can_request: boolean;
+                        can_settle?: boolean;
+                        more?: boolean;
+                        cursor?: string;
                     };
                 };
             };
@@ -9127,6 +9180,7 @@ export interface operations {
         parameters: {
             query: {
                 mission_id: string;
+                request_id?: string;
             };
             header?: never;
             path?: never;
@@ -9141,6 +9195,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        warehouse_preview?: {
+                            /** Format: uuid */
+                            id?: string;
+                            name?: string;
+                        } | null;
                         /** Format: uuid */
                         mission_id: string;
                         lines: {
@@ -9798,6 +9857,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsMissionSupplyRoutingStockAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success response; see docs/backend/04-logistics-api.md for the documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Documented error response; clients branch on the stable code. */
             401: {

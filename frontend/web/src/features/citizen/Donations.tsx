@@ -906,7 +906,7 @@ export function Donations({ user }: { user: Me | null }) {
                             <span>
                               <span>{remaining === '0' ? 'Tiến độ' : 'Còn cần'}</span>
                               <strong className={remaining === '0' ? 'is-complete' : 'is-remaining'}>
-                                {remaining === '0' ? 'Đã đủ' : `${formatQuantity(remaining)} ${itemUnitName(item.item_id, item.unit_name)}`}
+                                {remaining === '0' ? 'Đã đủ mục tiêu, không nhận thêm' : `${formatQuantity(remaining)} ${itemUnitName(item.item_id, item.unit_name)}`}
                               </strong>
                             </span>
                           </div>

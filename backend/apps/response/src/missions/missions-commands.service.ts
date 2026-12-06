@@ -13,6 +13,7 @@ import { cleanText, checkVersion } from '../operations/request-operations.helper
 import { CreateMissionDto, MissionReasonDto, MissionTransitionDto, MissionVersionDto, RecordMissionOnBehalfDto } from './missions.dto';
 import { missionProgressStatus, missionTransitionAllowed, MissionStatus } from './missions.helpers';
 import { canAccessRequest } from '../requests/request-scope';
+import { missionSupplyState } from './mission-supply-state';
 
 type MissionRequest = Request & { idempotencyKey?: string };
 type Queryable = Pick<DataSource | EntityManager, 'query'>;
@@ -42,6 +43,7 @@ interface RequestRow {
   reporter_user_id: string | null;
   needs_rescue: boolean;
   needs_relief_supplies: boolean;
+  logistics_admitted_at?: Date | string | null;
 }
 
 interface TeamRow {
@@ -159,7 +161,7 @@ export class MissionsCommandsService {
     if (team.status !== 'ACTIVE') throw this.teamNotEligible('INACTIVE');
     if (team.availability !== 'AVAILABLE') throw this.teamNotEligible('UNAVAILABLE');
     if (team.reporting_mode === 'COORDINATOR' && !team.external_contact_note?.trim()) throw this.teamNotEligible('CONTACT_MISSING');
-    if (team.reporting_mode === 'COORDINATOR') {
+    {
       const position = await manager.query(
         `SELECT p.captured_at >= clock_timestamp() - interval '30 minutes' AND p.captured_at <= clock_timestamp() AS fresh,
                 ST_Distance(p.location,s.location)::float8 AS distance_m
@@ -310,6 +312,13 @@ export class MissionsCommandsService {
     if (change.mode === 'ON_BEHALF' && !change.recordedBasis) throw new AppError('RECORDED_BASIS_REQUIRED', { status: 400 });
     if (change.mode === 'ON_BEHALF' && change.occurredAt) await this.assertReportedTimeValid(manager, mission, change.occurredAt);
 
+    if (request.logistics_admitted_at && team.reporting_mode === 'APP' && ['COMPLETED', 'FAILED', 'CANCELLED'].includes(change.target)) {
+      const supply = await missionSupplyState(missionId, this.sessions);
+      if (supply.unsettled) throw new AppError(change.target === 'COMPLETED' ? 'ROUTE_DELIVERY_REQUIRED' : 'UNSETTLED_ISSUED_GOODS', { status: 409 });
+      if (supply.open_request) throw new AppError('ROUTE_PICKUP_REQUIRED', { status: 409,
+        userMessage: 'Vui lòng nhận hoặc hủy yêu cầu hàng đang chờ trước khi kết thúc nhiệm vụ.' });
+    }
+
     const [updates] = await manager.query(
       `UPDATE mission SET status=$2,version=version+1 WHERE id=$1 AND version=$3
        RETURNING id,request_id,team_id,work_cycle,status,mission_kind,version,created_at,suggested_team_id`,
@@ -350,7 +359,7 @@ export class MissionsCommandsService {
     }
     const rows = await manager.query(
       `SELECT id,status,version,campaign_id,incident_category_code,priority,priority_basis,needs_rescue,needs_relief_supplies,
-              work_cycle,verification_revision,attribution_locked_at,reporter_user_id
+              work_cycle,verification_revision,attribution_locked_at,reporter_user_id,logistics_admitted_at
          FROM assistance_request WHERE id=$1 FOR UPDATE`,
       [requestId],
     ) as RequestRow[];

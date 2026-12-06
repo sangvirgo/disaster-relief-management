@@ -65,6 +65,8 @@ export class SupplyReturnQueueQueryDto {
 }
 
 export class MissionSupplyQueryDto {
+  @IsOptional() @IsString() @MaxLength(2_000) cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
   @IsOptional() @IsUUID('all') request_id?: string;
   @IsUUID('all')
   mission_id!: string;

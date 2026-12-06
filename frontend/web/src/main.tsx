@@ -4,7 +4,7 @@ import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, ApiError, newCommandKey } from './api/client';
+import { api, ApiError } from './api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from './api/useCursorNav';
 import { ListNav } from './components/ui/Pager';
 import {
@@ -877,22 +877,14 @@ function Tracking({
   const lookupVersion = useRef(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [recoveryMessage, setRecoveryMessage] = useState('');
-  const recoveryKey = useRef<string | null>(null);
   const [manualMode, setManualMode] = useState(false);
   const [lookupTouched, setLookupTouched] = useState<Record<string, boolean>>({});
   const [lookupAttempted, setLookupAttempted] = useState(false);
-  const [recoveryTouched, setRecoveryTouched] = useState(false);
   const codeError = !code.trim() ? 'Mã theo dõi là bắt buộc.'
     : code.trim().length > 10 ? 'Mã theo dõi không được vượt quá 10 ký tự.'
       : !/^[0-9A-HJKMNP-TV-Z]{10}$/i.test(code.trim()) ? 'Mã theo dõi cần gồm 10 ký tự hợp lệ.' : '';
-  const recoveryError = !recoveryCode.trim() ? 'Mã khôi phục một lần là bắt buộc.'
-    : recoveryCode.length > 43 ? 'Mã khôi phục không được vượt quá 43 ký tự.'
-      : !/^[A-Za-z0-9_-]{43}$/.test(recoveryCode.trim()) ? 'Mã khôi phục không đúng định dạng.' : '';
   const lookupError = codeError;
   const lookupInvalid = Boolean(lookupError);
-  const recoveryTrackingCode = verified?.code ?? (!codeError ? code.trim().toUpperCase() : '');
   useEffect(() => {
     if (!user || !initialCode.trim()) return;
     let active = true;
@@ -958,31 +950,6 @@ function Tracking({
     setVerified(null);
     setError('');
   }
-  async function recover(event: React.FormEvent) {
-    event.preventDefault();
-    setRecoveryTouched(true);
-    if (!recoveryTrackingCode || recoveryError) return;
-    setBusy(true);
-    setRecoveryMessage('');
-    try {
-      recoveryKey.current ||= newCommandKey();
-      await api('response', '/requests/recover', {
-        method: 'POST',
-        body: { tracking_code: recoveryTrackingCode },
-        headers: { 'X-Recovery-Code': recoveryCode.trim() },
-        idempotencyKey: recoveryKey.current,
-      });
-      recoveryKey.current = null;
-      setRecoveryCode('');
-      setRecoveryTouched(false);
-      invalidateLookup();
-      setRecoveryMessage('Yêu cầu đã được gắn với tài khoản. Hãy tra cứu lại bằng mã theo dõi.');
-    } catch (cause) {
-      setRecoveryMessage(cause instanceof Error ? cause.message : 'Chưa khôi phục được yêu cầu.');
-    } finally {
-      setBusy(false);
-    }
-  }
   if (user && !initialCode && !manualMode)
     return (
       <CitizenRequests
@@ -1017,7 +984,6 @@ function Tracking({
               onChange={(e) => {
                 setCode(e.target.value.toUpperCase());
                 setLookupTouched((current) => ({ ...current, code: true }));
-                recoveryKey.current = null;
                 invalidateLookup();
               }}
               onBlur={() => setLookupTouched((current) => ({ ...current, code: true }))}
@@ -1034,43 +1000,7 @@ function Tracking({
             {error}
           </p>
         )}
-        {user && (
-          <details className="tracking-recovery">
-            <summary>Khôi phục SOS cũ vào tài khoản</summary>
-          <form className="form-stack command-form" onSubmit={recover} noValidate>
-            <h3>Khôi phục quyền theo dõi</h3>
-            <p>
-              Nhập mã một lần do điều phối viên cấp sau khi xác minh liên hệ. Mã theo dõi ở biểu mẫu
-              phía trên cũng được dùng tại đây.
-            </p>
-            <label>
-              <span>Mã khôi phục một lần <span className="required-mark" aria-hidden="true">*</span></span>
-              <input
-                required
-                maxLength={44}
-                aria-invalid={Boolean(recoveryTouched && recoveryError)}
-                value={recoveryCode}
-                onChange={(event) => {
-                  setRecoveryCode(event.target.value);
-                  setRecoveryTouched(true);
-                  recoveryKey.current = null;
-                }}
-                onBlur={() => setRecoveryTouched(true)}
-                autoComplete="off"
-              />
-              {recoveryTouched && recoveryError && <small className="field-error" role="alert">{recoveryError}</small>}
-            </label>
-            <button className="button secondary" disabled={busy || !recoveryTrackingCode || Boolean(recoveryError)}>
-              Gắn yêu cầu với tài khoản
-            </button>
-            {recoveryMessage && (
-              <p className="notice" role="status">
-                {recoveryMessage}
-              </p>
-            )}
-          </form>
-          </details>
-        )}
+
       </section>
       )}
       {user && initialCode && !data && (

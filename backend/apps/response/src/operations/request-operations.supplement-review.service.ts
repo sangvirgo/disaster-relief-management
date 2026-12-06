@@ -46,6 +46,7 @@ export class RequestOperationsSupplementReviewService {
         const reviewId = await this.persistence.insertEvent(manager, row.id, session.userId, 'SUPPLEMENT_REVIEW', 'STAFF', row.status, row.status, reason, {
           reviewed_event_id: eventId, decision: dto.decision, source_refs: sourceRefsView(dto.source_refs),
           source_note: sourceNote, ...(approvedFacts ? { approved_facts: approvedFacts } : {}),
+          priority_review_required: dto.decision === 'ACCEPT' && ['people_affected','children_count','elderly_count','needs_rescue','needs_relief_supplies','reporter_declared_danger'].some(field => Object.hasOwn(reported, field)),
         });
         if (dto.decision === 'ACCEPT') await this.applySupplementFacts(manager, row.id, reported);
         const [updated] = await manager.query(

@@ -3,6 +3,7 @@ import { AppError } from '@c48/technical/errors/errors';
 export type ResolutionBasis = 'RESCUE_COMPLETED' | 'SUPPLY_ONLY' | 'NO_ACTION_REQUIRED';
 
 export interface ResolutionMissionEvidence {
+  missionKind?: string;
   status: string;
   hasOutcomeEvidence: boolean;
   failureReviewed: boolean;
@@ -60,7 +61,7 @@ export function assertResolutionReady(input: ResolutionReadiness): void {
       }
       return;
     case 'SUPPLY_ONLY': {
-      if (completedMissions.length > 0 || !delivered) {
+      if (completedMissions.some(mission => mission.missionKind !== 'DELIVERY') || !delivered) {
         throw new AppError('RESOLUTION_BASIS_INVALID', { status: 409 });
       }
       const unsettled = input.needs.some(({ status, reserved: quantity, unsettledIssued }) =>

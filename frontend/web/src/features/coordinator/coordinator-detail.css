@@ -573,7 +573,7 @@
 .external-teams__table tbody tr:last-child > * { border-bottom: 0; }
 .external-teams__table tbody th { font-weight: 400; }
 .external-teams__name { display: block; font-weight: 650; color: var(--color-text-primary); }
-.external-teams__table tbody th small { color: var(--color-text-secondary); font-size: 12.5px; }
+.external-teams__table tbody th small { display: block; margin-top: 4px; line-height: 1.5; color: var(--color-text-secondary); font-size: 12.5px; }
 .external-teams__table tbody th small.external-teams__missing { color: #a16207; }
 .ext-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ext-pill--ok { background: #dcfce7; color: #166534; }
@@ -789,3 +789,13 @@ dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:h
 .external-teams .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0; padding: 10px 14px; font-size: 14px; }
 .external-teams__table tr.is-picked > * { background: #eff6ff; }
 .external-teams__actions .button { min-height: 36px; padding: 6px 14px; }
+
+/* Keep history actions aligned with the row instead of the default form divider. */
+#sos-mission-history .mission-history-action { vertical-align: top; min-width: 140px; }
+#sos-mission-history .mission-history-action :is(.command-form, .sos-action-entry) { margin: 0; padding: 0; border: 0; background: transparent; }
+#sos-mission-history .mission-history-action .button { white-space: nowrap; width: auto; }
+.mission-history-notes { display: grid; gap: 8px; line-height: 1.6; }
+.mission-history-notes p { margin: 0; }
+.dispatch-failure-warning { display: grid; gap: 10px; }
+.dispatch-failure-warning p { margin: 0; line-height: 1.6; }
+.dispatch-failure-warning > .button { justify-self: start; }

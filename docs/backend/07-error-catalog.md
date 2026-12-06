@@ -180,3 +180,17 @@ Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts
 | `SUPPLY_NEEDS_UNCONFIRMED` | 409 | shared | Cần xác nhận danh sách hàng cần hỗ trợ trước khi lập tuyến lấy hàng. |
 
 | `ROUTE_PICKUP_NOT_CURRENT` | 409 | Logistics | Chỉ yêu cầu hàng khi kho là điểm tiếp theo và tuyến đã sẵn sàng. |
+
+## Evening flow validation (2026-12-06)
+
+| Code | HTTP | Service | Message |
+|---|---|---|---|
+| `QUANTITY_OVER_LIMIT` | 400 | Logistics | Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. |
+| `STOCK_INSUFFICIENT` | 409 | Logistics | Tồn kho khả dụng không đủ để điều chỉnh. Vui lòng kiểm tra số hàng đang giữ chỗ. |
+| `POSITION_IMPLAUSIBLE` | 409 | Response | Vị trí mới cách quá xa so với thời gian di chuyển. Vui lòng kiểm tra vị trí và thời điểm ghi nhận. |
+| `REQUEST_CLAIM_REQUIRED` | 409 | Response | Vui lòng nhận xử lý SOS trước khi đánh giá gợi ý AI. |
+| `EXTERNAL_TEAM_SELF_SUPPLIED` | 409 | Logistics | Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này. |
+| `UNIT_CODE_TAKEN` | 409 | Logistics | Mã đơn vị tính đã tồn tại. Vui lòng chọn mã khác. |
+| `WAREHOUSE_NAME_TAKEN` | 409 | Logistics | Tên kho đã tồn tại. Vui lòng chọn tên khác. |
+| `WAREHOUSE_HAS_STOCK` | 409 | Logistics | Kho còn hàng tồn hoặc hàng đang giữ chỗ nên chưa thể ngừng hoạt động. |
+| `TEAM_NAME_TAKEN` | 409 | Response | Tên đội đã tồn tại. Vui lòng chọn tên khác. |

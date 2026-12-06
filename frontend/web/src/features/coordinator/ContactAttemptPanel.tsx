@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { CommandForm } from '../../components/CommandForm';
-import { RecoveryIssue } from '../../components/RecoveryIssue';
 import { label, timeLabel } from '../../i18n/labels';
 
 type ContactAttempt = {
@@ -35,8 +34,6 @@ export function ContactAttemptPanel({
   requestId,
   status,
   version,
-  currentUserId,
-  reporterUserId,
   initial,
   onSuccess,
   onStale,
@@ -102,24 +99,20 @@ export function ContactAttemptPanel({
     }
   }
 
-  const canRecover = !reporterUserId && !['REJECTED', 'DUPLICATE', 'RESOLVED', 'CLOSED', 'CANCELLED'].includes(status);
-  const eligibleContacts = attempts.filter(
-    (item) => item.outcome === 'REACHED' && item.contact_target === 'REPORTER'
-      && item.actor_user_id !== currentUserId
-  );
+  const canRecover = status === 'VERIFYING';
   if ((!canRecover || status !== 'VERIFYING') && attempts.length === 0 && !more) return null;
 
   return (
     <section className="contact-attempt-panel">
       <details className="secondary-command">
-        <summary>{canRecover ? 'Khôi phục mã theo dõi SOS' : 'Lịch sử liên hệ'}</summary>
+        <summary>{'Lịch sử liên hệ'}</summary>
       {canRecover && status === 'VERIFYING' && (
         <>
-          <p>Chỉ ghi nhận liên hệ khi cần cấp lại mã theo dõi. Điều phối viên cấp mã phải khác người đã liên hệ.</p>
+          <p>Ghi nhận kết quả liên hệ để xác minh tình hình và lưu căn cứ xử lý SOS.</p>
           <CommandForm
             key={`contact-attempt-${requestId}-${version}`}
             spec={{
-              title: 'Ghi nhận liên hệ cho khôi phục mã',
+              title: 'Ghi nhận liên hệ',
               service: 'response',
               path: `/requests/${requestId}/contact-attempts`,
               fields: [
@@ -165,19 +158,7 @@ export function ContactAttemptPanel({
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
 
-      {canRecover && eligibleContacts.length > 0 && (
-        <div className="recovery-issue-panel">
-          <RecoveryIssue
-            key={`recovery-${requestId}-${version}-${eligibleContacts.length}`}
-            service="response"
-            path={`/requests/${requestId}/recovery`}
-            version={version}
-            kind="sos"
-            contacts={attempts}
-            currentUserId={currentUserId}
-          />
-        </div>
-      )}
+
       </details>
     </section>
   );

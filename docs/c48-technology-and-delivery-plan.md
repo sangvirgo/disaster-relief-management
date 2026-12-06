@@ -2685,3 +2685,13 @@ SYSTEM coordinators may manage external teams through the separate TEAM_MANAGE_E
 ### A.11 Owner decision — anonymous SOS requires reporter phone (2026-11-30)
 
 An anonymous SELF reporter must provide a valid contact phone when creating an SOS. Signed-in SELF reporters and authenticated PROXY reporters may omit the reporter phone. Web and Mobile validate the guest form, and Response enforces the rule using the verified reporter identity; `PHONE_REQUIRED_FOR_GUEST` is the stable field error. The phone remains contact information only and does not replace the code-only guest tracking credential in A.9.
+
+### A.12 Owner decisions — evening flow retest (2026-12-06)
+
+The owner approved the five decisions in the evening fix guide: refuse over-norm goods requests; remove SOS recovery codes while retaining tracking-code claim; prefer eligible APP teams for goods-only SOS when campaign stock is available; keep the existing role boundaries and correct demo account documentation; do not group unmatched SOS in paused campaign areas.
+
+The same requested correction makes delivery accounting explicit for NEW single APP-team missions as well as routed ones. Warehouse hand-over no longer counts those goods as delivered; team confirmation or independently confirmed return settles them. This supersedes the single-mission hand-over-as-delivery wording in section 28.8, preserving legacy stock history. External teams remain self-supplied.
+
+Appendix A.7's staff recovery recommendation is superseded: /requests/{id}/recovery and /requests/recover are removed from Web, Mobile and API. Historical audit/recovery rows remain. Contact attempts still support verification and rejection.
+
+See docs/backend/03-response-api.md, docs/backend/04-logistics-api.md and docs/frontend-web-evening-fixes-verification-2026-12-06.md for contracts, evidence and limitations.

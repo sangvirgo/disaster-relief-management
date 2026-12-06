@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 
 export const NOTICES_UPDATED = 'c48:notices-updated';
-type NoticePage = { items: { id: string }[]; more: boolean; cursor?: string };
+type NoticePage = { items: { id: string }[]; more: boolean; cursor?: string; unread_count?: number };
 
 /** Count unread pages without keeping notice payloads or downloading a displayed list. */
 export function useUnreadNoticeCount(userId: string | null) {
@@ -20,6 +20,7 @@ export function useUnreadNoticeCount(userId: string | null) {
           const query = new URLSearchParams({ unread: 'true', limit: '100', ...(cursor ? { cursor } : {}) });
           const page = await api<NoticePage>('response', `/notices?${query}`);
           if (!live) return;
+          if (Number.isSafeInteger(page.unread_count) && page.unread_count! >= 0) { count = page.unread_count!; break; }
           count += page.items.length;
           cursor = page.more && page.cursor ? page.cursor : '';
           if (cursor && seen.has(cursor)) return;

@@ -155,7 +155,7 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.introspectionDataSource.query(
       `SELECT CASE
                 WHEN u.id IS NULL THEN 'USER_NOT_FOUND'
-                WHEN u.status <> 'ACTIVE' THEN 'USER_INACTIVE'
+                WHEN u.status <> 'ACTIVE' OR u.must_change_password THEN 'USER_INACTIVE'
                 WHEN NOT EXISTS (
                   SELECT 1 FROM role_grant g
                    WHERE g.user_id = u.id AND g.role_code = 'VOLUNTEER' AND g.scope_type = 'SYSTEM' AND g.revoked_at IS NULL

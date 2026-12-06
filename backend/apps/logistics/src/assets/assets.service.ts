@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertUniqueName } from '@c48/technical/persistence/unique-name';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -120,6 +121,7 @@ export class AssetsService {
       key: requestKey(request),
       requestHash: canonicalRequestHash({ actor_user_id: session.userId, kind, dto }),
       execute: async (manager) => {
+        await assertUniqueName(manager, 'warehouse', dto.name, 'WAREHOUSE_NAME_TAKEN');
         const id = await this.insertAsset(manager, dto, coordinates);
         const row = await findAsset(manager, kind, id);
         if (!row) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -167,6 +169,7 @@ export class AssetsService {
       key: requestKey(request),
       requestHash: canonicalRequestHash({ actor_user_id: session.userId, kind, id, dto }),
       execute: async (manager) => {
+        if (dto.name !== undefined) await assertUniqueName(manager, 'warehouse', dto.name, 'WAREHOUSE_NAME_TAKEN', id);
         const row = await findAsset(manager, kind, id, { forUpdate: true });
         if (!row) throw new AppError('NOT_FOUND', { status: 404 });
         assertCanManageRow(session, row);
@@ -232,6 +235,8 @@ export class AssetsService {
         assertCanManageRow(session, row);
         assertExpectedVersion(row.version, dto.expected_version);
         if (row.status === 'ACTIVE') {
+          const stock = await manager.query('SELECT 1 FROM stock_balance WHERE warehouse_id=$1 AND (on_hand>0 OR reserved>0) LIMIT 1', [id]) as unknown[];
+          if (stock.length) throw new AppError('WAREHOUSE_HAS_STOCK', { status: 409 });
           const updated = await manager.query(
             `UPDATE ${assetTables[kind]} SET status='INACTIVE',version=version+1 WHERE id=$1 AND version=$2 RETURNING id`,
             [id, dto.expected_version],

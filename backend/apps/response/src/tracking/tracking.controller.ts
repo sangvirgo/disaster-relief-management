@@ -4,7 +4,7 @@ import {
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import {
-  ClaimRequestDto, MineQueryDto, MineSearchDto, RecoverRequestDto, RecoveryIssueDto, RevokeTrackingSecretDto,
+  ClaimRequestDto, MineQueryDto, MineSearchDto, RevokeTrackingSecretDto,
   RequestEventsQueryDto, SupplementRequestDto,
 } from './tracking.dto';
 import { TrackingService } from './tracking.service';
@@ -67,20 +67,6 @@ export class TrackingController {
     return result.value;
   }
 
-  @Post('recover')
-  @HttpCode(HttpStatus.OK)
-  @UseInterceptors(IdempotencyKeyInterceptor)
-  async recover(
-    @Body() dto: RecoverRequestDto,
-    @Req() request: TrackingRequest,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    noStore(response);
-    const result = await this.tracking.recover(dto, idempotencyKey(request), headerValue(request.headers['x-recovery-code']), request);
-    replayHeader(response, result.replay);
-    return result.value;
-  }
-
   @Post(':id/supplements')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(IdempotencyKeyInterceptor)
@@ -130,18 +116,4 @@ export class TrackingController {
     return result.value;
   }
 
-  @Post(':id/recovery')
-  @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(IdempotencyKeyInterceptor)
-  async issueRecovery(
-    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
-    @Body() dto: RecoveryIssueDto,
-    @Req() request: TrackingRequest,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    noStore(response);
-    const result = await this.tracking.issueRecovery(id, dto, idempotencyKey(request), request);
-    replayHeader(response, result.replay);
-    return result.value;
-  }
 }

@@ -163,6 +163,10 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     title: 'Đội phụ trách đã tiếp nhận nhiệm vụ',
     desc: 'Đội trưởng đã xác nhận sẽ triển khai đến địa điểm được giao.',
   },
+  MISSION_ROUTE_FINISHED: {
+    title: 'Lộ trình của đội đã kết thúc',
+    desc: 'Điều phối viên đang ghi nhận kết quả tại từng điểm hỗ trợ.',
+  },
   MISSION_EN_ROUTE: {
     title: 'Đội phụ trách đang di chuyển',
     desc: 'Đội thực hiện đang trên đường đến địa điểm nhiệm vụ.',

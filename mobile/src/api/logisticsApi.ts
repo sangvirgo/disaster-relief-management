@@ -23,6 +23,7 @@ import { generateUUID } from '../utils/secureStore';
 /** Supply requests (2026-11-26): the team asks for goods from its mission; the warehouse hands them over against a code. */
 export type SupplyStatus = 'READY' | 'HANDED_OVER' | 'CANCELLED' | 'EXPIRED';
 export interface SupplyTeamRequest {
+  returns?: { request_id: string; status: 'REQUESTED' | 'CONFIRMED' }[];
   id: string;
   mission_id: string;
   request_id?: string;
@@ -51,7 +52,7 @@ export interface SupplyTeamRequest {
     shortfall_quantity: string;
   }[];
 }
-export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolean }
+export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolean; can_settle?: boolean }
 export interface SupplySuggestionLine {
   item_id: string; item_name: string; unit_name: string; quantity: string; basis: 'AI_TEXT' | 'NORM' | 'CONFIRMED';
 }
@@ -131,6 +132,10 @@ export const LogisticsApi = {
       { headers: { 'Idempotency-Key': idempotencyKey } },
     );
     return response.data;
+  },
+
+  async settleSupplyRequest(id: string, action: 'deliver' | 'returns', body: { expected_version: number; request_id: string; reason: string }, idempotencyKey: string): Promise<void> {
+    await apiClient.post(`/logistics/supply-requests/${id}/${action}`, body, { headers: { 'Idempotency-Key': idempotencyKey } });
   },
 
   async cancelSupplyRequest(id: string, version: number, reason: string, idempotencyKey: string): Promise<SupplyTeamRequest> {

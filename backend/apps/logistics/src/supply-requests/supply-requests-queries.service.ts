@@ -11,6 +11,7 @@ import { LogisticsResponseMissionClient, ResponseMission } from '../integrations
 import { MissionSupplyQueryDto, SupplyQueueQueryDto } from './supply-requests.dto';
 import {
   loadSupplyLines, supplyActor, SupplyRequestRow, supplyRequestSelect, teamView, warehouseQueueView,
+  chooseWarehouse, type WarehouseCandidate,
 } from './supply-requests.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 
@@ -43,10 +44,16 @@ export class SupplyRequestsQueriesService {
     const session = await this.sessions.require(request);
     const mission = await this.missions.getMission(query.mission_id, query.request_id);
     this.requireMissionReader(session.grants, session.userId, mission);
-    const rows = await this.dataSource.query(
-      `${supplyRequestSelect} WHERE s.mission_id=$1 ORDER BY s.created_at DESC,s.id DESC LIMIT 20`,
-      [mission.id],
-    ) as SupplyRequestRow[];
+    const filters = { route: 'mission-supply', mission: mission.id, actor: session.userId };
+    const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
+    if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string')) throw new AppError('CURSOR_INVALID', { status: 400 });
+    const limit = query.limit ?? 20;
+    const select = supplyRequestSelect.replace('SELECT ', `SELECT to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,`);
+    const all = await this.dataSource.query(
+      `${select} WHERE s.mission_id=$1 AND ($2::timestamptz IS NULL OR (s.created_at,s.id)<($2::timestamptz,$3::uuid)) ORDER BY s.created_at DESC,s.id DESC LIMIT $4`,
+      [mission.id, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],
+    ) as Array<SupplyRequestRow & { cursor_created_at: string }>;
+    const rows = all.slice(0, limit);
     const lines = await loadSupplyLines(this.dataSource, rows.map((row) => row.id));
     const returns = rows.length ? await this.dataSource.query(
       `SELECT supply_request_id,request_id,status,requested_at,confirmed_at FROM supply_return
@@ -59,6 +66,9 @@ export class SupplyRequestsQueriesService {
           confirmed_at: entry.confirmed_at ? new Date(entry.confirmed_at).toISOString() : null,
         })) })),
       can_request: this.canRequest(session.grants, session.userId, mission),
+      can_settle: this.canSettle(session.grants, session.userId, mission),
+      more: all.length > limit,
+      ...(all.length > limit && rows.at(-1) ? { cursor: encodeKeysetCursor([rows.at(-1)!.cursor_created_at], rows.at(-1)!.id, filters) } : {}),
     };
   }
 
@@ -97,7 +107,20 @@ export class SupplyRequestsQueriesService {
         basis: row.source === 'ESTIMATED' ? (row.from_text ? 'AI_TEXT' : 'NORM') : 'CONFIRMED',
       }];
     });
-    return { mission_id: mission.id, lines };
+    const stock = lines.length ? await this.dataSource.query(`SELECT w.id,w.name,cw.role,b.item_id,(b.on_hand-b.reserved)::text AS free
+      FROM warehouse w JOIN stock_balance b ON b.warehouse_id=w.id
+      LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1
+      WHERE w.status='ACTIVE' AND b.on_hand>b.reserved AND b.item_id=ANY($2::uuid[]) ORDER BY w.id,b.item_id`,
+    [mission.campaign_id, lines.map(line => line.item_id)]) as Array<{ id: string; name: string; role: string | null; item_id: string; free: string }> : [];
+    const candidates = new Map<string, WarehouseCandidate>();
+    for (const row of stock) {
+      const scale = Number(rows.find(item => item.item_id === row.item_id)!.unit_scale);
+      const candidate = candidates.get(row.id) ?? { id: row.id, name: row.name, tier: row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2, free: new Map<string, bigint>() };
+      candidate.free.set(row.item_id, quantityUnits(row.free, scale)); candidates.set(row.id, candidate);
+    }
+    const warehouse = chooseWarehouse([...candidates.values()], lines.map(line => ({ item_id: line.item_id,
+      units: quantityUnits(line.quantity, Number(rows.find(item => item.item_id === line.item_id)!.unit_scale)) })));
+    return { mission_id: mission.id, lines, warehouse_preview: warehouse ? { id: warehouse.id, name: warehouse.name } : null };
   }
 
   /**
@@ -169,6 +192,10 @@ export class SupplyRequestsQueriesService {
     } catch {
       return false;
     }
+  }
+
+  private canSettle(grants: Parameters<typeof supplyActor>[0], userId: string, mission: ResponseMission): boolean {
+    try { supplyActor(grants, userId, mission); return true; } catch { return false; }
   }
 
   private requireMissionReader(grants: Parameters<typeof supplyActor>[0], userId: string, mission: ResponseMission): void {

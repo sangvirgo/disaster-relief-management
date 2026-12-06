@@ -51,12 +51,11 @@ export class DriveSuggestionsService {
     private readonly sessions: LogisticsSessionService,
   ) {}
 
-  async suggestions(request: Request): Promise<Record<string, unknown>> {
+  async suggestions(request: Request, warehouseId?: string): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const warehouseValues: unknown[] = [];
-    const warehouseScope = reportScopeSql(session.grants, ['REPORT_READ'], warehouseValues, 'w', ['SYSTEM']);
-    const needValues: unknown[] = [];
-    const needScope = reportScopeSql(session.grants, ['REPORT_READ'], needValues, 'c', ['SYSTEM', 'CAMPAIGN']);
+    let warehouseScope = reportScopeSql(session.grants, ['REPORT_READ'], warehouseValues, 'w', ['SYSTEM']);
+    if (warehouseId) { warehouseValues.push(warehouseId); warehouseScope += ` AND w.id=$${warehouseValues.length}::uuid`; }
 
     const [stockRows, driveRows, weather] = await Promise.all([
       this.dataSource.query(`
@@ -65,16 +64,14 @@ export class DriveSuggestionsService {
           SELECT b.item_id, SUM(b.on_hand - b.reserved) AS available
             FROM stock_balance b JOIN visible v ON v.id = b.warehouse_id GROUP BY b.item_id
         ), needs AS (
-          SELECT n.item_id, SUM(n.requested_quantity - n.cancelled_remaining) AS open_need
-            FROM relief_need n JOIN fulfillment_cycle c ON c.id = n.cycle_id
-           WHERE n.status IN ('OPEN','PARTIALLY_FULFILLED') AND n.source <> 'ESTIMATED' AND ${needScope.replace(/\$(\d+)/g, (_m, i: string) => `$${Number(i) + warehouseValues.length}`)}
-           GROUP BY n.item_id
+          SELECT g.item_id,SUM(g.demand) AS open_need FROM supply_gap g JOIN visible v ON v.id=g.warehouse_id
+           WHERE g.status='OPEN' GROUP BY g.item_id
         )
-        SELECT s.item_id, i.name AS item_name, u.display_name AS unit_name,
-               s.available::text AS available, COALESCE(nd.open_need, 0)::text AS open_need
-          FROM stock s JOIN item i ON i.id = s.item_id AND i.status = 'ACTIVE' JOIN unit u ON u.code = i.unit_code
-          LEFT JOIN needs nd ON nd.item_id = s.item_id`,
-        [...warehouseValues, ...needValues]),
+        SELECT COALESCE(s.item_id,nd.item_id) AS item_id, i.name AS item_name, u.display_name AS unit_name,
+               COALESCE(s.available,0)::text AS available, COALESCE(nd.open_need, 0)::text AS open_need
+          FROM stock s FULL JOIN needs nd ON nd.item_id=s.item_id
+          JOIN item i ON i.id=COALESCE(s.item_id,nd.item_id) AND i.status='ACTIVE' JOIN unit u ON u.code=i.unit_code`,
+        warehouseValues),
       this.dataSource.query(`
         SELECT d.id, d.title, d.closes_at,
                COALESCE((SELECT array_agg(di.item_id) FROM drive_item di WHERE di.drive_id = d.id), '{}') AS item_ids

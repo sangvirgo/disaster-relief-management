@@ -51,6 +51,8 @@ describe('routed supply request membership', () => {
     const requestRow={id:'ticket',mission_id:'mission',request_id:'sos-a',work_cycle:1,campaign_id:'campaign',team_id:'team',team_name:'Đội 1',warehouse_id:'warehouse',warehouse_name:'Kho',warehouse_address:null,warehouse_lat:null,warehouse_lng:null,status:'READY',pickup_code:'123456',requested_by:'coord',on_behalf:true,expires_at:new Date(Date.now()+3600000),handed_over_by:null,handed_over_at:null,cancelled_by:null,cancelled_at:null,cancel_reason:null,version:1,created_at:new Date(),updated_at:new Date(),routed_delivery:true,delivered_at:null};
     const query=jest.fn(async(sql:string,values:unknown[]=[])=>{
       queries.push(sql);
+      if(sql.includes('FROM item i JOIN unit'))return [{item_type_code:'NUOC_UONG',unit_code:'CHAI',scale:0}];
+      if(sql.includes('FROM need_norm'))return [];
       if(sql.includes('FROM fulfillment_cycle WHERE request_id=$1'))return [{id:`cycle-${values[0]}`,request_id:values[0],work_cycle:1,campaign_id:'campaign',state:'OPEN'}];
       if(sql.includes('SELECT id FROM supply_request WHERE mission_id=$1'))return [];
       if(sql.includes('INSERT INTO supply_request ('))return [{id:'ticket'}];

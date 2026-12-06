@@ -6,7 +6,7 @@ import { NeedExtractionSweepService } from './need-extraction-sweep.service';
 
 export const NEED_EXTRACTION_JOB_CONFIG = Symbol('NEED_EXTRACTION_JOB_CONFIG');
 export const NEED_EXTRACTION_JOB_NAME = 'logistics.need-extraction-sweep';
-export const NEED_EXTRACTION_JOB_INTERVAL_MS = 5 * 60_000;
+export const NEED_EXTRACTION_JOB_INTERVAL_MS = 10_000;
 
 export interface NeedExtractionJobConfig {
   enabled: boolean;
@@ -14,7 +14,7 @@ export interface NeedExtractionJobConfig {
 }
 
 /**
- * C48_NEED_EXTRACTION_JOB_ENABLED: unset or "true" runs the 5-minute sweep; "false" disables it. Any other value fails
+ * C48_NEED_EXTRACTION_JOB_ENABLED: unset or "true" scans newly verified SOS every 10 seconds; "false" disables it. Any other value fails
  * startup so a typo cannot silently turn the job off or on.
  */
 export function loadNeedExtractionJobConfig(env: Record<string, string | undefined> = process.env): NeedExtractionJobConfig {

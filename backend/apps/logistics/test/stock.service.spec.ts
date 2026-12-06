@@ -157,6 +157,7 @@ describe('Logistics stock command scope', () => {
         delta_on_hand: '1.250', status: 'PENDING', review_note: null,
       }];
       if (sql.includes('SELECT id FROM stock_balance')) return [{ id: balanceId }];
+      if (sql.includes('AS sufficient')) return [{ sufficient: true }];
       if (sql.includes('UPDATE stock_adjustment')) return [{ id: adjustmentId }];
       if (sql.includes('SELECT id,balance_id,delta_on_hand::text')) return [{
         id: adjustmentId, balance_id: balanceId, delta_on_hand: '1.250', reason: 'Kiểm kê', status: 'APPROVED',

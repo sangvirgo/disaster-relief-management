@@ -118,6 +118,14 @@ export class NeedNormsService {
     requireNeedNormManage(session.grants);
     const changed = Object.entries(dto).some(([key, value]) => key !== 'expected_version' && value !== undefined);
     if (!changed) throw new AppError('VALIDATION_FAILED', { status: 400 });
+    for (const field of ['qty_adult', 'qty_child', 'qty_elderly', 'fixed_quantity', 'people_per_unit'] as const) {
+      const value = dto[field];
+      if (value != null && (!Number.isFinite(Number(value)) || Number(value) > 1000 ||
+        Number(value) < (field === 'people_per_unit' ? 1 : 0))) {
+        throw new AppError('VALIDATION_FAILED', { status: 400,
+          fieldErrors: { [field]: [field === 'people_per_unit' ? 'Số người mỗi đơn vị phải từ 1 đến 1.000.' : 'Định mức phải từ 0 đến 1.000.'] } });
+      }
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const current = await manager.query(`${selectNorm} WHERE id=$1 FOR UPDATE`, [id]) as NeedNormRow[];

@@ -18,6 +18,12 @@ function makeService(queryResults: unknown[][]) {
 }
 
 describe('NoticesService', () => {
+  it('reports the total unread count independently of the displayed page', async () => {
+    const { service, dataSource } = makeService([[], [{ count: 42 }]]);
+    const page = await service.list({ limit: 1, unread: 'false' }, {} as never);
+    expect(page.unread_count).toBe(42);
+    expect(dataSource.query.mock.calls[1]?.[1]).toEqual([userId]);
+  });
   it('lists only the authenticated recipient notices with a stable keyset cursor', async () => {
     const { service, dataSource } = makeService([[
       { id: noticeId, notice_type: 'REQUEST_OVERDUE', payload: { text_code: 'REQUEST_OVERDUE', request_id: noticeId }, created_at: '2026-10-11T12:34:56.123Z', read_at: null, cursor_created_at: exactTime },

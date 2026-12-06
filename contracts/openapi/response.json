@@ -2432,7 +2432,29 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
-            "$ref": "#/components/responses/Error"
+            "description": "Vietnamese error message; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "PENDING_SUPPLEMENT_REVIEW": {
+                    "summary": "PENDING_SUPPLEMENT_REVIEW",
+                    "value": {
+                      "code": "PENDING_SUPPLEMENT_REVIEW",
+                      "message": "Còn thông tin bổ sung chưa được xem xét.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControlNoStore"
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error"
@@ -3815,328 +3837,6 @@
         "x-c48-controller-source": "backend/apps/response/src/tracking/tracking.controller.ts#TrackingController.revokeSecret"
       }
     },
-    "/requests/{id}/recovery": {
-      "post": {
-        "operationId": "issueRequestRecoveryCode",
-        "summary": "Issue a one-time reporter recovery code",
-        "description": "Requires REQUEST_VERIFY in scope and an independently recorded successful reporter contact. The plaintext code is returned once; an idempotent replay returns issuance metadata only.",
-        "security": [
-          {
-            "NativeBearer": []
-          },
-          {
-            "WebAccessCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CsrfToken"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecoveryIssue"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "One-time plaintext recovery code and expiry.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              },
-              "Idempotent-Replay": {
-                "$ref": "#/components/headers/IdempotentReplay"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecoveryIssued"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "UNAUTHENTICATED": {
-                    "summary": "UNAUTHENTICATED",
-                    "value": {
-                      "code": "UNAUTHENTICATED",
-                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  },
-                  "SESSION_EXPIRED": {
-                    "summary": "SESSION_EXPIRED",
-                    "value": {
-                      "code": "SESSION_EXPIRED",
-                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "403": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "FORBIDDEN": {
-                    "summary": "FORBIDDEN",
-                    "value": {
-                      "code": "FORBIDDEN",
-                      "message": "Bạn không có quyền thực hiện thao tác này.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "VERSION_CONFLICT": {
-                    "summary": "VERSION_CONFLICT",
-                    "value": {
-                      "code": "VERSION_CONFLICT",
-                      "message": "Dữ liệu đã được cập nhật. Vui lòng tải lại trước khi tiếp tục.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  },
-                  "STATE_TRANSITION_INVALID": {
-                    "summary": "STATE_TRANSITION_INVALID",
-                    "value": {
-                      "code": "STATE_TRANSITION_INVALID",
-                      "message": "Trạng thái hiện tại không cho phép thao tác này.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "x-c48-controller-source": "backend/apps/response/src/tracking/tracking.controller.ts#TrackingController.issueRecovery"
-      }
-    },
-    "/requests/recover": {
-      "post": {
-        "operationId": "redeemRequestRecoveryCode",
-        "summary": "Redeem a one-time recovery code",
-        "security": [
-          {
-            "NativeBearer": [],
-            "RecoveryCode": []
-          },
-          {
-            "WebAccessCookie": [],
-            "CsrfToken": [],
-            "RecoveryCode": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/RecoveryCode"
-          },
-          {
-            "$ref": "#/components/parameters/CsrfToken"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrackingCodeBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Request linked to the active reporter; the recovery code and old capability are consumed.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              },
-              "Idempotent-Replay": {
-                "$ref": "#/components/headers/IdempotentReplay"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReporterMutationResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "SESSION_EXPIRED": {
-                    "summary": "SESSION_EXPIRED",
-                    "value": {
-                      "code": "SESSION_EXPIRED",
-                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  },
-                  "UNAUTHENTICATED": {
-                    "summary": "UNAUTHENTICATED",
-                    "value": {
-                      "code": "UNAUTHENTICATED",
-                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "403": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "FORBIDDEN": {
-                    "summary": "FORBIDDEN",
-                    "value": {
-                      "code": "FORBIDDEN",
-                      "message": "Bạn không có quyền thực hiện thao tác này.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  },
-                  "CSRF_INVALID": {
-                    "summary": "CSRF_INVALID",
-                    "value": {
-                      "code": "CSRF_INVALID",
-                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "404": {
-            "description": "Vietnamese error message; clients branch on the stable code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                },
-                "examples": {
-                  "NOT_FOUND": {
-                    "summary": "NOT_FOUND",
-                    "value": {
-                      "code": "NOT_FOUND",
-                      "message": "Không tìm thấy dữ liệu yêu cầu.",
-                      "correlation_id": "00000000-0000-4000-8000-000000000000"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControlNoStore"
-              }
-            }
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "x-c48-controller-source": "backend/apps/response/src/tracking/tracking.controller.ts#TrackingController.recover"
-      }
-    },
     "/requests/{id}/evidence": {
       "post": {
         "operationId": "uploadRequestEvidence",
@@ -4917,6 +4617,26 @@
           },
           "404": {
             "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "POSITION_IMPLAUSIBLE": {
+                    "summary": "POSITION_IMPLAUSIBLE",
+                    "value": {
+                      "code": "POSITION_IMPLAUSIBLE",
+                      "message": "Vị trí mới cách quá xa so với thời gian di chuyển. Vui lòng kiểm tra vị trí và thời điểm ghi nhận.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error"
@@ -10969,6 +10689,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "TEAM_NAME_TAKEN": {
+                    "summary": "TEAM_NAME_TAKEN",
+                    "value": {
+                      "code": "TEAM_NAME_TAKEN",
+                      "message": "Tên đội đã tồn tại. Vui lòng chọn tên khác.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "x-c48-contract-source": "docs/backend/03-response-api.md",
@@ -11446,6 +11186,26 @@
                     "value": {
                       "code": "CSRF_INVALID",
                       "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "TEAM_NAME_TAKEN": {
+                    "summary": "TEAM_NAME_TAKEN",
+                    "value": {
+                      "code": "TEAM_NAME_TAKEN",
+                      "message": "Tên đội đã tồn tại. Vui lòng chọn tên khác.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -13037,6 +12797,14 @@
                     "value": {
                       "code": "VERSION_CONFLICT",
                       "message": "Dữ liệu đã được cập nhật. Vui lòng tải lại trước khi tiếp tục.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "REQUEST_CLAIM_REQUIRED": {
+                    "summary": "REQUEST_CLAIM_REQUIRED",
+                    "value": {
+                      "code": "REQUEST_CLAIM_REQUIRED",
+                      "message": "Vui lòng nhận xử lý SOS trước khi đánh giá gợi ý AI.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -20130,11 +19898,6 @@
         "in": "header",
         "name": "X-Tracking-Code"
       },
-      "RecoveryCode": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-Recovery-Code"
-      },
       "ActorAuthorization": {
         "type": "apiKey",
         "in": "header",
@@ -20716,6 +20479,10 @@
               "RATE_LIMITED_REVIEW",
               "PROXY_QUOTA_REVIEW"
             ]
+          },
+          "repeat_sos_warning": {
+            "type": "boolean",
+            "description": "A recent SOS with the same reporter phone and location exists; no other tracking code is disclosed."
           }
         },
         "additionalProperties": false
@@ -21126,56 +20893,6 @@
           },
           "tracking_secret_revoked": {
             "const": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "RecoveryIssue": {
-        "type": "object",
-        "required": [
-          "expected_version",
-          "reason",
-          "contact_attempt_id"
-        ],
-        "properties": {
-          "expected_version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 1000
-          },
-          "contact_attempt_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "source_note": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        },
-        "additionalProperties": false
-      },
-      "RecoveryIssued": {
-        "type": "object",
-        "required": [
-          "issuance_id",
-          "expires_at"
-        ],
-        "properties": {
-          "issuance_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "recovery_code": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "Only present in the original issuance response; omitted by replay."
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -22410,6 +22127,9 @@
                 "type": "null"
               }
             ]
+          },
+          "priority_review_required": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
@@ -22925,8 +22645,7 @@
         "type": "object",
         "required": [
           "type",
-          "coordinates",
-          "source"
+          "coordinates"
         ],
         "properties": {
           "type": {
@@ -24624,6 +24343,11 @@
           },
           "cursor": {
             "type": "string"
+          },
+          "unread_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "All unread notices for the authenticated recipient, independent of page/filter."
           }
         },
         "additionalProperties": false

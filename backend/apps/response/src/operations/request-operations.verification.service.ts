@@ -214,7 +214,8 @@ export class RequestOperationsVerificationService {
         for (const child of childRows) assertRequestPermission(session, 'REQUEST_VERIFY', child);
         checkVersion(Number(row.version), dto.expected_version);
         if (!unverifiedStatuses.has(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        if (reasonKind === 'UNREACHABLE') {
+        const normalizedReason = reason.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').replace(/đ/gu, 'd').toLowerCase();
+        if (reasonKind === 'UNREACHABLE' || (reasonKind === 'OTHER' && /khong (?:the )?lien (?:he|lac)|khong (?:bat|nghe|tra loi)|thue bao|unreachable|no answer/u.test(normalizedReason))) {
           const attempts = await manager.query(
             `SELECT count(*)::int AS count,extract(epoch FROM max(attempted_at)-min(attempted_at)) AS span_seconds
                FROM contact_attempt WHERE request_id=$1 AND contact_target IN ('REPORTER','ALTERNATE') AND outcome<>'REACHED'`, [row.id],

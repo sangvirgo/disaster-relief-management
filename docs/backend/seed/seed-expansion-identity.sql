@@ -23,6 +23,7 @@ SELECT fixture.user_id, fixture.role_code, fixture.scope_type, fixture.campaign_
     ('00000000-0000-4000-8000-000000000112'::uuid, 'ops_seed', 'OPERATIONS_MANAGER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000126'::uuid, 'ops_camp1', 'OPERATIONS_MANAGER', 'CAMPAIGN', '00000000-0000-4000-8000-0000000000c3'::uuid),
     ('00000000-0000-4000-8000-000000000113'::uuid, 'citizen3', 'CITIZEN', 'SYSTEM', NULL::uuid),
+    ('00000000-0000-4000-8000-000000000113'::uuid, 'citizen3', 'REVIEWER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000114'::uuid, 'vol_leader3', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000115'::uuid, 'vol_member3', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000116'::uuid, 'vol_leader4', 'VOLUNTEER', 'SYSTEM', NULL::uuid),

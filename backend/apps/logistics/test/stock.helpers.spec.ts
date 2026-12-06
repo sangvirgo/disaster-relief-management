@@ -25,12 +25,12 @@ describe('Logistics stock rules', () => {
     expect(() => assertIndependentAdjustmentReviewer('user-a', 'user-b')).not.toThrow();
   });
 
-  it('maps a stock balance check failure to the adjustment conflict code', () => {
+  it.each(['stock_balance_check', 'stock_balance_on_hand_check', 'stock_balance_reserved_check', 'stock_balance_reserved_check1'])('maps %s to the stock conflict code', (constraint) => {
     const mapped = mapPostgresError(
-      { code: '23514', constraint: 'stock_balance_reserved_check1' },
+      { code: '23514', constraint },
       STOCK_ADJUSTMENT_ERROR_MAPPINGS,
     );
-    expect(mapped?.code).toBe('ADJUSTMENT_VIOLATES_RESERVED');
+    expect(mapped?.code).toBe('STOCK_INSUFFICIENT');
     expect(mapped?.status).toBe(409);
   });
 });

@@ -46,9 +46,10 @@ function setup(overrides: Partial<{
   const manager = {
     query: jest.fn(async (sql: string, values?: unknown[]) => {
       calls.push(values ? { sql, values } : { sql });
+      if (sql.includes('FROM need_norm')) return [];
       if (sql.includes('INSERT INTO fulfillment_cycle')) return [];
       if (sql.includes('FROM fulfillment_cycle') && sql.includes('FOR UPDATE')) return [cycle];
-      if (sql.includes('FROM item i JOIN unit u')) return [{ id: itemId, status: overrides.itemStatus ?? 'ACTIVE', scale: 0 }];
+      if (sql.includes('FROM item i JOIN unit u')) return [{ id: itemId, status: overrides.itemStatus ?? 'ACTIVE', scale: 0, unit_code: 'CAI', item_type_code: 'TEST' }];
       if (sql.includes('INSERT INTO relief_need')) return [{ id: needId }];
       if (sql.includes('FROM relief_need n JOIN fulfillment_cycle')) return [needRow];
       if (sql.includes('INSERT INTO audit_log')) return [];

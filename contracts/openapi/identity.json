@@ -5288,6 +5288,18 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "actor_display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject_display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

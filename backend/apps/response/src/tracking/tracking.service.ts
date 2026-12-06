@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -6,7 +5,6 @@ import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
 import { ROLE_PERMISSIONS } from '@c48/identity-contracts/permissions';
-import { hashPurposeBoundSecret } from '@c48/technical/security/secret-hash';
 import { ReporterSession, ReporterSessionService } from '../requests/reporter-session';
 import { requestSearchTerms } from '../requests/request-search';
 import { RequestIntakeConfig, REQUEST_INTAKE_CONFIG } from '../requests/request-intake.service';
@@ -14,14 +12,13 @@ import { ReporterAccessService, ReporterRequestRow, trackingCodeMatches } from '
 import { TrackingReadRateLimiter } from './tracking-read-rate-limiter';
 import { previouslyReportedFacts, unverifiedRequestAssignments, unverifiedSubjectAssignments } from './supplement.update';
 import { invalidField, supplementAllowed, validateSupplement } from './supplement.validation';
-import { MineQueryDto, MineSearchDto, RecoveryIssueDto, RequestEventsQueryDto, SupplementRequestDto } from './tracking.dto';
+import { MineQueryDto, MineSearchDto, RequestEventsQueryDto, SupplementRequestDto } from './tracking.dto';
 import { RequestOperationsService } from '../operations/request-operations.service';
-import { terminalStatuses, unverifiedStatuses } from '../operations/request-operations.helpers';
+import { unverifiedStatuses } from '../operations/request-operations.helpers';
 import { assessmentFields, enqueueAiAdvisory } from '../ai/ai-advisory-input';
 import { assertRequestPermission } from '../requests/request-scope';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
 
-const recoveryCodePattern = /^[A-Za-z0-9_-]{43}$/;
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
 
 export { supplementAllowed };
@@ -30,10 +27,6 @@ export interface ReporterEventView {
   event_type: string;
   occurred_at: string;
   public_text_code: string;
-}
-
-function requestHashWithSecret(payload: unknown, secretHash: string | undefined): string {
-  return canonicalRequestHash(payload, secretHash);
 }
 
 function toIso(value: Date | string): string {
@@ -64,7 +57,7 @@ export class TrackingService {
     private readonly idempotency: IdempotencyService,
     private readonly access: ReporterAccessService,
     private readonly sessions: ReporterSessionService,
-    @Inject(REQUEST_INTAKE_CONFIG) private readonly config: RequestIntakeConfig,
+    @Inject(REQUEST_INTAKE_CONFIG) private readonly _config: RequestIntakeConfig,
     private readonly operations: RequestOperationsService,
   ) {}
 
@@ -290,120 +283,6 @@ export class TrackingService {
     });
   }
 
-  async issueRecovery(
-    requestId: string,
-    dto: RecoveryIssueDto,
-    key: string,
-    request: import('express').Request,
-  ): Promise<IdempotentResult<Record<string, unknown>>> {
-    const session = await this.sessions.require(request);
-    return this.idempotency.execute(this.dataSource, {
-      scopeKey: `user:${session.userId}`,
-      command: 'response.requests.recovery.issue',
-      key,
-      requestHash: canonicalRequestHash({ request_id: requestId, dto, user_id: session.userId }),
-      execute: async (manager) => {
-        const row = await this.staffRequest(manager, requestId, session, true);
-        if (Number(row.version) !== dto.expected_version) versionConflict(Number(row.version), dto.expected_version);
-        if (row.reporter_user_id || terminalStatuses.has(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        const attempts = await manager.query(
-          `SELECT id FROM contact_attempt
-            WHERE id=$1 AND request_id=$2 AND actor_user_id<>$3 AND contact_target='REPORTER' AND outcome='REACHED'`,
-          [dto.contact_attempt_id, requestId, session.userId],
-        ) as unknown[];
-        if (attempts.length === 0) throw new AppError('NO_CONTACT_ATTEMPT', { status: 409 });
-        const rawCode = randomBytes(32).toString('base64url');
-        const codeHash = hashPurposeBoundSecret(rawCode, `sos-recovery:${requestId}`, this.config.peppers, 'v1');
-        const inserted = await manager.query(
-          `INSERT INTO capability_recovery (request_id,code_hash,expires_at,issued_by_user_id,basis,source_note)
-           VALUES ($1,$2,clock_timestamp()+interval '30 minutes',$3,$4,$5) RETURNING id,expires_at`,
-          [requestId, codeHash, session.userId, dto.reason, dto.source_note ?? null],
-        ) as Array<{ id: string; expires_at: Date | string }>;
-        const issuance = inserted[0];
-        if (!issuance) throw new AppError('INTERNAL_ERROR', { status: 500 });
-        await manager.query(
-          `UPDATE capability_recovery SET consumed_at=now(), consumed_by_user_id=$2
-            WHERE request_id=$1 AND id<>$3 AND consumed_at IS NULL`, [requestId, session.userId, issuance.id],
-        );
-        await manager.query('UPDATE assistance_request SET version=version+1 WHERE id=$1 AND version=$2', [requestId, dto.expected_version]);
-        await manager.query(
-          `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,reason,payload)
-           VALUES ($1,$2,'TRACKING_RECOVERY_ISSUED','STAFF',$3,jsonb_build_object('issuance_id',$4::text,'contact_attempt_id',$5::text))`,
-          [requestId, session.userId, dto.reason, issuance.id, dto.contact_attempt_id],
-        );
-        return {
-          status: 201,
-          value: { issuance_id: issuance.id, recovery_code: rawCode, expires_at: toIso(issuance.expires_at) },
-          resource: { type: 'capability_recovery', id: issuance.id },
-        };
-      },
-      replay: async (manager, resource) => {
-        if (resource?.type !== 'capability_recovery') throw new AppError('INTERNAL_ERROR', { status: 500 });
-        const rows = await manager.query('SELECT id,expires_at FROM capability_recovery WHERE id=$1', [resource.id]) as Array<{ id: string; expires_at: Date | string }>;
-        const issuance = rows[0];
-        if (!issuance) throw new AppError('NOT_FOUND', { status: 404 });
-        return { issuance_id: issuance.id, expires_at: toIso(issuance.expires_at) };
-      },
-    });
-  }
-
-  async recover(
-    dto: { tracking_code: string },
-    key: string,
-    recoveryCode: string | undefined,
-    request: import('express').Request,
-  ): Promise<IdempotentResult<{ id: string; tracking_code: string }>> {
-    const session = await this.sessions.require(request);
-    if (!recoveryCode || !recoveryCodePattern.test(recoveryCode) || Buffer.from(recoveryCode, 'base64url').length !== 32) {
-      throw new AppError('NOT_FOUND', { status: 404 });
-    }
-    const codeBinding = hashPurposeBoundSecret(recoveryCode, 'sos-recovery-idempotency', this.config.peppers, 'v1');
-    return this.idempotency.execute(this.dataSource, {
-      scopeKey: `user:${session.userId}`,
-      command: 'response.requests.recovery.redeem',
-      key,
-      requestHash: requestHashWithSecret({ tracking_code: dto.tracking_code, user_id: session.userId }, codeBinding),
-      execute: async (manager) => {
-        const rows = await manager.query(
-          `SELECT id,tracking_code,reporter_user_id,version FROM assistance_request
-            WHERE tracking_code=$1 FOR UPDATE`, [dto.tracking_code],
-        ) as Array<{ id: string; tracking_code: string; reporter_user_id: string | null; version: number }>;
-        const row = rows[0];
-        const codeMatches = trackingCodeMatches(row?.tracking_code ?? '0000000000', dto.tracking_code);
-        if (!row || !codeMatches || row.reporter_user_id) throw new AppError('NOT_FOUND', { status: 404 });
-        const storedHash = hashPurposeBoundSecret(recoveryCode, `sos-recovery:${row.id}`, this.config.peppers, 'v1');
-        const codes = await manager.query(
-          `SELECT id FROM capability_recovery WHERE request_id=$1 AND code_hash=$2
-            AND consumed_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`, [row.id, storedHash],
-        ) as Array<{ id: string }>;
-        const issuance = codes[0];
-        if (!issuance) throw new AppError('NOT_FOUND', { status: 404 });
-        const [consumedRows] = await manager.query(
-          `UPDATE capability_recovery SET consumed_at=now(),consumed_by_user_id=$2
-            WHERE id=$1 AND consumed_at IS NULL RETURNING id`, [issuance.id, session.userId],
-        ) as [unknown[], number];
-        if (consumedRows.length !== 1) throw new AppError('NOT_FOUND', { status: 404 });
-        const [changedRows] = await manager.query(
-          `UPDATE assistance_request SET reporter_user_id=$2,tracking_secret_hash=NULL,version=version+1
-            WHERE id=$1 AND reporter_user_id IS NULL RETURNING id,tracking_code`, [row.id, session.userId],
-        ) as [Array<{ id: string; tracking_code: string }>, number];
-        const value = changedRows[0];
-        if (!value) throw new AppError('NOT_FOUND', { status: 404 });
-        await manager.query(
-          `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,payload)
-           VALUES ($1,$2,'REQUEST_RECOVERED','STAFF',jsonb_build_object('issuance_id',$3::text))`, [row.id, session.userId, issuance.id],
-        );
-        return { status: 200, value, resource: { type: 'assistance_request', id: row.id } };
-      },
-      replay: async (manager, resource) => {
-        if (resource?.type !== 'assistance_request') throw new AppError('INTERNAL_ERROR', { status: 500 });
-        const rows = await manager.query('SELECT id,tracking_code,reporter_user_id FROM assistance_request WHERE id=$1', [resource.id]) as Array<{ id: string; tracking_code: string; reporter_user_id: string | null }>;
-        if (!rows[0] || rows[0].reporter_user_id !== session.userId) throw new AppError('NOT_FOUND', { status: 404 });
-        return { id: rows[0].id, tracking_code: rows[0].tracking_code };
-      },
-    });
-  }
-
   private async trackingView(row: ReporterRequestRow): Promise<Record<string, unknown>> {
     const timeline = await this.readEvents(this.dataSource, row.id, undefined, 50);
     const subjectRows = await this.dataSource.query(
@@ -503,7 +382,17 @@ export class TrackingService {
          SELECT me.id,('MISSION_' || me.to_status)::text AS event_type,me.occurred_at,
                 ('MISSION_' || me.to_status)::text AS public_text_code
            FROM mission_event me JOIN mission m ON m.id=me.mission_id
-          WHERE m.request_id=$1
+            WHERE m.request_id=$1 AND NOT m.is_routed
+           UNION ALL
+           SELECT me.id,'MISSION_ROUTE_FINISHED',me.occurred_at,'MISSION_ROUTE_FINISHED'
+             FROM mission_event me JOIN mission m ON m.id=me.mission_id
+            WHERE m.is_routed AND me.to_status IN ('COMPLETED','PARTIALLY_COMPLETED','FAILED','CANCELLED','DECLINED')
+              AND EXISTS (SELECT 1 FROM mission_stop s WHERE s.mission_id=m.id AND s.request_id=$1)
+           UNION ALL
+           SELECT me.id,'MISSION_ACCEPTED',me.occurred_at,'MISSION_ACCEPTED'
+             FROM mission_event me JOIN mission m ON m.id=me.mission_id
+            WHERE m.is_routed AND me.from_status='OFFERED' AND me.to_status='ACCEPTED'
+              AND EXISTS (SELECT 1 FROM mission_stop s WHERE s.mission_id=m.id AND s.request_id=$1)
        )
        SELECT id,event_type,occurred_at,
               to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_occurred_at,

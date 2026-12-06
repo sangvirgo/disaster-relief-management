@@ -49,6 +49,14 @@ export class RequestOperationsAiAdvisoryService {
       execute: async (manager) => {
         const row = await this.persistence.staffRequest(manager, requestId, session, 'REQUEST_VERIFY', true);
         checkVersion(Number(row.version), dto.expected_version);
+        const [claim] = await manager.query(
+          `SELECT handled_by=$2 AND handled_at > now()-interval '15 minutes' AS active
+             FROM assistance_request WHERE id=$1 FOR UPDATE`, [requestId, session.userId],
+        ) as Array<{ active: boolean }>;
+        if (!claim?.active) throw new AppError('REQUEST_CLAIM_REQUIRED', { status: 409,
+          userMessage: 'Vui lòng nhận xử lý SOS trước khi đánh giá gợi ý AI.' });
+        if (!['VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(row.status))
+          throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const rows = await manager.query(
           `SELECT id,status,review_status,request_version,input_hash,
                   (SELECT id FROM ai_advisory WHERE request_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1) AS latest_id

@@ -129,6 +129,7 @@ function supplementValue(value: unknown): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : 'Xem chi tiết trong hồ sơ';
 }
 type Detail = QueueItem & {
+  priority_review_required?: boolean;
   campaign_match_state?: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids?: string[] | null;
   handled_by?: string | null;
@@ -1273,8 +1274,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
                   <p className="notice" role="status">Đội đã hoàn thành nhiệm vụ cứu hộ. SOS chưa kết thúc{detail.needs_relief_supplies ? '; nhu cầu vật tư được theo dõi riêng.' : '.'}</p>
                 )}
-              {unreviewedFailures.length > 0 && <p className="notice warning" role="status">
-                Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Giao đội và theo dõi”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
+              {activeTab !== 'dispatch' && unreviewedFailures.length > 0 && <p className="notice warning" role="status">
+                Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
               </p>}
             </header>
             {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
@@ -1326,6 +1327,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 <h3 id="request-profile-heading">Thông tin hồ sơ SOS</h3>
               </div>
               <p className="sos-profile__description">{reliefDescription(detail.description).narrative || 'Chưa có mô tả tình huống.'}</p>
+              {detail.priority_review_required && !['RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE'].includes(detail.status) &&
+                <p className="notice warning" role="status">Cần rà soát lại ưu tiên: thông tin số người hoặc nhu cầu vừa được bổ sung.</p>}
               {previousApprovedSituation && <details className="tracking-situation" open>
                 <summary>Tình huống đã duyệt trước đó · {timeLabel(previousApprovedSituation.approvedAt)}</summary>
                 <p>{reliefDescription(previousApprovedSituation.description).narrative}</p>
@@ -1471,6 +1474,17 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             })}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
+            {unreviewedFailures.length > 0 && <section className="notice warning dispatch-failure-warning" role="status">
+              <strong>Còn {unreviewedFailures.length} nhiệm vụ thất bại chưa được rà soát</strong>
+              <p>Bạn vẫn có thể giao đội khác để tiếp tục hỗ trợ. Trước khi kết thúc SOS, cần rà soát kết quả nhiệm vụ cũ; nếu chọn nhiệm vụ thay thế, hãy chờ nhiệm vụ đó hoàn thành.</p>
+              <button type="button" className="button secondary" onClick={() => {
+                const history = document.getElementById('sos-mission-history');
+                if (history instanceof HTMLDetailsElement) history.open = true;
+                const heading = history?.querySelector('summary');
+                heading?.focus();
+                heading?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+              }}>Xem nhiệm vụ cần rà soát</button>
+            </section>}
             {detail.needs_relief_supplies && !detail.needs_rescue && <p className="notice" role="status">SOS chỉ cần hàng cứu trợ. Nếu giao đội, hãy chọn đội có thể nhận hàng tại kho và bàn giao cho người cần hỗ trợ; không cần thao tác cứu hộ tại hiện trường.</p>}
             {detail.status === 'RESOLVING' && (pendingOperationId ? (
               <ResolutionOperationPanel
@@ -1863,7 +1877,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </section>
             )}
             {detail.mission_history && detail.mission_history.items.length > 0 && (
-              <details className="sos-fold" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
+              <details className="sos-fold" id="sos-mission-history" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
               <section>
                 <div className="workspace-table-scroll">
                   <table className="workspace-table detail-record-table">
@@ -1901,8 +1915,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               <span>Giao nhiệm vụ: {timeLabel(mission.created_at)}</span>
                               {mission.last_occurred_at && <small>Cập nhật: {timeLabel(mission.last_occurred_at)}</small>}
                             </td>
-                            <td>{notes.length > 0 ? notes.join(' · ') : (needFallbackNote ? <MissionOutcomeNote id={mission.id} /> : '—')}</td>
-                            <td>{unreviewedFailures.some(row => row.id === mission.id) ? command({
+                            <td>{notes.length > 0 ? <div className="mission-history-notes">{notes.map(note => <p key={note}>{note}</p>)}</div> : (needFallbackNote ? <MissionOutcomeNote id={mission.id} /> : '—')}</td>
+                            <td className="mission-history-action">{unreviewedFailures.some(row => row.id === mission.id) ? command({
                               title: 'Rà soát thất bại', heading: `Rà soát ${missionCode(mission.id)}`,
                               service: 'response', path: `/missions/${mission.id}/review-failure`,
                               fields: [

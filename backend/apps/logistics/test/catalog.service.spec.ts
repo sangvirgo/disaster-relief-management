@@ -100,6 +100,9 @@ describe('Logistics catalog aliases', () => {
     const manager = {
       query: jest.fn(async (text: string, values?: unknown[]) => {
         sql.push({ text, values });
+        if (text.startsWith('SELECT code FROM')) return [{ code: values?.[0] }];
+        if (text.includes('pg_advisory_xact_lock') || text.includes('lower(regexp_replace')) return [];
+        if (text.startsWith('SELECT unit_code FROM item')) return [{ unit_code: 'CAI' }];
         if (text.startsWith('INSERT INTO item')) return [{ id: itemId }];
         if (text.includes('SELECT version FROM item')) return [{ version }];
         if (text.startsWith('UPDATE item SET aliases')) return [[{ id: itemId }], 1];

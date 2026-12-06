@@ -427,15 +427,6 @@ export const ResponseApi = {
     return response.data;
   },
 
-  async recoverRequest(trackingCode: string, recoveryCode: string, idempotencyKey = generateUUID()): Promise<{ id: string; tracking_code: string }> {
-    const response = await apiClient.post<{ id: string; tracking_code: string }>(
-      '/response/requests/recover',
-      { tracking_code: trackingCode.trim().toUpperCase() },
-      { headers: { 'Idempotency-Key': idempotencyKey, 'X-Recovery-Code': recoveryCode.trim() } }
-    );
-    return response.data;
-  },
-
   // Lấy danh sách sự kiện chi tiết của Yêu cầu cứu hộ (GET /response/requests/:id/events)
   async getRequestEvents(
     requestId: string,

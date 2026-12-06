@@ -4,9 +4,10 @@ export { quantityUnits, validateQuantity } from '../common/quantity';
 
 export const STOCK_ADJUSTMENT_ERROR_MAPPINGS = {
   check: {
-    stock_balance_on_hand_check: 'ADJUSTMENT_VIOLATES_RESERVED',
-    stock_balance_reserved_check: 'ADJUSTMENT_VIOLATES_RESERVED',
-    stock_balance_reserved_check1: 'ADJUSTMENT_VIOLATES_RESERVED',
+    stock_balance_check: 'STOCK_INSUFFICIENT',
+    stock_balance_on_hand_check: 'STOCK_INSUFFICIENT',
+    stock_balance_reserved_check: 'STOCK_INSUFFICIENT',
+    stock_balance_reserved_check1: 'STOCK_INSUFFICIENT',
   },
 } as const;
 

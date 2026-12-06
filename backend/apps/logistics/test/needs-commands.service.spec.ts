@@ -82,7 +82,8 @@ function setup(options: SetupOptions = {}) {
       if (sql.includes('UPDATE commitment')) return [{ id: values?.[0] }];
       if (sql.includes('UPDATE relief_need')) return [{ id: needId }];
       if (sql.includes('FROM relief_need n JOIN fulfillment_cycle')) return [need];
-      if (sql.includes('FROM item i JOIN unit u ON u.code=i.unit_code WHERE i.id=$1')) return [{ item_type_code: 'NUOC_UONG', scale: 3 }];
+      if (sql.includes('FROM item i JOIN unit u ON u.code=i.unit_code WHERE i.id=$1')) return [{ item_type_code: 'NUOC_UONG', unit_code: 'L', scale: 3 }];
+      if (sql.includes('FROM need_norm')) return [];
       if (sql.includes('FOR SHARE OF i') && sql.includes('i.status')) return options.swapTarget ? [options.swapTarget] : [];
       if (sql.includes('SELECT id FROM relief_need WHERE cycle_id=$1 AND item_id=$2')) return options.swapClash ? [{ id: 'other-need' }] : [];
       if (sql.includes('INSERT INTO audit_log')) return [];
@@ -107,6 +108,7 @@ function setup(options: SetupOptions = {}) {
     dataSource as unknown as DataSource,
     idempotency as unknown as IdempotencyService,
     sessions as unknown as LogisticsSessionService,
+    { admit: async () => ({ people_affected: 4, children_count: 0, elderly_count: 0 }) } as never,
   );
   const request = { idempotencyKey: '77777777-7777-4777-8777-777777777777' } as NeedCommandRequest;
   return { service, calls, statements, manager, dataSource, idempotency, sessions, request };

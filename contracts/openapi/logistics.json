@@ -7551,6 +7551,14 @@
                       "message": "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại các trường được đánh dấu.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
+                  },
+                  "QUANTITY_OVER_LIMIT": {
+                    "summary": "QUANTITY_OVER_LIMIT",
+                    "value": {
+                      "code": "QUANTITY_OVER_LIMIT",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
                   }
                 }
               }
@@ -8254,6 +8262,14 @@
                     "value": {
                       "code": "QUANTITY_SCALE_INVALID",
                       "message": "Số lượng có quá nhiều chữ số thập phân so với đơn vị tính.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "QUANTITY_OVER_LIMIT": {
+                    "summary": "QUANTITY_OVER_LIMIT",
+                    "value": {
+                      "code": "QUANTITY_OVER_LIMIT",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -12053,6 +12069,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "STOCK_INSUFFICIENT": {
+                    "summary": "STOCK_INSUFFICIENT",
+                    "value": {
+                      "code": "STOCK_INSUFFICIENT",
+                      "message": "Tồn kho khả dụng không đủ để điều chỉnh. Vui lòng kiểm tra số hàng đang giữ chỗ.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "x-c48-contract-source": "docs/backend/04-logistics-api.md",
@@ -12248,6 +12284,14 @@
                     "value": {
                       "code": "STATE_TRANSITION_INVALID",
                       "message": "Trạng thái hiện tại không cho phép thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "STOCK_INSUFFICIENT": {
+                    "summary": "STOCK_INSUFFICIENT",
+                    "value": {
+                      "code": "STOCK_INSUFFICIENT",
+                      "message": "Tồn kho khả dụng không đủ để điều chỉnh. Vui lòng kiểm tra số hàng đang giữ chỗ.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -12705,6 +12749,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNIT_CODE_TAKEN": {
+                    "summary": "UNIT_CODE_TAKEN",
+                    "value": {
+                      "code": "UNIT_CODE_TAKEN",
+                      "message": "Mã đơn vị tính đã tồn tại. Vui lòng chọn mã khác.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "x-c48-contract-source": "docs/backend/04-logistics-api.md",
@@ -13093,6 +13157,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "WAREHOUSE_NAME_TAKEN": {
+                    "summary": "WAREHOUSE_NAME_TAKEN",
+                    "value": {
+                      "code": "WAREHOUSE_NAME_TAKEN",
+                      "message": "Tên kho đã tồn tại. Vui lòng chọn tên khác.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "x-c48-contract-source": "docs/backend/04-logistics-api.md",
@@ -13323,6 +13407,14 @@
                     "value": {
                       "code": "VERSION_CONFLICT",
                       "message": "Dữ liệu đã được cập nhật. Vui lòng tải lại trước khi tiếp tục.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "WAREHOUSE_NAME_TAKEN": {
+                    "summary": "WAREHOUSE_NAME_TAKEN",
+                    "value": {
+                      "code": "WAREHOUSE_NAME_TAKEN",
+                      "message": "Tên kho đã tồn tại. Vui lòng chọn tên khác.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -13742,6 +13834,14 @@
                     "value": {
                       "code": "VERSION_CONFLICT",
                       "message": "Dữ liệu đã được cập nhật. Vui lòng tải lại trước khi tiếp tục.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "WAREHOUSE_HAS_STOCK": {
+                    "summary": "WAREHOUSE_HAS_STOCK",
+                    "value": {
+                      "code": "WAREHOUSE_HAS_STOCK",
+                      "message": "Kho còn hàng tồn hoặc hàng đang giữ chỗ nên chưa thể ngừng hoạt động.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -16407,6 +16507,14 @@
                     "value": {
                       "code": "NEED_ITEM_TYPE_MISMATCH",
                       "message": "Vật phẩm đã chọn không thuộc nhóm hàng của định mức.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "QUANTITY_OVER_LIMIT": {
+                    "summary": "QUANTITY_OVER_LIMIT",
+                    "value": {
+                      "code": "QUANTITY_OVER_LIMIT",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -19721,6 +19829,15 @@
                     },
                     "can_request": {
                       "type": "boolean"
+                    },
+                    "can_settle": {
+                      "type": "boolean"
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "cursor": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -19744,6 +19861,14 @@
                     "value": {
                       "code": "VALIDATION_FAILED",
                       "message": "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại các trường được đánh dấu.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CURSOR_INVALID": {
+                    "summary": "CURSOR_INVALID",
+                    "value": {
+                      "code": "CURSOR_INVALID",
+                      "message": "Dữ liệu phân trang không còn hợp lệ. Vui lòng tải lại danh sách.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -19857,6 +19982,34 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
             }
           }
         ]
@@ -20143,6 +20296,14 @@
                       "message": "Mã yêu cầu không hợp lệ.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
+                  },
+                  "QUANTITY_OVER_LIMIT": {
+                    "summary": "QUANTITY_OVER_LIMIT",
+                    "value": {
+                      "code": "QUANTITY_OVER_LIMIT",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
                   }
                 }
               }
@@ -20301,6 +20462,14 @@
                     "value": {
                       "code": "PENDING_SUPPLEMENT_REVIEW",
                       "message": "Còn thông tin bổ sung chưa được xem xét.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "EXTERNAL_TEAM_SELF_SUPPLIED": {
+                    "summary": "EXTERNAL_TEAM_SELF_SUPPLIED",
+                    "value": {
+                      "code": "EXTERNAL_TEAM_SELF_SUPPLIED",
+                      "message": "Đội ngoài hệ thống tự lo vật tư nên không tạo yêu cầu hàng cho nhiệm vụ này.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -21598,6 +21767,25 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "warehouse_preview": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "mission_id": {
                       "type": "string",
                       "format": "uuid"
@@ -21779,6 +21967,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ]
@@ -22665,7 +22862,7 @@
     "/supply-requests/{id}/returns": {
       "post": {
         "operationId": "logisticsSupplyRequestsRequestReturn",
-        "summary": "Team requests return of undelivered goods after a failed routed SOS stop",
+        "summary": "Team requests return of undelivered goods for a single mission or a failed routed SOS stop",
         "description": "Route exported from backend/apps/logistics/src/supply-requests/supply-requests.controller.ts#SupplyRequestsController.requestReturn. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
         "parameters": [
           {
@@ -23388,6 +23585,84 @@
             }
           }
         ]
+      }
+    },
+    "/internal/mission-routing/requests/{id}/stock-available": {
+      "get": {
+        "operationId": "logisticsMissionSupplyRoutingStockAvailable",
+        "summary": "MissionSupplyRoutingController.stockAvailable",
+        "description": "Route exported from backend/apps/logistics/src/supply-requests/mission-supply-routing.controller.ts#MissionSupplyRoutingController.stockAvailable. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success response; see docs/backend/04-logistics-api.md for the documented response shape."
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/supply-requests/mission-supply-routing.controller.ts#MissionSupplyRoutingController.stockAvailable",
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-c48-contract-gap": "The API specification does not define this operation’s success response body."
       }
     }
   },

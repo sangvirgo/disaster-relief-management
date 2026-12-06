@@ -52,6 +52,12 @@ export class TeamsPositionService {
       const team = teams[0];
       if (!team) throw new AppError('NOT_FOUND', { status: 404 });
 
+      const coordinator = hasPermission(session.grants, 'TEAM_POSITION_SET_ANY', { campaignId: null }) ||
+        (team.reporting_mode === 'COORDINATOR' && session.grants.some(isSubCoordinatorGrant));
+      if (coordinator) dto.location.source = 'COORDINATOR_REPORTED';
+      if (!dto.location.source) throw new AppError('VALIDATION_FAILED', { status: 400,
+        fieldErrors: { 'location.source': ['Vui lòng chọn nguồn vị trí.'] } });
+
       if (dto.location.source === 'COORDINATOR_REPORTED') {
         // A sub-coordinator may report where an external team is, so it can route it; app teams report their own.
         const subForExternal = team.reporting_mode === 'COORDINATOR' && session.grants.some(isSubCoordinatorGrant);
@@ -75,6 +81,13 @@ export class TeamsPositionService {
            FROM team_position WHERE team_id=$1 FOR UPDATE`, [teamId, longitude, latitude],
       ) as TeamPositionRow[];
       const current = currentRows[0];
+      if (current && Number(current.distance_m) > Math.max(100, Number(current.accuracy_m ?? 0) + (dto.accuracy_m ?? 0))) {
+        const elapsed = (new Date(dto.captured_at).getTime() - new Date(current.captured_at).getTime()) / 1000;
+        if (elapsed <= 0 || Number(current.distance_m) / elapsed > 150 / 3.6) {
+          throw new AppError('POSITION_IMPLAUSIBLE', { status: 409,
+            userMessage: 'Vị trí mới cách quá xa so với thời gian di chuyển. Vui lòng kiểm tra vị trí và thời điểm ghi nhận.' });
+        }
+      }
       // shortcut: captured_at is the only stored position time; use a server receive timestamp if device clock skew must not affect suppression.
       const coordinatorReport = dto.location.source === 'COORDINATOR_REPORTED';
       if (current?.within_window && !coordinatorReport) return;

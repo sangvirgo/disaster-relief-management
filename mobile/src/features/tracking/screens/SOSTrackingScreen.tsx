@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Modal,
   Image,
   Platform,
@@ -16,7 +15,6 @@ import {
   Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import { consumeTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import * as Clipboard from 'expo-clipboard';
@@ -43,9 +41,7 @@ import { TIMELINE_EVENT_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import {
   getTrackingCodeError,
-  getTrackingSecretError,
   isValidTrackingCode,
-  isValidTrackingSecret,
   TRACKING_CODE_MAX_LENGTH,
 } from '../../../utils/formValidation';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
@@ -59,7 +55,6 @@ import {
   ImageIcon,
   Video,
   X,
-  KeyRound,
   MapPin,
   Users,
   AlertTriangle,
@@ -119,7 +114,6 @@ function booleanForChoice(choice: OptionalBooleanChoice): boolean | undefined {
 
 export const SOSTrackingScreen: React.FC = () => {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const supplementScrollRef = useRef<ScrollViewRef>(null);
   const supplementScrollOffsetRef = useRef(0);
   const { height: keyboardHeight } = useKeyboardAutoScroll(supplementScrollRef, supplementScrollOffsetRef, 36);
@@ -185,13 +179,6 @@ export const SOSTrackingScreen: React.FC = () => {
   );
   const supplementSubmitDisabled = isSubmittingSupplement ||
     (!descriptionChanged && !hasStructuredUpdate && selectedImages.length === 0);
-
-  // One-time coordinator-issued code for binding an unowned request to an account.
-  const [showRecoveryModal, setShowRecoveryModal] = useState<boolean>(false);
-  const [recoveryTrackingCode, setRecoveryTrackingCode] = useState<string>('');
-  const [recoveryCode, setRecoveryCode] = useState<string>('');
-  const [recoveryErrors, setRecoveryErrors] = useState<Record<string, string | undefined>>({});
-  const [isRecovering, setIsRecovering] = useState<boolean>(false);
 
   const addSelectedEvidence = (assets: ImagePicker.ImagePickerAsset[]) => {
     const existingUris = new Set(selectedImages.map((asset) => asset.uri));
@@ -651,50 +638,6 @@ export const SOSTrackingScreen: React.FC = () => {
     }
   };
 
-  const handleRecoverSubmit = async () => {
-    const code = recoveryTrackingCode.trim().toUpperCase();
-    const token = recoveryCode.trim();
-    const errors: Record<string, string> = {};
-    if (!code) errors.trackingCode = 'Vui lòng nhập mã tra cứu.';
-    else if (!isValidTrackingCode(code)) errors.trackingCode = 'Mã tra cứu phải gồm từ 10 đến 16 ký tự hợp lệ.';
-    if (!token) errors.recoveryCode = 'Vui lòng nhập mã gắn tài khoản.';
-    else if (!isValidTrackingSecret(token)) errors.recoveryCode = 'Mã gắn tài khoản phải gồm đúng 43 ký tự hợp lệ.';
-    setRecoveryErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      return;
-    }
-    if (!isAuthenticated) {
-      Alert.alert(
-        'Yêu cầu đăng nhập',
-        'Bạn cần đăng nhập trước khi gắn hồ sơ SOS vào tài khoản cá nhân.',
-        [
-          { text: 'Hủy', style: 'cancel' },
-          { text: 'Đăng nhập', onPress: () => router.push('/login') },
-        ]
-      );
-      return;
-    }
-
-    setIsRecovering(true);
-    try {
-      const result = await ResponseApi.recoverRequest(code, token);
-      try {
-        await StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code || code);
-      } catch {
-        // Recovery succeeded; a local cleanup failure must not change that result.
-      }
-      setShowRecoveryModal(false);
-      setRecoveryCode('');
-      setTrackingCode(result.tracking_code || code);
-      Alert.alert('Thành công', 'Hồ sơ SOS đã được gắn vào tài khoản của bạn.');
-      await fetchTrackingData(result.tracking_code || code);
-    } catch (err: any) {
-      Alert.alert('Không thể gắn hồ sơ SOS', getApiErrorMessage(err, 'Mã gắn tài khoản không hợp lệ hoặc đã hết hiệu lực.'));
-    } finally {
-      setIsRecovering(false);
-    }
-  };
-
   const copyCodeToClipboard = async () => {
     const code = data?.tracking_code || trackingCode;
     if (!code) return;
@@ -707,8 +650,6 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   const lookupDisabled = loading || trackingCode.length > TRACKING_CODE_MAX_LENGTH || !isValidTrackingCode(trackingCode);
-  const recoverySubmitDisabled = isRecovering || recoveryTrackingCode.length > TRACKING_CODE_MAX_LENGTH || recoveryCode.length > 43 ||
-    !isValidTrackingCode(recoveryTrackingCode) || !isValidTrackingSecret(recoveryCode);
   const renderChoiceSwitch = (
     fieldLabel: string,
     value: OptionalBooleanChoice,
@@ -804,16 +745,7 @@ export const SOSTrackingScreen: React.FC = () => {
           >
             <Text style={styles.retryBtnText}>Tra cứu</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.recoveryLinkBtn}
-            onPress={() => {
-              setRecoveryTrackingCode(trackingCode);
-              setShowRecoveryModal(true);
-            }}
-          >
-            <KeyRound size={16} color={THEME.colors.primary.main} style={{ marginRight: 6 }} />
-            <Text style={styles.recoveryLinkText}>Gắn hồ sơ SOS vào tài khoản</Text>
-          </TouchableOpacity>
+
         </View>
       ) : loading ? (
         <View style={styles.centerBox}>
@@ -828,16 +760,7 @@ export const SOSTrackingScreen: React.FC = () => {
           <TouchableOpacity style={styles.retryBtn} onPress={() => void fetchTrackingData()}>
             <Text style={styles.retryBtnText}>Thử lại</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.recoveryLinkBtn, { marginTop: 12 }]}
-            onPress={() => {
-              setRecoveryTrackingCode(trackingCode);
-              setShowRecoveryModal(true);
-            }}
-          >
-            <KeyRound size={16} color={THEME.colors.primary.main} style={{ marginRight: 6 }} />
-            <Text style={styles.recoveryLinkText}>Gắn hồ sơ SOS vào tài khoản</Text>
-          </TouchableOpacity>
+
         </View>
       ) : data ? (
         <>
@@ -1365,126 +1288,6 @@ export const SOSTrackingScreen: React.FC = () => {
           setShowSupplementModal(true);
         }}
       />
-
-      {/* MODAL KHÔI PHỤC MÃ TRA CỨU */}
-      <Modal
-        visible={showRecoveryModal}
-        transparent={true}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => {
-          if (!isRecovering) setShowRecoveryModal(false);
-        }}
-      >
-        <KeyboardAvoidingView
-          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={0}
-        >
-          <TouchableOpacity
-            style={{ flex: 1 }}
-            activeOpacity={1}
-            onPress={() => {
-              if (!isRecovering) setShowRecoveryModal(false);
-            }}
-            accessibilityLabel="Đóng hộp thoại gắn hồ sơ SOS"
-          />
-          <ScrollView
-            style={styles.modalContent}
-            contentContainerStyle={[
-              styles.modalContentBody,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
-            ]}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
-            showsVerticalScrollIndicator={false}
-          >
-            <Text style={styles.modalTitle}>GẮN HỒ SƠ SOS VÀO TÀI KHOẢN</Text>
-            <Text style={styles.modalSubtitle}>
-              Chỉ dùng mã một lần do điều phối viên cấp sau khi xác minh liên hệ để gắn hồ sơ chưa thuộc tài khoản này. Bạn vẫn có thể tra cứu tiến độ bằng mã tra cứu thông thường.
-            </Text>
-
-            <CompactTextInput
-              label="Mã hồ sơ cứu trợ"
-              required
-              style={styles.modalInputSingle}
-              placeholder="Ví dụ: AB12CD34EF"
-              placeholderTextColor={THEME.colors.text.muted}
-              value={recoveryTrackingCode}
-              onChangeText={(v) => {
-                const normalized = v.toUpperCase();
-                setRecoveryTrackingCode(normalized);
-                setRecoveryErrors((current) => ({
-                  ...current,
-                  trackingCode: getTrackingCodeError(normalized, 'Mã tra cứu cứu trợ'),
-                }));
-              }}
-              onBlur={() => {
-                setRecoveryErrors((current) => ({
-                  ...current,
-                  trackingCode: !recoveryTrackingCode.trim()
-                    ? 'Mã tra cứu cứu trợ là bắt buộc.'
-                    : getTrackingCodeError(recoveryTrackingCode, 'Mã tra cứu cứu trợ'),
-                }));
-              }}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={TRACKING_CODE_MAX_LENGTH + 1}
-            />
-            <FormFieldError message={recoveryErrors.trackingCode} />
-
-            <CompactTextInput
-              label="Mã gắn hồ sơ vào tài khoản"
-              required
-              style={styles.modalInputSingle}
-              placeholder="Mã dùng một lần do điều phối viên cấp"
-              placeholderTextColor={THEME.colors.text.muted}
-              value={recoveryCode}
-              onChangeText={(value) => {
-                setRecoveryCode(value);
-                setRecoveryErrors((current) => ({
-                  ...current,
-                  recoveryCode: getTrackingSecretError(value, 'Mã gắn tài khoản'),
-                }));
-              }}
-              onBlur={() => {
-                setRecoveryErrors((current) => ({
-                  ...current,
-                  recoveryCode: !recoveryCode.trim()
-                    ? 'Mã gắn tài khoản là bắt buộc.'
-                    : getTrackingSecretError(recoveryCode, 'Mã gắn tài khoản'),
-                }));
-              }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={44}
-              secureTextEntry
-            />
-            <FormFieldError message={recoveryErrors.recoveryCode} />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowRecoveryModal(false)}
-                disabled={isRecovering}
-              >
-                <Text style={styles.modalCancelText}>Hủy Bỏ</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSubmitBtn, recoverySubmitDisabled && { opacity: 0.6 }]}
-                onPress={handleRecoverSubmit}
-                disabled={recoverySubmitDisabled}
-              >
-                {isRecovering ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Xác nhận gắn SOS</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
 
       {/* MODAL XEM ẢNH HIỆN TRƯỜNG PHÓNG TO */}
       <Modal visible={!!previewImage} transparent={true} animationType="fade">

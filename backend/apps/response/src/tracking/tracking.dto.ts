@@ -70,25 +70,6 @@ export class SupplementRequestDto {
   declare needs_relief_supplies?: boolean;
 }
 
-export class RecoverRequestDto {
-  @IsString() @Matches(trackingCode)
-  tracking_code!: string;
-}
-
-export class RecoveryIssueDto {
-  @IsInt() @Min(1)
-  expected_version!: number;
-
-  @IsString() @MaxLength(1000) @Matches(/\S/u)
-  reason!: string;
-
-  @IsUUID('all')
-  contact_attempt_id!: string;
-
-  @IsOptional() @IsString() @MaxLength(1000)
-  declare source_note?: string;
-}
-
 export class RevokeTrackingSecretDto {
   @IsInt() @Min(1)
   expected_version!: number;

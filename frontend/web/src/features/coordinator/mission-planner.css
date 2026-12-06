@@ -194,3 +194,7 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-planner__sos input[type="checkbox"] { width: 20px; height: 20px; }
 /* Mission actions sit side by side and wrap only when the dialog is too narrow. */
 .mission-planner .action-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+
+/* Route details keep one enclosing surface, without nested panel outlines. */
+.mission-route-panel > .mission-progress { border: 0; border-radius: 0; padding: 0; }
+.mission-detail-card > .mission-route-panel { border: 0; border-radius: 0; padding: 0; background: transparent; }

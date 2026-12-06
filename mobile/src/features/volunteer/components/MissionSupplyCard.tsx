@@ -87,6 +87,8 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
       {loading && !data ? <ActivityIndicator color={THEME.colors.primary.main} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
+      {data?.can_settle && last?.status === 'HANDED_OVER' && last.routed_delivery && !last.delivered_at ?
+        <SupplySettlement request={last} missionStatus={missionStatus} onChanged={load} /> : null}
       {data && !open && !composing ? (
         <View style={{ gap: 10 }}>
           <Text style={styles.muted}>
@@ -107,6 +109,36 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
       ) : null}
     </View>
   );
+}
+
+function SupplySettlement({ request, missionStatus, onChanged }: { request: SupplyTeamRequest; missionStatus: string; onChanged: () => void }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const key = useRef(generateUUID());
+  const returned = request.returns?.find(entry => entry.request_id === request.request_id);
+  async function settle(action: 'deliver' | 'returns') {
+    if (!request.request_id || !reason.trim()) return;
+    setBusy(true); setError('');
+    try {
+      await LogisticsApi.settleSupplyRequest(request.id, action, { expected_version: request.version, request_id: request.request_id, reason: reason.trim() }, key.current);
+      key.current = generateUUID(); onChanged();
+    } catch (cause) { setError(getApiErrorMessage(cause, 'Chưa ghi nhận được kết quả xử lý hàng.')); }
+    finally { setBusy(false); }
+  }
+  if (returned) return <Text style={styles.muted}>{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</Text>;
+  return <View style={{ gap: 10 }}>
+    <Text style={styles.muted}>Xác nhận giao hàng hoặc trả lại kho trước khi kết thúc nhiệm vụ.</Text>
+    <CompactTextInput label="Ghi nhận giao hoặc trả hàng" required value={reason} maxLength={1000}
+      onChangeText={value => { setReason(value); key.current = generateUUID(); }} />
+    <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
+      <Text style={styles.primaryText}>Xác nhận đã giao hàng</Text>
+    </TouchableOpacity>
+    <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim()} onPress={() => void settle('returns')}>
+      <Text style={styles.primaryText}>Yêu cầu trả hàng về kho</Text>
+    </TouchableOpacity>
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+  </View>;
 }
 
 function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamRequest; canCancel: boolean; onChanged: () => void }) {

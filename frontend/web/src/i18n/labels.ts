@@ -164,6 +164,7 @@ export const statusLabels: Record<string, string> = {
   CAMPAIGN_DETACHED: 'Đã gỡ yêu cầu khỏi chiến dịch',
   MISSION_OFFERED: 'Đã giao nhiệm vụ cho đội cứu trợ',
   MISSION_ACCEPTED: 'Đội cứu trợ đã nhận nhiệm vụ',
+  MISSION_ROUTE_FINISHED: 'Lộ trình của đội đã kết thúc; điều phối viên đang ghi nhận kết quả',
   MISSION_EN_ROUTE: 'Đội cứu trợ đang đến hiện trường',
   MISSION_ON_SCENE: 'Đội cứu trợ đã đến hiện trường',
   MISSION_COMPLETED: 'Đội cứu trợ đã hoàn thành nhiệm vụ',

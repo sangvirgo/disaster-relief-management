@@ -29,9 +29,9 @@ export class ReportsController {
   }
 
   @Get('reports/drive-suggestions')
-  suggestDrives(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  suggestDrives(@Query() query: StockSummaryQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
-    return this.driveSuggestions.suggestions(request);
+    return this.driveSuggestions.suggestions(request, query.warehouse_id);
   }
 
   @Get('reports/stock-summary')

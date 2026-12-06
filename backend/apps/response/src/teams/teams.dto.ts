@@ -114,8 +114,8 @@ export class TeamPositionLocationDto {
   @IsArray() @ArrayMinSize(2) @ArrayMaxSize(2) @IsNumber({}, { each: true })
   coordinates!: [number, number];
 
-  @IsIn(['GPS', 'MANUAL_PIN', 'COORDINATOR_REPORTED'])
-  source!: 'GPS' | 'MANUAL_PIN' | 'COORDINATOR_REPORTED';
+  @IsOptional() @IsIn(['GPS', 'MANUAL_PIN', 'COORDINATOR_REPORTED'])
+  declare source?: 'GPS' | 'MANUAL_PIN' | 'COORDINATOR_REPORTED';
 }
 
 export class SetTeamPositionDto {

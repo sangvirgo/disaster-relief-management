@@ -128,7 +128,14 @@ function notifyExpiredSession(error: ApiError): void {
   }
 }
 
-export async function csrf(): Promise<void> {
+let csrfPromise: Promise<void> | null = null;
+export function csrf(): Promise<void> {
+  // One cookie/token pair per concurrent batch, including login after stale cookies.
+  if (!csrfPromise) csrfPromise = fetchCsrf().finally(() => { csrfPromise = null; });
+  return csrfPromise;
+}
+
+async function fetchCsrf(): Promise<void> {
   let response: Response;
   try {
     response = await fetch('/api/v1/identity/auth/csrf', {

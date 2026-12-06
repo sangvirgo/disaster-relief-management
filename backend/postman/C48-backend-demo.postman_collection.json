@@ -162,11 +162,6 @@
       "type": "string"
     },
     {
-      "key": "requestRecoveryCode",
-      "value": "",
-      "type": "string"
-    },
-    {
       "key": "donationId",
       "value": "",
       "type": "string"
@@ -3091,12 +3086,12 @@
       ]
     },
     {
-      "name": "40 · Tùy chọn · Khôi phục SOS khách",
-      "description": "Tạo SOS không có Authorization. coord1 ghi REPORTER/REACHED khi VERIFYING; coord_seed cấp mã dựa trên contactAttemptId thật; citizen1 đổi requestRecoveryCode và theo dõi bằng tài khoản. Không dùng mã recovery quyên góp. Chọn riêng folder này để chạy; bước cuối dừng Runner. Không chạy chung với luồng chính. Các lệnh ghi lưu trên DB demo chính.",
+      "name": "40 · Tùy chọn · Gắn SOS khách bằng mã theo dõi",
+      "description": "Khách gửi SOS, công dân đăng nhập và gắn SOS bằng mã theo dõi. Không cần điều phối viên cấp mã khôi phục. Chọn riêng folder này để chạy.",
       "item": [
         {
           "id": "recovery-01",
-          "name": "01 · Khách gửi SOS cần khôi phục",
+          "name": "01 · Khách gửi SOS",
           "protocolProfileBehavior": {
             "disableCookies": true
           },
@@ -3161,361 +3156,8 @@
           ]
         },
         {
-          "id": "recovery-02",
-          "name": "02 · Điều phối viên thứ nhất đăng nhập",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{identityBaseUrl}}/auth/login",
-            "description": "Điều phối viên thứ nhất đăng nhập\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"coord1\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"identity\\\", \\\"operationId\\\": \\\"login\\\", \\\"expectedStatus\\\": 200}\");",
-                  "(function () {\n\npm.collectionVariables.unset('activeAccessToken'); pm.collectionVariables.unset('activeRefreshToken'); pm.request.headers.remove('Origin'); pm.request.headers.remove('Cookie'); if (Object.keys(pm.cookies.toObject()).length) pm.cookies.jar().clear(pm.request.url.toString(), function (error) { if (error) console.warn('Hãy thêm 127.0.0.1 vào Cookies > Domains Allowlist hoặc xóa cookie cũ.'); });\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (!body.access_token || !body.refresh_token) throw new Error('Đăng nhập chưa trả token.'); pm.collectionVariables.set('activeAccessToken', body.access_token); pm.collectionVariables.set('activeRefreshToken', body.refresh_token);",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "recovery-03",
-          "name": "03 · Đọc SOS khách",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{activeAccessToken}}"
-              }
-            ],
-            "url": "{{responseBaseUrl}}/requests/{{requestId}}",
-            "description": "Đọc SOS khách\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"getStaffRequestDetail\\\", \\\"expectedStatus\\\": 200}\");",
-                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version)); ",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "recovery-04",
-          "name": "04 · Bắt đầu xác minh SOS khách",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{activeAccessToken}}"
-              }
-            ],
-            "url": "{{responseBaseUrl}}/requests/{{requestId}}/start-verification",
-            "description": "Bắt đầu xác minh SOS khách\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"expected_version\": {{requestVersion}}\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"startRequestVerification\\\", \\\"expectedStatus\\\": 200}\");",
-                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version));",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "recovery-05",
-          "name": "05 · Ghi nhận đã liên hệ người báo tin",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{activeAccessToken}}"
-              }
-            ],
-            "url": "{{responseBaseUrl}}/requests/{{requestId}}/contact-attempts",
-            "description": "Ghi nhận đã liên hệ người báo tin\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contact_target\": \"REPORTER\",\n  \"outcome\": \"REACHED\",\n  \"note\": \"Đã xác nhận người báo tin và tình huống qua cuộc gọi demo.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"recordRequestContactAttempt\\\", \\\"expectedStatus\\\": 201}\");",
-                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (!body.id) throw new Error('Thiếu mã lần liên hệ.'); pm.collectionVariables.set('contactAttemptId', body.id);if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version));",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "recovery-06",
-          "name": "06 · Điều phối viên thứ hai đăng nhập để cấp mã",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{identityBaseUrl}}/auth/login",
-            "description": "Điều phối viên thứ hai đăng nhập để cấp mã\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"coord_seed\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"identity\\\", \\\"operationId\\\": \\\"login\\\", \\\"expectedStatus\\\": 200}\");",
-                  "(function () {\n\npm.collectionVariables.unset('activeAccessToken'); pm.collectionVariables.unset('activeRefreshToken'); pm.request.headers.remove('Origin'); pm.request.headers.remove('Cookie'); if (Object.keys(pm.cookies.toObject()).length) pm.cookies.jar().clear(pm.request.url.toString(), function (error) { if (error) console.warn('Hãy thêm 127.0.0.1 vào Cookies > Domains Allowlist hoặc xóa cookie cũ.'); });\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (!body.access_token || !body.refresh_token) throw new Error('Đăng nhập chưa trả token.'); pm.collectionVariables.set('activeAccessToken', body.access_token); pm.collectionVariables.set('activeRefreshToken', body.refresh_token);",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "recovery-07",
-          "name": "07 · Cấp mã từ lần liên hệ của điều phối viên khác",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{activeAccessToken}}"
-              }
-            ],
-            "url": "{{responseBaseUrl}}/requests/{{requestId}}/recovery",
-            "description": "Cấp mã từ lần liên hệ của điều phối viên khác\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"expected_version\": {{requestVersion}},\n  \"reason\": \"Đã đối chiếu chủ báo cáo qua lần liên hệ độc lập.\",\n  \"contact_attempt_id\": \"{{contactAttemptId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"issueRequestRecoveryCode\\\", \\\"expectedStatus\\\": 201}\");",
-                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
-                  "const body = pm.response.json();",
-                  "try {",
-                  "if (!body.recovery_code) throw new Error('Thiếu mã khôi phục SOS.'); pm.collectionVariables.set('requestRecoveryCode', body.recovery_code); pm.collectionVariables.unset('requestVersion');",
-                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "id": "recovery-08",
-          "name": "08 · Công dân đăng nhập để nhận lại SOS",
+          "name": "02 · Công dân đăng nhập",
           "request": {
             "method": "POST",
             "header": [
@@ -3574,7 +3216,7 @@
         },
         {
           "id": "recovery-09",
-          "name": "09 · Đổi mã khôi phục và gắn SOS vào tài khoản",
+          "name": "03 · Gắn SOS bằng mã theo dõi",
           "request": {
             "method": "POST",
             "header": [
@@ -3593,14 +3235,10 @@
               {
                 "key": "Authorization",
                 "value": "Bearer {{activeAccessToken}}"
-              },
-              {
-                "key": "X-Recovery-Code",
-                "value": "{{requestRecoveryCode}}"
               }
             ],
-            "url": "{{responseBaseUrl}}/requests/recover",
-            "description": "Đổi mã khôi phục và gắn SOS vào tài khoản\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
+            "url": "{{responseBaseUrl}}/requests/claim",
+            "description": "Gắn SOS chưa có chủ vào tài khoản bằng mã theo dõi.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tracking_code\": \"{{trackingCode}}\"\n}",
@@ -3617,7 +3255,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"redeemRequestRecoveryCode\\\", \\\"expectedStatus\\\": 200}\");",
+                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"response\\\", \\\"operationId\\\": \\\"claimSelfRequest\\\", \\\"expectedStatus\\\": 200}\");",
                   "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
                 ]
               }
@@ -3631,7 +3269,7 @@
                   "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
                   "const body = pm.response.json();",
                   "try {",
-                  "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');pm.collectionVariables.unset('trackingSecret'); pm.collectionVariables.unset('requestRecoveryCode');",
+                  "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');pm.collectionVariables.unset('trackingSecret');",
                   "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
                   "})();"
                 ]
@@ -3641,7 +3279,7 @@
         },
         {
           "id": "recovery-10",
-          "name": "10 · Theo dõi SOS đã khôi phục bằng tài khoản",
+          "name": "04 · Theo dõi SOS đã gắn",
           "request": {
             "method": "GET",
             "header": [
@@ -4917,7 +4555,7 @@
           "response": []
         },
         {
-          "name": "Đăng nhập quản lý vận hành ops_mgr",
+          "name": "Đăng nhập điều phối chính để tạo chiến dịch",
           "event": [
             {
               "listen": "prerequest",
@@ -4949,7 +4587,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"ops_mgr\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
+              "raw": "{\n  \"username\": \"coord1\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

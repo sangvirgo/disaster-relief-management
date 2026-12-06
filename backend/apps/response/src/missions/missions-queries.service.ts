@@ -93,7 +93,7 @@ export class MissionsQueriesService {
       [missionId],
     ) as Array<{ id: string; status: string; request_id: string; campaign_id: string | null; team_id: string; team_name: string; work_cycle: number | string }>;
     let row = rows[0];
-    if (targetRequestId && row) {
+    if (targetRequestId && row && !(!(row as unknown as { is_routed?: boolean }).is_routed && targetRequestId === row.request_id)) {
       const [target] = await this.dataSource.query('SELECT request_id,work_cycle,status AS stop_status FROM mission_stop WHERE mission_id=$1 AND request_id=$2', [missionId,targetRequestId]);
       if (!target) throw new AppError('NOT_FOUND', { status: 404 });
       row = { ...row, request_id: target.request_id, work_cycle: target.work_cycle, ...{ stop_status: target.stop_status } };

@@ -31,7 +31,7 @@ export function matchAliases(
   text: string,
   items: readonly { id: string; aliases: readonly string[] }[],
 ): string[] {
-  const haystack = ` ${normalizeAlias(text)} `;
+  const haystack = ` ${normalizeAlias(text).replace(/[^\p{L}\p{N}\s]/gu, ' ')} `;
   if (haystack.trim() === '') return [];
   const matched: string[] = [];
   for (const item of items) {

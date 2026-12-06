@@ -27,7 +27,7 @@ test('collection and main folder explain the optional-run boundary consistently'
   assert.match(collection.item[0].description, /Chạy ở cấp collection cũng dừng sau folder 00/u);
   assert.match(collection.item[0].description, /folder tùy chọn 10–70 chỉ chạy khi chọn riêng/u);
 });
-test('guest recovery SOS request disables ambient Postman cookies', () => {
+test('guest claim SOS request disables ambient Postman cookies', () => {
   const guestRequest = all.find((item) => item.id === 'recovery-01');
   assert.ok(guestRequest, 'guest recovery request');
   assert.equal(guestRequest.protocolProfileBehavior?.disableCookies, true);
@@ -225,12 +225,8 @@ test('SOS creation commits its generated capability only on success; detail neve
   assert.equal(runner.next, null);
 });
 
-test('recovery contact response captures contact ID without replacing SOS ID and preserves its current version', () => {
-  const runner = sandbox({ activeAccessToken: 'coord', requestId: 'sos-a' });
-  runner.send(op(folder('Khôi phục'), 'recordRequestContactAttempt'), { id: 'contact-a', version: 6 });
-  assert.equal(runner.values.get('requestId'), 'sos-a');
-  assert.equal(runner.values.get('contactAttemptId'), 'contact-a');
-  assert.equal(runner.values.get('requestVersion'), '6');
+test('removed SOS recovery endpoints are absent from every scenario', () => {
+  assert.ok(!all.some(item => /\/requests\/(?:recover|[^/]+\/recovery)$/.test(String(item.request.url))));
 });
 
 test('resolution polling is bounded, checks success, and final tracking stops before optional folders', () => {
@@ -289,14 +285,13 @@ test('duplicate and guest recovery use distinct source IDs and purpose-specific 
   runner.send(op(duplicates, 'createSelfRequest', 1), { id: 'source-b', tracking_code: 'SRC1234567', review_lane: 'NORMAL' });
   assert.equal(runner.values.get('canonicalRequestId'), 'canonical-a');
   assert.equal(runner.values.get('duplicateRequestId'), 'source-b');
-  const recovery = folder('Khôi phục');
+  const recovery = folder('Gắn SOS khách');
   const guestCreation = op(recovery, 'createSelfRequest');
   assert.equal(guestCreation.protocolProfileBehavior?.disableCookies, true);
   assert.ok(!guestCreation.request.header.some(({ key }) => ['Authorization', 'Cookie', 'Origin', 'X-CSRF-Token'].includes(key)));
-  runner.values.set('requestId', 'guest-a'); runner.values.set('requestVersion', '3'); runner.values.set('contactAttemptId', 'contact-a');
-  runner.send(op(recovery, 'issueRequestRecoveryCode'), { recovery_code: 'recovery-a' });
-  assert.equal(runner.body.contact_attempt_id, 'contact-a');
-  assert.equal(runner.values.get('requestRecoveryCode'), 'recovery-a');
+  runner.values.set('requestId', 'guest-a'); runner.values.set('trackingCode', 'GUEST12345');
+  runner.send(op(recovery, 'claimSelfRequest'), { id: 'guest-a' });
+  assert.equal(runner.body.tracking_code, 'GUEST12345');
   assert.equal(runner.values.get('requestId'), 'guest-a');
 });
 
