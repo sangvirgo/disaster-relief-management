@@ -5,6 +5,7 @@ import { getCorrelationId } from './correlation';
 
 export const LOG_REDACT_PATHS = [
   'authorization', 'headers.authorization', 'req.headers.authorization',
+  'headers["x-ai-console-token"]', 'req.headers["x-ai-console-token"]',
   'cookie', 'headers.cookie', 'req.headers.cookie',
   'headers["x-tracking-code"]', 'headers["x-tracking-secret"]',
   'headers["x-donation-secret"]', 'headers["x-recovery-code"]',

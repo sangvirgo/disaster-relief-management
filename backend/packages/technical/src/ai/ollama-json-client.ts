@@ -64,11 +64,27 @@ export class OllamaCallError extends Error {
 export interface OllamaJsonRequest {
   config: OllamaFallbackConfig;
   prompt: string;
+  systemPrompt?: string;
   /** Gemini-style schema; converted here. */
   responseSchema: Record<string, unknown>;
   maxOutputTokens: number;
   signal?: AbortSignal | undefined;
   fetchImpl?: typeof fetch;
+}
+
+/** Make a benchmark model resident without sending SOS text or measuring load time as generation. */
+export async function preloadOllama(config: OllamaFallbackConfig): Promise<void> {
+  const response = await fetch(`${config.baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: config.model, stream: false, keep_alive: '10m', options: { num_ctx: config.numCtx } }),
+    signal: AbortSignal.timeout(config.timeoutMs),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new OllamaCallError('HTTP', response.status);
+  }
+  await response.arrayBuffer();
 }
 
 /** One structured-output chat call. Thinking is off: it only costs CPU time on a small model. */
@@ -86,7 +102,10 @@ export async function callOllamaJson(request: OllamaJsonRequest): Promise<unknow
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: config.model,
-        messages: [{ role: 'user', content: request.prompt }],
+        messages: [
+          ...(request.systemPrompt ? [{ role: 'system', content: request.systemPrompt }] : []),
+          { role: 'user', content: request.prompt },
+        ],
         format: geminiSchemaToJsonSchema(request.responseSchema),
         stream: false,
         think: false,

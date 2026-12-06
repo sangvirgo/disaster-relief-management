@@ -36,7 +36,8 @@ const TIMING_SQL = `SELECT
  * Gemini usage for the dashboard: calls made today against the configured daily limit (the quota day follows
  * America/Los_Angeles, as the service does) and the advisory queue by status. Counts only; no key, prompt or request id.
  */
-export function registerAiMetrics(registry: Registry, dataSource: DataSource, env: Record<string, string | undefined> = process.env, now: () => number = Date.now): void {
+export function registerAiMetrics(registry: Registry, dataSource: DataSource, env: Record<string, string | undefined> = process.env,
+  now: () => number = Date.now, settings?: () => Promise<{ provider: 'gemini' | 'ollama'; model: string | null }>): void {
   type Snapshot = { at: number; calls: number; byStatus: Map<string, number>; recent: RecentRow[]; timing: Timing };
   let cache: Snapshot | undefined;
   let inFlight: Promise<Snapshot> | undefined;
@@ -72,6 +73,24 @@ export function registerAiMetrics(registry: Registry, dataSource: DataSource, en
   }
 
   const limit = Number(env.GEMINI_DAILY_CALL_LIMIT ?? '0');
+  new Gauge({
+    name: 'c48_ai_mode', help: 'Configured primary SOS advisory provider and model.',
+    labelNames: ['provider', 'model'] as const, registers: [registry],
+    async collect() {
+      this.reset();
+      try {
+        const mode = settings ? await settings() : {
+          provider: env.AI_PROVIDER?.trim().toLowerCase() === 'ollama' ? 'ollama' : 'gemini',
+          model: env.OLLAMA_MODEL?.trim() || null,
+        };
+        const configuredModel = mode.provider === 'ollama' ? mode.model : env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+        const model = !configuredModel ? 'none'
+          : /^(?:gemini-[a-z0-9.-]+|[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*)$/u.test(configuredModel)
+            ? label(configuredModel, 'none') : 'other';
+        this.set({ provider: mode.provider, model }, 1);
+      } catch { /* the gauge stays empty until settings can be read */ }
+    },
+  });
   new Gauge({
     name: 'c48_ai_daily_call_limit', help: 'Configured Gemini calls per quota day (0 means no application limit).', registers: [registry],
     collect() { this.set(Number.isSafeInteger(limit) && limit > 0 ? limit : 0); },

@@ -96,28 +96,41 @@ main_compose up -d --no-deps --force-recreate response-api     # picks up OLLAMA
 
 Check: `docker stats --no-stream reliva-ollama` (about 1.4 GB while answering, measured locally) and the `c48_ai_fallback_attempts_total` metric. To turn it off, set `C48_AI_FALLBACK=off` and empty `OLLAMA_BASE_URL`; the next release removes the container (so `ContainerNotRunning` does not fire) and keeps the model in the `ollama-data` volume. The `ollama-data` volume keeps the model and is never removed by a reset.
 
-### Comparing Ollama models: `AI_PROVIDER=ollama` (no Gemini call)
+### Comparing Ollama models: `AI_PROVIDER=ollama`
 
-`AI_PROVIDER` (default `gemini`) chooses who answers SOS advisories. With `ollama`, every advisory goes to the local model only: no Gemini call and no Gemini quota used. Change `OLLAMA_MODEL` to compare models; each saved result keeps its model name. It needs `C48_AI_FALLBACK=on` plus `OLLAMA_BASE_URL` and `OLLAMA_MODEL`; without them response-api logs `AI_PROVIDER_OLLAMA_NOT_CONFIGURED` and answers nothing. The running image must already contain the `AI_PROVIDER` code (deploy a release built from it first). The variable is read when response-api starts, so changing `.env` is not enough: recreate the container (`docker restart` and `compose restart` keep the old environment and do not work).
+At startup, `AI_PROVIDER=gemini` selects Gemini with the configured fallback. `AI_PROVIDER=ollama` selects Ollama for new operational advisories and bypasses Gemini, including its daily budget. Ollama mode requires the local profile, `OLLAMA_BASE_URL` and a pre-pulled `OLLAMA_MODEL`. If no setting has been saved in Grafana, environment changes take effect when Response is recreated. The console below changes the persisted mode at runtime and records it for audit.
+
+### AI comparison console in Grafana
+
+The overview panels show the configured primary provider and model, p50/p95 per model, the percentage of finalized advisories rejected as `AI_INVALID_OUTPUT`, and advisory attempts by source. The mode gauge uses values from trusted model configuration and suppresses unrecognized label formats. The panel reports the selected mode. Individual advisories can still come from Gemini's backup model or Ollama when Gemini mode is selected.
+
+#### Enable the controls
+
+1. Prepare the host's `backend/.env` with the existing Ollama profile and URL settings above. Keep `OLLAMA_MODEL` as the startup model and list any additional pre-pulled local models in `AI_MODEL_ALLOWLIST`, comma-separated. The list accepts up to eight model names including the startup model. Use small tags such as `qwen3.5:0.8b-q8_0` and `gemma3:270m`. The API checks the installed tag and a 1 GiB on-disk size limit before accepting a model selection or a manual comparison. Container memory is a separate limit and is still capped at 1.75 GiB with one model loaded at a time.
+2. Set a dedicated random `AI_CONSOLE_TOKEN` for Grafana and Response, and a separate random `AI_GRAFANA_DB_PASSWORD` for Grafana and the existing database init job. Generate independent values, for example with `openssl rand -hex 32`. An empty token disables actions. An empty database password disables login for the Grafana reader. Set `AI_CONSOLE_GRAFANA_USERS` to the comma-separated Grafana operator logins. It defaults to `admin`.
+3. Apply the normal additive release or run the existing database migration job locally. Start the `ai-fallback` and `observability` profiles as configured for the deployment. Pull each permitted tag into the existing Ollama volume before using it. The release script pulls only `OLLAMA_MODEL` automatically. For an additional model, run `main_compose --profile ai-fallback exec -T ollama ollama pull gemma3:270m`.
+4. Recreate Response and Grafana once after changing their environment, and re-run `db-init` after changing the database credential. Later dashboard actions take effect without restarting containers. Grafana 13.2.6 synchronously installs signed Business Forms `volkovlabs-form-panel@6.3.6` and Infinity `yesoreyeram-infinity-datasource@4.1.8` from the Grafana catalog. The server needs network access to the catalog for the initial installation. [Business Forms changelog](https://github.com/grafana/business-forms/blob/main/CHANGELOG.md) · [Infinity catalog](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/) · [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
+
+Keep the Grafana organization limited to trusted demo operators with synthetic SOS data. In Grafana OSS, members of the organization can query the configured SQL datasource independently of dashboard permissions. The PostgreSQL login has explicit `SELECT` only on `ai_advisory` and `ai_advisory_comparison` among C48 tables, limited connections and a statement timeout. The two secrets are supplied through `secureJsonData`. The control form calls Grafana's built-in HTTP datasource proxy at a fixed upstream URL. Grafana sets `X-Grafana-User` from the signed-in user and Response checks it against the operator list. Response records the login in the append-only settings audit. nginx returns 404 for the entire internal route family. A loopback host script can authenticate with the same server token using the bearer header. [Grafana datasource permissions](https://grafana.com/docs/grafana/latest/administration/data-source-management/) · [Grafana data proxy configuration](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#send_user_header)
+
+#### Dashboard workflow and rollback
+
+- In Grafana, open **Điều khiển và so sánh AI**. Use **Đổi nhà cung cấp**, **Đổi mô hình** or **Lưu chế độ so sánh**, then choose **Xác nhận**. Settings apply to newly claimed work. The worker and current-mode metrics read settings through a three-second cache.
+- **Chạy so sánh** accepts a synthetic SOS UUID. Leave both model fields empty to compare the configured Gemini and Ollama models. Fill both with allowed Ollama names to compare two local models. The panel sets **Mã SOS** and **Mã lượt so sánh** after a successful submission. The table refreshes every 30 seconds. To inspect the most recent run for an SOS, leave **Mã lượt so sánh** empty. A run that is interrupted by an API restart may need to be submitted again.
+- **So sánh bóng tự động** starts an independent Ollama call after the selected primary model produces an eligible result. In Gemini mode it uses the selected Ollama model. In Ollama mode it uses the first different model from the allowlist and keeps both calls local. The second call shares the SOS and weather input and instructions with the primary run. Only one comparison runs in the Response process at a time, so busy periods can be skipped. A manual run captures the current SOS and weather once for its two calls. Both providers use temperature 0. Review columns match the operational advisory by SOS facts and model. A manual run may have a newer forecast than the operational advisory. The checks measure output validity. Accuracy requires independent labels.
+- To roll back the mode, set **So sánh bóng tự động** to **Tắt**, select the previous model and switch to the previous provider using the same panels. Setting `AI_PROVIDER=gemini` or changing `OLLAMA_MODEL` in the host environment supplies defaults only when there is no compatible persisted override. Set the desired mode in Grafana before rotating credentials or stopping Ollama. Release rollback can leave the additive migrations and audit history in place. Migration down paths refuse to remove recorded history.
+
+#### Run the synthetic SOS suite from the host
+
+Load the declared sample data in the existing local stack before running the comparison. The script uses the seven SOS records from [the AI sample seed](backend/seed/seed-ai-samples-response.sql). It calls Response on loopback, waits for each pair, omits the first pair from the export, and writes CSV and Markdown to a new directory. When a measured Ollama tag needs loading again, the API preloads it before timing inference. Ollama serves one model at a time. Run the comparison while real SOS traffic is absent to keep the measurements reproducible. [Ollama model preloading](https://docs.ollama.com/faq#how-can-i-preload-a-model-into-ollama-to-get-faster-response-times) · [Ollama installed models](https://docs.ollama.com/api/tags)
 
 ```bash
-# Host (sudo -i), after editing /opt/c48/backend/.env: AI_PROVIDER=ollama and OLLAMA_MODEL=<model>
-cd /opt/c48 && source backend/scripts/dev/lib.sh
-main_compose --profile ai-fallback up -d --wait ollama
-main_compose --profile ai-fallback exec -T ollama ollama pull <model>     # only when the model is not pulled yet
-main_compose up -d --no-deps --force-recreate response-api               # picks up AI_PROVIDER / OLLAMA_MODEL
-main_compose exec -T response-api printenv AI_PROVIDER OLLAMA_MODEL      # check the new values are live
-
-# Local stack (from backend/), same idea:
-docker compose -p c48 --env-file .env -f infra/compose.yaml --profile ai-fallback up -d ollama
-docker compose -p c48 --env-file .env -f infra/compose.yaml --profile ai-fallback exec -T ollama ollama pull <model>
-docker compose -p c48 --env-file .env -f infra/compose.yaml up -d --no-deps --force-recreate response-api
-
-# Back to Gemini: set AI_PROVIDER=gemini in .env, then recreate response-api again
-main_compose up -d --no-deps --force-recreate response-api
+node backend/scripts/dev/compare-ai-sos-local.mjs \
+  --models=ollama:qwen3.5:0.8b-q8_0,ollama:gemma3:270m \
+  --out=ai-comparison-defense
 ```
 
-Check which model answered: Grafana panels on `c48_ai_advisory_results_total{source="ollama"}`, `c48_ai_fallback_attempts_total` and `c48_ai_fallback_duration_seconds`, or `SELECT model, count(*) FROM ai_advisory WHERE status='COMPLETED' GROUP BY 1` on `c48_response`.
+Omit `--models` to compare the configured Gemini and Ollama models. The script reads `AI_CONSOLE_TOKEN` from the host environment or `backend/.env`. It does not create SOS, databases, schemas or containers. Reports use Vietnamese headings and contain comparison metadata only.
 
 ### Resetting the demo data on the host
 

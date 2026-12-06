@@ -5,6 +5,8 @@ import { aiInputHash, buildAiAssessmentInput, scoreRequestRisk, type AiAssessmen
 export interface StoredAssessmentFacts extends AiAssessmentFacts {
   version: number;
   workCycle: number;
+  latitude: number | null;
+  longitude: number | null;
 }
 export const ADVISORY_PROMPT_VERSION = 'v20';
 
@@ -26,7 +28,8 @@ export async function loadAssessmentFacts(manager: Pick<EntityManager, 'query'>,
     `SELECT r.version,r.work_cycle AS "workCycle",r.incident_category_code AS "incidentCategoryCode",r.description,
             r.reporter_declared_danger AS "reporterDeclaredDanger",r.needs_rescue AS "needsRescue",
             r.needs_relief_supplies AS "needsReliefSupplies",s.people_affected AS "peopleAffected",
-            s.children_count AS "childrenCount",s.elderly_count AS "elderlyCount"
+            s.children_count AS "childrenCount",s.elderly_count AS "elderlyCount",
+            ST_Y(s.location::geometry) AS latitude,ST_X(s.location::geometry) AS longitude
        FROM assistance_request r JOIN request_subject s ON s.request_id=r.id WHERE r.id=$1`, [requestId],
   ) as StoredAssessmentFacts[];
   if (!rows[0]) throw new AppError('INTERNAL_ERROR', { status: 500 });

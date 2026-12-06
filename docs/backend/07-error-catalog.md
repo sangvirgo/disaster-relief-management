@@ -28,6 +28,21 @@ Every error the API can return has one row here. The implementation loads this t
 | `LOGISTICS_UNAVAILABLE` | 503 | shared | Dịch vụ vật tư tạm thời không khả dụng. Vui lòng thử lại. |
 | `STORAGE_UNAVAILABLE` | 503 | shared | Kho lưu trữ tệp tạm thời không khả dụng. Yêu cầu của bạn vẫn được giữ. |
 | `LOCK_TIMEOUT` | 503 | shared | Hệ thống đang bận xử lý dữ liệu này. Vui lòng thử lại. |
+| `AI_CONSOLE_UNAUTHORIZED` | 401 | Response | Thông tin xác thực bảng điều khiển AI không hợp lệ. |
+| `AI_CONSOLE_FORBIDDEN` | 403 | Response | Tài khoản Grafana này không được phép điều khiển AI. |
+| `AI_CONSOLE_INVALID_INPUT` | 400 | Response | Thao tác hoặc giá trị điều khiển AI không hợp lệ. |
+| `AI_CONSOLE_UNAVAILABLE` | 503 | Response | Bảng điều khiển AI chưa sẵn sàng. |
+| `AI_MODEL_NOT_ALLOWED` | 400 | Response | Mô hình Ollama không có trong danh sách cho phép. |
+| `AI_MODEL_NOT_INSTALLED` | 409 | Response | Mô hình Ollama chưa được tải về máy chủ. |
+| `AI_MODEL_TOO_LARGE` | 409 | Response | Mô hình Ollama vượt giới hạn dung lượng 1 GiB. |
+| `AI_OLLAMA_UNAVAILABLE` | 409 | Response | Chưa thể kết nối với Ollama. |
+| `AI_SHADOW_MODEL_UNAVAILABLE` | 409 | Response | Cần thêm một mô hình Ollama để chạy so sánh bóng. |
+| `AI_GEMINI_UNAVAILABLE` | 409 | Response | Chưa cấu hình khóa truy cập Gemini hợp lệ. |
+| `AI_COMPARISON_MODELS_INVALID` | 400 | Response | Hãy chọn hai mô hình khác nhau để so sánh. |
+| `AI_COMPARISON_PROVIDER_UNAVAILABLE` | 409 | Response | Chưa cấu hình đủ hai mô hình để so sánh. |
+| `AI_COMPARISON_BUSY` | 409 | Response | Đang có lượt so sánh khác. Vui lòng thử lại sau. |
+| `AI_COMPARISON_SOS_NOT_FOUND` | 404 | Response | Không tìm thấy yêu cầu SOS. |
+| `AI_COMPARISON_NOT_FOUND` | 404 | Response | Không tìm thấy kết quả của lượt so sánh. |
 | **Identity** | | | |
 | `INVALID_CREDENTIALS` | 401 | Identity | Tên đăng nhập hoặc mật khẩu không đúng. |
 | `REFRESH_REUSED` | 401 | Identity | Phiên đăng nhập không còn an toàn. Vui lòng đăng nhập lại. |

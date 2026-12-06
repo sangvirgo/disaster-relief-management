@@ -482,7 +482,7 @@ describe('AI advisory Gemini backup model and routing', () => {
 
   it('sends a job that already failed straight to the local fallback without calling Gemini', async () => {
     Object.assign(process.env, { OLLAMA_BASE_URL: 'http://ollama:11434', OLLAMA_MODEL: 'qwen-test', AI_FALLBACK_AFTER_FAILURES: '1' });
-    const query = jest.fn<(...args: unknown[]) => Promise<unknown[]>>().mockResolvedValue([]);
+    const query = jest.fn<(sql: string, parameters?: unknown[]) => Promise<unknown[]>>().mockResolvedValue([]);
     const worker = new AiAdvisoryService({ query } as unknown as DataSource);
     const claim = jest.spyOn(worker as unknown as { claimJob(shares?: boolean): Promise<typeof job> }, 'claimJob')
       .mockResolvedValue({ ...job, model: 'gemini-primary', attempts: 2 });

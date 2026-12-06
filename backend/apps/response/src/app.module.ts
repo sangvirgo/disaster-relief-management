@@ -1,3 +1,7 @@
+import { AddAiAdvisoryComparison1796951000001 } from './database/migrations/AddAiAdvisoryComparison1796951000001';
+import { AiConsoleSettingsModule } from './ai/ai-console-settings.module';
+import { AiConsoleController } from './ai/ai-console.controller';
+import { AddAiConsoleSettings1796951000000 } from './database/migrations/AddAiConsoleSettings1796951000000';
 import { AddMissionRouteRecovery1796774400000 } from './database/migrations/AddMissionRouteRecovery1796774400000';
 import { AddMissionRouting1796080000000 } from './database/migrations/AddMissionRouting1796080000000';
 import { Module } from '@nestjs/common';
@@ -31,8 +35,9 @@ import { AiAdvisoryService } from './ai/ai-advisory.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot(postgresOptions([AddMissionRouteRecovery1796774400000,AddMissionRouting1796080000000,InitialResponse1710000000000, AddRequestSourceIpIndex1710000000001, AddEvidenceUploadIpQuota1710000000002, AddSosFactsAndMissionKind1792953600000, AddAiAdvisory1792953600001, AllowAiAdvisoryRetries1793116235000, AllowAiAdvisoryRetryAttempts1793117000000, AddAiAdvisoryClaimToken1793122000000, RemoveOrganizationResponse1794787200000, AddCampaignEngagementAndSpatialMatching1794960000000], 'response')),
+    TypeOrmModule.forRoot(postgresOptions([AddAiAdvisoryComparison1796951000001, AddAiConsoleSettings1796951000000, AddMissionRouteRecovery1796774400000,AddMissionRouting1796080000000,InitialResponse1710000000000, AddRequestSourceIpIndex1710000000001, AddEvidenceUploadIpQuota1710000000002, AddSosFactsAndMissionKind1792953600000, AddAiAdvisory1792953600001, AllowAiAdvisoryRetries1793116235000, AllowAiAdvisoryRetryAttempts1793117000000, AddAiAdvisoryClaimToken1793122000000, RemoveOrganizationResponse1794787200000, AddCampaignEngagementAndSpatialMatching1794960000000], 'response')),
     HealthModule,
+    AiConsoleSettingsModule,
     RequestIntakeModule,
     TrackingModule,
     EvidenceModule,
@@ -48,6 +53,7 @@ import { AiAdvisoryService } from './ai/ai-advisory.service';
     NoticesModule,
     RequestResolutionModule,
   ],
+  controllers: [AiConsoleController],
   providers: [AiAdvisoryService],
 })
 export class AppModule {}

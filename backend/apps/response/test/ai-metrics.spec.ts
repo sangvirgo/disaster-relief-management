@@ -4,6 +4,20 @@ import type { DataSource } from 'typeorm';
 import { registerAiMetrics } from '../src/metrics/ai-metrics';
 
 describe('AI metrics', () => {
+  it('exposes only the configured operating mode and suppresses an invalid model label', async () => {
+    const registry = new Registry();
+    registerAiMetrics(registry, { query: async () => [] } as unknown as DataSource, {
+      AI_PROVIDER: 'ollama', OLLAMA_BASE_URL: 'http://ollama:11434', OLLAMA_MODEL: 'qwen3.5:0.8b-q8_0',
+    });
+    expect(await registry.metrics()).toContain('c48_ai_mode{provider="ollama",model="qwen3.5:0.8b-q8_0"} 1');
+
+    const invalidRegistry = new Registry();
+    registerAiMetrics(invalidRegistry, { query: async () => [] } as unknown as DataSource, { GEMINI_MODEL: 'private model configuration' });
+    const body = await invalidRegistry.metrics();
+    expect(body).toContain('c48_ai_mode{provider="gemini",model="other"} 1');
+    expect(body).not.toContain('private model configuration');
+  });
+
   it('exposes the daily usage, the limit and the advisory queue, and queries once per scrape', async () => {
     const query = jest.fn(async (sql: string) => {
       if (sql.includes('ai_daily_usage')) return [{ calls: 42 }];

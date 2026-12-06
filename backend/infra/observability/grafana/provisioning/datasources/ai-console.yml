@@ -1,0 +1,31 @@
+apiVersion: 1
+datasources:
+  # Business Forms uses Grafana's HTTP data proxy. Keep Infinity query execution away from the control API.
+  - name: Điều khiển AI
+    uid: c48-ai-control
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: http://response-api:3002/api/v1/response/internal/ai-console
+    editable: false
+    jsonData:
+      allowedHosts: [http://127.0.0.1:1]
+      httpHeaderName1: X-AI-Console-Token
+    secureJsonData:
+      httpHeaderValue1: $AI_CONSOLE_TOKEN
+  - name: Kết quả so sánh AI
+    uid: c48-ai-comparisons
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: c48_grafana_ai_reader
+    editable: false
+    jsonData:
+      database: c48_response
+      sslmode: disable
+      postgresVersion: 1700
+      maxOpenConns: 2
+      maxIdleConns: 1
+      maxIdleConnsAuto: false
+      connMaxLifetime: 300
+    secureJsonData:
+      password: $AI_GRAFANA_DB_PASSWORD

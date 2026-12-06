@@ -43,6 +43,7 @@ services:
       LOGISTICS_MIGRATOR_PASSWORD: '${LOGISTICS_MIGRATOR_PASSWORD:?Set LOGISTICS_MIGRATOR_PASSWORD in backend/.env}'
       LOGISTICS_APP_PASSWORD: '${LOGISTICS_APP_PASSWORD:?Set LOGISTICS_APP_PASSWORD in backend/.env}'
       MONITOR_PASSWORD: '${C48_MONITOR_PASSWORD:-}'
+      AI_GRAFANA_DB_PASSWORD: '${AI_GRAFANA_DB_PASSWORD:-}'
     volumes:
       - ./db-init/init.sh:/init.sh:ro
     depends_on:
@@ -232,6 +233,9 @@ services:
       GEMINI_BACKFILL_OPEN_REQUESTS: '${GEMINI_BACKFILL_OPEN_REQUESTS:-true}'
       # Local fallback model (profile `ai-fallback`). Empty OLLAMA_BASE_URL or OLLAMA_MODEL disables it.
       AI_PROVIDER: '${AI_PROVIDER:-gemini}'
+      AI_MODEL_ALLOWLIST: '${AI_MODEL_ALLOWLIST:-}'
+      AI_CONSOLE_TOKEN: '${AI_CONSOLE_TOKEN:-}'
+      AI_CONSOLE_GRAFANA_USERS: '${AI_CONSOLE_GRAFANA_USERS:-admin}'
       OLLAMA_BASE_URL: '${OLLAMA_BASE_URL:-}'
       OLLAMA_MODEL: '${OLLAMA_MODEL:-}'
       OLLAMA_TIMEOUT_MS: '${OLLAMA_TIMEOUT_MS:-90000}'
@@ -574,6 +578,10 @@ services:
       GF_SERVER_ROOT_URL: '${GRAFANA_ROOT_URL:-http://localhost:3000}'
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_DATAPROXY_SEND_USER_HEADER: 'true'
+      GF_PLUGINS_PREINSTALL_SYNC: volkovlabs-form-panel@6.3.6,yesoreyeram-infinity-datasource@4.1.8
+      AI_CONSOLE_TOKEN: '${AI_CONSOLE_TOKEN:-}'
+      AI_GRAFANA_DB_PASSWORD: '${AI_GRAFANA_DB_PASSWORD:-}'
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'

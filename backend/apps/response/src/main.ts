@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
 import { registerAiMetrics } from './metrics/ai-metrics';
 import { registerSosMetrics } from './metrics/sos-metrics';
+import { AiConsoleSettings } from './ai/ai-console-settings';
 
 async function bootstrap(): Promise<void> {
   const config = validateEnvironment(process.env, 'response');
@@ -13,7 +14,14 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { logger });
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(correlationMiddleware());
-  installMetrics(app, 'response', { domain: (registry) => { registerSosMetrics(registry, app.get(DataSource)); registerAiMetrics(registry, app.get(DataSource)); } });
+  const dataSource = app.get(DataSource);
+  const settings = app.get(AiConsoleSettings);
+  installMetrics(app, 'response', {
+    domain: (registry) => {
+      registerSosMetrics(registry, dataSource);
+      registerAiMetrics(registry, dataSource, process.env, Date.now, () => settings.current());
+    },
+  });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, exceptionFactory: validationExceptionFactory }));
   app.useGlobalFilters(new ApiExceptionFilter(loadErrorCatalog(), 'response'));
   app.setGlobalPrefix('api/v1/response', {

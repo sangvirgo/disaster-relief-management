@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiConsoleSettingsModule } from '../ai/ai-console-settings.module';
 import { RequestIntakeModule } from '../requests/request-intake.module';
 import { RequestOperationsController } from './request-operations.controller';
 import { RequestOperationsService } from './request-operations.service';
@@ -22,7 +23,7 @@ import { RequestClaimService } from './request-claims.service';
 import { RequestClaimGuard } from './request-claims.guard';
 
 @Module({
-  imports: [RequestIntakeModule],
+  imports: [RequestIntakeModule, AiConsoleSettingsModule],
   controllers: [RequestOperationsController, RequestAdmissionController],
   providers: [
     { provide: REQUEST_OPERATIONS_CONFIG, useFactory: () => RequestOperationsService.config() },

@@ -2976,6 +2976,235 @@
       ]
     },
     {
+      "type": "stat",
+      "title": "Chế độ AI hiện tại",
+      "description": "Nhà cung cấp và mô hình chính của gợi ý SOS.",
+      "id": 101,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "c48-prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 118
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Chưa có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "label_replace(c48_ai_mode == 1, \"model\", \"Chưa rõ mô hình\", \"model\", \"none|other\")",
+          "legendFormat": "{{provider}} · {{model}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Độ trễ p50 và p95 theo mô hình",
+      "description": "Độ trễ mỗi lần gọi trong 15 phút. Bỏ qua các lần gọi bị hủy.",
+      "id": 102,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "c48-prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 16,
+        "x": 8,
+        "y": 118
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Chưa có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, model) (rate(c48_gemini_attempt_duration_seconds_bucket{outcome!=\"cancelled\"}[15m])))",
+          "legendFormat": "p50 {{model}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(c48_gemini_attempt_duration_seconds_bucket{outcome!=\"cancelled\"}[15m])))",
+          "legendFormat": "p95 {{model}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, model) (rate(c48_ai_fallback_duration_seconds_bucket{outcome!=\"cancelled\"}[15m])))",
+          "legendFormat": "p50 {{model}}"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(c48_ai_fallback_duration_seconds_bucket{outcome!=\"cancelled\"}[15m])))",
+          "legendFormat": "p95 {{model}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tỷ lệ gợi ý có đầu ra không hợp lệ",
+      "description": "Tỷ lệ trên tổng số gợi ý đã hoàn tất hoặc thất bại trong 24 giờ.",
+      "id": 103,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "c48-prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 125
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "Chưa có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "(sum(c48_ai_advisory_last_24h{status=\"FAILED\",error_code=\"AI_INVALID_OUTPUT\"}) or vector(0)) / (sum(c48_ai_advisory_last_24h{status=~\"COMPLETED|FAILED\"}) > 0)",
+          "legendFormat": "Đầu ra không hợp lệ"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Số lượt xử lý gợi ý theo nguồn",
+      "description": "Số lượt trong 15 phút. Lượt thất bại hoặc chờ thử lại nằm ở nhóm chưa có kết quả.",
+      "id": 104,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "c48-prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 125
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "sum(increase(c48_ai_advisory_results_total{source=\"gemini_primary\"}[15m]))",
+          "legendFormat": "Gemini chính"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "sum(increase(c48_ai_advisory_results_total{source=\"gemini_backup\"}[15m]))",
+          "legendFormat": "Gemini dự phòng"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "sum(increase(c48_ai_advisory_results_total{source=\"ollama\"}[15m]))",
+          "legendFormat": "Ollama"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "c48-prometheus"
+          },
+          "expr": "sum(increase(c48_ai_advisory_results_total{source=\"none\"}[15m]))",
+          "legendFormat": "Chưa có kết quả"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Email (Identity)",
       "collapsed": false,
@@ -2983,7 +3212,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 118
+        "y": 132
       },
       "id": 61,
       "panels": []
@@ -3001,7 +3230,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 119
+        "y": 133
       },
       "fieldConfig": {
         "defaults": {
@@ -3070,7 +3299,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 119
+        "y": 133
       },
       "fieldConfig": {
         "defaults": {
@@ -3128,7 +3357,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 119
+        "y": 133
       },
       "fieldConfig": {
         "defaults": {
@@ -3186,7 +3415,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 119
+        "y": 133
       },
       "fieldConfig": {
         "defaults": {
@@ -3244,7 +3473,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 124
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -3285,6 +3514,11 @@
     "list": []
   },
   "links": [
+    {
+      "title": "Điều khiển và so sánh AI",
+      "type": "link",
+      "url": "/d/c48-ai-console"
+    },
     {
       "title": "Đặt lại dữ liệu demo",
       "type": "link",

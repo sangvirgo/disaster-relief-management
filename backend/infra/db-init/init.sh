@@ -64,6 +64,22 @@ SELECT format('CREATE DATABASE %I OWNER %I', 'c48_logistics', 'logistics_migrato
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'c48_logistics') \gexec
 SQL
 
+# Dedicated Grafana login. The Response migration grants access to its two AI tables.
+psql -X -v ON_ERROR_STOP=1 -d c48_response <<'SQL'
+\getenv reader_password AI_GRAFANA_DB_PASSWORD
+SELECT 'CREATE ROLE c48_grafana_ai_reader NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='c48_grafana_ai_reader') \gexec
+SELECT format('ALTER ROLE c48_grafana_ai_reader LOGIN PASSWORD %L', :'reader_password')
+WHERE :'reader_password' <> '' \gexec
+SELECT 'ALTER ROLE c48_grafana_ai_reader NOLOGIN PASSWORD NULL' WHERE :'reader_password' = '' \gexec
+ALTER ROLE c48_grafana_ai_reader CONNECTION LIMIT 3;
+ALTER ROLE c48_grafana_ai_reader IN DATABASE c48_response SET default_transaction_read_only = on;
+ALTER ROLE c48_grafana_ai_reader IN DATABASE c48_response SET statement_timeout = '5s';
+GRANT CONNECT ON DATABASE c48_response TO c48_grafana_ai_reader;
+GRANT USAGE ON SCHEMA public TO c48_grafana_ai_reader;
+SELECT format('GRANT SELECT ON %I TO c48_grafana_ai_reader', relname)
+FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ai_advisory','ai_advisory_comparison') \gexec
+SQL
+
 # Optional read-only role for postgres_exporter (profile observability). Created or re-keyed only when
 # C48_MONITOR_PASSWORD is set; pg_monitor grants statistics access and nothing else.
 psql -X -v ON_ERROR_STOP=1 <<'SQL'

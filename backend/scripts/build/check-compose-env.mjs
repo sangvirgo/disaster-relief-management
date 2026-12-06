@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import dotenv from 'dotenv';
+import { load } from 'js-yaml';
 
+const staticOnly = process.argv.includes('--static');
 const args = ['compose', '--profile', 'storage', '--profile', 'seed', '--profile', 'observability', '--profile', 'ai-fallback', '--env-file', '.env.example', '-f', 'infra/compose.yaml', 'config', '--format', 'json'];
-const result = spawnSync('docker', args, { encoding: 'utf8' });
-if (result.error) throw result.error;
-if (result.status !== 0) throw new Error(`Docker Compose config failed (${result.status}): ${result.stderr.trim()}`);
-const compose = JSON.parse(result.stdout);
+function renderCompose() {
+  const result = spawnSync('docker', args, { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`Docker Compose config failed (${result.status}): ${result.stderr.trim()}`);
+  return JSON.parse(result.stdout);
+}
+const compose = staticOnly ? load(readFileSync('infra/compose.yaml', 'utf8')) : renderCompose();
 const expectedEnvironment = {
   postgres: ['POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD'],
   'db-init': [
     'POSTGRES_PASSWORD', 'IDENTITY_MIGRATOR_PASSWORD', 'IDENTITY_APP_PASSWORD', 'RESPONSE_MIGRATOR_PASSWORD',
-    'RESPONSE_APP_PASSWORD', 'LOGISTICS_MIGRATOR_PASSWORD', 'LOGISTICS_APP_PASSWORD', 'MONITOR_PASSWORD',
+    'RESPONSE_APP_PASSWORD', 'LOGISTICS_MIGRATOR_PASSWORD', 'LOGISTICS_APP_PASSWORD', 'MONITOR_PASSWORD', 'AI_GRAFANA_DB_PASSWORD',
   ],
   'identity-migrate': ['NODE_ENV', 'DATABASE_URL', 'DB_POOL_MAX', 'DB_LOCK_TIMEOUT_MS', 'DB_STATEMENT_TIMEOUT_MS', 'LOG_LEVEL', 'C48_SCHEMA_DIR'],
   'response-migrate': ['NODE_ENV', 'DATABASE_URL', 'DB_POOL_MAX', 'DB_LOCK_TIMEOUT_MS', 'DB_STATEMENT_TIMEOUT_MS', 'LOG_LEVEL', 'C48_SCHEMA_DIR'],
@@ -35,7 +42,7 @@ const expectedEnvironment = {
     'TEAM_BAND_TOLERANCE_M', 'TEAM_BAND_TOLERANCE_P2_M', 'TEAM_BAND_TOLERANCE_P1_M', 'SIGNED_URL_TTL_S',
     'SCHEDULER_ENABLED', 'RESOLUTION_RECOVERY_ENABLED', 'INTROSPECT_TIMEOUT_MS', 'GEMINI_API_KEYS', 'GEMINI_API_KEY', 'GEMINI_MODEL',
     'GEMINI_BACKUP_MODEL', 'GEMINI_MAX_RETRIES', 'GEMINI_DAILY_CALL_LIMIT', 'GEMINI_BACKFILL_OPEN_REQUESTS',
-    'AI_PROVIDER', 'OLLAMA_BASE_URL', 'OLLAMA_MODEL', 'OLLAMA_TIMEOUT_MS', 'OLLAMA_NUM_CTX', 'AI_FALLBACK_HEDGE_MS', 'AI_FALLBACK_AFTER_FAILURES',
+    'AI_PROVIDER', 'AI_MODEL_ALLOWLIST', 'AI_CONSOLE_TOKEN', 'AI_CONSOLE_GRAFANA_USERS', 'OLLAMA_BASE_URL', 'OLLAMA_MODEL', 'OLLAMA_TIMEOUT_MS', 'OLLAMA_NUM_CTX', 'AI_FALLBACK_HEDGE_MS', 'AI_FALLBACK_AFTER_FAILURES',
   ],
   'logistics-api': [
     'NODE_ENV', 'PORT', 'DATABASE_URL', 'DB_POOL_MAX', 'DB_LOCK_TIMEOUT_MS', 'DB_STATEMENT_TIMEOUT_MS', 'LOG_LEVEL', 'C48_SCHEMA_DIR',
@@ -56,7 +63,8 @@ const expectedEnvironment = {
   'postgres-exporter': ['DATA_SOURCE_URI', 'DATA_SOURCE_USER', 'DATA_SOURCE_PASS'],
   grafana: [
     'GF_SECURITY_ADMIN_USER', 'GF_SECURITY_ADMIN_PASSWORD', 'GF_SECURITY_COOKIE_SECURE', 'GF_SERVER_ROOT_URL', 'GF_USERS_ALLOW_SIGN_UP',
-    'GF_AUTH_ANONYMOUS_ENABLED', 'GF_ANALYTICS_REPORTING_ENABLED', 'GF_ANALYTICS_CHECK_FOR_UPDATES', 'GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES',
+    'GF_AUTH_ANONYMOUS_ENABLED', 'GF_DATAPROXY_SEND_USER_HEADER', 'GF_PLUGINS_PREINSTALL_SYNC', 'AI_CONSOLE_TOKEN', 'AI_GRAFANA_DB_PASSWORD',
+    'GF_ANALYTICS_REPORTING_ENABLED', 'GF_ANALYTICS_CHECK_FOR_UPDATES', 'GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES',
   ],
   seed: [
     'NODE_ENV', 'PGHOST', 'PGPORT', 'IDENTITY_MIGRATOR_PASSWORD', 'RESPONSE_MIGRATOR_PASSWORD', 'LOGISTICS_MIGRATOR_PASSWORD',
@@ -74,6 +82,27 @@ for (const name of expectedServices) {
   assert.ok(!service.env_file, `${name} must not load a shared env_file`);
   assert.deepEqual(Object.keys(service.environment ?? {}).sort(), [...expectedEnvironment[name]].sort(), `${name} environment allow-list changed`);
   if (service.image) assert.doesNotMatch(service.image, /(?:^|[/:._-])test(?:$|[/:._-])/i, `${name} image name must not contain test`);
+}
+
+for (const template of ['.env.example', '.env.production.example']) {
+  const env = dotenv.parse(readFileSync(template, 'utf8'));
+  for (const name of ['AI_MODEL_ALLOWLIST', 'AI_CONSOLE_TOKEN', 'AI_CONSOLE_GRAFANA_USERS', 'AI_GRAFANA_DB_PASSWORD']) {
+    assert.ok(Object.hasOwn(env, name), `${template} must declare ${name}`);
+  }
+  assert.equal(env.AI_CONSOLE_TOKEN, '', `${template} must leave the AI console token empty`);
+  assert.equal(env.AI_GRAFANA_DB_PASSWORD, '', `${template} must leave the Grafana database password empty`);
+}
+
+if (staticOnly) {
+  const { grafana, ollama } = compose.services;
+  assert.deepEqual(grafana.profiles, ['observability']);
+  assert.deepEqual(ollama.profiles, ['ai-fallback']);
+  assert.ok(grafana.mem_limit && ollama.mem_limit);
+  assert.equal(grafana.ports.length, 1);
+  assert.match(grafana.ports[0], /^127\.0\.0\.1:/u);
+  assert.equal(ollama.ports?.length ?? 0, 0);
+  process.stdout.write(`PASS static Compose and environment checks (${expectedServices.length} services); Docker rendering skipped\n`);
+  process.exit(0);
 }
 
 for (const [namespace, tag] of [['reliva', 'latest'], ['ghcr.io/sangvirgo', 'handoff-test']]) {

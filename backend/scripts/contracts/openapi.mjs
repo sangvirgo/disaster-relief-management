@@ -57,9 +57,9 @@ export function routesFromSourceText(sourceText, sourceFileName) {
   const routes = [];
   const visit = (node) => {
     if (ts.isClassDeclaration(node)) {
-      const classDecorators = decoratorsOf(node);
-      const controllerCall = classDecorators.map(decoratorCall).find((call) => call?.name === 'Controller');
-      if (controllerCall) {
+      const classDecorators = decoratorsOf(node).map(decoratorCall);
+      const controllerCall = classDecorators.find((call) => call?.name === 'Controller');
+      if (controllerCall && !classDecorators.some((call) => call?.name === 'ApiExcludeController')) {
         const controllerPath = routeArgument(controllerCall.args, sourceFile);
         const controller = node.name?.text ?? path.basename(sourceFileName, '.ts');
         for (const member of node.members) {
