@@ -159,22 +159,22 @@ type DataPage = {
 const icon = (name: string) => <img src={`/icons/${name}.svg`} alt="" aria-hidden="true" />;
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-function PasswordVisibilityButton({ visible, length, onToggle }: { visible: boolean; length: number; onToggle: () => void }) {
+function PasswordVisibilityButton({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
   return <button type="button" className="auth-password-toggle" onClick={onToggle}
     aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}>
     <svg className="password-peek-icon" viewBox="0 0 44 36" fill="none" aria-hidden="true">
-      <path d="M10 7Q22 1 34 7L37 25Q22 34 7 25Z" fill="#DBEDFF" stroke="#3263A8" strokeWidth="1.5" />
-      <path d="M15 11L18 9M27 9L30 11" stroke="#3263A8" strokeWidth="1.5" strokeLinecap="round" />
       {visible ? <>
-        <ellipse cx="16" cy="18" rx="4" ry="5" fill="white" stroke="#3263A8" strokeWidth="1.2" />
-        <ellipse cx="28" cy="18" rx="4" ry="5" fill="white" stroke="#3263A8" strokeWidth="1.2" />
-        <circle cx={16 + (length % 5 - 2) * 0.7} cy="19" r="1.7" fill="#173A70" />
-        <circle cx={28 + (length % 5 - 2) * 0.7} cy="19" r="1.7" fill="#173A70" />
-        <path d="M19 26Q22 28 25 26" stroke="#3263A8" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M2 18Q22 2 42 18Q22 34 2 18Z" fill="#F4E9E4" stroke="#2B0A0A" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="22" cy="18" r="7.4" fill="#E01B24" stroke="#2B0A0A" strokeWidth="1.2" />
+        <g className="sharingan-tomoe" fill="#120303">
+          {[0, 120, 240].map((angle) => <path key={angle} transform={`rotate(${angle} 22 18)`}
+            d="M22 18Q19.2 15.8 17.4 12.2A7.4 7.4 0 0 1 21 10.7Q20.6 14.6 22 18Z" />)}
+          <circle cx="22" cy="18" r="2.3" fill="#E01B24" stroke="#120303" strokeWidth="0.7" />
+          <circle cx="22" cy="18" r="1.1" />
+        </g>
       </> : <>
-        <path d="M11 18L18 21M26 21L33 18" stroke="#3263A8" strokeWidth="2" strokeLinecap="round" />
-        <path d="M3 20Q7 14 13 18L18 21L15 29Q8 30 3 25Z" fill="#F7C8A9" stroke="#B87966" strokeWidth="1.2" />
-        <path d="M41 20Q37 14 31 18L26 21L29 29Q36 30 41 25Z" fill="#F7C8A9" stroke="#B87966" strokeWidth="1.2" />
+        <path d="M3 15Q22 29 41 15" stroke="#2B0A0A" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M9 20.6L6.6 24M15.5 23.3L14.2 27M22 24.6V28.6M28.5 23.3L29.8 27M35 20.6L37.4 24" stroke="#2B0A0A" strokeWidth="1.6" strokeLinecap="round" />
       </>}
     </svg>
   </button>;
@@ -600,7 +600,7 @@ function AuthModal({
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     placeholder={mode === 'register' || mode === 'reset-confirm' ? 'Tối thiểu 10 ký tự' : 'Nhập mật khẩu'}
                   />
-                  <PasswordVisibilityButton visible={showPassword} length={password.length} onToggle={() => setShowPassword((value) => !value)} />
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                 </span>
                 {authErrorFor('password', password) && (
                   <small className="field-error" role="alert">{authErrorFor('password', password)}</small>
@@ -815,7 +815,7 @@ function PasswordChange({
             autoComplete="current-password"
             placeholder="Nhập mật khẩu Reliva hiện tại"
           />
-          <PasswordVisibilityButton visible={showOldPassword} length={oldPassword.length} onToggle={() => setShowOldPassword((value) => !value)} />
+          <PasswordVisibilityButton visible={showOldPassword} onToggle={() => setShowOldPassword((value) => !value)} />
           </span>
           {touched.oldPassword && oldPasswordError && <small className="field-error" role="alert">{oldPasswordError}</small>}
         </label>
@@ -837,7 +837,7 @@ function PasswordChange({
             autoComplete="new-password"
             placeholder="Tối thiểu 10 ký tự (Ví dụ: MatKhauRieng!2026)"
           />
-          <PasswordVisibilityButton visible={showNewPassword} length={newPassword.length} onToggle={() => setShowNewPassword((value) => !value)} />
+          <PasswordVisibilityButton visible={showNewPassword} onToggle={() => setShowNewPassword((value) => !value)} />
           </span>
           {touched.newPassword && newPasswordError && <small className="field-error" role="alert">{newPasswordError}</small>}
         </label>
