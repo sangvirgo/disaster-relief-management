@@ -21,4 +21,26 @@ describe('AI console', () => {
       else process.env.AI_CONSOLE_TOKEN = previous;
     }
   });
+
+  it('accepts a bounded batch with an interval and rejects invalid values', async () => {
+    const previous = process.env.AI_CONSOLE_TOKEN;
+    process.env.AI_CONSOLE_TOKEN = 'test-console-token';
+    const startRecentComparisons = jest.fn(async () => ({ run_id: 'first-run', count: 5 }));
+    const controller = new AiConsoleController({} as AiConsoleSettings,
+      { startRecentComparisons } as unknown as AiAdvisoryService);
+    try {
+      const command = { action: 'compare_recent', count: 5, interval_seconds: 30 };
+      await expect(controller.execute('test-console-token', 'admin', { ...command, interval_seconds: -1 }))
+        .rejects.toMatchObject({ code: 'AI_CONSOLE_INVALID_INPUT' });
+      await expect(controller.execute('test-console-token', 'admin', { ...command, count: 21 }))
+        .rejects.toMatchObject({ code: 'AI_CONSOLE_INVALID_INPUT' });
+      await expect(controller.execute('test-console-token', 'admin', command))
+        .resolves.toMatchObject({ run_id: 'first-run', count: 5 });
+      expect(startRecentComparisons).toHaveBeenCalledTimes(1);
+      expect(startRecentComparisons).toHaveBeenCalledWith(5, 30, undefined, 'admin');
+    } finally {
+      if (previous === undefined) delete process.env.AI_CONSOLE_TOKEN;
+      else process.env.AI_CONSOLE_TOKEN = previous;
+    }
+  });
 });

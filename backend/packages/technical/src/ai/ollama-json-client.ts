@@ -70,34 +70,67 @@ export interface OllamaJsonRequest {
   maxOutputTokens: number;
   signal?: AbortSignal | undefined;
   fetchImpl?: typeof fetch;
+  warmup?: boolean;
+  onTiming?: (timing: OllamaTiming) => void;
 }
 
-/** Make a benchmark model resident without sending SOS text or measuring load time as generation. */
+export type OllamaTiming = {
+  load_duration_ms: number | null;
+  prompt_eval_duration_ms: number | null;
+  eval_duration_ms: number | null;
+};
+
+function ollamaTransportError(error: unknown, signal: AbortSignal): OllamaCallError {
+  const name = error && typeof error === 'object' && 'name' in error ? error.name : undefined;
+  const aborted = signal.aborted || name === 'TimeoutError' || name === 'AbortError';
+  return new OllamaCallError(aborted ? 'TIMEOUT' : 'NETWORK');
+}
+
+function durationMs(nanoseconds: unknown): number | null {
+  if (typeof nanoseconds !== 'number' || !Number.isFinite(nanoseconds) || nanoseconds < 0) return null;
+  const ms = Math.round(nanoseconds / 1_000_000);
+  return ms <= 2_147_483_647 ? ms : null;
+}
+
+/** Make the model resident without evaluating the SOS prompt. */
 export async function preloadOllama(config: OllamaFallbackConfig): Promise<void> {
-  const response = await fetch(`${config.baseUrl}/api/chat`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: config.model, stream: false, keep_alive: '10m', options: { num_ctx: config.numCtx } }),
-    signal: AbortSignal.timeout(config.timeoutMs),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new OllamaCallError('HTTP', response.status);
+  const signal = AbortSignal.timeout(config.timeoutMs);
+  try {
+    const response = await fetch(`${config.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: config.model, stream: false, keep_alive: '10m', options: { num_ctx: config.numCtx } }),
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new OllamaCallError('HTTP', response.status);
+    }
+    await response.arrayBuffer();
+  } catch (error) {
+    if (error instanceof OllamaCallError) throw error;
+    throw ollamaTransportError(error, signal);
   }
-  await response.arrayBuffer();
 }
 
-/** One structured-output chat call. Thinking is off: it only costs CPU time on a small model. */
+/** Warm the prompt cache with one token, or request and parse a full structured response. */
 export async function callOllamaJson(request: OllamaJsonRequest): Promise<unknown> {
   const { config } = request;
   const fetchImpl = request.fetchImpl ?? fetch;
   const timeout = AbortSignal.timeout(config.timeoutMs);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
-  let response: Response;
   const startedAt = Date.now();
-  const seconds = () => (Date.now() - startedAt) / 1000;
+  const record = (outcome: Parameters<typeof recordAiFallbackAttempt>[1]) => {
+    if (!request.warmup) recordAiFallbackAttempt(config.model, outcome, (Date.now() - startedAt) / 1000);
+  };
+  let payload: {
+    message?: { content?: string };
+    load_duration?: number;
+    prompt_eval_duration?: number;
+    eval_duration?: number;
+  } | null;
   try {
-    response = await fetchImpl(`${config.baseUrl}/api/chat`, {
+    const response = await fetchImpl(`${config.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -110,27 +143,40 @@ export async function callOllamaJson(request: OllamaJsonRequest): Promise<unknow
         stream: false,
         think: false,
         keep_alive: '10m',
-        options: { temperature: 0, num_ctx: config.numCtx, num_predict: request.maxOutputTokens },
+        options: { temperature: 0, num_ctx: config.numCtx, num_predict: request.warmup ? 1 : request.maxOutputTokens },
       }),
       signal,
     });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new OllamaCallError('HTTP', response.status);
+    }
+    payload = await response.json() as typeof payload;
   } catch (error) {
-    const aborted = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-    // Aborted by the caller (Gemini answered first): counted as `cancelled`, so the dashboard shows how often the hedge fired for nothing.
-    recordAiFallbackAttempt(config.model, request.signal?.aborted ? 'cancelled' : aborted ? 'timeout' : 'network', seconds());
-    throw new OllamaCallError(aborted ? 'TIMEOUT' : 'NETWORK');
+    if (error instanceof OllamaCallError) {
+      record('http_other');
+      throw error;
+    }
+    if (error instanceof SyntaxError && !signal.aborted) {
+      record('invalid_output');
+      throw new OllamaCallError('INVALID_OUTPUT');
+    }
+    const failure = ollamaTransportError(error, signal);
+    record(request.signal?.aborted ? 'cancelled' : failure.kind === 'TIMEOUT' ? 'timeout' : 'network');
+    throw failure;
   }
-  if (!response.ok) {
-    recordAiFallbackAttempt(config.model, 'http_other', seconds());
-    throw new OllamaCallError('HTTP', response.status);
-  }
+  if (request.warmup) return;
   try {
-    const payload = await response.json() as { message?: { content?: string } };
-    const parsed = JSON.parse(payload.message?.content ?? '') as unknown;
-    recordAiFallbackAttempt(config.model, 'ok', seconds());
+    request.onTiming?.({
+      load_duration_ms: durationMs(payload?.load_duration),
+      prompt_eval_duration_ms: durationMs(payload?.prompt_eval_duration),
+      eval_duration_ms: durationMs(payload?.eval_duration),
+    });
+    const parsed = JSON.parse(payload?.message?.content ?? '') as unknown;
+    record('ok');
     return parsed;
   } catch {
-    recordAiFallbackAttempt(config.model, 'invalid_output', seconds());
+    record('invalid_output');
     throw new OllamaCallError('INVALID_OUTPUT');
   }
 }

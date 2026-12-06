@@ -32,7 +32,7 @@ export class AiConsoleController {
       if (!UUID.test(runId)) throw consoleError('AI_CONSOLE_INVALID_INPUT', 400, 'Mã lượt so sánh không hợp lệ.');
       return this.advisory.readComparison(runId);
     }
-    return { ...await this.settings.current(), allowed_models: this.settings.models };
+    return { ...await this.settings.current(), allowed_models: this.settings.models, allowed_gemini_models: this.advisory.geminiComparisonModels() };
   }
 
   @Post()
@@ -44,7 +44,7 @@ export class AiConsoleController {
     if (!command || typeof command !== 'object' || Array.isArray(command)) {
       throw consoleError('AI_CONSOLE_INVALID_INPUT', 400, 'Dữ liệu điều khiển AI không hợp lệ.');
     }
-    const { action, value, request_id: requestId, models, warmup } = command as Record<string, unknown>;
+    const { action, value, request_id: requestId, models, warmup, count, interval_seconds: intervalSeconds } = command as Record<string, unknown>;
     if (action === 'set_provider' && (value === 'gemini' || value === 'ollama')) {
       return { ...await this.settings.update({ provider: value }, actor), message: 'Đã đổi nhà cung cấp AI.' };
     }
@@ -53,6 +53,16 @@ export class AiConsoleController {
     }
     if (action === 'set_shadow' && typeof value === 'boolean') {
       return { ...await this.settings.update({ shadow_enabled: value }, actor), message: value ? 'Đã bật so sánh bóng.' : 'Đã tắt so sánh bóng.' };
+    }
+    if (action === 'compare_recent') {
+      if (typeof count !== 'number' || !Number.isInteger(count) || count < 2 || count > 20 ||
+          typeof intervalSeconds !== 'number' || !Number.isInteger(intervalSeconds) || intervalSeconds < 0 || intervalSeconds > 300) {
+        throw consoleError('AI_CONSOLE_INVALID_INPUT', 400, 'Chọn từ 2 đến 20 SOS và khoảng nghỉ từ 0 đến 300 giây.');
+      }
+      return {
+        ...await this.advisory.startRecentComparisons(count, intervalSeconds, models, actor),
+        message: 'Đã xếp hàng các lượt so sánh SOS.',
+      };
     }
     if (action === 'compare' && typeof requestId === 'string' && UUID.test(requestId)
         && (warmup === undefined || (actor === 'host' && typeof warmup === 'boolean'))) {
