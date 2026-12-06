@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +30,7 @@ import { THEME } from '../../../constants/theme';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { CatalogItemOption } from '../../../api/logisticsApi';
 import { ReceiptCountLinePayload } from '../../../types/api';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { decimalScale, formatDecimalInput, parseNonNegativeDecimal } from '../reviewerLabels';
 
 export interface EditableCountLine {
@@ -94,6 +97,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
   onSubmit,
 }) => {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const androidKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
   const [lines, setLines] = useState<EditableCountLine[]>(initialLines);
   const [expandedExtras, setExpandedExtras] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState('');
@@ -609,9 +614,19 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
         statusBarTranslucent
         onRequestClose={() => setPickerVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPickerVisible(false)} />
-          <View style={[styles.pickerSheet, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+          <View
+            style={[
+              styles.pickerSheet,
+              {
+                paddingBottom: Math.max(insets.bottom, 16) + 12 + androidKeyboardOffset,
+              },
+            ]}
+          >
             <View style={styles.pickerHeader}>
               <Text style={styles.pickerTitle}>Chọn vật phẩm kiểm đếm</Text>
               <TouchableOpacity onPress={() => setPickerVisible(false)} style={styles.closeBtn}>
@@ -619,24 +634,38 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
               </TouchableOpacity>
             </View>
             <View style={styles.pickerSearchBox}>
-              <Search size={16} color={THEME.colors.text.muted} />
-              <CompactTextInput
-                label="Tìm vật phẩm"
-                containerStyle={{ flex: 1 }}
-                style={styles.textInput}
+              <Search size={17} color={THEME.colors.text.muted} />
+              <TextInput
+                style={styles.pickerSearchInput}
                 value={itemSearch}
                 onChangeText={setItemSearch}
                 placeholder="Nhập tên vật phẩm..."
+                placeholderTextColor={THEME.colors.text.muted}
+                returnKeyType="search"
+                accessibilityLabel="Tìm vật phẩm"
               />
+              {itemSearch.length > 0 ? (
+                <TouchableOpacity
+                  onPress={() => setItemSearch('')}
+                  style={styles.pickerSearchClear}
+                  accessibilityRole="button"
+                  accessibilityLabel="Xóa từ khóa tìm kiếm"
+                >
+                  <X size={15} color={THEME.colors.text.muted} />
+                </TouchableOpacity>
+              ) : null}
             </View>
             <ScrollView
               style={styles.pickerList}
-              contentContainerStyle={{ paddingBottom: 8 }}
+              contentContainerStyle={styles.pickerListContent}
               keyboardShouldPersistTaps="always"
               keyboardDismissMode="none"
+              showsVerticalScrollIndicator
             >
               {availableCatalog.length === 0 ? (
-                <Text style={styles.emptyCatalogText}>Không còn vật phẩm phù hợp để thêm.</Text>
+                <View style={styles.emptyCatalogWrap}>
+                  <Text style={styles.emptyCatalogText}>Không còn vật phẩm phù hợp để thêm.</Text>
+                </View>
               ) : (
                 availableCatalog.map((item) => (
                   <TouchableOpacity
@@ -652,7 +681,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
               )}
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -972,7 +1001,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingHorizontal: 16,
     paddingTop: 14,
-    maxHeight: '78%',
+    height: '72%',
+    maxHeight: '86%',
   },
   pickerHeader: {
     flexDirection: 'row',
@@ -992,11 +1022,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    minHeight: 46,
     marginBottom: 8,
   },
+  pickerSearchInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: THEME.typography.fontSizes.sm,
+    color: THEME.colors.text.primary,
+  },
+  pickerSearchClear: {
+    padding: 4,
+  },
   pickerList: {
-    flexGrow: 0,
-    maxHeight: 360,
+    flex: 1,
+  },
+  pickerListContent: {
+    paddingBottom: 12,
+    paddingRight: 16,
+    flexGrow: 1,
   },
   catalogRow: {
     flexDirection: 'row',
@@ -1015,11 +1064,16 @@ const styles = StyleSheet.create({
   catalogUnit: {
     fontSize: 12.5,
     color: THEME.colors.text.secondary,
-    marginLeft: 8,
+    marginLeft: 12,
+  },
+  emptyCatalogWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 32,
   },
   emptyCatalogText: {
     textAlign: 'center',
-    paddingVertical: 20,
     color: THEME.colors.text.secondary,
     fontSize: 13,
   },

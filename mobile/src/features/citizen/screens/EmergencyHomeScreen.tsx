@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Modal, Image, RefreshControl } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
-import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { SOSButton } from '../../../components/common/SOSButton';
@@ -231,14 +230,6 @@ export const EmergencyHomeScreen: React.FC = () => {
           </Text>
         </View>
       </View>
-
-      <AnimeHeroBanner
-        image={require('../../../../assets/illustrations/hero-rescue.jpg')}
-        badge="ĐỒNG HÀNH 24/7"
-        title="Kết nối cứu hộ nhanh chóng & an toàn"
-        subtitle="Gửi vị trí GPS chính xác, theo dõi đội cứu hộ theo thời gian thực khi gặp thiên tai."
-        tone="primary"
-      />
 
       {/* Cảnh báo bắt buộc đổi mật khẩu tạm thời */}
       {isAuthenticated && user?.must_change_password && (
