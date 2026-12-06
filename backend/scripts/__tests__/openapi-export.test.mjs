@@ -864,19 +864,14 @@ test('documented pagination, evidence, and stock movement projections are export
   assert.ok(movements.properties.cursor);
 });
 
-test('T12 Logistics recovery and attachment routes document one-use recovery and private evidence access', () => {
+test('T12 Logistics attachment routes document private evidence access and no donation recovery route', () => {
   const logistics = exportService('logistics').document;
-  const issue = operationById(logistics, 'logisticsDonationsIssueRecovery');
-  const redeem = operationById(logistics, 'logisticsDonationsRecover');
   const upload = operationById(logistics, 'logisticsDonationsUploadEvidence');
   const download = operationById(logistics, 'logisticsDonationsDownloadEvidence');
 
-  assert.ok(issue && redeem && upload && download);
-  assert.equal(logistics.components.securitySchemes.RecoveryCode.name, 'X-Recovery-Code');
-  assert.deepEqual(issue.responses['201'].content['application/json'].schema.oneOf.map((shape) => shape.required), [
-    ['issuance_id', 'recovery_code', 'expires_at'], ['issuance_id', 'expires_at'],
-  ]);
-  assert.ok(redeem.security.some((requirement) => requirement.RecoveryCode && requirement.NativeBearer));
+  assert.ok(upload && download);
+  assert.equal(operationById(logistics, 'logisticsDonationsIssueRecovery'), undefined);
+  assert.equal(operationById(logistics, 'logisticsDonationsRecover'), undefined);
   assert.equal(upload.requestBody.content['multipart/form-data'].schema.required.includes('file'), true);
   assert.ok(upload.parameters.some((parameter) => parameter.name === 'dispute_id' && parameter.in === 'query'));
   assert.ok(upload.responses['503'].content['application/json'].examples.STORAGE_UNAVAILABLE);
