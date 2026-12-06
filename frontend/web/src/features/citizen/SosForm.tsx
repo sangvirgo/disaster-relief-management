@@ -358,14 +358,17 @@ export function SosForm({
       setBusy(false);
     }
   }
-  const fieldMessage = (field: string) => {
+  const fieldMessage = (field: string, showImmediately = false) => {
     const message = fieldError?.field === field ? fieldError.message : clientErrors[field];
-    return message && (attempted || touched[field])
+    return message && (showImmediately || attempted || touched[field])
       ? <span className="sos-field-error" role="alert">{message}</span>
       : null;
   };
   const fieldInvalid = (field: string) =>
-    fieldError?.field === field || Boolean((attempted || touched[field]) && clientErrors[field]);
+    fieldError?.field === field || Boolean((field === 'category' || attempted || touched[field]) && clientErrors[field]);
+  const submitHint = clientErrors.category || fieldError?.field === 'category'
+    ? null
+    : fieldError?.message || Object.values(clientErrors)[0];
   if (created)
     return (
       <section className="card confirmation sos-confirmation" role="status">
@@ -479,7 +482,7 @@ export function SosForm({
                     </option>
                   ))}
                 </select>
-                {fieldMessage('category')}
+                {fieldMessage('category', true)}
               </label>
             <label className="sos-danger-check">
               <span className="sos-danger-symbol" aria-hidden="true">!</span>
@@ -771,7 +774,7 @@ export function SosForm({
         </ul>
       </div>}
       <div className={`sos-submit-bar${busy || (Object.keys(clientErrors).length === 0 && !fieldError) ? ' is-ready' : ''}`}>
-      {!busy && (fieldError?.message || Object.values(clientErrors)[0]) && <small className="sos-submit-hint" role="status">{fieldError?.message || Object.values(clientErrors)[0]}</small>}
+      {!busy && submitHint && <small className="sos-submit-hint" role="status">{submitHint}</small>}
       <Button
         type="submit"
         variant="emergency"
