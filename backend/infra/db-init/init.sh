@@ -64,7 +64,7 @@ SELECT format('CREATE DATABASE %I OWNER %I', 'c48_logistics', 'logistics_migrato
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'c48_logistics') \gexec
 SQL
 
-# Dedicated Grafana login. The Response migration grants access to its two AI tables.
+# Dedicated Grafana login. Rerun after the Response migrations to apply grants on a fresh database.
 psql -X -v ON_ERROR_STOP=1 -d c48_response <<'SQL'
 \getenv reader_password AI_GRAFANA_DB_PASSWORD
 SELECT 'CREATE ROLE c48_grafana_ai_reader NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='c48_grafana_ai_reader') \gexec
@@ -78,6 +78,10 @@ GRANT CONNECT ON DATABASE c48_response TO c48_grafana_ai_reader;
 GRANT USAGE ON SCHEMA public TO c48_grafana_ai_reader;
 SELECT format('GRANT SELECT ON %I TO c48_grafana_ai_reader', relname)
 FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ai_advisory','ai_advisory_comparison') \gexec
+SELECT 'GRANT SELECT (id, received_at) ON public.assistance_request TO c48_grafana_ai_reader'
+WHERE to_regclass('public.assistance_request') IS NOT NULL \gexec
+SELECT 'GRANT SELECT (singleton, shadow_enabled) ON public.ai_console_settings TO c48_grafana_ai_reader'
+WHERE to_regclass('public.ai_console_settings') IS NOT NULL \gexec
 SQL
 
 # Optional read-only role for postgres_exporter (profile observability). Created or re-keyed only when
