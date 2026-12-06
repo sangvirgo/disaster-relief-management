@@ -661,26 +661,6 @@ const logisticsDetails = {
     request: request(object({ donor_name: text, donor_phone: text, public_display_name: { type: 'boolean', default: false }, lines: item({ item_id: id, declared_quantity: quantity }, ['item_id', 'declared_quantity']) }, ['donor_name', 'donor_phone', 'lines'])),
     response: response(object({ id, public_code: text, status: { type: 'string', const: 'DECLARED' }, declaration_revision: { type: 'integer', const: 1 } }), 'Created donor declaration representation.'),
   },
-  logisticsDonationsIssueRecovery: {
-    parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } }],
-    request: request(object({ expected_version: version, reason: { type: 'string', maxLength: 1000 }, confirmation_basis: { type: 'string', maxLength: 1000 }, source_note: { anyOf: [{ type: 'string', maxLength: 1000 }, { type: 'null' }] } }, ['expected_version', 'reason', 'confirmation_basis']), {
-      expected_version: 3, reason: 'Đã xác minh qua số điện thoại', confirmation_basis: 'Đối chiếu với người quyên góp',
-    }),
-    response: response({ oneOf: [
-      object({ issuance_id: id, recovery_code: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$', description: 'One-use code shown only in the first issuance response.' }, expires_at: dateTime }, ['issuance_id', 'recovery_code', 'expires_at']),
-      object({ issuance_id: id, expires_at: dateTime }, ['issuance_id', 'expires_at']),
-    ] }, 'The code is valid for 30 minutes; an idempotent replay returns issuance metadata without the code.', {
-      issuance_id: '00000000-0000-4000-8000-000000000001', recovery_code: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', expires_at: '2026-10-15T12:30:00.000Z',
-    }, logisticsCommandResponseHeaders),
-  },
-  logisticsDonationsRecover: {
-    parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } }],
-    request: request(object({ public_code: { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{8,16}$' } }, ['public_code']), { public_code: 'ABCDEFGH' }),
-    response: response(object({ id, public_code: text, status: text, donor_user_id: id, capability_revoked: { type: 'boolean', const: true }, version }, ['id', 'public_code', 'status', 'donor_user_id', 'capability_revoked', 'version']), 'Delivery bound to the authenticated donor account.', {
-      id: '00000000-0000-4000-8000-000000000002', public_code: 'ABCDEFGH', status: 'DECLARED',
-      donor_user_id: '00000000-0000-4000-8000-000000000003', capability_revoked: true, version: 4,
-    }, logisticsCommandResponseHeaders),
-  },
   logisticsDonationsUploadEvidence: {
     parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } }],
     request: {
@@ -1259,8 +1239,6 @@ const routeErrorCodes = {
   logisticsDrivesResume: ['CAMPAIGN_NOT_ACTIVE', 'RESPONSE_UNAVAILABLE', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],
   logisticsDrivesClose: ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],
   logisticsDonationsCreateDelivery: ['QUANTITY_SCALE_INVALID', 'DRIVE_NOT_OPEN', 'DRIVE_WINDOW_CLOSED', 'ITEM_NOT_ON_DRIVE', 'DONATION_SECRET_INVALID', 'DONATION_SECRET_IN_USE', 'RATE_LIMITED'],
-  logisticsDonationsIssueRecovery: ['NOT_FOUND', 'FORBIDDEN', 'VERSION_CONFLICT', 'ALREADY_CLAIMED', 'VALIDATION_FAILED', 'IDEMPOTENCY_KEY_INVALID'],
-  logisticsDonationsRecover: ['NOT_FOUND', 'ALREADY_CLAIMED', 'VALIDATION_FAILED', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsDonationsUploadEvidence: ['NOT_FOUND', 'DONATION_SECRET_INVALID', 'EVIDENCE_LIMIT_REACHED', 'LENGTH_REQUIRED', 'PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA', 'STORAGE_UNAVAILABLE', 'RATE_LIMITED', 'VALIDATION_FAILED', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsDonationsDownloadEvidence: ['NOT_FOUND', 'UNAUTHENTICATED', 'DONATION_SECRET_INVALID', 'FORBIDDEN', 'STORAGE_UNAVAILABLE', 'VALIDATION_FAILED'],
   logisticsDonationsTrack: ['DONATION_SECRET_INVALID'],
@@ -1380,7 +1358,6 @@ function routeSecurity(service, routePath, method, operationId) {
   }
   if (operationId === 'logisticsDonationsClaim') return sessionSecurity(service, true).map((requirement) => ({ ...requirement, DonationSecret: [] }));
   if (operationId === 'logisticsDonationsUploadEvidence') return capabilitySecurity('DonationSecret', true, true);
-  if (operationId === 'logisticsDonationsRecover') return sessionSecurity(service, true).map((requirement) => ({ ...requirement, RecoveryCode: [] }));
   if (operationId === 'logisticsDonationsDownloadEvidence') return capabilitySecurity('DonationSecret', true, false);
   if (routePath.startsWith('/internal/')) return [{ ServiceToken: [] }];
   return sessionSecurity(service, write);
@@ -1398,7 +1375,7 @@ function requiresExactSecurity(service, routePath, operationId) {
     'logisticsDrivesPublicList', 'logisticsDrivesPublicDetail', 'logisticsDrivesPublicContributions', 'logisticsReportsPublicDonationSummary',
     'logisticsDonationsCreateDelivery', 'logisticsDonationsTrack', 'logisticsDonationsReviseDeclaration',
     'logisticsDonationsClaim', 'logisticsDonationsOpenDispute', 'logisticsDonationsUploadEvidence',
-    'logisticsDonationsIssueRecovery', 'logisticsDonationsRecover', 'logisticsDonationsDownloadEvidence',
+    'logisticsDonationsDownloadEvidence',
   ].includes(operationId);
 }
 

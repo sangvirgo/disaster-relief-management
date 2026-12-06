@@ -1056,26 +1056,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/donation-deliveries/{id}/recovery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * DonationsController.issueRecovery
-         * @description Route exported from backend/apps/logistics/src/drives/donations.controller.ts#DonationsController.issueRecovery. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
-         */
-        post: operations["logisticsDonationsIssueRecovery"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/evidence/{id}/download": {
         parameters: {
             query?: never;
@@ -1110,26 +1090,6 @@ export interface paths {
          * @description Route exported from backend/apps/logistics/src/drives/donations.controller.ts#DonationsController.uploadEvidence. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
          */
         post: operations["logisticsDonationsUploadEvidence"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/public/donations/recover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * DonationsController.recover
-         * @description Route exported from backend/apps/logistics/src/drives/donations.controller.ts#DonationsController.recover. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
-         */
-        post: operations["logisticsDonationsRecover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6662,114 +6622,6 @@ export interface operations {
             };
         };
     };
-    logisticsDonationsIssueRecovery: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "expected_version": 3,
-                 *       "reason": "Đã xác minh qua số điện thoại",
-                 *       "confirmation_basis": "Đối chiếu với người quyên góp"
-                 *     }
-                 */
-                "application/json": {
-                    expected_version: number;
-                    reason: string;
-                    confirmation_basis: string;
-                    source_note?: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description The code is valid for 30 minutes; an idempotent replay returns issuance metadata without the code. */
-            201: {
-                headers: {
-                    /** @description Prevents storage of the Logistics API result. */
-                    "Cache-Control"?: "no-store";
-                    /** @description Present as true when this response replays the original command result. */
-                    "Idempotent-Replay"?: "true";
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "issuance_id": "00000000-0000-4000-8000-000000000001",
-                     *       "recovery_code": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-                     *       "expires_at": "2026-10-15T12:30:00.000Z"
-                     *     }
-                     */
-                    "application/json": {
-                        /** Format: uuid */
-                        issuance_id: string;
-                        /** @description One-use code shown only in the first issuance response. */
-                        recovery_code: string;
-                        /** Format: date-time */
-                        expires_at: string;
-                    } | {
-                        /** Format: uuid */
-                        issuance_id: string;
-                        /** Format: date-time */
-                        expires_at: string;
-                    };
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     logisticsDonationsDownloadEvidence: {
         parameters: {
             query?: never;
@@ -6973,108 +6825,6 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    logisticsDonationsRecover: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "public_code": "ABCDEFGH"
-                 *     }
-                 */
-                "application/json": {
-                    public_code: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Delivery bound to the authenticated donor account. */
-            200: {
-                headers: {
-                    /** @description Prevents storage of the Logistics API result. */
-                    "Cache-Control"?: "no-store";
-                    /** @description Present as true when this response replays the original command result. */
-                    "Idempotent-Replay"?: "true";
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "00000000-0000-4000-8000-000000000002",
-                     *       "public_code": "ABCDEFGH",
-                     *       "status": "DECLARED",
-                     *       "donor_user_id": "00000000-0000-4000-8000-000000000003",
-                     *       "capability_revoked": true,
-                     *       "version": 4
-                     *     }
-                     */
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        public_code: string;
-                        status: string;
-                        /** Format: uuid */
-                        donor_user_id: string;
-                        /** @constant */
-                        capability_revoked: true;
-                        version: number;
-                    };
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Documented error response; clients branch on the stable code. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

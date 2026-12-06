@@ -15,7 +15,6 @@ import { ReceiptCountForm } from './ReceiptCountForm';
 import { toast } from '../../components/toast';
 import { receiptReviewState } from './receiptReviewState';
 import { operationRecordKey } from './recordKey';
-import { RecoveryIssue } from '../../components/RecoveryIssue';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Tabs } from '../../components/ui/Tabs';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -1262,18 +1261,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   onSuccess={counted}
                 />
               )}
-              {page === 'intake' &&
-                selected?.id &&
-                selected.version != null &&
-                rights.has('OPERATIONS_MANAGER') && (
-                  <details className="receipt-recovery"><summary>Hỗ trợ người quyên góp mất quyền truy cập</summary><RecoveryIssue
-                    key={`recovery-${selected.id}-${selected.version}`}
-                    service="logistics"
-                    path={`/donation-deliveries/${selected.id}/recovery`}
-                    version={selected.version}
-                    kind="donation"
-                  /></details>
-                )}
               {waitingOriginalCounterRecount && receiptId && (
                 <p className="notice">Biên nhận đang chờ người kiểm đếm lần 1 thực hiện đếm lại. Tài khoản đã tham gia đối soát/duyệt độc lập biên nhận này không thể tự kiểm đếm lại.</p>
               )}

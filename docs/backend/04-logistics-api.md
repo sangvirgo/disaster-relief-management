@@ -54,7 +54,7 @@ Public contribution list: `GET /public/donation-drives/{id}/contributions?cursor
 | `GET /evidence/{id}/download` | delivery owner/capability or scoped `DONATION_INTAKE`/`DONATION_REVIEW` | Re-authorizes every request. Returns a private signed URL valid 60 seconds; full path is `/api/v1/logistics/evidence/{id}/download` |
 | `POST /public/donations/{id}/claim` (Idem) | session + X-Donation-Secret (native Bearer remains Authorization) | binds `donor_user_id`, clears `capability_hash`, audited; `ALREADY_CLAIMED` |
 | `POST /donation-deliveries/{id}/assisted-declaration` (Idem · Ver) | `DONATION_INTAKE` in scope | walk-in/lost-secret: staff-created revision with `created_by_kind = STAFF_ASSISTED` (shown as "chưa có xác nhận của người quyên góp") |
-| `POST /donation-deliveries/{id}/capability/revoke` (Idem) | `DONATION_INTAKE` | audited revocation clears hash only; lost-secret ownership requires independent contact verification and one-use recovery code (§10), not claim with the lost secret |
+| `POST /donation-deliveries/{id}/capability/revoke` (Idem) | `DONATION_INTAKE` | audited revocation clears hash only; the one-use donation recovery flow was removed (user decision 2026-12-06); a donation declared as a guest whose secret is lost can no longer be linked to an account |
 
 Errors: `DRIVE_NOT_OPEN`, `ITEM_NOT_ON_DRIVE`, `DONATION_SECRET_INVALID` 400, `DONATION_SECRET_IN_USE` 409 (generic), `DECLARATION_LOCKED`, `ALREADY_CLAIMED`.
 
@@ -140,7 +140,6 @@ TC-15..19, TC-31, TC-DON-01..07/09, TC-DIST-01..04, TC-REC-01, TC-BE-05/09/15/17
 ## 10. Focused logic contracts and schema gate (plan §27)
 
 - POST /needs/{id}/increase (Idem/Ver, NEED_MANAGE+cycle scope), `{expected_version,quantity,reason}` sets a new requested total greater than current on OPEN eligible cycle. Initial original_quantity remains immutable; it is not a maximum. Remove requested<=original CHECK.
-- `POST /donation-deliveries/{id}/recovery` (Idem/Ver, `DONATION_INTAKE` + site scope), `{ expected_version, reason, confirmation_basis, source_note? }`: independently verifies contact and returns `issuance_id`, one-use `recovery_code`, and `expires_at`. `POST /public/donations/recover` (Idem, live session + `X-Recovery-Code`), `{ public_code }`: binds the unowned delivery to that donor once, consumes the code, and revokes the old capability. Store only the purpose-bound code hash; expiry is 30 minutes. An exact issuance replay returns metadata without the code; wrong or expired codes return generic `404 NOT_FOUND`. A phone/name alone is insufficient.
 - Stock-adjust request additionally accepts compensates_movement_id? only for same-balance OPENING/ADJUSTMENT with reserved delta0 and no receipt/commitment/handoff source. Derive exact opposite on_hand and validate supplied delta; unique once-only compensation. Operational corrections use their owning release/return/review path so commitments/receipts cannot drift.
 - Historical note: the earlier T0-S target-delta checklist predates the current Logistics migrations and tests. Current runtime checks cover local cycle_intent fences, campaign attribution, unique quantity-matched settlement, and the restricted-role stock writer.
 

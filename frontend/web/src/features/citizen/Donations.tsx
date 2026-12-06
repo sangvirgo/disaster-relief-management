@@ -199,17 +199,11 @@ export function Donations({ user }: { user: Me | null }) {
   const [disputeReason, setDisputeReason] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const disputeKey = useRef<string | null>(null);
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [recoveryPublicCode, setRecoveryPublicCode] = useState('');
-  const [recoveryMessage, setRecoveryMessage] = useState('');
-  const recoveryKey = useRef<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const [declarationTouched, setDeclarationTouched] = useState<Record<string, boolean>>({});
   const [declarationAttempted, setDeclarationAttempted] = useState(false);
   const [trackingTouched, setTrackingTouched] = useState<Record<string, boolean>>({});
   const [trackingAttempted, setTrackingAttempted] = useState(false);
-  const [recoveryTouched, setRecoveryTouched] = useState<Record<string, boolean>>({});
-  const [recoveryAttempted, setRecoveryAttempted] = useState(false);
   const [disputeTouched, setDisputeTouched] = useState(false);
   const [disputeAttempted, setDisputeAttempted] = useState(false);
   const declarationErrors: Record<string, string> = {};
@@ -244,12 +238,6 @@ export function Donations({ user }: { user: Me | null }) {
     : trackId.trim().length > 36 ? 'Định danh bản khai không được vượt quá 36 ký tự.'
       : !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackId.trim())
         ? 'Định danh bản khai không đúng định dạng.' : '';
-  const donationRecoveryPublicError = !recoveryPublicCode.trim() ? 'Mã bản khai công khai là bắt buộc.'
-    : recoveryPublicCode.length > 16 ? 'Mã bản khai công khai không được vượt quá 16 ký tự.'
-      : !/^[0-9A-HJKMNP-TV-Z]{8,16}$/i.test(recoveryPublicCode.trim()) ? 'Mã bản khai công khai không đúng định dạng.' : '';
-  const donationRecoveryCodeError = !recoveryCode.trim() ? 'Mã khôi phục một lần là bắt buộc.'
-    : recoveryCode.length > 43 ? 'Mã khôi phục không được vượt quá 43 ký tự.'
-      : !/^[A-Za-z0-9_-]{43}$/.test(recoveryCode.trim()) ? 'Mã khôi phục không đúng định dạng.' : '';
   const donationDisputeError = !disputeReason.trim() ? 'Nội dung cần rà soát là bắt buộc.'
     : disputeReason.length > 2000 ? 'Nội dung cần rà soát không được vượt quá 2.000 ký tự.' : '';
   const guestCredentials = user ? ('include' as const) : ('omit' as const);
@@ -537,34 +525,6 @@ export function Donations({ user }: { user: Me | null }) {
       setLoading(false);
     }
   }
-  async function recover(event: FormEvent) {
-    event.preventDefault();
-    setRecoveryAttempted(true);
-    if (donationRecoveryPublicError || donationRecoveryCodeError) return;
-    setLoading(true);
-    setRecoveryMessage('');
-    try {
-      recoveryKey.current ||= newCommandKey();
-      await api('logistics', '/public/donations/recover', {
-        method: 'POST',
-        body: { public_code: recoveryPublicCode.trim().toUpperCase() },
-        headers: { 'X-Recovery-Code': recoveryCode.trim() },
-        idempotencyKey: recoveryKey.current,
-      });
-      recoveryKey.current = null;
-      setRecoveryCode('');
-      setRecoveryTouched({});
-      setRecoveryAttempted(false);
-      setRecoveryMessage(
-        'Bản khai đã được gắn với tài khoản. Hãy tra cứu bằng định danh bản khai.'
-      );
-      setOwnedRevision((current) => current + 1);
-    } catch (cause) {
-      setRecoveryMessage(cause instanceof Error ? cause.message : 'Chưa khôi phục được bản khai.');
-    } finally {
-      setLoading(false);
-    }
-  }
   if (view === 'donation' || showCreatedTracking)
     return (
       <>{nav}
@@ -635,66 +595,6 @@ export function Donations({ user }: { user: Me | null }) {
             <p className="notice error" role="alert">
               {error}
             </p>
-          )}
-          {user && (
-            <details className="donation-recovery">
-              <summary>Khôi phục bản khai</summary>
-            <form className="form-stack command-form" onSubmit={recover} noValidate>
-              <h3>Khôi phục bản khai</h3>
-              <div className="donation-recovery__help">
-                <p>Dùng mục này nếu bạn đã gửi bản khai khi chưa đăng nhập nhưng bị mất định danh hoặc mã bảo mật. Nếu vẫn còn mã bảo mật, hãy tra cứu phiếu rồi chọn “Gắn bản khai với tài khoản” trong chi tiết phiếu.</p>
-                <ol>
-                  <li>Liên hệ nhân viên tiếp nhận của đợt quyên góp để xác minh họ tên và số điện thoại đã khai, rồi xin mã khôi phục. Mã chỉ được cấp cho bản khai chưa gắn với tài khoản.</li>
-                  <li>Nhập mã phiếu công khai và mã khôi phục bên dưới để gắn bản khai vào tài khoản của bạn.</li>
-                </ol>
-                <p>Mã khôi phục chỉ dùng một lần, hết hạn sau 30 phút; yêu cầu mã mới sẽ làm mã trước đó hết hiệu lực. Khi khôi phục thành công, mã bảo mật cũ bị thu hồi.</p>
-              </div>
-              <label>
-                <span>Mã bản khai công khai <span className="required-mark" aria-hidden="true">*</span></span>
-                <input
-                  name="donation-public-code"
-                  required
-                  maxLength={17}
-                  aria-invalid={Boolean((recoveryAttempted || recoveryTouched.publicCode) && donationRecoveryPublicError)}
-                  value={recoveryPublicCode}
-                  onChange={(event) => {
-                    setRecoveryPublicCode(event.target.value);
-                    setRecoveryTouched((current) => ({ ...current, publicCode: true }));
-                    recoveryKey.current = null;
-                  }}
-                  onBlur={() => setRecoveryTouched((current) => ({ ...current, publicCode: true }))}
-                  autoComplete="off"
-                />
-                {(recoveryAttempted || recoveryTouched.publicCode) && donationRecoveryPublicError && <small className="field-error" role="alert">{donationRecoveryPublicError}</small>}
-              </label>
-              <label>
-                <span>Mã khôi phục một lần <span className="required-mark" aria-hidden="true">*</span></span>
-                <input
-                  name="donation-recovery-code"
-                  required
-                  maxLength={44}
-                  aria-invalid={Boolean((recoveryAttempted || recoveryTouched.code) && donationRecoveryCodeError)}
-                  value={recoveryCode}
-                  onChange={(event) => {
-                    setRecoveryCode(event.target.value);
-                    setRecoveryTouched((current) => ({ ...current, code: true }));
-                    recoveryKey.current = null;
-                  }}
-                  onBlur={() => setRecoveryTouched((current) => ({ ...current, code: true }))}
-                  autoComplete="one-time-code"
-                />
-                {(recoveryAttempted || recoveryTouched.code) && donationRecoveryCodeError && <small className="field-error" role="alert">{donationRecoveryCodeError}</small>}
-              </label>
-              <button className="button secondary" disabled={loading || Boolean(donationRecoveryPublicError || donationRecoveryCodeError)}>
-                Gắn bản khai với tài khoản
-              </button>
-              {recoveryMessage && (
-                <p className="notice" role="status">
-                  {recoveryMessage}
-                </p>
-              )}
-            </form>
-            </details>
           )}
         </section>
         {tracking && trackingFor === accountKey && (

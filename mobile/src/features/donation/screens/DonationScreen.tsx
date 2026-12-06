@@ -254,13 +254,10 @@ export const DonationScreen: React.FC = () => {
   const [moreMyDonations, setMoreMyDonations] = useState<boolean>(false);
   const [loadingMoreMyDonations, setLoadingMoreMyDonations] = useState<boolean>(false);
   const [searchCode, setSearchCode] = useState<string>('');
-  const [donationRecoveryCode, setDonationRecoveryCode] = useState<string>('');
-  const [recoveryIdempotencyKey, setRecoveryIdempotencyKey] = useState<string>(generateUUID);
   const [trackingLoading, setTrackingLoading] = useState<boolean>(false);
   const [trackingResult, setTrackingResult] = useState<DonationTrackingDetail | null>(null);
   const [trackingError, setTrackingError] = useState<string | null>(null);
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
-  const [donationRecoveryError, setDonationRecoveryError] = useState<string | undefined>();
   const [isClaiming, setIsClaiming] = useState<boolean>(false);
   const [trackingCapabilityAvailable, setTrackingCapabilityAvailable] = useState<boolean>(false);
   const [claimedDonationIds, setClaimedDonationIds] = useState<string[]>([]);
@@ -952,45 +949,6 @@ export const DonationScreen: React.FC = () => {
     }
   };
 
-  const handleRecoverDonation = async () => {
-    const publicCode = searchCode.trim().toUpperCase();
-    if (!isPublicDonationCode(publicCode) || searchCode.length > 16) {
-      setTrackingCodeError(searchCode.length > 16
-        ? 'Mã biên nhận không được vượt quá 16 ký tự.'
-        : 'Mã biên nhận phải gồm 8–16 ký tự hợp lệ.');
-      return;
-    }
-    if (!donationRecoveryCode.trim()) {
-      setDonationRecoveryError('Mã khôi phục là bắt buộc.');
-      return;
-    }
-    if (!isValidTrackingSecret(donationRecoveryCode.trim())) {
-      setDonationRecoveryError('Mã khôi phục phải gồm đúng 43 ký tự hợp lệ.');
-      return;
-    }
-    setTrackingCodeError(undefined);
-    setDonationRecoveryError(undefined);
-    setTrackingLoading(true);
-    setTrackingResult(null);
-    setTrackingCapabilityAvailable(false);
-    try {
-      const recovered = await LogisticsApi.recoverDonation(publicCode, donationRecoveryCode.trim(), recoveryIdempotencyKey);
-      const detail = await LogisticsApi.trackDonation(recovered.id);
-      setTrackingError(null);
-      setTrackingResult(detail);
-      setTrackingCapabilityAvailable(false);
-      setClaimedDonationIds((current) => current.includes(detail.id) ? current : [...current, detail.id]);
-      setSearchCode(detail.id);
-      setDonationRecoveryCode('');
-      setRecoveryIdempotencyKey(generateUUID());
-      await loadRecentReceipts();
-    } catch (error) {
-      setTrackingError(getApiErrorMessage(error, 'Không thể khôi phục biên nhận. Hãy kiểm tra mã hoặc liên hệ kho tiếp nhận.'));
-    } finally {
-      setTrackingLoading(false);
-    }
-  };
-
   const handleOpenReportModal = async (drive: DonationDrive) => {
     setSelectedReportDrive(drive);
     setReportModalTab('SUMMARY');
@@ -1124,11 +1082,6 @@ export const DonationScreen: React.FC = () => {
     return Number(percent > 100n ? 100n : percent);
   };
 
-  const canRecoverDonation = Boolean(
-    isAuthenticated &&
-    trackingError &&
-    isPublicDonationCode(searchCode)
-  );
   const savedTrackingReceipt = trackingResult
     ? recentReceipts.find((receipt) => receipt.id === trackingResult.id || receipt.public_code === trackingResult.public_code)
     : undefined;
@@ -1151,8 +1104,6 @@ export const DonationScreen: React.FC = () => {
     !hasPositiveQuantity || hasInvalidQuantity
   ));
   const trackingLookupDisabled = trackingLoading || Boolean(donationQueryError(searchCode)) || !isValidDonationQuery(searchCode);
-  const recoverySubmitDisabled = trackingLoading || searchCode.length > 16 || donationRecoveryCode.length > 43 ||
-    !isPublicDonationCode(searchCode) || !isValidTrackingSecret(donationRecoveryCode);
   const disputeSubmitDisabled = isSubmittingDispute || !disputeReason.trim() || disputeReason.length > 2000;
 
   const getStatusBadge = (status: string) => {
@@ -1560,7 +1511,6 @@ export const DonationScreen: React.FC = () => {
                 onChangeText={(value) => {
                   setSearchCode(value);
                   setTrackingCodeError(donationQueryError(value));
-                  setDonationRecoveryError(undefined);
                   setTrackingResult(null);
                   setTrackingCapabilityAvailable(false);
                   setTrackingError(null);
@@ -1589,40 +1539,6 @@ export const DonationScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
             <FormFieldError message={trackingCodeError} />
-            {canRecoverDonation ? (
-              <View style={styles.recoveryBox}>
-                <Text style={styles.recoveryHint}>Để liên kết mã biên nhận công khai, cần mã khôi phục do kho tiếp nhận cấp.</Text>
-                <CompactTextInput
-                  label="Mã khôi phục"
-                  required
-                  style={[styles.searchInput, { flex: 0 }]}
-                  placeholder="Mã khôi phục"
-                  placeholderTextColor={THEME.colors.text.muted}
-                  value={donationRecoveryCode}
-                  onChangeText={(value) => {
-                    setDonationRecoveryCode(value);
-                    setDonationRecoveryError(getTrackingSecretError(value, 'Mã khôi phục'));
-                  }}
-                  onBlur={() => {
-                    setDonationRecoveryError(!donationRecoveryCode.trim()
-                      ? 'Mã khôi phục là bắt buộc.'
-                      : getTrackingSecretError(donationRecoveryCode, 'Mã khôi phục'));
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={44}
-                  secureTextEntry
-                />
-                <FormFieldError message={donationRecoveryError} />
-                <TouchableOpacity
-                  style={[styles.searchButton, { marginLeft: 0, marginTop: 8, alignSelf: 'flex-start' }, recoverySubmitDisabled && { opacity: 0.5 }]}
-                  onPress={handleRecoverDonation}
-                  disabled={recoverySubmitDisabled}
-                >
-                  {trackingLoading ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.searchButtonText}>Khôi phục biên nhận</Text>}
-                </TouchableOpacity>
-              </View>
-            ) : null}
             <FormFieldError message={trackingError ?? undefined} />
           </View>
 
@@ -2988,17 +2904,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.sm,
     fontWeight: '700',
     color: THEME.colors.text.primary,
-  },
-  recoveryBox: {
-    backgroundColor: THEME.colors.primary.bg,
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 10,
-  },
-  recoveryHint: {
-    color: THEME.colors.text.secondary,
-    fontSize: THEME.typography.fontSizes.xs,
-    marginBottom: 8,
   },
   searchButton: {
     flexDirection: 'row',

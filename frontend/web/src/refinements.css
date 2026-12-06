@@ -1227,9 +1227,6 @@
   .donation-tracking-dialog .donation-declaration-table th:first-child,
   .donation-tracking-dialog .donation-declaration-table td:first-child { width: 60%; }
 }
-.donation-recovery > summary { list-style: none; color: #2563eb; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 10px 0; }
-.donation-recovery > summary::-webkit-details-marker { display: none; }
-.donation-recovery > summary::marker { content: ''; }
 .donation-owned-list .record small { display: block; margin-top: 5px; }
 .donation-layout .record-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .donation-drive-card { display: block; padding: 18px; min-width: 0; max-width: 100%; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }

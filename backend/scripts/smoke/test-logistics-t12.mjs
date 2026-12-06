@@ -279,41 +279,8 @@ try {
     });
     expectVietnameseError(revokedTrack, 400, 'DONATION_SECRET_INVALID');
 
-    const recoveryKey = key();
-    const recoveryBody = {
-      expected_version: revoked.value.version,
-      reason: 'Người quyên góp báo mất mã theo dõi.',
-      confirmation_basis: 'Đối chiếu lại số điện thoại đã đăng ký.',
-      source_note: 'Gọi lại số điện thoại trong hồ sơ.',
-    };
-    const issued = await call(logisticsUrl, `donation-deliveries/${staffDelivery.result.value.id}/recovery`, {
-      method: 'POST', actor: intakeOnly, idempotencyKey: recoveryKey, body: recoveryBody,
-    });
-    expectSuccess(issued, 201);
-    assert.equal(typeof issued.value.recovery_code, 'string');
-    const issuedReplay = await call(logisticsUrl, `donation-deliveries/${staffDelivery.result.value.id}/recovery`, {
-      method: 'POST', actor: intakeOnly, idempotencyKey: recoveryKey, body: recoveryBody,
-    });
-    expectSuccess(issuedReplay, 201);
-    assert.equal(issuedReplay.headers.get('idempotent-replay'), 'true');
-    assert.equal(Object.hasOwn(issuedReplay.value, 'recovery_code'), false);
-
-    const recoveryRequest = { public_code: staffDelivery.result.value.public_code };
-    const wrongCode = await call(logisticsUrl, 'public/donations/recover', {
-      method: 'POST', actor: donor, idempotencyKey: key(), body: recoveryRequest,
-      headers: { 'X-Recovery-Code': randomBytes(32).toString('base64url') },
-    });
-    expectVietnameseError(wrongCode, 404, 'NOT_FOUND');
-    const recovered = await call(logisticsUrl, 'public/donations/recover', {
-      method: 'POST', actor: donor, idempotencyKey: key(), body: recoveryRequest,
-      headers: { 'X-Recovery-Code': issued.value.recovery_code },
-    });
-    expectSuccess(recovered, 200);
-    assert.equal(recovered.value.donor_user_id, donor.id);
-    assert.equal(recovered.value.capability_revoked, true);
-
     const png = Buffer.concat([VALID_PNG, Buffer.from('T12 evidence')]);
-    const evidence = await callMultipart(logisticsUrl, `public/donations/${staffDelivery.result.value.id}/evidence`, {
+    const evidence = await callMultipart(logisticsUrl, `public/donations/${first.result.value.id}/evidence`, {
       actor: donor, file: png, idempotencyKey: key(),
     });
     if (evidence.status === 503 && evidence.value?.code === 'STORAGE_UNAVAILABLE') {
@@ -327,7 +294,7 @@ try {
     assert.equal(download.value.expires_in, 60);
     assert.equal(typeof download.value.url, 'string');
 
-    console.log('PASS Logistics T12 public drives, lifecycle, declarations, revisions, disputes, claim, assisted entry, recovery, and capability revocation');
+    console.log('PASS Logistics T12 public drives, lifecycle, declarations, revisions, disputes, claim, assisted entry, and capability revocation');
   }
 } finally {
   await logisticsDb.end();

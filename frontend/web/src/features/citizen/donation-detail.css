@@ -5,9 +5,6 @@
 .donation-tracking-heading p strong { color: var(--color-text-primary); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .donation-lookup-details { margin: 12px 0 20px; color: var(--color-text-secondary); font-size: 13px; }
 .donation-lookup-details > summary { cursor: pointer; width: fit-content; }
-.donation-recovery__help { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #d6e5f8; border-radius: 10px; background: #f5f9ff; color: var(--color-text-secondary); font-size: 13px; line-height: 1.55; }
-.donation-recovery__help p, .donation-recovery__help ol { margin: 0; }
-.donation-recovery__help ol { padding-left: 20px; }
 .donation-confirmation-evidence-note { margin: 12px 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }
 .donation-tracking-dialog > h3 { font-size: 15px; margin: 0 0 10px; }
 .donation-tracking-dialog .donation-declaration-table { margin-bottom: 12px; }

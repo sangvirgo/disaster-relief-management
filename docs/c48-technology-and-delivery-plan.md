@@ -2473,7 +2473,7 @@ This review preserves Sections 1–26, technology comparisons, architecture, dia
 | TC-LOGIC-07 | Pooled drives A50/B50 plus opening20, final delivery30: accepted A50/B50, separately attributed distribution30; FR-REC-01 |
 | TC-LOGIC-08 | Accepted50/held5 posted: new count55 requires independent review then posts5 once; FR-DON-04 |
 | TC-LOGIC-09 | Restricted app role can insert valid movement through hardened writer but cannot directly alter balance/history; FR-LOG-02 |
-| TC-LOGIC-10 | Staff-assisted account binding uses a one-time recovery code; SOS tracking supports the code and exact-phone guest lookup while donation access keeps its separate secret; FR-REQ-02/FR-DON-05 |
+| TC-LOGIC-10 | SOS account binding uses a one-time recovery code (donation recovery removed 2026-12-06); SOS tracking supports the code and exact-phone guest lookup while donation access keeps its separate secret; FR-REQ-02/FR-DON-05 |
 | TC-LOGIC-11 | Delayed seal prechecked PENDING resumes after abort and fails local ABORTED fence; TC-BE-17/18 |
 | TC-LOGIC-12 | Offer/admit races attribution edit; winner fixes cycle attribution, reopen preserves old cycle; TC-BE-23 |
 | TC-LOGIC-13 | Piece1.0004 rejected before cast; finite decimals only; need10 increases15 preserving original10; FR-LOG-05 |

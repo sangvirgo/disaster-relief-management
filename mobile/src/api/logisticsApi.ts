@@ -275,15 +275,6 @@ export const LogisticsApi = {
     return response.data;
   },
 
-  async recoverDonation(publicCode: string, recoveryCode: string, idempotencyKey = generateUUID()): Promise<{ id: string; public_code: string }> {
-    const response = await apiClient.post<{ id: string; public_code: string }>(
-      '/logistics/public/donations/recover',
-      { public_code: publicCode.trim().toUpperCase() },
-      { headers: { 'Idempotency-Key': idempotencyKey, 'X-Recovery-Code': recoveryCode.trim() } }
-    );
-    return response.data;
-  },
-
   // Mở khiếu nại kiểm đếm nếu phát hiện sai sót kiểm đếm tại kho (POST /logistics/public/donations/:id/disputes)
   async openDonationDispute(donationId: string, reason: string, donationSecret?: string): Promise<any> {
     const headers: Record<string, string> = {

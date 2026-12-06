@@ -4,7 +4,7 @@ import {
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import {
-  CreateDonationDeliveryDto, DeclarationRevisionDto, DonationRecoveryIssueDto, DonationRecoveryRedeemDto,
+  CreateDonationDeliveryDto, DeclarationRevisionDto,
   GuestDonationLookupDto, MyDonationPageQueryDto, OpenDonationDisputeDto,
 } from './donations.dto';
 import { DonationCommandRequest, DonationsService } from './donations.service';
@@ -19,21 +19,6 @@ export class DonationsController {
     private readonly queries: DonationsQueriesService,
     private readonly attachments: DonationAttachmentsService,
   ) {}
-
-  @Post('public/donations/recover')
-  @HttpCode(HttpStatus.OK)
-  @UseInterceptors(IdempotencyKeyInterceptor)
-  async recover(
-    @Body() dto: DonationRecoveryRedeemDto,
-    @Headers('x-recovery-code') recoveryCode: string | undefined,
-    @Req() request: DonationCommandRequest,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    noStore(response);
-    const result = await this.donations.recover(dto, recoveryCode, request);
-    replay(response, result.replay);
-    return result.value;
-  }
 
   @Post('public/donations/:id/evidence')
   @HttpCode(HttpStatus.CREATED)
@@ -163,21 +148,6 @@ export class DonationsController {
   ) {
     noStore(response);
     const result = await this.donations.revokeCapability(id, request);
-    replay(response, result.replay);
-    return result.value;
-  }
-
-  @Post('donation-deliveries/:id/recovery')
-  @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(IdempotencyKeyInterceptor)
-  async issueRecovery(
-    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
-    @Body() dto: DonationRecoveryIssueDto,
-    @Req() request: DonationCommandRequest,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    noStore(response);
-    const result = await this.donations.issueRecovery(id, dto, request);
     replay(response, result.replay);
     return result.value;
   }
