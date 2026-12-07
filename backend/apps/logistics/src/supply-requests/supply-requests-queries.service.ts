@@ -167,8 +167,8 @@ export class SupplyRequestsQueriesService {
     values.push(limit + 1);
     const order = ascending ? 'ASC' : 'DESC';
     const select = supplyRequestSelect.replace(
-      'SELECT s.id,',
-      `SELECT to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,s.id,`,
+      'SELECT ',
+      `SELECT to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,`,
     );
     const rows = await this.dataSource.query(
       `${select} WHERE ${where.join(' AND ')} ORDER BY s.created_at ${order},s.id ${order} LIMIT $${values.length}`,

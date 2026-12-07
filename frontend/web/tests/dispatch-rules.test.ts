@@ -12,6 +12,7 @@ test('routes only deliveries and groups', () => {
   assert.equal(usesRoute(rescue, 1, false), false);
   assert.equal(usesRoute(combined, 1, false), false);
   assert.equal(usesRoute(rescue, 2, false), true);
+  assert.equal(usesRoute({ ...delivery, needs_rescue: null }, 1, false), false);
   assert.equal(usesRoute({ ...delivery, campaign_id: null }, 1, false), false);
 });
 

@@ -779,7 +779,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 {page === 'drives' && <><th scope="col">Nhu cầu và tiến độ</th><th scope="col">Lượt đóng góp</th></>}
                 <th scope="col">{page === 'drives' ? 'Thời gian' : isDisputeList ? 'Mở lúc' : isMergedReview ? 'Thời gian' : 'Tiếp nhận lúc'}</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{items.map((item) => <tr key={operationRecordKey(item)}>
-                <th scope="row">{page === 'review' && !isDisputeItem(item) ? <button type="button" className="table-row-link" onClick={() => { setDetailTab('overview'); setSelected(item); }}>{recordTitle(page, item)}</button> : page === 'assets' && asset === 'warehouses' && item.id
+                <th scope="row" className={page === 'review' && !isDisputeItem(item) ? 'operations-record-table__receipt-code' : undefined}>{page === 'review' && !isDisputeItem(item) ? <button type="button" className="table-row-link" onClick={() => { setDetailTab('overview'); setSelected(item); }}>{recordTitle(page, item)}</button> : page === 'assets' && asset === 'warehouses' && item.id
                   ? <a className="table-row-link" href={`?workspace=operations&page=assets&view=warehouses&warehouse_id=${encodeURIComponent(item.id)}&warehouse_name=${encodeURIComponent(recordTitle(page, item))}`} aria-label={`Xem tồn kho ${recordTitle(page, item)}`}>{recordTitle(page, item)}</a>
                   : recordTitle(page, item)}
                   {page === 'drives' && <small className="drive-row__meta">

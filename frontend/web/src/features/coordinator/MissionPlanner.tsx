@@ -30,7 +30,7 @@ type Sos = {
   pending_supplement?: boolean;
   people_affected?: number | null;
   campaign_id?: string | null;
-  needs_rescue?: boolean;
+  needs_rescue?: boolean | null;
   needs_relief_supplies?: boolean;
   approx_location?: { latitude: number; longitude: number };
 };

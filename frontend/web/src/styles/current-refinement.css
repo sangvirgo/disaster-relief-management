@@ -147,6 +147,11 @@
  .volunteer-mission-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 .supply-page .supply-queue.card { min-width: 0; }
+.supply-page, .admin-team-management, .admin-team-management > .coordinator-team-list-card { min-width: 0; max-width: 100%; }
+.admin-team-management .team-table-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
+.admin-team-management .list-toolbar, .admin-team-management .list-filters,
+.supply-page .list-toolbar, .supply-page .list-filters { min-width: 0; max-width: 100%; }
+.coordinator-team-list-card .team-list-intro, .supply-page .supply-queue__hint { min-width: 0; overflow-wrap: anywhere; }
 .supply-page .list-filters { box-sizing: border-box; max-width: 100%; }
 .supply-page .supply-queue__summary { display: none; }
 .supply-page .supply-table-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }

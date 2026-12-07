@@ -176,8 +176,23 @@ export const statusLabels: Record<string, string> = {
   MISSION_ROUTE_PROGRESS: 'Đã đồng bộ tiến độ tuyến nhiệm vụ với SOS',
   TEAM_ASSIGNED: 'Đã phân công đội cứu trợ',
   TEAM_EN_ROUTE: 'Đội cứu trợ đang đến hiện trường',
+  PRIORITY_CHANGED: 'Mức ưu tiên SOS đã được điều chỉnh',
+  PRIORITY_REDUCED: 'Mức ưu tiên SOS đã được giảm',
+  RESOLUTION_INTENT_ADOPTED: 'Đã tiếp tục xác nhận kết quả xử lý',
+  RESOLUTION_ABORTED: 'Đã hủy thao tác kết thúc xử lý',
+  CANCELLATION_ABORTED: 'Đã hủy thao tác hủy yêu cầu',
+  REQUEST_STATUS_CHANGED: 'Trạng thái SOS đã thay đổi',
   RESOLUTION_INTENT_CREATED: 'Đang xác nhận kết quả xử lý',
   RESOLUTION_ABORT_REQUESTED: 'Đã hủy xác nhận kết quả xử lý',
+  CLAIM_TAKEN_OVER: 'Hồ sơ SOS đã được điều phối viên khác tiếp nhận',
+  REQUEST_OVERDUE: 'SOS cần được xử lý sớm',
+  MISSION_OFFER_OVERDUE: 'Nhiệm vụ chờ nhận quá lâu',
+  MISSION_ROUTE_READY: 'Tuyến nhiệm vụ đã sẵn sàng',
+  MISSION_ROUTE_FAILED: 'Chưa tính được tuyến nhiệm vụ',
+  CLAIMED: 'Điều phối viên đã nhận xử lý hồ sơ SOS',
+  CLAIM_RELEASED: 'Điều phối viên đã trả hồ sơ SOS về hàng đợi',
+  REQUEST_CLAIMED: 'Điều phối viên đã nhận xử lý hồ sơ SOS',
+  TRACKING_SECRET_REVOKED: 'Đã thu hồi mã theo dõi SOS',
 };
 export const label = (value: unknown): string =>
   value == null || value === ''

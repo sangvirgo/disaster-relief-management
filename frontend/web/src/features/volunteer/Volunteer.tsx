@@ -1,6 +1,7 @@
 import { BackLink } from '../../components/BackLink';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { missionCode } from '../coordinator/missionCode';
+import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -74,22 +75,6 @@ const missionDetailTabs: { id: MissionDetailTab; label: string }[] = [
   { id: 'history', label: 'Ảnh & lịch sử' },
 ];
 type Notice = ResponseComponents['schemas']['Notice'];
-
-const noticeNames: Record<string, string> = {
-  MISSION_FAILED: 'Nhiệm vụ gặp trở ngại, cần điều phối viên rà soát',
-  MISSION_ROUTE_READY: 'Tuyến nhiệm vụ đã sẵn sàng',
-  MISSION_ROUTE_FAILED: 'Chưa tính được tuyến nhiệm vụ',
-  MISSION_OFFERED: 'Có nhiệm vụ mới',
-  MISSION_OFFER_PENDING: 'Nhiệm vụ đang chờ đội tiếp nhận',
-  MISSION_OFFER_OVERDUE: 'Nhiệm vụ chờ nhận quá lâu',
-  MISSION_OVERDUE: 'Nhiệm vụ cần chú ý',
-  MISSION_ACCEPTED: 'Nhiệm vụ đã được nhận',
-  REQUEST_UPDATED: 'Yêu cầu đã cập nhật',
-  REQUEST_STATUS_CHANGED: 'Trạng thái SOS đã thay đổi',
-  REQUEST_OVERDUE: 'SOS cần được xử lý sớm',
-  DONATION_COUNTED: 'Vật phẩm đã kiểm đếm',
-  DONATION_REVIEWED: 'Đóng góp đã được duyệt',
-};
 
 function positionAge(ageSeconds: number): string {
   if (ageSeconds < 3600) return `${Math.max(1, Math.round(ageSeconds / 60))} phút`;
@@ -217,7 +202,8 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
-          <th scope="row">{typeof item.payload.tracking_code === 'string' ? `SOS ${item.payload.tracking_code}: ${typeof item.payload.text_code === 'string' && item.notice_type === 'REQUEST_STATUS_CHANGED' ? label(item.payload.text_code) : noticeNames[item.notice_type] || 'Có cập nhật mới'}` : noticeNames[item.notice_type] || 'Có cập nhật mới'}<small>{typeof item.payload.mission_id === 'string' ? missionCode(item.payload.mission_id) : typeof item.payload.request_id === 'string' && typeof item.payload.tracking_code !== 'string' ? 'Hồ sơ SOS' : ''}</small></th>
+          <th scope="row">{noticeTitle(item.notice_type, typeof item.payload.text_code === 'string' ? item.payload.text_code : undefined)}
+            <small>{noticeSubtitle(item.payload, missionCode)}</small></th>
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">

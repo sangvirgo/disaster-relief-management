@@ -1,4 +1,4 @@
-type Needs = { campaign_id?: string | null; needs_rescue?: boolean; needs_relief_supplies?: boolean };
+type Needs = { campaign_id?: string | null; needs_rescue?: boolean | null; needs_relief_supplies?: boolean };
 type Point = { latitude: number; longitude: number };
 
 /**
@@ -8,7 +8,7 @@ type Point = { latitude: number; longitude: number };
 export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boolean): boolean {
   if (!anchor.campaign_id) return false;
   if (selectedCount > 1) return true;
-  return !forceDirect && Boolean(anchor.needs_relief_supplies) && !anchor.needs_rescue;
+  return !forceDirect && Boolean(anchor.needs_relief_supplies) && anchor.needs_rescue === false;
 }
 
 /** One mission carries at most one P1 SOS. */

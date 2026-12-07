@@ -12,6 +12,7 @@ import { Button } from '../../components/ui/Button';
 import { confirmAction } from '../../components/confirmAction';
 import { Card } from '../../components/ui/Card';
 import { clearSosDraft, readSosDraft, writeSosDraft, type SosDraft } from './sosDraft';
+import { shouldShowClientValidation } from './sosFormValidation';
 
 // Versioned demo catalog: docs/backend/seed/seed-response.sql (2026-10-18).
 // Replace with a public category contract before non-demo deployment.
@@ -358,14 +359,14 @@ export function SosForm({
       setBusy(false);
     }
   }
-  const fieldMessage = (field: string, showImmediately = false) => {
+  const fieldMessage = (field: string) => {
     const message = fieldError?.field === field ? fieldError.message : clientErrors[field];
-    return message && (showImmediately || attempted || touched[field])
+    return message && shouldShowClientValidation(attempted, Boolean(touched[field]))
       ? <span className="sos-field-error" role="alert">{message}</span>
       : null;
   };
   const fieldInvalid = (field: string) =>
-    fieldError?.field === field || Boolean((field === 'category' || attempted || touched[field]) && clientErrors[field]);
+    fieldError?.field === field || Boolean(shouldShowClientValidation(attempted, Boolean(touched[field])) && clientErrors[field]);
   const submitHint = clientErrors.category || fieldError?.field === 'category'
     ? null
     : fieldError?.message || Object.values(clientErrors)[0];
@@ -471,8 +472,10 @@ export function SosForm({
                   aria-invalid={fieldInvalid('category')}
                   required
                   value={category}
+                  onBlur={() => setTouched((current) => ({ ...current, category: true }))}
                   onChange={(e) => {
                     setCategory(e.target.value);
+                    setTouched((current) => ({ ...current, category: true }));
                     pending.current = null;
                   }}
                 >
@@ -483,7 +486,7 @@ export function SosForm({
                     </option>
                   ))}
                 </select>
-                {fieldMessage('category', true)}
+                {fieldMessage('category')}
               </label>
             <label className="sos-danger-check">
               <span className="sos-danger-symbol" aria-hidden="true">!</span>

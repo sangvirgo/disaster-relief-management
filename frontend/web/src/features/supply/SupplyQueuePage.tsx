@@ -123,7 +123,6 @@ export function SupplyQueuePage() {
 
   return (
     <div className="operations-workspace supply-page">
-      <SupplyReturnsQueue />
       <section className="card supply-queue">
         <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
           searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading}
@@ -170,6 +169,7 @@ export function SupplyQueuePage() {
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} count={rows.length} noun="yêu cầu"
           onPrev={prevPage} onNext={() => setCursor(next)} />
       </section>
+      <SupplyReturnsQueue />
       {dialog?.mode === 'handover' && <HandOverDialog row={dialog.row} onClose={() => setDialog(null)}
         onDone={() => finished(`Đã giao hàng cho ${dialog.row.team_name}. Tồn kho đã được trừ.`)} onStale={() => { setDialog(null); setRevision((value) => value + 1); }} />}
       {dialog?.mode === 'cancel' && <CancelDialog row={dialog.row} onClose={() => setDialog(null)}

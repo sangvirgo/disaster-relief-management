@@ -25,6 +25,7 @@ import { RequestTimeline } from './RequestTimeline';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
+import { completedMissionNotice, rescueNeedLabel } from './missionSummary';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
@@ -141,7 +142,7 @@ type Detail = QueueItem & {
   description?: string | null;
   report_mode: string;
   campaign_id?: string | null;
-  needs_rescue: boolean;
+  needs_rescue: boolean | null;
   needs_relief_supplies: boolean;
   reporter: { user_id?: string | null; name?: string | null; contact_phone?: string | null };
   subject: {
@@ -1272,7 +1273,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </div>
               {activeTab !== 'dispatch' && completedInCurrentCycle && !detail.active_missions?.items.length &&
                 !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
-                  <p className="notice" role="status">Đội đã hoàn thành nhiệm vụ cứu hộ. SOS chưa kết thúc{detail.needs_relief_supplies ? '; nhu cầu vật tư được theo dõi riêng.' : '.'}</p>
+                  <p className="notice" role="status">{completedMissionNotice(
+                    detail.mission_history?.items.find((mission) => mission.id === completionCheck?.missionId)?.mission_kind,
+                    detail.needs_relief_supplies,
+                  )}</p>
                 )}
               {activeTab !== 'dispatch' && unreviewedFailures.length > 0 && <p className="notice warning" role="status">
                 Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
@@ -1342,7 +1346,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {detail.subject.children_count != null && detail.subject.children_count > 0 ? ` · ${detail.subject.children_count} trẻ em` : ''}
                   {detail.subject.elderly_count != null && detail.subject.elderly_count > 0 ? ` · ${detail.subject.elderly_count} người cao tuổi` : ''}
                 </dd></div>
-                <div><dt>Cứu hộ</dt><dd>{detail.needs_rescue ? 'Cần cứu hộ' : 'Chưa khai báo'}</dd></div>
+                <div><dt>Cứu hộ</dt><dd>{rescueNeedLabel(detail.needs_rescue)}</dd></div>
                 <div><dt>Hình thức</dt><dd>{detail.report_mode === 'PROXY' ? 'Báo hộ người ở nơi khác' : 'Tự báo / báo cho gia đình'}</dd></div>
                 <div><dt>Người báo</dt><dd>{detail.reporter.name || 'Chưa có tên'}{detail.reporter.contact_phone ? ` · ${detail.reporter.contact_phone}` : ' · Chưa có số liên hệ'}</dd></div>
                 <div><dt>Khu vực</dt><dd><NearbyAddress coordinates={detail.subject.location?.coordinates} /></dd></div>
