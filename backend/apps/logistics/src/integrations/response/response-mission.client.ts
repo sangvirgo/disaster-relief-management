@@ -8,6 +8,7 @@ export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 
 
 /** Allowlisted projection returned by Response GET /internal/missions/:id. No contact data or free text. */
 export interface ResponseMission {
+  blocked_pickup_request_ids?: string[];
   external_team?: boolean;
   is_routed?: boolean;
   route_state?: string | undefined;
@@ -39,12 +40,15 @@ export class LogisticsResponseMissionClient {
     private readonly identity: LogisticsIdentityService,
   ) {}
 
-  async getMission(id: string, targetRequestId?: string): Promise<ResponseMission> {
+  async getMission(id: string, targetRequestId?: string, forPickup = false): Promise<ResponseMission> {
     if (!uuidPattern.test(id)) throw new AppError('SUPPLY_MISSION_NOT_FOUND', { status: 404 });
+    const query = new URLSearchParams();
+    if (targetRequestId) query.set('request_id', targetRequestId);
+    if (forPickup) query.set('for_pickup', 'true');
     let result;
     try {
       const token = await this.identity.serviceToken('response');
-      result = await this.client.get<unknown>(`/api/v1/response/internal/missions/${encodeURIComponent(id)}${targetRequestId ? '?request_id=' + encodeURIComponent(targetRequestId) : ''}`, {
+      result = await this.client.get<unknown>(`/api/v1/response/internal/missions/${encodeURIComponent(id)}${query.size ? '?' + query : ''}`, {
         headers: { authorization: `Bearer ${token}` },
       });
     } catch (error) {
@@ -62,7 +66,10 @@ export class LogisticsResponseMissionClient {
         !Number.isInteger(value.work_cycle) || !(MISSION_STATUSES as readonly string[]).includes(String(value.status)) ||
         !(campaignId === null || typeof campaignId === 'string') || !Array.isArray(members) ||
         !members.every((member) => typeof member === 'string')) throw unavailable();
+    const blocked = value.blocked_pickup_request_ids;
+    if (forPickup && (!Array.isArray(blocked) || !blocked.every((requestId) => typeof requestId === 'string'))) throw unavailable();
     return {
+      ...(Array.isArray(blocked) ? { blocked_pickup_request_ids: blocked as string[] } : {}),
       ...(value.external_team === true ? { external_team: true } : {}),
       ...(value.is_routed === true ? { is_routed: true,
       route_state: typeof value.route_state==='string'?value.route_state:undefined,

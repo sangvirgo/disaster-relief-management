@@ -9,7 +9,7 @@ import {lockCycle,persistEstimateBatch} from '../needs/need-estimate-batch';
 import { AppError } from '@c48/technical/errors/errors';
 import { LogisticsServiceTokenGuard } from '../auth/logistics-service-token.guard';
 import { LogisticsResponseMissionClient } from '../integrations/response/response-mission.client';
-import { chooseWarehouse, type WarehouseCandidate } from './supply-requests.helpers';
+import { chooseWarehouse, lockMissionSupply, type WarehouseCandidate } from './supply-requests.helpers';
 import { quantityUnits, decimalFromUnits } from '../common/quantity';
 
 class SupplyTargetDto {
@@ -126,15 +126,18 @@ export class MissionSupplyRoutingController {
   async pickup(@Param('id', new ParseUUIDPipe()) id: string) {
     const mission = await this.missions.getMission(id);
     const targets = mission.is_routed ? mission.supply_targets || [] : [{ request_id: mission.request_id }];
-    const rows = await this.db.query(
-      `SELECT t.request_id,s.status,t.delivered_at,
+    const rows = await this.db.transaction(async (manager) => {
+      await lockMissionSupply(manager, id);
+      return manager.query(
+        `SELECT t.request_id,s.status,t.delivered_at,
         EXISTS (SELECT 1 FROM supply_request_line l JOIN commitment cm ON cm.id=l.commitment_id
           WHERE l.supply_request_id=s.id AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS outstanding
       FROM supply_request s
-      JOIN supply_request_target t ON t.supply_request_id=s.id
-      WHERE s.mission_id=$1 AND s.routed_delivery AND s.status IN ('READY','HANDED_OVER') ORDER BY s.created_at DESC`,
-      [id],
-    );
+      LEFT JOIN supply_request_target t ON t.supply_request_id=s.id
+      WHERE s.mission_id=$1 AND (s.routed_delivery OR s.status='READY') AND s.status IN ('READY','HANDED_OVER') ORDER BY s.created_at DESC`,
+        [id],
+      );
+    });
     return {
       targets: targets.map((t) => ({
         request_id: t.request_id,

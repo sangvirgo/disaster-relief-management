@@ -4,6 +4,7 @@ import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { missionCode } from './missionCode';
 import { hasCurrentFailureReview } from './missionFailureReview';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
+import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
 import { loadTeamReporter, saveTeamReporter } from './teamReporter';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -178,6 +179,7 @@ type Detail = QueueItem & {
       created_at: string;
       team_id: string;
       team_name: string;
+      team_reporting_mode?: string;
       suggested_team_id?: string | null;
       override_reason?: string | null;
       last_status?: string | null;
@@ -593,6 +595,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   } | null>(null);
   const [showAdditionalDispatch, setShowAdditionalDispatch] = useState(false);
   const [closeoutOpen, setCloseoutOpen] = useState(false);
+  const [supplyMissionId, setSupplyMissionId] = useState<string | null>(null);
   // Per-viewer convenience: hide the map column (button or the M key) to give the record the full width.
   const [mapHidden, setMapHidden] = useState(() => { try { return window.localStorage.getItem('c48:sos-map-hidden') === '1'; } catch { return false; } });
   const toggleMap = useCallback(() => setMapHidden((value) => {
@@ -1289,7 +1292,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </p>}
             </header>
             {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
-                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" onClose={() => setCloseoutOpen(false)}>
+                  <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" scrollBody onClose={() => setCloseoutOpen(false)}>
                   <div className="sos-closeout">
                   <AsyncRequestForm
                   key={`resolve-${detail.id}-${detail.version}`}
@@ -1946,7 +1949,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               build: values => ({ expected_version: detail.version, request_id: detail.id,
                                 disposition: values.disposition, reason: values.reason,
                                 ...(values.disposition === 'REPLACED' ? { replacement_mission_id: values.replacement_mission_id } : {}) }),
-                            }) : '—'}</td>
+                            }) : !mission.is_routed && mission.status === 'CANCELLED' && mission.team_reporting_mode === 'APP'
+                              ? <button type="button" className="button secondary small" onClick={() => setSupplyMissionId(mission.id)}>Xem hàng cứu trợ</button>
+                              : '—'}</td>
                           </tr>
                         );
                       })}
@@ -1956,6 +1961,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </section></details>
             )}
             </div>
+            {supplyMissionId && detail.mission_history?.items.some(mission => mission.id === supplyMissionId) && (
+              <DetailSurface modal open scrollBody heading="Hàng cứu trợ của nhiệm vụ đã hủy" onClose={() => setSupplyMissionId(null)}>
+                <MissionSupplyPanel key={supplyMissionId} userId={currentUserId} missionId={supplyMissionId} missionStatus="CANCELLED" onBehalf />
+              </DetailSurface>
+            )}
             <div className="sos-tab-group" hidden={activeTab !== 'history'}>
             <h3>Diễn biến SOS</h3>
             <p className="muted sos-history-description">Nhật ký xác minh, điều phối và cập nhật trạng thái của SOS này.</p>

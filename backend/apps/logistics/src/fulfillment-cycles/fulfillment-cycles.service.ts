@@ -1,3 +1,5 @@
+import { withDatabaseRetry } from '@c48/technical/persistence/postgres-errors';
+import { cancelReadySupply, loadSupplyRequest } from '../supply-requests/supply-requests.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -80,7 +82,8 @@ export class FulfillmentCyclesService {
     const intent = await this.response.getIntent(dto.intent_id);
     this.assertRemoteIntent(command, requestId, workCycle, dto, intent);
 
-    return this.dataSource.transaction((manager) => this.executeLocked(manager, command, intent, dto));
+    return withDatabaseRetry(() =>
+      this.dataSource.transaction((manager) => this.executeLocked(manager, command, intent, dto)));
   }
 
   private assertRemoteIntent(
@@ -129,6 +132,7 @@ export class FulfillmentCyclesService {
     if (sameIntent) {
       if (sameIntent.cycle_id === cycle.id && sameIntent.kind === expectedKind && sameIntent.state === expectedIntentState &&
           liveIntent?.intent_id === intent.id && cycle.state === expectedCycleState) {
+        if (command === 'freeze') await this.cancelReadySupplies(manager, intent);
         return this.result(intent, expectedCycleState);
       }
       throw invalidTransition();
@@ -137,6 +141,7 @@ export class FulfillmentCyclesService {
     this.assertCycleCanTransition(cycle);
 
     if (command === 'seal') await this.assertSettled(manager, cycle.id, (dto as SealCycleDto).outcome_basis);
+    else await this.cancelReadySupplies(manager, intent);
 
     await manager.query(
       `INSERT INTO cycle_intent (intent_id,cycle_id,kind,state)
@@ -145,6 +150,23 @@ export class FulfillmentCyclesService {
     );
     await manager.query('UPDATE fulfillment_cycle SET state=$2 WHERE id=$1', [cycle.id, expectedCycleState]);
     return this.result(intent, expectedCycleState);
+  }
+
+  private async cancelReadySupplies(manager: EntityManager, intent: ResponseCycleIntent): Promise<void> {
+    // The cycle lock prevents a new reservation from appearing after this query. Retry the transaction if a
+    // hand-over or manual cancel already holds the slip lock and is waiting for the cycle.
+    const slips = await manager.query(
+      `SELECT s.id FROM supply_request s WHERE s.status='READY' AND (
+         (s.request_id=$1 AND s.work_cycle=$2) OR EXISTS (
+           SELECT 1 FROM supply_request_target t WHERE t.supply_request_id=s.id
+             AND t.request_id=$1 AND t.work_cycle=$2
+         )
+       ) ORDER BY s.id FOR UPDATE OF s NOWAIT`, [intent.request_id, intent.work_cycle],
+    ) as Array<{ id: string }>;
+    for (const slip of slips) {
+      await cancelReadySupply(manager, await loadSupplyRequest(manager, slip.id), intent.actor_user_id,
+        'SOS của phiếu lấy hàng đã bị hủy.');
+    }
   }
 
   private async unsealLocked(

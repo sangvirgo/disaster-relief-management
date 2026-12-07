@@ -76,6 +76,8 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const last = data?.items.find((item) => item.status !== 'READY') ?? null;
+  const received = data?.items.filter(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at) ?? [];
+  const settlement = received.find(item => !item.returns?.some(entry => entry.status === 'CONFIRMED')) ?? received[0];
   const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
 
   return (
@@ -87,8 +89,8 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
       {loading && !data ? <ActivityIndicator color={THEME.colors.primary.main} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
-      {data?.can_settle && last?.status === 'HANDED_OVER' && last.routed_delivery && !last.delivered_at ?
-        <SupplySettlement request={last} missionStatus={missionStatus} onChanged={load} /> : null}
+      {data?.can_settle && settlement ?
+        <SupplySettlement key={settlement.id} request={settlement} missionStatus={missionStatus} onChanged={load} /> : null}
       {data && !open && !composing ? (
         <View style={{ gap: 10 }}>
           <Text style={styles.muted}>
@@ -127,13 +129,15 @@ function SupplySettlement({ request, missionStatus, onChanged }: { request: Supp
     finally { setBusy(false); }
   }
   if (returned) return <Text style={styles.muted}>{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</Text>;
+  const cancelled = missionStatus === 'CANCELLED';
   return <View style={{ gap: 10 }}>
-    <Text style={styles.muted}>Xác nhận giao hàng hoặc trả lại kho trước khi kết thúc nhiệm vụ.</Text>
-    <CompactTextInput label="Ghi nhận giao hoặc trả hàng" required value={reason} maxLength={1000}
+    <Text style={styles.muted}>{cancelled ? `Mang hàng chưa giao về ${request.warehouse.name} để kho kiểm đếm và xác nhận.`
+      : 'Xác nhận giao hàng hoặc trả lại kho trước khi kết thúc nhiệm vụ.'}</Text>
+    <CompactTextInput label={cancelled ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'} required value={reason} maxLength={1000}
       onChangeText={value => { setReason(value); key.current = generateUUID(); }} />
-    <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
+    {!cancelled && <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
       <Text style={styles.primaryText}>Xác nhận đã giao hàng</Text>
-    </TouchableOpacity>
+    </TouchableOpacity>}
     <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim()} onPress={() => void settle('returns')}>
       <Text style={styles.primaryText}>Yêu cầu trả hàng về kho</Text>
     </TouchableOpacity>

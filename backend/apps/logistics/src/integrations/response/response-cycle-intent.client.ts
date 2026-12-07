@@ -9,6 +9,7 @@ export type ResolutionOutcomeBasis = 'RESCUE_COMPLETED' | 'SUPPLY_ONLY' | 'NO_AC
 
 export interface ResponseCycleIntent {
   id: string;
+  actor_user_id: string;
   kind: 'RESOLUTION' | 'CANCELLATION';
   state: string;
   request_id: string;
@@ -77,7 +78,7 @@ export class ResponseCycleIntentClient implements OnModuleDestroy {
   private intentValue(value: unknown, expectedId: string): ResponseCycleIntent {
     if (!value || typeof value !== 'object') throw unavailable();
     const row = value as Record<string, unknown>;
-    if (row.id !== expectedId || typeof row.kind !== 'string' || !['RESOLUTION', 'CANCELLATION'].includes(row.kind) ||
+    if (row.id !== expectedId || typeof row.actor_user_id !== 'string' || !uuidPattern.test(row.actor_user_id) || typeof row.kind !== 'string' || !['RESOLUTION', 'CANCELLATION'].includes(row.kind) ||
         typeof row.state !== 'string' || typeof row.request_id !== 'string' || !uuidPattern.test(row.request_id) ||
         typeof row.work_cycle !== 'number' || !Number.isSafeInteger(row.work_cycle) || row.work_cycle < 1 ||
         typeof row.request_status !== 'string' ||

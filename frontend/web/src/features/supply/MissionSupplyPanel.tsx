@@ -167,12 +167,14 @@ function SupplySettlement({ supply, missionStatus, onChanged }: { supply: Supply
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa ghi nhận được kết quả xử lý hàng.'); }
     finally { setBusy(false); }
   }
-  if (returned) return <p className="notice">{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng. Nhiệm vụ chỉ kết thúc sau khi xử lý xong hàng.'}</p>;
+  if (returned) return <p className="notice">{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</p>;
+  const cancelled = missionStatus === 'CANCELLED';
   return <div className="form-stack">
-    <p>Hàng của {supply.warehouse.name} cần được xác nhận đã giao hoặc trả về kho trước khi kết thúc nhiệm vụ.</p>
-    <label>Ghi nhận giao hoặc trả hàng<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
+    <p>{cancelled ? `Mang hàng chưa giao về ${supply.warehouse.name} để kho kiểm đếm và xác nhận.`
+      : `Hàng của ${supply.warehouse.name} cần được xác nhận đã giao hoặc trả về kho trước khi kết thúc nhiệm vụ.`}</p>
+    <label>{cancelled ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
     <div className="button-row">
-      <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>
+      {!cancelled && <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>}
       <Button variant="secondary" disabled={busy || !reason.trim()} onClick={() => void settle('returns')}>Yêu cầu trả hàng về kho</Button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}

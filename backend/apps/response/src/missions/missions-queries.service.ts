@@ -1,3 +1,4 @@
+import { mapPostgresError } from '@c48/technical/persistence/postgres-errors';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
@@ -86,12 +87,19 @@ export class MissionsQueriesService {
    * Internal projection for Logistics (service token only, never exposed through Nginx). Allowlisted fields only:
    * no contact data, notes, coordinates or reporter identity.
    */
-  async internal(missionId: string, targetRequestId?: string): Promise<Record<string, unknown>> {
+  async internal(missionId: string, targetRequestId?: string, forPickup = false): Promise<Record<string, unknown>> {
+    // A pickup cannot pass this check while a Response transition holds the mission write lock.
+    // If pickup passes first, the cancelling command sees the slip as READY or issued in Logistics.
     const rows = await this.dataSource.query(
-      `SELECT m.route_state,(SELECT kind FROM mission_stop st WHERE st.mission_id=m.id AND st.status NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY sequence LIMIT 1) AS next_stop_kind,m.route_plan,m.is_routed,m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,t.reporting_mode AS team_reporting_mode,m.work_cycle
-         FROM mission m JOIN assistance_request r ON r.id=m.request_id JOIN rescue_team t ON t.id=m.team_id WHERE m.id=$1`,
+      `SELECT m.route_state,(SELECT kind FROM mission_stop st WHERE st.mission_id=m.id AND st.status NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY sequence LIMIT 1) AS next_stop_kind,m.route_plan,m.is_routed,m.id,m.status,m.request_id,r.campaign_id,m.team_id,t.name AS team_name,t.reporting_mode AS team_reporting_mode,m.work_cycle,
+              CASE WHEN m.is_routed THEN ARRAY(
+                SELECT st.request_id FROM mission_stop st JOIN assistance_request sos ON sos.id=st.request_id
+                 WHERE st.mission_id=m.id AND (st.status='CANCELLED' OR sos.status IN ('RESOLVING','CANCELLED'))
+              ) WHEN r.status IN ('RESOLVING','CANCELLED') THEN ARRAY[r.id] ELSE ARRAY[]::uuid[] END AS blocked_pickup_request_ids
+         FROM mission m JOIN assistance_request r ON r.id=m.request_id JOIN rescue_team t ON t.id=m.team_id
+        WHERE m.id=$1 ${forPickup ? 'FOR SHARE OF m NOWAIT' : ''}`,
       [missionId],
-    ) as Array<{ id: string; status: string; request_id: string; campaign_id: string | null; team_id: string; team_name: string; work_cycle: number | string }>;
+    ).catch((error: unknown) => { throw mapPostgresError(error) ?? error; }) as Array<{ blocked_pickup_request_ids: string[]; id: string; status: string; request_id: string; campaign_id: string | null; team_id: string; team_name: string; work_cycle: number | string }>;
     let row = rows[0];
     if (targetRequestId && row && !(!(row as unknown as { is_routed?: boolean }).is_routed && targetRequestId === row.request_id)) {
       const [target] = await this.dataSource.query('SELECT request_id,work_cycle,status AS stop_status FROM mission_stop WHERE mission_id=$1 AND request_id=$2', [missionId,targetRequestId]);
@@ -105,6 +113,7 @@ export class MissionsQueriesService {
     ) as Array<{ user_id: string; member_role: string }>;
     return {
       id: row.id,
+      ...(forPickup ? { blocked_pickup_request_ids: row.blocked_pickup_request_ids } : {}),
       // External teams bring their own supplies; Logistics refuses supply requests for them.
       ...((row as unknown as { team_reporting_mode?: string }).team_reporting_mode === 'COORDINATOR' ? { external_team: true } : {}),
       ...((row as unknown as { is_routed?: boolean }).is_routed ? { is_routed: true,

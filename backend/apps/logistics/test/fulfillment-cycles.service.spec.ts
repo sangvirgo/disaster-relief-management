@@ -13,9 +13,14 @@ function setup(options: {
   cycleState?: 'OPEN' | 'FROZEN' | 'SEALED';
   sameIntent?: { intent_id: string; cycle_id: string; kind: string; state: string } | null;
   liveIntent?: { intent_id: string; kind: string; state: string } | null;
+  readySlip?: boolean;
   settlement?: { has_open_needs: boolean; has_reserved: boolean; has_delivered: boolean; has_unsettled_issued?: boolean };
 } = {}) {
   const order: string[] = [];
+  const releases: unknown[][] = [];
+  const restoredNeeds: unknown[][] = [];
+  const audits: unknown[][] = [];
+  let slipStatus = 'READY';
   const sqlCalls: string[] = [];
   const cycle = {
     id: cycleId,
@@ -27,6 +32,7 @@ function setup(options: {
   };
   const responseIntent: ResponseCycleIntent = {
     id: intentId,
+    actor_user_id: '33333333-3333-4333-8333-333333333333',
     kind: 'RESOLUTION',
     state: 'PENDING',
     request_id: requestId,
@@ -38,8 +44,30 @@ function setup(options: {
     ...options.intent,
   };
   const manager = {
-    query: jest.fn(async (sql: string) => {
+    query: jest.fn(async (sql: string, params: unknown[] = []) => {
       sqlCalls.push(sql);
+      if (sql.includes('SELECT s.id FROM supply_request')) return options.readySlip ? [{ id: 'slip' }] : [];
+      if (sql.includes('FROM supply_request s JOIN warehouse')) return [{ id: 'slip', status: slipStatus, version: slipStatus === 'READY' ? 1 : 2 }];
+      if (sql.includes('FROM supply_request_line l JOIN relief_need')) return ['a', 'b'].map(id => ({
+        relief_need_id: id, commitment_id: id, unit_scale: 0,
+      }));
+      if (sql.includes('FROM commitment WHERE id=$1')) return [{ id: params[0], warehouse_id: 'warehouse', item_id: 'water',
+        quantity: '4', released_quantity: '1', issued_quantity: '0' }];
+      if (sql.includes('SELECT id FROM stock_balance')) return [{ id: 'balance' }];
+      if (sql.includes('INSERT INTO stock_movement')) releases.push(params);
+      if (sql.includes('INSERT INTO audit_log')) audits.push(params);
+      if (sql.includes('SELECT action,reason,before_state,after_state')) return [{
+        action: 'NEED_REQUESTED_BY_TEAM', reason: 'supply_request:slip', after_state: { version: 2 },
+        before_state: params[0] === 'a' ? { requested_quantity: '5', source: 'ESTIMATED', status: 'OPEN' } : null,
+      }];
+      if (sql.includes('SELECT requested_quantity::text,version,status FROM relief_need')) return [{ version: 2, status: 'OPEN' }];
+      if (sql.includes('FROM relief_need n') && sql.includes('WHERE n.id=$1') && !sql.includes('FOR UPDATE')) return [{ id: params[0], created_at: new Date() }];
+      if (sql.includes('UPDATE relief_need')) restoredNeeds.push(params);
+      if (sql.includes('UPDATE supply_request SET')) {
+        slipStatus = 'CANCELLED';
+        return [];
+      }
+      if (/relief_need|audit_log|commitment|stock_movement/.test(sql) && !sql.includes('has_open_needs')) return [];
       if (sql.includes('INSERT INTO fulfillment_cycle')) return [];
       if (sql.includes('FROM fulfillment_cycle') && sql.includes('FOR UPDATE')) return [cycle];
       if (sql.includes('FROM cycle_intent') && sql.includes('intent_id=$1')) return options.sameIntent ? [options.sameIntent] : [];
@@ -69,7 +97,7 @@ function setup(options: {
     dataSource as unknown as DataSource,
     response as unknown as ResponseCycleIntentClient,
   );
-  return { service, dataSource, response, order, sqlCalls };
+  return { service, dataSource, response, order, sqlCalls, releases, restoredNeeds, audits };
 }
 
 describe('FulfillmentCyclesService', () => {
@@ -105,6 +133,21 @@ describe('FulfillmentCyclesService', () => {
     expect(cycleLock).toBeGreaterThanOrEqual(0);
     expect(intentRead).toBeGreaterThan(cycleLock);
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('voids a shared READY slip on SOS freeze and releases each unissued reservation', async () => {
+    const { service, sqlCalls, releases, restoredNeeds, audits } = setup({ readySlip: true, intent: { kind: 'CANCELLATION' } });
+    await expect(service.freeze(requestId, 3, { intent_id: intentId })).resolves.toMatchObject({ cycle_state: 'FROZEN' });
+    expect(sqlCalls.find(sql => sql.includes('SELECT s.id FROM supply_request'))).toContain('supply_request_target');
+    expect(sqlCalls.some(sql => sql.includes("UPDATE supply_request SET status='CANCELLED'"))).toBe(true);
+    expect(restoredNeeds).toEqual([['a', '5', 'ESTIMATED', 'OPEN'], ['b']]);
+    const audit = audits.find(params => params[1] === 'SUPPLY_REQUEST_CANCELLED' && params[2] === 'slip');
+    expect(JSON.parse(String(audit?.[3]))).toMatchObject({ status: 'READY', version: 1 });
+    expect(JSON.parse(String(audit?.[4]))).toMatchObject({ status: 'CANCELLED', version: 2 });
+    expect(releases.map(params => params.slice(0, 4))).toEqual([
+      ['balance', '3', 'a', 'SUPPLY_RELEASE:slip:a'],
+      ['balance', '3', 'b', 'SUPPLY_RELEASE:slip:b'],
+    ]);
   });
 
   it('seals a settled cycle when the request basis exactly matches Response', async () => {

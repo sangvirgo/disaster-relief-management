@@ -30,6 +30,7 @@ interface MissionEvidenceRow {
 }
 interface InternalOperation {
   id: string;
+  actor_user_id: string;
   kind: 'RESOLUTION' | 'CANCELLATION';
   state: 'PENDING' | 'ABORTING' | 'COMPLETED' | 'ABORTED';
   request_id: string;
@@ -109,7 +110,7 @@ export class RequestResolutionService {
   async operation(operationId: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const rows = await this.dataSource.query(
-      `SELECT i.id,i.kind,i.state,i.request_id,i.work_cycle,i.version,r.status AS request_status,
+      `SELECT i.id,i.kind,i.state,i.request_id,i.work_cycle,i.version,i.actor_user_id,r.status AS request_status,
               r.campaign_id
          FROM resolution_intent i JOIN assistance_request r ON r.id=i.request_id WHERE i.id=$1`, [operationId],
     ) as InternalOperation[];
@@ -122,7 +123,7 @@ export class RequestResolutionService {
 
   async internalOperation(intentId: string): Promise<Record<string, unknown>> {
     const rows = await this.dataSource.query(
-      `SELECT i.id,i.kind,i.state,i.request_id,i.work_cycle,i.version,r.status AS request_status,
+      `SELECT i.id,i.kind,i.state,i.request_id,i.work_cycle,i.version,i.actor_user_id,r.status AS request_status,
               r.campaign_id,
               (SELECT e.payload->>'outcome_basis' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
@@ -133,6 +134,7 @@ export class RequestResolutionService {
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     return {
       id: row.id,
+      actor_user_id: row.actor_user_id,
       kind: row.kind,
       state: row.state,
       request_id: row.request_id,

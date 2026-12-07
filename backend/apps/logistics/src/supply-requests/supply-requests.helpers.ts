@@ -260,6 +260,11 @@ export async function writeSupplyAudit(
   );
 }
 
+/** Serializes creation with the pickup-state snapshot taken under the Response mission write lock. */
+export async function lockMissionSupply(manager: Pick<EntityManager, 'query'>, missionId: string): Promise<void> {
+  await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`mission-supply:${missionId}`]);
+}
+
 export async function loadSupplyRequest(manager: Pick<EntityManager, 'query'>, id: string, lock = false): Promise<SupplyRequestRow> {
   if (lock) await manager.query('SELECT id FROM supply_request WHERE id=$1 FOR UPDATE', [id]);
   const rows = await manager.query(`${supplyRequestSelect} WHERE s.id=$1`, [id]) as SupplyRequestRow[];
@@ -364,4 +369,24 @@ export async function releaseSupplyReservations(
       [balances[0].id, quantity, commitment.id, `SUPPLY_RELEASE:${supplyRequestId}:${commitment.id}`, actorId],
     );
   }
+}
+
+/** The caller holds the supply row lock. Cancel the shared code and roll back all unissued reservations. */
+export async function cancelReadySupply(
+  manager: Pick<EntityManager, 'query'>,
+  row: SupplyRequestRow,
+  actorId: string,
+  reason: string,
+): Promise<SupplyRequestRow> {
+  const lines = await loadSupplyLines(manager, [row.id]);
+  await releaseSupplyReservations(manager, lines, actorId, row.id);
+  await manager.query(
+    `UPDATE supply_request SET status='CANCELLED',cancelled_by=$2,cancelled_at=clock_timestamp(),cancel_reason=$3,
+            version=version+1,updated_at=clock_timestamp() WHERE id=$1`,
+    [row.id, actorId, reason],
+  );
+  await restoreSupplyNeeds(manager, lines, actorId, row.id);
+  const updated = await loadSupplyRequest(manager, row.id);
+  await writeSupplyAudit(manager, actorId, 'SUPPLY_REQUEST_CANCELLED', row.id, requestState(row), requestState(updated), reason);
+  return updated;
 }

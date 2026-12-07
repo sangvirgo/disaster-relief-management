@@ -365,10 +365,10 @@
 .sos-head__sub, .sos-head > .notice { grid-column: 1 / -1; }
 .sos-head__actions, .sos-campaign-context fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .sos-head__actions .secondary-command, .sos-campaign-context .secondary-command { border: 0; background: transparent; padding: 0; margin: 0; }
-.sos-head__actions .command-form { margin: 0; padding: 0; border: 0; gap: 0; background: transparent; }
-.sos-head__actions .command-form > .button { border: 1px solid var(--color-surface-border); border-radius: 8px; background: var(--color-surface-card); color: var(--color-text-secondary); }
-.sos-head__actions .command-form > .button:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary-dark); background: var(--color-primary-bg); }
-.sos-head__actions .button, .sos-campaign-context .button { width: fit-content; min-height: 38px; height: auto; padding: 8px 12px; font-size: 13px; }
+.sos-head__actions .command-form:not(:where(.sos-head__actions dialog *)) { margin: 0; padding: 0; border: 0; gap: 0; background: transparent; }
+.sos-head__actions .command-form:not(:where(.sos-head__actions dialog *)) > .button { border: 1px solid var(--color-surface-border); border-radius: 8px; background: var(--color-surface-card); color: var(--color-text-secondary); }
+.sos-head__actions .command-form:not(:where(.sos-head__actions dialog *)) > .button:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary-dark); background: var(--color-primary-bg); }
+.sos-head__actions .button:not(:where(.sos-head__actions dialog *)), .sos-campaign-context .button { width: fit-content; min-height: 38px; height: auto; padding: 8px 12px; font-size: 13px; }
 .sos-campaign-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin: 12px 0; background: #f4f7fb; border: 1px solid var(--color-surface-border); border-radius: 10px; }
 .sos-campaign-context small, .sos-campaign-context strong { display: block; }
 .sos-campaign-context small { color: var(--color-text-secondary); margin-bottom: 3px; }
@@ -388,7 +388,7 @@
 .text-action { padding: 0; border: 0; background: none; color: var(--color-primary, #2563eb); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .text-action:hover { text-decoration: underline; }
 .text-action:disabled { opacity: .5; cursor: not-allowed; }
-.sos-head__actions .button { background: transparent; }
+.sos-head__actions .button:not(:where(.sos-head__actions dialog *)) { background: transparent; }
 
 /* Always-open SOS location map with weather chips (same layers as the citizen SOS form), above the detail tabs. */
 .sos-location-map { display: grid; gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); padding: var(--space-3); border: 1px solid var(--color-surface-border); border-radius: var(--radius-md); background: #f8fbff; min-width: 0; }
@@ -767,7 +767,7 @@
 .sos-detail-split .sos-head__buttons { flex: 1 1 auto; justify-content: flex-end; }
 .sos-head__actions:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .sos-head__actions .secondary-command { margin: 0; }
-.sos-head__actions .button, .sos-head__actions .secondary-action-button { min-height: 40px; margin: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+.sos-head__actions .button:not(:where(.sos-head__actions dialog *)), .sos-head__actions .secondary-action-button { min-height: 40px; margin: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 700; }
 .sos-head__actions .secondary-command :is(.command-form, .sos-action-entry) > .button { border: 1px solid #f59e0b; background: #fff7ed; color: #9a3412; }
 .sos-head__actions .secondary-command :is(.command-form, .sos-action-entry) > .button:hover:not(:disabled) { border-color: #d97706; background: #ffedd5; color: #7c2d12; }
 .sos-head__actions .secondary-action-button { border: 1px solid var(--color-emergency); background: #fff; color: var(--color-emergency); cursor: pointer; }

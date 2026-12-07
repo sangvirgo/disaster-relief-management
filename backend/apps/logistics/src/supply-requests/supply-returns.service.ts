@@ -49,7 +49,8 @@ export class SupplyReturnsService {
     const mission = await this.missions.getMission(supply.mission_id, dto.request_id);
     supplyActor(session.grants, session.userId, mission);
     const returnable = mission.is_routed
-      ? ['PARTIALLY_COMPLETED', 'FAILED'].includes(mission.status) && mission.stop_status === 'FAILED'
+      ? mission.stop_status === 'CANCELLED' ||
+        (['PARTIALLY_COMPLETED', 'FAILED'].includes(mission.status) && mission.stop_status === 'FAILED')
       : ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(mission.status);
     if (!returnable || supply.status !== 'HANDED_OVER') throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
       userMessage: 'Chỉ yêu cầu trả phần hàng đã nhận nhưng chưa giao cho người dân.' });
@@ -129,7 +130,8 @@ export class SupplyReturnsService {
         const auditLines: Array<{ item_id: string; quantity: string }> = [];
         for (const line of lines) {
           const [cycle] = await manager.query('SELECT state FROM fulfillment_cycle WHERE id=$1 FOR UPDATE', [line.cycle_id]) as Array<{ state: string }>;
-          if (cycle?.state !== 'OPEN') throw new AppError('CYCLE_FROZEN', { status: 409 });
+          // Physical returns can settle issued stock after cancellation freezes the need cycle.
+          if (!cycle || cycle.state === 'SEALED') throw new AppError('CYCLE_SEALED', { status: 409 });
           await manager.query('SELECT id FROM relief_need WHERE id=$1 FOR UPDATE', [line.need_id]);
           const [current] = await manager.query(
             `SELECT issued_quantity::text AS issued,delivered_quantity::text AS delivered,

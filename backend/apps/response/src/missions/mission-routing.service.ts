@@ -1,3 +1,4 @@
+import { missionSupplyState } from './mission-supply-state';
 import { MissionRouteReplanner } from './mission-route-replanner';
 import { routedOutcome, finishedMission } from './mission-route-state';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
@@ -676,7 +677,6 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   async action(id: string, dto: RouteActionDto, key: string, request: Request) {
     const session = await this.sessions.require(request);
     const authorized = await this.route(id, request);
-    const pickup = authorized.route?.supply_plan ? await this.pickupState(id) : null;
     return this.idempotency.execute(this.db, {
       scopeKey: `response.route:${id}:${session.userId}`,
       command: 'response.route.action',
@@ -721,11 +721,18 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         } else if (dto.action === 'CANCEL') {
           if (!canAccessRequest(session, 'MISSION_ASSIGN', refs[0])) throw new AppError('FORBIDDEN', { status: 403 });
           if (!dto.note?.trim()) throw routingError('ROUTE_NOTE_REQUIRED', 'Vui lòng nhập lý do dừng nhiệm vụ.', 400);
-          if (pickup?.unsettled)
-            throw routingError('UNSETTLED_ISSUED_GOODS', 'Đội đang giữ hàng chưa giao. Cần xử lý hàng trước khi dừng nhiệm vụ.');
+          if (mission.route_plan?.supply_plan || authorized.initial_route?.supply_plan || stops.some(stop => stop.kind === 'WAREHOUSE')) {
+            // Keep the mission lock while checking the slip. Hand-over takes the matching pickup read lock.
+            const supply = await missionSupplyState(id, this.sessions);
+            if (supply.unsettled)
+              throw routingError('UNSETTLED_ISSUED_GOODS', 'Đội đang giữ hàng chưa giao. Cần xử lý hàng trước khi dừng nhiệm vụ.');
+            if (supply.open_request)
+              throw routingError('ROUTE_PICKUP_REQUIRED', 'Vui lòng hủy phiếu lấy hàng đang chờ trước khi dừng nhiệm vụ.');
+          }
           next = 'CANCELLED';
         } else {
           if (mission.status === 'OFFERED') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+          const pickup = mission.route_plan?.supply_plan ? await missionSupplyState(id, this.sessions) : null;
           const current = stops.find((s) => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(s.status));
           if (!current || current.id !== dto.stop_id)
             throw routingError('ROUTE_STOP_ORDER', 'Vui lòng xử lý điểm hiện tại trước khi chuyển điểm.');
@@ -870,21 +877,5 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       VALUES($1,$2,'MISSION_ROUTE_PROGRESS','STAFF',$3,$4,$5::jsonb)`,
       [requestId, actorId, row.status, next, JSON.stringify({ mission_id: missionId })],
     );
-  }
-  private async pickupState(
-    id: string,
-  ): Promise<{ ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean }[] }> {
-    const token = await this.sessions.serviceToken('logistics');
-    const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
-    try {
-      const response = await fetch(base + '/api/v1/logistics/internal/mission-routing/' + id + '/pickup-state', {
-        headers: { authorization: 'Bearer ' + token },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error();
-      return (await response.json()) as { ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean }[] };
-    } catch {
-      throw routingError('SUPPLY_PLAN_UNAVAILABLE', 'Chưa kiểm tra được tình trạng hàng. Vui lòng thử lại.', 503);
-    }
   }
 }

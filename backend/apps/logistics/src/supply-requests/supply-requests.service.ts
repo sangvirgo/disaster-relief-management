@@ -13,7 +13,7 @@ import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import { ResponseAdmission, ResponseAdmissionClient } from '../needs/response-admission.client';
 import { CancelSupplyRequestDto, CreateSupplyRequestDto, DeliverSupplyRequestDto, HandOverSupplyRequestDto } from './supply-requests.dto';
 import {
-  chooseWarehouse, loadSupplyLines, loadSupplyRequest, needStatus, newPickupCode, releaseSupplyReservations, restoreSupplyNeeds, requestState,
+  cancelReadySupply, chooseWarehouse, loadSupplyLines, loadSupplyRequest, lockMissionSupply, needStatus, newPickupCode, requestState,
   requireHandover, SUPPLY_MISSION_STATUSES, SUPPLY_REQUEST_EXPIRY_HOURS, supplyActor, SupplyRequestCommand, SupplyRequestRow,
   teamView, WantedLine, WarehouseCandidate, warehouseQueueView, writeSupplyAudit,
 } from './supply-requests.helpers';
@@ -77,7 +77,7 @@ export class SupplyRequestsService {
       return teamView(row, await loadSupplyLines(manager, [row.id]));
     };
 
-    // Cross-service reads finish before the Logistics transaction starts.
+    // Resolve membership, the route plan and admission before taking local locks.
     let mission: ResponseMission;
     let admission: ResponseAdmission;
     const targetAdmissions = new Map<string, ResponseAdmission>();
@@ -129,6 +129,14 @@ export class SupplyRequestsService {
         check: { stock_balance_check: 'INSUFFICIENT_STOCK' },
       },
       execute: async (manager) => {
+        await lockMissionSupply(manager, mission.id);
+        const pickupMission = await this.missions.getMission(mission.id, undefined, true);
+        assertPickupAllowed(pickupMission, [...targetAdmissions.keys()]);
+        if (pickupMission.is_routed && (pickupMission.route_state !== 'READY' || pickupMission.next_stop_kind !== 'WAREHOUSE' ||
+          pickupMission.route_warehouse_id !== dto.warehouse_id)) {
+          throw new AppError('ROUTE_PICKUP_NOT_CURRENT', { status: 409,
+            userMessage: 'Chỉ yêu cầu hàng khi kho trong phiếu là điểm tiếp theo và tuyến đã sẵn sàng.' });
+        }
         const cycle = await lockCycle(manager, admission);
         const firstTarget = mission.is_routed ? mission.supply_targets?.[0] :
           { request_id: mission.request_id, work_cycle: mission.work_cycle };
@@ -234,7 +242,19 @@ export class SupplyRequestsService {
         if (new Date(locked.expires_at).getTime() <= Date.now()) throw new AppError('SUPPLY_REQUEST_EXPIRED', { status: 409 });
         if (locked.pickup_code !== dto.pickup_code) throw new AppError('SUPPLY_CODE_MISMATCH', { status: 409 });
 
+        const mission = await this.missions.getMission(locked.mission_id, undefined, true);
         const lines = await loadSupplyLines(manager, [id]);
+        assertPickupAllowed(mission, lines.map(line => line.request_id));
+        // Lock every target cycle, including a target with zero stock. SOS cancellation freezes that same cycle.
+        const cycles = await manager.query(
+          `SELECT c.state FROM fulfillment_cycle c WHERE EXISTS (
+             SELECT 1 FROM supply_request_line l JOIN relief_need n ON n.id=l.relief_need_id
+              WHERE l.supply_request_id=$1 AND n.cycle_id=c.id
+           ) ORDER BY c.request_id,c.work_cycle FOR UPDATE`, [id],
+        ) as Array<{ state: string }>;
+        if (cycles.some((cycle) => cycle.state === 'FROZEN')) throw new AppError('CYCLE_FROZEN', { status: 409 });
+        if (cycles.some((cycle) => cycle.state === 'SEALED')) throw new AppError('CYCLE_SEALED', { status: 409 });
+
         let issuedAny = false;
         for (const line of lines) {
           if (!line.commitment_id) continue;
@@ -285,17 +305,7 @@ export class SupplyRequestsService {
         const locked = await loadSupplyRequest(manager, id, true);
         assertVersion(locked, dto.expected_version);
         if (locked.status !== 'READY') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        await releaseSupplyReservations(manager, await loadSupplyLines(manager, [id]), session.userId, id);
-        const updated = await manager.query(
-          `UPDATE supply_request SET status='CANCELLED',cancelled_by=$2,cancelled_at=clock_timestamp(),cancel_reason=$3,
-                  version=version+1,updated_at=clock_timestamp()
-            WHERE id=$1 AND version=$4 AND status='READY' RETURNING id`,
-          [id, session.userId, dto.reason.trim(), dto.expected_version],
-        ) as Array<{ id: string }>;
-        if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409 });
-        await restoreSupplyNeeds(manager, await loadSupplyLines(manager, [id]), session.userId, id);
-        const row = await loadSupplyRequest(manager, id);
-        await writeSupplyAudit(manager, session.userId, 'SUPPLY_REQUEST_CANCELLED', id, requestState(locked), requestState(row), dto.reason.trim());
+        const row = await cancelReadySupply(manager, locked, session.userId, dto.reason.trim());
         const lines = await loadSupplyLines(manager, [id]);
         return { status: 200, value: asWarehouse ? warehouseQueueView(row, lines) : teamView(row, lines), resource: { type: 'supply_request', id } };
       },
@@ -483,7 +493,7 @@ export class SupplyRequestsService {
 
   /**
    * Issues the still-reserved part of one line and counts it as delivered: the team takes the goods straight to the
-   * people of the SOS. Locks cycle, need, then commitment. Returns false when nothing was left to issue.
+   * people of the SOS on legacy slips. The caller locks the cycles before this locks the need and commitment.
    */
   private async issueLine(
     manager: EntityManager,
@@ -491,12 +501,6 @@ export class SupplyRequestsService {
     line: { relief_need_id: string; commitment_id: string | null; unit_scale: number | string },
     actorId: string,
   ): Promise<boolean> {
-    const cycles = await manager.query(
-      'SELECT c.state FROM relief_need n JOIN fulfillment_cycle c ON c.id=n.cycle_id WHERE n.id=$1 FOR UPDATE OF c',
-      [line.relief_need_id],
-    ) as Array<{ state: string }>;
-    if (cycles[0]?.state === 'FROZEN') throw new AppError('CYCLE_FROZEN', { status: 409 });
-    if (cycles[0]?.state === 'SEALED') throw new AppError('CYCLE_SEALED', { status: 409 });
     const needs = await manager.query(
       'SELECT requested_quantity::text,status FROM relief_need WHERE id=$1 FOR UPDATE',
       [line.relief_need_id],
@@ -540,6 +544,16 @@ export class SupplyRequestsService {
       await manager.query('UPDATE relief_need SET status=$2,version=version+1 WHERE id=$1', [line.relief_need_id, status]);
     }
     return true;
+  }
+}
+
+function assertPickupAllowed(mission: ResponseMission, requestIds: readonly string[]): void {
+  if (!(SUPPLY_MISSION_STATUSES as readonly string[]).includes(mission.status)) {
+    throw new AppError('SUPPLY_MISSION_NOT_ACTIVE', { status: 409 });
+  }
+  if (requestIds.some(id => mission.blocked_pickup_request_ids?.includes(id))) {
+    throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
+      userMessage: 'SOS trong phiếu đang kết thúc hoặc đã hủy. Vui lòng kiểm tra lại phiếu.' });
   }
 }
 
