@@ -1785,8 +1785,8 @@ function App() {
     document.title = sessionState === 'loading' ? 'Reliva · Chung tay cứu trợ thiên tai' : `${selected.title} · Reliva`;
   }, [sessionState, selected.title]);
 
-  function changeWorkspace(next: Workspace) {
-    if (next !== workspace && !canNavigateAway()) return;
+  async function changeWorkspace(next: Workspace) {
+    if (next !== workspace && !(await canNavigateAway())) return;
     pendingRouteRef.current = null;
     if (next !== workspace) { setPrevWorkspace(workspace); try { sessionStorage.setItem('c48:prev-workspace', workspace); } catch {} }
     setWsMenuOpen(false);
@@ -1798,8 +1798,8 @@ function App() {
     setProfileMenuOpen(false);
   }
 
-  function changePage(id: string) {
-    if (id !== pageId && !canNavigateAway()) return;
+  async function changePage(id: string) {
+    if (id !== pageId && !(await canNavigateAway())) return;
     pendingRouteRef.current = null;
     if (id === 'track') {
       setSelectedTrackingCode('');
@@ -1831,7 +1831,7 @@ function App() {
   }
 
   async function signOut() {
-    if (!canNavigateAway()) return;
+    if (!(await canNavigateAway())) return;
     setLogoutError('');
     try {
       await logout();

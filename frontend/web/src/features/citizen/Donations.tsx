@@ -135,10 +135,10 @@ export function Donations({ user }: { user: Me | null }) {
   const [view, setView] = useUrlView('view', donationViews, 'drives');
   const [showDeclaration, setShowDeclaration] = useState(false);
   const [closingDeclaration, setClosingDeclaration] = useState(false);
-  function closeDeclaration() {
+  async function closeDeclaration() {
     if (loading) return;
     if (pending.current?.result) { setCreated(pending.current.result); setCreatedSecret(pending.current.secret); }
-    else if (declarationFiles.length && !canNavigateAway()) return;
+    else if (declarationFiles.length && !(await canNavigateAway())) return;
     setClosingDeclaration(true);
     window.setTimeout(() => { setShowDeclaration(false); setSelected(null); setClosingDeclaration(false); }, 180);
   }
@@ -316,8 +316,8 @@ export function Donations({ user }: { user: Me | null }) {
     } catch { setOwnedError('Không lưu được lịch sử trên trình duyệt này. Hãy giữ định danh phiếu để tra cứu lại.'); }
   }
   const nav = <div className="donation-nav tabs" role="group" aria-label="Mục đóng góp">
-    <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => { if (!canNavigateAway()) return; setView('drives'); setShowCreatedTracking(false); setCreated(null); setShowDeclaration(false); setQuantities({}); setError(''); }}>Đợt quyên góp</button>
-    <button type="button" className={view === 'donation' ? 'active' : ''} aria-pressed={view === 'donation'} onClick={() => { if (!canNavigateAway()) return; setView('donation'); setError(''); }}>Theo dõi đóng góp</button>
+    <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={async () => { if (!(await canNavigateAway())) return; setView('drives'); setShowCreatedTracking(false); setCreated(null); setShowDeclaration(false); setQuantities({}); setError(''); }}>Đợt quyên góp</button>
+    <button type="button" className={view === 'donation' ? 'active' : ''} aria-pressed={view === 'donation'} onClick={async () => { if (!(await canNavigateAway())) return; setView('donation'); setError(''); }}>Theo dõi đóng góp</button>
   </div>;
   const closeDeclarationRef = useRef(closeDeclaration);
   closeDeclarationRef.current = closeDeclaration;
@@ -598,7 +598,7 @@ export function Donations({ user }: { user: Me | null }) {
           )}
         </section>
         {tracking && trackingFor === accountKey && (
-          <DetailSurface modal open label="Chi tiết phiếu quyên góp" className="donation-tracking-dialog" onClose={invalidateTracking} canClose={() => !loading && canNavigateAway()}>
+          <DetailSurface modal open label="Chi tiết phiếu quyên góp" className="donation-tracking-dialog" onClose={invalidateTracking} canClose={async () => !loading && await canNavigateAway()}>
             <div className="donation-tracking-heading">
               <div><h2>Chi tiết đóng góp</h2><p>Mã phiếu <strong>{tracking.public_code}</strong></p></div>
               <StatusBadge status={tracking.status} />
@@ -739,8 +739,8 @@ export function Donations({ user }: { user: Me | null }) {
           <button
             className="button"
             disabled={loading}
-            onClick={() => {
-              if (!canNavigateAway()) return;
+            onClick={async () => {
+              if (!(await canNavigateAway())) return;
               setView('donation');
               setTrackId(created.id);
               setCreated(null);

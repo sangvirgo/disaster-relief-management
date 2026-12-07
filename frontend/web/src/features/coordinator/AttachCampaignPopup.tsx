@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { useCursorNav } from '../../api/useCursorNav';
 import { DetailSurface } from '../../components/DetailSurface';
-import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
 import { Pager } from '../../components/ui/Pager';
+import { attachCampaignAndContinue } from './campaignAttachFlow';
 
 type CampaignOption = { id: string; name: string; center: { lat: number; lng: number } | null };
 type CampaignPage = { items: CampaignOption[]; more: boolean; cursor?: string };
@@ -35,6 +35,7 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const pendingKey = useRef<string | null>(null);
+  const submitMode = useRef<'continue' | 'handover'>('continue');
   const nearbyCampaigns = useMemo(() => campaigns
     .map((campaign) => ({ campaign, distance: distanceKm(location, campaign.center) }))
     .sort((left, right) => (left.distance ?? Number.POSITIVE_INFINITY)
@@ -69,18 +70,27 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!selected || busy) return;
-    if (!(await confirmAction('Xác nhận gắn yêu cầu này vào chiến dịch đã chọn?'))) return;
+    const mode = submitMode.current;
+    submitMode.current = 'continue';
     setBusy(true);
     setError('');
     pendingKey.current ||= newCommandKey();
     try {
-      await api('response', `/requests/${requestId}/attach-campaign`, {
-        method: 'POST', body: { campaign_id: selected.id, expected_version: version }, idempotencyKey: pendingKey.current,
-      });
+      const outcome = await attachCampaignAndContinue(mode, () => api('response', `/requests/${requestId}/attach-campaign`, {
+        method: 'POST', body: { campaign_id: selected.id, expected_version: version }, idempotencyKey: pendingKey.current!,
+      }), () => api('response', `/requests/${requestId}/claim`, {
+        method: 'POST', idempotencyKey: newCommandKey(),
+      }));
       pendingKey.current = null;
       setOpen(false);
-      toast.success('Đã gắn SOS vào chiến dịch cứu trợ.');
       onSuccess();
+      if (outcome === 'CLAIM_FAILED') {
+        toast.warning('Đã gắn SOS vào chiến dịch nhưng chưa nhận lại xử lý. Hãy bấm “Nhận xử lý” để tiếp tục.');
+      } else {
+        toast.success(outcome === 'CONTINUED'
+          ? 'Đã gắn SOS vào chiến dịch và tiếp tục xử lý.'
+          : 'Đã gắn SOS vào chiến dịch và bàn giao xử lý.');
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa gắn được SOS vào chiến dịch.');
       if (cause instanceof ApiError && ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'].includes(cause.code)) {
@@ -121,7 +131,12 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
             onNext={() => next && setCursor(next)} count={campaigns.length} noun="chiến dịch" />
           <div className="attach-campaign-footer">
             <span>{selected ? <>Đã chọn: <strong>{selected.name}</strong></> : 'Chưa chọn chiến dịch.'}</span>
-            <button className="button" disabled={!selected || busy}>{busy ? 'Đang gắn…' : 'Gắn vào chiến dịch cứu trợ'}</button>
+            <button type="submit" className="button secondary" disabled={!selected || busy} onClick={() => { submitMode.current = 'handover'; }}>
+              {busy ? 'Đang gắn…' : 'Gắn và bàn giao'}
+            </button>
+            <button type="submit" className="button" disabled={!selected || busy} onClick={() => { submitMode.current = 'continue'; }}>
+              {busy ? 'Đang gắn…' : 'Gắn và tiếp tục xử lý'}
+            </button>
           </div>
         </form>
       </DetailSurface>

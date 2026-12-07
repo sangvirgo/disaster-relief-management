@@ -326,6 +326,7 @@
 .sos-closeout > .async-request-form--resolve { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
 .sos-closeout .resolve-reason textarea { min-height: 96px; resize: vertical; }
 .sos-closeout .async-request-form__submit { justify-self: start; margin: 0; }
+.async-request-form__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .sos-closeout .async-request-form > :is(h3, .notice) { grid-column: 1 / -1; }
 .sos-closeout__head .secondary-action-button { min-width: 0; background: var(--color-emergency-bg); color: var(--color-emergency-dark); border-color: var(--color-emergency-border); }
 @media (max-width: 700px) {

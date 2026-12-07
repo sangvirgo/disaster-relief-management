@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Dropdown } from '../../components/ui/Dropdown';
-import { confirmAction } from '../../components/confirmAction';
 import { verifyAndPrioritize } from './verificationPriority';
 
 type Priority = 'P1' | 'P2' | 'P3' | 'P4';
@@ -21,7 +20,6 @@ export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds,
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !priority || !reason.trim() || reason.length > 1000 || (proxy && !concurrence)) return;
-    if (!await confirmAction(`Xác nhận đã đối chiếu hồ sơ và chọn mức ưu tiên ${priority}?`)) return;
     setBusy(true); setError('');
     try {
       const verification = proxy ? { basis: 'TWO_COORDINATOR_JUDGMENT', concurrence_event_id: concurrence, reason: reason.trim() }

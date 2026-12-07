@@ -54,7 +54,7 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
     catch { setCopied(false); }
   }
   return <section className="card tracking-progress-card tracking-page">
-    {onBack && <BackLink onClick={() => { if (canNavigateAway()) onBack(); }}>Quay lại danh sách</BackLink>}
+    {onBack && <BackLink onClick={async () => { if (await canNavigateAway()) onBack(); }}>Quay lại danh sách</BackLink>}
     <header className="tracking-head">
       <div>
         <span className="eyebrow">Mã theo dõi SOS</span>

@@ -85,6 +85,7 @@ export function NormEditor({ user }: { user: Me }) {
   function normSpec(norm: NeedNorm): CommandSpec {
     return {
       title: 'Sửa định mức',
+      hideTitle: true,
       successMessage: null,
       service: 'logistics',
       method: 'PATCH',

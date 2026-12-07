@@ -20,6 +20,7 @@ export function AsyncRequestForm({
   version,
   kind,
   hideTitle = false,
+  onCancel,
   onCompleted,
   onStale,
   blockers = [],
@@ -30,6 +31,7 @@ export function AsyncRequestForm({
   version: number;
   kind: Kind;
   hideTitle?: boolean;
+  onCancel?: () => void;
   onCompleted: () => void;
   onStale?: () => void;
   blockers?: { text: string; href: string }[];
@@ -40,6 +42,7 @@ export function AsyncRequestForm({
 }) {
   const [reason, setReason] = useState('');
   const [basis, setBasis] = useState<string>(kind === 'resolve' ? suggestedBasis ?? '' : '');
+  const basisChosen = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -48,6 +51,9 @@ export function AsyncRequestForm({
   const tracking = useRef<AbortController | null>(null);
   const closing = useRef<{ version: unknown; key: string } | null>(null);
   useEffect(() => () => tracking.current?.abort(), []);
+  useEffect(() => {
+    if (kind === 'resolve' && suggestedBasis && !basisChosen.current) setBasis(suggestedBasis);
+  }, [kind, suggestedBasis]);
   const reasonError = !reason.trim()
     ? 'Lý do là bắt buộc.'
     : reason.length > 2000
@@ -131,6 +137,7 @@ export function AsyncRequestForm({
   return (
     <form className={`form-stack command-form async-request-form async-request-form--${kind}`} data-static-label onSubmit={submit} noValidate>
       {!hideTitle && <h3>{kind === 'cancel' ? 'Hủy yêu cầu' : 'Kết thúc xử lý yêu cầu'}</h3>}
+      {kind === 'cancel' && <div className="notice warning" role="note">Hủy yêu cầu sẽ dừng xử lý SOS và không thể tiếp tục giao nhiệm vụ cho yêu cầu này.</div>}
       {blockers.length > 0 && <div className="notice warning" role="status"><strong>Chưa thể kết thúc yêu cầu</strong><ul>{blockers.map(blocker => <li key={blocker.href}><a href={blocker.href}>{blocker.text}</a></li>)}</ul></div>}
       {kind === 'resolve' && (
         <fieldset className="resolve-basis" aria-describedby={touched.basis && basisError ? 'async-request-basis-error' : undefined}>
@@ -140,7 +147,7 @@ export function AsyncRequestForm({
               const blocked = disabledBases[option.value];
               return <label key={option.value} className={`resolve-basis__option${basis === option.value ? ' selected' : ''}${blocked ? ' disabled' : ''}`}>
                 <input type="radio" name={`resolve-basis-${requestId}`} value={option.value} checked={basis === option.value} disabled={Boolean(blocked)}
-                  onChange={() => { setBasis(option.value); setTouched((current) => ({ ...current, basis: true })); key.current = null; }} />
+                  onChange={() => { basisChosen.current = true; setBasis(option.value); setTouched((current) => ({ ...current, basis: true })); key.current = null; }} />
                 <span className="resolve-basis__text" title={option.hint}>{option.title}{blocked && <small>{blocked}</small>}</span>
               </label>;
             })}
@@ -174,9 +181,14 @@ export function AsyncRequestForm({
         {touched.reason && reasonError && <small className="field-error" id="async-request-reason-error" role="alert">{reasonError}</small>}
         <small className="muted resolve-reason__count">{reason.length}/2000</small>
       </div>
-      <button className="button async-request-form__submit" disabled={busy || invalid || blockers.length > 0}>
-        {busy ? 'Đang chờ máy chủ hoàn tất…' : kind === 'cancel' ? 'Xác nhận hủy' : 'Kết thúc xử lý SOS'}
-      </button>
+      {kind === 'cancel' ? <div className="async-request-form__actions">
+        <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Quay lại</button>
+        <button className="button danger async-request-form__submit" disabled={busy || invalid || blockers.length > 0}>
+          {busy ? 'Đang chờ máy chủ hoàn tất…' : 'Xác nhận hủy'}
+        </button>
+      </div> : <button className="button async-request-form__submit" disabled={busy || invalid || blockers.length > 0}>
+        {busy ? 'Đang chờ máy chủ hoàn tất…' : 'Kết thúc xử lý SOS'}
+      </button>}
       {message && (
         <p className="notice" role="status">
           {message}

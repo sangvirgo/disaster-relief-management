@@ -25,7 +25,7 @@ import { RequestTimeline } from './RequestTimeline';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
-import { completedMissionNotice, rescueNeedLabel } from './missionSummary';
+import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from './missionSummary';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
@@ -323,7 +323,7 @@ function SosCommandPopup({ spec, onSuccess, onStale }: { spec: CommandSpec; onSu
   const isDetachCampaign = spec.path.endsWith('/detach-campaign');
   if (!spec.fields) return <CommandForm spec={spec} onSuccess={onSuccess} onStale={onStale} />;
   return <div className="sos-action-entry">
-    <button type="button" className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' secondary command-danger' : ''}`} onClick={() => setOpen(true)}>{spec.title}</button>
+    <button type="button" className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' danger' : ''}`} onClick={() => setOpen(true)}>{spec.title}</button>
     <DetailSurface modal open={open} label={spec.title} heading={isDetachCampaign ? 'Gỡ SOS khỏi chiến dịch?' : spec.heading ?? spec.title}
       className={`sos-command-dialog${isDetachCampaign ? ' sos-command-dialog--detach' : ''}`} scrollBody={isDetachCampaign} onClose={() => setOpen(false)}>
       {isDetachCampaign && <p className="sos-command-dialog__question">Bạn có muốn gỡ SOS này khỏi chiến dịch không?</p>}
@@ -343,8 +343,8 @@ function CancelRequestPopup({ requestId, version, onCompleted, onStale }: {
   const [open, setOpen] = useState(false);
   return <div className="secondary-command">
     <button type="button" className="secondary-action-button" onClick={() => setOpen(true)}>Hủy yêu cầu</button>
-    <DetailSurface modal open={open} label="Hủy yêu cầu" onClose={() => setOpen(false)}>
-      <AsyncRequestForm requestId={requestId} version={version} kind="cancel"
+    <DetailSurface modal open={open} label="Hủy yêu cầu" heading="Hủy yêu cầu" className="sos-cancel-dialog" scrollBody onClose={() => setOpen(false)}>
+      <AsyncRequestForm requestId={requestId} version={version} kind="cancel" hideTitle onCancel={() => setOpen(false)}
         onCompleted={() => { setOpen(false); onCompleted(); }}
         onStale={() => { setOpen(false); onStale(); }} />
     </DetailSurface>
@@ -689,7 +689,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     };
   }, [selected, hasActiveMissions, hasPendingAi]);
   const latestCompletedMissionId = detail?.id === selected && ['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status)
-    ? detail.mission_history?.items.find((mission) => mission.status === 'COMPLETED')?.id
+    ? detail.mission_history?.items.find((mission) => mission.status === 'COMPLETED' && mission.work_cycle === detail.work_cycle)?.id
     : undefined;
   useEffect(() => {
     setShowAdditionalDispatch(false);
@@ -1012,6 +1012,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     completedMissionCycle.missionId === latestCompletedMissionId ? completedMissionCycle : null;
   const completedInCurrentCycle = Boolean(detail && completionCheck &&
     completionCheck.cycle === detail.work_cycle);
+  const resolutionOptions = resolutionBasisOptions(detail?.mission_history?.items ?? [], detail?.work_cycle);
+  const suggestedBasis = completedInCurrentCycle ? resolutionOptions.suggestedBasis : undefined;
   const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
@@ -1157,6 +1159,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         })()}><div className="coordinator-detail-surface sos-detail-page"><section
         className="queue-detail-card"
         ref={detailPanelRef}
+        onClickCapture={(event) => {
+          if (event.target instanceof Element && event.target.closest('button.button, button.secondary-action-button')) setUpdateMessage('');
+        }}
+        onSubmitCapture={() => setUpdateMessage('')}
       >
         {!detail && <h2 className="sos-head__fallback">Hồ sơ yêu cầu</h2>}
         {updateMessage && (
@@ -1295,10 +1301,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     href: `#active-mission-${mission.id}`,
                   }))}
                   hideTitle
-                  suggestedBasis={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED') ? 'RESCUE_COMPLETED' : undefined}
-                  disabledBases={detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED')
-                    ? { SUPPLY_ONLY: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.', NO_ACTION_REQUIRED: 'Không dùng khi đã có đội hoàn thành nhiệm vụ.' }
-                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ đội đã hoàn thành.' }}
+                  suggestedBasis={suggestedBasis}
+                  disabledBases={completedInCurrentCycle
+                    ? resolutionOptions.disabledBases
+                    : { RESCUE_COMPLETED: 'Cần có nhiệm vụ cứu hộ đã hoàn thành trong chu kỳ SOS hiện tại.' }}
                   onCompleted={() => { setCloseoutOpen(false); done(); }}
                   onStale={() => { setCloseoutOpen(false); refreshAfterConflict(); }}
                 />

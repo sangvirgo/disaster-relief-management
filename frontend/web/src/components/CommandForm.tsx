@@ -568,7 +568,7 @@ export function CommandForm({
         </div>
       )}
       {message && <p role="alert" className="notice error">{message}</p>}
-      <button className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' secondary command-danger' : ''}`} disabled={busy || hasInvalidFields}>
+      <button className={`button${spec.tone === 'secondary' ? ' secondary' : spec.tone === 'danger' ? ' danger' : ''}`} disabled={busy || hasInvalidFields}>
         {busy ? 'Đang xử lý…' : spec.title}
       </button>
     </form>
