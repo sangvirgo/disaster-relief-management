@@ -75,3 +75,15 @@ Method: one single-SOS mission walked in the Web UI; goods, grouped and external
 S1 and S2 were reproduced against the QA warehouse. S3 was reproduced against a seeded demo warehouse, so one SOS share of that stock stays issued until fixed or the demo data is reset.
 
 Not covered: rescue UI for goods, grouped and external cases (API only); guest and proxy SOS; mobile.
+
+### Fix and retest (commit 24cdb78, deployed 2026-12-07)
+
+Production API retest:
+- S1 fixed: grouped cancel with a READY slip returns `ROUTE_PICKUP_REQUIRED`; after the slip is cancelled the mission cancels.
+- S2 fixed: return of goods held for a cancelled SOS is confirmed and stock is credited.
+- S3 fixed: the share of a cancelled stop can be returned, during and after the mission. Goods stuck by earlier Round 4 tests were returned this way.
+- S4 fixed: cancelling the SOS cancels the READY slip and releases stock (a grouped slip is released whole; remaining stops request a new one).
+
+Production Web check: R1 and R2 fixed (cancel button, closeout legend, verify dialog intro).
+
+Still open: S5 (owner decision), R3 (not requested). Not exercised: the Web and Mobile slip-cancel and goods-return buttons.
