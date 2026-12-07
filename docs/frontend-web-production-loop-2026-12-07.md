@@ -37,3 +37,41 @@ L1 verified fixed on production (200 with a second page). L2 still overflows at 
 | F3 | Medium (flow) | "Kết thúc xử lý SOS" preselects nothing even when exactly one basis is valid for the finished mission | Preselect the basis matching the completed mission kind (rescue → rescue completed, delivery → supplies delivered); the human still writes the reason and submits |
 | F4 | Medium (flow) | Dispatch tab, external teams: teams hundreds of km away and teams lacking skills are listed above usable ones; "Báo vị trí" opens an inline form far below the table, off screen | Sort: assignable first, then needs-position by distance, then lacking skill; open the position form in a `DetailSurface` popup |
 | F5 | Low (flow) | The "Đã cập nhật. Trạng thái hiện tại…" banner stays in the drawer after later actions | Clear it on the next command or use the existing toast |
+
+## Round 3 — retest of commit 81d4a84 (handoff: not fixed, for a coworker)
+
+Passed on production: F1 (no second confirm after verify or attach), F2 ("Gắn và tiếp tục xử lý" keeps the claim), F4 (position form is a popup), P4 (norm editor). F3, F5 and P3 were not exercised in the browser.
+
+| # | Severity | Open bug | Measured cause and fix |
+|---|---|---|---|
+| R1 | High | "Hủy yêu cầu" popup: the "Xác nhận hủy" button is blank (white text on transparent) | `.sos-head__actions .button { background: 0 0 }` also matches buttons of dialogs rendered inside `.sos-head__actions`. Scope the rule to the header's own buttons (for example `> .button` or exclude `dialog`); check the other dialogs opened there |
+| R2 | Medium | "Kết thúc xử lý SOS" popup hides the legend "Căn cứ kết thúc *" | Not a scroll problem (scrollTop is 0). In `.sos-closeout-dialog` the sticky `.detail-surface-header` (margin-top -28px) sits at y=175, height 82, while the content starts at y=244: 13 px overlap. Make the header flush |
+| R3 | Low | 360 px horizontal overflow on ops handover and the team list (former L2) | `table.team-table` has min-width 740px and `main.content--records` does not constrain it. Left out by owner decision |
+
+P1 as first written ("dialogs open scrolled") was a wrong diagnosis; the handover dialog is not clipped.
+
+## Round 4 — SOS rescue and goods cases on production (handoff: not fixed, for a coworker)
+
+Method: one single-SOS mission walked in the Web UI; goods, grouped and external cases driven through the production API with `[QA-EVENING]` SOS. SOS cancellation was done by `coord1`.
+
+### Passed
+- Web UI: verify P2 → attach campaign → assign → accept → en route → on scene → complete → "Kết thúc xử lý SOS" (correct basis preselected) → closed.
+- Slip requested but not handed over, single mission: mission cancel is blocked (`ROUTE_PICKUP_REQUIRED`); cancelling the slip releases the reservation and the mission can then be cancelled.
+- Single mission holding goods: failure is blocked (`UNSETTLED_ISSUED_GOODS`); after return and warehouse confirmation, failure succeeds and the SOS returns to TRIAGED.
+- Grouped: warehouse stop cannot be completed or skipped while the slip is open.
+- Grouped: a failed SOS stop replans the remaining stops; its goods share can be returned and confirmed after the mission ends (stock restored); the failed SOS returns to TRIAGED; closeout closes only completed ones.
+- Grouped: cancelling a goods SOS before pickup removes its target; cancelling all goods SOS also cancels the warehouse stop and replans.
+- External grouped mission: fail and SOS cancellation both replan.
+
+### Findings
+| Id | Severity | Finding | Expected / suggested fix |
+|----|----------|---------|--------------------------|
+| S1 | High | Grouped mission: coordinator cancels the whole mission (`route-actions` `CANCEL`) while a slip is READY → 200. The slip stays READY, stock stays reserved, and the warehouse **can still hand it over** to the CANCELLED mission (200). The goods can then not be returned (`STATE_TRANSITION_INVALID`). Single-mission cancel blocks this. | Apply the same `ROUTE_PICKUP_REQUIRED` guard (or cancel the slip in the same operation); refuse hand-over when the mission is terminal. |
+| S2 | High | Single SOS cancelled after goods were handed over: SOS and mission become CANCELLED, the return can be requested but confirming it fails (`CYCLE_FROZEN`). Goods are stuck. | Allow return confirmation on a frozen/cancelled cycle. |
+| S3 | High | Grouped: one goods SOS cancelled after pickup: its share cannot be returned (`STATE_TRANSITION_INVALID`) or delivered; the mission still finishes and the slip stays HANDED_OVER. | Allow returning the share of a cancelled stop. |
+| S4 | Medium | SOS cancelled while its slip is READY: the mission is cancelled but the slip and reservation remain until someone cancels it or it expires (hand-over is correctly refused). | Cancel the slip and release stock automatically. |
+| S5 | Low | Inconsistent rule: a single mission cannot report failure until the warehouse confirms the return; a grouped `FAIL_STOP` is accepted while goods are still held. | Owner decision on one rule. |
+
+S1 and S2 were reproduced against the QA warehouse. S3 was reproduced against a seeded demo warehouse, so one SOS share of that stock stays issued until fixed or the demo data is reset.
+
+Not covered: rescue UI for goods, grouped and external cases (API only); guest and proxy SOS; mobile.
