@@ -251,266 +251,126 @@
       ]
     },
     {
-      "id": 1,
-      "title": "Chế độ AI",
-      "type": "volkovlabs-form-panel",
-      "pluginVersion": "6.3.6",
+      "id": 14,
+      "type": "timeseries",
+      "title": "Xu hướng tốc độ theo mô hình",
+      "description": "Mỗi điểm là trung vị thời gian xử lý của các kết quả đạt trong 15 phút. Các lượt làm nóng được loại khỏi thống kê.",
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 8,
-        "h": 4
+        "w": 15,
+        "h": 10
       },
-      "targets": [],
-      "options": {
-        "elements": [
-          {
-            "uid": "b46ffaa0-0cbc-4b6e-b032-bfc0e572119c",
-            "id": "provider",
-            "title": "Chế độ",
-            "type": "select",
-            "value": "",
-            "labelWidth": 12,
-            "allowCustomValue": false,
-            "optionsSource": "Custom",
-            "options": [
-              {
-                "id": "gemini",
-                "value": "gemini",
-                "label": "Gemini",
-                "type": "string"
-              },
-              {
-                "id": "ollama",
-                "value": "ollama",
-                "label": "Ollama",
-                "type": "string"
-              }
-            ],
-            "width": 22
-          }
-        ],
-        "layout": {
-          "orientation": "vertical",
-          "padding": 12,
-          "variant": "single"
-        },
-        "buttonGroup": {
-          "orientation": "left",
-          "size": "md"
-        },
-        "submit": {
-          "variant": "primary",
-          "text": "Đổi nhà cung cấp"
-        },
-        "reset": {
-          "variant": "hidden",
-          "text": "Đặt lại"
-        },
-        "saveDefault": {
-          "variant": "hidden",
-          "text": "Lưu mặc định"
-        },
-        "updateEnabled": "auto",
-        "initial": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { provider: settings.provider };\n    context.panel.setFormValue(values);\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "highlight": false
-        },
-        "update": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!['gemini', 'ollama'].includes(values.provider)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn nhà cung cấp AI.']);\n      return;\n    }\n    const command = { action: 'set_provider', value: values.provider };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_GEMINI_UNAVAILABLE: 'Gemini chưa được cấu hình.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã đổi nhà cung cấp AI.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "confirm": true
-        },
-        "confirmModal": {
-          "title": "Xác nhận thay đổi",
-          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
-          "confirm": "Xác nhận",
-          "cancel": "Hủy",
-          "columns": {
-            "include": [
-              "name",
-              "oldValue",
-              "newValue"
-            ],
-            "name": "Thông tin",
-            "oldValue": "Giá trị hiện tại",
-            "newValue": "Giá trị mới"
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
           },
-          "elementDisplayMode": "modified"
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  $__timeGroupAlias(created_at, '15m'),\n  concat(CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END, ' · ', model) AS model_name,\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms)::double precision / 1000 AS duration_seconds\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup' AND status = 'COMPLETED'\nGROUP BY 1, 2\nORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "displayName": "${__field.labels.model_name}",
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 10,
+            "showPoints": "always",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "Thời gian xử lý",
+            "axisPlacement": "left"
+          }
         },
-        "sync": false
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
-      "id": 2,
-      "title": "Mô hình Ollama",
-      "type": "volkovlabs-form-panel",
-      "pluginVersion": "6.3.6",
+      "id": 15,
+      "type": "barchart",
+      "title": "Tốc độ trên cùng một SOS",
+      "description": "Hai cột dùng cùng dữ kiện và dự báo. Chỉ các model trả kết quả hợp lệ mới có cột. Chọn một mã lượt trong lịch sử để xem lại.",
       "gridPos": {
-        "x": 8,
+        "x": 15,
         "y": 4,
-        "w": 8,
-        "h": 4
+        "w": 9,
+        "h": 10
       },
-      "targets": [],
-      "options": {
-        "elements": [
-          {
-            "uid": "9a0235df-cf5e-4125-b29b-08647eb05bd8",
-            "id": "model",
-            "title": "Mô hình",
-            "type": "select",
-            "value": "",
-            "labelWidth": 12,
-            "allowCustomValue": false,
-            "optionsSource": "Custom",
-            "options": [],
-            "width": 22
-          }
-        ],
-        "layout": {
-          "orientation": "vertical",
-          "padding": 12,
-          "variant": "single"
-        },
-        "buttonGroup": {
-          "orientation": "left",
-          "size": "md"
-        },
-        "submit": {
-          "variant": "primary",
-          "text": "Đổi mô hình"
-        },
-        "reset": {
-          "variant": "hidden",
-          "text": "Đặt lại"
-        },
-        "saveDefault": {
-          "variant": "hidden",
-          "text": "Lưu mặc định"
-        },
-        "updateEnabled": "auto",
-        "initial": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { model: settings.model ?? '' };\n    const models = settings.allowed_models.map(model => ({ id: model, label: model, value: model, type: 'string' }));\n    const options = models;\n    context.panel.onChangeElements(context.panel.elements.map(element => (\n      element.id === 'model'\n        ? { ...element, value: values[element.id], options, helpers: { ...element.helpers, getOptions: () => options } }\n        : element\n    )));\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "highlight": false
-        },
-        "update": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!values.model) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn mô hình Ollama.']);\n      return;\n    }\n    const command = { action: 'set_model', value: values.model };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_MODEL_NOT_ALLOWED: 'Mô hình Ollama nằm ngoài danh sách cho phép.',\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã đổi mô hình Ollama.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "confirm": true
-        },
-        "confirmModal": {
-          "title": "Xác nhận thay đổi",
-          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
-          "confirm": "Xác nhận",
-          "cancel": "Hủy",
-          "columns": {
-            "include": [
-              "name",
-              "oldValue",
-              "newValue"
-            ],
-            "name": "Thông tin",
-            "oldValue": "Giá trị hiện tại",
-            "newValue": "Giá trị mới"
-          },
-          "elementDisplayMode": "modified"
-        },
-        "sync": false
-      }
-    },
-    {
-      "id": 3,
-      "title": "So sánh bóng",
-      "type": "volkovlabs-form-panel",
-      "pluginVersion": "6.3.6",
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 8,
-        "h": 4
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
       },
-      "targets": [],
-      "options": {
-        "elements": [
-          {
-            "uid": "14494f38-bfd7-41c1-a59a-87dfaad35b17",
-            "id": "shadow_enabled",
-            "title": "Trạng thái",
-            "type": "select",
-            "value": "",
-            "labelWidth": 12,
-            "allowCustomValue": false,
-            "optionsSource": "Custom",
-            "options": [
-              {
-                "id": "on",
-                "value": "on",
-                "label": "Bật",
-                "type": "string"
-              },
-              {
-                "id": "off",
-                "value": "off",
-                "label": "Tắt",
-                "type": "string"
-              }
-            ],
-            "width": 22
-          }
-        ],
-        "layout": {
-          "orientation": "vertical",
-          "padding": 12,
-          "variant": "single"
-        },
-        "buttonGroup": {
-          "orientation": "left",
-          "size": "md"
-        },
-        "submit": {
-          "variant": "primary",
-          "text": "Lưu chế độ so sánh"
-        },
-        "reset": {
-          "variant": "hidden",
-          "text": "Đặt lại"
-        },
-        "saveDefault": {
-          "variant": "hidden",
-          "text": "Lưu mặc định"
-        },
-        "updateEnabled": "auto",
-        "initial": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { shadow_enabled: settings.shadow_enabled ? 'on' : 'off' };\n    context.panel.setFormValue(values);\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "highlight": false
-        },
-        "update": {
-          "method": "-",
-          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!['on', 'off'].includes(values.shadow_enabled)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn Bật hoặc Tắt.']);\n      return;\n    }\n    const command = { action: 'set_shadow', value: values.shadow_enabled === 'on' };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_GEMINI_UNAVAILABLE: 'Gemini chưa được cấu hình.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã lưu chế độ so sánh bóng.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
-          "confirm": true
-        },
-        "confirmModal": {
-          "title": "Xác nhận thay đổi",
-          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
-          "confirm": "Xác nhận",
-          "cancel": "Hủy",
-          "columns": {
-            "include": [
-              "name",
-              "oldValue",
-              "newValue"
-            ],
-            "name": "Thông tin",
-            "oldValue": "Giá trị hiện tại",
-            "newValue": "Giá trị mới"
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
           },
-          "elementDisplayMode": "modified"
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selection AS (\n  SELECT coalesce(\n    substring((ARRAY[${run_id:sqlstring}]::text[])[1]\n      FROM '(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$')::uuid,\n    (SELECT recent.run_id FROM ai_advisory_comparison recent\n      WHERE recent.slot = 1 AND recent.source <> 'warmup' AND $__timeFilter(recent.created_at)\n      ORDER BY recent.created_at DESC, recent.run_id DESC\n      LIMIT 1)\n  ) AS run_id\n)\nSELECT\n  CASE c.provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END || ' · ' || c.model AS \"Mô hình\",\n  c.latency_ms::double precision / 1000 AS \"Thời gian xử lý\"\nFROM selection s\nJOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.status = 'COMPLETED'\nWHERE c.source <> 'warmup'\nORDER BY c.slot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#62b5fa"
+          },
+          "custom": {
+            "axisLabel": "Thời gian xử lý"
+          }
         },
-        "sync": false
+        "overrides": []
+      },
+      "options": {
+        "xField": "Mô hình",
+        "orientation": "horizontal",
+        "showValue": "always",
+        "groupWidth": 0.52,
+        "barWidth": 0.84,
+        "barRadius": 0.15,
+        "fillOpacity": 85,
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
       }
     },
     {
@@ -520,8 +380,8 @@
       "pluginVersion": "6.3.6",
       "gridPos": {
         "x": 0,
-        "y": 8,
-        "w": 24,
+        "y": 14,
+        "w": 9,
         "h": 8
       },
       "targets": [
@@ -546,7 +406,7 @@
             "type": "select",
             "value": "1",
             "labelWidth": 16,
-            "width": 45,
+            "width": 70,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -584,7 +444,7 @@
             "type": "select",
             "value": "",
             "labelWidth": 16,
-            "width": 45,
+            "width": 70,
             "allowCustomValue": false,
             "optionsSource": "Query",
             "options": [],
@@ -601,7 +461,7 @@
             "type": "select",
             "value": "__default__",
             "labelWidth": 16,
-            "width": 45,
+            "width": 70,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -621,7 +481,7 @@
             "type": "select",
             "value": "__default__",
             "labelWidth": 16,
-            "width": 45,
+            "width": 70,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -641,7 +501,7 @@
             "type": "select",
             "value": "30",
             "labelWidth": 16,
-            "width": 45,
+            "width": 70,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -742,6 +602,110 @@
       }
     },
     {
+      "id": 16,
+      "type": "barchart",
+      "title": "Kết quả theo mô hình",
+      "description": "Số lượt trong khoảng thời gian đang xem, gồm kết quả đạt, đầu ra không hợp lệ và lỗi khi gọi model. Không tính lượt làm nóng.",
+      "gridPos": {
+        "x": 9,
+        "y": 14,
+        "w": 15,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END || ' · ' || model AS \"Mô hình\",\n  count(*) FILTER (WHERE status = 'COMPLETED') AS \"Đạt\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT') AS \"Lỗi đầu ra\",\n  count(*) FILTER (WHERE status = 'FAILED' AND error_code IS DISTINCT FROM 'AI_INVALID_OUTPUT') AS \"Lỗi khi gọi\"\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup'\nGROUP BY provider, model\nORDER BY count(*) DESC, provider, model"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "axisLabel": "Số lượt"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đạt"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4cccb1"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lỗi đầu ra"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f2b75f"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lỗi khi gọi"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ec777f"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Mô hình",
+        "orientation": "horizontal",
+        "showValue": "never",
+        "groupWidth": 0.65,
+        "barWidth": 0.9,
+        "barRadius": 0.09,
+        "fillOpacity": 85,
+        "stacking": "normal",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
       "id": 5,
       "type": "table",
       "title": "Kết quả và thời gian xử lý",
@@ -752,7 +716,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 22,
         "w": 24,
         "h": 7
       },
@@ -1089,7 +1053,7 @@
       "description": "So sánh số người trong SOS lúc chạy với số từng model trả về. Ô có dấu gạch là giá trị chưa biết, model không trả hoặc lượt cũ chưa lưu số liệu đầu vào.",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 29,
         "w": 24,
         "h": 6
       },
@@ -1285,7 +1249,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 35,
         "w": 24,
         "h": 9
       },
@@ -1409,7 +1373,7 @@
       "description": "Tổng hợp trong khoảng thời gian đã chọn. P50 và P95 tính trên các lượt có đo thời gian xử lý.",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 44,
         "w": 24,
         "h": 7
       },
@@ -1490,7 +1454,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 51,
         "w": 24,
         "h": 12
       },
@@ -1816,6 +1780,269 @@
           "rawSql": "WITH recent AS (\n  SELECT run_id, slot, request_id, model, provider, latency_ms, valid_extraction,\n    counts_match_input, has_vietnamese, created_at, status, error_code, source, failure_reasons, provider_http_status\n  FROM ai_advisory_comparison\n  WHERE $__timeFilter(created_at) AND source <> 'warmup'\n  ORDER BY created_at DESC, run_id DESC, slot\n  LIMIT 200\n)\nSELECT\n  coalesce(left(c.request_id::text, 8), 'Khoảng thời gian đã chọn chưa có lượt so sánh.') AS \"SOS\",\n  c.request_id::text AS request_id,\n  CASE WHEN c.request_id IS NOT NULL THEN 'Hồ sơ và bản đồ' END AS \"Hồ sơ SOS\",\n  c.model AS \"Mô hình\",\n  CASE c.provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  CASE WHEN c.latency_ms > 0 OR c.error_code IS NULL THEN c.latency_ms END AS \"Xử lý\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.valid_extraction THEN 'Đạt' WHEN NOT c.valid_extraction THEN 'Lỗi' END AS \"Hợp lệ\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.counts_match_input THEN 'Đạt' WHEN NOT c.counts_match_input THEN 'Lỗi' END AS \"Khớp số liệu\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.has_vietnamese THEN 'Đạt' WHEN NOT c.has_vietnamese THEN 'Lỗi' END AS \"Dấu tiếng Việt\",\n  c.created_at AS \"Tạo lúc\",\n  CASE c.error_code\n    WHEN 'AI_INVALID_OUTPUT' THEN 'Đầu ra không hợp lệ'\n    WHEN 'AI_DAILY_LIMIT' THEN 'Đã hết lượt gọi'\n    WHEN 'AI_PROVIDER_ERROR' THEN 'Lỗi nhà cung cấp'\n    WHEN 'AI_OLLAMA_TIMEOUT' THEN 'Ollama quá thời gian chờ'\n    WHEN 'AI_OLLAMA_NETWORK' THEN 'Lỗi kết nối Ollama'\n    WHEN 'AI_OLLAMA_HTTP' THEN concat('Ollama trả lỗi HTTP ', c.provider_http_status)\n    ELSE CASE WHEN c.status = 'COMPLETED' THEN 'Hoàn tất' WHEN c.status = 'FAILED' THEN 'Lỗi xử lý' END\n  END AS \"Kết quả\",\n  (SELECT string_agg(CASE reason\n    WHEN 'OUTPUT_OBJECT_REQUIRED' THEN 'Cần đối tượng JSON'\n    WHEN 'OUTPUT_JSON' THEN 'Không đọc được JSON'\n    WHEN 'GEMINI_MAX_TOKENS' THEN 'Gemini hết giới hạn token trước khi tạo xong JSON'\n    WHEN 'GEMINI_NO_TEXT' THEN 'Gemini không trả văn bản'\n    WHEN 'SUMMARY_TYPE' THEN 'Thiếu tóm tắt dạng văn bản'\n    WHEN 'SUMMARY_LENGTH' THEN 'Tóm tắt sai độ dài'\n    WHEN 'SUMMARY_VIETNAMESE' THEN 'Tóm tắt thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_IMPACT_TYPE' THEN 'Thiếu nhận định thời tiết dạng văn bản'\n    WHEN 'WEATHER_IMPACT_LENGTH' THEN 'Nhận định thời tiết sai độ dài'\n    WHEN 'WEATHER_IMPACT_VIETNAMESE' THEN 'Nhận định thời tiết thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_PAST_WINDOW' THEN 'Nhận định dùng thời tiết 24 giờ đã qua'\n    WHEN 'PRIORITY_SCORE_PAIR' THEN 'Mức ưu tiên và điểm không khớp'\n    WHEN 'INDICATORS_TYPE' THEN 'Sai kiểu dữ liệu dấu hiệu'\n    WHEN 'INDICATORS_LENGTH' THEN 'Dấu hiệu để trống hoặc dài quá 80 ký tự'\n    WHEN 'INDICATORS_VIETNAMESE' THEN 'Dấu hiệu thiếu dấu tiếng Việt'\n    WHEN 'INDICATORS_COUNT' THEN 'Quá nhiều dấu hiệu'\n    WHEN 'PRIORITY_REASONS_TYPE' THEN 'Sai kiểu dữ liệu lý do ưu tiên'\n    WHEN 'PRIORITY_REASONS_LENGTH' THEN 'Lý do ưu tiên để trống hoặc dài quá 160 ký tự'\n    WHEN 'PRIORITY_REASONS_VIETNAMESE' THEN 'Lý do ưu tiên thiếu dấu tiếng Việt'\n    WHEN 'PRIORITY_REASONS_COUNT' THEN 'Quá nhiều lý do ưu tiên'\n    WHEN 'CONFIDENCE_RANGE' THEN 'Độ tin cậy phải từ 0 đến 1'\n    WHEN 'FACTS_TYPE' THEN 'Thiếu đối tượng dữ kiện'\n    WHEN 'FACT_COUNTS_RANGE' THEN 'Số người phải là số nguyên từ 0 đến 10.000'\n    WHEN 'FACT_FLAGS_TYPE' THEN 'Sai kiểu dữ liệu cờ trong dữ kiện'\n    WHEN 'COUNTS_INPUT_MISMATCH' THEN 'Số người không khớp đầu vào'\n    WHEN 'OLLAMA_PRELOAD' THEN 'Khi nạp mô hình'\n    WHEN 'OLLAMA_WARMUP' THEN 'Khi làm nóng bộ nhớ đệm'\n    ELSE 'Lỗi chưa phân loại' END, ' · ' ORDER BY position)\n   FROM unnest(c.failure_reasons) WITH ORDINALITY AS reasons(reason, position)) AS \"Lý do lỗi\",\n  CASE c.source WHEN 'manual' THEN 'Thủ công' WHEN 'shadow' THEN 'So sánh bóng'\n    WHEN 'benchmark' THEN 'Đo thử' END AS \"Nguồn\",\n  left(c.run_id::text, 8) AS \"Lượt\",\n  c.run_id::text AS run_id\nFROM (SELECT 1) AS placeholder\nLEFT JOIN recent c ON true\nORDER BY c.created_at DESC, c.run_id DESC, c.slot"
         }
       ]
+    },
+    {
+      "id": 1,
+      "title": "Chế độ AI",
+      "type": "volkovlabs-form-panel",
+      "pluginVersion": "6.3.6",
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [],
+      "options": {
+        "elements": [
+          {
+            "uid": "b46ffaa0-0cbc-4b6e-b032-bfc0e572119c",
+            "id": "provider",
+            "title": "Chế độ",
+            "type": "select",
+            "value": "",
+            "labelWidth": 12,
+            "allowCustomValue": false,
+            "optionsSource": "Custom",
+            "options": [
+              {
+                "id": "gemini",
+                "value": "gemini",
+                "label": "Gemini",
+                "type": "string"
+              },
+              {
+                "id": "ollama",
+                "value": "ollama",
+                "label": "Ollama",
+                "type": "string"
+              }
+            ],
+            "width": 22
+          }
+        ],
+        "layout": {
+          "orientation": "vertical",
+          "padding": 12,
+          "variant": "single"
+        },
+        "buttonGroup": {
+          "orientation": "left",
+          "size": "md"
+        },
+        "submit": {
+          "variant": "primary",
+          "text": "Đổi nhà cung cấp"
+        },
+        "reset": {
+          "variant": "hidden",
+          "text": "Đặt lại"
+        },
+        "saveDefault": {
+          "variant": "hidden",
+          "text": "Lưu mặc định"
+        },
+        "updateEnabled": "auto",
+        "initial": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { provider: settings.provider };\n    context.panel.setFormValue(values);\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "highlight": false
+        },
+        "update": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!['gemini', 'ollama'].includes(values.provider)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn nhà cung cấp AI.']);\n      return;\n    }\n    const command = { action: 'set_provider', value: values.provider };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_GEMINI_UNAVAILABLE: 'Gemini chưa được cấu hình.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã đổi nhà cung cấp AI.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "confirm": true
+        },
+        "confirmModal": {
+          "title": "Xác nhận thay đổi",
+          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
+          "confirm": "Xác nhận",
+          "cancel": "Hủy",
+          "columns": {
+            "include": [
+              "name",
+              "oldValue",
+              "newValue"
+            ],
+            "name": "Thông tin",
+            "oldValue": "Giá trị hiện tại",
+            "newValue": "Giá trị mới"
+          },
+          "elementDisplayMode": "modified"
+        },
+        "sync": false
+      }
+    },
+    {
+      "id": 2,
+      "title": "Mô hình Ollama",
+      "type": "volkovlabs-form-panel",
+      "pluginVersion": "6.3.6",
+      "gridPos": {
+        "x": 8,
+        "y": 63,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [],
+      "options": {
+        "elements": [
+          {
+            "uid": "9a0235df-cf5e-4125-b29b-08647eb05bd8",
+            "id": "model",
+            "title": "Mô hình",
+            "type": "select",
+            "value": "",
+            "labelWidth": 12,
+            "allowCustomValue": false,
+            "optionsSource": "Custom",
+            "options": [],
+            "width": 22
+          }
+        ],
+        "layout": {
+          "orientation": "vertical",
+          "padding": 12,
+          "variant": "single"
+        },
+        "buttonGroup": {
+          "orientation": "left",
+          "size": "md"
+        },
+        "submit": {
+          "variant": "primary",
+          "text": "Đổi mô hình"
+        },
+        "reset": {
+          "variant": "hidden",
+          "text": "Đặt lại"
+        },
+        "saveDefault": {
+          "variant": "hidden",
+          "text": "Lưu mặc định"
+        },
+        "updateEnabled": "auto",
+        "initial": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { model: settings.model ?? '' };\n    const models = settings.allowed_models.map(model => ({ id: model, label: model, value: model, type: 'string' }));\n    const options = models;\n    context.panel.onChangeElements(context.panel.elements.map(element => (\n      element.id === 'model'\n        ? { ...element, value: values[element.id], options, helpers: { ...element.helpers, getOptions: () => options } }\n        : element\n    )));\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "highlight": false
+        },
+        "update": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!values.model) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn mô hình Ollama.']);\n      return;\n    }\n    const command = { action: 'set_model', value: values.model };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_MODEL_NOT_ALLOWED: 'Mô hình Ollama nằm ngoài danh sách cho phép.',\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã đổi mô hình Ollama.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "confirm": true
+        },
+        "confirmModal": {
+          "title": "Xác nhận thay đổi",
+          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
+          "confirm": "Xác nhận",
+          "cancel": "Hủy",
+          "columns": {
+            "include": [
+              "name",
+              "oldValue",
+              "newValue"
+            ],
+            "name": "Thông tin",
+            "oldValue": "Giá trị hiện tại",
+            "newValue": "Giá trị mới"
+          },
+          "elementDisplayMode": "modified"
+        },
+        "sync": false
+      }
+    },
+    {
+      "id": 3,
+      "title": "So sánh bóng",
+      "type": "volkovlabs-form-panel",
+      "pluginVersion": "6.3.6",
+      "gridPos": {
+        "x": 16,
+        "y": 63,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [],
+      "options": {
+        "elements": [
+          {
+            "uid": "14494f38-bfd7-41c1-a59a-87dfaad35b17",
+            "id": "shadow_enabled",
+            "title": "Trạng thái",
+            "type": "select",
+            "value": "",
+            "labelWidth": 12,
+            "allowCustomValue": false,
+            "optionsSource": "Custom",
+            "options": [
+              {
+                "id": "on",
+                "value": "on",
+                "label": "Bật",
+                "type": "string"
+              },
+              {
+                "id": "off",
+                "value": "off",
+                "label": "Tắt",
+                "type": "string"
+              }
+            ],
+            "width": 22
+          }
+        ],
+        "layout": {
+          "orientation": "vertical",
+          "padding": 12,
+          "variant": "single"
+        },
+        "buttonGroup": {
+          "orientation": "left",
+          "size": "md"
+        },
+        "submit": {
+          "variant": "primary",
+          "text": "Lưu chế độ so sánh"
+        },
+        "reset": {
+          "variant": "hidden",
+          "text": "Đặt lại"
+        },
+        "saveDefault": {
+          "variant": "hidden",
+          "text": "Lưu mặc định"
+        },
+        "updateEnabled": "auto",
+        "initial": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', { signal: AbortSignal.timeout(8000) });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) throw new Error();\n    const settings = await response.json();\n    const values = { shadow_enabled: settings.shadow_enabled ? 'on' : 'off' };\n    context.panel.setFormValue(values);\n    context.panel.setInitial(values);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "highlight": false
+        },
+        "update": {
+          "method": "-",
+          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    if (!['on', 'off'].includes(values.shadow_enabled)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn Bật hoặc Tắt.']);\n      return;\n    }\n    const command = { action: 'set_shadow', value: values.shadow_enabled === 'on' };\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_GEMINI_UNAVAILABLE: 'Gemini chưa được cấu hình.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_SHADOW_MODEL_UNAVAILABLE: 'Cần thêm một mô hình Ollama để bật so sánh bóng.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    await context.panel.initialRequest();\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', 'Đã lưu chế độ so sánh bóng.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "confirm": true
+        },
+        "confirmModal": {
+          "title": "Xác nhận thay đổi",
+          "body": "Kiểm tra giá trị hiện tại và giá trị mới trước khi lưu.",
+          "confirm": "Xác nhận",
+          "cancel": "Hủy",
+          "columns": {
+            "include": [
+              "name",
+              "oldValue",
+              "newValue"
+            ],
+            "name": "Thông tin",
+            "oldValue": "Giá trị hiện tại",
+            "newValue": "Giá trị mới"
+          },
+          "elementDisplayMode": "modified"
+        },
+        "sync": false
+      }
     }
   ],
   "timezone": "Asia/Ho_Chi_Minh"

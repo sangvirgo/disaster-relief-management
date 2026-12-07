@@ -111,3 +111,23 @@ test('AI comparison tables open the latest run if the dashboard has no valid run
     assert.match(sql, /LEFT JOIN ai_advisory_comparison c ON c\.run_id = s\.run_id/u);
   }
 });
+
+test('AI comparison charts use paired latency, measured time series and outcome counts', () => {
+  const dashboard = JSON.parse(read('observability/grafana/dashboards/c48-ai-console.json'));
+  const { panels } = dashboard;
+  const line = panels.find((panel) => panel.id === 14);
+  const pair = panels.find((panel) => panel.id === 15);
+  const outcomes = panels.find((panel) => panel.id === 16);
+  assert.equal(line?.type, 'timeseries');
+  assert.equal(line.targets[0].format, 'time_series');
+  assert.match(line.targets[0].rawSql, /\$__timeGroupAlias\(created_at, '15m'\)/u);
+  assert.match(line.targets[0].rawSql, /percentile_disc\(0\.5\)/u);
+  assert.match(line.targets[0].rawSql, /status = 'COMPLETED'/u);
+  assert.equal(pair?.type, 'barchart');
+  const detail = panels.find((panel) => panel.id === 5).targets[0].rawSql;
+  assert.equal(pair.targets[0].rawSql.split('\nSELECT\n')[0], detail.split('\nSELECT\n')[0]);
+  assert.match(pair.targets[0].rawSql, /c\.run_id = s\.run_id AND c\.status = 'COMPLETED'/u);
+  assert.equal(outcomes?.options.stacking, 'normal');
+  assert.match(outcomes.targets[0].rawSql, /count\(\*\) FILTER \(WHERE error_code = 'AI_INVALID_OUTPUT'\)/u);
+  assert.ok([line, pair, outcomes].every((panel) => panel.gridPos.y < panels.find((p) => p.id === 5).gridPos.y));
+});
