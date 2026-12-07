@@ -87,3 +87,11 @@ Production API retest:
 Production Web check: R1 and R2 fixed (cancel button, closeout legend, verify dialog intro).
 
 Still open: S5 (owner decision), R3 (not requested). Not exercised: the Web and Mobile slip-cancel and goods-return buttons.
+
+## Round 5 — phone layouts and S5 (commit c167241, deployed 2026-12-07)
+
+Production check at 390x844 for guest, citizen, volunteer leader, coordinator, operations manager and admin: no page-level horizontal overflow and no horizontally scrolling data table (tab and weather chip bars still scroll by design). M1 tables show name, status and action with "Xem thêm" for the rest; M2 (includes R3), M3, M5 fixed; M4 donation map redraws after viewport resize.
+
+S5 fixed: a single mission can report FAILED while holding goods; resolution is refused (`RESOLUTION_BLOCKED`); the goods are then returned and stock credited.
+
+Not exercised: dialogs and drawers at phone width, "Xem thêm" expansion, Web/Mobile return buttons, real devices.
