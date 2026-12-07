@@ -97,3 +97,17 @@ esac
     assert.doesNotMatch(text, /bad/u);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('AI comparison tables open the latest run if the dashboard has no valid run ID', () => {
+  const dashboard = JSON.parse(read('observability/grafana/dashboards/c48-ai-console.json'));
+  const queries = [5, 11, 13].map((id) => dashboard.panels.find((panel) => panel.id === id).targets[0].rawSql);
+  const selection = (sql) => sql.split('\nSELECT\n')[0];
+  for (const sql of queries) {
+    assert.equal(selection(sql), selection(queries[0]), 'all detail tables must show the same run');
+    assert.match(sql, /substring\(\s*\(ARRAY\[\$\{run_id:sqlstring\}\]::text\[\]\)\[1\]\s+FROM '[^']+'\s*\)::uuid/u);
+    assert.doesNotMatch(sql, /\$\{run_id:sqlstring\}::uuid/u);
+    assert.match(sql, /WHERE recent\.slot = 1 AND recent\.source <> 'warmup' AND \$__timeFilter\(recent\.created_at\)/u);
+    assert.match(sql, /ORDER BY recent\.created_at DESC, recent\.run_id DESC\s+LIMIT 1/u);
+    assert.match(sql, /LEFT JOIN ai_advisory_comparison c ON c\.run_id = s\.run_id/u);
+  }
+});

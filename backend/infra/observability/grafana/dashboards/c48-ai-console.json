@@ -546,7 +546,7 @@
             "type": "select",
             "value": "1",
             "labelWidth": 16,
-            "width": 50,
+            "width": 45,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -584,7 +584,7 @@
             "type": "select",
             "value": "",
             "labelWidth": 16,
-            "width": 50,
+            "width": 45,
             "allowCustomValue": false,
             "optionsSource": "Query",
             "options": [],
@@ -601,7 +601,7 @@
             "type": "select",
             "value": "__default__",
             "labelWidth": 16,
-            "width": 50,
+            "width": 45,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -621,7 +621,7 @@
             "type": "select",
             "value": "__default__",
             "labelWidth": 16,
-            "width": 50,
+            "width": 45,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -641,7 +641,7 @@
             "type": "select",
             "value": "30",
             "labelWidth": 16,
-            "width": 50,
+            "width": 45,
             "allowCustomValue": false,
             "optionsSource": "Custom",
             "options": [
@@ -744,8 +744,8 @@
     {
       "id": 5,
       "type": "table",
-      "title": "Kết quả cùng một SOS",
-      "description": "Hai mô hình dùng chung dữ liệu SOS và thời tiết. Rà soát hiển thị khi có gợi ý vận hành tương ứng.",
+      "title": "Kết quả và thời gian xử lý",
+      "description": "Hai dòng dùng cùng một SOS. Mở hồ sơ để xem vị trí. Khi chưa chọn lượt, bảng mở lượt gần nhất trong khoảng thời gian đang xem.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -754,12 +754,12 @@
         "x": 0,
         "y": 16,
         "w": 24,
-        "h": 8
+        "h": 7
       },
       "options": {
         "showHeader": true,
         "enablePagination": true,
-        "maxRowHeight": 100,
+        "maxRowHeight": 88,
         "frozenColumns": {
           "left": 1
         }
@@ -779,12 +779,12 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 142
-              },
-              {
                 "id": "custom.wrapText",
                 "value": true
+              },
+              {
+                "id": "custom.width",
+                "value": 82
               }
             ]
           },
@@ -796,26 +796,14 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 175
+                "value": 178
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Nhà cung cấp"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 112
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Xử lý"
+              "options": "Tổng thời gian"
             },
             "properties": [
               {
@@ -828,7 +816,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 95
+                "value": 107
               }
             ]
           },
@@ -839,10 +827,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -862,6 +846,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 74
               }
             ]
           },
@@ -872,10 +860,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -895,6 +879,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 98
               }
             ]
           },
@@ -905,10 +893,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -928,6 +912,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 108
               }
             ]
           },
@@ -943,7 +931,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 140
+                "value": 130
               }
             ]
           },
@@ -953,10 +941,6 @@
               "options": "Kết quả"
             },
             "properties": [
-              {
-                "id": "custom.width",
-                "value": 166
-              },
               {
                 "id": "custom.cellOptions",
                 "value": {
@@ -977,46 +961,10 @@
                     }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Tóm tắt"
-            },
-            "properties": [
+              },
               {
                 "id": "custom.width",
-                "value": 265
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Thời tiết"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 230
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
+                "value": 150
               }
             ]
           },
@@ -1028,7 +976,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 280
+                "value": 226
               },
               {
                 "id": "custom.wrapText",
@@ -1039,7 +987,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Nạp mô hình"
+              "options": "Nạp"
             },
             "properties": [
               {
@@ -1048,14 +996,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 122
+                "value": 75
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Đọc prompt"
+              "options": "Đọc đầu vào"
             },
             "properties": [
               {
@@ -1064,7 +1012,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 122
+                "value": 101
               }
             ]
           },
@@ -1080,7 +1028,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 122
+                "value": 97
               }
             ]
           },
@@ -1103,10 +1051,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 158
-              },
-              {
                 "id": "links",
                 "value": [
                   {
@@ -1115,6 +1059,10 @@
                     "targetBlank": true
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 120
               }
             ]
           }
@@ -1130,20 +1078,20 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH selection AS (\n  SELECT CASE WHEN ${run_id:sqlstring} ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'\n              THEN ${run_id:sqlstring}::uuid END AS run_id\n)\nSELECT\n  coalesce(left(c.request_id::text, 8), CASE WHEN s.run_id IS NULL THEN 'Chọn một SOS ở trên rồi bấm Chạy so sánh.' ELSE 'Chưa có kết quả cho lượt này. Bảng tự cập nhật.' END) AS \"SOS\",\n  c.request_id::text AS request_id,\n  CASE WHEN c.request_id IS NOT NULL THEN 'Hồ sơ và bản đồ' END AS \"Hồ sơ SOS\",\n  c.model AS \"Mô hình\",\n  CASE c.provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  CASE WHEN c.latency_ms > 0 OR c.error_code IS NULL THEN c.latency_ms END AS \"Xử lý\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.valid_extraction THEN 'Đạt' WHEN NOT c.valid_extraction THEN 'Lỗi' END AS \"Hợp lệ\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.counts_match_input THEN 'Đạt' WHEN NOT c.counts_match_input THEN 'Lỗi' END AS \"Khớp số liệu\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.has_vietnamese THEN 'Đạt' WHEN NOT c.has_vietnamese THEN 'Lỗi' END AS \"Dấu tiếng Việt\",\n  c.created_at AS \"Tạo lúc\",\n  CASE c.error_code\n    WHEN 'AI_INVALID_OUTPUT' THEN 'Đầu ra không hợp lệ'\n    WHEN 'AI_DAILY_LIMIT' THEN 'Đã hết lượt gọi'\n    WHEN 'AI_PROVIDER_ERROR' THEN 'Lỗi nhà cung cấp'\n    WHEN 'AI_OLLAMA_TIMEOUT' THEN 'Ollama quá thời gian chờ'\n    WHEN 'AI_OLLAMA_NETWORK' THEN 'Lỗi kết nối Ollama'\n    WHEN 'AI_OLLAMA_HTTP' THEN concat('Ollama trả lỗi HTTP ', c.provider_http_status)\n    ELSE CASE WHEN c.status = 'COMPLETED' THEN 'Hoàn tất' WHEN c.status = 'FAILED' THEN 'Lỗi xử lý' END\n  END AS \"Kết quả\",\n  (SELECT string_agg(CASE reason\n    WHEN 'OUTPUT_OBJECT_REQUIRED' THEN 'Cần đối tượng JSON'\n    WHEN 'OUTPUT_JSON' THEN 'Không đọc được JSON'\n    WHEN 'GEMINI_MAX_TOKENS' THEN 'Gemini hết giới hạn token trước khi tạo xong JSON'\n    WHEN 'GEMINI_NO_TEXT' THEN 'Gemini không trả văn bản'\n    WHEN 'SUMMARY_TYPE' THEN 'Thiếu tóm tắt dạng văn bản'\n    WHEN 'SUMMARY_LENGTH' THEN 'Tóm tắt sai độ dài'\n    WHEN 'SUMMARY_VIETNAMESE' THEN 'Tóm tắt thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_IMPACT_TYPE' THEN 'Thiếu nhận định thời tiết dạng văn bản'\n    WHEN 'WEATHER_IMPACT_LENGTH' THEN 'Nhận định thời tiết sai độ dài'\n    WHEN 'WEATHER_IMPACT_VIETNAMESE' THEN 'Nhận định thời tiết thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_PAST_WINDOW' THEN 'Nhận định dùng thời tiết 24 giờ đã qua'\n    WHEN 'PRIORITY_SCORE_PAIR' THEN 'Mức ưu tiên và điểm không khớp'\n    WHEN 'INDICATORS_TYPE' THEN 'Sai kiểu dữ liệu dấu hiệu'\n    WHEN 'INDICATORS_LENGTH' THEN 'Dấu hiệu để trống hoặc dài quá 80 ký tự'\n    WHEN 'INDICATORS_VIETNAMESE' THEN 'Dấu hiệu thiếu dấu tiếng Việt'\n    WHEN 'INDICATORS_COUNT' THEN 'Quá nhiều dấu hiệu'\n    WHEN 'PRIORITY_REASONS_TYPE' THEN 'Sai kiểu dữ liệu lý do ưu tiên'\n    WHEN 'PRIORITY_REASONS_LENGTH' THEN 'Lý do ưu tiên để trống hoặc dài quá 160 ký tự'\n    WHEN 'PRIORITY_REASONS_VIETNAMESE' THEN 'Lý do ưu tiên thiếu dấu tiếng Việt'\n    WHEN 'PRIORITY_REASONS_COUNT' THEN 'Quá nhiều lý do ưu tiên'\n    WHEN 'CONFIDENCE_RANGE' THEN 'Độ tin cậy phải từ 0 đến 1'\n    WHEN 'FACTS_TYPE' THEN 'Thiếu đối tượng dữ kiện'\n    WHEN 'FACT_COUNTS_RANGE' THEN 'Số người phải là số nguyên từ 0 đến 10.000'\n    WHEN 'FACT_FLAGS_TYPE' THEN 'Sai kiểu dữ liệu cờ trong dữ kiện'\n    WHEN 'COUNTS_INPUT_MISMATCH' THEN 'Số người không khớp đầu vào'\n    WHEN 'OLLAMA_PRELOAD' THEN 'Khi nạp mô hình'\n    WHEN 'OLLAMA_WARMUP' THEN 'Khi làm nóng bộ nhớ đệm'\n    ELSE 'Lỗi chưa phân loại' END, ' · ' ORDER BY position)\n   FROM unnest(c.failure_reasons) WITH ORDINALITY AS reasons(reason, position)) AS \"Lý do lỗi\",\n  c.load_duration_ms AS \"Nạp mô hình\",\n  c.prompt_eval_duration_ms AS \"Đọc prompt\",\n  c.eval_duration_ms AS \"Sinh đầu ra\",\n  c.extracted_json->>'summary' AS \"Tóm tắt\",\n  c.extracted_json->>'weather_impact' AS \"Thời tiết\",\n  c.extracted_json->>'suggested_priority' AS \"Ưu tiên gợi ý\",\n  CASE a.review_status WHEN 'ACCEPTED' THEN 'Chấp nhận' WHEN 'ADJUSTED' THEN 'Điều chỉnh'\n    WHEN 'REJECTED' THEN 'Từ chối' END AS \"Rà soát\"\nFROM selection s\nLEFT JOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.source <> 'warmup'\nLEFT JOIN ai_advisory a ON a.request_id = c.request_id AND a.input_hash = c.advisory_input_hash\n  AND a.model = c.model AND a.status = 'COMPLETED'\nORDER BY c.slot"
+          "rawSql": "WITH selection AS (\n  SELECT coalesce(\n    substring((ARRAY[${run_id:sqlstring}]::text[])[1]\n      FROM '(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$')::uuid,\n    (SELECT recent.run_id FROM ai_advisory_comparison recent\n      WHERE recent.slot = 1 AND recent.source <> 'warmup' AND $__timeFilter(recent.created_at)\n      ORDER BY recent.created_at DESC, recent.run_id DESC\n      LIMIT 1)\n  ) AS run_id\n)\nSELECT\n  coalesce(left(c.request_id::text, 8), CASE WHEN s.run_id IS NULL THEN 'Chưa có lượt so sánh trong khoảng thời gian đã chọn.' ELSE 'Chưa có kết quả cho lượt này. Bảng tự cập nhật.' END) AS \"SOS\",\n  c.request_id::text AS request_id,\n  c.model AS \"Mô hình\",\n  CASE WHEN c.request_id IS NOT NULL THEN 'Hồ sơ và bản đồ' END AS \"Hồ sơ SOS\",\n  CASE WHEN c.latency_ms > 0 OR c.error_code IS NULL THEN c.latency_ms END AS \"Tổng thời gian\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.valid_extraction THEN 'Đạt' WHEN NOT c.valid_extraction THEN 'Lỗi' END AS \"Hợp lệ\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.counts_match_input THEN 'Đạt' WHEN NOT c.counts_match_input THEN 'Lỗi' END AS \"Khớp số liệu\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.has_vietnamese THEN 'Đạt' WHEN NOT c.has_vietnamese THEN 'Lỗi' END AS \"Dấu tiếng Việt\",\n  CASE c.error_code\n    WHEN 'AI_INVALID_OUTPUT' THEN 'Đầu ra không hợp lệ'\n    WHEN 'AI_DAILY_LIMIT' THEN 'Đã hết lượt gọi'\n    WHEN 'AI_PROVIDER_ERROR' THEN 'Lỗi nhà cung cấp'\n    WHEN 'AI_OLLAMA_TIMEOUT' THEN 'Ollama quá thời gian chờ'\n    WHEN 'AI_OLLAMA_NETWORK' THEN 'Lỗi kết nối Ollama'\n    WHEN 'AI_OLLAMA_HTTP' THEN concat('Ollama trả lỗi HTTP ', c.provider_http_status)\n    ELSE CASE WHEN c.status = 'COMPLETED' THEN 'Hoàn tất' WHEN c.status = 'FAILED' THEN 'Lỗi xử lý' END\n  END AS \"Kết quả\",\n  (SELECT string_agg(CASE reason\n    WHEN 'OUTPUT_OBJECT_REQUIRED' THEN 'Cần đối tượng JSON'\n    WHEN 'OUTPUT_JSON' THEN 'Không đọc được JSON'\n    WHEN 'GEMINI_MAX_TOKENS' THEN 'Gemini hết giới hạn token trước khi tạo xong JSON'\n    WHEN 'GEMINI_NO_TEXT' THEN 'Gemini không trả văn bản'\n    WHEN 'SUMMARY_TYPE' THEN 'Thiếu tóm tắt dạng văn bản'\n    WHEN 'SUMMARY_LENGTH' THEN 'Tóm tắt sai độ dài'\n    WHEN 'SUMMARY_VIETNAMESE' THEN 'Tóm tắt thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_IMPACT_TYPE' THEN 'Thiếu nhận định thời tiết dạng văn bản'\n    WHEN 'WEATHER_IMPACT_LENGTH' THEN 'Nhận định thời tiết sai độ dài'\n    WHEN 'WEATHER_IMPACT_VIETNAMESE' THEN 'Nhận định thời tiết thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_PAST_WINDOW' THEN 'Nhận định dùng thời tiết 24 giờ đã qua'\n    WHEN 'PRIORITY_SCORE_PAIR' THEN 'Mức ưu tiên và điểm không khớp'\n    WHEN 'INDICATORS_TYPE' THEN 'Sai kiểu dữ liệu dấu hiệu'\n    WHEN 'INDICATORS_LENGTH' THEN 'Dấu hiệu để trống hoặc dài quá 80 ký tự'\n    WHEN 'INDICATORS_VIETNAMESE' THEN 'Dấu hiệu thiếu dấu tiếng Việt'\n    WHEN 'INDICATORS_COUNT' THEN 'Quá nhiều dấu hiệu'\n    WHEN 'PRIORITY_REASONS_TYPE' THEN 'Sai kiểu dữ liệu lý do ưu tiên'\n    WHEN 'PRIORITY_REASONS_LENGTH' THEN 'Lý do ưu tiên để trống hoặc dài quá 160 ký tự'\n    WHEN 'PRIORITY_REASONS_VIETNAMESE' THEN 'Lý do ưu tiên thiếu dấu tiếng Việt'\n    WHEN 'PRIORITY_REASONS_COUNT' THEN 'Quá nhiều lý do ưu tiên'\n    WHEN 'CONFIDENCE_RANGE' THEN 'Độ tin cậy phải từ 0 đến 1'\n    WHEN 'FACTS_TYPE' THEN 'Thiếu đối tượng dữ kiện'\n    WHEN 'FACT_COUNTS_RANGE' THEN 'Số người phải là số nguyên từ 0 đến 10.000'\n    WHEN 'FACT_FLAGS_TYPE' THEN 'Sai kiểu dữ liệu cờ trong dữ kiện'\n    WHEN 'COUNTS_INPUT_MISMATCH' THEN 'Số người không khớp đầu vào'\n    WHEN 'OLLAMA_PRELOAD' THEN 'Khi nạp mô hình'\n    WHEN 'OLLAMA_WARMUP' THEN 'Khi làm nóng bộ nhớ đệm'\n    ELSE 'Lỗi chưa phân loại' END, ' · ' ORDER BY position)\n   FROM unnest(c.failure_reasons) WITH ORDINALITY AS reasons(reason, position)) AS \"Lý do lỗi\",\n  c.load_duration_ms AS \"Nạp\",\n  c.prompt_eval_duration_ms AS \"Đọc đầu vào\",\n  c.eval_duration_ms AS \"Sinh đầu ra\",\n  c.created_at AS \"Tạo lúc\",\n  CASE a.review_status WHEN 'ACCEPTED' THEN 'Chấp nhận' WHEN 'ADJUSTED' THEN 'Điều chỉnh'\n    WHEN 'REJECTED' THEN 'Từ chối' END AS \"Rà soát\"\nFROM selection s\nLEFT JOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.source <> 'warmup'\nLEFT JOIN ai_advisory a ON a.request_id = c.request_id AND a.input_hash = c.advisory_input_hash\n  AND a.model = c.model AND a.status = 'COMPLETED'\nORDER BY c.slot"
         }
       ]
     },
     {
       "id": 11,
       "type": "table",
-      "title": "Số liệu và dấu hiệu của từng mô hình",
-      "description": "Mở một lượt ở Lịch sử so sánh. Cột SOS là số người tại thời điểm chạy. Dấu gạch chỉ giá trị chưa có hoặc lượt cũ chưa lưu số liệu. Độ dài tính trên văn bản được lưu.",
+      "title": "Đối chiếu số người",
+      "description": "So sánh số người trong SOS lúc chạy với số từng model trả về. Ô có dấu gạch là giá trị chưa biết, model không trả hoặc lượt cũ chưa lưu số liệu đầu vào.",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 23,
         "w": 24,
-        "h": 9
+        "h": 6
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1173,12 +1121,228 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Độ tin cậy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tổng · SOS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trẻ em · SOS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cao tuổi · SOS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tổng · AI"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trẻ em · AI"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cao tuổi · AI"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Điểm"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "enablePagination": true,
+        "maxRowHeight": 75,
+        "frozenColumns": {
+          "left": 1
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selection AS (\n  SELECT coalesce(\n    substring((ARRAY[${run_id:sqlstring}]::text[])[1]\n      FROM '(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$')::uuid,\n    (SELECT recent.run_id FROM ai_advisory_comparison recent\n      WHERE recent.slot = 1 AND recent.source <> 'warmup' AND $__timeFilter(recent.created_at)\n      ORDER BY recent.created_at DESC, recent.run_id DESC\n      LIMIT 1)\n  ) AS run_id\n)\nSELECT\n  coalesce(c.model, CASE WHEN s.run_id IS NULL THEN 'Chưa có lượt so sánh trong khoảng thời gian đã chọn.' ELSE 'Chưa có kết quả cho lượt này. Bảng tự cập nhật.' END) AS \"Mô hình\",\n  (c.input_counts->>'people_affected')::numeric AS \"Tổng · SOS\",\n  (c.extracted_json#>>'{facts,people_affected}')::numeric AS \"Tổng · AI\",\n  (c.input_counts->>'children_count')::numeric AS \"Trẻ em · SOS\",\n  (c.extracted_json#>>'{facts,children_count}')::numeric AS \"Trẻ em · AI\",\n  (c.input_counts->>'elderly_count')::numeric AS \"Cao tuổi · SOS\",\n  (c.extracted_json#>>'{facts,elderly_count}')::numeric AS \"Cao tuổi · AI\",\n  c.extracted_json->>'suggested_priority' AS \"Ưu tiên\",\n  (c.extracted_json->>'priority_score')::numeric AS \"Điểm\",\n  round(100 * (c.extracted_json->>'confidence')::numeric, 1) AS \"Độ tin cậy\"\nFROM selection s\nLEFT JOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.source <> 'warmup'\nORDER BY c.slot"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Nội dung từng mô hình",
+      "description": "Đọc tóm tắt, nhận định thời tiết, dấu hiệu và lý do ưu tiên. Số ký tự tính trên nội dung lưu trong lượt.",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tóm tắt"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "custom.width",
+                "value": 325
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Thời tiết"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "custom.width",
+                "value": 315
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Dấu hiệu"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 280
+                "value": 230
               },
               {
                 "id": "custom.wrapText",
@@ -1194,7 +1358,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 330
+                "value": 285
               },
               {
                 "id": "custom.wrapText",
@@ -1205,12 +1369,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Độ tin cậy"
+              "options": "Mô hình"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "percent"
+                "id": "custom.width",
+                "value": 178
               }
             ]
           }
@@ -1219,7 +1383,10 @@
       "options": {
         "showHeader": true,
         "enablePagination": true,
-        "maxRowHeight": 145
+        "maxRowHeight": 125,
+        "frozenColumns": {
+          "left": 1
+        }
       },
       "targets": [
         {
@@ -1231,7 +1398,84 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH selection AS (\n  SELECT CASE WHEN ${run_id:sqlstring} ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'\n              THEN ${run_id:sqlstring}::uuid END AS run_id\n)\nSELECT\n  c.model AS \"Mô hình\",\n  c.input_counts->>'people_affected' AS \"Tổng · SOS\",\n  c.extracted_json#>>'{facts,people_affected}' AS \"Tổng · AI\",\n  c.input_counts->>'children_count' AS \"Trẻ em · SOS\",\n  c.extracted_json#>>'{facts,children_count}' AS \"Trẻ em · AI\",\n  c.input_counts->>'elderly_count' AS \"Cao tuổi · SOS\",\n  c.extracted_json#>>'{facts,elderly_count}' AS \"Cao tuổi · AI\",\n  c.extracted_json->>'suggested_priority' AS \"Ưu tiên\",\n  (c.extracted_json->>'priority_score')::numeric AS \"Điểm\",\n  round(100 * (c.extracted_json->>'confidence')::numeric, 1) AS \"Độ tin cậy\",\n  (SELECT string_agg(item.value || ' (' || char_length(item.value)::text || ' ký tự)', chr(10) ORDER BY item.position)\n   FROM jsonb_array_elements_text(c.extracted_json->'indicators') WITH ORDINALITY AS item(value, position)) AS \"Dấu hiệu\",\n  (SELECT string_agg(item.value || ' (' || char_length(item.value)::text || ' ký tự)', chr(10) ORDER BY item.position)\n   FROM jsonb_array_elements_text(c.extracted_json->'priority_reasons') WITH ORDINALITY AS item(value, position)) AS \"Lý do ưu tiên\"\nFROM selection s\nJOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.source <> 'warmup'\nORDER BY c.slot"
+          "rawSql": "WITH selection AS (\n  SELECT coalesce(\n    substring((ARRAY[${run_id:sqlstring}]::text[])[1]\n      FROM '(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$')::uuid,\n    (SELECT recent.run_id FROM ai_advisory_comparison recent\n      WHERE recent.slot = 1 AND recent.source <> 'warmup' AND $__timeFilter(recent.created_at)\n      ORDER BY recent.created_at DESC, recent.run_id DESC\n      LIMIT 1)\n  ) AS run_id\n)\nSELECT\n  coalesce(c.model, CASE WHEN s.run_id IS NULL THEN 'Chưa có lượt so sánh trong khoảng thời gian đã chọn.' ELSE 'Chưa có kết quả cho lượt này. Bảng tự cập nhật.' END) AS \"Mô hình\",\n  c.extracted_json->>'summary' AS \"Tóm tắt\",\n  c.extracted_json->>'weather_impact' AS \"Thời tiết\",\n  (SELECT string_agg(item.value || ' (' || char_length(item.value)::text || ' ký tự)', chr(10) ORDER BY item.position)\n   FROM jsonb_array_elements_text(c.extracted_json->'indicators') WITH ORDINALITY AS item(value, position)) AS \"Dấu hiệu\",\n  (SELECT string_agg(item.value || ' (' || char_length(item.value)::text || ' ký tự)', chr(10) ORDER BY item.position)\n   FROM jsonb_array_elements_text(c.extracted_json->'priority_reasons') WITH ORDINALITY AS item(value, position)) AS \"Lý do ưu tiên\"\nFROM selection s\nLEFT JOIN ai_advisory_comparison c ON c.run_id = s.run_id AND c.source <> 'warmup'\nORDER BY c.slot"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Thống kê theo mô hình",
+      "description": "Tổng hợp trong khoảng thời gian đã chọn. P50 và P95 tính trên các lượt có đo thời gian xử lý.",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mô hình"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 186
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "enablePagination": true,
+        "maxRowHeight": 70
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  model AS \"Mô hình\",\n  count(*) AS \"Số kết quả\",\n  count(*) FILTER (WHERE status = 'COMPLETED') AS \"Hoàn tất\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT') AS \"Lỗi đầu ra\",\n  count(*) FILTER (WHERE error_code IS NOT NULL AND error_code <> 'AI_INVALID_OUTPUT') AS \"Lỗi gọi mô hình\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT' AND NOT has_vietnamese) AS \"Lỗi dấu tiếng Việt\",\n  count(*) FILTER (WHERE 'INDICATORS_LENGTH' = ANY(failure_reasons)) AS \"Lỗi độ dài dấu hiệu\",\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P50\",\n  percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P95\"\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup'\nGROUP BY provider, model\nORDER BY count(*) DESC, provider, model"
         }
       ]
     },
@@ -1246,9 +1490,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 45,
         "w": 24,
-        "h": 14
+        "h": 12
       },
       "options": {
         "showHeader": true,
@@ -1273,12 +1517,12 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 142
-              },
-              {
                 "id": "custom.wrapText",
                 "value": true
+              },
+              {
+                "id": "custom.width",
+                "value": 82
               }
             ]
           },
@@ -1290,7 +1534,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 175
+                "value": 178
               }
             ]
           },
@@ -1302,7 +1546,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 112
+                "value": 104
               }
             ]
           },
@@ -1322,7 +1566,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 95
+                "value": 78
               }
             ]
           },
@@ -1333,10 +1577,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -1356,6 +1596,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 76
               }
             ]
           },
@@ -1366,10 +1610,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -1389,6 +1629,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 98
               }
             ]
           },
@@ -1399,10 +1643,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 105
-              },
-              {
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "color-text"
@@ -1422,6 +1662,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 108
               }
             ]
           },
@@ -1437,7 +1681,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 140
+                "value": 130
               }
             ]
           },
@@ -1493,10 +1737,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 125
-              },
-              {
                 "id": "links",
                 "value": [
                   {
@@ -1504,6 +1744,10 @@
                     "url": "/d/c48-ai-console?var-run_id=${__data.fields.run_id}&${__url_time_range}"
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 100
               }
             ]
           },
@@ -1542,10 +1786,6 @@
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 158
-              },
-              {
                 "id": "links",
                 "value": [
                   {
@@ -1554,6 +1794,10 @@
                     "targetBlank": true
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 120
               }
             ]
           }
@@ -1570,71 +1814,6 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "WITH recent AS (\n  SELECT run_id, slot, request_id, model, provider, latency_ms, valid_extraction,\n    counts_match_input, has_vietnamese, created_at, status, error_code, source, failure_reasons, provider_http_status\n  FROM ai_advisory_comparison\n  WHERE $__timeFilter(created_at) AND source <> 'warmup'\n  ORDER BY created_at DESC, run_id DESC, slot\n  LIMIT 200\n)\nSELECT\n  coalesce(left(c.request_id::text, 8), 'Khoảng thời gian đã chọn chưa có lượt so sánh.') AS \"SOS\",\n  c.request_id::text AS request_id,\n  CASE WHEN c.request_id IS NOT NULL THEN 'Hồ sơ và bản đồ' END AS \"Hồ sơ SOS\",\n  c.model AS \"Mô hình\",\n  CASE c.provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  CASE WHEN c.latency_ms > 0 OR c.error_code IS NULL THEN c.latency_ms END AS \"Xử lý\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.valid_extraction THEN 'Đạt' WHEN NOT c.valid_extraction THEN 'Lỗi' END AS \"Hợp lệ\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.counts_match_input THEN 'Đạt' WHEN NOT c.counts_match_input THEN 'Lỗi' END AS \"Khớp số liệu\",\n  CASE WHEN c.error_code <> 'AI_INVALID_OUTPUT' THEN NULL WHEN c.has_vietnamese THEN 'Đạt' WHEN NOT c.has_vietnamese THEN 'Lỗi' END AS \"Dấu tiếng Việt\",\n  c.created_at AS \"Tạo lúc\",\n  CASE c.error_code\n    WHEN 'AI_INVALID_OUTPUT' THEN 'Đầu ra không hợp lệ'\n    WHEN 'AI_DAILY_LIMIT' THEN 'Đã hết lượt gọi'\n    WHEN 'AI_PROVIDER_ERROR' THEN 'Lỗi nhà cung cấp'\n    WHEN 'AI_OLLAMA_TIMEOUT' THEN 'Ollama quá thời gian chờ'\n    WHEN 'AI_OLLAMA_NETWORK' THEN 'Lỗi kết nối Ollama'\n    WHEN 'AI_OLLAMA_HTTP' THEN concat('Ollama trả lỗi HTTP ', c.provider_http_status)\n    ELSE CASE WHEN c.status = 'COMPLETED' THEN 'Hoàn tất' WHEN c.status = 'FAILED' THEN 'Lỗi xử lý' END\n  END AS \"Kết quả\",\n  (SELECT string_agg(CASE reason\n    WHEN 'OUTPUT_OBJECT_REQUIRED' THEN 'Cần đối tượng JSON'\n    WHEN 'OUTPUT_JSON' THEN 'Không đọc được JSON'\n    WHEN 'GEMINI_MAX_TOKENS' THEN 'Gemini hết giới hạn token trước khi tạo xong JSON'\n    WHEN 'GEMINI_NO_TEXT' THEN 'Gemini không trả văn bản'\n    WHEN 'SUMMARY_TYPE' THEN 'Thiếu tóm tắt dạng văn bản'\n    WHEN 'SUMMARY_LENGTH' THEN 'Tóm tắt sai độ dài'\n    WHEN 'SUMMARY_VIETNAMESE' THEN 'Tóm tắt thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_IMPACT_TYPE' THEN 'Thiếu nhận định thời tiết dạng văn bản'\n    WHEN 'WEATHER_IMPACT_LENGTH' THEN 'Nhận định thời tiết sai độ dài'\n    WHEN 'WEATHER_IMPACT_VIETNAMESE' THEN 'Nhận định thời tiết thiếu dấu tiếng Việt'\n    WHEN 'WEATHER_PAST_WINDOW' THEN 'Nhận định dùng thời tiết 24 giờ đã qua'\n    WHEN 'PRIORITY_SCORE_PAIR' THEN 'Mức ưu tiên và điểm không khớp'\n    WHEN 'INDICATORS_TYPE' THEN 'Sai kiểu dữ liệu dấu hiệu'\n    WHEN 'INDICATORS_LENGTH' THEN 'Dấu hiệu để trống hoặc dài quá 80 ký tự'\n    WHEN 'INDICATORS_VIETNAMESE' THEN 'Dấu hiệu thiếu dấu tiếng Việt'\n    WHEN 'INDICATORS_COUNT' THEN 'Quá nhiều dấu hiệu'\n    WHEN 'PRIORITY_REASONS_TYPE' THEN 'Sai kiểu dữ liệu lý do ưu tiên'\n    WHEN 'PRIORITY_REASONS_LENGTH' THEN 'Lý do ưu tiên để trống hoặc dài quá 160 ký tự'\n    WHEN 'PRIORITY_REASONS_VIETNAMESE' THEN 'Lý do ưu tiên thiếu dấu tiếng Việt'\n    WHEN 'PRIORITY_REASONS_COUNT' THEN 'Quá nhiều lý do ưu tiên'\n    WHEN 'CONFIDENCE_RANGE' THEN 'Độ tin cậy phải từ 0 đến 1'\n    WHEN 'FACTS_TYPE' THEN 'Thiếu đối tượng dữ kiện'\n    WHEN 'FACT_COUNTS_RANGE' THEN 'Số người phải là số nguyên từ 0 đến 10.000'\n    WHEN 'FACT_FLAGS_TYPE' THEN 'Sai kiểu dữ liệu cờ trong dữ kiện'\n    WHEN 'COUNTS_INPUT_MISMATCH' THEN 'Số người không khớp đầu vào'\n    WHEN 'OLLAMA_PRELOAD' THEN 'Khi nạp mô hình'\n    WHEN 'OLLAMA_WARMUP' THEN 'Khi làm nóng bộ nhớ đệm'\n    ELSE 'Lỗi chưa phân loại' END, ' · ' ORDER BY position)\n   FROM unnest(c.failure_reasons) WITH ORDINALITY AS reasons(reason, position)) AS \"Lý do lỗi\",\n  CASE c.source WHEN 'manual' THEN 'Thủ công' WHEN 'shadow' THEN 'So sánh bóng'\n    WHEN 'benchmark' THEN 'Đo thử' END AS \"Nguồn\",\n  left(c.run_id::text, 8) AS \"Lượt\",\n  c.run_id::text AS run_id\nFROM (SELECT 1) AS placeholder\nLEFT JOIN recent c ON true\nORDER BY c.created_at DESC, c.run_id DESC, c.slot"
-        }
-      ]
-    },
-    {
-      "id": 12,
-      "type": "table",
-      "title": "Thống kê theo mô hình",
-      "description": "Tổng hợp trong khoảng thời gian đã chọn. P50 và P95 tính trên các lượt có đo thời gian xử lý.",
-      "gridPos": {
-        "x": 0,
-        "y": 47,
-        "w": 24,
-        "h": 8
-      },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "c48-ai-comparisons"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "P50"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "P95"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "enablePagination": true,
-        "maxRowHeight": 145
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "c48-ai-comparisons"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT\n  CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  model AS \"Mô hình\",\n  count(*) AS \"Số kết quả\",\n  count(*) FILTER (WHERE status = 'COMPLETED') AS \"Hoàn tất\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT') AS \"Lỗi đầu ra\",\n  count(*) FILTER (WHERE error_code IS NOT NULL AND error_code <> 'AI_INVALID_OUTPUT') AS \"Lỗi gọi mô hình\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT' AND NOT has_vietnamese) AS \"Lỗi dấu tiếng Việt\",\n  count(*) FILTER (WHERE 'INDICATORS_LENGTH' = ANY(failure_reasons)) AS \"Lỗi độ dài dấu hiệu\",\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P50\",\n  percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P95\"\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup'\nGROUP BY provider, model\nORDER BY count(*) DESC, provider, model"
         }
       ]
     }

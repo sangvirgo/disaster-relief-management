@@ -53,7 +53,7 @@ describe('AI model comparison', () => {
       if (body.options.num_predict === 1) return Response.json({ message: { content: '{' } });
       const value = body.model === 'first:latest' ? extraction : {
         ...extraction, summary: 'Reported people are safe. Contact example@example.com',
-        indicators: ['FLOOD', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()], provider_note: 'omit',
+        indicators: [' flood ', 'needs-rescue', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()], provider_note: 'omit',
         facts: { people_affected: 3, unrelated: { description: 'omit' } },
       };
       return Response.json({
@@ -87,7 +87,7 @@ describe('AI model comparison', () => {
           status: 'FAILED', error_code: 'AI_INVALID_OUTPUT', valid_extraction: false, counts_match_input: true,
           has_vietnamese: false, failure_reasons: ['SUMMARY_VIETNAMESE', 'INDICATORS_VIETNAMESE', 'INDICATORS_LENGTH'],
           extracted_json: { ...extraction, summary: 'Reported people are safe. Contact [đã ẩn email]',
-            indicators: ['Ngập lụt', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()] },
+            indicators: ['Ngập lụt', 'Cần cứu hộ', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()] },
         }),
       ]);
       expect(query.mock.calls).not.toEqual(expect.arrayContaining([[expect.stringMatching(/UPDATE ai_advisory/u), expect.anything()]]));
@@ -125,6 +125,31 @@ describe('AI model comparison', () => {
         expect.objectContaining({ status: 'FAILED', error_code, failure_reasons, provider_http_status, extracted_json: null }),
         expect.objectContaining({ status: 'COMPLETED' }),
       ]);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('retries a transient Ollama HTTP 500 once within the phase budget', async () => {
+    const { worker, persisted } = comparisonFixture();
+    let attempts = 0;
+    const provider = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/api/tags')) return Response.json({
+        models: [{ name: 'first:latest', size: 500 }, { name: 'second:latest', size: 500 }],
+      });
+      const { model, options } = JSON.parse(String(init?.body));
+      if (model === 'first:latest' && options.num_predict === 1024 && ++attempts === 1) {
+        return new Response('Ollama runner failure', { status: 500 });
+      }
+      return Response.json({ message: { content: JSON.stringify(extraction) } });
+    });
+    try {
+      await worker.startComparison(requestId, [
+        { provider: 'ollama', model: 'first:latest' }, { provider: 'ollama', model: 'second:latest' },
+      ], 'admin');
+      const rows = JSON.parse(String((await persisted)[6]));
+      expect(attempts).toBe(2);
+      expect(rows[0]).toMatchObject({ status: 'COMPLETED', error_code: null });
     } finally {
       provider.mockRestore();
     }

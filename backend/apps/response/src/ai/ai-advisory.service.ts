@@ -51,7 +51,12 @@ const ADVISORY_INSTRUCTIONS = `Bạn hỗ trợ điều phối viên đọc tin 
 const STORM_INSTRUCTIONS = 'Trong weather, nearby_storm chỉ có khi GDACS ghi nhận tâm bão nhiệt đới đang hoạt động cách vị trí SOS tối đa 600 km. Nếu có, nêu tên bão, nguồn GDACS và khoảng cách tâm bão trong weather_impact, đồng thời nói rõ đây không phải dự báo bão đổ bộ hay xác nhận tác động trực tiếp tại điểm SOS. Nếu không có nearby_storm và người báo không nhắc bão, tuyệt đối không nhắc đến bão, kể cả câu "không có bão". Không suy diễn có bão từ gió giật hoặc dông trong dự báo Open-Meteo.';
 const NARRATIVE_INSTRUCTIONS = 'Với summary và weather_impact, viết câu văn tự nhiên, có chủ ngữ và quan hệ nhân quả; không ghép các trường dữ liệu bằng dấu phẩy thành danh sách. Khi weather là null, chỉ trả "Chưa có dữ liệu thời tiết phù hợp." trong weather_impact. Khi có dự báo phù hợp, Weather_impact gồm đúng 2 câu ngắn, tổng tối đa 450 ký tự. Câu thứ nhất nêu tín hiệu SOS đang xảy ra và một yếu tố dự báo 24 giờ tới liên quan trực tiếp. Câu thứ hai chỉ giải thích rủi ro có thể diễn biến ra sao; không hướng dẫn điều phối viên làm gì và không kết thúc bằng yêu cầu xác minh. Quy tắc chọn dữ kiện này thay cho việc đọc lại mọi thông số mưa, gió, nhiệt độ. Khi nước đang dâng và lối ra đã ngập, dự báo mưa có thể gợi ý thời gian mắc kẹt kéo dài; không được khẳng định nước sẽ dâng thêm hoặc tuyến cứu hộ bị cản trở nếu thiếu dữ liệu. Tránh câu chung chung như "gây khó khăn cho công tác cứu hộ". Giữ rõ đâu là lời người báo và đâu là dự báo. Giữ nguyên vị trí người gặp nạn và vị trí chướng ngại: nếu người mắc kẹt trên gác còn lối ra tầng trệt bị ngập, không viết họ mắc kẹt tại tầng trệt. Đánh giá ưu tiên dựa trên nguy hiểm hiện tại trước khi xét dự báo: người bị mắc kẹt trong khi nước đang dâng và lối thoát đã ngập thuộc P1 (70–100), kể cả dự báo mưa không lớn; dự báo chỉ bổ sung nguy cơ, không hạ mức nguy hiểm đang diễn ra.';
 const PEOPLE_INSTRUCTIONS = 'Chỉ dùng dữ kiện của SOS đang xét; không mang chi tiết từ ví dụ hoặc SOS khác sang. Nêu đúng tổng số người và số trẻ em, người cao tuổi khi đầu vào có số; số chưa rõ không được đổi thành 0 hoặc tự ước lượng. Các trường đếm có cấu trúc là số được khai báo; nếu lời kể mâu thuẫn, nêu rõ cần xác minh, không cộng thêm người hay thay số trong facts. Gắn triệu chứng và nhu cầu với đúng nhóm và đúng số người: một người bị thương không có nghĩa cả nhóm bị thương. Chỉ nhắc ôxy, máy thở, thực phẩm hoặc thiết bị khi SOS có nêu; không thêm bệnh nền, triệu chứng, độ sâu ngập, khả năng di chuyển hoặc lối tiếp cận. Nếu người báo nói gần hết ôxy thì giữ rõ đó là lời báo về nguồn ôxy; không tự đổi thành khó thở hay chẩn đoán nếu người báo không nói vậy. Giữ nguyên phủ định, mức độ chưa chắc chắn và diễn tiến: chưa rõ có người mắc kẹt khác với không có người mắc kẹt; cần thuyền khác với đã có thuyền. Khi mô tả là đính chính, không giữ lại chi tiết đã bị phủ nhận. Không biến việc một người không tự di chuyển được thành cả nhóm đang mắc kẹt; chỉ dùng từ mắc kẹt khi lời kể nêu bị kẹt hoặc không có lối thoát. Không kết luận mọi thông tin đã rõ chỉ vì người báo không kể thêm. Trong facts chỉ trả số đếm biết được từ đầu vào, bỏ trường chưa rõ; không suy số trẻ em hoặc người cao tuổi từ tổng số người.';
-const ADVISORY_SYSTEM_INSTRUCTIONS = [ADVISORY_INSTRUCTIONS, STORM_INSTRUCTIONS, NARRATIVE_INSTRUCTIONS, PEOPLE_INSTRUCTIONS].join('\n');
+const MAX_INDICATORS = 12;
+const MAX_INDICATOR_LENGTH = 80;
+const MAX_PRIORITY_REASONS = 6;
+const MAX_PRIORITY_REASON_LENGTH = 160;
+const OUTPUT_INSTRUCTIONS = `Trong indicators, ghi tối đa ${MAX_INDICATORS} cụm tiếng Việt có dấu, mỗi mục 1–${MAX_INDICATOR_LENGTH} ký tự. Dùng cụm ngắn, ví dụ "Nước đang dâng". Trong priority_reasons, ghi tối đa ${MAX_PRIORITY_REASONS} mục tiếng Việt có dấu, mỗi mục 1–${MAX_PRIORITY_REASON_LENGTH} ký tự. Khi không có mục phù hợp, trả [] thay vì chuỗi trống.`;
+const ADVISORY_SYSTEM_INSTRUCTIONS = [ADVISORY_INSTRUCTIONS, STORM_INSTRUCTIONS, NARRATIVE_INSTRUCTIONS, PEOPLE_INSTRUCTIONS, OUTPUT_INSTRUCTIONS].join('\n');
 
 const responseSchema = {
   type: 'OBJECT',
@@ -98,6 +103,22 @@ function ollamaAdvisoryPrompt(text: string) {
   return { prompt: advisoryPrompt(text), systemPrompt: ADVISORY_SYSTEM_INSTRUCTIONS, responseSchema, maxOutputTokens: ADVISORY_OUTPUT_TOKENS };
 }
 
+async function runOllamaComparisonPhase<T>(call: (timeoutMs: number) => Promise<T>): Promise<T> {
+  const deadline = performance.now() + OLLAMA_COMPARISON_TIMEOUT_MS;
+  try {
+    return await call(OLLAMA_COMPARISON_TIMEOUT_MS);
+  } catch (error) {
+    const retryDelayMs = 750;
+    if (!(error instanceof OllamaCallError && error.kind === 'HTTP' &&
+        error.status !== null && [500, 502, 503, 504].includes(error.status)) ||
+        deadline - performance.now() <= retryDelayMs) throw error;
+    await delay(retryDelayMs);
+    const remainingMs = Math.floor(deadline - performance.now());
+    if (remainingMs <= 0) throw error;
+    return call(remainingMs);
+  }
+}
+
 function maxRetries(): number {
   const value = process.env.GEMINI_MAX_RETRIES;
   if (value === undefined) return 1;
@@ -128,10 +149,10 @@ const indicatorLabels: Readonly<Record<string, string>> = {
   SUPPLY_SHORTAGE: 'Thiếu hàng cứu trợ',
   UNKNOWN: 'Chưa rõ loại sự cố',
   OTHER: 'Sự cố khác',
-  needs_rescue: 'Cần cứu hộ',
-  needs_relief_supplies: 'Cần hàng cứu trợ',
-  children_count: 'Có trẻ em',
-  elderly_count: 'Có người cao tuổi',
+  NEEDS_RESCUE: 'Cần cứu hộ',
+  NEEDS_RELIEF_SUPPLIES: 'Cần hàng cứu trợ',
+  CHILDREN_COUNT: 'Có trẻ em',
+  ELDERLY_COUNT: 'Có người cao tuổi',
   CHILDREN_PRESENT: 'Có trẻ em',
   ELDERLY_PRESENT: 'Có người cao tuổi',
   RESCUE_REQUESTED: 'Có yêu cầu cứu hộ',
@@ -145,8 +166,11 @@ function normalizeExtraction(value: unknown, text: string): unknown {
   if (!record) return value;
   const result = { ...record };
   if (Array.isArray(result.indicators)) {
-    result.indicators = result.indicators.map((indicator) =>
-      typeof indicator === 'string' && Object.hasOwn(indicatorLabels, indicator) ? indicatorLabels[indicator] : indicator);
+    result.indicators = result.indicators.map((indicator) => {
+      if (typeof indicator !== 'string') return indicator;
+      const code = indicator.trim().toUpperCase().replace(/[\s-]+/gu, '_');
+      return Object.hasOwn(indicatorLabels, code) ? indicatorLabels[code] : indicator;
+    });
   }
   // Both fields are deterministic in these cases. Keep an explicitly returned priority
   // for validation so a contradiction between the score and the label is still rejected.
@@ -197,8 +221,8 @@ function extractionFailures(result: Record<string, unknown>): string[] {
     reasons.push('WEATHER_PAST_WINDOW');
   }
   if (!scoreMatchesPriority(result.suggested_priority, result.priority_score)) reasons.push('PRIORITY_SCORE_PAIR');
-  checkList('INDICATORS', result.indicators, 12, 80);
-  checkList('PRIORITY_REASONS', result.priority_reasons, 6, 160);
+  checkList('INDICATORS', result.indicators, MAX_INDICATORS, MAX_INDICATOR_LENGTH);
+  checkList('PRIORITY_REASONS', result.priority_reasons, MAX_PRIORITY_REASONS, MAX_PRIORITY_REASON_LENGTH);
   if (typeof result.confidence !== 'number' || !Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
     reasons.push('CONFIDENCE_RANGE');
   }
@@ -813,15 +837,17 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       if (candidate.provider === 'ollama') {
         const operationalConfig = this.consoleSettings?.ollama(candidate.model);
         if (!operationalConfig) throw new Error('AI_PROVIDER_ERROR');
-        const config = { ...operationalConfig, timeoutMs: OLLAMA_COMPARISON_TIMEOUT_MS };
-        const request = { config, ...ollamaAdvisoryPrompt(text) };
+        const request = ollamaAdvisoryPrompt(text);
+        const config = (timeoutMs: number) => ({ ...operationalConfig, timeoutMs });
         stage = 'OLLAMA_PRELOAD';
-        await preloadOllama(config);
+        await runOllamaComparisonPhase((timeoutMs) => preloadOllama(config(timeoutMs)));
         stage = 'OLLAMA_WARMUP';
-        await callOllamaJson({ ...request, warmup: true });
+        await runOllamaComparisonPhase((timeoutMs) => callOllamaJson({ config: config(timeoutMs), ...request, warmup: true }));
         stage = undefined;
         startedAt = performance.now();
-        value = await callOllamaJson({ ...request, onTiming: (data) => { timing = data; } });
+        value = await runOllamaComparisonPhase((timeoutMs) => callOllamaJson({
+          config: config(timeoutMs), ...request, onTiming: (data) => { timing = data; },
+        }));
       } else if (await this.reserveGeminiCall(this.dataSource.manager)) {
         startedAt = performance.now();
         value = await this.generate(candidate.model, geminiRequest(text), 15_000);
