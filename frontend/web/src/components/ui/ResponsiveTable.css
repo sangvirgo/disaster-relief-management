@@ -1,0 +1,66 @@
+@media (max-width: 640px) {
+  table.responsive-table.responsive-table {
+    display: table;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    table-layout: fixed;
+  }
+
+  table.responsive-table.responsive-table > thead { display: table-header-group; }
+  table.responsive-table.responsive-table > tbody { display: table-row-group; }
+  table.responsive-table.responsive-table > :is(thead, tbody) > tr { display: table-row; }
+
+  /* Older tables set widths on numbered columns. The visible subset needs its own sizing. */
+  table.responsive-table.responsive-table > :is(thead, tbody) > tr > :is(th, td):nth-child(n) {
+    display: table-cell;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 8px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    vertical-align: middle;
+  }
+
+  table.responsive-table.responsive-table > thead > tr > th:first-child { width: 38%; }
+  table.responsive-table.responsive-table > thead > tr > th:only-child { width: auto; }
+  table.responsive-table.responsive-table:has(> tbody > tr > td:first-child > input[type="checkbox"]) > thead > tr > th:first-child { width: 13%; }
+  table.responsive-table.responsive-table > tbody > tr > :is(th, td)::before { content: none; }
+
+  .responsive-table > tbody > tr > :is(th, td) :is(.chip, .ui-badge, .status, time, code, small, .available-value) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .responsive-table > tbody > tr > :is(th, td) :is(.button, .ui-dropdown__trigger, .mission-table-open, .table-row-link) {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .responsive-table .responsive-table__toggle {
+    display: block;
+    width: auto;
+    min-height: 32px;
+    margin: 2px 0 0;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-primary-dark);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .responsive-table__details > td { background: var(--color-surface-subtle); }
+  .responsive-table__details dl { display: grid; gap: 8px; margin: 0; }
+  .responsive-table__details dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+  .responsive-table__details dt { color: var(--color-text-secondary); font-weight: 600; }
+  .responsive-table__details dd { min-width: 0; margin: 0; }
+  .responsive-table__details dd :is(input, progress) { max-width: 100%; }
+}

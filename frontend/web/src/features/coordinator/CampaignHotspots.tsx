@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { CampaignAreaMap, type AreaMapCampaign, type AreaMapRequest } from '../../maps/CampaignAreaMap';
@@ -275,12 +276,12 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
       <p className="muted">Chọn tên để xem vùng và thông tin trên bản đồ, hoặc mở hàng đợi ngay.</p>
       {pageItems.length === 0 && !loading && <p className="empty">Không có chiến dịch phù hợp bộ lọc.</p>}
       {pageItems.length > 0 && <div className="hotspots__table-wrap" role="region" aria-label="Danh sách chiến dịch cần hỗ trợ" tabIndex={0}>
-        <table className="hotspots__table"><thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">P1</th><th scope="col">Quá hạn</th><th scope="col">Điều phối viên</th><th scope="col">Thao tác</th></tr></thead><tbody>
+        <ResponsiveTable compact={[0, 1, 5]} className="hotspots__table"><thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">P1</th><th scope="col">Quá hạn</th><th scope="col">Điều phối viên</th><th scope="col">Thao tác</th></tr></thead><tbody>
           {pageItems.map(item => <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''}>
             <td><button type="button" className="hotspots__table-name" aria-label={`Xem ${item.name} trên bản đồ`} aria-pressed={selectedId === item.id} onClick={() => select(item.id, true)}><span className="hotspot-card__rank">{item.rank}</span><strong>{item.name}</strong></button>{engagedIds.includes(item.id) && <small className="hotspots__engaged-label">Bạn đang điều phối</small>}</td>
             <td>{item.open}</td><td className={item.p1 ? 'hotspot-card__alert' : ''}>{item.p1}</td><td>{item.overdue}</td><td>{item.coordinators || <span className={item.open ? 'hotspot-card__alert' : ''}>Chưa có</span>}</td><td>{action(item)}</td>
           </tr>)}
-        </tbody></table>
+        </tbody></ResponsiveTable>
       </div>}
       <Pager page={currentPage} hasNext={currentPage < pageCount - 1} loading={loading} count={pageItems.length} noun="chiến dịch"
         onPrev={prevPage} onNext={() => setCursor(String(Math.min(pageCount - 1, currentPage + 1)))} />

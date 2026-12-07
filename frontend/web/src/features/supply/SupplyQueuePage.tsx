@@ -1,3 +1,4 @@
+import { ResponsiveTable, ResponsiveTableRow } from '../../components/ui/ResponsiveTable';
 import { announceSupplyUpdate } from './liveSupply';
 import { readCombinedSupplyPage } from './combinedSupplyPage';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -154,7 +155,7 @@ export function SupplyQueuePage() {
             />
           ) : (
             <div className="supply-table-scroll" role="region" aria-label="Bảng yêu cầu giao hàng" tabIndex={0}>
-              <table className="supply-table" aria-busy={loading}>
+              <ResponsiveTable compact={[0, 4, 5]} className="supply-table" aria-busy={loading}>
                 <thead><tr>
                   <th scope="col">Đội</th><th scope="col">Kho</th><th scope="col">Hàng cần soạn</th>
                   <th scope="col">{status === 'READY' ? 'Hạn giữ hàng' : status === 'HANDED_OVER' ? 'Giao lúc' : 'Cập nhật'}</th>
@@ -162,7 +163,7 @@ export function SupplyQueuePage() {
                 </tr></thead>
                 <tbody>{rows.map((row) => <QueueRow key={row.id} row={row} disabled={loading || Boolean(error)} onHandOver={() => setDialog({ mode: 'handover', row })}
                   onCancel={() => setDialog({ mode: 'cancel', row })} />)}</tbody>
-              </table>
+              </ResponsiveTable>
             </div>
           )}
         </div>
@@ -181,7 +182,7 @@ export function SupplyQueuePage() {
 function QueueRow({ row, disabled, onHandOver, onCancel }: { row: SupplyQueueRow; disabled: boolean; onHandOver: () => void; onCancel: () => void }) {
   const urgent = row.status === 'READY' && isUrgent(row.expires_at);
   return (
-    <tr className={urgent ? 'supply-table__row--urgent' : undefined}>
+    <ResponsiveTableRow className={urgent ? 'supply-table__row--urgent' : undefined}>
       <th scope="row" data-label="Đội">
         <span className="supply-table__team">{row.team_name}</span>
         <small>Gửi lúc {timeLabel(row.created_at)}</small>
@@ -204,7 +205,7 @@ function QueueRow({ row, disabled, onHandOver, onCancel }: { row: SupplyQueueRow
           <Button variant="secondary" disabled={disabled} onClick={onCancel}>Không giao được</Button>
         </> : <span className="muted">—</span>}
       </td>
-    </tr>
+    </ResponsiveTableRow>
   );
 }
 

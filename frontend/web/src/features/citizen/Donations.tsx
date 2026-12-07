@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { resumeDeclaration, type PendingDeclaration } from './donationSubmission';
 import { MediaPicker } from '../../components/ui/MediaPicker';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
@@ -551,13 +552,13 @@ export function Donations({ user }: { user: Me | null }) {
             {ownedSearchTerm || ownedStatus ? <><p>Không tìm thấy phiếu quyên góp phù hợp.</p><button type="button" className="button secondary" onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); setOwnedStatus(''); }}>Xóa bộ lọc</button></>
               : <><p>Chưa có phiếu quyên góp nào gắn với tài khoản này.</p><button type="button" className="button secondary" onClick={() => trackIdInput.current?.focus()}>Tra cứu phiếu đã có</button></>}
           </div>}
-          {ownedFor === accountKey && ownedDonations.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
+          {ownedFor === accountKey && ownedDonations.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table">
             <thead><tr><th scope="col">Mã phiếu</th><th scope="col">Đợt quyên góp</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
             <tbody>{ownedDonations.map(donation => <tr key={donation.id}>
               <th scope="row"><code>{donation.public_code}</code></th><td>{donation.drive_title}</td><td><StatusBadge status={donation.status} /></td><td className="workspace-table__time">{new Date(donation.created_at).toLocaleString('vi-VN')}</td>
               <td><button type="button" className="button secondary" aria-label={`Xem phiếu quyên góp ${donation.public_code}`} onClick={() => { setTrackId(donation.id); void lookupDonation(donation.id, ''); }}>Theo dõi</button></td>
             </tr>)}</tbody>
-          </table></div>}
+          </ResponsiveTable></div>}
           <Pager page={ownedPage} count={ownedDonations.length} noun="phiếu" hasNext={Boolean(ownedNext)} loading={ownedLoading} onPrev={ownedPrev} onNext={() => { if (ownedNext) setOwnedCursor(ownedNext); }} />
         </section>}
         <section className="card donation-lookup-card">
@@ -630,7 +631,7 @@ export function Donations({ user }: { user: Me | null }) {
                 {!['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && <>
                 <p className="receipt-count-scroll-hint">Cuộn ngang bảng để xem đủ các cột số lượng.</p>
                 <div className="stock-table-scroll receipt-count-scroll" role="region" aria-label="Kết quả kiểm đếm đóng góp" tabIndex={0}>
-                <table className="stock-table receipt-count-table">
+                <ResponsiveTable compact={[0, 2, 3]} className="stock-table receipt-count-table">
                   <caption>Số lượng vật phẩm đã kiểm đếm</caption>
                   <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Khai báo</th><th scope="col">Kiểm đếm</th><th scope="col">Tiếp nhận</th><th scope="col">Tạm giữ</th><th scope="col">Từ chối</th></tr></thead>
                   <tbody>{tracking.receipt.lines.filter((line) => (
@@ -657,7 +658,7 @@ export function Donations({ user }: { user: Me | null }) {
                       <td className="numeric">{formatQuantity(line.rejected_quantity)} {unitName}</td>
                     </tr>
                   );
-                })}</tbody></table></div></>}
+                })}</tbody></ResponsiveTable></div></>}
               </>
             ) : (
               <p className="donation-status-note">Chưa có kết quả kiểm đếm. Vật phẩm chưa được ghi vào tồn kho.</p>
@@ -795,16 +796,16 @@ export function Donations({ user }: { user: Me | null }) {
         {!drivePages.loading && !drivePages.error && !drives.length && (
           <div className="empty">Hiện chưa có đợt quyên góp đang mở.</div>
         )}
-        {drives.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table donation-drives-table">
+        {drives.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, -1]} className="workspace-table donation-drives-table">
           <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Tiến độ</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{drives.map(drive => <tr key={drive.id}>
-            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small><small className="donation-drive-mobile-meta">{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'} · {drive.closes_at ? `Đến ${new Date(drive.closes_at).toLocaleDateString('vi-VN')}` : 'Chưa ấn định hạn nhận'}</small></th>
+            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small></th>
             <td>{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'}{typeof drive.distance_m === 'number' && <small>Cách {distanceLabel(drive.distance_m)}</small>}</td>
             <td className="donation-drive-progress-cell"><DriveProgress drive={drive} /></td>
             <td className="workspace-table__time">{drive.closes_at ? new Date(drive.closes_at).toLocaleString('vi-VN') : 'Chưa ấn định'}{driveUnavailable(drive) && <small className="field-error">{driveUnavailable(drive)}</small>}</td>
             <td>{driveActions(drive)}</td>
           </tr>)}</tbody>
-        </table></div>}
+        </ResponsiveTable></div>}
         <Pager page={drivePages.page} hasNext={drivePages.hasNext} loading={drivePages.loading}
           onPrev={() => { setSelected(null); drivePages.prev(); }} onNext={() => { setSelected(null); drivePages.next(); }} count={drives.length} noun="đợt" />
       </section>
@@ -816,7 +817,7 @@ export function Donations({ user }: { user: Me | null }) {
                     <p className="notice warning" role="status">Một số số liệu tiếp nhận chưa phù hợp với đơn vị vật phẩm. Các dòng này cần được kiểm tra trước khi xác định số lượng còn cần; vui lòng xác nhận với điểm tiếp nhận.</p>}
                   <p className="table-swipe-hint">Vuốt ngang bảng để xem đầy đủ các cột.</p>
                   <div className="stock-table-scroll">
-                    <table className="stock-table donation-item-table">
+                    <ResponsiveTable compact={[0, 3]} className="stock-table donation-item-table">
                       <thead><tr><th scope="col">Vật phẩm</th><th scope="col" className="numeric">Số lượng mục tiêu</th><th scope="col" className="numeric">Số lượng tiếp nhận</th><th scope="col">Tiến độ</th></tr></thead>
                       <tbody>
                         {selected.items.map((item) => {
@@ -833,7 +834,7 @@ export function Donations({ user }: { user: Me | null }) {
                           </tr>;
                         })}
                       </tbody>
-                    </table>
+                    </ResponsiveTable>
                   </div>
                   <p className="muted">Số đã tiếp nhận chỉ tính vật phẩm đã kiểm đếm, duyệt và ghi sổ.</p>
                   <DonationContributions key={selected.id} driveId={selected.id} />

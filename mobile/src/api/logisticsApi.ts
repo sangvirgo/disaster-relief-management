@@ -52,7 +52,7 @@ export interface SupplyTeamRequest {
     shortfall_quantity: string;
   }[];
 }
-export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolean; can_settle?: boolean }
+export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolean; can_settle?: boolean; more?: boolean; cursor?: string }
 export interface SupplySuggestionLine {
   item_id: string; item_name: string; unit_name: string; quantity: string; basis: 'AI_TEXT' | 'NORM' | 'CONFIRMED';
 }
@@ -69,9 +69,10 @@ export interface DonationDisputeResolution {
 }
 
 export const LogisticsApi = {
-  async getMissionSupply(missionId: string, requestId?: string): Promise<MissionSupply> {
+  async getMissionSupply(missionId: string, requestId?: string, cursor?: string): Promise<MissionSupply> {
     const params: Record<string, string> = { mission_id: missionId };
     if (requestId) params.request_id = requestId;
+    if (cursor) params.cursor = cursor;
     const response = await apiClient.get<MissionSupply>('/logistics/supply-requests', { params });
     return response.data;
   },

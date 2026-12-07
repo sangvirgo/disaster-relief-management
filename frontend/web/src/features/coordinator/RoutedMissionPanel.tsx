@@ -476,7 +476,7 @@ export function RoutedMissionPanel({
                 onSent={()=>{setRevision(n=>n+1);onChange();}} />}
               <DetailRecordTable
                 recordKey={missionId + '-supplies'}
-                columns={['SOS', 'Tình trạng', 'Hàng nhận / còn thiếu', 'Thao tác']}
+                compact={[0, 1, -1]} columns={['SOS', 'Tình trạng', 'Hàng nhận / còn thiếu', 'Thao tác']}
                 noun="điểm SOS"
                 empty="Không có yêu cầu hàng."
                 rows={view.route.supply_plan.targets.map((target) => {
@@ -530,7 +530,7 @@ export function RoutedMissionPanel({
           <h4>Hàng cứu trợ của nhiệm vụ</h4>
           <DetailRecordTable
             recordKey={missionId + '-completed-supplies'}
-            columns={['SOS', 'Kho', 'Hàng đã nhận / còn thiếu', 'Xác nhận', 'Thao tác']}
+            compact={[0, 3, -1]} columns={['SOS', 'Kho', 'Hàng đã nhận / còn thiếu', 'Xác nhận', 'Thao tác']}
             noun="điểm SOS"
             empty="Không có yêu cầu hàng."
             rows={supplyHistory.map(({ supply, stop, lines: targetLines }) => {
@@ -560,7 +560,7 @@ export function RoutedMissionPanel({
       )}
       <div className="mission-itinerary"><DetailRecordTable
         recordKey={missionId}
-        columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
+        compact={[1, 3, -1]} columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
         noun="điểm"
         empty="Chưa có điểm nhiệm vụ."
         rows={view.stops.map((s) => ({

@@ -7,6 +7,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { WeatherLayers } from './WeatherLayers';
+import { observeLeafletSize } from './observeLeafletSize';
 
 setWorkerUrl(workerUrl);
 
@@ -216,11 +217,8 @@ export function CampaignAreaMap({
     };
     map.on('moveend', saveView);
     L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
-    if (tileUrl) {
-      L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
-    } else {
-      maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
-    }
+    const vector = tileUrl ? undefined : maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
+    if (tileUrl) L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
     mapRef.current = map;
     setMapInstance(map);
     const updateZoom = () => setZoom(map.getZoom());
@@ -237,36 +235,20 @@ export function CampaignAreaMap({
       current.onChange(center, current.radiusM);
       viewChosenRef.current = true;
     });
-    // The container may still be laying out when the first fit runs, so size is re-read and the view re-fitted once.
-    const timer = window.setTimeout(() => {
-      map.invalidateSize({ pan: false });
-      if (boundsRef.current.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current) {
-        map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
-        initialFitRef.current = true;
-      }
-    }, 250);
-    // A map laid out in a grid column can start with zero width; any fit made then lands far away (e.g. the North Pacific).
-    // Re-fit to the data whenever the container first gets, or changes, its real size, until the person moves the map.
-    let userMoved = false;
-    const chooseView = () => { userMoved = true; viewChosenRef.current = true; };
+    const chooseView = () => { viewChosenRef.current = true; };
     map.on('dragstart', chooseView);
     map.getContainer().addEventListener('wheel', chooseView, { passive: true });
     map.getContainer().addEventListener('pointerdown', chooseView, { passive: true });
-    let lastWidth = 0;
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
-      const width = Math.round(entries[0]?.contentRect.width ?? 0);
-      if (!width || width === lastWidth) return;
-      lastWidth = width;
-      map.invalidateSize({ pan: false });
-      if (!userMoved && !initialFitRef.current && boundsRef.current.length && !focusedRef.current && !editorRef.current) {
+    const stopObserving = observeLeafletSize(map, vector?.getMaplibreMap(), () => {
+      if (!viewChosenRef.current && boundsRef.current.length && !focusedRef.current && !editorRef.current) {
         map.fitBounds(boundsRef.current, { padding: [24, 24], maxZoom: 12, animate: false });
         initialFitRef.current = true;
       }
     });
-    resize?.observe(containerRef.current);
     return () => {
-      resize?.disconnect();
-      window.clearTimeout(timer);
+      stopObserving();
+      map.getContainer().removeEventListener('wheel', chooseView);
+      map.getContainer().removeEventListener('pointerdown', chooseView);
       map.off('moveend', saveView);
       map.off('zoomend', updateZoom);
       map.remove();
@@ -364,7 +346,8 @@ export function CampaignAreaMap({
     for (const request of requests) bounds.push([request.location.latitude, request.location.longitude]);
     boundsRef.current = bounds;
     map.invalidateSize({ pan: false });
-    if (bounds.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current && !editing && map.getSize().x > 0) {
+    const size = map.getSize();
+    if (bounds.length && !initialFitRef.current && !viewChosenRef.current && !focusedRef.current && !editing && size.x > 0 && size.y > 0) {
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12, animate: false });
       initialFitRef.current = true;
     }

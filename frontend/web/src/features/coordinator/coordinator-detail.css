@@ -760,6 +760,19 @@
 .sos-drawer .sos-detail-split__map { top: 56px; }
 @media (prefers-reduced-motion: reduce) { .sos-drawer { animation: none; } }
 .sos-drawer__nav { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .coordinator-detail-surface .queue-detail-card { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .coordinator-detail-surface :is(.sos-detail-split, .sos-head__title, .sos-head__buttons, .sos-head__actions) { min-width: 0; max-width: 100%; }
+  .coordinator-detail-surface .sos-detail-split .sos-head__title { flex-wrap: wrap; }
+  .coordinator-detail-surface .sos-detail-split .sos-head__buttons,
+  .coordinator-detail-surface .sos-head__actions:not(:empty) { flex-wrap: wrap; justify-content: flex-start; }
+  .coordinator-detail-surface .sos-head__actions :is(.button, .secondary-action-button):not(:where(dialog *)) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .sos-detail-tabs > button { flex: 1 1 0; min-width: 0; padding-inline: 4px; white-space: normal; }
+}
 
 /* Record actions share the title row and stand out (user request 2026-12-05). */
 .sos-detail-split .sos-head, .sos-detail-page .sos-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

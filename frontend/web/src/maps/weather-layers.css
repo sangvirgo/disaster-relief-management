@@ -115,3 +115,74 @@
 /* Narrower maps: lift the dock above the unassigned-SOS alert and let it wrap. */
 @media (max-width: 1500px) { .campaign-area-map-shell:has(.campaign-area-map__alert) .campaign-area-map__dock { bottom: 100px; } }
 @media (max-width: 900px) { .campaign-area-map__dock { flex-wrap: wrap; } .density-bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; white-space: normal; } }
+
+@media (max-width: 640px) {
+  /* Keep form controls outside the map canvas, with each overlay anchored to the map's grid area. */
+  .campaign-area-map-shell, .warehouse-coverage__map-shell, .heatmap-map-shell--weather, div.location-map-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .campaign-area-map-shell > *, .warehouse-coverage__map-shell > *, .heatmap-map-shell--weather > *, div.location-map-wrap > * { grid-column: 1; }
+  .campaign-area-map-shell > * { grid-row: 3; }
+  .campaign-area-map-shell--searchable .campaign-area-map__search,
+  .campaign-area-map-shell > .campaign-area-map__tools {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 8px;
+  }
+  .campaign-area-map-shell > .campaign-area-map__search { grid-row: 1; }
+  .campaign-area-map-shell > .campaign-area-map__tools { grid-row: 2; z-index: 1000; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .campaign-area-map-shell .campaign-tools__bar { flex-wrap: wrap; max-width: 100%; }
+  .campaign-area-map-shell .campaign-tools__panel { min-width: 0; max-width: 100%; }
+  .campaign-area-map-shell .campaign-tools__actions > .button { min-width: 0; max-width: 100%; white-space: normal; }
+  .campaign-area-map-shell > .campaign-area-map__confirm { grid-row: 5; position: static; max-width: 100%; margin-top: 8px; }
+  .campaign-area-map-shell > .weather-bar,
+  .campaign-area-map-shell.campaign-area-map-shell--searchable > .weather-bar {
+    top: 10px;
+    bottom: auto;
+    left: 54px;
+    right: 10px;
+    max-width: none;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .campaign-area-map-shell > .weather-legends { position: static; grid-row: 4; }
+  .campaign-area-map-shell.campaign-area-map-shell--searchable > .weather-storms { top: 54px; }
+  .campaign-area-map-shell > .campaign-area-map__expansion { top: 54px; }
+  .map-legend__body { width: min(270px, calc(100vw / var(--app-ui-zoom, 1) - 72px)); }
+
+  .warehouse-coverage__map-shell > * { grid-row: 2; }
+  .warehouse-coverage__map-shell > .warehouse-map-toolbar { grid-row: 1; position: relative; inset: auto; margin-bottom: 8px; }
+  .warehouse-map-toolbar .warehouse-map-add-menu__items { left: auto; right: 0; }
+  .warehouse-coverage__map-shell > .warehouse-coverage__overlay { top: 58px; right: 12px; }
+  .warehouse-coverage__map-shell > .warehouse-map-legend { grid-row: 3; position: static; max-width: 100%; margin-top: 8px; }
+  .warehouse-coverage__map-shell > .weather-legends { grid-row: 4; position: static; }
+  .warehouse-coverage__map-shell .warehouse-map-banner { max-width: calc(100% - 24px); }
+  .operations-workspace--warehouse-map .warehouse-coverage__map-shell .leaflet-top.leaflet-left { top: 0; }
+
+  .heatmap-map-shell--weather > :is(.heatmap-canvas, .weather-bar, .weather-note, .weather-storms) { grid-row: 1; }
+  .heatmap-map-shell--weather > .weather-legends { grid-row: 2; position: static; }
+  .heatmap-map-shell--weather > .heatmap-weather-badge { grid-row: 3; position: static; border-radius: 8px; margin-top: 6px; }
+
+  .sos-form div.location-map-wrap, div.location-map-wrap { height: auto; min-height: 0; }
+  div.location-map-wrap > * { grid-row: 1; }
+  div.location-map-wrap > .location-map { height: 280px !important; }
+  div.location-map-wrap > .location-locate-button,
+  div.location-map-wrap > .location-confirm-button {
+    position: static;
+    transform: none;
+    justify-self: end;
+    margin: 6px;
+  }
+  div.location-map-wrap > .location-locate-button { grid-row: 2; }
+  div.location-map-wrap > .location-confirm-button { grid-row: 4; }
+  div.location-map-wrap > .weather-legends { position: static; grid-row: 3; }
+  :is(.campaign-area-map-shell, .warehouse-coverage__map-shell, .heatmap-map-shell--weather, .location-map-wrap) > .weather-legends:not(:empty) {
+    padding: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  }
+  .weather-legends > .weather-legend { width: 100%; }
+}

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useRef, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -321,7 +322,7 @@ export function MissionPlanner<T extends RouteTeam>({
           onClick={() => setSelected([anchor])}>Bỏ chọn tất cả</button>
       </div>
       <div className="workspace-table-scroll">
-        <table className="workspace-table mission-planner__sos">
+        <ResponsiveTable compact={[0, 1, 2, 5]} className="workspace-table mission-planner__sos">
           <thead>
             <tr>
               <th>Chọn</th>
@@ -370,7 +371,7 @@ export function MissionPlanner<T extends RouteTeam>({
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
       {!loading && !nearby.items.length && (
         <p className="empty">
@@ -417,7 +418,7 @@ export function MissionPlanner<T extends RouteTeam>({
         <section>
           <h3>Nhiệm vụ đã chuẩn bị</h3>
           <div className="workspace-table-scroll">
-            <table className="workspace-table">
+            <ResponsiveTable compact={[0, 2, 3]} className="workspace-table">
               <thead>
                 <tr>
                   <th>Nhiệm vụ</th>
@@ -440,7 +441,7 @@ export function MissionPlanner<T extends RouteTeam>({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
           <Pager
             page={draftPage}

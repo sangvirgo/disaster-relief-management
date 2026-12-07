@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { SUPPLY_UPDATED, announceSupplyUpdate } from './liveSupply';
 import { itemUnitName } from '../../i18n/units';
 import { useEffect, useId, useState } from 'react';
@@ -87,13 +88,15 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
     window.addEventListener('focus', wake); window.addEventListener(SUPPLY_UPDATED, wake);
     window.addEventListener('storage', storage); document.addEventListener('visibilitychange', wake);
     return () => { live = false; window.clearTimeout(timer); window.removeEventListener('focus', wake); window.removeEventListener(SUPPLY_UPDATED, wake); window.removeEventListener('storage', storage); document.removeEventListener('visibilitychange', wake); };
-  }, [missionId, revision, userId, historyCursor]);
+  }, [missionId, missionStatus, revision, userId, historyCursor]);
 
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const history = (data?.items ?? []).filter((item) => item !== open);
   const received = history.find(item => item.status === 'HANDED_OVER');
   const visibleHistory = history;
-  const unsettled = history.find(item => item.id === settlingId) ?? history.find(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at && !item.returns?.some(entry => entry.status === 'CONFIRMED'));
+  const returnable = history.filter(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at);
+  const settlement = returnable.find(item => item.id === settlingId)
+    ?? returnable.find(item => !item.returns?.some(entry => entry.status === 'CONFIRMED')) ?? returnable[0];
   const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus) && !historyCursor;
   useEffect(() => {
     if (open || !LIVE_MISSION.includes(missionStatus)) clearSupplyDraft(userId, missionId);
@@ -110,7 +113,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
       {error && <p className="notice error" role="alert">{error}</p>}
       {data && open && <OpenRequest request={open} canCancel={canRequest} onChanged={() => setRevision((value) => value + 1)} />}
       {!open && received && <div className="supply-received" role="status"><strong>✓ Đã nhận hàng cứu trợ</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
-      {data?.can_settle && unsettled && <SupplySettlement key={unsettled.id} supply={unsettled} missionStatus={missionStatus} onChanged={() => {
+      {data?.can_settle && settlement && <SupplySettlement key={settlement.id} supply={settlement} missionStatus={missionStatus} onChanged={() => {
           announceSupplyUpdate(); setRevision(value => value + 1);
         }} />}
       {data && !open && !composing && (
@@ -133,7 +136,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
             {showHistory ? 'Ẩn yêu cầu trước' : `Xem ${history.length} yêu cầu trước`}
           </button>
           {showHistory && (
-            <div className="workspace-table-scroll"><table className="workspace-table"><thead><tr><th>Kho</th><th>Trạng thái</th><th>Hàng</th><th>Thời điểm</th><th>Thao tác</th></tr></thead><tbody>
+            <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, -1]} className="workspace-table"><thead><tr><th>Kho</th><th>Trạng thái</th><th>Hàng</th><th>Thời điểm</th><th>Thao tác</th></tr></thead><tbody>
               {visibleHistory.map((item) => (
                 <tr key={item.id}><td>{item.warehouse.name}</td>
                   <td><Badge tone={supplyStatusTones[item.status]}>{supplyStatusLabels[item.status]}</Badge></td>
@@ -142,7 +145,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
                   <td>{data?.can_settle && item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at ? <Button variant="secondary" onClick={() => setSettlingId(item.id)}>Xử lý hàng</Button> : item.cancel_reason || '—'}</td>
                 </tr>
               ))}
-            </tbody></table></div>
+            </tbody></ResponsiveTable></div>
           )}
           {showHistory && <ListNav page={historyPage} count={visibleHistory.length} hasNext={Boolean(data?.more && data.cursor)}
             onPrev={previousHistory} onNext={() => setHistoryCursor(data?.cursor || '')} noun="yêu cầu" />}
@@ -168,14 +171,14 @@ function SupplySettlement({ supply, missionStatus, onChanged }: { supply: Supply
     finally { setBusy(false); }
   }
   if (returned) return <p className="notice">{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</p>;
-  const cancelled = missionStatus === 'CANCELLED';
+  const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   return <div className="form-stack">
-    <p>{cancelled ? `Mang hàng chưa giao về ${supply.warehouse.name} để kho kiểm đếm và xác nhận.`
-      : `Hàng của ${supply.warehouse.name} cần được xác nhận đã giao hoặc trả về kho trước khi kết thúc nhiệm vụ.`}</p>
-    <label>{cancelled ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
+    <p>{returnOnly ? `Gửi yêu cầu trả hàng và mang hàng chưa giao về ${supply.warehouse.name} để kho kiểm đếm, xác nhận. SOS chỉ có thể kết thúc sau khi hàng được xử lý.`
+      : `Xác nhận đã giao hàng hoặc yêu cầu trả hàng chưa giao về ${supply.warehouse.name}.`}</p>
+    <label>{returnOnly ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
     <div className="button-row">
-      {!cancelled && <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>}
-      <Button variant="secondary" disabled={busy || !reason.trim()} onClick={() => void settle('returns')}>Yêu cầu trả hàng về kho</Button>
+      {!returnOnly && <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>}
+      <Button variant={returnOnly ? 'primary' : 'secondary'} disabled={busy || !reason.trim()} onClick={() => void settle('returns')}>Yêu cầu trả hàng về kho</Button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
   </div>;

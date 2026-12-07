@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { useCursorNav } from '../../api/useCursorNav';
@@ -115,7 +116,7 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
           <div className="attach-campaign-results" role="region" aria-label="Danh sách chiến dịch" tabIndex={0}>
             {loading ? <p className="empty" role="status">Đang tải chiến dịch…</p>
               : error ? <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision((value) => value + 1)}>Thử lại</button></p>
-                : campaigns.length ? <table className="operations-record-table attach-campaign-table">
+                : campaigns.length ? <ResponsiveTable compact={[0, 1, 2]} className="operations-record-table attach-campaign-table">
                   <thead><tr><th scope="col">Chiến dịch</th><th scope="col">Khoảng cách</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>{nearbyCampaigns.map(({ campaign, distance }) => <tr key={campaign.id}>
                     <th scope="row">{campaign.name}{candidateIds?.includes(campaign.id) && <small className="attach-campaign-nearby">Trong vùng SOS</small>}</th>
@@ -125,7 +126,7 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
                       {selected?.id === campaign.id ? 'Đã chọn' : 'Chọn'}
                     </button></td>
                   </tr>)}</tbody>
-                </table> : <p className="empty">Không tìm thấy chiến dịch đang hoạt động phù hợp.</p>}
+                </ResponsiveTable> : <p className="empty">Không tìm thấy chiến dịch đang hoạt động phù hợp.</p>}
           </div>
           <Pager page={page} hasNext={Boolean(next)} loading={loading} onPrev={prevPage}
             onNext={() => next && setCursor(next)} count={campaigns.length} noun="chiến dịch" />

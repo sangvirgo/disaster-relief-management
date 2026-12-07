@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { BackLink } from '../../components/BackLink';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { missionCode } from '../coordinator/missionCode';
@@ -199,7 +200,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
       {!loading && !items.length && !error && (
         <div className="empty">Chưa có thông báo trong mục này.</div>
       )}
-      {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table notice-table">
+      {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, 3]} className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
           <th scope="row">{noticeTitle(item.notice_type, typeof item.payload.text_code === 'string' ? item.payload.text_code : undefined)}
@@ -213,7 +214,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
             {!item.read_at && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
           </div></td>
         </tr>)}</tbody>
-      </table></div>}
+      </ResponsiveTable></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading || markingAll || readingIds.length > 0} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="thông báo" />
     </section>
   );
@@ -802,7 +803,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         {isTeam ? (
           (items as Team[]).length > 0 &&
           <div className="mission-table-scroll">
-            <table className="mission-table volunteer-team-table">
+            <ResponsiveTable compact={[1, 2, 4]} className="mission-table volunteer-team-table">
               <thead>
                 <tr>
                   <th scope="col">Mã đội</th>
@@ -841,12 +842,12 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         ) : (
           visibleMissions.length > 0 &&
           <div className="mission-table-scroll">
-            <table className="mission-table">
+            <ResponsiveTable compact={[0, 3, 5]} className="mission-table">
               <thead>
                 <tr>
                   <th scope="col">Mã nhiệm vụ</th>
@@ -876,7 +877,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun={isTeam ? 'đội' : 'nhiệm vụ'} />
@@ -1349,7 +1350,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 {/* Timeline nhiệm vụ */}
                 <div className="volunteer-mission-history-section">
                     <div className="volunteer-mission-history-heading"><h3>Lịch sử tiến trình</h3></div>
-                    <DetailRecordTable recordKey={activeMission.id} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']} noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
+                    <DetailRecordTable recordKey={activeMission.id} compact={[0, 1]} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']} noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
                       rows={(missionDetail?.timeline?.items || []).map((entry, index) => ({
                         id: String(entry.id || index), cells: [label(String(entry.to_status || '')), timeLabel(String(entry.occurred_at || '')), String(entry.outcome_note || entry.reason || '—')],
                       }))} />

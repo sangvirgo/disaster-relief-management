@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -105,7 +106,7 @@ export function RequestTimeline({ requestId, initial, missions = [] }: { request
     {loading && <p role="status">Đang tải lịch sử…</p>}
     {error && <p className="notice error" role="alert">{error} <button type="button" className="button secondary" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
     {!loading && !error && !events.length && <p className="muted">Chưa có sự kiện trong lịch sử.</p>}
-    {events.length > 0 && <div className="workspace-table-scroll request-timeline__scroll"><table className="workspace-table detail-record-table request-timeline__table">
+    {events.length > 0 && <div className="workspace-table-scroll request-timeline__scroll"><ResponsiveTable compact={[0, 1]} className="workspace-table detail-record-table request-timeline__table">
       <thead><tr><th scope="col">Diễn biến</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
       <tbody>{events.map(event => {
         const kind = eventCategory(event.event_type);
@@ -119,7 +120,7 @@ export function RequestTimeline({ requestId, initial, missions = [] }: { request
           <td className={note === '—' ? 'request-timeline__note request-timeline__note--empty' : 'request-timeline__note'}>{note}</td>
         </tr>;
       })}</tbody>
-    </table></div>}
+    </ResponsiveTable></div>}
     <Pager page={page} count={events.length} noun="sự kiện" loading={loading} hasNext={Boolean(data?.more && data.cursor)} onPrev={prev} onNext={() => { if (data?.cursor) setCursor(data.cursor); }} />
   </section>;
 }

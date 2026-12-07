@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -142,7 +143,7 @@ export function NormEditor({ user }: { user: Me }) {
       {!loading && !error && !norms.length && <EmptyState title="Chưa có định mức" description="Bảng định mức chưa có dòng nào. Hãy liên hệ quản trị viên để khởi tạo." />}
       {norms.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng định mức vật tư" tabIndex={0}>
-          <table className="operations-record-table">
+          <ResponsiveTable compact={[0, 5, 6]} className="operations-record-table">
             <thead>
               <tr>
                 <th scope="col">Nhóm hàng</th>
@@ -176,7 +177,7 @@ export function NormEditor({ user }: { user: Me }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
       )}
       {editing && (

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useState } from 'react';
@@ -447,7 +448,7 @@ export function Admin({ page }: { page: string }) {
         )}
         {!loading && !items.length && !error && !queryError && <div className="empty">{page === 'audit' ? 'Chưa có thay đổi nào thuộc loại đã chọn.' : searchTerm || userStatus ? 'Không có người dùng phù hợp với bộ lọc.' : 'Chưa có dữ liệu để hiển thị.'}</div>}
         {items.length > 0 && page === 'audit' && (
-          <div className="workspace-table-scroll"><table className="workspace-table">
+          <div className="workspace-table-scroll"><ResponsiveTable compact={[1, 2, 4]} className="workspace-table">
             <thead><tr><th>Thời điểm</th><th>Thay đổi</th><th>Đối tượng</th><th>Người thực hiện</th><th>Thao tác</th></tr></thead>
             <tbody>{items.map((item, index) => <tr key={item.id || index}>
               <td>{timeLabel(item.created_at)}</td><td>{label(item.action)}</td>
@@ -455,9 +456,9 @@ export function Admin({ page }: { page: string }) {
               <td>{String(item.actor_display_name || (item.actor_user_id ? 'Tài khoản đã lưu' : 'Hệ thống'))}</td>
               <td><button className="button secondary" onClick={() => setSelectedAudit(item)}>Chi tiết</button></td>
             </tr>)}</tbody>
-          </table></div>
+          </ResponsiveTable></div>
         )}
-        {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><table className="workspace-table">
+        {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table">
           <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{items.map((item, index) => <tr key={item.id || index}>
             <th scope="row">{String(item.display_name || item.name || displayUsername(item.username, 'Người dùng'))}</th>
@@ -466,7 +467,7 @@ export function Admin({ page }: { page: string }) {
             <td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td>
             <td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={'Xem người dùng ' + String(item.display_name || displayUsername(item.username, 'người dùng'))}>Chi tiết</button></td>
           </tr>)}</tbody>
-        </table></div>}
+        </ResponsiveTable></div>}
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />
       </section>
       {page === 'audit' && selectedAudit && (
@@ -532,7 +533,7 @@ export function Admin({ page }: { page: string }) {
                   <h3 id="admin-grants-title">Quyền hiện có</h3>
                   {page === 'users' && <button type="button" className={`button ${userAction === 'grant' ? 'secondary' : 'primary'}`} aria-expanded={userAction === 'grant'} onClick={() => { setUserAction(current => current === 'grant' ? null : 'grant'); }}>{userAction === 'grant' ? 'Hủy cấp quyền' : '＋ Cấp quyền'}</button>}
                 </div>
-                <DetailRecordTable recordKey={detail.id || selected || ''} columns={page === 'users' ? ['Vai trò', 'Phạm vi', 'Hiệu lực', ''] : ['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
+                <DetailRecordTable recordKey={detail.id || selected || ''} compact={page === 'users' ? [0, 2, 3] : [0, 2]} columns={page === 'users' ? ['Vai trò', 'Phạm vi', 'Hiệu lực', ''] : ['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
                   rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
                     <span>{label(grant.role_code)}</span>,
                     <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,

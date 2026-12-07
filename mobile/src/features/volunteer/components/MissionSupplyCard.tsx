@@ -7,6 +7,7 @@ import {
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
+import { ListPaginationFooter } from '../../../components/common/ListPaginationFooter';
 import { THEME } from '../../../constants/theme';
 import { generateUUID } from '../../../utils/secureStore';
 
@@ -58,11 +59,16 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
   const [composing, setComposing] = useState(false);
 
   const [revision, setRevision] = useState(0);
+  const [historyCursors, setHistoryCursors] = useState<string[]>([]);
+  const [settlingId, setSettlingId] = useState('');
+  const cursor = historyCursors.at(-1);
   const load = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     let live = true;
-    LogisticsApi.getMissionSupply(missionId)
+    setLoading(true);
+    setError('');
+    LogisticsApi.getMissionSupply(missionId, undefined, cursor)
       .then((value) => { if (live) { setData(value); setHidden(false); setError(''); } })
       .catch((cause: unknown) => {
         if (!live) return;
@@ -71,14 +77,18 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [missionId, revision]);
+  }, [missionId, missionStatus, revision, cursor]);
 
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const last = data?.items.find((item) => item.status !== 'READY') ?? null;
   const received = data?.items.filter(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at) ?? [];
-  const settlement = received.find(item => !item.returns?.some(entry => entry.status === 'CONFIRMED')) ?? received[0];
+  const settlement = received.find(item => item.id === settlingId)
+    ?? received.find(item => !item.returns?.length)
+    ?? received.find(item => item.returns?.some(entry => entry.status === 'REQUESTED')) ?? received[0];
   const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
+  const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
+  const nextCursor = data?.more ? data.cursor : undefined;
 
   return (
     <View style={styles.card}>
@@ -89,9 +99,12 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
       {loading && !data ? <ActivityIndicator color={THEME.colors.primary.main} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
-      {data?.can_settle && settlement ?
-        <SupplySettlement key={settlement.id} request={settlement} missionStatus={missionStatus} onChanged={load} /> : null}
-      {data && !open && !composing ? (
+      {data?.can_settle && settlement ? <>
+        {returnOnly && received.length > 1 && <SingleChoicePicker label="Phiếu hàng cần xử lý" value={settlement.id} onChange={setSettlingId}
+          options={received.map(item => ({ value: item.id, label: `${item.warehouse.name} · ${new Date(item.handed_over_at || item.created_at).toLocaleString('vi-VN')}` }))} />}
+        <SupplySettlement key={settlement.id} request={settlement} missionStatus={missionStatus} onChanged={load} />
+      </> : null}
+      {data && !open && (!composing || !canRequest) ? (
         <View style={{ gap: 10 }}>
           <Text style={styles.muted}>
             {canRequest
@@ -106,9 +119,17 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
           ) : null}
         </View>
       ) : null}
-      {data && !open && composing ? (
+      {data && !open && composing && canRequest ? (
         <RequestForm missionId={missionId} onCancel={() => setComposing(false)} onCreated={() => { setComposing(false); void load(); }} />
       ) : null}
+      {data?.can_settle && returnOnly && <>
+        {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={loading}
+          onPress={() => setHistoryCursors(current => current.slice(0, -1))}>
+          <Text style={styles.primaryText}>Xem trang phiếu mới hơn</Text>
+        </TouchableOpacity>}
+        {nextCursor && <ListPaginationFooter hasMore loadingMore={loading} error={error || null} itemCount={data.items.length}
+          noun="phiếu hàng cũ hơn" onLoadMore={error ? load : () => setHistoryCursors(current => [...current, nextCursor])} />}
+      </>}
     </View>
   );
 }
@@ -128,14 +149,21 @@ function SupplySettlement({ request, missionStatus, onChanged }: { request: Supp
     } catch (cause) { setError(getApiErrorMessage(cause, 'Chưa ghi nhận được kết quả xử lý hàng.')); }
     finally { setBusy(false); }
   }
-  if (returned) return <Text style={styles.muted}>{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</Text>;
-  const cancelled = missionStatus === 'CANCELLED';
+  if (returned) return <View style={{ gap: 10 }}>
+    <Text style={styles.muted}>{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</Text>
+    {returned.status === 'REQUESTED' && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" onPress={onChanged}>
+      <Text style={styles.primaryText}>Cập nhật trạng thái trả hàng</Text>
+    </TouchableOpacity>}
+  </View>;
+  const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   return <View style={{ gap: 10 }}>
-    <Text style={styles.muted}>{cancelled ? `Mang hàng chưa giao về ${request.warehouse.name} để kho kiểm đếm và xác nhận.`
-      : 'Xác nhận giao hàng hoặc trả lại kho trước khi kết thúc nhiệm vụ.'}</Text>
-    <CompactTextInput label={cancelled ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'} required value={reason} maxLength={1000}
+    <Text style={styles.muted}>{returnOnly ? `Gửi yêu cầu trả hàng và mang hàng chưa giao về ${request.warehouse.name} để kho kiểm đếm, xác nhận. SOS chỉ có thể kết thúc sau khi hàng được xử lý.`
+      : `Xác nhận đã giao hàng hoặc yêu cầu trả hàng chưa giao về ${request.warehouse.name}.`}</Text>
+    {returnOnly && <Text style={styles.muted}>{request.lines.filter(line => Number(line.reserved_quantity) > 0)
+      .map(line => `${line.item_name}: ${formatQuantity(line.reserved_quantity)} ${line.unit_name}`).join(' · ')}</Text>}
+    <CompactTextInput label={returnOnly ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'} required value={reason} maxLength={1000}
       onChangeText={value => { setReason(value); key.current = generateUUID(); }} />
-    {!cancelled && <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
+    {!returnOnly && <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
       <Text style={styles.primaryText}>Xác nhận đã giao hàng</Text>
     </TouchableOpacity>}
     <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim()} onPress={() => void settle('returns')}>

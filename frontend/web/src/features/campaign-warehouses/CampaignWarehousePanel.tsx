@@ -1,3 +1,4 @@
+import { ResponsiveTable, ResponsiveTableRow } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -151,7 +152,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
           )}
           {view.warehouses.length > 0 && (
             <div className="operations-table-scroll" role="region" aria-label="Bảng kho phục vụ chiến dịch" tabIndex={0}>
-              <table className="operations-record-table supply-warehouse-table">
+              <ResponsiveTable compact={[0, 1, -1]} className="operations-record-table supply-warehouse-table">
                 <thead>
                   <tr>
                     <th scope="col">Kho</th>
@@ -165,7 +166,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
                 <tbody>
                   {view.warehouses.map((row) => <WarehouseRow key={row.warehouse_id} row={row} />)}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
           )}
 
@@ -206,13 +207,13 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
 
 function WarehouseRow({ row }: { row: CampaignWarehouseRow }) {
   return (
-    <tr>
+    <ResponsiveTableRow>
       <th scope="row">{row.name}{!row.eligible && <small className="muted"> · không còn đủ điều kiện</small>}</th>
       <td>{labelFor(campaignWarehouseRoleLabels, row.role, 'Chưa gán')}</td>
       <td>{labelFor(campaignWarehouseSourceLabels, row.source, '—')}</td>
       <td>{distanceLabel(row.distance_m)}</td>
       <td>Có tồn cho {row.stock.needed_items_in_stock} / {row.stock.open_needed_items} mặt hàng đang cần</td>
       <td>{row.open_supply_requests}</td>
-    </tr>
+    </ResponsiveTableRow>
   );
 }

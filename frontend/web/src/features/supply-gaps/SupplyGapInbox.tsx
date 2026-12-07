@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { itemUnitName } from '../../i18n/units';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -243,7 +244,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       )}
       {items.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng đề xuất quyên góp" tabIndex={0}>
-          <table className="operations-record-table">
+          <ResponsiveTable compact={[0, 6, 7]} className="operations-record-table">
             <thead>
               <tr>
                 <th scope="col">Kho và vật phẩm</th>
@@ -281,7 +282,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 );
               })}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
       )}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="đề xuất" />

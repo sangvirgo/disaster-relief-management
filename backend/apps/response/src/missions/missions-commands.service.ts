@@ -314,7 +314,9 @@ export class MissionsCommandsService {
 
     if (request.logistics_admitted_at && team.reporting_mode === 'APP' && ['COMPLETED', 'FAILED', 'CANCELLED'].includes(change.target)) {
       const supply = await missionSupplyState(missionId, this.sessions);
-      if (supply.unsettled) throw new AppError(change.target === 'COMPLETED' ? 'ROUTE_DELIVERY_REQUIRED' : 'UNSETTLED_ISSUED_GOODS', { status: 409 });
+      if (supply.unsettled && change.target !== 'FAILED') {
+        throw new AppError(change.target === 'COMPLETED' ? 'ROUTE_DELIVERY_REQUIRED' : 'UNSETTLED_ISSUED_GOODS', { status: 409 });
+      }
       if (supply.open_request) throw new AppError('ROUTE_PICKUP_REQUIRED', { status: 409,
         userMessage: 'Vui lòng nhận hoặc hủy yêu cầu hàng đang chờ trước khi kết thúc nhiệm vụ.' });
     }

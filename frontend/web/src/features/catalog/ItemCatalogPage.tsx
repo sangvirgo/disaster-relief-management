@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { itemUnitName } from '../../i18n/units';
 import { useState } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -98,7 +99,7 @@ export function ItemCatalogPage({ user }: { user: Me }) {
     {!pages.loading && !pages.error && !pages.items.length && (search || status ? <EmptyState title="Không có vật phẩm phù hợp" description="Không có vật phẩm nào khớp với bộ lọc hiện tại." /> : <EmptyState title="Chưa có vật phẩm" description="Danh mục vật phẩm chưa có dòng nào." />)}
     {pages.items.length > 0 && <section className="card catalog-items__table-card">
       <div className="operations-table-scroll" role="region" aria-label="Bảng vật phẩm" tabIndex={0}>
-        <table className="operations-record-table catalog-items__table">
+        <ResponsiveTable compact={[0, 4, -1]} className="operations-record-table catalog-items__table">
           <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Nhóm hàng</th><th scope="col">Đơn vị</th><th scope="col">Từ khóa</th><th scope="col">Trạng thái</th><th scope="col">Ngày tạo</th><th scope="col" aria-label="Tùy chọn"></th></tr></thead>
           <tbody>{pages.items.map((item) => <tr key={item.id}>
             <th scope="row"><button type="button" className="table-row-link" aria-haspopup="dialog" onClick={() => { setSelected(item); setMode('edit'); setActionError(''); }}>{item.name}</button></th>
@@ -111,7 +112,7 @@ export function ItemCatalogPage({ user }: { user: Me }) {
               onAliases={() => { setSelected(item); setMode('aliases'); setActionError(''); }}
               onDelete={() => void deleteItem(item)} /></td>
           </tr>)}</tbody>
-        </table>
+        </ResponsiveTable>
       </div>
       <nav className="catalog-items__pager" aria-label="Phân trang vật phẩm">
         <span>Trang {pages.page + 1}</span>

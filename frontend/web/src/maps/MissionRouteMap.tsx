@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { observeLeafletSize } from './observeLeafletSize';
 
 setWorkerUrl(workerUrl);
 
@@ -30,7 +31,7 @@ export function MissionRouteMap({
         : [first[1], first[0]],
       zoom: 13,
     });
-    maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map);
+    const vector = maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map);
     const line = L.geoJSON(route.geometry, {
       interactive: false,
       style: { color: '#2563eb', weight: 5 },
@@ -63,16 +64,11 @@ export function MissionRouteMap({
     const bounds = line.getBounds();
     route.stops.forEach(p=>bounds.extend([p.latitude,p.longitude]));
     if(route.origin)bounds.extend([route.origin.latitude,route.origin.longitude]);
-    const fit = () => map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16, animate: false });
-    fit();
-    // Inside a dialog the container has no size yet on first fit, which zoomed out to the whole world.
-    const resize = new ResizeObserver(() => {
-      map.invalidateSize();
-      fit();
+    const stopObserving = observeLeafletSize(map, vector.getMaplibreMap(), () => {
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16, animate: false });
     });
-    resize.observe(ref.current);
     return () => {
-      resize.disconnect();
+      stopObserving();
       map.remove();
     };
   }, [signature]);

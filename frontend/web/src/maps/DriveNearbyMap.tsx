@@ -5,6 +5,7 @@ import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import { setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { observeLeafletSize } from './observeLeafletSize';
 
 setWorkerUrl(workerUrl);
 
@@ -24,6 +25,7 @@ export function DriveNearbyMap({ drives, position, selectedId, focusId, onSelect
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const refitRef = useRef<(() => void) | null>(null);
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
 
@@ -31,12 +33,12 @@ export function DriveNearbyMap({ drives, position, selectedId, focusId, onSelect
     if (!containerRef.current) return;
     const map = L.map(containerRef.current, { center: [16.1, 107.7], zoom: 6, zoomControl: false });
     L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
+    const vector = tileUrl ? undefined : maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     if (tileUrl) L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
-    else maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
-    const timer = window.setTimeout(() => map.invalidateSize(), 250);
-    return () => { window.clearTimeout(timer); map.remove(); mapRef.current = null; layerRef.current = null; };
+    const stopObserving = observeLeafletSize(map, vector?.getMaplibreMap(), () => refitRef.current?.());
+    return () => { stopObserving(); map.remove(); mapRef.current = null; layerRef.current = null; refitRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -62,11 +64,17 @@ export function DriveNearbyMap({ drives, position, selectedId, focusId, onSelect
       L.circleMarker([position.lat, position.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
         .bindTooltip('Vị trí của bạn').addTo(group);
     }
-    map.invalidateSize();
     const bounds = group.getBounds();
     const focus = drives.find(drive => drive.id === focusId);
-    if (focus) map.setView([focus.lat, focus.lng], 14, { animate: false });
-    else if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13, animate: false });
+    const fit = () => {
+      const size = map.getSize();
+      if (!size.x || !size.y) return;
+      if (focus) map.setView([focus.lat, focus.lng], 14, { animate: false });
+      else if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13, animate: false });
+    };
+    refitRef.current = fit;
+    map.invalidateSize();
+    fit();
   }, [drives, position, selectedId, focusId]);
 
   return <div ref={containerRef} className="campaign-area-map donation-nearby-map" role="region" aria-label="Bản đồ các đợt quyên góp gần bạn" />;

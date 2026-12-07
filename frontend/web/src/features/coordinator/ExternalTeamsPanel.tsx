@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useCursorPages } from '../../api/useCursorPages';
 import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -90,7 +91,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
     {!list.loading && !list.error && !list.items.length && (search || availability) && <p className="external-teams__empty">Không có đội ngoài hệ thống phù hợp với bộ lọc.</p>}
     {!list.loading && !list.error && !list.items.length && !search && !availability && list.page === 0 && <p className="external-teams__empty">Chưa có đội báo qua điều phối nào để xét giao SOS này.</p>}
     {teams.length > 0 && <div className="external-teams__scroll" role="region" aria-label="Bảng đội ngoài hệ thống" tabIndex={0}>
-      <table className="external-teams__table">
+      <ResponsiveTable compact={[0, 1, -1]} className="external-teams__table">
         <thead><tr><th scope="col">Đội</th><th scope="col">Sẵn sàng</th>{hasMissions && <th scope="col">Nhiệm vụ trong SOS</th>}<th scope="col">Vị trí</th><th scope="col" className="external-teams__action-column">Thao tác</th></tr></thead>
         <tbody>{teams.map((team) => {
           const resting = team.status !== 'ACTIVE' || team.availability === 'UNAVAILABLE';
@@ -139,7 +140,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
             </td></tr>,
           ];
         })}</tbody>
-      </table>
+      </ResponsiveTable>
     </div>}
     {positionTeam && <DetailSurface modal open label={`Báo vị trí đội ${positionTeam.name}`} heading={`Báo vị trí ${positionTeam.name}`}
       className="external-team-position-dialog" scrollBody onClose={() => setOpen(null)}>

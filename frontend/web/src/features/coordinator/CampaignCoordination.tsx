@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
@@ -180,7 +181,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
             </>} />
 
           {filteredCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
-            <table className="campaign-overview__table">
+            <ResponsiveTable compact={[0, 2, 3]} className="campaign-overview__table">
               <thead><tr><th scope="col">Chiến dịch</th><th scope="col">SOS mở</th><th scope="col">Cần lưu ý</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{visibleCampaigns.map((campaign) => {
                 const open = Object.entries(campaign.request_counts ?? {}).filter(([status]) => !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(status))
@@ -207,7 +208,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
                   </div></td>
                 </tr>;
               })}</tbody>
-            </table>
+            </ResponsiveTable>
           </div> : !loading && <p className="empty campaign-overview__empty">{overviewCampaigns.length ? 'Không có chiến dịch phù hợp với bộ lọc.' : 'Chưa có chiến dịch trong phạm vi được cấp quyền.'}</p>}
 
           <Pager page={currentOverviewPage} hasNext={currentOverviewPage < overviewPageCount - 1} loading={loading}

@@ -1,4 +1,5 @@
 import { WeatherLayers } from './WeatherLayers';
+import { observeLeafletSize } from './observeLeafletSize';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -104,6 +105,8 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
   const [hovering, setHovering] = useState(false);
   const [viewTick, setViewTick] = useState(0);
   const initialViewRef = useRef(false);
+  const userMovedRef = useRef(false);
+  const refitOverviewRef = useRef<(() => void) | null>(null);
   const focusedWarehouseRef = useRef<string | null>(null);
   const focusedPointRef = useRef<string | null>(null);
   const hideTimer = useRef<number | null>(null);
@@ -116,6 +119,16 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
   };
   const keepCardRef = useRef(keepCard); keepCardRef.current = keepCard;
   const releaseCardRef = useRef(releaseCard); releaseCardRef.current = releaseCard;
+  refitOverviewRef.current = () => {
+    const map = mapRef.current;
+    if (!map || userMovedRef.current || !rows.length || selectedId || focusPoint || placing || creatingWarehouse || editingWarehouse) return;
+    const size = map.getSize();
+    if (!size.x || !size.y) return;
+    const bounds = L.latLngBounds(rows.map(row => [row.lat, row.lng] as L.LatLngTuple));
+    const padding = Math.min(80, Math.floor(Math.min(size.x, size.y) / 4));
+    map.fitBounds(bounds, { padding: [padding, padding], maxZoom: 9, animate: false });
+    initialViewRef.current = true;
+  };
 
   const focusWarehouse = (map: L.Map, row: Coverage) => {
     map.invalidateSize();
@@ -128,11 +141,12 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     if (!containerRef.current) return;
     const map = L.map(containerRef.current, { center: [16.1, 107.7], zoom: 6, zoomControl: false });
     L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
+    const vector = tileUrl ? undefined : maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     if (tileUrl) L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 }).addTo(map);
-    else maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     mapRef.current = map;
-    map.getContainer().addEventListener('pointerdown', () => { initialViewRef.current = true; }, { passive: true });
-    map.getContainer().addEventListener('wheel', () => { initialViewRef.current = true; }, { passive: true });
+    const chooseView = () => { userMovedRef.current = true; };
+    map.getContainer().addEventListener('pointerdown', chooseView, { passive: true });
+    map.getContainer().addEventListener('wheel', chooseView, { passive: true });
     setWeatherMap(map);
     layerRef.current = L.layerGroup().addTo(map);
     draftLayerRef.current = L.layerGroup().addTo(map);
@@ -156,11 +170,19 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
     map.on('zoom move resize', updateDraftPoint);
     map.on('zoom move resize', () => setViewTick((value) => value + 1));
     map.on('zoomend', () => setZoomLevel(map.getZoom()));
-    const timer = window.setTimeout(() => map.invalidateSize(), 250);
-    // The detail column beside the map can change the map width; keep Leaflet's size in step with the container.
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.invalidateSize({ pan: false }));
-    resize?.observe(containerRef.current);
-    return () => { resize?.disconnect(); window.clearTimeout(timer); if (hideTimer.current !== null) window.clearTimeout(hideTimer.current); if (selectionTimer.current !== null) window.clearTimeout(selectionTimer.current); setWeatherMap(null); map.remove(); mapRef.current = null; layerRef.current = null; draftLayerRef.current = null; };
+    const stopObserving = observeLeafletSize(map, vector?.getMaplibreMap(), () => refitOverviewRef.current?.());
+    return () => {
+      stopObserving();
+      map.getContainer().removeEventListener('pointerdown', chooseView);
+      map.getContainer().removeEventListener('wheel', chooseView);
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      if (selectionTimer.current !== null) window.clearTimeout(selectionTimer.current);
+      setWeatherMap(null);
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+      draftLayerRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -254,11 +276,8 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
   }, [rows, campaigns, selectedId, editingWarehouse, creatingWarehouse, placing, zoomLevel]);
 
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || initialViewRef.current || !rows.length || selectedId || creatingWarehouse || editingWarehouse) return;
-    const bounds = L.latLngBounds(rows.map(row => [row.lat, row.lng] as L.LatLngTuple));
-    if (bounds.isValid()) { map.fitBounds(bounds, { padding: [80, 80], maxZoom: 9, animate: false }); initialViewRef.current = true; }
-  }, [rows, creatingWarehouse, editingWarehouse]);
+    if (!initialViewRef.current) refitOverviewRef.current?.();
+  }, [rows, selectedId, focusPoint, placing, creatingWarehouse, editingWarehouse]);
 
   useEffect(() => {
     if (searchPoint && creatingRef.current) mapRef.current?.fire('click', { latlng: L.latLng(searchPoint.latitude, searchPoint.longitude) });

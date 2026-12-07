@@ -7,6 +7,7 @@ import { setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { WeatherLayers } from './WeatherLayers';
+import { observeLeafletSize } from './observeLeafletSize';
 import { currentAdministrativeAddress } from './administrativeNames';
 
 setWorkerUrl(workerUrl);
@@ -300,6 +301,7 @@ export function LocationPicker({
     setWeatherMap(map);
 
     setTileError(false);
+    const vector = tileUrl ? undefined : maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
     if (tileUrl) {
       const tiles = L.tileLayer(tileUrl, {
         attribution: tileAttribution,
@@ -308,12 +310,10 @@ export function LocationPicker({
       tiles.on('tileerror', () => setTileError(true));
       tiles.on('tileload', () => setTileError(false));
       tiles.addTo(map);
-    } else {
-      const vectorLayer = maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
-      const vectorMap = vectorLayer.getMaplibreMap();
-      vectorMap.on('load', () => setTileError(false));
-      vectorMap.on('error', () => setTileError(true));
     }
+    const vectorMap = vector?.getMaplibreMap();
+    vectorMap?.on('load', () => setTileError(false));
+    vectorMap?.on('error', () => setTileError(true));
 
     if (value) {
       setDraftPoint(value);
@@ -327,12 +327,10 @@ export function LocationPicker({
       pickPointRef.current(point);
     });
 
-    // Ép Leaflet render lại kích thước sau khi container xuất hiện
-    setTimeout(() => {
-      map.invalidateSize();
-    }, 200);
+    const stopObserving = observeLeafletSize(map, vectorMap);
 
     return () => {
+      stopObserving();
       pinMarkerRef.current = null;
       map.remove();
       leafletMapRef.current = null;

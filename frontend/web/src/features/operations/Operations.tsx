@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { ReconciliationTable, reconciliationMetrics, reconciliationResult } from './ReconciliationTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -724,7 +725,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
           <>
             <p className="table-swipe-hint">Vuốt ngang bảng để xem các cột số lượng.</p>
             <div className="stock-table-scroll" role="region" aria-label="Tồn kho và lượng hàng có thể giao" tabIndex={0}>
-              <table className="stock-table stock-table--summary">
+              <ResponsiveTable compact={[0, -3]} className="stock-table stock-table--summary">
                 <thead>
                   <tr>
                     <th>Vật phẩm</th>
@@ -765,14 +766,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
           </>
         ) : page === 'reports' && report === 'reconciliation' ? (
           <ReconciliationTable rows={items} />
         ) : page === 'assets' ? null : (
           <div className="operations-table-scroll" role="region" aria-label={`Bảng ${headings[page] || 'bản ghi'}`} tabIndex={0}>
-            <table className={`operations-record-table${page === 'drives' ? ' operations-record-table--drives' : ''}`}>
+            <ResponsiveTable compact={[0, -2, -1]} className={`operations-record-table${page === 'drives' ? ' operations-record-table--drives' : ''}`}>
               <thead><tr><th scope="col">{page === 'assets' ? 'Kho' : page === 'intake' ? 'Người đóng góp' : page === 'review' ? 'Mã phiếu' : page === 'drives' ? 'Đợt quyên góp' : 'Vật phẩm'}</th>
                 {page === 'review' && <th scope="col">Loại</th>}
                 {page !== 'assets' && page !== 'drives' && <th scope="col">{page === 'intake' || page === 'review' ? 'Đợt quyên góp' : 'Nhu cầu và kết quả'}</th>}
@@ -803,7 +804,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 <td>{item.status ? <StatusBadge status={item.status} /> : '—'}</td>
                 <td><button type="button" className="button secondary" aria-label={`Xem chi tiết ${recordTitle(page, item)}`} onClick={() => { setDetailTab('overview'); setSelected(item); }}>Chi tiết</button></td>
               </tr>)}</tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
         {page !== 'assets' && <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} />}
@@ -1111,14 +1112,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               {status === 'DRAFT' && id && canCreatePage && <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(id)}`}>Chỉnh sửa bản nháp</a>}
               {driveItems.length > 0 ? <>
                 <div className="operations-table-scroll" role="region" aria-label="Bảng vật phẩm cần tiếp nhận" tabIndex={0}>
-                  <table className="drive-items-table">
+                  <ResponsiveTable compact={[0, 1, 2]} className="drive-items-table">
                     <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Số lượng mục tiêu</th><th scope="col">Số lượng tiếp nhận</th></tr></thead>
                     <tbody>{driveItems.slice(visibleDriveItemPage * driveItemPageSize, (visibleDriveItemPage + 1) * driveItemPageSize).map((item, index) => <tr key={string(item.item_id) || `${visibleDriveItemPage}-${index}`}>
                       <th scope="row">{string(item.item_name) || 'Vật phẩm chưa có tên'}</th>
                       <td>{quantityWithUnit(item, item.target_quantity)}</td>
                       <td>{quantityWithUnit(item, item.accepted_total ?? '0')}</td>
                     </tr>)}</tbody>
-                  </table>
+                  </ResponsiveTable>
                 </div>
                 {driveItems.length > driveItemPageSize && <nav className="pager drive-items-pager" aria-label="Phân trang vật phẩm tiếp nhận">
                   <span className="pager__info">{visibleDriveItemPage * driveItemPageSize + 1}–{Math.min((visibleDriveItemPage + 1) * driveItemPageSize, driveItems.length)} / {driveItems.length} vật phẩm · Trang {visibleDriveItemPage + 1}/{driveItemPageCount}</span>
@@ -1146,9 +1147,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </div>}
             {page === 'reports' && report === 'reconciliation' && <section className="reconciliation-section"><h3>Đối soát {string((detail.item as Row)?.name)}</h3>
               <div className="operations-table-scroll" role="region" aria-label="Bảng đối soát vật phẩm" tabIndex={0}>
-                <table className="reconciliation-table"><thead><tr><th scope="col">Chỉ tiêu</th><th scope="col">Số lượng ({itemUnitName((detail.item as Row)?.id, (detail.unit as Row)?.display_name)})</th></tr></thead><tbody>
+                <ResponsiveTable compact={[0, 1]} className="reconciliation-table"><thead><tr><th scope="col">Chỉ tiêu</th><th scope="col">Số lượng ({itemUnitName((detail.item as Row)?.id, (detail.unit as Row)?.display_name)})</th></tr></thead><tbody>
                   {reconciliationMetrics.map(([key, title]) => <tr key={key}><th scope="row">{title}</th><td>{quantity(detail[key])}</td></tr>)}
-                </tbody></table>
+                </tbody></ResponsiveTable>
               </div><p className="reconciliation-result">{reconciliationResult(detail.flags).text}</p>
             </section>}
 
@@ -1161,7 +1162,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   <>
                     <p className="receipt-count-scroll-hint">Cuộn ngang bảng để xem đủ các cột số lượng.</p>
                     <div className="stock-table-scroll receipt-count-scroll" role="region" aria-label="Bảng kết quả kiểm đếm vật phẩm" tabIndex={0}>
-                      <table className="stock-table receipt-count-table">
+                      <ResponsiveTable compact={[0, 2, 3]} className="stock-table receipt-count-table">
                         <caption>{['APPROVED', 'POSTED'].includes(status) ? 'Số lượng từng vật phẩm đã kiểm đếm' : `Số lượng từng vật phẩm trong lần kiểm đếm ${quantity(count.revision)}`}</caption>
                         <thead><tr>
                           <th scope="col">Vật phẩm</th>
@@ -1195,7 +1196,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                             <td className="numeric">{lineQuantity(line, line.rejected_quantity)}</td>
                           </tr>
                         ))}</tbody>
-                      </table>
+                      </ResponsiveTable>
                     </div>
                   </>
                 ) : <p>Chưa có dòng vật phẩm trong lần kiểm đếm này.</p>}

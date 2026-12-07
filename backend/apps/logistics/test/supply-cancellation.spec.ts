@@ -56,7 +56,12 @@ it('rechecks the mission after locking supply creation against a concurrent canc
   expect(query).toHaveBeenCalledTimes(1);
 });
 
-it.each(['ACCEPTED', 'CANCELLED', 'PARTIALLY_COMPLETED'])('lets the team return a cancelled grouped stop in a %s mission', async (status) => {
+it.each([
+  { is_routed: true, status: 'ACCEPTED', stop_status: 'CANCELLED' },
+  { is_routed: true, status: 'CANCELLED', stop_status: 'CANCELLED' },
+  { is_routed: true, status: 'PARTIALLY_COMPLETED', stop_status: 'CANCELLED' },
+  { is_routed: false, status: 'FAILED' },
+])('lets the team request a return for %j', async (mission) => {
   const query = jest.fn(async (sql: string) => {
     if (sql.includes('FROM supply_request s JOIN warehouse')) return [{ ...slip, status: 'HANDED_OVER' }];
     if (sql.includes('SELECT delivered_at')) return [{ delivered_at: null }];
@@ -65,19 +70,20 @@ it.each(['ACCEPTED', 'CANCELLED', 'PARTIALLY_COMPLETED'])('lets the team return 
     return [];
   });
   const service = new SupplyReturnsService({ query } as never, idempotency(query), session('COORDINATOR', 'coordinator'),
-    { getMission: async () => ({ is_routed: true, status, stop_status: 'CANCELLED', leader_user_ids: [] }) } as never);
-  await expect(service.requestReturn('slip', { expected_version: 1, request_id: 'sos', reason: 'SOS đã hủy' }, command))
+    { getMission: async () => ({ ...mission, leader_user_ids: [] }) } as never);
+  await expect(service.requestReturn('slip', { expected_version: 1, request_id: 'sos', reason: 'Hàng chưa được giao cho người dân.' }, command))
     .resolves.toMatchObject({ status: 201, value: { status: 'REQUESTED' } });
+  expect(query.mock.calls.some(([sql]) => sql.includes('INSERT INTO stock_movement'))).toBe(false);
 });
 
-it('credits a frozen cycle once and requires a different warehouse reviewer', async () => {
+it.each(['OPEN', 'FROZEN'])('credits a return in a %s cycle once and requires a different warehouse reviewer', async (cycleState) => {
   let row = returned;
   const query = jest.fn(async (sql: string, params?: unknown[]) => {
     if (sql.includes('FROM supply_request s JOIN warehouse')) return [{ ...slip, status: 'HANDED_OVER' }];
     if (sql.includes('SELECT * FROM supply_return')) return [row];
     if (sql.includes('SELECT delivered_at')) return [{ delivered_at: null }];
     if (sql.includes('FROM supply_request_line')) return [line];
-    if (sql.includes('SELECT state FROM fulfillment_cycle')) return [{ state: 'FROZEN' }];
+    if (sql.includes('SELECT state FROM fulfillment_cycle')) return [{ state: cycleState }];
     if (sql.includes('FROM commitment')) return [line];
     if (sql.includes('UPDATE supply_return')) {
       row = { ...row, status: 'CONFIRMED', version: 2 };

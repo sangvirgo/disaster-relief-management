@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { BackLink } from '../../components/BackLink';
 import { itemUnitName } from '../../i18n/units';
 import { useEffect, useState } from 'react';
@@ -80,11 +81,11 @@ export function WarehouseDetailPage({ warehouseId, warehouseName }: { warehouseI
       {error && <p className="notice error" role="alert">{error}</p>}
       {!loading && !error && stock.length === 0 && <p>Kho chưa có vật phẩm trong tồn kho.</p>}
       {stock.length > 0 && <div className="stock-table-scroll" role="region" aria-label="Bảng tồn kho" tabIndex={0}>
-        <table className="stock-table"><thead><tr><th>Vật phẩm</th><th>Đơn vị</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Có thể xuất</th></tr></thead>
+        <ResponsiveTable compact={[0, -1]} className="stock-table"><thead><tr><th>Vật phẩm</th><th>Đơn vị</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Có thể xuất</th></tr></thead>
           <tbody>{stock.map((row) => <tr key={row.balance_id}>
             <th scope="row">{row.item_name}</th><td>{itemUnitName(row.item_id, row.unit)}</td>
             <td>{formatQuantity(row.on_hand)}</td><td>{formatQuantity(row.reserved)}</td><td><strong>{formatQuantity(row.available)}</strong></td>
-          </tr>)}</tbody></table>
+          </tr>)}</tbody></ResponsiveTable>
       </div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={stock.length} noun="vật phẩm" />
     </section>

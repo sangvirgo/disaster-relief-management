@@ -26,7 +26,7 @@ interface MissionsCommandsTestSurface {
     teamId: string,
     expectedVersion: number,
     session: unknown,
-    change: { command: string; target: string; mode: string; reason?: string },
+    change: { command: string; target: string; mode: string; note?: string; reason?: string; outcomeNote?: string; recordedBasis?: string },
   ): Promise<unknown>;
   recomputeRequest(
     manager: TestQueryable,
@@ -37,8 +37,54 @@ interface MissionsCommandsTestSurface {
 }
 
 function service(): MissionsCommandsTestSurface {
-  return new MissionsCommandsService({} as never, {} as never, {} as never, {} as never, { assertCanCoordinate: jest.fn(async () => undefined) } as never) as unknown as MissionsCommandsTestSurface;
+  const sessions = { serviceToken: async () => 'logistics-token' };
+  const coordination = { assertCanCoordinate: jest.fn(async () => undefined) };
+  return new MissionsCommandsService({} as never, {} as never, sessions as never, {} as never, coordination as never) as unknown as MissionsCommandsTestSurface;
 }
+
+describe('Single-mission transitions while the team holds issued goods', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    ['transition', 'LEADER', 'FAILED', false, null],
+    ['record-on-behalf', 'ON_BEHALF', 'FAILED', false, null],
+    ['fail', 'ASSIGN', 'FAILED', false, null],
+    ['transition', 'LEADER', 'FAILED', true, 'ROUTE_PICKUP_REQUIRED'],
+    ['cancel', 'ASSIGN', 'CANCELLED', false, 'UNSETTLED_ISSUED_GOODS'],
+    ['transition', 'LEADER', 'COMPLETED', false, 'ROUTE_DELIVERY_REQUIRED'],
+  ] as const)('%s (%s) to %s with open pickup %s', async (command, mode, target, openRequest, errorCode) => {
+    const pickupState = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ ready: true, unsettled: true, open_request: openRequest, targets: [{ request_id: requestId, delivered: false }] }),
+    } as Response);
+    const mission = { id: missionId, request_id: requestId, team_id: teamId, work_cycle: 1, status: 'ON_SCENE', version: 2, created_at: '2026-12-07T00:00:00.000Z' };
+    const query = jest.fn(async (sql: string, _parameters?: unknown[]) => {
+      if (sql.startsWith('SELECT campaign_id FROM assistance_request')) return [{ campaign_id: null }];
+      if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [{
+        id: requestId, campaign_id: null, status: 'IN_PROGRESS', version: 4, work_cycle: 1, logistics_admitted_at: mission.created_at,
+      }];
+      if (sql.includes('FROM rescue_team')) return [{ id: teamId, reporting_mode: 'APP', status: 'ACTIVE' }];
+      if (sql.includes('FROM team_member')) return [{ allowed: 1 }];
+      if (sql.includes('FROM mission WHERE')) return [mission];
+      if (sql.startsWith('UPDATE mission')) return [[{ ...mission, status: target, version: 3 }], 1];
+      if (sql.startsWith('UPDATE assistance_request')) return [[{ id: requestId }], 1];
+      return [];
+    });
+
+    const result = service().changeInTransaction({ query }, missionId, requestId, teamId, 2,
+      { userId: coordinatorId, grants: [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }] },
+      { command, mode, target, recordedBasis: 'PHONE', reason: 'Đội không tiếp cận được hiện trường.', outcomeNote: 'Đã hỗ trợ.' });
+    if (errorCode) {
+      await expect(result).rejects.toMatchObject({ code: errorCode, status: 409 });
+      expect(query.mock.calls.some(([sql]) => sql.startsWith('UPDATE mission'))).toBe(false);
+    } else {
+      await expect(result).resolves.toMatchObject({ value: { status: 'FAILED', version: 3 } });
+      expect(query.mock.calls).toContainEqual([expect.stringContaining('UPDATE assistance_request SET status='), [requestId, 'TRIAGED', 4]]);
+    }
+    expect(pickupState).toHaveBeenCalledTimes(1);
+    expect(pickupState.mock.calls[0]?.[1]?.method).toBeUndefined();
+  });
+});
 
 describe('MissionsCommandsService UPDATE RETURNING handling', () => {
   it('denies campaign-only mission assignment for an unassigned request', async () => {

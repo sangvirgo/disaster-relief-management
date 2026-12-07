@@ -432,7 +432,9 @@ export const MissionDetailScreen: React.FC = () => {
         }
         if (result.status === 'REJECTED') throw result.error;
         if (result.status === 'BUSY') return;
-        Alert.alert('Đã ghi nhận', 'Trạng thái nhiệm vụ không thể tiếp cận đã được ghi nhận.');
+        setShowDeclineModal(false);
+        Alert.alert('Đã ghi nhận', 'Đã ghi nhận nhiệm vụ không thành công. Nếu đội còn giữ hàng, mở mục Hàng cứu trợ cho nhiệm vụ để yêu cầu trả về kho.');
+        return;
       }
       setShowDeclineModal(false);
       goBackOrHome(router);
@@ -788,7 +790,7 @@ export const MissionDetailScreen: React.FC = () => {
       </View>
 
       {/* 3b. HÀNG CỨU TRỢ: trưởng đội yêu cầu hàng, nhận mã để lấy hàng tại kho */}
-      {mission.status !== 'OFFERED' && <MissionSupplyCard missionId={mission.id} missionStatus={mission.status} />}
+      {mission.status !== 'OFFERED' && <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status} />}
 
       {/* 4. KẾT QUẢ THỰC ĐỊA (KHI ĐÃ HOÀN THÀNH) */}
       {/* 5. TIẾN TRÌNH NHIỆM VỤ (TIMELINE) */}

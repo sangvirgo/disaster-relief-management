@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { isSubCoordinator } from '../../auth/session';
 import { Fragment } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
@@ -1018,6 +1019,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const resolutionOptions = resolutionBasisOptions(detail?.mission_history?.items ?? [], detail?.work_cycle);
   const suggestedBasis = completedInCurrentCycle ? resolutionOptions.suggestedBasis : undefined;
   const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
+  const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
   const showTeamCandidates = !latestCompletedMissionId ||
@@ -1115,7 +1117,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 : 'Không có SOS nào khả dụng trên trang này. Những SOS đang do điều phối viên khác tiếp nhận đã được ẩn.'}</div>
             )}
             {queue.items.length > 0 && <div className="sos-table-scroll" role="region" aria-label="Bảng danh sách SOS" tabIndex={0}>
-              <table className="sos-table">
+              <ResponsiveTable compact={[0, 5]} className="sos-table">
                 <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tín hiệu cần chú ý</th><th scope="col">Loại sự cố</th><th scope="col">Số người</th><th scope="col">Ưu tiên</th><th scope="col">Trạng thái</th><th scope="col">Tiếp nhận</th></tr></thead>
                 <tbody>{queue.items.map((item) => <tr key={item.id} className={selected === item.id ? 'is-selected' : ''}
                   onClick={() => openRequest(item.id)}>
@@ -1144,7 +1146,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null | undefined} /></td>
                   <td><StatusBadge status={item.status} context="sos" /></td><td><time dateTime={item.received_at}>{timeLabel(item.received_at)}</time></td>
                 </tr>)}</tbody>
-              </table>
+              </ResponsiveTable>
             </div>}
             <ListNav page={pageIndex} hasNext={Boolean(queue.more && queue.cursor)} loading={loading} onPrev={prevPage} onNext={() => queue.cursor && setCursor(queue.cursor)} count={queue.items.length} noun="SOS" />
           </>
@@ -1767,7 +1769,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {Boolean(candidates?.items.length) && <>
-                  <div className="workspace-table-scroll dispatch-table-scroll"><table className="workspace-table dispatch-table">
+                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table dispatch-table">
                     <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{[...(routePick ? routePick.items ?? [] : candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
@@ -1804,7 +1806,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </tr>
                       {historyExpanded && <tr className="dispatch-history-row"><td colSpan={6}>
                         <div className="dispatch-history-row__heading"><strong>Lịch sử nhiệm vụ gần đây</strong><span>{candidate.team.name}</span></div>
-                        <div className="workspace-table-scroll"><table className="dispatch-history-table">
+                        <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1]} className="dispatch-history-table">
                           <thead><tr><th scope="col">Nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
                           <tbody>{candidate.recent_history.map((mission) => {
                             const notes = [
@@ -1819,11 +1821,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               <td>{notes.length ? notes.join(' · ') : '—'}</td>
                             </tr>;
                           })}</tbody>
-                        </table></div>
+                        </ResponsiveTable></div>
                       </td></tr>}
                       </Fragment>;
                     })}</tbody>
-                  </table></div>
+                  </ResponsiveTable></div>
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, ((routePick ? routePick.items?.length : candidates?.items.length) || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < ((routePick ? routePick.items?.length : candidates?.items.length) || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
                   {!detail.active_missions?.items.length &&
@@ -1876,7 +1878,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {detail.active_missions && detail.active_missions.items.length > 0 && (
               <section>
                 <h3>Nhiệm vụ đang giao</h3>
-                <div className="workspace-table-scroll"><table className="workspace-table dispatch-missions">
+                <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, 3]} className="workspace-table dispatch-missions">
                   <thead><tr><th scope="col">Đội / nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm giao</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>{detail.active_missions.items.slice(Number(activeOffset || 0), Number(activeOffset || 0) + LIST_PAGE_SIZE).map(m => <Fragment key={m.id}>
                     <tr id={`active-mission-${m.id}`}>
@@ -1885,7 +1887,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} revision={revision} onSuccess={done} onStale={refreshAfterConflict} /></div></td>
                     </tr>
                   </Fragment>)}</tbody>
-                </table></div>
+                </ResponsiveTable></div>
                 <ListNav page={activePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, detail.active_missions.items.length - Number(activeOffset || 0)))} hasNext={Number(activeOffset || 0) + LIST_PAGE_SIZE < detail.active_missions.items.length} onPrev={previousActive} onNext={() => setActiveOffset(String(Number(activeOffset || 0) + LIST_PAGE_SIZE))} noun="nhiệm vụ" />
               </section>
             )}
@@ -1893,7 +1895,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <details className="sos-fold" id="sos-mission-history" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
               <section>
                 <div className="workspace-table-scroll">
-                  <table className="workspace-table detail-record-table">
+                  <ResponsiveTable compact={[0, 1, 4]} className="workspace-table detail-record-table">
                     <thead>
                       <tr>
                         <th scope="col">Đội / Nhiệm vụ</th>
@@ -1949,21 +1951,22 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                               build: values => ({ expected_version: detail.version, request_id: detail.id,
                                 disposition: values.disposition, reason: values.reason,
                                 ...(values.disposition === 'REPLACED' ? { replacement_mission_id: values.replacement_mission_id } : {}) }),
-                            }) : !mission.is_routed && mission.status === 'CANCELLED' && mission.team_reporting_mode === 'APP'
-                              ? <button type="button" className="button secondary small" onClick={() => setSupplyMissionId(mission.id)}>Xem hàng cứu trợ</button>
-                              : '—'}</td>
+                            }) : null}
+                            {!mission.is_routed && ['FAILED', 'CANCELLED'].includes(mission.status) && mission.team_reporting_mode === 'APP' && (
+                              <button type="button" className="button secondary small" onClick={() => setSupplyMissionId(mission.id)}>Xem hàng cứu trợ</button>
+                            )}</td>
                           </tr>
                         );
                       })}
                     </tbody>
-                  </table>
+                  </ResponsiveTable>
                 </div>
               </section></details>
             )}
             </div>
-            {supplyMissionId && detail.mission_history?.items.some(mission => mission.id === supplyMissionId) && (
-              <DetailSurface modal open scrollBody heading="Hàng cứu trợ của nhiệm vụ đã hủy" onClose={() => setSupplyMissionId(null)}>
-                <MissionSupplyPanel key={supplyMissionId} userId={currentUserId} missionId={supplyMissionId} missionStatus="CANCELLED" onBehalf />
+            {supplyMission && (
+              <DetailSurface modal open scrollBody heading={`Hàng cứu trợ · ${missionCode(supplyMission.id)}`} onClose={() => setSupplyMissionId(null)}>
+                <MissionSupplyPanel key={supplyMission.id} userId={currentUserId} missionId={supplyMission.id} missionStatus={supplyMission.status} onBehalf />
               </DetailSurface>
             )}
             <div className="sos-tab-group" hidden={activeTab !== 'history'}>

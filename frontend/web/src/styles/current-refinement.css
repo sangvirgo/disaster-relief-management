@@ -241,7 +241,7 @@ dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) 
   overscroll-behavior: contain;
 }
 
-/* Keep both actions and their labels on one line at every table width. */
+/* Keep both donation actions together on wider screens. */
 .donation-drives-table .donation-drive-actions { flex-wrap: nowrap; gap: 6px; width: max-content; }
 .donation-drives-table .donation-drive-actions .button {
   flex: 0 0 auto;
@@ -254,20 +254,25 @@ dialog.record-detail-dialog.operations-management-dialog[open]:has(.count-form) 
   line-height: 1.2;
 }
 .donation-drive-action__compact { display: none; }
-.donation-drive-mobile-meta { display: none; }
 @media (max-width: 640px) {
-  .donation-drives-table { min-width: 0 !important; width: 100%; table-layout: fixed; }
-  .donation-drives-table :is(th,td):nth-child(2),
-  .donation-drives-table :is(th,td):nth-child(3),
-  .donation-drives-table :is(th,td):nth-child(4) { display: none; }
-  .donation-drives-table :is(th,td):first-child { width: 46%; }
-  .donation-drives-table :is(th,td):last-child { width: 54%; }
-  .donation-drives-table :is(th,td) { padding: 10px 6px; overflow-wrap: anywhere; }
-  .donation-drive-mobile-meta { display: block; margin-top: 6px; color: var(--color-text-secondary); font-weight: 400; }
-  .donation-drives-table .donation-drive-actions { width: max-content; max-width: 100%; }
+  .donation-drives-table .donation-drive-actions { flex-wrap: wrap; width: auto; max-width: 100%; }
   .donation-drives-table .donation-drive-actions .button { min-height: 42px; padding-inline: 8px; }
   .donation-drives-table .donation-drive-action__full { display: none; }
   .donation-drives-table .donation-drive-action__compact { display: inline; }
+}
+
+@media (max-width: 640px) {
+  .content, .content-error-boundary, .content--records > *, .operations-workspace > *,
+  .detail-surface-body, .sos-tab-group, .team-table-scroll { min-width: 0; max-width: 100%; }
+  .content, .detail-surface-body { overflow-wrap: anywhere; }
+  .sos-history-description { white-space: normal; }
+  .supply-page .supply-queue__toolbar > .ui-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
+  .supply-page .supply-queue__toolbar > .ui-tabs > button { min-width: 0; white-space: normal; padding-inline: 6px; }
+  .supply-page .list-filters .filter-search { flex-basis: 100%; min-width: 0; }
+  .responsive-table .suggestion-table__attach { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .responsive-table .suggestion-table__attach > .button { min-width: 0; }
+  .responsive-table.opening-stock-table > thead > tr > th:last-child { width: 44px; }
+  :is(.table-swipe-hint, .receipt-count-scroll-hint):has(+ div > .responsive-table) { display: none; }
 }
 .routed-mission-actions { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; }
 .routed-mission-actions > .button { flex: 0 1 auto !important; width: auto !important; max-width: 100%; }

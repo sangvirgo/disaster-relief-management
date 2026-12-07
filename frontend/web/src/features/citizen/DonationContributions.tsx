@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useCursorPages } from '../../api/useCursorPages';
 import { LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
@@ -35,7 +36,7 @@ export function DonationContributions({ driveId }: { driveId: string }) {
     {!pages.loading && !pages.error && pages.items.length === 0 &&
       <p className="donation-contributions__empty">Chưa có vật phẩm nào được ghi sổ cho đợt này.</p>}
     {pages.items.length > 0 && <div className="workspace-table-scroll">
-      <table className="workspace-table donation-contributions__table">
+      <ResponsiveTable compact={[0, 2]} className="workspace-table donation-contributions__table">
         <thead><tr>
           <th scope="col">Người đóng góp</th>
           <th scope="col">Vật phẩm và số lượng</th>
@@ -48,7 +49,7 @@ export function DonationContributions({ driveId }: { driveId: string }) {
           </li>)}</ul></td>
           <td className="workspace-table__time">{new Date(contribution.received_at).toLocaleString('vi-VN')}</td>
         </tr>)}</tbody>
-      </table>
+      </ResponsiveTable>
     </div>}
     <Pager page={pages.page} hasNext={pages.hasNext} loading={pages.loading}
       onPrev={pages.prev} onNext={pages.next} count={pages.items.length} noun="lượt đóng góp" />

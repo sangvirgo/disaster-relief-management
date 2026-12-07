@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './components/ui/ResponsiveTable';
 import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
@@ -1292,7 +1293,7 @@ function LivePage({ page, user }: { page: Page; user: Me | null }) {
         <>
           {Array.isArray(data.items) ? (
             data.items.length ? (
-              <div className="workspace-table-scroll"><table className="workspace-table">
+              <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 3, 4]} className="workspace-table">
                 <thead><tr><th scope="col">{page.id === 'campaigns' ? 'Chiến dịch' : 'Tên'}</th><th scope="col">Mô tả</th><th scope="col">Bắt đầu</th><th scope="col">Trạng thái</th>{canOpen && <th scope="col">Thao tác</th>}</tr></thead>
                 <tbody>{data.items.map((item, index) => <tr key={text(item.id) || index}>
                   <th scope="row">{text(item.title) || text(item.name) || text(item.display_name) || text(item.tracking_code) || 'Bản ghi'}</th>
@@ -1301,7 +1302,7 @@ function LivePage({ page, user }: { page: Page; user: Me | null }) {
                   <td>{item.status ? <StatusBadge status={text(item.status) || ''} /> : '—'}</td>
                   {canOpen && <td><button type="button" className="button secondary" onClick={() => openDetail(item)} aria-label={`Xem chiến dịch ${text(item.title) || text(item.name)}`} aria-haspopup="dialog">Chi tiết</button></td>}
                 </tr>)}</tbody>
-              </table></div>
+              </ResponsiveTable></div>
             ) : (
               <div className="empty">Chưa có bản ghi nào trong phạm vi của bạn.</div>
             )

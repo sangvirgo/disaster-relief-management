@@ -20,8 +20,9 @@
 .list-filters .segmented { flex: 0 1 auto; margin: 0; padding: 3px; }
 
 @media (max-width: 640px) {
+  .list-toolbar, .list-toolbar > .list-filters, .list-filters > *, .list-toolbar__actions { min-width: 0; max-width: 100%; }
   .list-toolbar__actions { width: 100%; margin-left: 0; }
-  .list-toolbar__actions .button { flex: 1 1 auto; }
+  .list-toolbar__actions .button { flex: 1 1 auto; white-space: normal; }
   .list-filters .filter-bar__select { flex: 1 1 100%; }
   .list-filters .filter-bar__summary { margin-left: 0; }
 }

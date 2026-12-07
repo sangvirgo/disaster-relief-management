@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -237,7 +238,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
           <div className="empty">{filtered ? 'Không có chiến dịch phù hợp với bộ lọc.' : 'Chưa có chiến dịch trong phạm vi được cấp quyền.'}</div>
         )}
         {visibleItems.length > 0 && <div className="operations-table-scroll" role="region" aria-label="Bảng chiến dịch" tabIndex={0}>
-          <table className="operations-record-table">
+          <ResponsiveTable compact={[0, 3]} className="operations-record-table">
             <thead><tr><th scope="col">Chiến dịch</th><th scope="col">Mục tiêu</th><th scope="col">Ngày tạo</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>{visibleItems.map((item) => <tr key={item.id}>
               <th scope="row"><button type="button" className="table-row-link" onClick={() => { setConflictNotice(''); setDetailTab('overview'); setSelected(item); }}>{item.name}</button></th>
@@ -245,7 +246,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
               <td>{timeLabel(item.created_at)}</td>
               <td><StatusBadge status={item.status} /></td>
             </tr>)}</tbody>
-          </table>
+          </ResponsiveTable>
         </div>}
         {!loading && items.length > 0 && visibleItems.length === 0 && (
           <div className="empty">Không có chiến dịch ở trạng thái này trên trang hiện tại.</div>

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { LocationPicker } from '../../maps/LocationPicker';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useMemo, useState } from 'react';
@@ -498,7 +499,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
           <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Xem và gắn theo gợi ý</button>
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
-        {requests.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table suggestion-table">
+        {requests.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table suggestion-table">
         <thead><tr><th scope="col">Mã SOS</th><th scope="col">Ưu tiên</th><th scope="col">Tình trạng vùng</th><th scope="col">Chiến dịch gần nhất</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{requests.map((item) => {
           const nearest = item.nearest_campaign;
@@ -528,11 +529,11 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
               {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
               {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
-                <div className="workspace-table-scroll"><table className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
+                <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
                 {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
                   <th scope="row">{targetName(candidate.id)}{index === 0 && <small>Gợi ý · tâm gần nhất</small>}</th><td>{Number.isFinite(candidate.distance) ? km(candidate.distance) : '—'}</td><td>{load?.open ?? '—'}</td><td>{load?.coordinators ?? '—'}</td><td className={load?.overdue ? 'field-error' : ''}>{load?.overdue ?? '—'}</td>
                   <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
-                </tr>; })}</tbody></table></div>
+                </tr>; })}</tbody></ResponsiveTable></div>
               </details>}
             </td>
             <td className="suggestion-table__actions"><div className="suggestion-table__attach">
@@ -544,7 +545,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
               {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} title={`Mở rộng ${nearest.name} đến ${km(nearest.suggested_radius_m)} km`} onClick={() => void expandArea(nearestCampaign,nearest.suggested_radius_m)}>⤢ Mở rộng vùng gần nhất đến {km(nearest.suggested_radius_m)} km</button>}
             </div></td>
           </tr>;
-        })}</tbody></table></div>}
+        })}</tbody></ResponsiveTable></div>}
         <Pager page={pageIndex} hasNext={Boolean(data?.more)} loading={loading || busy} onPrev={prevPage}
           onNext={() => data?.cursor && setCursor(data.cursor)} count={requests.length} noun="SOS" />
       </div>

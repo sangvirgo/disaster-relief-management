@@ -11,6 +11,7 @@ import type { components } from '../../api/generated/response';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { weatherChartSvg, type WeatherHourly } from '../../components/WeatherChart';
 import { WeatherLayers } from '../../maps/WeatherLayers';
+import { observeLeafletSize } from '../../maps/observeLeafletSize';
 
 setWorkerUrl(workerUrl);
 
@@ -148,6 +149,8 @@ function HeatmapCanvas({
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const weatherLayerRef = useRef<L.LayerGroup | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [tileError, setTileError] = useState(false);
 
   useEffect(() => {
@@ -164,18 +167,15 @@ function HeatmapCanvas({
     });
     mapRef.current = map;
     onMap?.(map);
-    let resizeBaseMap = () => {};
+    const vector = tileUrl ? undefined : maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map).getMaplibreMap();
     if (tileUrl) {
       L.tileLayer(tileUrl, { attribution: tileAttribution, maxZoom: 19 })
         .on('tileerror', () => setTileError(true))
         .on('tileload', () => setTileError(false))
         .addTo(map);
-    } else {
-      const vectorLayer = maplibreGL({ style: mapStyleUrl, locale: { 'Map.Title': 'Bản đồ' } }).addTo(map);
-      resizeBaseMap = () => vectorLayer.getMaplibreMap().resize();
-      vectorLayer.getMaplibreMap().on('error', () => setTileError(true));
-      vectorLayer.getMaplibreMap().on('load', () => setTileError(false));
     }
+    vector?.on('error', () => setTileError(true));
+    vector?.on('load', () => setTileError(false));
     dotLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     weatherLayerRef.current = L.layerGroup().addTo(map);
@@ -183,15 +183,21 @@ function HeatmapCanvas({
     canvas.className = 'heatmap-soft-layer';
     elementRef.current.appendChild(canvas);
     canvasRef.current = canvas;
-    map.fitBounds([[8.2, 102.1], [23.5, 110.4]], { padding: [12, 12], animate: false });
+    let hasInitialView = false;
+    const fitCountry = () => {
+      if (hasInitialView) return;
+      const { x, y } = map.getSize();
+      if (!x || !y) return;
+      hasInitialView = true;
+      if (!validPoint(selectedRef.current)) {
+        map.fitBounds([[8.2, 102.1], [23.5, 110.4]], { padding: [12, 12], animate: false });
+      }
+    };
+    fitCountry();
     onResolutionChange(resolutionForZoom(map.getZoom()));
-    const resizeMap = () => { map.invalidateSize(); resizeBaseMap(); };
-    const sizeTimer = window.setTimeout(resizeMap, 150);
-    const resizeObserver = new ResizeObserver(resizeMap);
-    resizeObserver.observe(elementRef.current);
+    const stopObserving = observeLeafletSize(map, vector, fitCountry);
     return () => {
-      window.clearTimeout(sizeTimer);
-      resizeObserver.disconnect();
+      stopObserving();
       onMap?.(null);
       map.remove();
       canvas.remove();

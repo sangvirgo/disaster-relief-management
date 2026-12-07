@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { Tabs } from '../../components/ui/Tabs';
 import { useApproximateAddress } from '../../maps/useApproximateAddress';
 import { useEffect, useState } from 'react';
@@ -126,7 +127,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       <p className="team-list-intro muted"><span><strong>{teams.length}</strong> đội trên trang</span> Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
-      {!loading && teams.length > 0 && <><div className="team-table-scroll"><table className="team-table">
+      {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 2, 3]} className="team-table">
         <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col" className="team-table-action-head"><span className="visually-hidden">Thao tác</span></th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
           <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
@@ -135,7 +136,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
             <small>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</small></td>
           <td><Button type="button" variant="secondary" aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}>Chi tiết</Button></td>
         </tr>)}</tbody>
-      </table></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}
+      </ResponsiveTable></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}
       {!loading && !teams.length && !error && teamPages.page === 0 && (search || mode || status
         ? <EmptyState title="Không có đội phù hợp" description="Không có đội nào khớp với bộ lọc hiện tại." />
         : <EmptyState title="Chưa có đội cứu hộ" description="Hiện chưa có đội trong phạm vi quản lý của bạn." />)}

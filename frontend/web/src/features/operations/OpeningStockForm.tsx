@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useRef, useState, type FormEvent } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { Dropdown } from '../../components/ui/Dropdown';
@@ -64,7 +65,7 @@ export function OpeningStockForm({ warehouse, items, itemScales, itemUnits, onSu
 
   return <form className="opening-stock-form" onSubmit={event => void submit(event)} noValidate>
     <div className="opening-stock-table-wrap" role="region" aria-label="Bảng khai báo tồn đầu kỳ" tabIndex={0}>
-      <table className="opening-stock-table">
+      <ResponsiveTable compact={[0, 1, 2]} className="opening-stock-table">
         <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Tồn đầu kỳ</th><th scope="col" aria-label="Thao tác" /></tr></thead>
         <tbody>{lines.map((line, index) => {
           const unit = itemUnits.find(item => item.value === line.itemId)?.label;
@@ -86,7 +87,7 @@ export function OpeningStockForm({ warehouse, items, itemScales, itemUnits, onSu
               onClick={() => { setLines(current => current.filter(other => other.id !== line.id)); setError(''); pending.current = null; }}>×</button>}</td>
           </tr>;
         })}</tbody>
-      </table>
+      </ResponsiveTable>
     </div>
     <button type="button" className="button secondary opening-stock-add" disabled={busy || lines.length >= limit}
       onClick={() => { setLines(current => [...current, { id: nextId.current++, itemId: '', quantity: '' }]); setError(''); pending.current = null; }}>+ Thêm vật phẩm</button>

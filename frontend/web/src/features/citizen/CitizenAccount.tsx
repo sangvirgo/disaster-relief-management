@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -130,7 +131,7 @@ export function CitizenRequests({
             : <><p>Bạn chưa có yêu cầu SOS nào gắn với tài khoản.</p>{onNewSos && <button className="button" type="button" onClick={onNewSos}>Gửi yêu cầu SOS</button>}</>}
         </div>
       )}
-      {items.length > 0 && <div className="workspace-table-scroll"><table className="workspace-table">
+      {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 3]} className="workspace-table">
         <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tiếp nhận</th><th scope="col">Tiến độ</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
           <th scope="row"><code>{item.tracking_code}</code></th>
@@ -138,7 +139,7 @@ export function CitizenRequests({
           <td><span className={`chip request-status request-status--${requestStatusTone(item.status)}`}>{rescueProgressMessage(item.status, item.rescue_progress) || requestStatusLabel(item.status)}</span></td>
           <td><button type="button" className="button secondary" onClick={() => onTrack(item.tracking_code)} aria-label={`Xem tiến độ SOS ${item.tracking_code}, ${requestStatusLabel(item.status)}`}>Theo dõi</button></td>
         </tr>)}</tbody>
-      </table></div>}
+      </ResponsiveTable></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="yêu cầu" />
       {onManualLookup && (
         <button className="text-button account-manual-lookup" type="button" onClick={onManualLookup}>

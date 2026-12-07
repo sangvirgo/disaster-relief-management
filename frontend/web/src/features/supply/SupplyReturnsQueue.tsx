@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -56,10 +57,10 @@ export function SupplyReturnsQueue() {
     {loading && !items.length && <p role="status">Đang tải hàng chờ nhận lại…</p>}
     {!loading && !items.length && !error && <p className="muted">Chưa có hàng chờ nhận lại.</p>}
     {!!items.length && <div className="supply-table-scroll" role="region" aria-label="Bảng hàng đội trả về" tabIndex={0}>
-      <table className="supply-table"><thead><tr><th scope="col">Đội</th><th scope="col">Kho</th><th scope="col">Hàng cần nhận lại</th><th scope="col">Yêu cầu lúc</th><th scope="col">Thao tác</th></tr></thead>
+      <ResponsiveTable compact={[0, -1]} className="supply-table"><thead><tr><th scope="col">Đội</th><th scope="col">Kho</th><th scope="col">Hàng cần nhận lại</th><th scope="col">Yêu cầu lúc</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map((row) => <tr key={row.id}><th scope="row">{row.team_name}</th><td>{row.warehouse.name}</td>
           <td><ul className="supply-table__items">{row.lines.map((line) => <li key={line.item_id}><span>{line.item_name}</span><strong>{quantityText(line.quantity, line.unit_name, line.item_id)}</strong></li>)}</ul></td>
-          <td>{timeLabel(row.requested_at)}</td><td><button type="button" className="button secondary small" onClick={() => { setSelected(row); setChecked(false); }}>Nhận lại hàng</button></td></tr>)}</tbody></table>
+          <td>{timeLabel(row.requested_at)}</td><td><button type="button" className="button secondary small" onClick={() => { setSelected(row); setChecked(false); }}>Nhận lại hàng</button></td></tr>)}</tbody></ResponsiveTable>
     </div>}
     {!!items.length && <ListNav page={page} hasNext={Boolean(next)} loading={loading} count={items.length} noun="yêu cầu trả hàng" onPrev={prev} onNext={() => setCursor(next)} />}
     {selected && <DetailSurface modal open heading={`Nhận lại hàng từ ${selected.team_name}`} label="Xác nhận trả hàng về kho"

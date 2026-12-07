@@ -264,3 +264,9 @@
 @media (min-width: 1080px) {
  .shell:not(.shell--sidebar-collapsed) .content--sos .sos-form > .sos-submit-bar { left: var(--sidebar-w); }
 }
+@media (max-width: 640px) {
+  .content--sos .sos-form { padding-bottom: env(safe-area-inset-bottom); }
+  .content--sos .sos-form > .sos-submit-bar,
+  .content--sos .sos-form > .sos-submit-bar.is-ready { position: static; padding: 0; z-index: auto; }
+  .content--sos .sos-form > .sos-submit-bar .ui-button { width: 100%; }
+}
