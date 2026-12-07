@@ -52,7 +52,8 @@ describe('AI model comparison', () => {
       if (!body.messages) return Response.json({ done: true });
       if (body.options.num_predict === 1) return Response.json({ message: { content: '{' } });
       const value = body.model === 'first:latest' ? extraction : {
-        ...extraction, summary: 'Reported people are safe. Contact example@example.com', indicators: ['Ngập lụt'], provider_note: 'omit',
+        ...extraction, summary: 'Reported people are safe. Contact example@example.com',
+        indicators: ['FLOOD', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()], provider_note: 'omit',
         facts: { people_affected: 3, unrelated: { description: 'omit' } },
       };
       return Response.json({
@@ -76,6 +77,7 @@ describe('AI model comparison', () => {
       expect(prompts[2]?.messages).toEqual(prompts[5]?.messages);
       expect(values[2]).toBe(aiInputHash(prompts[2]!.messages[1]!.content.split('\n')[1]!));
       expect(String(values[6])).not.toContain('example@example.com');
+      expect(JSON.parse(String(values[7]))).toEqual({ people_affected: 3, children_count: null, elderly_count: null });
       expect(JSON.parse(String(values[6]))).toEqual([
         expect.objectContaining({
           status: 'COMPLETED', valid_extraction: true, counts_match_input: true, has_vietnamese: true,
@@ -83,8 +85,9 @@ describe('AI model comparison', () => {
         }),
         expect.objectContaining({
           status: 'FAILED', error_code: 'AI_INVALID_OUTPUT', valid_extraction: false, counts_match_input: true,
-          has_vietnamese: false, failure_reasons: ['SUMMARY_VIETNAMESE'],
-          extracted_json: { ...extraction, summary: 'Reported people are safe. Contact [đã ẩn email]', indicators: ['Ngập lụt'] },
+          has_vietnamese: false, failure_reasons: ['SUMMARY_VIETNAMESE', 'INDICATORS_VIETNAMESE', 'INDICATORS_LENGTH'],
+          extracted_json: { ...extraction, summary: 'Reported people are safe. Contact [đã ẩn email]',
+            indicators: ['Ngập lụt', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()] },
         }),
       ]);
       expect(query.mock.calls).not.toEqual(expect.arrayContaining([[expect.stringMatching(/UPDATE ai_advisory/u), expect.anything()]]));

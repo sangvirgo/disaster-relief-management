@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
-import { aiInputHash, buildAiAssessmentInput, sanitizeAiDescription } from './ai-risk';
+import { aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
 import { advisoryCountsMatchInput } from './ai-advisory-grounding';
 import { ADVISORY_PROMPT_VERSION, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
@@ -742,7 +742,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const results = await this.dataSource.query(
       `SELECT request_id, input_hash, provider, model, status, error_code, latency_ms, valid_extraction,
               counts_match_input, has_vietnamese, source, failure_reasons, provider_http_status,
-              load_duration_ms, prompt_eval_duration_ms, eval_duration_ms
+              load_duration_ms, prompt_eval_duration_ms, eval_duration_ms, input_counts
          FROM ai_advisory_comparison WHERE run_id=$1 ORDER BY slot`, [runId],
     ) as Array<Record<string, unknown>>;
     if (results.length) return { status: 'COMPLETED', results };
@@ -783,18 +783,21 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     } else {
       for (const model of models) results.push(await this.measureComparison(model, text));
     }
+    const { sos } = JSON.parse(text) as { sos: AiAssessmentInput };
+    const { people_affected, children_count, elderly_count } = sos;
     await this.dataSource.query(
       `INSERT INTO ai_advisory_comparison (run_id, slot, request_id, input_hash, advisory_input_hash, prompt_version, source,
            provider, model, status, error_code, latency_ms, extracted_json, valid_extraction, counts_match_input, has_vietnamese,
-           failure_reasons, provider_http_status, load_duration_ms, prompt_eval_duration_ms, eval_duration_ms)
+           failure_reasons, provider_http_status, load_duration_ms, prompt_eval_duration_ms, eval_duration_ms, input_counts)
        SELECT $1, result.slot, $2, $3, $4, $5, $6, result.provider, result.model, result.status, result.error_code,
            result.latency_ms, result.extracted_json, result.valid_extraction, result.counts_match_input, result.has_vietnamese,
-           result.failure_reasons, result.provider_http_status, result.load_duration_ms, result.prompt_eval_duration_ms, result.eval_duration_ms
+           result.failure_reasons, result.provider_http_status, result.load_duration_ms, result.prompt_eval_duration_ms, result.eval_duration_ms, $8::jsonb
        FROM jsonb_to_recordset($7::jsonb) AS result(slot int, provider text, model text, status text, error_code text,
            latency_ms int, extracted_json jsonb, valid_extraction boolean, counts_match_input boolean, has_vietnamese boolean,
            failure_reasons text[], provider_http_status int, load_duration_ms int, prompt_eval_duration_ms int, eval_duration_ms int)`,
       [runId, requestId, aiInputHash(text), advisoryHash, ADVISORY_PROMPT_VERSION, source,
-        JSON.stringify(results.map((result, index) => ({ ...result, slot: index + 1 })))],
+        JSON.stringify(results.map((result, index) => ({ ...result, slot: index + 1 }))),
+        JSON.stringify({ people_affected, children_count, elderly_count })],
     );
   }
 
