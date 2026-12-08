@@ -35,7 +35,7 @@ jobs:
         env:
           APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}
         run: test -n "$APP_HOSTNAME" || { echo "Repository variable APP_HOSTNAME is not set"; exit 1; }
-      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-audit --no-fund
       - name: Generate the native iOS project (runs pod install)
         run: npx expo prebuild --platform ios --clean
       - name: Build Release without code signing
