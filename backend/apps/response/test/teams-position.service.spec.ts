@@ -46,6 +46,15 @@ describe('TeamsPositionService.set', () => {
     expect(writes(query).some(sql => sql.includes('INSERT INTO audit_log'))).toBe(true);
     expect(JSON.stringify(query.mock.calls)).toContain('Trưởng đội báo qua điện thoại');
   });
+  it('refuses an implausible jump for a created team but not for a demo seed team', async () => {
+    const jump = stored({ distance_m: 600_000 });
+    await expect(build(jump).service.set('7f3c2a10-9b4d-4e21-8a6f-1c2d3e4f5a6b', dto(), request))
+      .rejects.toMatchObject({ code: 'POSITION_IMPLAUSIBLE' });
+    const { service, query } = build(jump);
+    await service.set(teamId, dto(), request);
+    expect(writes(query)[0]).toContain('UPDATE team_position');
+  });
+
   it('inserts the first position', async () => {
     const { service, query } = build();
     await service.set(teamId, dto(), request);

@@ -23,6 +23,9 @@ interface TeamPositionRow {
   distance_m: string | number;
 }
 
+/** Demo seed teams have fixed ids; they are repositioned freely between rehearsals (user rule, 2026-12-08). */
+const SEEDED_TEAM_ID_PREFIX = '00000000-0000-4000-8000-';
+
 function invalidCoordinates(): AppError {
   return new AppError('VALIDATION_FAILED', {
     status: 400,
@@ -81,7 +84,7 @@ export class TeamsPositionService {
            FROM team_position WHERE team_id=$1 FOR UPDATE`, [teamId, longitude, latitude],
       ) as TeamPositionRow[];
       const current = currentRows[0];
-      if (current && Number(current.distance_m) > Math.max(100, Number(current.accuracy_m ?? 0) + (dto.accuracy_m ?? 0))) {
+      if (current && !teamId.startsWith(SEEDED_TEAM_ID_PREFIX) && Number(current.distance_m) > Math.max(100, Number(current.accuracy_m ?? 0) + (dto.accuracy_m ?? 0))) {
         const elapsed = (new Date(dto.captured_at).getTime() - new Date(current.captured_at).getTime()) / 1000;
         if (elapsed <= 0 || Number(current.distance_m) / elapsed > 150 / 3.6) {
           throw new AppError('POSITION_IMPLAUSIBLE', { status: 409,

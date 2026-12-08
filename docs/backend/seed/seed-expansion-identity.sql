@@ -14,7 +14,10 @@ INSERT INTO app_user (id, username, display_name, email, email_verified_at, pass
   ('00000000-0000-4000-8000-000000000121', 'vol_climb_north2', 'Đội trưởng cứu hộ địa hình Bắc 2', 'vol_climb_north2+' || substr(md5('00000000-0000-4000-8000-000000000121'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
   ('00000000-0000-4000-8000-000000000122', 'vol_climb_north3', 'Đội trưởng cứu hộ đa năng Bắc', 'vol_climb_north3+' || substr(md5('00000000-0000-4000-8000-000000000122'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
   ('00000000-0000-4000-8000-000000000123', 'vol_free1', 'Tình nguyện viên chưa vào đội 1', 'vol_free1+' || substr(md5('00000000-0000-4000-8000-000000000123'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
-  ('00000000-0000-4000-8000-000000000124', 'vol_free2', 'Tình nguyện viên chưa vào đội 2', 'vol_free2+' || substr(md5('00000000-0000-4000-8000-000000000124'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false)
+  ('00000000-0000-4000-8000-000000000124', 'vol_free2', 'Tình nguyện viên chưa vào đội 2', 'vol_free2+' || substr(md5('00000000-0000-4000-8000-000000000124'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
+  ('00000000-0000-4000-8000-000000000127', 'vol_hue_leader', 'Đội trưởng cứu hộ Huế', 'vol_hue_leader+' || substr(md5('00000000-0000-4000-8000-000000000127'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
+  ('00000000-0000-4000-8000-000000000128', 'vol_hue_member', 'Tình nguyện viên Huế', 'vol_hue_member+' || substr(md5('00000000-0000-4000-8000-000000000128'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false),
+  ('00000000-0000-4000-8000-000000000129', 'reviewer3', 'Người xác minh 3', 'reviewer3+' || substr(md5('00000000-0000-4000-8000-000000000129'), 1, 10) || '@example.test', now(), :'seed_password_hash', 'ACTIVE', false)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO role_grant (user_id, role_code, scope_type, campaign_id)
@@ -34,7 +37,10 @@ SELECT fixture.user_id, fixture.role_code, fixture.scope_type, fixture.campaign_
     ('00000000-0000-4000-8000-000000000121'::uuid, 'vol_climb_north2', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000122'::uuid, 'vol_climb_north3', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
     ('00000000-0000-4000-8000-000000000123'::uuid, 'vol_free1', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
-    ('00000000-0000-4000-8000-000000000124'::uuid, 'vol_free2', 'VOLUNTEER', 'SYSTEM', NULL::uuid)
+    ('00000000-0000-4000-8000-000000000124'::uuid, 'vol_free2', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
+    ('00000000-0000-4000-8000-000000000127'::uuid, 'vol_hue_leader', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
+    ('00000000-0000-4000-8000-000000000128'::uuid, 'vol_hue_member', 'VOLUNTEER', 'SYSTEM', NULL::uuid),
+    ('00000000-0000-4000-8000-000000000129'::uuid, 'reviewer3', 'REVIEWER', 'SYSTEM', NULL::uuid)
   ) AS fixture(user_id, username, role_code, scope_type, campaign_id)
   JOIN app_user u ON u.id = fixture.user_id AND u.username::text = fixture.username
  WHERE NOT EXISTS (

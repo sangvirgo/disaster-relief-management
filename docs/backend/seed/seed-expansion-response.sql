@@ -138,6 +138,34 @@ ON CONFLICT (team_id) DO UPDATE SET
   source = EXCLUDED.source,
   set_by_user_id = EXCLUDED.set_by_user_id;
 
+-- One APP team in Hue with every skill, for the Hue demo area. Refresh its position after 30 minutes.
+INSERT INTO rescue_team (id, name, team_kind, reporting_mode,
+                         affiliation_verified_at, affiliation_verified_by, availability) VALUES
+  ('00000000-0000-4000-8000-0000000000b2', 'Đội cứu hộ đa năng Huế', 'VOLUNTEER', 'APP', now(), '00000000-0000-4000-8000-000000000118', 'AVAILABLE')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO team_member (team_id, user_id, member_role)
+SELECT t.id, fixture.user_id, fixture.member_role
+  FROM (VALUES
+    ('00000000-0000-4000-8000-000000000127'::uuid, 'LEADER'),
+    ('00000000-0000-4000-8000-000000000128'::uuid, 'MEMBER')
+  ) AS fixture(user_id, member_role)
+  JOIN rescue_team t ON t.id='00000000-0000-4000-8000-0000000000b2' AND t.name='Đội cứu hộ đa năng Huế'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO team_skill (team_id, skill_code)
+SELECT t.id, s.code FROM rescue_team t
+  JOIN skill s ON s.code IN ('BOAT','FIRST_AID','CLIMBING','TRUCK_DRIVER','RADIO')
+ WHERE t.id='00000000-0000-4000-8000-0000000000b2' AND t.name='Đội cứu hộ đa năng Huế'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO team_position (team_id, location, accuracy_m, captured_at, source, set_by_user_id)
+SELECT t.id, ST_SetSRID(ST_MakePoint(107.5700, 16.4626), 4326)::geography, NULL, now(), 'COORDINATOR_REPORTED', '00000000-0000-4000-8000-000000000118'
+  FROM rescue_team t WHERE t.id='00000000-0000-4000-8000-0000000000b2' AND t.name='Đội cứu hộ đa năng Huế'
+ON CONFLICT (team_id) DO UPDATE SET
+  location = EXCLUDED.location, accuracy_m = EXCLUDED.accuracy_m, captured_at = EXCLUDED.captured_at,
+  source = EXCLUDED.source, set_by_user_id = EXCLUDED.set_by_user_id;
+
 INSERT INTO assistance_request (id, tracking_code, tracking_secret_hash, campaign_id, incident_category_code, report_mode,
                                 reporter_user_id, reporter_name, reporter_contact_phone, description,
                                 status, verifying_since, received_at)

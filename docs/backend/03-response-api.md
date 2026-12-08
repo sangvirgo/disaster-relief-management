@@ -282,7 +282,7 @@ POST /missions/{id}/closeout (200): expected_version, Idempotency-Key. Scoped RE
 
 ## Evening flow corrections — 2026-12-06
 
-Single and routed dispatch both require a fresh position within the supported 10 km default radius plus mandatory skills; an override changes preference, never eligibility. Coordinators' position source is inferred. Implausible movement above 150 km/h outside the accuracy tolerance is refused.
+Single and routed dispatch both require a fresh position within the supported 10 km default radius plus mandatory skills; an override changes preference, never eligibility. Coordinators' position source is inferred. Implausible movement above 150 km/h outside the accuracy tolerance is refused, except for demo seed teams (fixed ids `00000000-0000-4000-8000-…`).
 
 Routed cancellation uses MISSION_ASSIGN and requires a reason but no on-behalf reporter/basis. Progress on behalf still requires both. A handed-over warehouse stop can complete without a note. Reporter timelines contain own-stop events and one neutral route outcome, excluding other stops' movement.
 
