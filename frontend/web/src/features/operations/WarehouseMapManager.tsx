@@ -68,6 +68,12 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   const addMenuRef = useRef<HTMLDetailsElement>(null);
   const [requestedEditDrive] = useState(() => new URL(window.location.href).searchParams.get('edit_drive'));
   const [requestedFocusDrive] = useState(() => new URL(window.location.href).searchParams.get('focus_drive'));
+  const [requestedDriveItem] = useState(() => new URL(window.location.href).searchParams.get('new_drive_item') ?? undefined);
+  useEffect(() => {
+    if (!canManageDrives || !requestedDriveItem) return;
+    setPlacing(true);
+    setPlaceMessage('');
+  }, [canManageDrives, requestedDriveItem]);
   const placementKey = useRef(newCommandKey());
   useEffect(() => {
     if (!canManageDrives || !requestedFocusDrive || !/^[0-9a-f-]{36}$/i.test(requestedFocusDrive)) return;
@@ -388,7 +394,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
       {dialog.kind === 'edit-warehouse' && <><button type="button" className="button secondary" onClick={() => setDialog({ kind: 'opening-stock', warehouse: dialog.warehouse })}>Quản lý tồn đầu kỳ</button><CommandForm key={`wh-${dialog.warehouse.id}-${dialog.warehouse.version}`} spec={warehouseSpec(dialog.warehouse)} onSuccess={refresh} onStale={refresh} /></>}
       {dialog.kind === 'opening-stock' && dialog.warehouse.id && <OpeningStockForm key={`opening-${dialog.warehouse.id}`}
         warehouse={{ id: dialog.warehouse.id, name: dialog.warehouse.name || 'kho' }} items={items} itemScales={itemScales} itemUnits={itemUnits} onSuccess={refresh} />}
-      {dialog.kind === 'new-drive' && <DriveCreateForm warehouses={warehouseOptions} campaigns={campaigns} items={items} itemScales={itemScales} lockedWarehouseId={dialog.warehouseId} areaFor={areaFor} initialLocation={dialog.location} onDirtyChange={setDriveDirty} onSuccess={refresh} />}
+      {dialog.kind === 'new-drive' && <DriveCreateForm warehouses={warehouseOptions} campaigns={campaigns} items={items} itemScales={itemScales} lockedWarehouseId={dialog.warehouseId} areaFor={areaFor} initialLocation={dialog.location} initialItemId={requestedDriveItem} onDirtyChange={setDriveDirty} onSuccess={refresh} />}
       {dialog.kind === 'edit-drive' && <DriveCreateForm warehouses={warehouseOptions} campaigns={campaigns} items={items} itemScales={itemScales} lockedWarehouseId={dialog.drive.intake_warehouse_id} areaFor={areaFor} edit={driveEdit(dialog.drive)} onDirtyChange={setDriveDirty} onSuccess={refresh} />}
       {dialog.kind === 'drive-action' && <CommandForm key={`${dialog.action}-${dialog.drive.id}-${dialog.drive.version}`} onSuccess={refresh} onStale={refresh}
         spec={{ title: dialog.action === 'pause' ? 'Tạm dừng đợt' : 'Đóng đợt', hideTitle: true, service: 'logistics', path: `/donation-drives/${dialog.drive.id}/${dialog.action}`, version: dialog.drive.version,

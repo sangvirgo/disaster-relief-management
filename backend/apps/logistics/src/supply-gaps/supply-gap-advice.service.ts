@@ -42,7 +42,7 @@ export class SupplyGapAdviceService {
     const generated_at = new Date().toISOString();
     if (!rows.length) return { source: 'RULES', items: [], prepare_items: [], weather_warnings: [], generated_at };
 
-    const input = await this.facts(rows);
+    const { input, backups, itemIds } = await this.facts(rows);
     const { advice, source } = await this.ask(input);
     const byRef = new Map(input.gaps.map((fact, index) => [fact.ref, { fact, row: supplyGapView(rows[index]!) }]));
     return {
@@ -52,16 +52,23 @@ export class SupplyGapAdviceService {
         return {
           gap_id: row.id, item_name: row.item_name, warehouse_name: row.warehouse_name, severity: row.severity,
           gap_qty: row.gap_qty, unit_name: fact.unit, days_of_stock: fact.days_of_stock, action, reason,
+          demand: row.demand, free_stock: fact.free_stock, pledged: row.pledged, campaign_ids: row.campaign_ids,
+          backups: backups.filter((backup) => backup.gap_id === row.id)
+            .map(({ warehouse_id, name, available }) => ({ warehouse_id, name, available })),
         };
       }),
-      prepare_items: advice.prepare,
+      prepare_items: advice.prepare.map((name) => ({ item_id: itemIds.get(name)!, name })),
       weather_warnings: input.weather_warnings,
       generated_at,
     };
   }
 
-  private async facts(rows: SupplyGapViewRow[]): Promise<AdviceInput> {
-    const [stock, catalog, units, weather] = await Promise.all([
+  private async facts(rows: SupplyGapViewRow[]): Promise<{
+    input: AdviceInput;
+    backups: Array<{ gap_id: string; warehouse_id: string; name: string; available: string }>;
+    itemIds: Map<string, string>;
+  }> {
+    const [stock, catalog, units, weather, backups] = await Promise.all([
       this.dataSource.query(
         `SELECT g.id, ST_Y(w.location::geometry) AS latitude,
                 COALESCE((SELECT b.on_hand - b.reserved FROM stock_balance b WHERE b.warehouse_id=g.warehouse_id AND b.item_id=g.item_id),0)::text AS available,
@@ -71,12 +78,19 @@ export class SupplyGapAdviceService {
            FROM supply_gap g JOIN warehouse w ON w.id=g.warehouse_id WHERE g.id=ANY($1::uuid[])`,
         [rows.map((row) => row.id), HISTORY_DAYS],
       ) as Promise<Array<{ id: string; latitude: number | null; available: string; issued: string }>>,
-      this.dataSource.query("SELECT name FROM item WHERE status='ACTIVE' ORDER BY name LIMIT 60") as Promise<Array<{ name: string }>>,
+      this.dataSource.query("SELECT id, name FROM item WHERE status='ACTIVE' ORDER BY name LIMIT 60") as Promise<Array<{ id: string; name: string }>>,
       this.dataSource.query('SELECT code, display_name FROM unit') as Promise<Array<{ code: string; display_name: string }>>,
       this.weatherWarnings(),
+      this.dataSource.query(
+        `SELECT g.id AS gap_id, w.id AS warehouse_id, w.name, (b.on_hand - b.reserved)::text AS available
+           FROM supply_gap g JOIN warehouse w ON w.id=ANY(g.backup_warehouse_ids)
+           JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=g.item_id
+          WHERE g.id=ANY($1::uuid[]) ORDER BY w.name`,
+        [rows.map((row) => row.id)],
+      ) as Promise<Array<{ gap_id: string; warehouse_id: string; name: string; available: string }>>,
     ]);
     const month = Number(new Intl.DateTimeFormat('en-US', { month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
-    return {
+    const input: AdviceInput = {
       weather_warnings: weather,
       catalog: catalog.map((item) => item.name),
       gaps: rows.map((row, index) => {
@@ -100,6 +114,7 @@ export class SupplyGapAdviceService {
         };
       }),
     };
+    return { input, backups, itemIds: new Map(catalog.map((item) => [item.name, item.id])) };
   }
 
   private async ask(input: AdviceInput): Promise<{ advice: Advice; source: AdviceSource }> {

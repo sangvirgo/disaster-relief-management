@@ -1,0 +1,16 @@
+.record-detail-dialog.campaign-management-dialog.supply-advice-dialog { width: min(1200px, calc(100vw - 32px)); }
+.supply-advice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.supply-advice > p { margin: 0; }
+.supply-advice-table th[scope='row'] { text-align: left; font-weight: 400; min-width: 180px; }
+.supply-advice-table th[scope='row'] > *, .supply-advice-table td > small { display: block; margin-bottom: 4px; }
+.supply-advice-table th[scope='row'] > :last-child { display: inline-flex; }
+.supply-advice-table small { color: #64748b; font-size: .82rem; }
+.supply-advice-table td { vertical-align: top; white-space: nowrap; }
+.supply-advice-table th { vertical-align: top; }
+.supply-advice-table td.supply-advice__advice { white-space: normal; min-width: 260px; }
+.supply-advice__advice p { margin: 8px 0 4px; }
+.supply-advice__advice small { display: block; }
+.supply-advice__alert { color: #b91c1c; }
+.supply-advice__prepare h3, .supply-advice__prepare p { margin: 0 0 6px; }
+.supply-advice__prepare ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.supply-advice__prepare li { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid #dbe5f1; border-radius: 12px; }

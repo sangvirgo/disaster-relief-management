@@ -24,12 +24,14 @@ const toLocalInput = (iso: string | null) => iso ? new Date(new Date(iso).getTim
 const toIso = (local: string) => local ? new Date(local).toISOString() : null;
 
 /** Creates a donation drive, or (with `edit`) adjusts a DRAFT one. `lockedWarehouseId` fixes the receiving warehouse. */
-export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSuccess, lockedWarehouseId, edit, areaFor, initialLocation, onDirtyChange }: {
+export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSuccess, lockedWarehouseId, edit, areaFor, initialLocation, initialItemId, onDirtyChange }: {
   warehouses: Option[]; campaigns: Option[]; items: Option[]; itemScales: Option[]; onSuccess: () => void;
   lockedWarehouseId?: string; edit?: DriveEdit;
   /** Service area of a warehouse; the drop-off point must lie inside it. */
   areaFor: (warehouseId: string) => WarehouseArea | null;
   initialLocation?: Point | null;
+  /** Prefills the first goods line of a new drive. */
+  initialItemId?: string;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [title, setTitle] = useState(edit?.initial.title ?? '');
@@ -60,7 +62,7 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
   const locationError = !warehouseId ? '' : !area ? 'Kho này chưa có vùng phục vụ. Hãy sửa kho để chọn vị trí và bán kính trước.'
     : !location ? 'Hãy chọn vị trí điểm quyên góp trên bản đồ.'
     : distanceMetres(area, location) > area.radiusM ? `Vị trí phải nằm trong vùng phục vụ của ${area.name} (bán kính ${(area.radiusM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km).` : '';
-  const [lines, setLines] = useState<DriveItem[]>(edit?.initial.lines.length ? edit.initial.lines.map(line => ({ ...line, target_quantity: quantityInput(line.target_quantity) })) : [emptyItem()]);
+  const [lines, setLines] = useState<DriveItem[]>(edit?.initial.lines.length ? edit.initial.lines.map(line => ({ ...line, target_quantity: quantityInput(line.target_quantity) })) : [{ ...emptyItem(), item_id: initialItemId ?? '' }]);
   const draftSignature = JSON.stringify({ title, description, warehouseId, campaignId, opensAt, closesAt, location, locationNote, lines });
   const originalDraft = useRef(draftSignature);
   useEffect(() => { onDirtyChange?.(draftSignature !== originalDraft.current); }, [draftSignature, onDirtyChange]);

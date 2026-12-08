@@ -235,7 +235,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
         searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
         summary={<><strong>{items.length}</strong> đề xuất trên trang</>}
-        actions={<><SupplyGapAdvice />{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} onClick={()=>void refreshGaps()}>{refreshing ? 'Đang cập nhật cảnh báo…' : 'Cập nhật cảnh báo thiếu hàng'}</button>}</>} />
+        actions={<><SupplyGapAdvice canManage={canManage} campaignName={campaignName}
+          onOpenGap={(id, accept) => { setNotice(''); setAction(accept ? 'accept' : null); setSelectedId(id); }} />{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} onClick={()=>void refreshGaps()}>{refreshing ? 'Đang cập nhật cảnh báo…' : 'Cập nhật cảnh báo thiếu hàng'}</button>}</>} />
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
