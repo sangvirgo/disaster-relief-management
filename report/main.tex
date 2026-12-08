@@ -449,7 +449,7 @@ Mục tiêu tổng quát là xây dựng một hệ thống Web/Mobile quản l�
 Đề tài cũng khảo sát khả năng gợi ý mức ưu tiên bằng quy tắc và trí tuệ nhân tạo (AI) để điều phối viên tham khảo. Mọi kết quả gợi ý phải được con người xem xét; việc xác minh, quyết định mức ưu tiên và giao đội thuộc trách nhiệm của điều phối viên. Thông báo đẩy và khả năng làm việc khi mất kết nối được xem là hướng mở rộng sau các chức năng chính.
 
 \section{Phạm vi sản phẩm và tài liệu}
-Sản phẩm hướng tới một ứng dụng Web cho điều phối viên, quản lý vận hành và quản trị viên; một ứng dụng di động cho người dân và đội cứu hộ; cùng các dịch vụ phía máy chủ kết nối những bước tiếp nhận, xử lý SOS và cứu trợ hiện vật. Quy trình SOS và nhiệm vụ ứng cứu là trọng tâm; quyên góp, tồn kho và phân phối hỗ trợ việc đáp ứng nhu cầu cứu trợ.
+Sản phẩm hướng tới một ứng dụng Web cho điều phối viên, quản lý vận hành và quản trị viên; một ứng dụng di động cho người dân, đội cứu hộ và người thẩm định độc lập; cùng các dịch vụ phía máy chủ kết nối những bước tiếp nhận, xử lý SOS và cứu trợ hiện vật. Quy trình SOS và nhiệm vụ ứng cứu là trọng tâm; quyên góp, tồn kho và cấp phát vật tư theo nhiệm vụ hỗ trợ việc đáp ứng nhu cầu cứu trợ.
 
 Bộ tài liệu của đồ án gồm đặc tả yêu cầu phần mềm (SRS), mô tả thiết kế phần mềm (SDD), ca kiểm thử, hướng dẫn cài đặt và hướng dẫn người dùng. Việc đánh giá sản phẩm cần xem xét quyền truy cập dữ liệu và tệp, khả năng sao lưu, khôi phục, tác vụ định kỳ và hiệu năng trước khi áp dụng ngoài phạm vi trình diễn.
 
@@ -465,7 +465,7 @@ Bộ tài liệu của đồ án gồm đặc tả yêu cầu phần mềm (SRS)
     \hline
     Điều phối ứng cứu & Xác minh yêu cầu, xem xét báo trùng, đặt ưu tiên, giao đội và theo dõi tiến độ, kết quả nhiệm vụ. & Xác minh, ưu tiên và điều phối do người có thẩm quyền quyết định. \\
     \hline
-    Quản lý cứu trợ & Đợt quyên góp có vị trí, kho, hàng quyên góp, kiểm đếm, duyệt độc lập, tồn kho, nhu cầu, thiếu hụt, phiếu lấy hàng và phân phối. & Trong phạm vi là hàng hóa; không gồm thu tiền hoặc thanh toán. \\
+    Quản lý cứu trợ & Đợt quyên góp có vị trí, kho, hàng quyên góp, kiểm đếm, duyệt độc lập, tồn kho, nhu cầu, thiếu hụt, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 chữ số), bàn giao và trả hàng chưa phát. & Trong phạm vi là hàng hóa; không gồm thu tiền hoặc thanh toán. \\
     \hline
     Theo dõi vận hành & Bản đồ, hàng đợi, báo cáo và lịch sử thao tác theo phạm vi quyền. & Dữ liệu vị trí và thông tin liên hệ nhạy cảm cần được giới hạn truy cập. \\
     \hline
@@ -539,21 +539,21 @@ Hệ thống của đề tài tập trung vào quy trình ứng cứu và cứu 
     \hline
     Tình nguyện viên/đội cứu hộ & Xem nhiệm vụ được giao, chấp nhận/từ chối, cập nhật tiến độ và báo kết quả. & Chỉ xem nhiệm vụ thuộc đội của mình; quyền sửa phụ thuộc vai trò đội trưởng. \\
     \hline
-    Điều phối viên & Xác minh báo cáo, rà soát trùng, lựa chọn ưu tiên, giao đội, giải quyết yêu cầu, lập chiến dịch từ bản đồ SOS và theo dõi hoạt động trên bản đồ. & Phạm vi toàn hệ thống cho luồng SOS; quyết định được lưu dấu vết. \\
+    Điều phối viên & Xác minh báo cáo, rà soát trùng, lựa chọn ưu tiên, giao đội (gồm cả gom nhóm nhiều SOS theo tuyến), giải quyết yêu cầu, lập chiến dịch từ bản đồ SOS và theo dõi hoạt động trên bản đồ. & Điều phối viên chính có phạm vi toàn hệ thống (SYSTEM); điều phối viên phụ (phạm vi CAMPAIGN) tham gia các chiến dịch đang hoạt động và xử lý SOS trong chiến dịch đó; mọi quyết định được lưu dấu vết. \\
     \hline
-    Quản lý vận hành & Quản lý đợt quyên góp, kho, danh mục hàng, kiểm đếm, ước tính nhu cầu, cam kết, phiếu lấy hàng, xuất kho và bàn giao. & Phạm vi theo chiến dịch (mặc định) hoặc toàn hệ thống do quản trị viên cấp; không mặc nhiên có quyền xem vị trí cá nhân. \\
+    Quản lý vận hành & Quản lý đợt quyên góp, kho, danh mục hàng, kiểm đếm, ước tính nhu cầu, yêu cầu cấp phát vật tư, giao hàng cho đội qua mã nhận hàng và xác nhận trả hàng chưa phát. & Phạm vi theo chiến dịch (mặc định) hoặc toàn hệ thống do quản trị viên cấp; không mặc nhiên có quyền xem vị trí cá nhân. \\
     \hline
-    Người thẩm định độc lập & Đếm xác nhận và duyệt biên nhận, duyệt phân phối cứu trợ hộ dân, thất thoát và đóng phiếu lấy hàng. & Có thể lập biên nhận và kiểm đếm nhưng không được duyệt lần đếm do mình thực hiện; không có quyền xuất hàng hay duyệt điều chỉnh tồn kho. \\
+    Người thẩm định độc lập & Đếm xác nhận độc lập, duyệt biên nhận quyên góp và xử lý phản ánh sai lệch. & Có thể lập biên nhận và kiểm đếm nhưng không được duyệt lần đếm do mình thực hiện; không có quyền xuất hàng hay duyệt điều chỉnh tồn kho. \\
     \hline
     Quản trị viên hệ thống & Quản lý tài khoản, quyền truy cập, đội cứu hộ và nhật ký kiểm toán. & Quyền quản trị được tách khỏi quyền nghiệp vụ; không có quyền xem chi tiết người gặp nạn hay người quyên góp; thao tác cấp quyền có kiểm toán. \\
     \hline
-    Đơn vị/cơ quan phối hợp bên ngoài & Có thể là nguồn hoặc nơi tiếp nhận thông tin khi phối hợp ứng cứu. & Việc cấp tài khoản cho các đơn vị bên ngoài chưa nằm trong phạm vi xác định; hệ thống chưa xem họ là người dùng nội bộ. \\
+    Đơn vị/cơ quan phối hợp bên ngoài & Lực lượng quân đội, chính quyền hoặc đội ngoài không dùng ứng dụng tham gia phối hợp ứng cứu; tự mang và quản lý vật tư riêng. & Không cấp tài khoản ứng dụng; điều phối viên chính và điều phối viên phụ trực tiếp phân công, cập nhật vị trí và ghi nhận tiến độ thay mặt đội. \\
     \hline
   \end{tabularx}
 \end{table}
 
 \section{Phạm vi hệ thống và ranh giới}
-Phía người dùng gồm ứng dụng Web cho các trang công khai và nghiệp vụ vận hành, cùng ứng dụng Mobile phục vụ người dân và đội/tình nguyện viên. Phía máy chủ cung cấp API, quản lý dữ liệu theo từng miền và lưu tệp riêng tư. Các tác nhân bên ngoài nằm ngoài ranh giới hệ thống; việc tham gia một ca sử dụng không đồng nghĩa với việc được cấp mọi quyền của ca sử dụng đó.
+Phía người dùng gồm ứng dụng Web cho các trang công khai và nghiệp vụ vận hành, cùng ứng dụng Mobile phục vụ người dân, đội/tình nguyện viên và người thẩm định độc lập. Phía máy chủ cung cấp API, quản lý dữ liệu theo từng miền và lưu tệp riêng tư. Các tác nhân bên ngoài nằm ngoài ranh giới hệ thống; việc tham gia một ca sử dụng không đồng nghĩa với việc được cấp mọi quyền của ca sử dụng đó.
 
 Người dân có thể gửi SOS cho bản thân mà không cần tạo tài khoản; báo giúp hộ gia đình ở địa điểm khác yêu cầu người gửi đăng nhập. Người được báo hộ không cần tài khoản hoặc số điện thoại để tạo yêu cầu. Vị trí của hộ cần trợ giúp được lưu riêng khỏi vị trí của người báo. Phạm vi quyên góp giới hạn ở hàng hóa đã bàn giao, không bao gồm thu tiền hoặc thanh toán.
 
@@ -585,7 +585,7 @@ Backend, Web và Mobile đã xây dựng các chức năng chính. Các công vi
     \hline
     \centering\textbf{Hạng mục} & \centering\textbf{Đã xây dựng} & \centering\arraybackslash\textbf{Cần hoàn thiện} \\
     \hline
-    Backend & Các dịch vụ quản lý tài khoản, yêu cầu SOS, xác minh, điều phối đội và chiến dịch; Logistics có đợt nhận, hàng hóa, tồn kho, nhu cầu và bàn giao trực tiếp từ kho đến hộ, kèm RETURN/LOSS. & Hoàn thiện lưu trữ tệp, sao lưu và khôi phục dữ liệu, tác vụ định kỳ, đánh giá hiệu năng. \\
+    Backend & Các dịch vụ quản lý tài khoản, yêu cầu SOS, xác minh, điều phối đội (nhiệm vụ đơn, gom nhóm theo tuyến, đội ngoài), chiến dịch, tư vấn AI (Gemini kèm dự phòng cục bộ Ollama); Logistics có đợt nhận, kiểm đếm độc lập, tồn kho, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng theo điểm SOS và trả hàng chưa phát. Lưu trữ ảnh bằng chứng S3/MinIO (giảm kích thước > 2048 px, liên kết ký 60 giây), sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager đã kiểm chứng trên AWS. & Hoàn tất kiểm thử tải lặp lại (k6) và kiểm chứng luồng đính kèm tệp phía Logistics. \\
     \hline
     Web/Mobile & Web đã tích hợp các luồng chính và có kiểm tra trình duyệt giới hạn; Mobile đã có các màn hình chính. & Hoàn thiện thao tác theo vai trò, khả năng tiếp cận và trải nghiệm Mobile trên nhiều thiết bị. \\
     \hline
@@ -600,14 +600,12 @@ Backend, Web và Mobile đã xây dựng các chức năng chính. Các công vi
 \section{Nguyên tắc và giải pháp đề xuất}
 Giải pháp theo dõi mỗi yêu cầu từ lúc tiếp nhận đến khi được xử lý, đồng thời ghi nhận người thực hiện và căn cứ cho các quyết định quan trọng. Yêu cầu mới ở trạng thái chưa xác minh; thông tin người dân cung cấp chưa được xem là kết luận nghiệp vụ. Điều phối viên chịu trách nhiệm xác minh và lựa chọn mức ưu tiên, còn hệ thống lưu lại người thao tác, thời điểm và lý do.
 
-Ba trạng thái cần được theo dõi riêng là trạng thái yêu cầu, trạng thái nhiệm vụ và trạng thái đáp ứng vật tư. Hoàn thành nhiệm vụ không tự đóng yêu cầu; phân phối một phần không tự hoàn thành nhu cầu; xuất kho chưa đồng nghĩa hàng đã đến tay hộ dân. Quy trình hiện hành ghi nhận bàn giao trực tiếp đến hộ, hàng trả lại (RETURN) hoặc thất thoát (LOSS); thất thoát cần người thẩm định độc lập xem xét. Đây là các nguyên tắc thiết kế được đề xuất trong kế hoạch kỹ thuật.
+Ba trạng thái cần được theo dõi riêng là trạng thái yêu cầu, trạng thái nhiệm vụ và trạng thái đáp ứng vật tư. Hoàn thành nhiệm vụ không tự đóng yêu cầu; cấp phát một phần không tự hoàn thành nhu cầu; xuất kho chưa đồng nghĩa hàng đã đến tay hộ dân. Quy trình hiện hành sử dụng yêu cầu cấp phát vật tư (supply\_request) gắn nhiệm vụ với mã nhận hàng 6 chữ số; với nhiệm vụ gom nhóm theo tuyến, hệ thống ghi nhận giao hàng theo từng điểm SOS và hỗ trợ quy trình trả lại hàng chưa phát (supply\_return) có xác nhận của kho. Đây là các nguyên tắc thiết kế được áp dụng nhất quán giữa Web, Mobile và API.
 
 \section{Quy trình nghiệp vụ mục tiêu}
 \subsection{Tiếp nhận SOS SELF}
 Người dân chọn loại tình huống, khai báo thông tin biết được, xác nhận vị trí GPS hoặc ghim thủ công, có thể đính kèm bằng chứng rồi gửi yêu cầu. Tài khoản là tùy chọn trong luồng SELF. Sau khi máy chủ xác nhận, khách và người đã đăng nhập đều dùng mã tra cứu để theo dõi; bí mật tạo lại chỉ phục vụ gửi lại yêu cầu khách trước khi nhận xác nhận. Giao diện chỉ báo đã tiếp nhận sau khi nhận được xác nhận từ máy chủ; yêu cầu đang chờ gửi trên thiết bị phải được phân biệt với yêu cầu đã gửi thành công.
-Khi tiếp nhận SOS, Response tự gắn yêu cầu với chiến dịch đang hoạt động nếu vị trí khớp đúng một chiến dịch. Nếu có nhiều chiến dịch khớp, hệ thống đánh dấu xung đột để điều phối viên xử lý; nếu không có chiến dịch khớp, yêu cầu vẫn ở hàng đợi chưa gán. Việc khớp này không tự chạy hồi tố trên các yêu cầu cũ.
-
-Sau khi lưu, hệ thống đối chiếu vị trí với ranh giới các chiến dịch đang hoạt động: nếu nằm trong đúng một chiến dịch thì tự gắn (AUTO\_ATTACHED); nếu nằm trong nhiều chiến dịch (CONFLICT) hoặc không thuộc chiến dịch nào (UNMATCHED) thì yêu cầu ở hàng đợi chung để điều phối viên xử lý.
+Sau khi lưu, hệ thống đối chiếu vị trí với ranh giới các chiến dịch đang hoạt động bằng PostGIS: nếu nằm trong đúng một chiến dịch thì tự gắn (AUTO\_ATTACHED); nếu nằm trong nhiều chiến dịch (CONFLICT) hoặc không thuộc chiến dịch nào (UNMATCHED) thì yêu cầu ở hàng đợi chung để điều phối viên xử lý. Việc khớp này không tự chạy hồi tố trên các yêu cầu cũ.
 
 \subsection{Báo giúp hộ gia đình từ xa (PROXY)}
 Công dân đã đăng nhập có thể báo giúp một hộ gia đình ở địa điểm khác. Biểu mẫu ghi quan hệ với hộ, vị trí hộ, số người nếu biết, thời điểm/nguồn biết tin và thông tin liên hệ thay thế nếu có. Hệ thống không lấy GPS của người báo thay vị trí hộ; số điện thoại/tài khoản của người được báo không phải điều kiện để tiếp nhận. Báo cáo này vẫn phải trải qua xác minh như các báo cáo khác; việc đăng nhập chỉ xác định người gửi, không chứng minh tình huống.
@@ -615,7 +613,7 @@ Công dân đã đăng nhập có thể báo giúp một hộ gia đình ở đ�
 \subsection{Xác minh, ưu tiên và điều phối}
 Điều phối viên mở danh sách hoặc bản đồ trong phạm vi quyền, xem vị trí, thông tin và bằng chứng rồi chọn kết quả: xác minh với căn cứ, từ chối có lý do hoặc liên kết với báo cáo gốc. Ghi nhận liên hệ là tùy chọn, không phải điều kiện xác minh; báo cáo trùng vẫn được lưu để giữ lịch sử. Không liên lạc được không tự động chứng minh báo cáo sai và không tự đưa báo cáo sang trạng thái đã xác minh.
 
-Sau khi xác minh, điều phối viên chọn mức ưu tiên P1–P4 theo thang đề xuất trong thiết kế và ghi lại lý do. Mức ưu tiên được theo dõi riêng với trạng thái yêu cầu. Hệ thống lọc các đội đang sẵn sàng, có kỹ năng phù hợp và không bận nhiệm vụ khác; trong nhóm đội có vị trí còn hiệu lực, khoảng cách và khối lượng nhiệm vụ gần đây được dùng để xếp thứ tự gợi ý. Đội ứng cứu được dùng chung giữa các chiến dịch. Điều phối viên quyết định đội nào nhận nhiệm vụ; đội trưởng cập nhật tiến độ, còn điều phối viên ghi nhận thông tin nhận qua điện thoại hay bộ đàm. Hoàn thành nhiệm vụ không tự giải quyết yêu cầu: điều phối viên chỉ giải quyết khi không còn nhiệm vụ đang mở, nhu cầu vật tư đã được quyết toán và hàng đã bàn giao được giải trình (RESOLVING, RESOLVED rồi CLOSED).
+Sau khi xác minh, điều phối viên chọn mức ưu tiên P1–P4 theo thang đề xuất trong thiết kế và ghi lại lý do. Mức ưu tiên được theo dõi riêng với trạng thái yêu cầu. Hệ thống lọc các đội đang sẵn sàng, có kỹ năng phù hợp và không bận nhiệm vụ khác; trong nhóm đội có vị trí còn hiệu lực, khoảng cách và khối lượng nhiệm vụ gần đây được dùng để xếp thứ tự gợi ý. Đội ứng cứu được dùng chung giữa các chiến dịch; điều phối viên có thể giao nhiệm vụ đơn hoặc gom nhóm nhiều SOS gần nhau (tối đa 5 điểm SOS kèm tùy chọn điểm lấy hàng tại kho với đội dùng ứng dụng) thành một nhiệm vụ theo tuyến. Đối với đội cứu hộ bên ngoài (quân đội, chính quyền, lực lượng không dùng ứng dụng), đội tự mang và quản lý vật tư nên tuyến không có điểm dừng kho và không tạo yêu cầu cấp phát vật tư; cả điều phối viên chính và điều phối viên phụ đều có thể phân công, cập nhật vị trí (trong 30 phút, bán kính 10 km để định tuyến) và ghi nhận tiến độ thay mặt đội qua điện thoại hay bộ đàm. Hoàn thành nhiệm vụ không tự giải quyết yêu cầu: điều phối viên chỉ giải quyết khi không còn nhiệm vụ đang mở, nhu cầu vật tư đã được quyết toán và hàng đã nhận được giao hoặc trả kho đầy đủ (RESOLVING, RESOLVED rồi CLOSED).
 
 \subsection{Tiếp nhận quyên góp hiện vật}
 Đợt quyên góp có vị trí điểm nhận công khai. Người quyên góp, có tài khoản hoặc không, khai báo lượng hàng sẽ bàn giao; bản khai báo chỉ là thông tin, chưa làm thay đổi tồn kho. Quản lý vận hành tiếp nhận và kiểm đếm hàng thực nhận (chấp nhận, giữ lại hoặc từ chối). Người thẩm định độc lập đếm xác nhận lần hai và phải khác mọi người đã đếm trước đó. Khi hai lần đếm khớp, biên nhận được duyệt và ghi vào sổ tồn đúng một lần; khi lệch, hệ thống yêu cầu đếm lại. Hệ thống không có luồng thu tiền hoặc thanh toán.
@@ -623,8 +621,8 @@ Sau khi xác minh, điều phối viên chọn mức ưu tiên P1–P4 theo than
 \subsection{Ước tính nhu cầu và cảnh báo thiếu hụt}
 Với yêu cầu SOS đã xác minh có nhu cầu cứu trợ, tác vụ định kỳ chọn mặt hàng từ danh mục (gợi ý AI, bí danh hoặc gói mặc định) và tính số lượng theo bảng định mức và số người. Kết quả là bản ước tính ESTIMATED, chưa phải nhu cầu có thể cam kết hàng. Quản lý vận hành xác nhận hoặc hủy bản ước tính và ghi lý do khi thay đổi. Mỗi chiến dịch có kho chính được xếp hạng theo tồn kho, tải đang mở và khoảng cách. Tác vụ tính thiếu hụt so sánh nhu cầu đã xác nhận với tồn kho và hàng đã được hứa tặng; mức ĐỎ chỉ tạo bản nháp đợt quyên góp khi quản lý vận hành chấp nhận, mức VÀNG chỉ là cảnh báo.
 
-\subsection{Lấy hàng theo nhiệm vụ và đóng phiếu}
-Khi nhiệm vụ đã được nhận, quản lý vận hành tạo phiếu lấy hàng, mỗi nhiệm vụ một phiếu, tại kho chính của chiến dịch hoặc kho được chỉ định rõ. Hệ thống giữ hàng theo nhu cầu đã xác nhận; kho dự phòng chỉ là gợi ý và hàng không tự chuyển kho. Phiếu được xác nhận rồi bàn giao cho đội, từ lúc này hàng thuộc trách nhiệm của đội và được giao thẳng đến hộ dân. Hàng không dùng được trả lại hoặc thanh lý qua phiếu đóng, do người duyệt độc lập kiểm tra. Hàng đã bàn giao mà chưa được giải trình sẽ chặn việc giải quyết yêu cầu SOS.
+\subsection{Yêu cầu cấp phát vật tư theo nhiệm vụ và trả hàng chưa phát}
+Khi nhiệm vụ của đội dùng ứng dụng đã được nhận (hoặc khi lập tuyến gom nhóm có điểm dừng kho), đội trưởng hoặc điều phối viên tạo yêu cầu cấp phát vật tư (supply\_request) gắn nhiệm vụ tại kho chính của chiến dịch hoặc kho phù hợp gần nhất. Hệ thống giữ hàng ngay và sinh mã nhận hàng 6 chữ số (pickup\_code); nhân viên kho đối chiếu mã để giao hàng cho đội và ghi xuất tồn kho. Với nhiệm vụ theo tuyến, đội xác nhận đã giao hàng tại từng điểm SOS; nếu có điểm bị hủy hoặc thất bại khiến hàng chưa phát hết, đội gửi yêu cầu trả hàng (supply\_return) để nhân viên kho kiểm nhận và hoàn tồn kho. Hàng đã nhận mà chưa được xác nhận giao hoặc trả kho sẽ chặn việc giải quyết yêu cầu SOS. Riêng đội cứu hộ bên ngoài tự mang vật tư nên không phát sinh yêu cầu cấp phát hay điểm dừng kho.
 
 \subsection{Bản đồ và báo cáo vận hành}
 Bản đồ được giới hạn theo khu vực hiển thị, thời gian, trạng thái và quyền truy cập. Lớp báo cáo đã xác minh chỉ tính báo cáo gốc; hàng đợi chưa xác minh hiển thị riêng để tránh tính lặp. Bản đồ và báo cáo tổng hợp không hiển thị thông tin liên hệ hoặc tọa độ chính xác của hộ. Mỗi bảng số liệu cần ghi thời điểm cập nhật; nếu một dịch vụ gặp sự cố, giao diện cần báo rõ phần dữ liệu chưa cập nhật thay vì thể hiện cả hệ thống như đang hoạt động tức thời.
@@ -725,36 +723,34 @@ Bản đồ được giới hạn theo khu vực hiển thị, thời gian, tr�
 \begin{diagram}[p]
   \centering
   \begin{tikzpicture}[flowbox/.append style={minimum width=6.4cm,minimum height=1.0cm,font=\footnotesize},flowdecision/.append style={font=\footnotesize},side/.style={flowbox,minimum width=4.4cm,font=\footnotesize}]
-    \node[flowbox] (a) at (0,0) {Nhiệm vụ đã được nhận\\(ACCEPTED, EN\_ROUTE hoặc ON\_SCENE)};
-    \node[flowbox] (b) at (0,-2.0) {OPEN: tạo phiếu, mỗi nhiệm vụ một phiếu\\tại kho chính hoặc kho chỉ định rõ};
-    \node[flowbox] (c) at (0,-4.1) {Giữ hàng theo nhu cầu đã xác nhận\\thiếu hàng: kho dự phòng chỉ là gợi ý};
-    \node[flowbox] (d) at (0,-6.2) {READY: xác nhận phiếu\\người duyệt khác người lập};
-    \node[flowbox] (e) at (0,-8.3) {HANDED\_OVER: xuất kho, hàng chuyển sang đội\\người xuất khác người duyệt};
-    \node[flowbox] (f) at (0,-10.4) {Đội giao thẳng đến hộ dân\\(DIRECT\_HOUSEHOLD, ghi nhận bàn giao)};
-    \node[flowbox] (g) at (0,-12.5) {Đóng phiếu: ghi số đã giao,\\trả lại, thanh lý hàng không dùng};
-    \node[flowdecision] (h) at (0,-14.7) {Người duyệt\\độc lập};
-    \node[side] (i) at (-5.6,-14.7) {Từ chối\\sửa lại đóng phiếu};
-    \node[flowbox] (j) at (0,-17.0) {CLOSED: hàng đã được giải trình\\mở đường giải quyết SOS};
-    \node[side,dashed,minimum width=3.8cm] (x) at (6.0,-4.1) {CANCELLED\\chỉ từ OPEN hoặc READY};
+    \node[flowbox] (a) at (0,0) {Nhiệm vụ đội dùng ứng dụng đã nhận\\(hoặc lập tuyến gom nhóm có điểm kho)};
+    \node[flowbox] (b) at (0,-2.2) {Đội trưởng hoặc điều phối viên tạo\\yêu cầu cấp phát (supply\_request) tại kho};
+    \node[flowbox] (c) at (0,-4.4) {READY: hệ thống giữ tồn kho ngay\\và sinh mã nhận hàng 6 chữ số (pickup\_code)};
+    \node[flowbox] (d) at (0,-6.7) {HANDED\_OVER: nhân viên kho đối chiếu mã\\giao hàng cho đội và ghi biến động xuất kho};
+    \node[flowbox] (e) at (0,-9.0) {Đội giao hàng trực tiếp tại từng điểm SOS\\và xác nhận hoàn tất giao hàng (delivered\_at)};
+    \node[flowdecision] (f) at (0,-11.5) {Còn hàng\\chưa phát?};
+    \node[side] (g) at (-5.6,-11.5) {supply\_return (REQUESTED)\\đội mang hàng về kho};
+    \node[side] (h) at (-5.6,-14.0) {Kho kiểm nhận (CONFIRMED)\\và hoàn lại tồn kho};
+    \node[flowbox] (j) at (0,-14.0) {Hàng đã được giải trình đầy đủ\\mở đường giải quyết yêu cầu SOS};
+    \node[side,dashed,minimum width=3.6cm] (x) at (5.6,-4.4) {CANCELLED / EXPIRED\\hủy giữ hàng từ READY};
     \draw[flowarrow] (a) -- (b);
     \draw[flowarrow] (b) -- (c);
     \draw[flowarrow] (c) -- (d);
     \draw[flowarrow] (d) -- (e);
     \draw[flowarrow] (e) -- (f);
-    \draw[flowarrow] (f) -- (g);
+    \draw[flowarrow] (f) -- node[flowlabel,left] {Không} (j);
+    \draw[flowarrow] (f) -- node[flowlabel,above] {Có} (g);
     \draw[flowarrow] (g) -- (h);
-    \draw[flowarrow] (h) -- node[flowlabel,left] {Duyệt} (j);
-    \draw[flowarrow] (h) -- node[flowlabel,above] {Từ chối} (i);
-    \draw[flowarrow,dashed] (i.north) |- (g.west);
+    \draw[flowarrow] (h) -- (j);
     \draw[flowarrow,dashed] (c) -- (x);
   \end{tikzpicture}
-  \caption{Luồng phiếu lấy hàng theo nhiệm vụ và đóng phiếu}\label{dia:pickup-flow}
+  \caption{Luồng yêu cầu cấp phát vật tư theo nhiệm vụ và trả hàng chưa phát}\label{dia:pickup-flow}
 \end{diagram}
 
 \begin{diagram}[p]
   \centering
   \begin{tikzpicture}
-    \foreach \x/\t in {-5.85/{Người báo},-1.95/{Điều phối viên},1.95/{Đội cứu hộ},5.85/{Quản lý vận hành,\\người thẩm định}}{
+    \foreach \x/\t in {-5.85/{Người báo},-1.95/{Điều phối viên},1.95/{Đội cứu hộ},5.85/{Quản lý vận hành,\\nhân viên kho}}{
       \node[rectangle,draw,thick,fill=white,font=\footnotesize\bfseries,align=center,minimum width=3.9cm,minimum height=0.9cm] at (\x,0) {\t};
     }
     \foreach \x in {-7.8,-3.9,0,3.9,7.8} \draw[gray] (\x,-0.45) -- (\x,-17.6);
@@ -763,11 +759,11 @@ Bản đồ được giới hạn theo khu vực hiển thị, thời gian, tr�
     \node[lanebox] (a1) at (-5.85,-2.4) {Gửi SOS (SELF hoặc PROXY), nhận mã theo dõi};
     \node[lanebox] (a2) at (-1.95,-4.0) {Xác minh: liên hệ, đối chiếu căn cứ};
     \node[lanebox] (a3) at (-1.95,-5.6) {Xếp ưu tiên P1–P4, ghi lý do};
-    \node[lanebox] (a4) at (-1.95,-7.2) {Chọn đội đủ điều kiện, giao nhiệm vụ};
-    \node[lanebox] (a5) at (1.95,-8.8) {Chấp nhận nhiệm vụ, cập nhật tiến độ};
-    \node[lanebox] (a6) at (5.85,-10.4) {Tạo phiếu lấy hàng, giữ hàng, xuất kho cho đội};
-    \node[lanebox] (a7) at (1.95,-12.0) {Giao hàng đến hộ dân, đóng phiếu};
-    \node[lanebox] (a8) at (5.85,-13.6) {Người thẩm định duyệt đóng phiếu};
+    \node[lanebox] (a4) at (-1.95,-7.2) {Chọn đội, giao nhiệm vụ đơn hoặc theo tuyến};
+    \node[lanebox] (a5) at (1.95,-8.8) {Nhận nhiệm vụ, tạo yêu cầu vật tư (mã 6 số)};
+    \node[lanebox] (a6) at (5.85,-10.4) {Đối chiếu mã 6 số, giao hàng và xuất kho};
+    \node[lanebox] (a7) at (1.95,-12.0) {Xác nhận giao tại điểm SOS / báo trả hàng};
+    \node[lanebox] (a8) at (5.85,-13.6) {Xác nhận nhận lại hàng chưa phát (nếu có)};
     \node[lanebox] (a9) at (-1.95,-15.2) {Giải quyết yêu cầu, rồi đóng};
     \node[lanebox] (a10) at (-5.85,-16.6) {Xem kết quả qua mã theo dõi};
     \node[stfinal] (fin) at (-5.85,-17.25) {};
@@ -811,7 +807,7 @@ Mỗi yêu cầu người dùng (UR) được gán mã để truy vết sang yê
   \hline
   UR-09 & Quản lý vận hành / người thẩm định độc lập & Kiểm đếm, duyệt độc lập, lưu sai lệch và ghi nhận tồn kho được chấp nhận đúng một lần. \\
   \hline
-  UR-10 & Quản lý vận hành / người thẩm định / đội nhận hàng & Phê duyệt xuất hàng theo quyền, ghi nhận thay đổi bàn giao và phát hàng, đối soát thiếu hụt, trả lại và thất thoát. \\
+  UR-10 & Quản lý vận hành / đội nhận hàng & Tạo yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 chữ số), bàn giao tại kho, xác nhận giao hàng tại từng điểm SOS và xử lý trả lại hàng chưa phát. \\
   \hline
 \end{longtable}
 \normalsize
@@ -840,7 +836,7 @@ Yêu cầu chức năng (FR) được chia theo ba mức ưu tiên do nhóm đ�
     \hline
     Bản đồ & FR-MAP-01 (M) & Bản đồ nhiệt theo phạm vi bản đồ/khung tọa độ, chiến dịch, thời gian và trạng thái; mặc định chỉ tổng hợp các báo cáo gốc đã xác minh; không lộ thông tin định danh cá nhân (PII) và không tự điều phối. \\
     \hline
-    Chiến dịch và cứu trợ & FR-CAM-01, FR-LOG-01..07 (M) & Chiến dịch, kho/vật tư, nhu cầu, cam kết, phiếu lấy hàng, phân phối một phần và bàn giao có lịch sử; không đọc trực tiếp dữ liệu của dịch vụ khác. \\
+    Chiến dịch và cứu trợ & FR-CAM-01, FR-LOG-01..07 (M) & Chiến dịch, kho/vật tư, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ/tuyến (mã nhận hàng 6 số), xác nhận giao hàng theo điểm SOS và trả hàng chưa phát có lịch sử; không đọc trực tiếp dữ liệu của dịch vụ khác. \\
     \hline
     Quyên góp hiện vật & FR-DON-01..05 (M) & Công bố đợt nhận; khai báo bàn giao khách hoặc đăng nhập; lưu bản kiểm đếm; duyệt độc lập; ghi tồn kho đúng một lần; biên nhận và tranh chấp riêng tư. \\
     \hline
@@ -850,7 +846,7 @@ Yêu cầu chức năng (FR) được chia theo ba mức ưu tiên do nhóm đ�
     \hline
     Thông báo & FR-NOT-01 (M); FR-NOT-02 (S) & Thông báo trong ứng dụng là cốt lõi; đẩy lên thiết bị là mở rộng và không được làm thất bại thao tác nghiệp vụ. \\
     \hline
-    Ngoại tuyến / AI / mở rộng kho & FR-OFF-01, FR-DON-06, FR-REC-02 (S); FR-AI-01..07, FR-EVT-01 (O) & Hoãn cho đến khi tiêu chí lợi ích, dữ liệu, an toàn và nguồn lực được đánh giá; luồng cốt lõi không phụ thuộc các phần mở rộng này. \\
+    Ngoại tuyến / AI / mở rộng kho & FR-OFF-01, FR-DON-06, FR-REC-02 (S); FR-AI-01..07, FR-EVT-01 (O) & Tư vấn AI tùy chọn (Gemini kèm dự phòng cục bộ Ollama) đã được triển khai để gợi ý ưu tiên và nhu cầu vật tư có con người rà soát; thao tác ngoại tuyến nâng cao và thông báo đẩy thuộc hướng mở rộng tiếp theo, luồng cốt lõi không phụ thuộc các phần này. \\
     \hline
 \end{longtable}
 \normalsize
@@ -873,7 +869,7 @@ Yêu cầu phi chức năng (NFR) đặt ra tiêu chí về bảo mật, riêng 
     \hline
     NFR-REL-01 & Tin cậy & Trạng thái hợp lệ, thao tác lặp an toàn, tồn kho không âm, lỗi liên dịch vụ hiển thị rõ và có hướng dẫn phục hồi. \\
     \hline
-    NFR-PERF-01/02 & Hiệu năng/bản đồ & Kế hoạch đặt mục tiêu cho bản trình diễn: 10.000 yêu cầu, 20 người dùng ảo đồng thời, p95 API đọc không quá 2 giây, tạo SOS không quá 3 giây (không tính tải tệp lên), lỗi giao thức truyền siêu văn bản (HTTP) dưới 1\% trong khoảng đo ổn định. Đây là mục tiêu chưa được đo. \\
+    NFR-PERF-01/02 & Hiệu năng/bản đồ & Kế hoạch đặt mục tiêu cho bản trình diễn: 10.000 yêu cầu, 20 người dùng ảo đồng thời, p95 API đọc không quá 2 giây, tạo SOS không quá 3 giây (không tính tải tệp lên), lỗi giao thức truyền siêu văn bản (HTTP) dưới 1\% trong khoảng đo ổn định. Đã chạy thử nghiệm k6 bước đầu ở mức 20 người dùng ảo (chưa đạt ngưỡng do hết hạn token và giới hạn chống spam SOS) và cần chạy đợt đo lặp lại. \\
     \hline
     NFR-UX-01 & Dễ dùng & Luồng SOS ít bước, có ghim thủ công và giải thích lỗi GPS/kết nối; thông báo phân biệt rõ đã gửi, chưa gửi và đang chờ gửi. \\
     \hline
@@ -881,7 +877,7 @@ Yêu cầu phi chức năng (NFR) đặt ra tiêu chí về bảo mật, riêng 
     \hline
     NFR-COMP-01 & Tương thích & API có phiên bản và tài liệu; cập nhật cấu trúc dữ liệu có kiểm soát; thời gian phía máy chủ dùng giờ phối hợp quốc tế (UTC) và múi giờ giao diện có cấu hình. \\
     \hline
-    NFR-TEST-01, NFR-OPS-01 & Kiểm thử/khôi phục & Các luồng backend đã có kiểm thử tự động; cần tiếp tục xác nhận lưu trữ tệp, sao lưu/khôi phục, tác vụ định kỳ và hiệu năng trên môi trường mục tiêu. \\
+    NFR-TEST-01, NFR-OPS-01 & Kiểm thử/khôi phục & Các luồng backend đã có kiểm thử tự động; lưu trữ tệp S3 (luồng SOS), sao lưu/khôi phục S3 và giám sát (Prometheus, Grafana, Alertmanager) đã được kiểm chứng trên AWS; cần hoàn tất đo tải k6 lặp lại và kiểm chứng tải tệp phía Logistics. \\
     \hline
   \end{tabularx}
 \end{table}
@@ -913,7 +909,7 @@ Các ca sử dụng chính xoay quanh việc gửi SOS, xác minh yêu cầu, gi
     \hline
     UC-09 & Quản lý kho và danh mục hàng & Quản lý vận hành tạo, ngừng sử dụng kho, loại hàng và đơn vị; kho có vùng phục vụ; thao tác ở phạm vi hệ thống. \\
     \hline
-    UC-10..13 & Đợt nhận có vị trí, khai báo, kiểm đếm, phiếu lấy hàng và phân phối hiện vật & Bản khai báo, kiểm đếm và phê duyệt độc lập là các bước riêng; phiếu lấy hàng, xuất kho và bàn giao tách người thực hiện; một đơn vị hàng không bị ghi tồn kho hoặc xuất hai lần. \\
+    UC-10..13 & Đợt nhận có vị trí, khai báo, kiểm đếm, cấp phát vật tư theo nhiệm vụ và trả hàng & Bản khai báo, kiểm đếm và phê duyệt độc lập là các bước riêng; cấp phát vật tư theo nhiệm vụ dùng mã nhận hàng 6 chữ số để giao tại kho, xác nhận giao theo điểm SOS và trả hàng chưa phát có xác nhận của kho; một đơn vị hàng không bị ghi tồn kho hoặc xuất hai lần. \\
     \hline
     UC-15 & Báo giúp hộ gia đình từ xa & Ghi riêng thông tin người báo và hộ cần giúp; đăng nhập không thay cho xác minh. \\
     \hline
@@ -1055,10 +1051,10 @@ Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu ph
       2. Chọn đội; ghi lý do nếu khác đội được gợi ý.\newline
       3. Hệ thống tạo nhiệm vụ OFFERED, yêu cầu chuyển DISPATCHED và gửi thông báo cho đội trưởng.\newline
       4. Đội trưởng chấp nhận (ACCEPTED); yêu cầu chuyển IN\_PROGRESS.\newline
-      5. Đội trưởng cập nhật EN\_ROUTE, ON\_SCENE rồi COMPLETED kèm kết quả và bằng chứng.\newline
-      6. Điều phối viên xem kết quả; khi không còn nhiệm vụ mở và hàng bàn giao đã được giải trình, giải quyết yêu cầu (RESOLVING, RESOLVED, CLOSED). \\
+      5. Đội trưởng cập nhật EN\_ROUTE, ON\_SCENE rồi COMPLETED kèm kết quả và bằng chứng; với nhiệm vụ gom nhóm theo tuyến (tối đa 5 điểm SOS kèm tùy chọn điểm dừng kho), đội cập nhật tiến độ theo từng điểm dừng và có thể kết thúc ở PARTIALLY\_COMPLETED nếu chỉ hoàn thành một phần.\newline
+      6. Điều phối viên xem kết quả; khi không còn nhiệm vụ mở và hàng đã nhận được xác nhận giao hoặc trả kho đầy đủ, giải quyết yêu cầu (RESOLVING, RESOLVED, CLOSED). \\
     \hline
-    \textbf{Luồng ngoại lệ} & Đội từ chối có lý do (DECLINED): điều phối viên chọn đội khác. Đội đang có nhiệm vụ khác: hệ thống từ chối giao. Đội không dùng ứng dụng: điều phối viên ghi thay tiến độ, nêu rõ nguồn (bộ đàm, điện thoại) và người báo. Nhiệm vụ quá hạn chưa được nhận chỉ được đánh dấu để người xử lý, hệ thống không tự giao lại. \\
+    \textbf{Luồng ngoại lệ} & Đội từ chối có lý do (DECLINED): điều phối viên chọn đội khác. Đội đang có nhiệm vụ khác: hệ thống từ chối giao. Đội cứu hộ bên ngoài không dùng ứng dụng: tự mang vật tư (không tạo yêu cầu cấp phát hay điểm dừng kho); điều phối viên chính hoặc phụ ghi thay vị trí và tiến độ, nêu rõ nguồn (bộ đàm, điện thoại) và người báo. Nhiệm vụ quá hạn chưa được nhận chỉ được đánh dấu để người xử lý, hệ thống không tự giao lại. \\
     \hline
     \textbf{Hậu điều kiện} & Lịch sử nhiệm vụ và yêu cầu nhất quán; hoàn thành nhiệm vụ không tự đóng yêu cầu. \\
     \hline
@@ -1083,7 +1079,7 @@ Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu ph
       4. Khi hai lần đếm khớp, trong một giao dịch hệ thống cộng số lượng chấp nhận vào tồn kho, ghi biến động nhập kho, nhật ký và thông báo.\newline
       5. Người quyên góp xem biên nhận riêng tư. \\
     \hline
-    \textbf{Luồng ngoại lệ} & Hai lần đếm lệch nhau: người thẩm định yêu cầu đếm lại, biên nhận quay về kiểm đếm. Bản kiểm đếm hoặc khai báo thay đổi sau khi duyệt: phê duyệt mất hiệu lực. Gửi lại lệnh ghi sổ không ghi tồn kho lần hai. Hàng tạm giữ chưa được xuất. Người quyên góp không đồng ý có thể mở phản ánh sai lệch. \\
+    \textbf{Luồng ngoại lệ} & Hai lần đếm lệch nhau: người thẩm định yêu cầu đếm lại, biên nhận quay về kiểm đếm. Bản kiểm đếm hoặc khai báo thay đổi sau khi duyệt: phê duyệt mất hiệu lực. Gửi lại lệnh ghi sổ không ghi tồn kho lần hai. Hàng tạm giữ chưa được xuất. Người quyên góp không đồng ý có thể mở tối đa 2 phản ánh sai lệch; người giải quyết độc lập có thể cho phép đếm lại một lần (RECOUNT\_ALLOWED). \\
     \hline
     \textbf{Hậu điều kiện} & Tồn kho thay đổi đúng một lần theo số lượng được chấp nhận. \\
     \hline
@@ -1094,24 +1090,23 @@ Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu ph
 
 \begin{table}[H]
   \centering
-  \caption{Đặc tả ca sử dụng UC-13: Phiếu lấy hàng, duyệt, xuất kho và bàn giao}\label{tab:uc13-spec}
+  \caption{Đặc tả ca sử dụng UC-13: Cấp phát vật tư theo nhiệm vụ, giao hàng và trả hàng}\label{tab:uc13-spec}
   \small
   \begin{tabularx}{\textwidth}{|L{3.0cm}|Y|}
     \hline
-    \textbf{Tác nhân} & Quản lý vận hành (lập phiếu, xuất kho, ghi nhận bàn giao); người thẩm định độc lập (duyệt phân phối cứu trợ hộ dân và phiếu đóng). \\
+    \textbf{Tác nhân} & Đội trưởng cứu hộ hoặc điều phối viên (tạo yêu cầu vật tư); quản lý vận hành/kho (giao hàng theo mã, xác nhận trả hàng); đội trưởng (xác nhận giao tại điểm SOS hoặc yêu cầu trả hàng). \\
     \hline
-    \textbf{Tiền điều kiện} & Nhiệm vụ đã được nhận; kho và vật tư đang hoạt động, thuộc phạm vi chiến dịch hoặc hệ thống. \\
+    \textbf{Tiền điều kiện} & Nhiệm vụ thuộc đội dùng ứng dụng đã được nhận (hoặc tuyến gom nhóm có điểm dừng kho); kho và vật tư đang hoạt động. \\
     \hline
-    \textbf{Luồng sự kiện chính} & 1. Quản lý vận hành tạo phiếu lấy hàng cho nhiệm vụ tại kho chính; hệ thống giữ hàng theo nhu cầu đã xác nhận và lập phiếu phân phối nháp (DRAFT).\newline
-      2. Người duyệt khác người lập xác nhận đúng phiên bản phiếu (APPROVED, phiếu lấy hàng READY).\newline
-      3. Người xuất kho khác người duyệt xuất hàng; hệ thống ghi biến động xuất kho, trừ tồn và chuyển hàng sang đội (DISPATCHED, HANDED\_OVER).\newline
-      4. Đội giao thẳng hàng đến hộ dân; một quản lý vận hành khác người xuất kho ghi nhận bàn giao, trả lại hoặc thất thoát kèm căn cứ xác nhận.\newline
-      5. Đóng phiếu: ghi số đã giao, trả lại, thanh lý; người duyệt độc lập (khác người nộp và người bàn giao) duyệt.\newline
-      6. Phiếu phân phối được đối soát khi không còn hàng đang vận chuyển hoặc thất thoát chờ duyệt (RECONCILED). \\
+    \textbf{Luồng sự kiện chính} & 1. Đội trưởng hoặc điều phối viên tạo yêu cầu cấp phát vật tư (supply\_request) gắn nhiệm vụ tại kho chính hoặc kho gần nhất; hệ thống giữ tồn kho ngay, đặt trạng thái READY và sinh mã nhận hàng 6 chữ số (pickup\_code).\newline
+      2. Khi đội đến kho, đội đọc mã 6 chữ số; nhân viên kho đối chiếu mã và xác nhận giao hàng (HANDED\_OVER), hệ thống ghi biến động xuất kho và trừ tồn trong một giao dịch.\newline
+      3. Đội mang hàng đến điểm SOS và xác nhận đã giao (delivered\_at) theo từng điểm dừng.\newline
+      4. Nếu có điểm SOS bị hủy hoặc thất bại khiến hàng chưa phát hết, đội gửi yêu cầu trả hàng (supply\_return: REQUESTED) và mang hàng về kho.\newline
+      5. Nhân viên kho kiểm nhận hàng trả lại (CONFIRMED), hệ thống cộng hoàn lại tồn kho tương ứng. \\
     \hline
-    \textbf{Luồng ngoại lệ} & Tự duyệt hoặc tự xác nhận bị từ chối. Sửa dòng hàng sau khi duyệt làm phiếu trở về DRAFT. Thiếu tồn kho: toàn bộ lệnh xuất được hoàn tác. Thiếu hàng ở kho chính: kho dự phòng chỉ là gợi ý, hàng không tự chuyển kho. Thất thoát cần người thẩm định độc lập xem xét. Hộ dân không có tài khoản hoặc số điện thoại được ghi bằng tên mô tả và căn cứ xác nhận. Phiếu chỉ hủy được khi chưa xuất kho. \\
+    \textbf{Luồng ngoại lệ} & Thiếu tồn kho hoặc mã nhận hàng sai/hết hạn: hệ thống từ chối và giữ nguyên tồn kho. Yêu cầu ở trạng thái READY có thể hủy (CANCELLED) hoặc hết hạn (EXPIRED) và tự giải phóng lượng giữ hàng. Đội cứu hộ bên ngoài tự mang vật tư nên không phát sinh yêu cầu cấp phát hay điểm dừng kho. \\
     \hline
-    \textbf{Hậu điều kiện} & Mỗi đơn vị hàng chỉ được xuất kho một lần; số đã xuất bằng tổng số đã giao, trả lại, thanh lý, thất thoát và còn lại; hàng chưa giải trình chặn việc giải quyết yêu cầu. \\
+    \textbf{Hậu điều kiện} & Mỗi đơn vị hàng chỉ xuất kho một lần; tồn kho không âm; hàng đã nhận chưa được xác nhận giao hoặc trả kho sẽ chặn việc giải quyết yêu cầu SOS. \\
     \hline
     \textbf{Truy vết} & UR-10; FR-LOG-06, FR-LOG-07. \\
     \hline
@@ -1210,34 +1205,34 @@ Quản lý vận hành kiểm đếm hàng thực nhận; người thẩm địn
   \caption{Trình tự kiểm đếm, duyệt và ghi sổ biên nhận}\label{dia:seq-receipt}
 \end{diagram}
 
-\subsection{Duyệt, xuất kho và đối soát phân phối}
-Người duyệt phải khác người lập phiếu, người xuất kho phải khác người duyệt, và người ghi nhận bàn giao phải khác người xuất kho. Bàn giao cho hộ dân do một quản lý vận hành khác ghi nhận trước khi đối soát. Lệnh xuất kho chỉ thành công khi phiếu đúng phiên bản đã duyệt và đủ tồn kho; nếu không, toàn bộ giao dịch được hoàn tác.
+\subsection{Cấp phát vật tư theo nhiệm vụ, giao hàng và trả hàng}
+Đội trưởng hoặc điều phối viên tạo yêu cầu cấp phát vật tư gắn nhiệm vụ; hệ thống giữ tồn kho ngay và sinh mã nhận hàng 6 chữ số. Tại kho, quản lý vận hành đối chiếu mã để giao hàng và trừ tồn trong một giao dịch; nếu mã sai, hết hạn hoặc thiếu tồn kho, giao dịch được hoàn tác. Sau khi nhận hàng, đội xác nhận giao tại từng điểm SOS hoặc gửi yêu cầu trả hàng chưa phát để kho xác nhận hoàn tồn.
 
 \begin{diagram}[htbp]
   \centering
   \begin{tikzpicture}
     \def\bottom{-12.5}
-    \foreach \n/\x/\t in {q/0/{Quản lý vận hành\\(lập, xuất kho)},v/4.4/{Người duyệt\\(thẩm định)},a/8.8/{Logistics API},d/13.2/{CSDL Logistics}}{
+    \foreach \n/\x/\t in {q/0/{Đội trưởng /\\Điều phối viên},v/4.4/{Quản lý vận hành\\(nhân viên kho)},a/8.8/{Logistics API},d/13.2/{CSDL Logistics}}{
       \node[seqhead] (h\n) at (\x,0) {\t};
       \draw[dashed,gray] (h\n.south) -- (\x,\bottom);
     }
-    \draw[seqmsg] (0,-1.4) -- node[seqlabel,text width=4.6cm,pos=0.65] {POST /distributions (dòng hàng)} (8.8,-1.4);
-    \draw[seqmsg] (8.8,-2.3) -- node[seqlabel] {Tạo phiếu DRAFT} (13.2,-2.3);
-    \draw[seqmsg] (4.4,-3.3) -- node[seqlabel] {POST approve} (8.8,-3.3);
-    \draw[seqmsg] (8.8,-4.3) -- node[seqlabel] {Người duyệt khác người lập; APPROVED, lưu phiên bản} (13.2,-4.3);
-    \draw[seqmsg] (0,-5.3) -- node[seqlabel,text width=4.6cm,pos=0.65] {POST dispatch (người xuất khác người duyệt)} (8.8,-5.3);
-    \draw[seqframe] (-0.9,-5.75) rectangle (14.45,-9.6);
-    \node[seqtag] at (-0.9,-5.75) {alt};
-    \node[seqguard] at (-0.25,-5.75) {[Hợp lệ, đủ tồn kho]};
-    \draw[seqmsg] (8.8,-6.9) -- node[seqlabel] {Ghi xuất kho, trừ tồn; DISPATCHED (một giao dịch)} (13.2,-6.9);
-    \draw[seqret] (8.8,-7.6) -- node[seqlabel,text width=4.6cm,pos=0.65] {200: đã xuất kho} (0,-7.6);
-    \draw[dashed] (-0.9,-8.0) -- (14.45,-8.0);
-    \node[seqguard] at (-0.9,-8.0) {[Thiếu tồn kho hoặc phiếu đã đổi]};
-    \draw[seqret] (8.8,-9.15) -- node[seqlabel,text width=4.6cm,pos=0.65] {409: hoàn tác} (0,-9.15);
-    \draw[seqmsg] (4.4,-10.5) -- node[seqlabel,text width=4.0cm] {POST reconcile (sau khi bàn giao đã ghi nhận)} (8.8,-10.5);
-    \draw[seqmsg] (8.8,-11.7) -- node[seqlabel] {RECONCILED khi hết hàng đang chuyển, không còn thất thoát chờ duyệt} (13.2,-11.7);
+    \draw[seqmsg] (0,-1.4) -- node[seqlabel,text width=4.6cm,pos=0.65] {POST /supply-requests (nhiệm vụ, mặt hàng)} (8.8,-1.4);
+    \draw[seqmsg] (8.8,-2.4) -- node[seqlabel] {Giữ tồn kho; tạo READY + pickup\_code (6 số)} (13.2,-2.4);
+    \draw[seqret] (8.8,-3.3) -- node[seqlabel,text width=4.4cm,pos=0.65] {201: mã nhận hàng 6 chữ số} (0,-3.3);
+    \draw[seqmsg] (4.4,-4.5) -- node[seqlabel] {POST handover (pickup\_code)} (8.8,-4.5);
+    \draw[seqframe] (-0.9,-5.0) rectangle (14.45,-8.8);
+    \node[seqtag] at (-0.9,-5.0) {alt};
+    \node[seqguard] at (-0.25,-5.0) {[Mã hợp lệ, còn hạn, đủ tồn]};
+    \draw[seqmsg] (8.8,-6.1) -- node[seqlabel] {Ghi xuất kho, trừ tồn; HANDED\_OVER (1 giao dịch)} (13.2,-6.1);
+    \draw[seqret] (8.8,-6.9) -- node[seqlabel] {200: đã giao cho đội} (4.4,-6.9);
+    \draw[dashed] (-0.9,-7.3) -- (14.45,-7.3);
+    \node[seqguard] at (-0.9,-7.3) {[Mã sai, hết hạn hoặc xung đột phiên bản]};
+    \draw[seqret] (8.8,-8.35) -- node[seqlabel] {409: từ chối, giữ nguyên tồn} (4.4,-8.35);
+    \draw[seqmsg] (0,-9.7) -- node[seqlabel,text width=4.8cm,pos=0.65] {POST deliver (tại SOS) hoặc POST returns (trả hàng)} (8.8,-9.7);
+    \draw[seqmsg] (4.4,-10.8) -- node[seqlabel] {POST confirm return (nếu trả hàng)} (8.8,-10.8);
+    \draw[seqmsg] (8.8,-11.8) -- node[seqlabel] {Ghi nhận giao SOS / hoàn tồn kho (CONFIRMED)} (13.2,-11.8);
   \end{tikzpicture}
-  \caption{Trình tự duyệt, xuất kho và đối soát phân phối}\label{dia:seq-distribution}
+  \caption{Trình tự cấp phát vật tư theo nhiệm vụ, giao hàng và trả hàng}\label{dia:seq-distribution}
 \end{diagram}
 
 \section{Sơ đồ lớp miền}
@@ -1281,10 +1276,10 @@ Các sơ đồ lớp thể hiện những đối tượng nghiệp vụ chính v
     \node[cls] (it) at (-5.5,-8.4) {\textbf{Item}\nodepart{second}name\\unit\_code\\returnable\\perishable};
     \node[cls] (sm) at (0,-8.4) {\textbf{StockMovement}\nodepart{second}movement\_type\\delta\_on\_hand\\delta\_reserved};
     \node[cls] (rn2) at (-5.5,-12.0) {\textbf{ReliefNeed}\nodepart{second}status\\requested\_quantity\\source};
-    \node[cls] (cm2) at (0,-12.0) {\textbf{Commitment}\nodepart{second}quantity\\issued\_quantity\\delivered\_quantity\\returned\_quantity\\lost\_quantity};
-    \node[cls] (ds) at (5.5,-12.0) {\textbf{Distribution}\nodepart{second}purpose\\status\\approved\_version};
-    \node[cls] (hf) at (5.5,-15.6) {\textbf{HandoffRecord}\nodepart{second}handoff\_kind\\receiver\_label\\recorder\_user\_id};
-    \node[cls] (pt) at (0,-15.8) {\textbf{PickupTicket}\nodepart{second}status\\mission\_id\\collected\_by\_user\_id};
+    \node[cls] (sr) at (0,-12.0) {\textbf{SupplyRequest}\nodepart{second}mission\_id\\status\\pickup\_code\\delivered\_at};
+    \node[cls] (srl) at (5.5,-12.0) {\textbf{SupplyRequestLine}\nodepart{second}item\_id\\reserved\_quantity\\shortfall\_quantity};
+    \node[cls] (srt) at (0,-15.8) {\textbf{SupplyRequestTarget}\nodepart{second}request\_id\\delivered\_at};
+    \node[cls] (sret) at (5.5,-15.8) {\textbf{SupplyReturn}\nodepart{second}request\_id\\status\\confirmed\_at};
     \draw[clsrel] (dd.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (dl.west);
     \draw[clsrel] (dl.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (rc.west);
     \draw[clsrel] (rc.south) -- node[mult,near start,right] {1} node[mult,near end,right] {1..*} (rn.north);
@@ -1292,9 +1287,10 @@ Các sơ đồ lớp thể hiện những đối tượng nghiệp vụ chính v
     \draw[clsrel] (wh.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (sb.west);
     \draw[clsrel] (it.north east) -- node[mult,near start,left] {1} node[mult,near end,left] {0..*} (sb.south west);
     \draw[clsrel] (sb.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sm.north);
-    \draw[clsrel] (rn2.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (cm2.west);
-    \draw[clsrel] (ds.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (hf.north);
-    \draw[clsrel] (pt.north east) -- node[mult,near start,left] {*} node[mult,near end,left] {1} (ds.south west);
+    \draw[clsrel] (rn2.east) -- node[mult,near start,above] {0..*} node[mult,near end,above] {0..*} (sr.west);
+    \draw[clsrel] (sr.east) -- node[mult,near start,above] {1} node[mult,near end,above] {1..*} (srl.west);
+    \draw[clsrel] (sr.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (srt.north);
+    \draw[clsrel] (sr.south east) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sret.north west);
   \end{tikzpicture}
   \caption{Các đối tượng nghiệp vụ cứu trợ hiện vật}\label{dia:class-logistics}
 \end{diagram}
@@ -1345,70 +1341,71 @@ Yêu cầu SOS có mười hai trạng thái. Bốn trạng thái REJECTED, DUPL
 \end{diagram}
 
 \subsection{Trạng thái nhiệm vụ cứu hộ}
-Nhiệm vụ có trạng thái riêng, độc lập với trạng thái yêu cầu và trạng thái đáp ứng vật tư. Mỗi đội chỉ có tối đa một nhiệm vụ ở các trạng thái OFFERED, ACCEPTED, EN\_ROUTE, ON\_SCENE. Bốn trạng thái DECLINED, CANCELLED, FAILED và COMPLETED là trạng thái kết thúc; giao lại cho đội khác sẽ tạo nhiệm vụ mới. Hủy hoặc đánh dấu thất bại phải kèm lý do; việc điều phối viên ghi thay đội cũng tuân theo đúng các chuyển trạng thái này.
+Nhiệm vụ có trạng thái riêng, độc lập với trạng thái yêu cầu và trạng thái đáp ứng vật tư. Mỗi đội chỉ có tối đa một nhiệm vụ ở các trạng thái OFFERED, ACCEPTED, EN\_ROUTE, ON\_SCENE. Năm trạng thái DECLINED, CANCELLED, FAILED, PARTIALLY\_COMPLETED (hoàn thành một phần đối với nhiệm vụ gom nhóm theo tuyến) và COMPLETED là trạng thái kết thúc; giao lại cho đội khác sẽ tạo nhiệm vụ mới. Hủy hoặc đánh dấu thất bại phải kèm lý do; việc điều phối viên ghi thay đội cũng tuân theo đúng các chuyển trạng thái này.
 
 \begin{diagram}[htbp]
   \centering
-  \begin{tikzpicture}
-    \node[stinit] (init) at (-2.2,0) {};
+  \begin{tikzpicture}[ststate/.append style={minimum width=2.45cm,font=\scriptsize}]
+    \node[stinit] (init) at (-2.1,0) {};
     \node[ststate] (off) at (0,0) {OFFERED\\Đã giao, chờ nhận};
-    \node[ststate] (acc) at (4.0,0) {ACCEPTED\\Đã nhận};
-    \node[ststate] (enr) at (7.2,0) {EN\_ROUTE\\Đang di chuyển};
+    \node[ststate] (acc) at (3.6,0) {ACCEPTED\\Đã nhận};
+    \node[ststate] (enr) at (7.0,0) {EN\_ROUTE\\Đang di chuyển};
     \node[ststate] (ons) at (10.4,0) {ON\_SCENE\\Đã đến hiện trường};
     \begin{scope}[on background layer]
-      \node[draw,thick,dashed,rounded corners=6pt,inner sep=0.3cm,fit=(acc)(enr)(ons),
+      \node[draw,thick,dashed,rounded corners=6pt,inner sep=0.28cm,fit=(acc)(enr)(ons),
             label={[font=\scriptsize\bfseries,anchor=south west,inner sep=2pt]north west:Đang thực hiện}] (active) {};
     \end{scope}
-    \node[ststate] (dec) at (0,-3.6) {DECLINED\\Đội từ chối};
-    \node[ststate] (can) at (4.0,-3.6) {CANCELLED\\Đã hủy};
-    \node[ststate] (fai) at (7.2,-3.6) {FAILED\\Thất bại};
-    \node[ststate] (com) at (10.4,-3.6) {COMPLETED\\Hoàn thành};
-    \foreach \s in {dec,can,fai,com} \node[stfinal] (f\s) at ($(\s.south)+(0,-0.7)$) {};
-    \foreach \s in {dec,can,fai,com} \draw[starrow] (\s) -- (f\s);
+    \node[ststate] (dec) at (-0.6,-3.6) {DECLINED\\Đội từ chối};
+    \node[ststate] (can) at (2.4,-3.6) {CANCELLED\\Đã hủy};
+    \node[ststate] (fai) at (5.4,-3.6) {FAILED\\Thất bại};
+    \node[ststate] (par) at (8.4,-3.6) {PARTIALLY\_COMPLETED\\Hoàn thành một phần};
+    \node[ststate] (com) at (11.5,-3.6) {COMPLETED\\Hoàn thành};
+    \foreach \s in {dec,can,fai,par,com} \node[stfinal] (f\s) at ($(\s.south)+(0,-0.65)$) {};
+    \foreach \s in {dec,can,fai,par,com} \draw[starrow] (\s) -- (f\s);
     \draw[starrow] (init) -- (off);
     \draw[starrow] (off) -- node[stlabel,below,yshift=-8pt] {chấp nhận} (acc);
     \draw[starrow] (acc) -- (enr);
     \draw[starrow] (enr) -- (ons);
-    \draw[starrow] (off) -- node[stlabel] {từ chối\\(lý do)} (dec);
+    \draw[starrow] (off) -- node[stlabel,left] {từ chối\\(lý do)} (dec);
     \draw[starrow] (off.south east) -- node[stlabel,pos=0.45] {hủy} (can.north west);
-    \coordinate (cx) at ($(can.north east)+(-0.4,0)$);
-    \draw[starrow] (cx |- active.south) -- node[stlabel] {hủy (lý do)} (cx);
-    \draw[starrow] (active.south -| fai.north) -- node[stlabel] {thất bại (lý do)} (fai.north);
-    \draw[starrow] (ons) -- node[stlabel] {hoàn thành,\\kết quả} (com);
+    \draw[starrow] (active.south -| can.north east) -- node[stlabel,right] {hủy} (can.north east);
+    \draw[starrow] (active.south -| fai.north) -- node[stlabel] {thất bại} (fai.north);
+    \draw[starrow] (active.south -| par.north) -- node[stlabel,right] {tuyến xong\\một phần} (par.north);
+    \draw[starrow] (ons.south east) -- node[stlabel,right] {hoàn thành,\\kết quả} (com.north);
   \end{tikzpicture}
   \caption{Trạng thái nhiệm vụ cứu hộ}\label{dia:state-mission}
 \end{diagram}
 
-\subsection{Trạng thái phiếu phân phối}
-Phiếu phân phối chỉ được xuất kho khi đúng phiên bản đã duyệt. Sau khi xuất, bàn giao trực tiếp cho hộ dân, trả lại và thất thoát được ghi theo từng dòng hàng; RETURN và LOSS áp dụng cho hàng đang vận chuyển. Phiếu tự đối soát khi không còn hàng đang vận chuyển và không còn LOSS chờ duyệt. Phiếu chỉ có thể hủy trước khi xuất kho.
+\subsection{Trạng thái yêu cầu cấp phát vật tư}
+Yêu cầu cấp phát vật tư (\texttt{supply\_request}) được tạo ở trạng thái READY kèm giữ tồn kho và mã nhận hàng 6 chữ số. Khi chưa giao cho đội, yêu cầu có thể hủy (CANCELLED) hoặc tự hết hạn (EXPIRED) và giải phóng lượng giữ hàng. Sau khi nhân viên kho đối chiếu mã và giao hàng (HANDED\_OVER), đội xác nhận giao tại từng điểm SOS hoặc gửi yêu cầu trả hàng chưa phát (\texttt{supply\_return}: REQUESTED $\rightarrow$ CONFIRMED khi kho kiểm nhận).
 
 \begin{diagram}[htbp]
   \centering
   \begin{tikzpicture}
     \node[stinit] (init) at (0,1.9) {};
-    \node[ststate] (dra) at (0,0) {DRAFT\\Đang lập};
-    \node[ststate] (app) at (4.6,0) {APPROVED\\Đã duyệt};
-    \node[ststate] (dis) at (9.2,0) {DISPATCHED\\Đã xuất kho};
-    \node[ststate] (rec) at (13.3,0) {RECONCILED\\Đã đối soát};
-    \node[ststate] (can) at (2.3,-3.4) {CANCELLED\\Đã hủy};
-    \node[stfinal] (frec) at ($(rec.south)+(0,-1.0)$) {};
+    \node[ststate] (rdy) at (0,0) {READY\\Chờ nhận tại kho\\(mã 6 chữ số)};
+    \node[ststate] (hov) at (5.3,0) {HANDED\_OVER\\Đã giao cho đội\\(đã xuất kho)};
+    \node[ststate] (can) at (-2.2,-3.5) {CANCELLED\\Đã hủy};
+    \node[ststate] (exp) at (2.2,-3.5) {EXPIRED\\Hết hạn nhận};
+    \node[ststate,dashed] (ret) at (10.2,0) {supply\_return\\REQUESTED $\rightarrow$\\CONFIRMED};
     \node[stfinal] (fcan) at ($(can.south)+(0,-0.7)$) {};
-    \draw[starrow] (init) -- node[stlabel,right] {lập phiếu} (dra);
-    \draw[starrow] ($(dra.east)+(0,0.2)$) -- node[stlabel,above,yshift=2pt] {duyệt\\(người duyệt\\$\neq$ người lập)} ($(app.west)+(0,0.2)$);
-    \draw[starrow] ($(app.west)+(0,-0.2)$) -- node[stlabel,below,yshift=-2pt] {sửa dòng\\hàng, hủy\\phê duyệt} ($(dra.east)+(0,-0.2)$);
-    \draw[starrow] (app) -- node[stlabel,above,yshift=2pt] {xuất kho\\(người xuất\\$\neq$ người duyệt)} (dis);
-    \draw[starrow] (dis) -- node[stlabel,above,yshift=2pt] {đối soát} (rec);
-    \draw[starrow] ($(dis.north)+(-0.6,0)$) .. controls +(0,1.3) and +(0,1.3) .. node[stlabel,above] {ghi nhận bàn giao, trả lại, thất thoát} ($(dis.north)+(0.6,0)$);
-    \draw[starrow] (dra) -- node[stlabel] {hủy} (can);
-    \draw[starrow] (app) -- node[stlabel] {hủy trước\\khi xuất} (can);
-    \draw[starrow] (rec) -- (frec);
+    \node[stfinal] (fexp) at ($(exp.south)+(0,-0.7)$) {};
+    \node[stfinal] (fhov) at ($(hov.south)+(0,-1.0)$) {};
+    \draw[starrow] (init) -- node[stlabel,right] {tạo yêu cầu, giữ hàng} (rdy);
+    \draw[starrow] (rdy) -- node[stlabel,above,yshift=2pt] {đối chiếu mã 6 số,\\giao hàng và trừ tồn} (hov);
+    \draw[starrow] (rdy.south west) -- node[stlabel,left] {hủy,\\nhả giữ hàng} (can.north);
+    \draw[starrow] (rdy.south east) -- node[stlabel,right] {quá hạn,\\nhả giữ hàng} (exp.north);
+    \draw[starrow] ($(hov.north)+(-0.6,0)$) .. controls +(0,1.3) and +(0,1.3) .. node[stlabel,above] {xác nhận giao tại từng điểm SOS (delivered\_at)} ($(hov.north)+(0.6,0)$);
+    \draw[starrow,dashed] (hov) -- node[stlabel,above,yshift=2pt] {hàng chưa phát,\\trả về kho} (ret);
     \draw[starrow] (can) -- (fcan);
+    \draw[starrow] (exp) -- (fexp);
+    \draw[starrow] (hov) -- (fhov);
   \end{tikzpicture}
-  \caption{Trạng thái phiếu phân phối}\label{dia:state-distribution}
+  \caption{Trạng thái yêu cầu cấp phát vật tư và trả hàng chưa phát}\label{dia:state-distribution}
 \end{diagram}
 
 \section{Phân quyền theo vai trò}
-Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viên giữ vị trí đội trưởng trong một đội, không phải vai trò hệ thống thứ bảy. Quyền được kiểm tra ở API theo vai trò, phạm vi (hệ thống hoặc chiến dịch) và quan hệ với đối tượng. Tài khoản của các nhóm tham gia có thể đồng thời mang vai trò người dân, vì vậy đều có thể gửi SOS cho bản thân hoặc báo giúp người thân. Người thẩm định duyệt biên nhận, phân phối cứu trợ hộ dân, thất thoát và phiếu đóng. Quản lý vận hành duyệt điều chỉnh tồn kho, nhưng người đề nghị không được tự duyệt. Điều phối viên xem trạng thái sẵn sàng của đội, đội trưởng cập nhật đội mình, còn quản trị viên có thể tạo và quản lý đội. Quản trị viên không có quyền xem chi tiết người gặp nạn hay người quyên góp.
+Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viên giữ vị trí đội trưởng trong một đội, không phải vai trò hệ thống thứ bảy. Quyền được kiểm tra ở API theo vai trò, phạm vi (hệ thống hoặc chiến dịch) và quan hệ với đối tượng. Tài khoản của các nhóm tham gia có thể đồng thời mang vai trò người dân, vì vậy đều có thể gửi SOS cho bản thân hoặc báo giúp người thân. Người thẩm định thực hiện đếm xác nhận độc lập, duyệt biên nhận quyên góp và xử lý phản ánh sai lệch. Quản lý vận hành duyệt điều chỉnh tồn kho, nhưng người đề nghị không được tự duyệt. Điều phối viên xem trạng thái sẵn sàng của đội, đội trưởng cập nhật đội mình, còn quản trị viên có thể tạo và quản lý đội. Quản trị viên không có quyền xem chi tiết người gặp nạn hay người quyên góp.
 \clearpage
 \begin{table}[H]
   \centering
@@ -1453,15 +1450,13 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
     \hline
     Xem cảnh báo thiếu hụt &  &  &  &  & X &  &  \\
     \hline
-    Lập, giữ hàng, xác nhận, hủy phiếu lấy hàng &  &  &  &  & X &  &  \\
+    Tạo, hủy yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) &  &  & X & X &  &  &  \\
     \hline
-    Lập phiếu phân phối, xuất kho, ghi nhận bàn giao &  &  &  &  & X &  &  \\
+    Giao hàng cho đội qua mã nhận hàng và xác nhận trả hàng về kho &  &  &  &  & X &  &  \\
     \hline
-    Duyệt phân phối cứu trợ hộ dân và thất thoát &  &  &  &  & X & X &  \\
+    Xác nhận giao hàng tại điểm SOS hoặc yêu cầu trả hàng chưa phát &  &  & X &  &  &  &  \\
     \hline
-    Duyệt phân phối chiến dịch, điều chỉnh tồn kho &  &  &  &  & X &  &  \\
-    \hline
-    Duyệt đóng phiếu lấy hàng &  &  &  &  & X & X &  \\
+    Duyệt điều chỉnh tồn kho (người duyệt khác người đề nghị) &  &  &  &  & X &  &  \\
     \hline
     Xem báo cáo tổng hợp &  &  &  & X & X &  & X \\
     \hline
@@ -1479,7 +1474,7 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
     \node[flowbox,minimum width=9.0cm] (nginx) at (0,-4.0) {Nginx: định tuyến API theo tiền tố, giới hạn tần suất};
     \node[flowbox,minimum width=3.6cm] (identity) at (-5.4,-7.4) {\textbf{Identity}\\tài khoản $\cdot$ quyền};
     \node[flowbox,minimum width=3.6cm] (response) at (0,-7.4) {\textbf{Response}\\SOS $\cdot$ nhiệm vụ\\chiến dịch};
-    \node[flowbox,minimum width=3.6cm] (logistics) at (5.4,-7.4) {\textbf{Logistics}\\quyên góp $\cdot$ kho\\nhu cầu $\cdot$ phân phối};
+    \node[flowbox,minimum width=3.6cm] (logistics) at (5.4,-7.4) {\textbf{Logistics}\\quyên góp $\cdot$ kho\\nhu cầu $\cdot$ cấp phát};
     \coordinate (backendtop) at ($(identity.north west)+(0,0.9)$);
     \begin{scope}[on background layer]
       \node[draw,thick,dashed,rounded corners=3pt,inner xsep=0.35cm,inner ysep=0.3cm,
@@ -1492,8 +1487,8 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
       \node[draw,thick,dashed,rounded corners=3pt,inner xsep=0.3cm,inner ysep=0.25cm,
             fit=(dbidentity)(dbresponse)(dblogistics),label={[anchor=south west,font=\small\bfseries,inner sep=3pt]north west:PostgreSQL + PostGIS (một máy chủ, ba cơ sở dữ liệu)}] (pg) {};
     \end{scope}
-    \node[database,minimum width=3.6cm] (minio) at (0,-15.4) {MinIO Community\\tệp riêng tư};
-    \node[flowbox,dashed,minimum width=4.2cm,font=\scriptsize] (ext) at (-5.4,-15.4) {Dịch vụ ngoài tùy chọn\\Gemini: gợi ý AI, chọn mặt hàng\\Open-Meteo: dự báo thời tiết};
+    \node[database,minimum width=4.0cm] (minio) at (0.4,-15.4) {MinIO (cục bộ) /\\Amazon S3 (AWS)};
+    \node[flowbox,dashed,minimum width=4.8cm,font=\scriptsize] (ext) at (-5.2,-15.4) {Dịch vụ AI \& thời tiết tùy chọn\\Gemini + Ollama (dự phòng cục bộ)\\Open-Meteo (mưa, gió 24 giờ)};
 
     \draw[flowarrow] (actors.south -| web) -- (web.north);
     \draw[flowarrow] (actors.south -| mobile) -- (mobile.north);
@@ -1513,11 +1508,11 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
   \caption{Kiến trúc hệ thống}\label{dia:architecture}
 \end{diagram}
 
-Backend gồm ba dịch vụ Identity, Response và Logistics, được triển khai bằng NestJS với TypeScript; mỗi dịch vụ sở hữu một cơ sở dữ liệu riêng trên cùng máy chủ PostgreSQL có PostGIS. Identity quản lý tài khoản, phiên đăng nhập và quyền theo phạm vi SYSTEM/CAMPAIGN. Response tiếp nhận SOS, xác minh, đặt ưu tiên, quản lý đội, chiến dịch và nhiệm vụ ứng cứu. Logistics quản lý quyên góp hiện vật, kiểm đếm, tồn kho, nhu cầu, phiếu lấy hàng và phân phối trực tiếp đến hộ dân. Các dịch vụ trao đổi qua API REST (Representational State Transfer), không truy cập trực tiếp cơ sở dữ liệu của nhau. Web và Mobile gửi yêu cầu qua Nginx; cổng này định tuyến theo tiền tố dịch vụ và giới hạn tần suất các lời gọi công khai.
+Backend gồm ba dịch vụ Identity, Response và Logistics, được triển khai bằng NestJS với TypeScript; mỗi dịch vụ sở hữu một cơ sở dữ liệu riêng trên cùng máy chủ PostgreSQL có PostGIS. Identity quản lý tài khoản, phiên đăng nhập và quyền theo phạm vi SYSTEM/CAMPAIGN. Response tiếp nhận SOS, xác minh, đặt ưu tiên, quản lý đội (kể cả đội ngoài), chiến dịch và nhiệm vụ ứng cứu (đơn và gom nhóm theo tuyến). Logistics quản lý quyên góp hiện vật, kiểm đếm độc lập, tồn kho, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) và trả hàng chưa phát. Các dịch vụ trao đổi qua API REST (Representational State Transfer), không truy cập trực tiếp cơ sở dữ liệu của nhau. Web và Mobile gửi yêu cầu qua Nginx; cổng này định tuyến theo tiền tố dịch vụ và giới hạn tần suất các lời gọi công khai.
 
-NestJS với TypeScript được lựa chọn sau khi so sánh định tính với Spring Boot, Django/DRF (Django REST Framework), FastAPI và Flask. Cách chọn này phù hợp với định hướng dùng TypeScript cho cả máy chủ và ứng dụng khách. PostgreSQL/PostGIS đáp ứng dữ liệu quan hệ, giao dịch tồn kho và truy vấn vị trí. Đây là đánh giá theo nhu cầu đề tài, không phải kết quả so sánh hiệu năng. Tệp bằng chứng được lưu riêng tư trên MinIO Community qua giao thức S3 (Simple Storage Service) khi bật cấu hình lưu trữ; quyền truy cập và khả năng khôi phục tệp vẫn cần được kiểm chứng. Gemini hỗ trợ gợi ý AI và Open-Meteo cung cấp dự báo thời tiết khi các dịch vụ ngoài này được cấu hình.
+NestJS với TypeScript được lựa chọn sau khi so sánh định tính với Spring Boot, Django/DRF (Django REST Framework), FastAPI và Flask. Cách chọn này phù hợp với định hướng dùng TypeScript cho cả máy chủ và ứng dụng khách. PostgreSQL/PostGIS đáp ứng dữ liệu quan hệ, giao dịch tồn kho và truy vấn vị trí. Đây là đánh giá theo nhu cầu đề tài, không phải kết quả so sánh hiệu năng. Tệp bằng chứng được lưu riêng tư trên MinIO Community (profile \texttt{storage}) ở môi trường cục bộ, còn trên môi trường triển khai AWS được lưu trực tiếp vào các bucket Amazon S3 (Simple Storage Service) riêng tư thông qua IAM instance role của máy chủ EC2 (không lưu khóa truy cập tĩnh, liên kết tải có chữ ký hiệu lực 60 giây, ảnh lớn hơn 2048 px được thu gọn bằng \texttt{sharp} trước khi tải lên). Gemini là mô hình AI chính (kèm tùy chọn dự phòng cục bộ Ollama \texttt{qwen3.5:0.8b-q8\_0} ở profile \texttt{ai-fallback} và bảng so sánh song song kết quả AI), mọi đầu ra AI chỉ mang tính tham khảo cho con người rà soát; Open-Meteo cung cấp dự báo mưa và gió 24 giờ theo vị trí.
 
-Hệ thống được đóng gói bằng một tệp Docker Compose. Nginx phục vụ Web và là cổng truy cập API trên cổng 8080; các cổng API, PostgreSQL và MinIO được công bố ở địa chỉ loopback của máy chủ. PostgreSQL và MinIO dùng hai volume riêng để lưu dữ liệu. Lệnh đặt lại cơ sở dữ liệu chỉ tác động đến volume PostgreSQL, không xóa tệp trên MinIO. Cấu hình một máy chủ này phục vụ việc chạy và trình diễn sản phẩm, chưa được đánh giá về khả năng sẵn sàng cao.
+Hệ thống được đóng gói bằng một tệp Docker Compose duy nhất. Nginx phục vụ Web và là cổng truy cập API trên cổng 8080; các cổng API, PostgreSQL và MinIO chỉ công bố ở địa chỉ loopback của máy chủ. Cùng tệp Compose còn khai báo profile \texttt{observability} (Prometheus, Alertmanager gửi cảnh báo Telegram, Grafana, node-exporter và postgres-exporter; đường dẫn \texttt{/metrics} chỉ dùng nội bộ và bị Nginx trả về 404 từ bên ngoài) và profile \texttt{ai-fallback} (Ollama). Lệnh đặt lại cơ sở dữ liệu chỉ tác động đến volume PostgreSQL, không xóa tệp trên MinIO hay S3. Trên AWS (EC2 \texttt{t3.medium} sau Cloudflare Tunnel, triển khai tự động qua GitHub Actions, GHCR và SSM có hoàn tác tự động), cơ sở dữ liệu được sao lưu hằng ngày lên bucket S3 riêng (\texttt{backup-s3}/\texttt{restore-s3}) và đã diễn tập khôi phục thành công. Cấu hình một máy chủ này phục vụ trình diễn sản phẩm, chưa được đánh giá về khả năng sẵn sàng cao.
 
 \begin{diagram}[H]
   \centering
@@ -1530,7 +1525,7 @@ Hệ thống được đóng gói bằng một tệp Docker Compose. Nginx phụ
     \node[contbox,minimum width=3.4cm] (lgs) at (5.2,-5.2) {\textbf{logistics-api}\\:3003 (loopback)};
     \node[contbox,minimum width=4.2cm] (pg) at (-3.2,-8.4) {\textbf{postgres}\\PostGIS 17, :55432 (loopback)\\3 cơ sở dữ liệu};
     \node[contbox,dashed,minimum width=3.8cm] (mn) at (3.6,-8.4) {\textbf{minio} (profile storage)\\:59500, :9005 (loopback)};
-    \node[contbox,dashed,minimum width=4.2cm,font=\scriptsize] (job) at (5.2,-2.5) {Tác vụ một lần: db-init,\\*-migrate, seed (profile seed)};
+    \node[contbox,dashed,minimum width=4.2cm,font=\scriptsize] (job) at (5.2,-2.5) {Tác vụ \& profile tùy chọn:\\db-init, migrate, seed;\\observability (Prometheus, Grafana);\\ai-fallback (Ollama qwen3.5)};
     \node[database,minimum width=2.4cm] (vp) at (-3.2,-11.0) {volume\\pgdata};
     \node[database,minimum width=2.4cm] (vm) at (3.6,-11.0) {volume\\minio-data};
     \coordinate (frametop) at ($(web.north west)+(0,0.75)$);
@@ -1555,13 +1550,13 @@ Hệ thống được đóng gói bằng một tệp Docker Compose. Nginx phụ
 \end{diagram}
 
 \section{Chức năng của các dịch vụ}
-Identity xử lý đăng ký, đăng nhập, quản lý phiên và tài khoản, cấp quyền theo phạm vi hệ thống hoặc chiến dịch và ghi nhận thao tác quản trị. Response tiếp nhận SOS cho bản thân hoặc báo giúp hộ gia đình, cho phép theo dõi và bổ sung thông tin, hỗ trợ điều phối viên xác minh, xem xét báo trùng, chọn ưu tiên, quản lý đội, giao nhiệm vụ và theo dõi kết quả ứng cứu. Logistics tiếp nhận khai báo quyên góp, ghi nhận các lần kiểm đếm và duyệt độc lập trước khi nhập kho; đồng thời quản lý nhu cầu vật tư, cảnh báo thiếu hụt, phiếu lấy hàng, xuất kho, bàn giao trực tiếp cho hộ dân và đối soát hàng trả lại hoặc thất thoát.
+Identity xử lý đăng ký, đăng nhập, đặt lại mật khẩu qua OTP, quản lý phiên và tài khoản, cấp quyền theo phạm vi hệ thống hoặc chiến dịch và ghi nhận thao tác quản trị. Response tiếp nhận SOS cho bản thân hoặc báo giúp hộ gia đình, cho phép theo dõi và bổ sung thông tin, hỗ trợ điều phối viên xác minh, xem xét báo trùng, chọn ưu tiên (kèm gợi ý AI có con người duyệt), quản lý đội, giao nhiệm vụ đơn hoặc gom nhóm theo tuyến và theo dõi kết quả ứng cứu. Logistics tiếp nhận khai báo quyên góp, ghi nhận các lần kiểm đếm và duyệt độc lập trước khi nhập kho; đồng thời quản lý nhu cầu vật tư, cảnh báo thiếu hụt, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng tại từng điểm SOS và xử lý trả lại hàng chưa phát.
 
 \chapter{TỔ CHỨC DỮ LIỆU}\label{ch:data}
 \section{Nguyên tắc tổ chức dữ liệu}
 Backend lưu dữ liệu trong ba cơ sở PostgreSQL do các dịch vụ Identity, Response và Logistics sở hữu riêng. Mỗi dịch vụ quản lý cấu trúc dữ liệu, các lần cập nhật và giao dịch của mình. Khi trao đổi qua API, mã định danh của dịch vụ khác chỉ được dùng để tham chiếu; giữa các cơ sở dữ liệu không tạo khóa ngoại. Response dùng PostGIS để lưu và truy vấn vị trí địa lý.
 
-Toàn hệ thống có 76 bảng ứng dụng (không tính bảng di trú, bảng hệ thống của PostGIS và các view), trong đó Identity có 9 bảng, Response có 24 bảng và Logistics có 43 bảng. Logistics có nhiều bảng nhất vì phải lưu đủ các bước từ khai báo, kiểm đếm, duyệt đến tồn kho, phân phối và bàn giao.
+Toàn hệ thống có 78 bảng ứng dụng (không tính bảng di trú, bảng hệ thống của PostGIS và các view), trong đó Identity có 11 bảng, Response có 31 bảng và Logistics có 36 bảng. Logistics có nhiều bảng nhất vì phải lưu đủ các bước từ khai báo, kiểm đếm, duyệt độc lập đến tồn kho, nhu cầu và cấp phát vật tư theo nhiệm vụ.
 
 \begin{table}[htbp]
   \centering
@@ -1571,13 +1566,13 @@ Toàn hệ thống có 76 bảng ứng dụng (không tính bảng di trú, bả
     \hline
     \centering\textbf{Cơ sở dữ liệu} & \centering\textbf{Số bảng} & \centering\arraybackslash\textbf{Nhóm dữ liệu sở hữu} \\
     \hline
-    Identity & 9 & Tài khoản, liên kết định danh ngoài, đăng ký bằng email, quyền SYSTEM/CAMPAIGN, phiên xác thực, nhật ký kiểm toán và bản ghi chống gửi lặp. \\
+    Identity & 11 & Tài khoản, liên kết định danh ngoài, đăng ký bằng email, đặt lại mật khẩu qua OTP, hàng đợi email, quyền SYSTEM/CAMPAIGN, phiên xác thực, nhật ký kiểm toán và bản ghi chống gửi lặp. \\
     \hline
-    Response & 24 & Yêu cầu/SOS, đối tượng được báo, sự kiện và xác minh, bằng chứng, chiến dịch và phạm vi tham gia, đội/vị trí, nhiệm vụ, gợi ý AI, thông báo và nhật ký kiểm toán. \\
+    Response & 31 & Yêu cầu/SOS, đối tượng được báo, sự kiện và xác minh, bằng chứng, chiến dịch và phạm vi tham gia, đội/vị trí, nhiệm vụ đơn và nhiệm vụ theo tuyến (nháp tuyến, điểm dừng, phiên bản tuyến), gợi ý/so sánh/cấu hình AI, thông báo và nhật ký kiểm toán. \\
     \hline
-    Logistics & 43 & Danh mục hàng và kho, đợt quyên góp, khai báo, kiểm đếm/duyệt, biên nhận, biến động và số dư tồn kho, nhu cầu, cam kết, thiếu hụt, phân phối, bàn giao, phiếu lấy hàng và đóng phiếu. \\
+    Logistics & 36 & Danh mục hàng và kho, đợt quyên góp, khai báo, kiểm đếm/duyệt độc lập, biên nhận và phản ánh sai lệch, biến động và số dư tồn kho, nhu cầu, thiếu hụt, yêu cầu cấp phát vật tư theo nhiệm vụ/tuyến và trả hàng chưa phát. \\
     \hline
-    \textbf{Tổng} & \textbf{76} & Tổng số bảng của ba cơ sở dữ liệu. \\
+    \textbf{Tổng} & \textbf{78} & Tổng số bảng của ba cơ sở dữ liệu. \\
     \hline
   \end{tabularx}
 \end{table}
@@ -1695,7 +1690,7 @@ Quản trị viên tra cứu tài khoản, trạng thái và vai trò để qu�
 
 \chapter{THIẾT KẾ ỨNG DỤNG DI ĐỘNG}\label{ch:mobile}
 \section{Mục tiêu và cấu trúc ứng dụng}
-Ứng dụng Mobile được xây dựng bằng React Native, Expo và TypeScript; vị trí hiện trường được lấy qua mô-đun Expo Location. Ứng dụng kết nối các API Identity, Response và Logistics. Hai nhóm thao tác chính là báo cứu trợ của người dân (UR-01, UR-02) và xử lý nhiệm vụ của đội cứu hộ (UR-04); quyên góp hiện vật đáp ứng UR-08 ở phía người tặng. Giao diện hiển thị trạng thái bằng tiếng Việt; mã trạng thái, mã lỗi và tên trường API vẫn là định danh kỹ thuật để ứng dụng xử lý ổn định.
+Ứng dụng Mobile được xây dựng bằng React Native, Expo và TypeScript; vị trí hiện trường được lấy qua mô-đun Expo Location. Ứng dụng kết nối các API Identity, Response và Logistics. Hai nhóm thao tác chính là báo cứu trợ của người dân (UR-01, UR-02) và xử lý nhiệm vụ đơn lẫn nhiệm vụ gom nhóm theo tuyến của đội cứu hộ (UR-04); quyên góp hiện vật đáp ứng UR-08 ở phía người tặng, đồng thời hỗ trợ người thẩm định độc lập kiểm đếm xác nhận và duyệt biên nhận quyên góp (UR-09). Giao diện hiển thị trạng thái bằng tiếng Việt; mã trạng thái, mã lỗi và tên trường API vẫn là định danh kỹ thuật để ứng dụng xử lý ổn định.
 
 \begin{table}[htbp]
   \centering
@@ -1705,15 +1700,17 @@ Quản trị viên tra cứu tài khoản, trạng thái và vai trò để qu�
     \hline
     \centering\textbf{Nhóm màn hình} & \centering\textbf{Thông tin và thao tác chính} & \centering\arraybackslash\textbf{Dịch vụ} \\
     \hline
-    Đăng nhập, đổi mật khẩu & Xác thực tài khoản, cập nhật mật khẩu khi có yêu cầu. & Identity \\
+    Đăng nhập, đăng ký, đổi mật khẩu & Xác thực tài khoản (hoặc Google), đăng ký công dân và cập nhật mật khẩu. & Identity \\
     \hline
-    Trang chủ, SOS, bản đồ & Chọn SELF hoặc PROXY, ghi nhận tình huống và vị trí hiện trường. & Response \\
+    Trang chủ, SOS, chiến dịch & Chọn SELF hoặc PROXY, ghi nhận tình huống, vị trí hiện trường và xem chiến dịch. & Response \\
     \hline
-    Theo dõi, bổ sung & Xem mã tra cứu, tiến trình và gửi thông tin mới. & Response \\
+    Theo dõi, yêu cầu của tôi, thông báo & Xem mã tra cứu, dòng thời gian, danh sách yêu cầu đã gửi và hộp thư thông báo. & Response \\
     \hline
-    Quyên góp & Xem đợt nhận, khai báo hiện vật và theo dõi kiểm đếm. & Logistics \\
+    Quyên góp & Xem đợt nhận đang mở, khai báo hiện vật và theo dõi biên nhận. & Logistics \\
     \hline
-    Bảng đội và nhiệm vụ & Xem trạng thái đội, danh sách và chi tiết nhiệm vụ. & Response \\
+    Duyệt biên nhận (Người thẩm định) & Xem hàng đợi biên nhận, đếm xác nhận độc lập, duyệt/yêu cầu đếm lại và ghi sổ kho. & Logistics \\
+    \hline
+    Bảng đội và nhiệm vụ & Xem trạng thái đội, danh sách và chi tiết nhiệm vụ đơn/theo tuyến, bàn giao và trả hàng cứu trợ. & Response, Logistics \\
     \hline
   \end{tabularx}
 \end{table}
@@ -1762,12 +1759,12 @@ Người quyên góp xem các đợt tiếp nhận đang mở, khoảng cách đ
 % Kết luận, kiến nghị là phần riêng sau chương cuối, không đánh số chương.
 \frontchapter{KẾT LUẬN, KIẾN NGHỊ}\label{ch:conclusion}
 \section*{Kết quả đạt được}
-Nhóm đã phân tích nhu cầu của các tác nhân, xác định yêu cầu, xây dựng kiến trúc ba dịch vụ và mô hình dữ liệu cho các nghiệp vụ chính. Hệ thống đã hỗ trợ quản lý tài khoản và quyền theo phạm vi SYSTEM/CAMPAIGN, tiếp nhận và điều phối yêu cầu SOS, theo dõi nhiệm vụ ứng cứu, quản lý chiến dịch, tiếp nhận hàng cứu trợ, kiểm đếm, tồn kho và phân phối trực tiếp từ kho đến hộ dân. Phương tiện và điểm cứu trợ thuộc yêu cầu ban đầu nhưng chưa được xây dựng. Web đã tích hợp các luồng chính theo vai trò, với kiểm tra trình duyệt giới hạn cho một số luồng công khai và tài khoản. Mobile đã xây dựng các màn hình báo cứu trợ, theo dõi, quyên góp và nhiệm vụ đội. Các thao tác quan trọng được lưu lại để hỗ trợ kiểm tra và đối soát.
+Nhóm đã phân tích nhu cầu của các tác nhân, xác định yêu cầu, xây dựng kiến trúc ba dịch vụ và mô hình dữ liệu cho các nghiệp vụ chính. Hệ thống đã hỗ trợ quản lý tài khoản và quyền theo phạm vi SYSTEM/CAMPAIGN (bao gồm điều phối viên phụ), tiếp nhận và điều phối yêu cầu SOS (kèm gợi ý AI từ Gemini và tùy chọn dự phòng cục bộ Ollama có con người rà soát), điều phối đội ứng cứu (nhiệm vụ đơn, gom nhóm nhiều SOS theo tuyến và đội cứu hộ bên ngoài), quản lý chiến dịch, tiếp nhận hàng quyên góp, kiểm đếm độc lập, tồn kho, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) và trả hàng chưa phát. Phương tiện và điểm cứu trợ thuộc yêu cầu ban đầu nhưng chưa được xây dựng. Web và Mobile đã tích hợp đầy đủ các luồng chính theo vai trò, trong đó Mobile hỗ trợ người dân, đội cứu hộ và người thẩm định độc lập; hệ thống cũng đã được triển khai thực tế trên AWS kèm lưu trữ tệp S3, sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager.
 
 \section*{Giới hạn còn lại}
 Sản phẩm đã hỗ trợ các bước chính từ gửi SOS đến theo dõi nhiệm vụ, nhưng mới được sử dụng trong phạm vi trình diễn. Các thao tác trên Web và Mobile chưa được kiểm tra đầy đủ với nhiều nhóm người dùng, thiết bị và điều kiện mạng khác nhau. Khi mất kết nối, người dùng chưa thể tiếp tục toàn bộ công việc rồi tự đồng bộ khi có mạng trở lại; hệ thống cũng chưa có thông báo đẩy để báo ngay khi tình trạng yêu cầu hoặc nhiệm vụ thay đổi.
 
-Phần cứu trợ hiện vật tập trung vào tiếp nhận, kiểm đếm, tồn kho và bàn giao trực tiếp cho hộ dân; việc quản lý phương tiện và điểm cứu trợ chưa được xây dựng. Khả năng truy cập ảnh, tài liệu đính kèm và khôi phục thông tin sau sự cố cần được kiểm tra thêm. Những quy định như mức ưu tiên, phạm vi chia sẻ vị trí và thời gian lưu thông tin cá nhân cũng cần được người có thẩm quyền thống nhất trước khi sử dụng trong thực tế.
+Phần cứu trợ hiện vật tập trung vào tiếp nhận, kiểm đếm độc lập, tồn kho, cấp phát theo nhiệm vụ và trả hàng chưa phát; việc quản lý phương tiện và điểm cứu trợ chưa được xây dựng. Tải ảnh bằng chứng SOS lên S3 và diễn tập khôi phục cơ sở dữ liệu từ bản sao lưu S3 đã được kiểm chứng trên môi trường triển khai AWS, tuy nhiên cần kiểm chứng thêm luồng đính kèm tệp phía Logistics và hoàn tất đo tải hiệu năng k6 lặp lại. Những quy định như mức ưu tiên, phạm vi chia sẻ vị trí và thời gian lưu thông tin cá nhân cũng cần được người có thẩm quyền thống nhất trước khi sử dụng trong thực tế.
 
 \section*{Kiến nghị}
 \begin{enumerate}
