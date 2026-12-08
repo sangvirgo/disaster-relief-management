@@ -37,6 +37,7 @@
 \setlength{\parindent}{1cm}
 \setstretch{1.15}
 \justifying
+\setlength{\emergencystretch}{3em}
 \renewcommand{\arraystretch}{1.25}
 
 % Tên chương: in hoa, in đậm, cỡ 14, căn giữa; đề mục trong chương in đậm, cỡ 13.
@@ -118,7 +119,7 @@
   \markboth{#1}{}%
 }
 \newcommand{\pageheading}{\noindent\hfill\textbf{Trang}\par}
-\newcommand{\signdate}{ngày 22 tháng 11 năm 2026}
+\newcommand{\signdate}{ngày 10 tháng 12 năm 2026}
 \newcommand{\signspace}{\vspace{2.6cm}}
 \newcommand{\signatureblock}{%
   \par\vspace{0.4cm}
@@ -359,16 +360,24 @@ Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên tr
 \inserttoc{toc}
 
 \frontchapter{DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT}
-\noindent\begin{tabularx}{\textwidth}{@{}L{8.2cm}Y@{}}
+\begin{longtable}[l]{@{}L{8.2cm}L{7.3cm}@{}}
   AI: Artificial Intelligence & Trí tuệ nhân tạo \\
   API: Application Programming Interface & Giao diện lập trình ứng dụng \\
+  AWS: Amazon Web Services & Dịch vụ điện toán đám mây của Amazon \\
+  CSDL: & Cơ sở dữ liệu \\
+  DNS: Domain Name System & Hệ thống tên miền \\
   DRF: Django REST Framework & Bộ thư viện xây dựng API REST cho Django \\
+  EC2: Elastic Compute Cloud & Dịch vụ máy chủ ảo của AWS \\
   ERD: Entity-Relationship Diagram & Sơ đồ thực thể – liên kết \\
   FR: Functional Requirement & Yêu cầu chức năng \\
+  GHCR: GitHub Container Registry & Kho ảnh container của GitHub \\
   GPS: Global Positioning System & Hệ thống định vị toàn cầu \\
   HTTP: Hypertext Transfer Protocol & Giao thức truyền siêu văn bản \\
+  IAM: Identity and Access Management & Quản lý định danh và quyền truy cập \\
   JSON: JavaScript Object Notation & Định dạng dữ liệu văn bản dạng đối tượng \\
   NFR: Non-functional Requirement & Yêu cầu phi chức năng \\
+  OSRM: Open Source Routing Machine & Máy tìm đường mã nguồn mở \\
+  OTP: One-Time Password & Mật khẩu dùng một lần \\
   PII: Personally Identifiable Information & Thông tin định danh cá nhân \\
   PostGIS: PostgreSQL Geographic Information System & Phần mở rộng dữ liệu địa lý cho \mbox{PostgreSQL} \\
   REST: Representational State Transfer & Kiểu kiến trúc trao đổi tài nguyên qua HTTP \\
@@ -376,13 +385,14 @@ Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên tr
   SDD: Software Design Description & Tài liệu mô tả thiết kế phần mềm \\
   SOS: & Yêu cầu trợ giúp khẩn cấp \\
   SRS: Software Requirements Specification & Đặc tả yêu cầu phần mềm \\
+  SSM: AWS Systems Manager & Dịch vụ quản lý, chạy lệnh trên máy chủ AWS \\
   TC: Test Case & Ca kiểm thử \\
   UC: Use Case & Ca sử dụng \\
   UI/UX: User Interface / User Experience & Giao diện và trải nghiệm người dùng \\
   UR: User Requirement & Yêu cầu người dùng \\
   URL: Uniform Resource Locator & Địa chỉ định vị tài nguyên \\
   UTC: Coordinated Universal Time & Giờ phối hợp quốc tế \\
-\end{tabularx}
+\end{longtable}
 
 \frontchapter{DANH MỤC CÁC BẢNG, SƠ ĐỒ, HÌNH VẼ}
 \pageheading
@@ -397,20 +407,20 @@ Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên tr
 \clearpage
 \pagenumbering{arabic}
 \frontchapter{MỞ ĐẦU}
-Trong tình huống thiên tai, thông tin về người cần trợ giúp, vị trí hiện trường và nguồn lực cứu hộ thường thay đổi nhanh. Khi các thông tin này được ghi nhận ở nhiều nơi, việc xác minh yêu cầu trợ giúp khẩn cấp (SOS), phân công đội ứng cứu và theo dõi hàng cứu trợ trở nên khó khăn. Từ yêu cầu đó, nhóm thực hiện đề tài xây dựng một hệ thống hỗ trợ phối hợp giữa người dân, đội ứng cứu, điều phối viên và đơn vị quản lý.
+Mỗi mùa mưa bão, người cần giúp gọi, nhắn tin hoặc đăng lên mạng xã hội cùng lúc. Người tiếp nhận phải tự ghép lại xem hộ nào đã được xác minh, đội nào đang đi, kho nào còn hàng. Đó là lý do nhóm chọn xây dựng một hệ thống chung cho người dân, đội ứng cứu, điều phối viên và bộ phận quản lý kho: yêu cầu trợ giúp khẩn cấp (SOS) được theo dõi từ lúc gửi đến lúc giải quyết xong.
 
-Đề tài phân tích các quy trình chính, xác định yêu cầu của từng nhóm người dùng, thiết kế kiến trúc và dữ liệu, đồng thời xây dựng các chức năng phục vụ tiếp nhận yêu cầu, điều phối nhiệm vụ và quản lý cứu trợ. Báo cáo trình bày kết quả xây dựng và hướng hoàn thiện sản phẩm.
+Công việc của đồ án gồm khảo sát các quy trình, xác định yêu cầu của từng nhóm người dùng, thiết kế kiến trúc và cơ sở dữ liệu, rồi lập trình ứng dụng Web, ứng dụng di động và phần máy chủ.
 
 Trên thế giới, Ushahidi là nền tảng mã nguồn mở thu thập báo cáo khủng hoảng từ tin nhắn, Web và mạng xã hội rồi hiển thị trên bản đồ; trong đợt triển khai sau động đất Haiti năm 2010, khó khăn lớn nhất được ghi nhận là xác minh và phân loại khối lượng lớn báo cáo, phần lớn phải làm thủ công. Sahana Eden là bộ công cụ Web mã nguồn mở hỗ trợ tìm người mất tích, quản lý viện trợ, tình nguyện viên và nơi tạm trú, đã được nhiều cơ quan chính phủ và tổ chức phi chính phủ sử dụng. Ở Việt Nam, trang cuuhomientrung.info được tình nguyện viên xây dựng trong đợt lũ miền Trung tháng 10/2020 để tổng hợp, xác minh thông tin và kết nối đội cứu hộ với hộ dân; cuối tháng 11/2025, Zalo bổ sung bản đồ vào tính năng Zalo SOS để người dân chia sẻ vị trí, tình trạng và nhu cầu cứu hộ. Các nền tảng cộng đồng này mạnh ở khâu thu thập và hiển thị yêu cầu, còn việc xác minh, giao nhiệm vụ, giới hạn quyền xem thông tin cá nhân và đối soát hàng cứu trợ phần lớn vẫn diễn ra bên ngoài hệ thống; Sahana Eden có phạm vi rộng hơn nhưng là bộ công cụ tổng quát, cần được cấu hình cho từng tổ chức. Ưu, nhược điểm của từng giải pháp và điểm khác biệt của đề tài được phân tích tại Mục~\ref{sec:similar-systems}.
 
-Đề tài kết nối việc người dân gửi yêu cầu với các bước xác minh, giao nhiệm vụ và theo dõi kết quả, để những người tham gia cùng nắm được tiến độ xử lý. Người dân có thể gửi SOS không cần tài khoản; người thân có thể báo giúp hộ gia đình ở địa điểm khác; vị trí và số điện thoại của người gặp nạn chỉ hiển thị cho người có nhiệm vụ. Quyết định xác minh, ưu tiên và điều phối vẫn do con người thực hiện và được lưu căn cứ. Hệ thống ghi nhận lịch sử báo trùng, gợi ý đội phù hợp theo kỹ năng, tình trạng sẵn sàng, vị trí và khối lượng nhiệm vụ gần đây. Hàng quyên góp được kiểm đếm, duyệt độc lập trước khi ghi vào tồn kho. Hiệu quả của các chức năng này cần được đánh giá thêm qua quá trình sử dụng và kiểm thử.
+Điểm nhóm tập trung giải quyết là nối liền các bước vốn đang rời nhau: gửi yêu cầu, xác minh, giao đội và theo dõi kết quả. Người dân gửi SOS được mà không cần tài khoản, người thân ở xa có thể báo giúp gia đình, còn vị trí và số điện thoại chỉ người có nhiệm vụ mới xem được. Hệ thống gợi ý đội phù hợp, tính tuyến đi qua nhiều SOS gần nhau và cảnh báo mặt hàng sắp thiếu; người điều phối và quản lý kho là người quyết định cuối cùng. Hàng quyên góp phải qua hai lần đếm độc lập mới được nhập kho.
 
-Phạm vi gồm ứng dụng Web, ứng dụng di động và phần máy chủ phục vụ tiếp nhận SOS, điều phối đội ứng cứu, quản lý chiến dịch và cứu trợ hiện vật; đề tài không xử lý thu tiền hoặc thanh toán. Nhóm phân tích yêu cầu được giao và tài liệu kỹ thuật, mô hình hóa tác nhân và ca sử dụng, sau đó đối chiếu yêu cầu với thiết kế, mã nguồn và kết quả kiểm thử đã ghi nhận. Nhóm chưa phỏng vấn trực tiếp người dân hoặc lực lượng ứng cứu; vì vậy, các nội dung về quy trình thực tế được trình bày như yêu cầu cần xác nhận, không phải kết quả khảo sát thực địa.
+Đề tài gồm ứng dụng Web, ứng dụng di động và phần máy chủ cho các việc tiếp nhận SOS, điều phối đội ứng cứu, quản lý chiến dịch và cứu trợ hiện vật; không xử lý thu tiền hay thanh toán. Nhóm làm việc dựa trên đề bài được giao và tài liệu công khai, mô hình hóa tác nhân và ca sử dụng, rồi đối chiếu yêu cầu với mã nguồn và kết quả kiểm thử. Do chưa phỏng vấn được người dân và lực lượng ứng cứu, các quy định nghiệp vụ trong báo cáo mới là đề xuất, cần đơn vị sử dụng xác nhận.
 
 Ngoài phần Mở đầu và phần Kết luận, kiến nghị, báo cáo gồm sáu chương: Chương 1 giới thiệu đề tài; Chương 2 khảo sát bối cảnh, các hệ thống tương tự, cơ sở pháp lý và tác nhân; Chương 3 phân tích, thiết kế và xây dựng hệ thống, gồm sơ đồ ca sử dụng, đặc tả ca sử dụng, sơ đồ tuần tự và sơ đồ trạng thái; Chương 4 trình bày tổ chức dữ liệu; Chương 5 và Chương 6 lần lượt trình bày thiết kế giao diện Web và ứng dụng di động.
 
 \frontchapter{BẢNG PHÂN CÔNG NHIỆM VỤ NHÓM THỰC HIỆN}
-Nhóm phân chia công việc theo các mảng chuyên môn, đồng thời phối hợp trong những nội dung cần thống nhất chung. Nguyễn Lưu Tấn Sang tập trung rà soát thiết kế và xây dựng Backend; Vũ Ngọc Sơn và Đỗ Xuân Trí cùng phụ trách giao diện và trải nghiệm người dùng (UI/UX), Web/Mobile và Frontend. Cả ba thành viên cùng trao đổi về yêu cầu, ca sử dụng, mô hình dữ liệu và nội dung báo cáo.
+Nhóm chia việc theo thế mạnh của từng người. Nguyễn Lưu Tấn Sang phụ trách thiết kế hệ thống và Backend; Vũ Ngọc Sơn và Đỗ Xuân Trí phụ trách giao diện và trải nghiệm người dùng (UI/UX), Web, Mobile. Phần yêu cầu, ca sử dụng, mô hình dữ liệu và báo cáo cả ba cùng làm.
 
 \vspace{6pt}
 {\small
@@ -432,9 +442,9 @@ Nhóm phân chia công việc theo các mảng chuyên môn, đồng thời ph�
 
 \chapter{GIỚI THIỆU ĐỀ TÀI}\label{ch:introduction}
 \section{Sự cần thiết của đề tài}
-Trong các tình huống như lũ lụt, bão và sạt lở, người dân, tình nguyện viên, đội cứu hộ, điều phối viên và đơn vị quản lý cần trao đổi thông tin về hiện trường, nhiệm vụ và nguồn lực. Khi thông tin đến từ nhiều kênh, các bên có thể khó xác định yêu cầu nào đã được tiếp nhận, ai đang xác minh, đội nào đã nhận nhiệm vụ và phần hỗ trợ nào còn thiếu. Vì vậy, bài toán không chỉ là ghi nhận thông tin ban đầu mà còn là theo dõi thông tin đó xuyên suốt quá trình xử lý.
+Khi lũ, bão hoặc sạt lở xảy ra, người dân, tình nguyện viên, đội cứu hộ, điều phối viên và đơn vị quản lý đều cần biết tình hình hiện trường và nguồn lực đang có. Thông tin đến từ nhiều kênh nên rất khó trả lời những câu hỏi đơn giản: yêu cầu này đã ai nhận chưa, ai đang xác minh, đội nào đang đi, còn thiếu gì. Vì vậy ghi nhận được thông tin mới chỉ là bước đầu; phần khó hơn là theo dõi nó đến khi xử lý xong.
 
-Hệ thống được thiết kế để tập trung thông tin và hỗ trợ phối hợp giữa các bên. Khi một người báo giúp hộ khác, thông tin của người báo cần được tách khỏi thông tin của hộ cần trợ giúp; vị trí và dữ liệu liên hệ chỉ nên hiển thị cho người có nhiệm vụ phù hợp. Việc xác minh, lựa chọn mức ưu tiên và giao đội vẫn do người có thẩm quyền quyết định.
+Hệ thống gom thông tin về một nơi để các bên cùng phối hợp. Với trường hợp báo giúp, thông tin người báo được tách khỏi thông tin hộ cần giúp. Vị trí và số liên hệ chỉ hiển thị cho người đang làm nhiệm vụ liên quan. Xác minh, chọn mức ưu tiên và giao đội vẫn là việc của người có thẩm quyền.
 
 \section{Mục tiêu của đề tài}
 Mục tiêu tổng quát là xây dựng một hệ thống Web/Mobile quản lý ứng phó khẩn cấp và cứu trợ thiên tai, hỗ trợ phối hợp từ lúc ghi nhận thông tin đến khi theo dõi nhiệm vụ và nguồn lực. Các mục tiêu cụ thể gồm:
@@ -446,12 +456,12 @@ Mục tiêu tổng quát là xây dựng một hệ thống Web/Mobile quản l�
   \item Cho phép người dân khai báo hàng hóa đã bàn giao; quản lý vận hành kiểm đếm và người thẩm định độc lập đếm xác nhận trước khi ghi nhận hàng vào tồn kho.
   \item Cung cấp bản đồ và báo cáo có phạm vi, bộ lọc và thời điểm tạo dữ liệu rõ ràng; bảo vệ vị trí và thông tin liên hệ nhạy cảm.
 \end{enumerate}
-Đề tài cũng khảo sát khả năng gợi ý mức ưu tiên bằng quy tắc và trí tuệ nhân tạo (AI) để điều phối viên tham khảo. Mọi kết quả gợi ý phải được con người xem xét; việc xác minh, quyết định mức ưu tiên và giao đội thuộc trách nhiệm của điều phối viên. Thông báo đẩy và khả năng làm việc khi mất kết nối được xem là hướng mở rộng sau các chức năng chính.
+Ngoài ra, đề tài thử dùng bộ quy tắc và trí tuệ nhân tạo (AI) để gợi ý mức ưu tiên cho điều phối viên. Thông báo đẩy và làm việc khi mất mạng được để lại cho giai đoạn sau.
 
 \section{Phạm vi sản phẩm và tài liệu}
-Sản phẩm hướng tới một ứng dụng Web cho điều phối viên, quản lý vận hành và quản trị viên; một ứng dụng di động cho người dân, đội cứu hộ và người thẩm định độc lập; cùng các dịch vụ phía máy chủ kết nối những bước tiếp nhận, xử lý SOS và cứu trợ hiện vật. Quy trình SOS và nhiệm vụ ứng cứu là trọng tâm; quyên góp, tồn kho và cấp phát vật tư theo nhiệm vụ hỗ trợ việc đáp ứng nhu cầu cứu trợ.
+Điều phối viên, quản lý vận hành và quản trị viên làm việc trên Web; người dân, đội cứu hộ và người thẩm định dùng ứng dụng di động. Trọng tâm là luồng SOS và nhiệm vụ ứng cứu. Quyên góp, tồn kho và cấp phát vật tư đóng vai trò hỗ trợ cho nhu cầu cứu trợ.
 
-Bộ tài liệu của đồ án gồm đặc tả yêu cầu phần mềm (SRS), mô tả thiết kế phần mềm (SDD), ca kiểm thử, hướng dẫn cài đặt và hướng dẫn người dùng. Việc đánh giá sản phẩm cần xem xét quyền truy cập dữ liệu và tệp, khả năng sao lưu, khôi phục, tác vụ định kỳ và hiệu năng trước khi áp dụng ngoài phạm vi trình diễn.
+Tài liệu của đồ án gồm đặc tả yêu cầu phần mềm (SRS), mô tả thiết kế phần mềm (SDD), ca kiểm thử, hướng dẫn cài đặt và hướng dẫn sử dụng. Muốn đưa vào dùng thật, còn phải đánh giá thêm quyền truy cập dữ liệu và tệp, sao lưu và khôi phục, tác vụ định kỳ và hiệu năng.
 
 \begin{table}[htbp]
   \centering
@@ -481,17 +491,17 @@ Nhóm chưa phỏng vấn trực tiếp người dân hoặc lực lượng ứn
 
 \chapter{KHẢO SÁT HỆ THỐNG}\label{ch:survey}
 \section{Bối cảnh và vấn đề cần khảo sát}
-Lũ lụt, bão, sạt lở và các sự cố khác có thể làm phát sinh nhiều yêu cầu trợ giúp trong thời gian ngắn. Từ yêu cầu đề tài, nhóm tập trung vào những vấn đề cần được làm rõ khi ghi nhận và xử lý thông tin: vị trí hoặc thời điểm có thể chưa đầy đủ, các báo cáo gần nhau có thể thuộc cùng một hộ, người báo cần biết yêu cầu đang ở bước nào, và số hàng đã phân phối cần đối chiếu được với số hàng tiếp nhận. Đây là những vấn đề làm cơ sở cho phần phân tích và thiết kế ở các chương sau.
+Lũ, bão, sạt lở có thể làm hàng loạt yêu cầu trợ giúp đổ về trong vài giờ. Nhóm nhận thấy bốn vấn đề cần giải quyết: vị trí và thời điểm trong báo cáo thường thiếu; nhiều báo cáo gần nhau có thể cùng nói về một hộ; người báo không biết yêu cầu của mình đang ở bước nào; số hàng phát ra khó đối chiếu với số hàng đã nhận.
 
 \section{Mục tiêu khảo sát}
 Khảo sát cần làm rõ: (1) thông tin tối thiểu để tiếp nhận một báo cáo; (2) cách xác minh nguồn tin và xử lý trường hợp không liên lạc được; (3) ai có quyền đặt ưu tiên, giao nhiệm vụ và xác nhận kết quả; (4) cách các đội ngoài ứng dụng báo tiến độ; (5) cách kiểm đếm, duyệt độc lập và bàn giao hàng hóa; (6) dữ liệu nào được hiển thị trên bản đồ/báo cáo; và (7) điều kiện kết nối yếu, bảo mật và lưu trữ dữ liệu.
 
 
 \section{Khảo sát các hệ thống tương tự}\label{sec:similar-systems}
-Nhóm khảo sát hai nền tảng quốc tế thường được nhắc đến trong lĩnh vực ứng phó thảm họa và hai giải pháp được dùng trong các đợt lũ gần đây ở Việt Nam, cùng cách làm thủ công phổ biến. Ưu điểm và hạn chế được tổng hợp từ tài liệu công khai của dự án và báo chí; những nhận định về phần chưa được mô tả trong nguồn là đánh giá của nhóm.
+Nhóm xem xét hai nền tảng quốc tế quen thuộc trong lĩnh vực ứng phó thảm họa, hai giải pháp đã dùng trong các đợt lũ gần đây ở Việt Nam và cách làm thủ công. Ưu, nhược điểm lấy từ tài liệu công khai và báo chí; chỗ nào nguồn không nói rõ thì là nhận xét của nhóm.
 
 {\small
-\begin{longtable}{|L{2.4cm}|L{4.0cm}|L{3.9cm}|L{4.3cm}|}
+\begin{longtable}{|L{2.4cm}|L{3.9cm}|L{3.7cm}|L{4.0cm}|}
   \caption{So sánh các hệ thống hỗ trợ cứu hộ, cứu trợ tương tự}\label{tab:similar-systems}\\
   \hline
   \centering\textbf{Hệ thống} & \centering\textbf{Cách tiếp cận} & \centering\textbf{Ưu điểm} & \centering\arraybackslash\textbf{Hạn chế} \\
@@ -585,7 +595,7 @@ Backend, Web và Mobile đã xây dựng các chức năng chính. Các công vi
     \hline
     \centering\textbf{Hạng mục} & \centering\textbf{Đã xây dựng} & \centering\arraybackslash\textbf{Cần hoàn thiện} \\
     \hline
-    Backend & Các dịch vụ quản lý tài khoản, yêu cầu SOS, xác minh, điều phối đội (nhiệm vụ đơn, gom nhóm theo tuyến, đội ngoài), chiến dịch, tư vấn AI (Gemini kèm dự phòng cục bộ Ollama); Logistics có đợt nhận, kiểm đếm độc lập, tồn kho, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng theo điểm SOS và trả hàng chưa phát. Lưu trữ ảnh bằng chứng S3/MinIO (giảm kích thước > 2048 px, liên kết ký 60 giây), sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager đã kiểm chứng trên AWS. & Hoàn tất kiểm thử tải lặp lại (k6) và kiểm chứng luồng đính kèm tệp phía Logistics. \\
+    Backend & Các dịch vụ quản lý tài khoản, yêu cầu SOS, xác minh, điều phối đội (nhiệm vụ đơn, gom nhóm theo tuyến, đội ngoài), chiến dịch, tư vấn AI (Gemini kèm dự phòng cục bộ Ollama); Logistics có đợt nhận, kiểm đếm độc lập, tồn kho, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng theo điểm SOS và trả hàng chưa phát. Lưu trữ ảnh bằng chứng S3/MinIO (giảm kích thước > 2048 px, liên kết ký 60 giây), sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager đã kiểm chứng trên AWS (Amazon Web Services). & Hoàn tất kiểm thử tải lặp lại (k6) và kiểm chứng luồng đính kèm tệp phía Logistics. \\
     \hline
     Web/Mobile & Web đã tích hợp các luồng chính và có kiểm tra trình duyệt giới hạn; Mobile đã có các màn hình chính. & Hoàn thiện thao tác theo vai trò, khả năng tiếp cận và trải nghiệm Mobile trên nhiều thiết bị. \\
     \hline
@@ -598,9 +608,9 @@ Backend, Web và Mobile đã xây dựng các chức năng chính. Các công vi
 
 \chapter{PHÂN TÍCH, THIẾT KẾ VÀ XÂY DỰNG HỆ THỐNG}\label{ch:solution}
 \section{Nguyên tắc và giải pháp đề xuất}
-Giải pháp theo dõi mỗi yêu cầu từ lúc tiếp nhận đến khi được xử lý, đồng thời ghi nhận người thực hiện và căn cứ cho các quyết định quan trọng. Yêu cầu mới ở trạng thái chưa xác minh; thông tin người dân cung cấp chưa được xem là kết luận nghiệp vụ. Điều phối viên chịu trách nhiệm xác minh và lựa chọn mức ưu tiên, còn hệ thống lưu lại người thao tác, thời điểm và lý do.
+Mỗi yêu cầu được theo dõi từ lúc tiếp nhận đến khi xử lý xong. Yêu cầu mới luôn ở trạng thái chưa xác minh, vì lời khai ban đầu chưa phải kết luận. Điều phối viên xác minh và chọn mức ưu tiên; hệ thống ghi lại ai làm, làm lúc nào và vì sao.
 
-Ba trạng thái cần được theo dõi riêng là trạng thái yêu cầu, trạng thái nhiệm vụ và trạng thái đáp ứng vật tư. Hoàn thành nhiệm vụ không tự đóng yêu cầu; cấp phát một phần không tự hoàn thành nhu cầu; xuất kho chưa đồng nghĩa hàng đã đến tay hộ dân. Quy trình hiện hành sử dụng yêu cầu cấp phát vật tư (supply\_request) gắn nhiệm vụ với mã nhận hàng 6 chữ số; với nhiệm vụ gom nhóm theo tuyến, hệ thống ghi nhận giao hàng theo từng điểm SOS và hỗ trợ quy trình trả lại hàng chưa phát (supply\_return) có xác nhận của kho. Đây là các nguyên tắc thiết kế được áp dụng nhất quán giữa Web, Mobile và API.
+Yêu cầu, nhiệm vụ và vật tư có ba trạng thái riêng. Đội hoàn thành nhiệm vụ chưa có nghĩa là yêu cầu đã giải quyết xong, và hàng xuất khỏi kho chưa có nghĩa là đã đến tay người dân. Hàng lấy theo nhiệm vụ được quản lý bằng yêu cầu cấp phát có mã nhận hàng 6 chữ số. Với nhiệm vụ đi theo tuyến, đội xác nhận giao tại từng điểm SOS, hàng chưa phát được trả lại và kho phải xác nhận. Web, Mobile và API cùng tuân theo các quy tắc này.
 
 \section{Quy trình nghiệp vụ mục tiêu}
 \subsection{Tiếp nhận SOS SELF}
@@ -613,7 +623,7 @@ Công dân đã đăng nhập có thể báo giúp một hộ gia đình ở đ�
 \subsection{Xác minh, ưu tiên và điều phối}
 Điều phối viên mở danh sách hoặc bản đồ trong phạm vi quyền, xem vị trí, thông tin và bằng chứng rồi chọn kết quả: xác minh với căn cứ, từ chối có lý do hoặc liên kết với báo cáo gốc. Ghi nhận liên hệ là tùy chọn, không phải điều kiện xác minh; báo cáo trùng vẫn được lưu để giữ lịch sử. Không liên lạc được không tự động chứng minh báo cáo sai và không tự đưa báo cáo sang trạng thái đã xác minh.
 
-Sau khi xác minh, điều phối viên chọn mức ưu tiên P1–P4 theo thang đề xuất trong thiết kế và ghi lại lý do. Mức ưu tiên được theo dõi riêng với trạng thái yêu cầu. Hệ thống lọc các đội đang sẵn sàng, có kỹ năng phù hợp và không bận nhiệm vụ khác; trong nhóm đội có vị trí còn hiệu lực, khoảng cách và khối lượng nhiệm vụ gần đây được dùng để xếp thứ tự gợi ý. Đội ứng cứu được dùng chung giữa các chiến dịch; điều phối viên có thể giao nhiệm vụ đơn hoặc gom nhóm nhiều SOS gần nhau (tối đa 5 điểm SOS kèm tùy chọn điểm lấy hàng tại kho với đội dùng ứng dụng) thành một nhiệm vụ theo tuyến. Đối với đội cứu hộ bên ngoài (quân đội, chính quyền, lực lượng không dùng ứng dụng), đội tự mang và quản lý vật tư nên tuyến không có điểm dừng kho và không tạo yêu cầu cấp phát vật tư; cả điều phối viên chính và điều phối viên phụ đều có thể phân công, cập nhật vị trí (trong 30 phút, bán kính 10 km để định tuyến) và ghi nhận tiến độ thay mặt đội qua điện thoại hay bộ đàm. Hoàn thành nhiệm vụ không tự giải quyết yêu cầu: điều phối viên chỉ giải quyết khi không còn nhiệm vụ đang mở, nhu cầu vật tư đã được quyết toán và hàng đã nhận được giao hoặc trả kho đầy đủ (RESOLVING, RESOLVED rồi CLOSED).
+Xác minh xong, điều phối viên chọn mức ưu tiên từ P1 đến P4 và ghi lý do. Hệ thống đưa ra danh sách đội đủ điều kiện kèm đội gợi ý; điều phối viên có thể giao một nhiệm vụ đơn hoặc gộp tối đa 5 SOS gần nhau thành một tuyến, thêm một điểm lấy hàng tại kho nếu đội dùng ứng dụng (cách tính ở Mục~\ref{sec:algorithms}). Đội bên ngoài như quân đội, chính quyền tự mang vật tư nên tuyến không ghé kho; điều phối viên chính hoặc phụ cập nhật vị trí và tiến độ thay đội qua điện thoại, bộ đàm. Yêu cầu chỉ được giải quyết khi không còn nhiệm vụ đang mở và vật tư đã nhận được giao hết hoặc trả về kho.
 
 \subsection{Tiếp nhận quyên góp hiện vật}
 Đợt quyên góp có vị trí điểm nhận công khai. Người quyên góp, có tài khoản hoặc không, khai báo lượng hàng sẽ bàn giao; bản khai báo chỉ là thông tin, chưa làm thay đổi tồn kho. Quản lý vận hành tiếp nhận và kiểm đếm hàng thực nhận (chấp nhận, giữ lại hoặc từ chối). Người thẩm định độc lập đếm xác nhận lần hai và phải khác mọi người đã đếm trước đó. Khi hai lần đếm khớp, biên nhận được duyệt và ghi vào sổ tồn đúng một lần; khi lệch, hệ thống yêu cầu đếm lại. Hệ thống không có luồng thu tiền hoặc thanh toán.
@@ -884,7 +894,7 @@ Yêu cầu phi chức năng (NFR) đặt ra tiêu chí về bảo mật, riêng 
 
 \section{Ca sử dụng chính}
 \subsection{Danh sách ca sử dụng}
-Các ca sử dụng chính xoay quanh việc gửi SOS, xác minh yêu cầu, giao nhiệm vụ và đáp ứng nhu cầu cứu trợ. Mỗi ca sử dụng nêu rõ việc người dùng thực hiện và kết quả cần đạt được. UC-07 cho phép điều phối viên tham khảo gợi ý mức ưu tiên khi xem yêu cầu SOS; điều phối viên vẫn tự xác minh tình huống và quyết định việc giao đội.
+Các ca sử dụng chính đi theo luồng gửi SOS, xác minh, giao nhiệm vụ và cấp hàng cứu trợ. Ở UC-07, điều phối viên được xem gợi ý mức ưu tiên nhưng vẫn tự xác minh và tự quyết định giao đội.
 \begin{table}[htbp]
   \centering
   \caption{Tóm tắt các ca sử dụng chính}\label{tab:use-cases}
@@ -1404,6 +1414,78 @@ Yêu cầu cấp phát vật tư (\texttt{supply\_request}) được tạo ở t
   \caption{Trạng thái yêu cầu cấp phát vật tư và trả hàng chưa phát}\label{dia:state-distribution}
 \end{diagram}
 
+\section{Các thuật toán chính}\label{sec:algorithms}
+Các thuật toán dưới đây đều là quy tắc tính cố định, cùng đầu vào cho cùng kết quả. Kết quả chỉ là gợi ý; người điều phối hoặc quản lý kho quyết định.
+
+\subsection{Gợi ý đội ứng cứu}
+Một đội được đưa vào danh sách khi thỏa tất cả điều kiện: đang hoạt động và sẵn sàng; không giữ nhiệm vụ nào chưa kết thúc; có đủ kỹ năng mà loại sự cố yêu cầu; có đội trưởng (đội dùng ứng dụng) hoặc có ghi chú liên hệ (đội ngoài). Khoảng cách chỉ được tính khi vị trí đội mới hơn 30 phút và nằm trong bán kính 10 km; đội chưa rõ vị trí được liệt kê riêng.
+
+Gọi $d_{min}$ là khoảng cách của đội gần nhất. Các đội có khoảng cách $d \le d_{min} + \delta$ được xem là gần như nhau, với $\delta = 0$ m cho P1, 500 m cho P2 và 2000 m cho các mức còn lại. Trong nhóm này, đội ít việc hơn được xếp trước theo tải
+\begin{equation}
+  T = 4 \times n_{24} + n_{7}
+\end{equation}
+trong đó $n_{24}$ và $n_{7}$ là số nhiệm vụ của đội trong 24 giờ và 7 ngày gần nhất. Bằng tải thì xét khoảng cách. Các đội ngoài nhóm xếp phía sau theo khoảng cách. Đội đứng đầu là đội gợi ý; chọn đội khác thì điều phối viên phải ghi lý do. Riêng SOS chỉ cần hàng và kho còn đủ, hệ thống ưu tiên gợi ý đội dùng ứng dụng vì đội này lấy hàng tại kho được.
+
+\subsection{Gộp nhiều SOS thành một tuyến}
+Các SOS được gộp phải cùng chiến dịch, cùng loại sự cố, đã phân loại ưu tiên, tối đa 5 điểm và không quá một điểm P1. Khoảng cách đường chim bay giữa hai điểm xa nhất không quá 2 km, tính theo công thức Haversine
+\begin{equation}
+  d = 2R \arcsin \sqrt{\sin^2\frac{\Delta\varphi}{2} + \cos\varphi_1 \cos\varphi_2 \sin^2\frac{\Delta\lambda}{2}}
+\end{equation}
+với $R = 6371$ km, $\varphi$ là vĩ độ và $\lambda$ là kinh độ. Xét mọi cặp điểm thay vì chỉ điểm liền kề giúp tránh trường hợp các điểm nối đuôi nhau thành một nhóm kéo dài. Sau đó, ma trận thời gian và quãng đường bộ lấy từ OSRM (Open Source Routing Machine); mỗi cặp SOS phải cách nhau không quá 6 km đường bộ theo cả hai chiều.
+
+Vì một tuyến có nhiều nhất 6 điểm (5 SOS và 1 kho), hệ thống duyệt hết các thứ tự ghé, tối đa $6! = 720$ trường hợp, và loại ngay nhánh vi phạm ràng buộc: tổng quãng đường quá 50 km; ghé điểm cần hàng trước khi qua kho; còn SOS P1 chưa đến mà đã sang SOS khác. Trong các thứ tự hợp lệ, hệ thống chọn thứ tự đến điểm P1 sớm nhất, sau đó tổng thời gian đi ngắn nhất. Điểm P1 cần cứu nạn không phải chờ lấy hàng; đội ngoài không có điểm dừng kho.
+
+\begin{diagram}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm]
+    \node[flowbox,minimum width=9cm] (a) {Chọn SOS: cùng chiến dịch, cùng loại, tối đa 5, một P1};
+    \node[flowbox,minimum width=9cm,below=of a] (b) {Kiểm tra khoảng cách xa nhất $\le$ 2 km (Haversine)};
+    \node[flowbox,minimum width=9cm,below=of b] (c) {Lấy ma trận đường bộ từ OSRM, mỗi cặp $\le$ 6 km};
+    \node[flowbox,minimum width=9cm,below=of c] (d) {Duyệt các thứ tự ghé, loại thứ tự vi phạm ràng buộc};
+    \node[flowbox,minimum width=9cm,below=of d] (e) {Chọn: đến P1 sớm nhất, rồi tổng thời gian ngắn nhất};
+    \node[flowbox,minimum width=9cm,below=of e] (f) {Điều phối viên xem tuyến và giao nhiệm vụ};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f}{\draw[flowarrow] (\x) -- (\y);}
+  \end{tikzpicture}
+  \caption{Các bước tính tuyến gộp nhiều SOS}\label{dia:route-grouping}
+\end{diagram}
+
+\subsection{Cảnh báo thiếu hàng và dự báo số ngày còn đủ}
+Cứ 15 phút, hệ thống tính lại cho từng kho và từng mặt hàng. Nhu cầu $D$ là phần chưa được đáp ứng của các nhu cầu đã khai báo hoặc đã xác nhận thuộc chiến dịch nhận kho đó làm kho chính; nhu cầu mới ước tính được thống kê riêng. Nguồn cung gồm hàng còn trống và hàng được hứa tặng chưa về:
+\begin{equation}
+  S = (\textrm{tồn kho} - \textrm{đang giữ}) + \textrm{hứa tặng}, \qquad G = D - S
+\end{equation}
+Nếu $G > 0$, mặt hàng ở mức đỏ. Nếu chưa thiếu, không có hàng hứa tặng và $D/S \ge 0{,}8$ thì ở mức vàng. Với mức đỏ, hệ thống chỉ ra kho dự phòng đủ bù toàn bộ $G$ và soạn sẵn đợt quyên góp có mục tiêu $\lceil 1{,}1\,G \rceil$. Cảnh báo đã bị bỏ qua chỉ hiện lại khi lượng thiếu tăng từ 25\% trở lên.
+
+Số ngày còn đủ hàng được ước tính từ lượng xuất $X$ trong 30 ngày gần nhất và hàng còn trống $A$:
+\begin{equation}
+  N = \left\lfloor \frac{A}{(X/30) \times h} \right\rfloor
+\end{equation}
+với $h = 1{,}5$ nếu kho đang ở hoặc sắp vào mùa bão, ngược lại $h = 1$. Mùa bão được giả định theo vĩ độ: Bắc Bộ tháng 6–9, Bắc Trung Bộ tháng 8–11, Nam Trung Bộ và Tây Nguyên tháng 9–12, Nam Bộ tháng 10–12. Đây là giả định để chuẩn bị hàng, không phải dự báo thời tiết. Kho chưa xuất hàng trong 30 ngày thì không ước tính.
+
+\subsection{Ước tính nhu cầu theo định mức}
+Mỗi loại nhu yếu phẩm có một định mức theo một trong ba cách: theo nhóm tuổi $q = n_{l} q_{l} + n_{t} q_{t} + n_{g} q_{g}$ (người lớn, trẻ em, người già); cứ $k$ người một đơn vị, $q = \lceil n/k \rceil$; hoặc một lượng cố định cho mỗi yêu cầu. Kết quả được làm tròn lên theo đơn vị của mặt hàng và tính bằng số nguyên để không sai số dấu phẩy động.
+
+\subsection{Gợi ý mức ưu tiên và phát hiện báo trùng}
+\begin{table}[H]
+  \centering
+  \caption{Điểm rủi ro của bộ quy tắc}\label{tab:risk-score}
+  \begin{tabularx}{\textwidth}{|Y|L{3.2cm}|}
+    \hline
+    \centering\textbf{Dấu hiệu} & \centering\arraybackslash\textbf{Điểm} \\ \hline
+    Mắc kẹt do sập, nổ; hoặc mắc kẹt trong khói lửa & 80 \\ \hline
+    Ngập lụt, mắc kẹt, bị cô lập & 25 \\ \hline
+    Có trẻ em & 14–20 \\ \hline
+    Bị thương, chảy máu & 15 \\ \hline
+    Từ 10 người trở lên & 4–12 \\ \hline
+    Có người già & 10 \\ \hline
+    Cần cứu nạn; chỉ cần hàng & 6; 3 \\ \hline
+  \end{tabularx}
+\end{table}
+
+Tổng điểm tối đa 100; từ 70 gợi ý P1, từ 45 gợi ý P2, từ 20 gợi ý P3, còn lại P4. Khi không có dấu hiệu nguy hiểm trong mô tả thì bộ quy tắc không cho điểm. Gợi ý của AI chỉ được làm mức ưu tiên khẩn hơn, không được hạ xuống. Báo cáo có khai nguy hiểm tính mạng hoặc cần cấp cứu không bao giờ bị gợi ý thấp hơn P2.
+
+Hai báo cáo bị đánh dấu có thể trùng khi cùng loại sự cố và loại hỗ trợ, cách nhau không quá 1 km, gửi cách nhau không quá 24 giờ, và mô tả giống hệt hoặc có ít nhất ba từ chung có nghĩa. Điều phối viên so sánh rồi mới liên kết báo trùng.
+
 \section{Phân quyền theo vai trò}
 Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viên giữ vị trí đội trưởng trong một đội, không phải vai trò hệ thống thứ bảy. Quyền được kiểm tra ở API theo vai trò, phạm vi (hệ thống hoặc chiến dịch) và quan hệ với đối tượng. Tài khoản của các nhóm tham gia có thể đồng thời mang vai trò người dân, vì vậy đều có thể gửi SOS cho bản thân hoặc báo giúp người thân. Người thẩm định thực hiện đếm xác nhận độc lập, duyệt biên nhận quyên góp và xử lý phản ánh sai lệch. Quản lý vận hành duyệt điều chỉnh tồn kho, nhưng người đề nghị không được tự duyệt. Điều phối viên xem trạng thái sẵn sàng của đội, đội trưởng cập nhật đội mình, còn quản trị viên có thể tạo và quản lý đội. Quản trị viên không có quyền xem chi tiết người gặp nạn hay người quyên góp.
 \clearpage
@@ -1510,9 +1592,9 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
 
 Backend gồm ba dịch vụ Identity, Response và Logistics, được triển khai bằng NestJS với TypeScript; mỗi dịch vụ sở hữu một cơ sở dữ liệu riêng trên cùng máy chủ PostgreSQL có PostGIS. Identity quản lý tài khoản, phiên đăng nhập và quyền theo phạm vi SYSTEM/CAMPAIGN. Response tiếp nhận SOS, xác minh, đặt ưu tiên, quản lý đội (kể cả đội ngoài), chiến dịch và nhiệm vụ ứng cứu (đơn và gom nhóm theo tuyến). Logistics quản lý quyên góp hiện vật, kiểm đếm độc lập, tồn kho, nhu cầu, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) và trả hàng chưa phát. Các dịch vụ trao đổi qua API REST (Representational State Transfer), không truy cập trực tiếp cơ sở dữ liệu của nhau. Web và Mobile gửi yêu cầu qua Nginx; cổng này định tuyến theo tiền tố dịch vụ và giới hạn tần suất các lời gọi công khai.
 
-NestJS với TypeScript được lựa chọn sau khi so sánh định tính với Spring Boot, Django/DRF (Django REST Framework), FastAPI và Flask. Cách chọn này phù hợp với định hướng dùng TypeScript cho cả máy chủ và ứng dụng khách. PostgreSQL/PostGIS đáp ứng dữ liệu quan hệ, giao dịch tồn kho và truy vấn vị trí. Đây là đánh giá theo nhu cầu đề tài, không phải kết quả so sánh hiệu năng. Tệp bằng chứng được lưu riêng tư trên MinIO Community (profile \texttt{storage}) ở môi trường cục bộ, còn trên môi trường triển khai AWS được lưu trực tiếp vào các bucket Amazon S3 (Simple Storage Service) riêng tư thông qua IAM instance role của máy chủ EC2 (không lưu khóa truy cập tĩnh, liên kết tải có chữ ký hiệu lực 60 giây, ảnh lớn hơn 2048 px được thu gọn bằng \texttt{sharp} trước khi tải lên). Gemini là mô hình AI chính (kèm tùy chọn dự phòng cục bộ Ollama \texttt{qwen3.5:0.8b-q8\_0} ở profile \texttt{ai-fallback} và bảng so sánh song song kết quả AI), mọi đầu ra AI chỉ mang tính tham khảo cho con người rà soát; Open-Meteo cung cấp dự báo mưa và gió 24 giờ theo vị trí.
+NestJS với TypeScript được lựa chọn sau khi so sánh định tính với Spring Boot, Django/DRF (Django REST Framework), FastAPI và Flask. Cách chọn này phù hợp với định hướng dùng TypeScript cho cả máy chủ và ứng dụng khách. PostgreSQL/PostGIS đáp ứng dữ liệu quan hệ, giao dịch tồn kho và truy vấn vị trí. Đây là đánh giá theo nhu cầu đề tài, không phải kết quả so sánh hiệu năng. Tệp bằng chứng được lưu riêng tư trên MinIO Community (profile \texttt{storage}) ở môi trường cục bộ, còn trên môi trường triển khai AWS được lưu trực tiếp vào các bucket Amazon S3 (Simple Storage Service) riêng tư thông qua IAM (Identity and Access Management) instance role của máy chủ EC2 (Elastic Compute Cloud; không lưu khóa truy cập tĩnh, liên kết tải có chữ ký hiệu lực 60 giây, ảnh lớn hơn 2048 px được thu gọn bằng \texttt{sharp} trước khi tải lên). Gemini là mô hình AI chính (kèm tùy chọn dự phòng cục bộ Ollama \texttt{qwen3.5:0.8b-q8\_0} ở profile \texttt{ai-fallback} và bảng so sánh song song kết quả AI), mọi đầu ra AI chỉ mang tính tham khảo cho con người rà soát; Open-Meteo cung cấp dự báo mưa và gió 24 giờ theo vị trí.
 
-Hệ thống được đóng gói bằng một tệp Docker Compose duy nhất. Nginx phục vụ Web và là cổng truy cập API trên cổng 8080; các cổng API, PostgreSQL và MinIO chỉ công bố ở địa chỉ loopback của máy chủ. Cùng tệp Compose còn khai báo profile \texttt{observability} (Prometheus, Alertmanager gửi cảnh báo Telegram, Grafana, node-exporter và postgres-exporter; đường dẫn \texttt{/metrics} chỉ dùng nội bộ và bị Nginx trả về 404 từ bên ngoài) và profile \texttt{ai-fallback} (Ollama). Lệnh đặt lại cơ sở dữ liệu chỉ tác động đến volume PostgreSQL, không xóa tệp trên MinIO hay S3. Trên AWS (EC2 \texttt{t3.medium} sau Cloudflare Tunnel, triển khai tự động qua GitHub Actions, GHCR và SSM có hoàn tác tự động), cơ sở dữ liệu được sao lưu hằng ngày lên bucket S3 riêng (\texttt{backup-s3}/\texttt{restore-s3}) và đã diễn tập khôi phục thành công. Cấu hình một máy chủ này phục vụ trình diễn sản phẩm, chưa được đánh giá về khả năng sẵn sàng cao.
+Hệ thống được đóng gói bằng một tệp Docker Compose duy nhất. Nginx phục vụ Web và là cổng truy cập API trên cổng 8080; các cổng API, PostgreSQL và MinIO chỉ công bố ở địa chỉ loopback của máy chủ. Cùng tệp Compose còn khai báo profile \texttt{observability} (Prometheus, Alertmanager gửi cảnh báo Telegram, Grafana, node-exporter và postgres-exporter; đường dẫn \texttt{/metrics} chỉ dùng nội bộ và bị Nginx trả về 404 từ bên ngoài) và profile \texttt{ai-fallback} (Ollama). Lệnh đặt lại cơ sở dữ liệu chỉ tác động đến volume PostgreSQL, không xóa tệp trên MinIO hay S3. Trên AWS (EC2 \texttt{t3.medium} sau Cloudflare Tunnel, triển khai tự động qua GitHub Actions, GHCR (GitHub Container Registry) và SSM (AWS Systems Manager) có hoàn tác tự động), cơ sở dữ liệu được sao lưu hằng ngày lên bucket S3 riêng (\texttt{backup-s3}/\texttt{restore-s3}) và đã diễn tập khôi phục thành công. Cấu hình một máy chủ này phục vụ trình diễn sản phẩm, chưa được đánh giá về khả năng sẵn sàng cao.
 
 \begin{diagram}[H]
   \centering
@@ -1550,7 +1632,50 @@ Hệ thống được đóng gói bằng một tệp Docker Compose duy nhất. 
 \end{diagram}
 
 \section{Chức năng của các dịch vụ}
-Identity xử lý đăng ký, đăng nhập, đặt lại mật khẩu qua OTP, quản lý phiên và tài khoản, cấp quyền theo phạm vi hệ thống hoặc chiến dịch và ghi nhận thao tác quản trị. Response tiếp nhận SOS cho bản thân hoặc báo giúp hộ gia đình, cho phép theo dõi và bổ sung thông tin, hỗ trợ điều phối viên xác minh, xem xét báo trùng, chọn ưu tiên (kèm gợi ý AI có con người duyệt), quản lý đội, giao nhiệm vụ đơn hoặc gom nhóm theo tuyến và theo dõi kết quả ứng cứu. Logistics tiếp nhận khai báo quyên góp, ghi nhận các lần kiểm đếm và duyệt độc lập trước khi nhập kho; đồng thời quản lý nhu cầu vật tư, cảnh báo thiếu hụt, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng tại từng điểm SOS và xử lý trả lại hàng chưa phát.
+Identity xử lý đăng ký, đăng nhập, đặt lại mật khẩu qua OTP (One-Time Password), quản lý phiên và tài khoản, cấp quyền theo phạm vi hệ thống hoặc chiến dịch và ghi nhận thao tác quản trị. Response tiếp nhận SOS cho bản thân hoặc báo giúp hộ gia đình, cho phép theo dõi và bổ sung thông tin, hỗ trợ điều phối viên xác minh, xem xét báo trùng, chọn ưu tiên (kèm gợi ý AI có con người duyệt), quản lý đội, giao nhiệm vụ đơn hoặc gom nhóm theo tuyến và theo dõi kết quả ứng cứu. Logistics tiếp nhận khai báo quyên góp, ghi nhận các lần kiểm đếm và duyệt độc lập trước khi nhập kho; đồng thời quản lý nhu cầu vật tư, cảnh báo thiếu hụt, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số), xác nhận giao hàng tại từng điểm SOS và xử lý trả lại hàng chưa phát.
+
+\section{Triển khai trên AWS}
+Trên môi trường AWS, người dùng truy cập qua Cloudflare Tunnel nên máy chủ không cần mở cổng công khai. Mỗi bản phát hành được GitHub Actions đóng gói, đẩy lên GHCR và kích hoạt trên máy chủ EC2 qua SSM.
+
+\begin{diagram}[H]
+  \centering
+  \begin{tikzpicture}
+    \node[contbox,minimum width=3.8cm] (user) at (-5.2,0) {Người dùng\\Web $\cdot$ Mobile};
+    \node[contbox,minimum width=3.8cm] (cf) at (0,0) {Cloudflare\\DNS $\cdot$ Tunnel};
+    \node[contbox,minimum width=3.8cm] (gha) at (5.2,0) {GitHub Actions\\$\rightarrow$ GHCR};
+    \node[contbox,minimum width=3.8cm] (nginx) at (0,-3.0) {\textbf{nginx} + Web};
+    \node[contbox,minimum width=3.8cm] (api) at (0,-5.4) {Identity $\cdot$ Response\\$\cdot$ Logistics API};
+    \node[contbox,minimum width=3.8cm] (pg) at (0,-7.8) {PostgreSQL + PostGIS};
+    \node[contbox,minimum width=3.8cm] (mon) at (-5.2,-5.4) {Prometheus\\Alertmanager\\Grafana};
+    \node[contbox,dashed,minimum width=3.8cm] (ai) at (5.2,-5.4) {Ollama\\(AI dự phòng,\\tùy chọn)};
+    \coordinate (hosttop) at (0,-2.0);
+    \begin{scope}[on background layer]
+      \node[draw,thick,dashed,rounded corners=3pt,inner xsep=0.35cm,inner ysep=0.3cm,
+            fit=(mon)(ai)(pg)(hosttop),label={[anchor=north west,font=\small\bfseries,inner sep=4pt]north west:AWS EC2 t3.medium $\cdot$ Docker Compose}] {};
+    \end{scope}
+    \node[database,minimum width=3.6cm] (s3e) at (-3.0,-10.8) {S3: tệp\\bằng chứng};
+    \node[database,minimum width=3.6cm] (s3b) at (3.0,-10.8) {S3: bản\\sao lưu};
+    \node[contbox,minimum width=2.6cm] (tg) at (-6.2,-10.8) {Telegram};
+    \draw[flowarrow] (user) -- (cf);
+    \draw[flowarrow] (cf) -- (nginx);
+    \draw[flowarrow] (gha.south) |- node[flowlabel,pos=0.75,above] {SSM} (nginx.east);
+    \draw[flowarrow] (nginx) -- (api);
+    \draw[flowarrow] (api) -- (pg);
+    \draw[flowarrow] (mon) -- node[flowlabel,above] {metrics} (api);
+    \draw[flowarrow,dashed] (api) -- (ai);
+    \draw[flowarrow] (api.south west) -- ++(-0.5,0) |- ($(s3e.north)+(0,0.7)$) -- (s3e.north);
+    \draw[flowarrow] (pg.east) -| (s3b.north);
+    \draw[flowarrow] (mon.south) -- (mon.south |- tg.north);
+  \end{tikzpicture}
+  \caption{Triển khai hệ thống trên AWS}\label{dia:aws-deployment}
+\end{diagram}
+
+\section{Giám sát vận hành}\label{sec:monitoring}
+Prometheus thu thập số liệu của ba API, PostgreSQL và máy chủ; Alertmanager gửi cảnh báo qua Telegram; Grafana hiển thị tình trạng sao lưu, hàng đợi SOS, hạ tầng, API, cơ sở dữ liệu và AI. Giao diện Grafana yêu cầu đăng nhập. Số liệu trong các hình được ghi nhận ngày 08/12/2026 trên môi trường trình diễn với dữ liệu mẫu, không phải kết quả đo tải.
+
+\webscreenshot{images/grafana-backup-sos-20261208.jpg}{Giám sát sao lưu và trạng thái yêu cầu SOS trên Grafana}{fig:grafana-backup-sos}
+\webscreenshot[0.45]{images/grafana-api-database-20261208.jpg}{Giám sát lưu lượng, lỗi và độ trễ của ba API}{fig:grafana-api}
+\webscreenshot{images/grafana-ai-compare-20261208.jpg}{So sánh Gemini và Ollama trên cùng một yêu cầu SOS}{fig:grafana-ai-compare}
 
 \chapter{TỔ CHỨC DỮ LIỆU}\label{ch:data}
 \section{Nguyên tắc tổ chức dữ liệu}
@@ -1826,10 +1951,10 @@ Người quyên góp xem các đợt tiếp nhận đang mở, khoảng cách đ
 % Kết luận, kiến nghị là phần riêng sau chương cuối, không đánh số chương.
 \frontchapter{KẾT LUẬN, KIẾN NGHỊ}\label{ch:conclusion}
 \section*{Kết quả đạt được}
-Nhóm đã phân tích nhu cầu của các tác nhân, xác định yêu cầu, xây dựng kiến trúc ba dịch vụ và mô hình dữ liệu cho các nghiệp vụ chính. Hệ thống đã hỗ trợ quản lý tài khoản và quyền theo phạm vi SYSTEM/CAMPAIGN (bao gồm điều phối viên phụ), tiếp nhận và điều phối yêu cầu SOS (kèm gợi ý AI từ Gemini và tùy chọn dự phòng cục bộ Ollama có con người rà soát), điều phối đội ứng cứu (nhiệm vụ đơn, gom nhóm nhiều SOS theo tuyến và đội cứu hộ bên ngoài), quản lý chiến dịch, tiếp nhận hàng quyên góp, kiểm đếm độc lập, tồn kho, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) và trả hàng chưa phát. Phương tiện và điểm cứu trợ thuộc yêu cầu ban đầu nhưng chưa được xây dựng. Web và Mobile đã tích hợp đầy đủ các luồng chính theo vai trò, trong đó Mobile hỗ trợ người dân, đội cứu hộ và người thẩm định độc lập; hệ thống cũng đã được triển khai thực tế trên AWS kèm lưu trữ tệp S3, sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager.
+Nhóm đã hoàn thành phần phân tích yêu cầu, thiết kế kiến trúc ba dịch vụ, mô hình dữ liệu và ba thuật toán hỗ trợ chính (gợi ý đội, gộp tuyến, cảnh báo thiếu hàng). Hệ thống đã hỗ trợ quản lý tài khoản và quyền theo phạm vi SYSTEM/CAMPAIGN (bao gồm điều phối viên phụ), tiếp nhận và điều phối yêu cầu SOS (kèm gợi ý AI từ Gemini và tùy chọn dự phòng cục bộ Ollama có con người rà soát), điều phối đội ứng cứu (nhiệm vụ đơn, gom nhóm nhiều SOS theo tuyến và đội cứu hộ bên ngoài), quản lý chiến dịch, tiếp nhận hàng quyên góp, kiểm đếm độc lập, tồn kho, yêu cầu cấp phát vật tư theo nhiệm vụ (mã nhận hàng 6 số) và trả hàng chưa phát. Phương tiện và điểm cứu trợ thuộc yêu cầu ban đầu nhưng chưa được xây dựng. Web và Mobile đã tích hợp đầy đủ các luồng chính theo vai trò, trong đó Mobile hỗ trợ người dân, đội cứu hộ và người thẩm định độc lập; hệ thống cũng đã được triển khai thực tế trên AWS kèm lưu trữ tệp S3, sao lưu/khôi phục S3 và giám sát Prometheus/Grafana/Alertmanager.
 
 \section*{Giới hạn còn lại}
-Sản phẩm đã hỗ trợ các bước chính từ gửi SOS đến theo dõi nhiệm vụ, nhưng mới được sử dụng trong phạm vi trình diễn. Các thao tác trên Web và Mobile chưa được kiểm tra đầy đủ với nhiều nhóm người dùng, thiết bị và điều kiện mạng khác nhau. Khi mất kết nối, người dùng chưa thể tiếp tục toàn bộ công việc rồi tự đồng bộ khi có mạng trở lại; hệ thống cũng chưa có thông báo đẩy để báo ngay khi tình trạng yêu cầu hoặc nhiệm vụ thay đổi.
+Hệ thống đã chạy được các bước chính từ lúc gửi SOS đến khi theo dõi nhiệm vụ, nhưng mới dùng ở mức trình diễn. Các thao tác trên Web và Mobile chưa được kiểm tra đầy đủ với nhiều nhóm người dùng, thiết bị và điều kiện mạng khác nhau. Khi mất kết nối, người dùng chưa thể tiếp tục toàn bộ công việc rồi tự đồng bộ khi có mạng trở lại; hệ thống cũng chưa có thông báo đẩy để báo ngay khi tình trạng yêu cầu hoặc nhiệm vụ thay đổi.
 
 Phần cứu trợ hiện vật tập trung vào tiếp nhận, kiểm đếm độc lập, tồn kho, cấp phát theo nhiệm vụ và trả hàng chưa phát; việc quản lý phương tiện và điểm cứu trợ chưa được xây dựng. Tải ảnh bằng chứng SOS lên S3 và diễn tập khôi phục cơ sở dữ liệu từ bản sao lưu S3 đã được kiểm chứng trên môi trường triển khai AWS, tuy nhiên cần kiểm chứng thêm luồng đính kèm tệp phía Logistics và hoàn tất đo tải hiệu năng k6 lặp lại. Những quy định như mức ưu tiên, phạm vi chia sẻ vị trí và thời gian lưu thông tin cá nhân cũng cần được người có thẩm quyền thống nhất trước khi sử dụng trong thực tế.
 
