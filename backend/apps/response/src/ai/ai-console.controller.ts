@@ -54,6 +54,19 @@ export class AiConsoleController {
     if (action === 'set_shadow' && typeof value === 'boolean') {
       return { ...await this.settings.update({ shadow_enabled: value }, actor), message: value ? 'Đã bật so sánh bóng.' : 'Đã tắt so sánh bóng.' };
     }
+    if (action === 'cancel_comparisons') {
+      const pending = this.advisory.cancelComparisons();
+      return { cancelled: pending, message: pending ? 'Sẽ dừng sau lượt đang chạy.' : 'Không có hàng đợi so sánh nào.' };
+    }
+    if (action === 'compare_all') {
+      if (typeof intervalSeconds !== 'number' || !Number.isInteger(intervalSeconds) || intervalSeconds < 0 || intervalSeconds > 300) {
+        throw consoleError('AI_CONSOLE_INVALID_INPUT', 400, 'Chọn khoảng nghỉ từ 0 đến 300 giây.');
+      }
+      return {
+        ...await this.advisory.startPendingComparisons(intervalSeconds, models, actor),
+        message: 'Đã xếp hàng các SOS chưa so sánh.',
+      };
+    }
     if (action === 'compare_recent') {
       if (typeof count !== 'number' || !Number.isInteger(count) || count < 2 || count > 20 ||
           typeof intervalSeconds !== 'number' || !Number.isInteger(intervalSeconds) || intervalSeconds < 0 || intervalSeconds > 300) {

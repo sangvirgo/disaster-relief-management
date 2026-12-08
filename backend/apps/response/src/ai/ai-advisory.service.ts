@@ -79,16 +79,22 @@ const responseSchema = {
 const OLLAMA_OUTPUT_TOKENS = 640;
 const GEMINI_ADVISORY_OUTPUT_TOKENS = 2048;
 const OLLAMA_COMPARISON_TIMEOUT_MS = 240_000;
+const MAX_QUEUED_COMPARISONS = 500;
 
-/** Same fields as Gemini, with short lists so the local model stops generating early. */
-const ollamaResponseSchema = {
-  ...responseSchema,
-  properties: {
-    ...responseSchema.properties,
-    indicators: { ...responseSchema.properties.indicators, maxItems: 3 },
-    priority_reasons: { ...responseSchema.properties.priority_reasons, maxItems: 2 },
-  },
-};
+/**
+ * The local model writes only what the server cannot derive: the priority label follows from the score, and the
+ * weather sentence is fixed when there is no forecast (see normalizeExtraction). Short lists end generation early.
+ */
+function ollamaResponseSchema(hasWeather: boolean) {
+  const { suggested_priority: _label, weather_impact, ...shared } = responseSchema.properties;
+  const properties = {
+    ...shared,
+    ...(hasWeather ? { weather_impact } : {}),
+    indicators: { ...shared.indicators, maxItems: 2 },
+    priority_reasons: { ...shared.priority_reasons, maxItems: 1 },
+  };
+  return { type: 'OBJECT', properties, required: Object.keys(properties) };
+}
 
 function advisoryPrompt(text: string): string {
   return `Dữ kiện SOS:\n${text}`;
@@ -105,7 +111,7 @@ function geminiRequest(text: string): string {
 function ollamaAdvisoryPrompt(text: string) {
   return {
     prompt: advisoryPrompt(compactOllamaInput(text)), systemPrompt: OLLAMA_SYSTEM_INSTRUCTIONS,
-    responseSchema: ollamaResponseSchema, maxOutputTokens: OLLAMA_OUTPUT_TOKENS,
+    responseSchema: ollamaResponseSchema((JSON.parse(text) as { weather: unknown }).weather !== null), maxOutputTokens: OLLAMA_OUTPUT_TOKENS,
   };
 }
 
@@ -342,6 +348,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   private fallback = getOllamaFallbackConfig();
   private activeSettings?: AiSettings;
   private readonly comparisonRuns = new Set<string>();
+  private cancelRequested = false;
 
   private ollamaOnly(): boolean {
     return this.activeSettings ? this.activeSettings.provider === 'ollama' : ollamaOnly();
@@ -749,6 +756,38 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       'SELECT id FROM assistance_request ORDER BY received_at DESC, id DESC LIMIT $1', [count],
     ) as Array<{ id: string }>;
     if (!requests.length) throw consoleError('AI_COMPARISON_SOS_NOT_FOUND', 404, 'Chưa có SOS để so sánh.');
+    return this.queueRequests(requests, models, intervalSeconds, actor);
+  }
+
+  /**
+   * Queue every SOS that has no measured result for both models with the current prompt, newest first. Provider
+   * failures do not count as measured, so running this again resumes an interrupted or rate-limited queue.
+   */
+  async startPendingComparisons(intervalSeconds: number, requested: unknown, actor: string) {
+    const models = await this.comparisonModels(requested);
+    const requests = await this.dataSource.query(
+      `SELECT r.id FROM assistance_request r
+        WHERE EXISTS (SELECT 1 FROM jsonb_to_recordset($2::jsonb) AS m(provider text, model text)
+          WHERE NOT EXISTS (SELECT 1 FROM ai_advisory_comparison c
+            WHERE c.request_id=r.id AND c.prompt_version=$1 AND c.provider=m.provider AND c.model=m.model
+              AND c.source<>'warmup' AND (c.status='COMPLETED' OR c.error_code='AI_INVALID_OUTPUT')))
+        ORDER BY r.received_at DESC, r.id DESC LIMIT $3`,
+      [ADVISORY_PROMPT_VERSION, JSON.stringify(models), MAX_QUEUED_COMPARISONS],
+    ) as Array<{ id: string }>;
+    if (!requests.length) {
+      throw consoleError('AI_COMPARISON_NOTHING_PENDING', 409, 'Mọi SOS đã được so sánh bằng prompt hiện tại.');
+    }
+    return this.queueRequests(requests, models, intervalSeconds, actor);
+  }
+
+  /** Stop after the pair that is running now; stored results are kept. */
+  cancelComparisons(): number {
+    const pending = this.comparisonRuns.size;
+    if (pending) this.cancelRequested = true;
+    return pending;
+  }
+
+  private queueRequests(requests: Array<{ id: string }>, models: ComparisonModel[], intervalSeconds: number, actor: string) {
     this.requireIdleComparison();
     const runs = requests.map(({ id }) => ({ runId: randomUUID(), input: () => this.comparisonInput(id) }));
     this.queueComparisons(runs, models, actor === 'host' ? 'benchmark' : 'manual', intervalSeconds * 1000);
@@ -791,7 +830,11 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     for (const { runId } of runs) this.comparisonRuns.add(runId);
     void (async () => {
       for (const [index, { runId, input }] of runs.entries()) {
-        if (index > 0 && intervalMs > 0) await delay(intervalMs, undefined, { ref: false });
+        if (index > 0 && intervalMs > 0 && !this.cancelRequested) await delay(intervalMs, undefined, { ref: false });
+        if (this.cancelRequested) {
+          this.comparisonRuns.delete(runId);
+          continue;
+        }
         try {
           await this.persistComparison(runId, await input(), models, source, primary);
         } catch {
@@ -800,6 +843,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
           this.comparisonRuns.delete(runId);
         }
       }
+      this.cancelRequested = false;
     })();
   }
 

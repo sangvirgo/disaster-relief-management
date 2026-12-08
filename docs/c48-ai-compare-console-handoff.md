@@ -114,3 +114,11 @@ The historical fixtures establish one invalid-output path. The more recent faile
 - The dashboard places the two models side by side (see the runbook). Comparison latency for Ollama is measured after preload and warm-up, so it does not show the prompt-reading time an operational cold call pays. State this when quoting the numbers in the report.
 - Checked: full backend and web tests; the opt-in Gemini live check with synthetic cases (8 of 8, two runs); SQL of panels 5, 11, 12 and 13 on PostgreSQL with temporary rows.
 - Not checked: the Ollama prompt against a real model (speed and Vietnamese output quality), and rendering in a live Grafana. Next task: after deployment, run a batch comparison and compare pass rate and latency with the v22 rows.
+
+### v24 follow-up (same day)
+
+The first v23 runs on production showed Ollama at 32–38 s and 2 of 4 results rejected with `PRIORITY_SCORE_PAIR`. The Ollama schema no longer asks for `suggested_priority` (the server derives it from the score) or, without a forecast, for `weather_impact`; it allows 2 indicators and 1 reason. When quoting results, note that the priority label of Ollama is derived, so its label/score consistency is not a model measurement.
+
+### Compare all pending SOS
+
+The comparison form offers "Tất cả SOS chưa so sánh" (`compare_all`) and "Dừng hàng đợi đang chạy" (`cancel_comparisons`). Pending means no completed or invalid-output result for both selected models with the current prompt version; at most 500 per submission, newest first. The queue is still process-local, so a restart or deployment drops it; submitting again resumes. A stop takes effect after the running pair (and after a rest period already under way). Each pair spends one Gemini call from the daily budget. The summary table 3A is grouped by prompt version. The v24 Ollama prompt has not been run against a real model; verify on the deployed dashboard.

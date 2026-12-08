@@ -38,6 +38,27 @@ function comparisonFixture(recent: string[] = [], onPersist?: (data: unknown[]) 
 }
 
 describe('AI model comparison', () => {
+  it('queues only SOS without a measured pair for the current prompt and can stop the queue', async () => {
+    const { worker, query, persisted } = comparisonFixture();
+    const provider = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => String(input).endsWith('/api/tags')
+      ? Response.json({ models: [{ name: 'first:latest', size: 500 }, { name: 'second:latest', size: 500 }] })
+      : Response.json({ message: { content: JSON.stringify(extraction) } }));
+    const base = query.getMockImplementation()!;
+    query.mockImplementation(async (sql: string, parameters?: unknown[]) => (sql.startsWith('SELECT r.id FROM assistance_request r')
+      ? [{ id: requestId }, { id: requestId }] : base(sql, parameters)));
+    try {
+      const models = [{ provider: 'ollama', model: 'first:latest' }, { provider: 'ollama', model: 'second:latest' }];
+      await expect(worker.startPendingComparisons(0, models, 'admin')).resolves.toMatchObject({ count: 2 });
+      expect(worker.cancelComparisons()).toBe(2);
+      await new Promise((resolve) => setImmediate(resolve));
+      await persisted;
+      expect(query.mock.calls.filter(([sql]) => String(sql).startsWith('INSERT INTO ai_advisory_comparison'))).toHaveLength(1);
+      expect(worker.cancelComparisons()).toBe(0);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
   it('sends the same instructions and input to both models and saves failures separately from the advisory', async () => {
     const { worker, query, persisted } = comparisonFixture();
     const timeout = jest.spyOn(AbortSignal, 'timeout');

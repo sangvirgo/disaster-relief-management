@@ -37,7 +37,7 @@ describe('advisory input identity and review', () => {
     await enqueueAiAdvisory({ query } as never, 'request');
     expect(query.mock.calls[1]?.[0]).toContain('INSERT INTO ai_advisory');
     expect(query.mock.calls[1]?.[0]).toContain("$7,'v5'");
-    expect((query.mock.calls[1] as unknown as [string, unknown[]])[1][6]).toBe('v23');
+    expect((query.mock.calls[1] as unknown as [string, unknown[]])[1][6]).toBe('v24');
     expect((query.mock.calls[1] as unknown as [string, unknown[]])[1].slice(0, 3)).toEqual(['request', 4, aiAssessmentHash(facts, 4, 1)]);
   });
 

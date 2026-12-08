@@ -2,7 +2,7 @@
   "uid": "c48-ai-console",
   "title": "Điều khiển và so sánh AI",
   "schemaVersion": 41,
-  "version": 3,
+  "version": 5,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -71,7 +71,7 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "options": {
@@ -116,9 +116,9 @@
         "uid": "c48-prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "options": {
@@ -163,9 +163,9 @@
         "uid": "c48-ai-comparisons"
       },
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 1,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
       "options": {
@@ -224,9 +224,9 @@
         "uid": "c48-ai-comparisons"
       },
       "gridPos": {
-        "x": 18,
+        "x": 14,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "options": {
@@ -262,6 +262,55 @@
           "rawSql": "SELECT count(*) AS runs FROM ai_advisory_comparison WHERE slot = 1 AND source <> 'warmup' AND created_at >= now() - interval '24 hours'"
         }
       ]
+    },
+    {
+      "id": 17,
+      "title": "Đã so sánh · prompt mới nhất",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "c48-ai-comparisons"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
+        "h": 3
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Chưa có dữ liệu",
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "c48-ai-comparisons"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT concat(\n  (SELECT count(DISTINCT request_id) FROM ai_advisory_comparison\n    WHERE source <> 'warmup' AND prompt_version = (SELECT prompt_version FROM ai_advisory_comparison ORDER BY created_at DESC LIMIT 1)),\n  ' / ', (SELECT count(*) FROM assistance_request)) AS \"Tiến độ\""
+        }
+      ],
+      "description": "Số SOS đã có kết quả bằng prompt của lượt so sánh mới nhất, trên tổng số SOS."
     },
     {
       "id": 1,
@@ -586,6 +635,18 @@
                 "value": "20",
                 "label": "20 SOS gần nhất",
                 "type": "string"
+              },
+              {
+                "id": "all",
+                "value": "all",
+                "label": "Tất cả SOS chưa so sánh (prompt mới nhất)",
+                "type": "string"
+              },
+              {
+                "id": "stop",
+                "value": "stop",
+                "label": "Dừng hàng đợi đang chạy",
+                "type": "string"
               }
             ],
             "tooltip": "Chọn một SOS bên dưới khi chạy từng lượt. Khi chạy hàng loạt, hệ thống lấy số SOS gần nhất theo phạm vi đã chọn."
@@ -727,7 +788,7 @@
         },
         "update": {
           "method": "-",
-          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;\n    const count = Number(values.count ?? '1');\n    const intervalSeconds = Number(values.interval_seconds ?? '30');\n    const batch = count > 1;\n    if (!batch && !uuid.test(values.request_id ?? '')) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn một SOS trong danh sách.']);\n      return;\n    }\n    const first = values.first ?? '__default__';\n    const second = values.second ?? '__default__';\n    const useDefaults = first === '__default__' && second === '__default__';\n    if (!useDefaults && (first === '__default__' || second === '__default__' || first === second)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Chọn Mặc định ở cả hai ô hoặc chọn hai mô hình khác nhau.']);\n      return;\n    }\n    const command = batch\n      ? { action: 'compare_recent', count, interval_seconds: intervalSeconds }\n      : { action: 'compare', request_id: values.request_id };\n    if (!useDefaults) command.models = [first, second].map((selection) => {\n      const separator = selection.indexOf(':');\n      return { provider: selection.slice(0, separator), model: selection.slice(separator + 1) };\n    });\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_MODEL_NOT_ALLOWED: 'Mô hình Ollama nằm ngoài danh sách cho phép.',\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_COMPARISON_MODELS_INVALID: 'Hãy chọn hai mô hình khác nhau và hợp lệ.',\n        AI_COMPARISON_PROVIDER_UNAVAILABLE: 'Chưa cấu hình đủ hai mô hình để so sánh.',\n        AI_COMPARISON_BUSY: 'Đang có lượt so sánh khác. Vui lòng thử lại sau.',\n        AI_COMPARISON_SOS_NOT_FOUND: 'Không tìm thấy SOS đã chọn. Hãy làm mới danh sách.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    const result = await response.json();\n    if (!uuid.test(result.run_id ?? '')) throw new Error();\n    const defaults = { request_id: '', first: '__default__', second: '__default__', count: '1', interval_seconds: '30' };\n    context.panel.setFormValue(defaults);\n    context.panel.setInitial(defaults);\n    context.grafana.locationService.partial({ 'var-run_id': result.run_id }, true);\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', batch\n      ? 'Đã xếp hàng ' + result.count + ' SOS. Theo dõi các lượt hoàn tất trong Lịch sử so sánh.'\n      : 'Đã gửi lượt so sánh. Bảng kết quả sẽ tự cập nhật.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
+          "code": "return (async () => {\n  try {\n    const values = context.panel.formValue;\n    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;\n    const count = Number(values.count ?? '1');\n    const intervalSeconds = Number(values.interval_seconds ?? '30');\n    const all = values.count === 'all';\n    const stop = values.count === 'stop';\n    const batch = all || count > 1;\n    if (!batch && !stop && !uuid.test(values.request_id ?? '')) {\n      context.grafana.notifyError(['Điều khiển AI', 'Hãy chọn một SOS trong danh sách.']);\n      return;\n    }\n    const first = values.first ?? '__default__';\n    const second = values.second ?? '__default__';\n    const useDefaults = first === '__default__' && second === '__default__';\n    if (!stop && !useDefaults && (first === '__default__' || second === '__default__' || first === second)) {\n      context.grafana.notifyError(['Điều khiển AI', 'Chọn Mặc định ở cả hai ô hoặc chọn hai mô hình khác nhau.']);\n      return;\n    }\n    const command = stop ? { action: 'cancel_comparisons' }\n      : all ? { action: 'compare_all', interval_seconds: intervalSeconds }\n      : batch\n      ? { action: 'compare_recent', count, interval_seconds: intervalSeconds }\n      : { action: 'compare', request_id: values.request_id };\n    if (!stop && !useDefaults) command.models = [first, second].map((selection) => {\n      const separator = selection.indexOf(':');\n      return { provider: selection.slice(0, separator), model: selection.slice(separator + 1) };\n    });\n    const response = await fetch('/api/datasources/proxy/uid/c48-ai-control/', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(command),\n      signal: AbortSignal.timeout(15000),\n    });\n    if (response.status === 401 || response.status === 403) {\n      context.grafana.notifyError(['Điều khiển AI', 'Không có quyền điều khiển AI. Hãy kiểm tra phiên đăng nhập hoặc liên hệ quản trị viên.']);\n      return;\n    }\n    if (!response.ok) {\n      const result = await response.json().catch(() => null);\n      const messages = {\n        AI_MODEL_NOT_ALLOWED: 'Mô hình Ollama nằm ngoài danh sách cho phép.',\n        AI_OLLAMA_UNAVAILABLE: 'Chưa thể kết nối với Ollama. Hãy kiểm tra cấu hình máy chủ.',\n        AI_MODEL_NOT_INSTALLED: 'Máy chủ chưa có mô hình Ollama đã chọn.',\n        AI_MODEL_TOO_LARGE: 'Mô hình Ollama vượt giới hạn dung lượng 1 GiB.',\n        AI_COMPARISON_MODELS_INVALID: 'Hãy chọn hai mô hình khác nhau và hợp lệ.',\n        AI_COMPARISON_PROVIDER_UNAVAILABLE: 'Chưa cấu hình đủ hai mô hình để so sánh.',\n        AI_COMPARISON_NOTHING_PENDING: 'Mọi SOS đã được so sánh bằng prompt hiện tại.',\n        AI_COMPARISON_BUSY: 'Đang có lượt so sánh khác. Vui lòng thử lại sau.',\n        AI_COMPARISON_SOS_NOT_FOUND: 'Không tìm thấy SOS đã chọn. Hãy làm mới danh sách.',\n        AI_CONSOLE_INVALID_INPUT: 'Giá trị đã chọn không hợp lệ. Vui lòng chọn lại.',\n      };\n      const message = Object.hasOwn(messages, result?.code) ? messages[result.code] : 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.';\n      context.grafana.notifyError(['Điều khiển AI', message]);\n      return;\n    }\n    const result = await response.json();\n    if (stop) {\n      context.grafana.notifySuccess(['Điều khiển AI', result.cancelled ? 'Sẽ dừng sau lượt đang chạy.' : 'Không có hàng đợi so sánh nào.']);\n      return;\n    }\n    if (!uuid.test(result.run_id ?? '')) throw new Error();\n    const defaults = { request_id: '', first: '__default__', second: '__default__', count: '1', interval_seconds: '30' };\n    context.panel.setFormValue(defaults);\n    context.panel.setInitial(defaults);\n    context.grafana.locationService.partial({ 'var-run_id': result.run_id }, true);\n    context.grafana.refresh();\n    context.grafana.notifySuccess(['Điều khiển AI', batch\n      ? 'Đã xếp hàng ' + result.count + ' SOS. Theo dõi các lượt hoàn tất trong Lịch sử so sánh.'\n      : 'Đã gửi lượt so sánh. Bảng kết quả sẽ tự cập nhật.']);\n  } catch {\n    context.grafana.notifyError(['Điều khiển AI', 'Không thể kết nối bảng điều khiển AI. Vui lòng thử lại.']);\n  }\n})();",
           "confirm": true
         },
         "confirmModal": {
@@ -748,7 +809,7 @@
         },
         "sync": false
       },
-      "description": "Chạy hai mô hình trên một SOS mẫu hoặc nhiều SOS mẫu gần nhất. Các lượt hàng loạt chạy lần lượt.",
+      "description": "Chạy hai mô hình trên một SOS, các SOS gần nhất, hoặc tất cả SOS chưa so sánh bằng prompt mới nhất (tối đa 500). Các lượt chạy lần lượt, mỗi SOS khoảng 1–2 phút; deploy hoặc khởi động lại sẽ ngắt hàng đợi, chạy lại để tiếp tục.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -1205,7 +1266,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  model AS \"Mô hình\",\n  count(*) AS \"Số kết quả\",\n  count(*) FILTER (WHERE status = 'COMPLETED') AS \"Hoàn tất\",\n  round(100.0 * count(*) FILTER (WHERE status = 'COMPLETED') / count(*), 1) AS \"Tỉ lệ đạt (%)\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT') AS \"Lỗi đầu ra\",\n  count(*) FILTER (WHERE error_code IS NOT NULL AND error_code <> 'AI_INVALID_OUTPUT') AS \"Lỗi gọi mô hình\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT' AND NOT has_vietnamese) AS \"Lỗi dấu tiếng Việt\",\n  count(*) FILTER (WHERE 'INDICATORS_LENGTH' = ANY(failure_reasons)) AS \"Lỗi độ dài dấu hiệu\",\n  round(avg(latency_ms) FILTER (WHERE status = 'COMPLETED')) AS \"Trung bình\",\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P50\",\n  percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P95\"\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup'\nGROUP BY provider, model\nORDER BY count(*) DESC, provider, model"
+          "rawSql": "SELECT\n  CASE provider WHEN 'gemini' THEN 'Gemini' WHEN 'ollama' THEN 'Ollama' END AS \"Nhà cung cấp\",\n  model AS \"Mô hình\",\n  prompt_version AS \"Prompt\",\n  count(*) AS \"Số kết quả\",\n  count(*) FILTER (WHERE status = 'COMPLETED') AS \"Hoàn tất\",\n  round(100.0 * count(*) FILTER (WHERE status = 'COMPLETED') / count(*), 1) AS \"Tỉ lệ đạt (%)\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT') AS \"Lỗi đầu ra\",\n  count(*) FILTER (WHERE error_code IS NOT NULL AND error_code <> 'AI_INVALID_OUTPUT') AS \"Lỗi gọi mô hình\",\n  count(*) FILTER (WHERE error_code = 'AI_INVALID_OUTPUT' AND NOT has_vietnamese) AS \"Lỗi dấu tiếng Việt\",\n  count(*) FILTER (WHERE 'INDICATORS_LENGTH' = ANY(failure_reasons)) AS \"Lỗi độ dài dấu hiệu\",\n  round(avg(latency_ms) FILTER (WHERE status = 'COMPLETED')) AS \"Trung bình\",\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P50\",\n  percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms > 0 OR status = 'COMPLETED') AS \"P95\"\nFROM ai_advisory_comparison\nWHERE $__timeFilter(created_at) AND source <> 'warmup'\nGROUP BY provider, model, prompt_version\nORDER BY prompt_version DESC, provider, model"
         }
       ]
     },
@@ -1431,7 +1492,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 82
+                "value": 110
               }
             ]
           },
@@ -1706,7 +1767,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 120
+                "value": 170
               }
             ]
           }
