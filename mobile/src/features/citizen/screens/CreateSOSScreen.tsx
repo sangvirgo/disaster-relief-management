@@ -54,7 +54,7 @@ import {
 const MAX_EVIDENCE_FILES = 5;
 
 const INCIDENT_CATEGORY_CODES: IncidentCategoryCode[] = [
-  'FLOOD', 'TRAPPED', 'LANDSLIDE', 'STORM', 'MEDICAL', 'FIRE', 'SUPPLY_SHORTAGE', 'OTHER',
+  'FLOOD', 'TRAPPED', 'LANDSLIDE', 'STORM', 'MEDICAL', 'FIRE', 'OTHER',
 ];
 const INCIDENT_CATEGORY_OPTIONS: SingleChoiceOption<IncidentCategoryCode>[] = INCIDENT_CATEGORY_CODES.map((value) => ({
   value,

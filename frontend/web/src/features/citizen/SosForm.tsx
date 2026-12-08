@@ -23,7 +23,6 @@ const categories = [
   ['FIRE', 'Cháy'],
   ['MEDICAL', 'Cấp cứu y tế'],
   ['TRAPPED', 'Người bị mắc kẹt'],
-  ['SUPPLY_SHORTAGE', 'Thiếu lương thực, nhu yếu phẩm'],
   ['OTHER', 'Khác'],
   ['UNKNOWN', 'Chưa rõ'],
 ] as const;
