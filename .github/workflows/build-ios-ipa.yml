@@ -18,6 +18,8 @@ jobs:
     env:
       # Inlined into the JS bundle at build time; release builds reject non-HTTPS URLs.
       EXPO_PUBLIC_API_BASE_URL: https://${{ vars.APP_HOSTNAME }}/api/v1
+      # Compile Expo iOS modules from source to avoid DYLD symbol mismatch between precompiled XCFrameworks.
+      EXPO_USE_PRECOMPILED_MODULES: '0'
     defaults:
       run:
         shell: bash # enables pipefail
