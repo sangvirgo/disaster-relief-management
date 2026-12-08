@@ -126,3 +126,7 @@ The comparison form offers "Tất cả SOS chưa so sánh" (`compare_all`) and "
 ### v25 and per-SOS evaluation
 
 On v24, 12 production pairs all passed the format checks, but Ollama matched Gemini's priority in only 5: supply-only SOS were rated P1/P2, scores were only 45 or 70, and some summaries added causes. v25 replaces the band list with an ordered decision list and forbids unreported causes. It was tuned on those demo SOS, so agreement measured on the same records is optimistic. The new dashboard section uses Gemini as the reference, not human labels. The former sections 3 and 4 are now 4 and 5.
+
+### v25 rejected, v26 restores the v24 Ollama prompt
+
+v25 on production (10 pairs): format checks passed, but priority matched Gemini in 1 of 10, summaries copied the rule keywords as invented facts (serious injury, unconsciousness, collapsed house), and two SOS with trapped or flooded people were rated P4. v26 is the v24 text again. Do not list danger keywords in the small model's prompt, and do not tune it further without reading real outputs. Format validity does not detect this failure.
