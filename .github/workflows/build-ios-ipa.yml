@@ -1,0 +1,60 @@
+# Unsigned iOS build for sideloading (Sideloadly with a free Apple ID). Manual only; nothing is signed or deployed.
+name: build-ios-ipa
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # Inlined into the JS bundle at build time; release builds reject non-HTTPS URLs.
+      EXPO_PUBLIC_API_BASE_URL: https://${{ vars.APP_HOSTNAME }}/api/v1
+    defaults:
+      run:
+        shell: bash # enables pipefail
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Check API hostname
+        env:
+          APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}
+        run: test -n "$APP_HOSTNAME" || { echo "Repository variable APP_HOSTNAME is not set"; exit 1; }
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the native iOS project (runs pod install)
+        run: npx expo prebuild --platform ios --clean
+      - name: Build Release without code signing
+        run: |
+          xcodebuild -version
+          workspace=$(ls -d ios/*.xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E '(error:|warning: Run script|BUILD )' || { tail -n 100 xcodebuild.log; exit 1; }
+      - name: Package the IPA
+        run: |
+          app=$(ls -d build/Build/Products/Release-iphoneos/*.app)
+          test -f "$app/main.jsbundle"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry Reliva-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reliva-unsigned-ipa
+          path: mobile/Reliva-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
