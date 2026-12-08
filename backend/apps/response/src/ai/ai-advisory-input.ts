@@ -8,7 +8,7 @@ export interface StoredAssessmentFacts extends AiAssessmentFacts {
   latitude: number | null;
   longitude: number | null;
 }
-export const ADVISORY_PROMPT_VERSION = 'v22';
+export const ADVISORY_PROMPT_VERSION = 'v23';
 
 export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: number, workCycle: number): string {
   return aiInputHash(JSON.stringify({

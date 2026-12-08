@@ -2,7 +2,6 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { DataSource } from 'typeorm';
 import { AiAdvisoryService } from '../src/ai/ai-advisory.service';
 import { AiConsoleSettings } from '../src/ai/ai-console-settings';
-import { aiInputHash } from '../src/ai/ai-risk';
 
 const requestId = '00000000-0000-4000-8000-000000000001';
 const extraction = {
@@ -71,11 +70,13 @@ describe('AI model comparison', () => {
       for (const index of [0, 3]) {
         expect(prompts[index]).not.toHaveProperty('messages');
         expect(prompts[index + 1]).toMatchObject({ options: { num_predict: 1, temperature: 0 } });
-        expect(prompts[index + 2]).toMatchObject({ options: { num_predict: 1024, temperature: 0 } });
+        expect(prompts[index + 2]).toMatchObject({ options: { num_predict: 640, temperature: 0 } });
         expect(prompts[index + 1]?.messages).toEqual(prompts[index + 2]?.messages);
       }
       expect(prompts[2]?.messages).toEqual(prompts[5]?.messages);
-      expect(values[2]).toBe(aiInputHash(prompts[2]!.messages[1]!.content.split('\n')[1]!));
+      // The stored hash identifies the full snapshot both providers start from; Ollama receives it with nulls removed.
+      expect(values[2]).toMatch(/^[0-9a-f]{64}$/u);
+      expect(prompts[2]!.messages[1]!.content).not.toContain(':null,"');
       expect(String(values[6])).not.toContain('example@example.com');
       expect(JSON.parse(String(values[7]))).toEqual({ people_affected: 3, children_count: null, elderly_count: null });
       expect(JSON.parse(String(values[6]))).toEqual([
@@ -111,7 +112,7 @@ describe('AI model comparison', () => {
       if (model === 'first:latest') {
         if (!messages && scenario === 'timeout during preload') throw new DOMException('private context', 'TimeoutError');
         if (options.num_predict === 1 && scenario === 'HTTP error during warm-up') return new Response('private context', { status: 500 });
-        if (options.num_predict === 1024 && scenario === 'network error during measurement') throw new TypeError('private context');
+        if (options.num_predict === 640 && scenario === 'network error during measurement') throw new TypeError('private context');
       }
       return Response.json({ message: { content: JSON.stringify(extraction) } });
     });
@@ -138,7 +139,7 @@ describe('AI model comparison', () => {
         models: [{ name: 'first:latest', size: 500 }, { name: 'second:latest', size: 500 }],
       });
       const { model, options } = JSON.parse(String(init?.body));
-      if (model === 'first:latest' && options.num_predict === 1024 && ++attempts === 1) {
+      if (model === 'first:latest' && options.num_predict === 640 && ++attempts === 1) {
         return new Response('Ollama runner failure', { status: 500 });
       }
       return Response.json({ message: { content: JSON.stringify(extraction) } });

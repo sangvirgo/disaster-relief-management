@@ -106,3 +106,11 @@ The CLI benchmark accepts `--interval-seconds=0..300` and keeps its seven synthe
 Two previously captured Gemini fixtures in `docs/backend/seed/fixtures` omit both `suggested_priority` and `weather_impact`. An operational regression test now uses those fixtures without supplying either field by hand. The shared normalization derives a missing priority from an in-range integer score, preserves an explicit priority for consistency validation, and uses the fixed Vietnamese no-forecast sentence when the input forecast is null. A missing weather assessment still fails when forecast data is available. Prompt v21 makes the no-forecast exception explicit and names the actual `weather` input field. Old prompt results retain their recorded version.
 
 The historical fixtures establish one invalid-output path. The more recent failed comparison had no retained extraction, so its exact rule remains unknown. The displayed Ollama HTTP 500 also lacks enough information to determine its cause. Rerun a synthetic SOS after the release and check the time-bounded preload, warm-up and measured calls using the result's error code, HTTP status and phase diagnosis.
+
+
+## 2026-12-08: separate prompts (v23) and dashboard reading order
+
+- `ai-advisory-prompts.ts` holds one prompt per provider. Gemini keeps the full rules, regrouped by output field. Ollama gets a short prompt, an input without nulls and weather bookkeeping, at most 3 indicators and 2 priority reasons, and 640 output tokens. Both pass the same validator. The stored `input_hash` identifies the shared snapshot, not the exact bytes sent to Ollama.
+- The dashboard places the two models side by side (see the runbook). Comparison latency for Ollama is measured after preload and warm-up, so it does not show the prompt-reading time an operational cold call pays. State this when quoting the numbers in the report.
+- Checked: full backend and web tests; the opt-in Gemini live check with synthetic cases (8 of 8, two runs); SQL of panels 5, 11, 12 and 13 on PostgreSQL with temporary rows.
+- Not checked: the Ollama prompt against a real model (speed and Vietnamese output quality), and rendering in a live Grafana. Next task: after deployment, run a batch comparison and compare pass rate and latency with the v22 rows.

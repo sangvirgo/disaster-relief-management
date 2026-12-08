@@ -368,7 +368,7 @@ describe('AI advisory worker lifecycle', () => {
     expect(claimed?.claim_token).toMatch(/^[0-9a-f-]{36}$/u);
     const claim = query.mock.calls.find(([sql]) => String(sql).includes('attempts=attempts+1'));
     expect(claim?.[0]).toContain('claim_token=$2');
-    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v22']);
+    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v23']);
   });
 });
 

@@ -129,5 +129,7 @@ test('AI comparison charts use paired latency, measured time series and outcome 
   assert.match(pair.targets[0].rawSql, /c\.run_id = s\.run_id AND c\.status = 'COMPLETED'/u);
   assert.equal(outcomes?.options.stacking, 'normal');
   assert.match(outcomes.targets[0].rawSql, /count\(\*\) FILTER \(WHERE error_code = 'AI_INVALID_OUTPUT'\)/u);
-  assert.ok([line, pair, outcomes].every((panel) => panel.gridPos.y < panels.find((p) => p.id === 5).gridPos.y));
+  // Reading order: the selected run first, then the multi-run charts used in the report.
+  const detailY = panels.find((p) => p.id === 5).gridPos.y;
+  assert.ok(pair.gridPos.y === detailY && [line, outcomes].every((panel) => panel.gridPos.y > detailY));
 });
