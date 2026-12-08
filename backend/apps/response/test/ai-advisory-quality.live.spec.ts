@@ -32,7 +32,7 @@ const results: Array<Record<string, unknown>> = [];
 (enabled ? describe : describe.skip)('Live coordinator SOS advisory quality (synthetic)', () => {
   afterAll(() => {
     mkdirSync('../test-artifacts/uiux-2026-11-28', { recursive: true });
-    writeFileSync('../test-artifacts/uiux-2026-11-28/ai-advisory-quality-v24.json', JSON.stringify({ prompt_version: 'v24', checked_at: new Date().toISOString(), results }, null, 2));
+    writeFileSync('../test-artifacts/uiux-2026-11-28/ai-advisory-quality-v25.json', JSON.stringify({ prompt_version: 'v25', checked_at: new Date().toISOString(), results }, null, 2));
   });
   it.each(cases)('$id retains source meaning', async (sample) => {
     const worker = new AiAdvisoryService({} as DataSource);

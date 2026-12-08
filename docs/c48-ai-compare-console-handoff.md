@@ -122,3 +122,7 @@ The first v23 runs on production showed Ollama at 32–38 s and 2 of 4 results r
 ### Compare all pending SOS
 
 The comparison form offers "Tất cả SOS chưa so sánh" (`compare_all`) and "Dừng hàng đợi đang chạy" (`cancel_comparisons`). Pending means no completed or invalid-output result for both selected models with the current prompt version; at most 500 per submission, newest first. The queue is still process-local, so a restart or deployment drops it; submitting again resumes. A stop takes effect after the running pair (and after a rest period already under way). Each pair spends one Gemini call from the daily budget. The summary table 3A is grouped by prompt version. The v24 Ollama prompt has not been run against a real model; verify on the deployed dashboard.
+
+### v25 and per-SOS evaluation
+
+On v24, 12 production pairs all passed the format checks, but Ollama matched Gemini's priority in only 5: supply-only SOS were rated P1/P2, scores were only 45 or 70, and some summaries added causes. v25 replaces the band list with an ordered decision list and forbids unreported causes. It was tuned on those demo SOS, so agreement measured on the same records is optimistic. The new dashboard section uses Gemini as the reference, not human labels. The former sections 3 and 4 are now 4 and 5.
