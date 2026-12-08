@@ -1210,8 +1210,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         {selected && !detail && !detailError && <p role="status">Đang tải hồ sơ…</p>}
         {detail && (
           <div className={`sos-detail-split${detail.subject.location ? '' : ' sos-detail-split--nomap'}${mapHidden ? ' sos-detail-split--map-hidden' : ''}${activeTab === 'dispatch' ? ' sos-detail-split--dispatch' : ''}`}>
-          {mapHidden && <button type="button" className="sos-map-show" onClick={toggleMap} title="Hiện bản đồ (phím M)">
-            <span aria-hidden="true">🗺</span> Hiện bản đồ <kbd>M</kbd></button>}
           <div className="sos-detail-split__main">
             <header className="sos-head" data-danger={detail.declared_danger ? 'true' : undefined}>
               <div className="sos-head__title">
@@ -1274,6 +1272,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 })}
               </>}
               </fieldset>
+              {mapHidden && detail.subject.location && <button type="button" className="sos-map-show" onClick={toggleMap} title="Hiện bản đồ (phím M)">
+                <span aria-hidden="true">🗺</span> Hiện bản đồ <kbd>M</kbd></button>}
               </div>
               {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
               <div className="sos-head__sub sos-head__meta">

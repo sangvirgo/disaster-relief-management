@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
-import { grantPermissions, hasPermission, type Grant } from '@c48/identity-contracts/permissions';
+import { grantPermissions, hasPermission, isSubCoordinatorGrant, type Grant } from '@c48/identity-contracts/permissions';
 import { decimalFromUnits, quantityUnits } from '../common/quantity';
 import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import type { ResponseMission } from '../integrations/response/response-mission.client';
@@ -88,7 +88,7 @@ export function supplyActor(grants: readonly Grant[], userId: string, mission: R
   const coordinator = grants.some((grant) => grant.role_code === 'COORDINATOR' &&
     grantPermissions(grant).includes('SUPPLY_REQUEST_CREATE') &&
     (grant.scope_type === 'SYSTEM' ? !grant.campaign_id : Boolean(mission.campaign_id) && grant.campaign_id === mission.campaign_id));
-  if (coordinator) return { onBehalf: true };
+  if (coordinator || (grants.some(isSubCoordinatorGrant) && mission.engaged_user_ids?.includes(userId))) return { onBehalf: true };
   throw new AppError('FORBIDDEN', { status: 403 });
 }
 

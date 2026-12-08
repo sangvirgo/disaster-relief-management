@@ -102,6 +102,9 @@ describe('supply request access', () => {
 
   it('lets a coordinator of the campaign act on behalf of the team', () => {
     expect(supplyActor([{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }], OTHER, mission)).toEqual({ onBehalf: true });
+    const sub = { role_code: 'COORDINATOR' as const, scope_type: 'CAMPAIGN' as const, campaign_id: null };
+    expect(supplyActor([sub], OTHER, { ...mission, engaged_user_ids: [OTHER] })).toEqual({ onBehalf: true });
+    expect(() => supplyActor([sub], OTHER, mission)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
     expect(supplyActor([{ role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: CAMPAIGN }], OTHER, mission)).toEqual({ onBehalf: true });
     expect(() => supplyActor([{ role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: 'other' }], OTHER, mission))
       .toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));

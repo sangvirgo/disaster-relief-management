@@ -43,15 +43,19 @@ export function TeamSkillsForm({ teamId, version, current, skills, onSuccess }: 
     } finally { setBusy(false); }
   }
   return <form className="team-skills-panel" onSubmit={submit}>
-    <div className="team-skills-heading"><div><h3>Kỹ năng của đội</h3><p>Chọn kỹ năng đội hiện có; bỏ chọn để gỡ kỹ năng.</p></div>
-      <span className="chip">{selected.length} kỹ năng</span></div>
+    <div className="team-skills-heading"><div><h3>Kỹ năng của đội</h3><p>Dùng để xét đội có phù hợp với sự cố hay không.</p></div>
+      <span className="team-skills-count">{selected.length}/{skills.length} đã chọn</span></div>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}><SkillChoices skills={skills} selected={selected} onChange={(codes) => {
       setSelected(codes); setError(''); pending.current = null;
     }} /></fieldset>
     {error && <p className="notice error" role="alert">{error}</p>}
-    <button type="submit" className="button team-skills-save" disabled={busy || !skills.length || selected.slice().sort().join(',') === current.slice().sort().join(',')}>
-      {busy ? 'Đang lưu…' : 'Lưu kỹ năng'}
-    </button>
+    <div className="team-skills-footer">
+      {dirty && <span role="status">Có thay đổi chưa lưu</span>}
+      {dirty && <button type="button" className="button secondary" disabled={busy} onClick={() => { setSelected(current); setError(''); pending.current = null; }}>Hoàn tác</button>}
+      <button type="submit" className="button team-skills-save" disabled={busy || !skills.length || !dirty}>
+        {busy ? 'Đang lưu…' : 'Lưu kỹ năng'}
+      </button>
+    </div>
   </form>;
 }
 

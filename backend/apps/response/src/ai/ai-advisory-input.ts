@@ -10,9 +10,9 @@ export interface StoredAssessmentFacts extends AiAssessmentFacts {
 }
 export const ADVISORY_PROMPT_VERSION = 'v26';
 
-export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: number, workCycle: number): string {
+export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: number, workCycle: number, promptVersion = ADVISORY_PROMPT_VERSION): string {
   return aiInputHash(JSON.stringify({
-    schema_version: 'v6', prompt_version: ADVISORY_PROMPT_VERSION, request_version: Number(requestVersion), work_cycle: Number(workCycle),
+    schema_version: 'v6', prompt_version: promptVersion, request_version: Number(requestVersion), work_cycle: Number(workCycle),
     input_mode: 'SANITIZED_NARRATIVE',
     input: buildAiAssessmentInput(facts),
   }));
@@ -20,7 +20,12 @@ export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: numbe
 
 export function isAiAdvisoryFresh(advisory: Record<string, unknown>, facts: AiAssessmentFacts, workCycle: number): boolean {
   const version = Number(advisory.request_version);
-  return Number.isInteger(version) && version > 0 && advisory.input_hash === aiAssessmentHash(facts, version, workCycle);
+  if (!Number.isInteger(version) || version <= 0) return false;
+  // Fresh means the SOS facts are unchanged: a result made with an earlier prompt version stays usable.
+  for (let prompt = Number(ADVISORY_PROMPT_VERSION.slice(1)); prompt > 0; prompt -= 1) {
+    if (advisory.input_hash === aiAssessmentHash(facts, version, workCycle, `v${prompt}`)) return true;
+  }
+  return false;
 }
 
 export async function loadAssessmentFacts(manager: Pick<EntityManager, 'query'>, requestId: string): Promise<StoredAssessmentFacts> {

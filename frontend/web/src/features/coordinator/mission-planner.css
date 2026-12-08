@@ -104,7 +104,6 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-itinerary .workspace-table :is(th,td):nth-child(5) {width:178px;}
 .mission-itinerary .workspace-table :is(th,td):last-child {width:auto;white-space:normal;}
 @media(max-width:600px){.mission-next-stop__heading{align-items:flex-start;flex-direction:column;}.mission-next-stop__heading a{align-self:stretch;text-align:center;}}
-.mission-planner .workspace-table td .route-supply-shortfall {color:#b45309;}
 @media(max-width:600px){.mission-progress__heading{align-items:flex-start;flex-direction:column;}.mission-progress__legend{display:grid;grid-template-columns:1fr 1fr;}}
 
 .mission-planner__direct {
@@ -204,3 +203,30 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
   .route-supply-request .detail-record-table :is(th, td):last-child { width: 112px; }
   .route-supply-request input[type='number'] { width: 100%; min-width: 96px; box-sizing: border-box; }
 }
+
+/* Warehouse stop: request, show the code, move on. */
+.warehouse-pickup { display: grid; gap: 12px; justify-items: start; padding: 16px 18px; border: 1px solid #d6e3f5; border-radius: 12px; }
+.warehouse-pickup > * { max-width: 100%; }
+.warehouse-pickup > section, .warehouse-pickup__problem { justify-self: stretch; }
+.warehouse-pickup h4, .warehouse-pickup p { margin: 0; }
+.warehouse-pickup__steps { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding-left: 18px; font-size: 13.5px; color: #64748b; }
+.warehouse-pickup__steps li[data-state='current'] { color: #1d4ed8; font-weight: 700; }
+.warehouse-pickup__steps li[data-state='done'] { color: #15803d; }
+.warehouse-pickup__code { display: grid; gap: 4px; justify-items: center; justify-self: stretch; padding: 14px; border: 1px dashed #93b4f0; border-radius: 12px; background: #f1f6ff; }
+.warehouse-pickup__code span { font-size: 13px; color: #475569; }
+.warehouse-pickup__code strong { font-size: 36px; line-height: 1.2; letter-spacing: 8px; padding-left: 8px; font-variant-numeric: tabular-nums; color: #1d4ed8; }
+.warehouse-pickup__problem summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: #64748b; }
+.warehouse-pickup__problem[open] > :not(summary) { margin-top: 10px; }
+
+/* Goods per SOS: name, quantity and shortage in aligned columns. */
+.supply-lines { display: grid; grid-template-columns: minmax(0, max-content) max-content max-content; gap: 6px 14px; align-items: center; margin: 0; padding: 0; list-style: none; }
+.supply-lines li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.supply-lines strong { justify-self: end; font-variant-numeric: tabular-nums; }
+.supply-lines em, .stop-state { justify-self: start; padding: 2px 9px; border-radius: 999px; background: #ecfdf3; color: #15803d; font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.supply-lines em[data-short] { background: #fff7ed; color: #b45309; }
+.stop-state { display: inline-block; background: #f1f5f9; color: #475569; }
+.stop-state[data-status='COMPLETED'] { background: #ecfdf3; color: #15803d; }
+.stop-state[data-status='FAILED'] { background: #fef2f2; color: #b91c1c; }
+.stop-state:is([data-status='EN_ROUTE'], [data-status='ON_SCENE']) { background: #eff6ff; color: #1d4ed8; }
+.mission-supply-history, .mission-itinerary { margin-top: 20px; }
+.mission-supply-history h4, .mission-itinerary h4 { margin: 0 0 10px; font-size: 16px; }

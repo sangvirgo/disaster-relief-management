@@ -25,6 +25,8 @@ export interface ResponseMission {
   work_cycle: number;
   member_user_ids: string[];
   leader_user_ids: string[];
+  /** Users with an active engagement in the mission's campaign. */
+  engaged_user_ids?: string[];
 }
 
 function unavailable(): AppError {
@@ -87,6 +89,7 @@ export class LogisticsResponseMissionClient {
       work_cycle: value.work_cycle as number,
       member_user_ids: members as string[],
       leader_user_ids: leaders as string[],
+      ...(Array.isArray(value.engaged_user_ids) ? { engaged_user_ids: value.engaged_user_ids.filter((user): user is string => typeof user === 'string') } : {}),
     };
   }
 }

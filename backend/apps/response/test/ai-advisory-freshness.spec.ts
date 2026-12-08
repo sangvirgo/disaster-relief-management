@@ -27,6 +27,12 @@ describe('advisory input identity and review', () => {
     expect(isAiAdvisoryFresh({ input_hash: a, request_version: 4 }, facts, 2)).toBe(false);
   });
 
+  it('keeps an advisory made with an earlier prompt version while the facts are unchanged', () => {
+    const older = { input_hash: aiAssessmentHash(facts, 4, 1, 'v23'), request_version: 4 };
+    expect(isAiAdvisoryFresh(older, facts, 1)).toBe(true);
+    expect(isAiAdvisoryFresh(older, { ...facts, peopleAffected: 20 }, 1)).toBe(false);
+  });
+
   it('invalidates an advisory when its sanitized description changes', () => {
     const inputHash = aiAssessmentHash(facts, 4, 1);
     expect(isAiAdvisoryFresh({ input_hash: inputHash, request_version: 4 }, { ...facts, description: 'Có người bất tỉnh.' }, 1)).toBe(false);

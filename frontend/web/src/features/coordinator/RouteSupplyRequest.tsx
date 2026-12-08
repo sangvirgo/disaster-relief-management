@@ -10,7 +10,6 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [message,setMessage]=useState('');
   const keys=useRef(new Map<string,string>());
   const signature=targets.map(t=>t.request_id).sort().join(',');
   useEffect(()=>{
@@ -23,7 +22,7 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
     return ()=>{live=false;};
   },[open,missionId,signature]);
   async function send(){
-    if(busy)return;setBusy(true);setError('');setMessage('');
+    if(busy)return;setBusy(true);setError('');
     try{
       if(targets.some(target=>!lines.some(l=>l.request_id===target.request_id && Number(l.quantity)>0)))
         throw new Error('Mỗi SOS cần ít nhất một vật phẩm có số lượng lớn hơn 0.');
@@ -31,13 +30,12 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
       const body={mission_id:missionId,warehouse_id:warehouseId,lines:lines.filter(l=>Number(l.quantity)>0).map(({request_id,item_id,quantity})=>({request_id,item_id,quantity}))};
       const hash=JSON.stringify(body);if(!keys.current.has(hash))keys.current.set(hash,newCommandKey());
       await api('logistics','/supply-requests',{method:'POST',body,idempotencyKey:keys.current.get(hash)!});
-      setMessage('Đã gửi một phiếu hàng cho cả nhiệm vụ. Dùng mã nhận hàng chung tại kho.');setOpen(false);onSent();
+      setOpen(false);onSent();
     }catch(c){setError(c instanceof Error?c.message:'Chưa gửi được yêu cầu hàng.');}
     finally{setBusy(false);}
   }
   return <section className="route-supply-request">
     {!open && targets.length>0 && <button type="button" className="button primary" onClick={()=>setOpen(true)}>Yêu cầu hàng cho cả nhiệm vụ</button>}
-    {message && <p className="notice" role="status">{message}</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
     {open && <>
       <h4>Hàng cần mang theo cho tuyến nhiệm vụ</h4>

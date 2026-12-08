@@ -11,6 +11,7 @@ import { MISSION_VIEW_STATUSES, MissionMineQueryDto, MissionPageQueryDto } from 
 import { MISSIONS_CONFIG, MissionsConfig } from './missions.config';
 import { canAccessRequest } from '../requests/request-scope';
 import { searchPattern } from '@c48/technical/pagination/search';
+import { ENGAGEMENT_TTL_MINUTES } from '../requests/engagement-ttl';
 
 interface MissionRow extends Record<string, unknown> {
   id: string;
@@ -111,8 +112,15 @@ export class MissionsQueriesService {
       'SELECT user_id,member_role FROM team_member WHERE team_id=$1 AND left_at IS NULL ORDER BY user_id',
       [row.team_id],
     ) as Array<{ user_id: string; member_role: string }>;
+    // Engagements live only in Response; Logistics needs them to recognise a sub-coordinator.
+    const engaged = row.campaign_id ? await this.dataSource.query(
+      `SELECT DISTINCT ce.user_id FROM campaign_engagement ce JOIN campaign c ON c.id=ce.campaign_id
+        WHERE ce.campaign_id=$1 AND c.status='ACTIVE' AND ce.ended_at IS NULL
+          AND ce.last_active_at > now()-interval '${ENGAGEMENT_TTL_MINUTES} minutes'`, [row.campaign_id],
+    ) as Array<{ user_id: string }> : [];
     return {
       id: row.id,
+      ...(engaged.length ? { engaged_user_ids: engaged.map((entry) => entry.user_id) } : {}),
       ...(forPickup ? { blocked_pickup_request_ids: row.blocked_pickup_request_ids } : {}),
       // External teams bring their own supplies; Logistics refuses supply requests for them.
       ...((row as unknown as { team_reporting_mode?: string }).team_reporting_mode === 'COORDINATOR' ? { external_team: true } : {}),
