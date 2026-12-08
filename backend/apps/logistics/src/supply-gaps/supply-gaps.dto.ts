@@ -61,3 +61,11 @@ export class DismissSupplyGapDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90)
   dismissed_days?: number;
 }
+
+export class AddPrepareWarningDto {
+  @IsUUID('all')
+  warehouse_id!: string;
+
+  @IsUUID('all')
+  item_id!: string;
+}

@@ -8,6 +8,7 @@ export const SUPPLY_GAP_REASON_COPY: Record<GapReasonCode, string> = {
   CAMPAIGN_CONTENTION: 'Nhiều chiến dịch cùng dùng kho này và cùng cần mặt hàng này.',
   BACKUP_STOCK_AVAILABLE: 'Kho dự phòng của chiến dịch có đủ tồn kho để hỗ trợ. Người quản lý có thể cân nhắc điều phối.',
   DRIVE_PLEDGE_APPLIED: 'Đã trừ số lượng còn lại của đợt quyên góp đang mở hoặc đã được chấp nhận.',
+  MANUAL_PREPARE: 'Người quản lý thêm để chuẩn bị trước; chưa phải thiếu hàng theo nhu cầu.',
 };
 
 export interface SupplyGapReasonView {

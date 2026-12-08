@@ -15,7 +15,7 @@ import {
   buildDriveDraft, calculateWarehouseGaps, GapSeverity, ItemScale, NeedFact, NeedSource, PledgeFact, reopensAfterDismissal,
   StockFact, WarehouseGap, WarehouseGapInput,
 } from './supply-gap.calculator';
-import { AcceptSupplyGapDto, AcceptSupplyGapOverridesDto, DismissSupplyGapDto } from './supply-gaps.dto';
+import { AcceptSupplyGapDto, AcceptSupplyGapOverridesDto, AddPrepareWarningDto, DismissSupplyGapDto } from './supply-gaps.dto';
 import {
   assertSupplyGapOpen, readSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_LIVE_NEED_STATUSES, SUPPLY_GAP_PRIMARY_STATUSES,
 } from './supply-gaps.helpers';
@@ -162,6 +162,34 @@ export class SupplyGapsService {
     const session = await this.sessions.require(request);
     requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
     return this.recompute();
+  }
+
+  /**
+   * A YELLOW "prepare ahead" warning chosen by a manager. It carries no demand and no shortage, so it cannot become a
+   * drive by itself. Repeating it, or adding over an open computed gap, changes nothing.
+   */
+  async addPrepareWarning(dto: AddPrepareWarningDto, request: Request): Promise<{ added: boolean }> {
+    const session = await this.sessions.require(request);
+    requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    return this.dataSource.transaction(async (manager) => {
+      const found = await manager.query(
+        `SELECT COALESCE(b.on_hand - b.reserved,0)::text AS available
+           FROM warehouse w CROSS JOIN item i
+           LEFT JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=i.id
+          WHERE w.id=$1 AND i.id=$2 AND w.status='ACTIVE' AND i.status='ACTIVE'`,
+        [dto.warehouse_id, dto.item_id],
+      ) as Array<{ available: string }>;
+      if (!found[0]) throw new AppError('NOT_FOUND', { status: 404 });
+      const rows = await manager.query(
+        `INSERT INTO supply_gap (warehouse_id,item_id,demand,supply,gap_qty,severity,reason_codes,draft)
+         VALUES ($1,$2,0,GREATEST($3::numeric,0),0,'YELLOW',ARRAY['MANUAL_PREPARE'],'{}'::jsonb)
+         ON CONFLICT (warehouse_id,item_id) WHERE status='OPEN' DO NOTHING
+         RETURNING id`,
+        [dto.warehouse_id, dto.item_id, found[0].available],
+      ) as Array<{ id: string }>;
+      if (rows[0]) await writeAudit(manager, session.userId, 'SUPPLY_GAP_OPENED', rows[0].id, null, { status: 'OPEN', severity: 'YELLOW' }, 'MANUAL_PREPARE');
+      return { added: Boolean(rows[0]) };
+    });
   }
 
   async accept(id: string, dto: AcceptSupplyGapDto, request: SupplyGapCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
@@ -475,7 +503,7 @@ export class SupplyGapsService {
   private async expireMissing(manager: EntityManager, warehouseId: string, keepItemIds: string[]): Promise<void> {
     const result = await manager.query(
       `UPDATE supply_gap SET status='EXPIRED', version=version+1, computed_at=now(), updated_at=now()
-        WHERE warehouse_id=$1 AND status='OPEN' AND NOT (item_id = ANY($2::uuid[]))
+        WHERE warehouse_id=$1 AND status='OPEN' AND NOT (item_id = ANY($2::uuid[])) AND NOT ('MANUAL_PREPARE' = ANY(reason_codes))
         RETURNING id, severity`,
       [warehouseId, keepItemIds],
     ) as Array<{ id: string; severity: GapSeverity }> | [Array<{ id: string; severity: GapSeverity }>, number];

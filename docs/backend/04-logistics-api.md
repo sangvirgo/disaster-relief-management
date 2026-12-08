@@ -248,6 +248,8 @@ gap        = demand - supply
 
 **Advice** (`POST /supply-gaps/ai-advice`, `SUPPLY_GAP_VIEW`, read-only): covers at most 5 OPEN gaps (RED first). Gemini answers; the local Ollama model is the hedged backup (starts after 8 s or on failure); stock rules answer when both fail (`source` = `GEMINI` | `OLLAMA` | `RULES`). The model only orders gaps, picks `OPEN_DRIVE` | `USE_BACKUP` | `MONITOR`, gives a short reason and (Gemini only) names catalog items to prepare. Quantities and days of stock come from the server. Actions that contradict the stock facts and reasons containing figures are replaced by the rule. No personal data is sent. Days of stock uses issues of the last 30 days, ×1.5 in the assumed regional storm months.
 
+**Prepare-ahead warning** (`POST /supply-gaps/prepare` `{warehouse_id,item_id}`, `SUPPLY_GAP_MANAGE`): opens a YELLOW row with reason `MANUAL_PREPARE`, no demand and no shortage. Repeating it, or an existing OPEN row, returns `added=false`. The recompute job never expires it; a computed gap for the same warehouse and item replaces it. It is closed by dismissing it.
+
 **Scheduler:** `SupplyGapScheduler` runs the recompute every 15 minutes through the shared `JobRunner` (advisory lock per job name). Environment `C48_SUPPLY_GAP_JOB_ENABLED`: unset or `true` enables it, `false` disables it, and any other value fails startup. Recompute is not hooked into need or stock commands in this step. The scheduler covers the 15-minute cadence.
 
 **Permissions:** `SUPPLY_GAP_VIEW` (OPERATIONS_MANAGER only, read-only; user decision 2026-11-22) for the GET routes. `SUPPLY_GAP_MANAGE` (OPERATIONS_MANAGER, SYSTEM scope) for accept and dismiss. Both need a SYSTEM grant, because a warehouse gap is not scoped to one campaign.

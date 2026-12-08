@@ -6,7 +6,9 @@ import { decimalFromUnits } from '../common/quantity';
 export type GapSeverity = 'YELLOW' | 'RED';
 export type GapReasonCode =
   | 'DEMAND_EXCEEDS_SUPPLY' | 'NO_STOCK_AT_WAREHOUSE' | 'NEAR_CAPACITY' | 'CAMPAIGN_CONTENTION'
-  | 'BACKUP_STOCK_AVAILABLE' | 'DRIVE_PLEDGE_APPLIED';
+  | 'BACKUP_STOCK_AVAILABLE' | 'DRIVE_PLEDGE_APPLIED'
+  /** Added by a manager, not computed. The recompute job never expires it. */
+  | 'MANUAL_PREPARE';
 export type NeedSource = 'DECLARED' | 'ESTIMATED' | 'CONFIRMED';
 
 /** Warning threshold: demand / supply >= 4 / 5 (0.8). */

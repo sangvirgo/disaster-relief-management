@@ -236,6 +236,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
         summary={<><strong>{items.length}</strong> đề xuất trên trang</>}
         actions={<><SupplyGapAdvice canManage={canManage} campaignName={campaignName}
+          warehouses={[...refs.warehouses]} onAdded={() => setRevision((value) => value + 1)}
           onOpenGap={(id, accept) => { setNotice(''); setAction(accept ? 'accept' : null); setSelectedId(id); }} />{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} onClick={()=>void refreshGaps()}>{refreshing ? 'Đang cập nhật cảnh báo…' : 'Cập nhật cảnh báo thiếu hàng'}</button>}</>} />
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}

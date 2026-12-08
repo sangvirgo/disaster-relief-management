@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { formatQuantity } from '../../i18n/quantity';
@@ -31,10 +32,22 @@ const sourceText = {
   RULES: 'Hiện chưa gọi được AI; đây là gợi ý theo quy tắc tồn kho.',
 };
 
-export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaignName, onOpenGap }: {
+export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaignName, warehouses, onOpenGap, onAddWarning }: {
   advice: Advice; generatedAt: string; canManage: boolean; campaignName: (id: string) => string;
   onOpenGap: (gapId: string, accept: boolean) => void;
+  warehouses: [string, string][];
+  /** Resolves to a message to show; rejects with a Vietnamese API error. */
+  onAddWarning: (warehouseId: string, itemId: string) => Promise<string>;
 }) {
+  const [warehouseId, setWarehouseId] = useState('');
+  const [busyItem, setBusyItem] = useState('');
+  const [message, setMessage] = useState('');
+  async function add(itemId: string) {
+    setBusyItem(itemId); setMessage('');
+    try { setMessage(await onAddWarning(warehouseId, itemId)); }
+    catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Chưa thêm được cảnh báo.'); }
+    finally { setBusyItem(''); }
+  }
   return <div className="supply-advice">
     <p className="notice">{sourceText[advice.source]} Người quản lý quyết định. Lập lúc {generatedAt}.</p>
     {advice.weather_warnings.length > 0 && <p className="notice warning">Đang có cảnh báo thời tiết: {advice.weather_warnings.join(', ')}.</p>}
@@ -70,8 +83,17 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
     {advice.prepare_items.length > 0 && <section className="supply-advice__prepare">
       <h3>Nên chuẩn bị thêm</h3>
       <p className="muted">Chưa thiếu, nhưng nên có sẵn trong mùa bão hoặc khi có cảnh báo.</p>
+      {canManage && <label className="supply-advice__warehouse">Kho cần chuẩn bị
+        <select value={warehouseId} onChange={(event) => { setWarehouseId(event.target.value); setMessage(''); }}>
+          <option value="">Chọn kho để thêm cảnh báo</option>
+          {warehouses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>}
+      {message && <p className="notice" role="status">{message}</p>}
       <ul>{advice.prepare_items.map((item) => <li key={item.item_id}>
         <span>{item.name}</span>
+        {canManage && <button type="button" className="button" disabled={!warehouseId || Boolean(busyItem)} onClick={() => void add(item.item_id)}>
+          {busyItem === item.item_id ? 'Đang thêm…' : 'Thêm vào cảnh báo'}</button>}
         {canManage && <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&new_drive_item=${encodeURIComponent(item.item_id)}`}>Tạo đợt quyên góp</a>}
       </li>)}</ul>
     </section>}

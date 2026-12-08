@@ -4,7 +4,7 @@ import {
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import { noStore, markIdempotentReplay as replay } from '@c48/technical/http/response-headers';
-import { AcceptSupplyGapDto, DismissSupplyGapDto, SupplyGapQueryDto } from './supply-gaps.dto';
+import { AcceptSupplyGapDto, AddPrepareWarningDto, DismissSupplyGapDto, SupplyGapQueryDto } from './supply-gaps.dto';
 import { SupplyGapCommandRequest, SupplyGapsService } from './supply-gaps.service';
 import { SupplyGapQueriesService } from './supply-gap-queries.service';
 import { SupplyGapAdviceService } from './supply-gap-advice.service';
@@ -43,6 +43,13 @@ export class SupplyGapsController {
   advice(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.advisor.advise(request);
+  }
+
+  @Post('prepare')
+  @HttpCode(HttpStatus.OK)
+  prepare(@Body() dto: AddPrepareWarningDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.gaps.addPrepareWarning(dto, request);
   }
 
   @Post(':id/accept')
