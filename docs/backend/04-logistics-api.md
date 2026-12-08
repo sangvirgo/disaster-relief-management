@@ -246,6 +246,8 @@ gap        = demand - supply
 
 **Cooldown after dismissal:** a dismissed RED gap reopens only when the current RED gap is at least 1.25 × the dismissed gap. A dismissed YELLOW warning reopens only when it becomes RED. The cooldown ends at `dismissed_until`, after which the gap may reopen normally.
 
+**Advice** (`POST /supply-gaps/ai-advice`, `SUPPLY_GAP_VIEW`, read-only): covers at most 5 OPEN gaps (RED first). Gemini answers; the local Ollama model is the hedged backup (starts after 8 s or on failure); stock rules answer when both fail (`source` = `GEMINI` | `OLLAMA` | `RULES`). The model only orders gaps, picks `OPEN_DRIVE` | `USE_BACKUP` | `MONITOR`, gives a short reason and (Gemini only) names catalog items to prepare. Quantities and days of stock come from the server. Actions that contradict the stock facts and reasons containing figures are replaced by the rule. No personal data is sent. Days of stock uses issues of the last 30 days, ×1.5 in the assumed regional storm months.
+
 **Scheduler:** `SupplyGapScheduler` runs the recompute every 15 minutes through the shared `JobRunner` (advisory lock per job name). Environment `C48_SUPPLY_GAP_JOB_ENABLED`: unset or `true` enables it, `false` disables it, and any other value fails startup. Recompute is not hooked into need or stock commands in this step. The scheduler covers the 15-minute cadence.
 
 **Permissions:** `SUPPLY_GAP_VIEW` (OPERATIONS_MANAGER only, read-only; user decision 2026-11-22) for the GET routes. `SUPPLY_GAP_MANAGE` (OPERATIONS_MANAGER, SYSTEM scope) for accept and dismiss. Both need a SYSTEM grant, because a warehouse gap is not scoped to one campaign.

@@ -300,6 +300,10 @@ services:
       GEMINI_MODEL: '${GEMINI_MODEL:-gemini-3.5-flash-lite}'
       GEMINI_BACKUP_MODEL: '${GEMINI_BACKUP_MODEL-gemini-3.1-flash-lite}'
       GEMINI_DAILY_CALL_LIMIT: '${GEMINI_DAILY_CALL_LIMIT:-2000}'
+      # Backup model for supply-gap advice (profile `ai-fallback`). Empty values disable it.
+      OLLAMA_BASE_URL: '${OLLAMA_BASE_URL:-}'
+      OLLAMA_MODEL: '${OLLAMA_MODEL:-}'
+      OLLAMA_NUM_CTX: '${OLLAMA_NUM_CTX:-4096}'
       INTROSPECT_TIMEOUT_MS: '${INTROSPECT_TIMEOUT_MS:-500}'
     ports:
       - '127.0.0.1:3003:3003'

@@ -8,6 +8,7 @@ import { SupplyGapQueriesService } from './supply-gap-queries.service';
 import { loadSupplyGapJobConfig, SUPPLY_GAP_JOB_CONFIG, SupplyGapScheduler } from './supply-gap-scheduler.service';
 import { SupplyGapsController } from './supply-gaps.controller';
 import { SupplyGapsService } from './supply-gaps.service';
+import { SupplyGapAdviceService } from './supply-gap-advice.service';
 
 @Module({
   imports: [LogisticsAuthModule, ResponseCampaignModule, CampaignWarehouseModule, DrivesModule],
@@ -16,6 +17,7 @@ import { SupplyGapsService } from './supply-gaps.service';
     IdempotencyService,
     SupplyGapsService,
     SupplyGapQueriesService,
+    SupplyGapAdviceService,
     { provide: SUPPLY_GAP_JOB_CONFIG, useFactory: () => loadSupplyGapJobConfig() },
     SupplyGapScheduler,
   ],

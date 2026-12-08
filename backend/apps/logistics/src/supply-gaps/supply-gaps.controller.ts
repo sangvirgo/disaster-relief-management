@@ -7,12 +7,14 @@ import { noStore, markIdempotentReplay as replay } from '@c48/technical/http/res
 import { AcceptSupplyGapDto, DismissSupplyGapDto, SupplyGapQueryDto } from './supply-gaps.dto';
 import { SupplyGapCommandRequest, SupplyGapsService } from './supply-gaps.service';
 import { SupplyGapQueriesService } from './supply-gap-queries.service';
+import { SupplyGapAdviceService } from './supply-gap-advice.service';
 
 @Controller('supply-gaps')
 export class SupplyGapsController {
   constructor(
     private readonly gaps: SupplyGapsService,
     private readonly queries: SupplyGapQueriesService,
+    private readonly advisor: SupplyGapAdviceService,
   ) {}
 
   @Get()
@@ -33,6 +35,14 @@ export class SupplyGapsController {
   refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.gaps.refresh(request);
+  }
+
+  /** Advice only (Gemini, then the local model, then stock rules); it creates and changes nothing. */
+  @Post('ai-advice')
+  @HttpCode(HttpStatus.OK)
+  advice(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.advisor.advise(request);
   }
 
   @Post(':id/accept')

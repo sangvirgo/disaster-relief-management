@@ -231,3 +231,12 @@ describe('extractNeedLines fallback chain', () => {
     expect(lines).toEqual([{ category: 'FOOD', item_id: riceId }]);
   });
 });
+
+describe('goods the household still has', () => {
+  it('asks the model instead of name matching, which would request them too', async () => {
+    const call = jest.fn(async () => ({ item_ids: [riceId], unmatched_terms: [] }));
+    const result = await extractNeedLines({ text: 'Còn nước uống nhưng hết gạo', catalog, norms }, deps({ gemini: { model: 'm', call } }));
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(result.lines).toHaveLength(1);
+  });
+});
