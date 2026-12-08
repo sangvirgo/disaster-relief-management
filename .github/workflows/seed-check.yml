@@ -1,0 +1,29 @@
+# Runs the real migrations and demo seed (with its assertions) on a throwaway runner, so a broken seed is found before
+# anyone presses reset-demo.
+name: seed-check
+
+on:
+  push:
+    paths: ['docs/backend/seed/**', 'backend/scripts/db/**', '.github/workflows/seed-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Create a throwaway backend/.env
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          node scripts/dev/gen-keys.mjs >/dev/null
+          echo "SEED_PASSWORD=$(openssl rand -hex 12)" >> .env
+      - name: Migrate and seed
+        run: bash backend/scripts/db/seed
