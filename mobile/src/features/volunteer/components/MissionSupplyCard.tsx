@@ -1,8 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Package, Navigation } from 'lucide-react-native';
 import {
-  CatalogItemOption, LogisticsApi, MissionSupply, SupplyStatus, SupplySuggestionLine, SupplyTeamRequest,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Navigation,
+  Package,
+  PackagePlus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react-native';
+import {
+  CatalogItemOption,
+  LogisticsApi,
+  MissionSupply,
+  SupplyStatus,
+  SupplySuggestionLine,
+  SupplyTeamRequest,
 } from '../../../api/logisticsApi';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
@@ -12,21 +27,27 @@ import { THEME } from '../../../constants/theme';
 import { generateUUID } from '../../../utils/secureStore';
 
 const STATUS_LABELS: Record<SupplyStatus, string> = {
-  READY: 'Chờ nhận hàng',
+  READY: 'Chờ nhận tại kho',
   HANDED_OVER: 'Đã nhận hàng',
   CANCELLED: 'Đã hủy',
   EXPIRED: 'Hết hạn nhận',
 };
 
 const BASIS_LABELS: Record<SupplySuggestionLine['basis'], string> = {
-  AI_TEXT: 'AI gợi ý từ nội dung SOS',
+  AI_TEXT: 'Gợi ý từ mô tả SOS',
   NORM: 'Theo định mức số người',
   CONFIRMED: 'Nhu cầu đã xác nhận',
 };
 
 const LIVE_MISSION = ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'];
 
-type DraftLine = { item_id: string; item_name: string; unit_name: string; quantity: string; basis?: SupplySuggestionLine['basis'] };
+type DraftLine = {
+  item_id: string;
+  item_name: string;
+  unit_name: string;
+  quantity: string;
+  basis?: SupplySuggestionLine['basis'];
+};
 
 function formatQuantity(value: string): string {
   if (!/^\d+(?:\.\d+)?$/.test(value)) return value;
@@ -69,58 +90,157 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
     setLoading(true);
     setError('');
     LogisticsApi.getMissionSupply(missionId, undefined, cursor)
-      .then((value) => { if (live) { setData(value); setHidden(false); setError(''); } })
+      .then((value) => {
+        if (live) {
+          setData(value);
+          setHidden(false);
+          setError('');
+        }
+      })
       .catch((cause: unknown) => {
         if (!live) return;
         if (isApiErrorCode(cause, 'FORBIDDEN')) setHidden(true);
         else setError(getApiErrorMessage(cause, 'Không tải được thông tin hàng cứu trợ.'));
       })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
   }, [missionId, missionStatus, revision, cursor]);
 
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
-  const last = data?.items.find((item) => item.status !== 'READY') ?? null;
-  const received = data?.items.filter(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at) ?? [];
-  const settlement = received.find(item => item.id === settlingId)
-    ?? received.find(item => !item.returns?.length)
-    ?? received.find(item => item.returns?.some(entry => entry.status === 'REQUESTED')) ?? received[0];
+  const received = data?.items.filter((item) => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at) ?? [];
+  const settlement =
+    received.find((item) => item.id === settlingId) ??
+    received.find((item) => !item.returns?.length) ??
+    received.find((item) => item.returns?.some((entry) => entry.status === 'REQUESTED')) ??
+    received[0] ??
+    null;
+  const last = settlement ?? data?.items.find((item) => item.status !== 'READY') ?? null;
   const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   const nextCursor = data?.more ? data.cursor : undefined;
+  const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
+
+  const headerBadge = open
+    ? { label: 'Chờ nhận tại kho', bg: THEME.colors.warning.bg, color: THEME.colors.warning.dark }
+    : settlement
+      ? returnOnly
+        ? { label: 'Cần xử lý trả hàng', bg: THEME.colors.warning.bg, color: THEME.colors.warning.dark }
+        : { label: 'Đã nhận · Chờ giao', bg: THEME.colors.primary.bg, color: THEME.colors.primary.dark }
+      : isDelivered
+        ? { label: 'Đã giao hàng', bg: THEME.colors.success.bg, color: THEME.colors.success.dark }
+        : last
+          ? { label: STATUS_LABELS[last.status], bg: THEME.colors.surface.background, color: THEME.colors.text.secondary }
+          : null;
 
   return (
     <View style={styles.card}>
       <View style={styles.headRow}>
-        <Package size={18} color={THEME.colors.primary.main} />
-        <Text style={styles.title}>HÀNG CỨU TRỢ CHO NHIỆM VỤ</Text>
+        <View style={styles.headLeft}>
+          <View style={styles.headIconBox}>
+            <Package size={17} color={THEME.colors.primary.main} />
+          </View>
+          <View style={styles.headTextWrap}>
+            <Text style={styles.title}>HÀNG CỨU TRỢ</Text>
+            <Text style={styles.headSub}>Nhận tại kho & xác nhận bàn giao</Text>
+          </View>
+        </View>
+        {headerBadge ? (
+          <View style={[styles.statusBadge, { backgroundColor: headerBadge.bg }]}>
+            <Text style={[styles.statusBadgeText, { color: headerBadge.color }]}>{headerBadge.label}</Text>
+          </View>
+        ) : null}
       </View>
-      {loading && !data ? <ActivityIndicator color={THEME.colors.primary.main} /> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      {loading && !data ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+          <Text style={styles.muted}>Đang kiểm tra phiếu hàng...</Text>
+        </View>
+      ) : null}
+
+      {error ? (
+        <View style={styles.errorBanner}>
+          <AlertTriangle size={15} color={THEME.colors.emergency.main} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
+
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
-      {data?.can_settle && settlement ? <>
-        {returnOnly && received.length > 1 && <SingleChoicePicker label="Phiếu hàng cần xử lý" value={settlement.id} onChange={setSettlingId}
-          options={received.map(item => ({ value: item.id, label: `${item.warehouse.name} · ${new Date(item.handed_over_at || item.created_at).toLocaleString('vi-VN')}` }))} />}
-        <SupplySettlement key={settlement.id} request={settlement} missionStatus={missionStatus} onChanged={load} />
-      </> : null}
-      {data && !open && (!composing || !canRequest) ? (
-        <View style={{ gap: 10 }}>
-          <Text style={styles.muted}>
-            {canRequest
-              ? 'Đội cần mang hàng đến hiện trường? Gửi yêu cầu, hệ thống tự chọn kho gần và giữ hàng cho đội.'
-              : 'Chưa có yêu cầu hàng đang chờ cho nhiệm vụ này.'}
-          </Text>
-          {last ? <Text style={styles.muted}>Lần gần nhất: {STATUS_LABELS[last.status]} · {last.warehouse.name}</Text> : null}
+      {data?.can_settle && settlement ? (
+        <>
+          {returnOnly && received.length > 1 ? (
+            <SingleChoicePicker
+              label="Phiếu hàng cần xử lý"
+              value={settlement.id}
+              onChange={setSettlingId}
+              options={received.map((item) => ({
+                value: item.id,
+                label: `${item.warehouse.name} · ${new Date(item.handed_over_at || item.created_at).toLocaleString('vi-VN')}`,
+              }))}
+            />
+          ) : null}
+          <SupplySettlement key={settlement.id} request={settlement} missionStatus={missionStatus} onChanged={load} />
+        </>
+      ) : null}
+
+      {data && !open && !(data.can_settle && settlement) && (!composing || !canRequest) ? (
+        <View style={styles.sectionStack}>
+          {isDelivered && last ? (
+            <View style={styles.deliveredBanner}>
+              <CheckCircle2 size={18} color={THEME.colors.success.main} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.deliveredTitle}>Đã bàn giao hàng cứu trợ</Text>
+                <Text style={styles.deliveredSub}>
+                  Nguồn kho: {last.warehouse.name}
+                  {last.lines.length > 0 ? ` · ${last.lines.length} mặt hàng` : ''}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={styles.muted}>
+              {canRequest
+                ? 'Đội cần mang nhu yếu phẩm đến hiện trường? Gửi phiếu để hệ thống tự chọn kho gần nhất và giữ hàng.'
+                : 'Chưa có phiếu hàng đang chờ cho nhiệm vụ này.'}
+            </Text>
+          )}
+
+          {last && !isDelivered ? (
+            <View style={styles.lastSummaryRow}>
+              <Text style={styles.lastSummaryLabel}>Phiếu gần nhất</Text>
+              <Text style={styles.lastSummaryValue} numberOfLines={1}>
+                {STATUS_LABELS[last.status]} · {last.warehouse.name}
+              </Text>
+            </View>
+          ) : null}
+
           {canRequest ? (
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setComposing(true)} accessibilityRole="button">
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => setComposing(true)}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <PackagePlus size={17} color="#FFFFFF" />
               <Text style={styles.primaryText}>Yêu cầu hàng cứu trợ</Text>
             </TouchableOpacity>
           ) : null}
         </View>
       ) : null}
+
       {data && !open && composing && canRequest ? (
-        <RequestForm missionId={missionId} onCancel={() => setComposing(false)} onCreated={() => { setComposing(false); void load(); }} />
+        <RequestForm
+          missionId={missionId}
+          onCancel={() => setComposing(false)}
+          onCreated={() => {
+            setComposing(false);
+            void load();
+          }}
+        />
       ) : null}
       {data?.can_settle && returnOnly && <>
         {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={loading}
@@ -134,46 +254,186 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
   );
 }
 
-function SupplySettlement({ request, missionStatus, onChanged }: { request: SupplyTeamRequest; missionStatus: string; onChanged: () => void }) {
+function SupplySettlement({
+  request,
+  missionStatus,
+  onChanged,
+}: {
+  request: SupplyTeamRequest;
+  missionStatus: string;
+  onChanged: () => void;
+}) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const key = useRef(generateUUID());
-  const returned = request.returns?.find(entry => entry.request_id === request.request_id);
+  const returned = request.returns?.find((entry) => entry.request_id === request.request_id);
+  const canDeliverNow = ['ON_SCENE', 'COMPLETED'].includes(missionStatus);
+  const hasNote = Boolean(reason.trim());
+
   async function settle(action: 'deliver' | 'returns') {
     if (!request.request_id || !reason.trim()) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
-      await LogisticsApi.settleSupplyRequest(request.id, action, { expected_version: request.version, request_id: request.request_id, reason: reason.trim() }, key.current);
-      key.current = generateUUID(); onChanged();
-    } catch (cause) { setError(getApiErrorMessage(cause, 'Chưa ghi nhận được kết quả xử lý hàng.')); }
-    finally { setBusy(false); }
+      await LogisticsApi.settleSupplyRequest(
+        request.id,
+        action,
+        { expected_version: request.version, request_id: request.request_id, reason: reason.trim() },
+        key.current,
+      );
+      key.current = generateUUID();
+      onChanged();
+    } catch (cause) {
+      setError(getApiErrorMessage(cause, 'Chưa ghi nhận được kết quả xử lý hàng.'));
+    } finally {
+      setBusy(false);
+    }
   }
-  if (returned) return <View style={{ gap: 10 }}>
-    <Text style={styles.muted}>{returned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng chưa giao.' : 'Đang chờ kho xác nhận nhận lại hàng.'}</Text>
-    {returned.status === 'REQUESTED' && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" onPress={onChanged}>
-      <Text style={styles.primaryText}>Cập nhật trạng thái trả hàng</Text>
-    </TouchableOpacity>}
-  </View>;
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
-  return <View style={{ gap: 10 }}>
-    <Text style={styles.muted}>{returnOnly ? `Gửi yêu cầu trả hàng và mang hàng chưa giao về ${request.warehouse.name} để kho kiểm đếm, xác nhận. SOS chỉ có thể kết thúc sau khi hàng được xử lý.`
-      : `Xác nhận đã giao hàng hoặc yêu cầu trả hàng chưa giao về ${request.warehouse.name}.`}</Text>
-    {returnOnly && <Text style={styles.muted}>{request.lines.filter(line => Number(line.reserved_quantity) > 0)
-      .map(line => `${line.item_name}: ${formatQuantity(line.reserved_quantity)} ${line.unit_name}`).join(' · ')}</Text>}
-    <CompactTextInput label={returnOnly ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'} required value={reason} maxLength={1000}
-      onChangeText={value => { setReason(value); key.current = generateUUID(); }} />
-    {!returnOnly && <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim() || !['ON_SCENE','COMPLETED'].includes(missionStatus)} onPress={() => void settle('deliver')}>
-      <Text style={styles.primaryText}>Xác nhận đã giao hàng</Text>
-    </TouchableOpacity>}
-    <TouchableOpacity style={styles.primaryBtn} disabled={busy || !reason.trim()} onPress={() => void settle('returns')}>
-      <Text style={styles.primaryText}>Yêu cầu trả hàng về kho</Text>
-    </TouchableOpacity>
-    {error ? <Text style={styles.error}>{error}</Text> : null}
-  </View>;
+  const activeLines = returnOnly
+    ? request.lines.filter((line) => Number(line.reserved_quantity) > 0)
+    : request.lines;
+
+  return (
+    <View style={styles.sectionStack}>
+      <View style={styles.warehouseBox}>
+        <View style={styles.warehouseRow}>
+          <MapPin size={15} color={THEME.colors.primary.main} />
+          <Text style={styles.warehouseTitle} numberOfLines={1}>
+            Đã nhận tại: {request.warehouse.name}
+          </Text>
+        </View>
+        {activeLines.length > 0 ? (
+          <View style={styles.compactItemsList}>
+            {activeLines.map((line) => (
+              <View key={line.item_id} style={styles.compactItemRow}>
+                <Text style={styles.compactItemName} numberOfLines={1}>
+                  {line.item_name}
+                </Text>
+                <Text style={styles.compactItemQty}>
+                  {formatQuantity(line.reserved_quantity)} {line.unit_name}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      {returned ? (
+        <View style={styles.sectionStack}>
+          <View style={returned.status === 'CONFIRMED' ? styles.deliveredBanner : styles.pendingReturnBanner}>
+            {returned.status === 'CONFIRMED' ? (
+              <CheckCircle2 size={17} color={THEME.colors.success.main} />
+            ) : (
+              <Clock size={17} color={THEME.colors.warning.dark} />
+            )}
+            <Text style={returned.status === 'CONFIRMED' ? styles.deliveredTitle : styles.pendingReturnText}>
+              {returned.status === 'CONFIRMED'
+                ? 'Kho đã xác nhận nhận lại hàng chưa giao.'
+                : 'Đã gửi yêu cầu trả hàng · Đang chờ kho xác nhận.'}
+            </Text>
+          </View>
+          {returned.status === 'REQUESTED' ? (
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              accessibilityRole="button"
+              activeOpacity={0.85}
+              onPress={onChanged}
+            >
+              <Text style={styles.primaryText}>Cập nhật trạng thái trả hàng</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.sectionStack}>
+          {returnOnly ? (
+            <Text style={styles.muted}>
+              Gửi yêu cầu trả hàng và mang hàng chưa giao về {request.warehouse.name} để kho kiểm đếm, xác nhận. SOS chỉ có thể kết thúc sau khi hàng được xử lý.
+            </Text>
+          ) : null}
+
+          <CompactTextInput
+            label={returnOnly ? 'Lý do trả hàng' : 'Ghi chú bàn giao hoặc trả hàng'}
+            required
+            placeholder={
+              returnOnly
+                ? 'Ví dụ: Nhiệm vụ đã hủy, mang nguyên kiện về kho...'
+                : 'Ví dụ: Đã bàn giao đủ gạo và nước cho hộ dân...'
+            }
+            value={reason}
+            maxLength={1000}
+            onChangeText={(value) => {
+              setReason(value);
+              key.current = generateUUID();
+            }}
+          />
+
+          {!returnOnly && !canDeliverNow ? (
+            <Text style={styles.hintText}>
+              Chuyển trạng thái nhiệm vụ sang Đã đến hiện trường để xác nhận đã giao hàng.
+            </Text>
+          ) : null}
+
+          <View style={styles.settlementActions}>
+            {!returnOnly ? (
+              <TouchableOpacity
+                style={[
+                  styles.successBtn,
+                  (busy || !hasNote || !canDeliverNow) && styles.btnDisabled,
+                ]}
+                disabled={busy || !hasNote || !canDeliverNow}
+                onPress={() => void settle('deliver')}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                {busy ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <CheckCircle2 size={17} color="#FFFFFF" />
+                    <Text style={styles.primaryText}>Xác nhận đã giao hàng</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity
+              style={[
+                styles.returnOutlineBtn,
+                (busy || !hasNote) && styles.btnDisabled,
+              ]}
+              disabled={busy || !hasNote}
+              onPress={() => void settle('returns')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <RotateCcw size={16} color={THEME.colors.warning.dark} />
+              <Text style={styles.returnOutlineText}>Yêu cầu trả hàng về kho</Text>
+            </TouchableOpacity>
+          </View>
+
+          {error ? (
+            <View style={styles.errorBanner}>
+              <AlertTriangle size={15} color={THEME.colors.emergency.main} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
 }
 
-function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamRequest; canCancel: boolean; onChanged: () => void }) {
+function OpenRequest({
+  request,
+  canCancel,
+  onChanged,
+}: {
+  request: SupplyTeamRequest;
+  canCancel: boolean;
+  onChanged: () => void;
+}) {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -181,7 +441,10 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
   const key = useRef(generateUUID());
 
   async function cancel() {
-    if (!reason.trim()) { setError('Vui lòng ghi lý do hủy.'); return; }
+    if (!reason.trim()) {
+      setError('Vui lòng ghi lý do hủy.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -196,53 +459,120 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
 
   const location = request.warehouse.location;
   return (
-    <View style={{ gap: 12 }}>
-      <View style={styles.codeBox} accessible accessibilityLabel={`Mã nhận hàng ${request.pickup_code?.split('').join(' ')}`}>
-        <Text style={styles.codeLabel}>Mã nhận hàng</Text>
+    <View style={styles.sectionStack}>
+      <View
+        style={styles.codeBox}
+        accessible
+        accessibilityLabel={`Mã nhận hàng ${request.pickup_code?.split('').join(' ')}`}
+      >
+        <Text style={styles.codeLabel}>MÃ NHẬN HÀNG TẠI KHO</Text>
         <Text style={styles.code}>{request.pickup_code}</Text>
-        <Text style={styles.deadline}>{deadlineText(request.expires_at)}</Text>
+        <View style={styles.deadlineRow}>
+          <Clock size={12} color={THEME.colors.primary.dark} />
+          <Text style={styles.deadline}>{deadlineText(request.expires_at)}</Text>
+        </View>
       </View>
-      <View>
-        <Text style={styles.body}><Text style={styles.bold}>Nhận tại: </Text>{request.warehouse.name}</Text>
-        {request.warehouse.address_note ? <Text style={styles.muted}>{request.warehouse.address_note}</Text> : null}
-        <Text style={styles.muted}>Đọc mã này cho nhân viên kho để nhận hàng.</Text>
-      </View>
-      {location ? (
-        <TouchableOpacity style={styles.secondaryBtn} accessibilityRole="link"
-          onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`)}>
-          <Navigation size={16} color={THEME.colors.primary.main} />
-          <Text style={styles.secondaryText}>Chỉ đường đến kho</Text>
-        </TouchableOpacity>
-      ) : null}
-      <View style={{ gap: 6 }}>
-        {request.lines.map((line) => (
-          <View key={line.item_id} style={styles.lineRow}>
-            <Text style={styles.body}>{line.item_name}</Text>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.bold}>{formatQuantity(line.reserved_quantity)} {line.unit_name}</Text>
-              {Number(line.shortfall_quantity) > 0 ? <Text style={styles.warn}>Thiếu {formatQuantity(line.shortfall_quantity)} {line.unit_name}</Text> : null}
+
+      <View style={styles.warehouseBox}>
+        <View style={styles.warehouseHeaderRow}>
+          <View style={styles.warehouseInfoCol}>
+            <View style={styles.warehouseRow}>
+              <MapPin size={15} color={THEME.colors.primary.main} />
+              <Text style={styles.warehouseTitle} numberOfLines={1}>
+                {request.warehouse.name}
+              </Text>
             </View>
+            {request.warehouse.address_note ? (
+              <Text style={styles.warehouseAddress}>{request.warehouse.address_note}</Text>
+            ) : null}
+            <Text style={styles.warehouseHint}>Đọc mã trên cho nhân viên kho để nhận hàng.</Text>
           </View>
-        ))}
+          {location ? (
+            <TouchableOpacity
+              style={styles.directionPillBtn}
+              accessibilityRole="link"
+              activeOpacity={0.85}
+              onPress={() =>
+                void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`)
+              }
+            >
+              <Navigation size={14} color={THEME.colors.primary.main} />
+              <Text style={styles.directionPillText}>Chỉ đường</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.compactItemsList}>
+          {request.lines.map((line) => (
+            <View key={line.item_id} style={styles.compactItemRow}>
+              <Text style={styles.compactItemName} numberOfLines={1}>
+                {line.item_name}
+              </Text>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.compactItemQty}>
+                  {formatQuantity(line.reserved_quantity)} {line.unit_name}
+                </Text>
+                {Number(line.shortfall_quantity) > 0 ? (
+                  <Text style={styles.warn}>
+                    Thiếu {formatQuantity(line.shortfall_quantity)} {line.unit_name}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ))}
+        </View>
       </View>
-      {request.has_shortfall ? <Text style={styles.warn}>Kho chưa đủ một số mặt hàng; phần thiếu đã được ghi nhận để bổ sung.</Text> : null}
+
+      {request.has_shortfall ? (
+        <View style={styles.warnBanner}>
+          <AlertTriangle size={15} color={THEME.colors.warning.dark} />
+          <Text style={styles.warnBannerText}>
+            Kho chưa đủ một số mặt hàng; phần thiếu đã được ghi nhận để bổ sung.
+          </Text>
+        </View>
+      ) : null}
+
       {canCancel && !cancelling ? (
         <TouchableOpacity
           style={styles.cancelOutlineBtn}
           onPress={() => setCancelling(true)}
+          activeOpacity={0.85}
           accessibilityRole="button"
         >
-          <Text style={styles.cancelOutlineText}>Hủy yêu cầu</Text>
+          <Text style={styles.cancelOutlineText}>Hủy phiếu lấy hàng</Text>
         </TouchableOpacity>
       ) : null}
+
       {cancelling ? (
-        <View style={{ gap: 8 }}>
-          <CompactTextInput label="Lý do hủy" required value={reason} onChangeText={setReason} maxLength={1000} />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <View style={styles.actions}>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => setCancelling(false)}><Text style={styles.secondaryText}>Quay lại</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.dangerBtn} onPress={() => void cancel()} disabled={busy}>
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Hủy yêu cầu</Text>}
+        <View style={styles.cancelBox}>
+          <CompactTextInput
+            label="Lý do hủy phiếu"
+            required
+            placeholder="Ví dụ: Cần điều chỉnh lại số lượng mặt hàng..."
+            value={reason}
+            onChangeText={setReason}
+            maxLength={1000}
+          />
+          {error ? (
+            <View style={styles.errorBanner}>
+              <AlertTriangle size={15} color={THEME.colors.emergency.main} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+          <View style={styles.actionsRow}>
+            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={() => setCancelling(false)}>
+              <Text style={styles.secondaryText}>Quay lại</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.dangerBtn, { flex: 1.3 }, busy && styles.btnDisabled]}
+              onPress={() => void cancel()}
+              disabled={busy}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.primaryText}>Xác nhận hủy</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -251,7 +581,15 @@ function OpenRequest({ request, canCancel, onChanged }: { request: SupplyTeamReq
   );
 }
 
-function RequestForm({ missionId, onCancel, onCreated }: { missionId: string; onCancel: () => void; onCreated: () => void }) {
+function RequestForm({
+  missionId,
+  onCancel,
+  onCreated,
+}: {
+  missionId: string;
+  onCancel: () => void;
+  onCreated: () => void;
+}) {
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [catalog, setCatalog] = useState<CatalogItemOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -261,17 +599,23 @@ function RequestForm({ missionId, onCancel, onCreated }: { missionId: string; on
 
   useEffect(() => {
     let live = true;
-    void Promise.allSettled([LogisticsApi.getSupplySuggestion(missionId), LogisticsApi.getCatalogItems()]).then(([suggestion, items]) => {
-      if (!live) return;
-      if (suggestion.status === 'fulfilled') setLines(suggestion.value.map((line) => ({ ...line })));
-      if (items.status === 'fulfilled') setCatalog(items.value);
-      setLoading(false);
-    });
-    return () => { live = false; };
+    void Promise.allSettled([LogisticsApi.getSupplySuggestion(missionId), LogisticsApi.getCatalogItems()]).then(
+      ([suggestion, items]) => {
+        if (!live) return;
+        if (suggestion.status === 'fulfilled') setLines(suggestion.value.map((line) => ({ ...line })));
+        if (items.status === 'fulfilled') setCatalog(items.value);
+        setLoading(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [missionId]);
 
   function edit(index: number, quantity: string) {
-    setLines((current) => current.map((line, at) => (at === index ? { ...line, quantity: quantity.replace(',', '.') } : line)));
+    setLines((current) =>
+      current.map((line, at) => (at === index ? { ...line, quantity: quantity.replace(',', '.') } : line)),
+    );
     key.current = generateUUID();
   }
 
@@ -284,15 +628,32 @@ function RequestForm({ missionId, onCancel, onCreated }: { missionId: string; on
       const fraction = rawFraction.replace(/0+$/, '');
       return { ...line, normalized: fraction ? `${whole}.${fraction}` : whole };
     });
-    const invalid = normalized.find((line) => line.normalized !== '' && !/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized));
-    if (invalid) { setError(`Số lượng của "${invalid.item_name}" không hợp lệ.`); return; }
-    const chosen = normalized.filter((line) => /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized) && Number(line.normalized) > 0);
-    if (!chosen.length) { setError('Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.'); return; }
-    if (chosen.length > 30) { setError('Phiếu hàng tối đa 30 mặt hàng.'); return; }
+    const invalid = normalized.find(
+      (line) => line.normalized !== '' && !/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized),
+    );
+    if (invalid) {
+      setError(`Số lượng của "${invalid.item_name}" không hợp lệ.`);
+      return;
+    }
+    const chosen = normalized.filter(
+      (line) => /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized) && Number(line.normalized) > 0,
+    );
+    if (!chosen.length) {
+      setError('Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.');
+      return;
+    }
+    if (chosen.length > 30) {
+      setError('Phiếu hàng tối đa 30 mặt hàng.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      await LogisticsApi.createSupplyRequest(missionId, chosen.map((line) => ({ item_id: line.item_id, quantity: line.normalized })), key.current);
+      await LogisticsApi.createSupplyRequest(
+        missionId,
+        chosen.map((line) => ({ item_id: line.item_id, quantity: line.normalized })),
+        key.current,
+      );
       onCreated();
     } catch (cause) {
       setError(getApiErrorMessage(cause, 'Không gửi được yêu cầu hàng.'));
@@ -301,46 +662,105 @@ function RequestForm({ missionId, onCancel, onCreated }: { missionId: string; on
     }
   }
 
-  if (loading) return <ActivityIndicator color={THEME.colors.primary.main} />;
+  if (loading) {
+    return (
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+        <Text style={styles.muted}>Đang tải danh mục & gợi ý hàng cứu trợ...</Text>
+      </View>
+    );
+  }
+
   const available = catalog.filter((item) => !lines.some((line) => line.item_id === item.id));
   return (
-    <View style={{ gap: 10 }}>
-      <Text style={styles.muted}>
-        {lines.some((line) => line.basis)
-          ? 'Danh sách được gợi ý sẵn từ thông tin SOS. Hãy sửa số lượng theo thực tế trước khi gửi.'
-          : 'Chưa có gợi ý cho SOS này. Thêm các mặt hàng đội cần mang theo.'}
-      </Text>
-      {lines.map((line, index) => (
-        <View key={line.item_id} style={styles.lineRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.bold}>{line.item_name}</Text>
-            {line.basis ? <Text style={styles.muted}>{BASIS_LABELS[line.basis]}</Text> : null}
-          </View>
-          <TextInput style={styles.qtyInput} keyboardType="decimal-pad" value={line.quantity}
-            accessibilityLabel={`Số lượng ${line.item_name}`} onChangeText={(value) => edit(index, value)} />
-          <Text style={styles.unit}>{line.unit_name}</Text>
-          <TouchableOpacity onPress={() => setLines((current) => current.filter((_, at) => at !== index))} accessibilityLabel={`Bỏ ${line.item_name}`}>
-            <Text style={styles.link}>Bỏ</Text>
-          </TouchableOpacity>
+    <View style={styles.sectionStack}>
+      <View style={styles.infoNoteBox}>
+        <Text style={styles.infoNoteText}>
+          {lines.some((line) => line.basis)
+            ? 'Danh sách gợi ý sẵn từ thông tin SOS. Kiểm tra và chỉnh số lượng theo thực tế trước khi gửi.'
+            : 'Chưa có gợi ý sẵn cho SOS này. Chọn các mặt hàng đội cần mang theo bên dưới.'}
+        </Text>
+      </View>
+
+      {lines.length > 0 ? (
+        <View style={styles.draftList}>
+          {lines.map((line, index) => (
+            <View key={line.item_id} style={styles.draftRow}>
+              <View style={styles.draftInfo}>
+                <Text style={styles.draftItemName} numberOfLines={2}>
+                  {line.item_name}
+                </Text>
+                {line.basis ? <Text style={styles.draftBasis}>{BASIS_LABELS[line.basis]}</Text> : null}
+              </View>
+              <View style={styles.draftControls}>
+                <TextInput
+                  style={styles.qtyInput}
+                  keyboardType="decimal-pad"
+                  value={line.quantity}
+                  accessibilityLabel={`Số lượng ${line.item_name}`}
+                  onChangeText={(value) => edit(index, value)}
+                />
+                <Text style={styles.unit} numberOfLines={1}>
+                  {line.unit_name}
+                </Text>
+                <TouchableOpacity
+                  style={styles.removeRowBtn}
+                  onPress={() => setLines((current) => current.filter((_, at) => at !== index))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Bỏ ${line.item_name}`}
+                >
+                  <Trash2 size={15} color={THEME.colors.emergency.main} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
+
       {available.length ? (
         <SingleChoicePicker
-          label="Thêm mặt hàng"
+          label="Thêm mặt hàng cứu trợ"
           value=""
-          options={available.map((item) => ({ value: item.id, label: item.name, description: item.unit?.display_name }))}
+          options={available.map((item) => ({
+            value: item.id,
+            label: item.name,
+            description: item.unit?.display_name,
+          }))}
           onChange={(value) => {
             const item = catalog.find((candidate) => candidate.id === value);
-            if (item) setLines((current) => [...current, { item_id: item.id, item_name: item.name, unit_name: item.unit?.display_name ?? '', quantity: '1' }]);
+            if (item) {
+              setLines((current) => [
+                ...current,
+                { item_id: item.id, item_name: item.name, unit_name: item.unit?.display_name ?? '', quantity: '1' },
+              ]);
+            }
             key.current = generateUUID();
           }}
         />
       ) : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <View style={styles.actions}>
-        <TouchableOpacity style={styles.secondaryBtn} onPress={onCancel}><Text style={styles.secondaryText}>Hủy</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => void submit()} disabled={busy || !lines.length}>
-          {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Gửi yêu cầu</Text>}
+
+      {error ? (
+        <View style={styles.errorBanner}>
+          <AlertTriangle size={15} color={THEME.colors.emergency.main} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
+
+      <View style={styles.actionsRow}>
+        <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={onCancel} disabled={busy}>
+          <Text style={styles.secondaryText}>Hủy</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.primaryBtn, { flex: 1.5 }, (busy || !lines.length) && styles.btnDisabled]}
+          onPress={() => void submit()}
+          disabled={busy || !lines.length}
+          activeOpacity={0.85}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Text style={styles.primaryText}>Gửi phiếu ({lines.length})</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -351,62 +771,390 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: THEME.colors.surface.card,
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    padding: 15,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: THEME.colors.surface.border,
+    gap: 12,
+    ...THEME.shadows.sm,
+  },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  headIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.primary.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  title: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: THEME.colors.text.primary,
+    letterSpacing: 0.4,
+  },
+  headSub: {
+    fontSize: 11,
+    color: THEME.colors.text.secondary,
+    marginTop: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  loadingWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+  },
+  sectionStack: {
     gap: 10,
   },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: THEME.typography.fontSizes.xs, fontWeight: '800', color: THEME.colors.text.secondary, letterSpacing: 0.5 },
-  body: { fontSize: THEME.typography.fontSizes.sm, color: THEME.colors.text.primary },
-  bold: { fontSize: THEME.typography.fontSizes.sm, fontWeight: '700', color: THEME.colors.text.primary },
-  muted: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.text.secondary },
-  warn: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.warning.dark },
-  error: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.emergency.dark },
-  link: { fontSize: THEME.typography.fontSizes.sm, color: THEME.colors.primary.main, fontWeight: '600' },
+  muted: {
+    fontSize: 12.5,
+    color: THEME.colors.text.secondary,
+    lineHeight: 18,
+  },
+  hintText: {
+    fontSize: 11.5,
+    color: THEME.colors.warning.dark,
+    lineHeight: 16,
+  },
+  warn: {
+    fontSize: 11,
+    color: THEME.colors.warning.dark,
+    marginTop: 2,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: THEME.colors.emergency.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.emergency.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12,
+    color: THEME.colors.emergency.dark,
+    lineHeight: 17,
+  },
+  warnBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: THEME.colors.warning.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.warning.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  warnBannerText: {
+    flex: 1,
+    fontSize: 12,
+    color: THEME.colors.warning.dark,
+    lineHeight: 17,
+  },
+  deliveredBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.colors.success.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.success.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  deliveredTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.success.dark,
+    flexShrink: 1,
+  },
+  deliveredSub: {
+    fontSize: 11.5,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
+  },
+  pendingReturnBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: THEME.colors.warning.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.warning.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  pendingReturnText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: THEME.colors.warning.dark,
+    lineHeight: 18,
+  },
+  lastSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: THEME.colors.surface.background,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  lastSummaryLabel: {
+    fontSize: 11.5,
+    color: THEME.colors.text.muted,
+    fontWeight: '600',
+  },
+  lastSummaryValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 12,
+    color: THEME.colors.text.primary,
+    fontWeight: '700',
+  },
   codeBox: {
     alignItems: 'center',
     gap: 4,
     paddingVertical: 14,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: THEME.colors.primary.border,
     backgroundColor: THEME.colors.primary.bg,
   },
-  codeLabel: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.text.secondary },
-  code: { fontSize: 34, fontWeight: '800', letterSpacing: 8, color: THEME.colors.primary.dark },
-  deadline: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.text.secondary },
-  lineRow: {
+  codeLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: THEME.colors.primary.dark,
+  },
+  code: {
+    fontSize: 32,
+    fontWeight: '900',
+    letterSpacing: 7,
+    color: THEME.colors.primary.dark,
+  },
+  deadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  deadline: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: THEME.colors.primary.dark,
+  },
+  warehouseBox: {
+    backgroundColor: THEME.colors.surface.background,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    gap: 10,
+  },
+  warehouseHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  warehouseInfoCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  warehouseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  warehouseTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+  },
+  warehouseAddress: {
+    fontSize: 12,
+    color: THEME.colors.text.secondary,
+    lineHeight: 17,
+  },
+  warehouseHint: {
+    fontSize: 11.5,
+    color: THEME.colors.text.muted,
+  },
+  directionPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+    backgroundColor: THEME.colors.surface.card,
+  },
+  directionPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.primary.main,
+  },
+  compactItemsList: {
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.surface.border,
+    paddingTop: 8,
+    gap: 6,
+  },
+  compactItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    gap: 10,
+  },
+  compactItemName: {
+    flex: 1,
+    fontSize: 12.5,
+    color: THEME.colors.text.primary,
+  },
+  compactItemQty: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+  },
+  infoNoteBox: {
+    backgroundColor: THEME.colors.primary.bg,
     borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+  },
+  infoNoteText: {
+    fontSize: 12,
+    color: THEME.colors.primary.dark,
+    lineHeight: 17,
+  },
+  draftList: {
+    gap: 8,
+  },
+  draftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
     backgroundColor: THEME.colors.surface.background,
   },
+  draftInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  draftItemName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+  },
+  draftBasis: {
+    fontSize: 11,
+    color: THEME.colors.text.muted,
+    marginTop: 2,
+  },
+  draftControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   qtyInput: {
-    minWidth: 64,
-    height: 40,
+    width: 60,
+    height: 38,
     paddingHorizontal: 8,
     borderWidth: 1,
     borderColor: THEME.colors.surface.border,
-    borderRadius: 8,
+    borderRadius: 9,
+    backgroundColor: THEME.colors.surface.card,
     textAlign: 'right',
+    fontSize: 13.5,
+    fontWeight: '700',
     color: THEME.colors.text.primary,
   },
-  unit: { fontSize: THEME.typography.fontSizes.xs, color: THEME.colors.text.secondary, minWidth: 28 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  unit: {
+    fontSize: 11.5,
+    color: THEME.colors.text.secondary,
+    maxWidth: 44,
+  },
+  removeRowBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: THEME.colors.emergency.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settlementActions: {
+    gap: 8,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   primaryBtn: {
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 12,
+    flexDirection: 'row',
+    gap: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: THEME.colors.primary.main,
+  },
+  successBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.colors.success.main,
   },
   dangerBtn: {
     minHeight: 44,
@@ -416,7 +1164,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: THEME.colors.emergency.main,
   },
-  primaryText: { color: '#FFFFFF', fontWeight: '700' },
+  primaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
   secondaryBtn: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -426,12 +1178,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: THEME.colors.primary.border,
-    backgroundColor: THEME.colors.surface.card,
+    borderColor: THEME.colors.surface.border,
+    backgroundColor: THEME.colors.surface.background,
   },
-  secondaryText: { color: THEME.colors.primary.main, fontWeight: '700' },
+  secondaryText: {
+    color: THEME.colors.text.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  returnOutlineBtn: {
+    minHeight: 42,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: THEME.colors.warning.border,
+    backgroundColor: THEME.colors.warning.bg,
+  },
+  returnOutlineText: {
+    color: THEME.colors.warning.dark,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  cancelBox: {
+    gap: 10,
+    paddingTop: 4,
+  },
   cancelOutlineBtn: {
-    minHeight: 44,
+    minHeight: 42,
     paddingHorizontal: 14,
     borderRadius: 12,
     alignItems: 'center',
@@ -440,5 +1217,12 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.emergency.border,
     backgroundColor: THEME.colors.emergency.bg,
   },
-  cancelOutlineText: { color: THEME.colors.emergency.dark, fontWeight: '700', fontSize: THEME.typography.fontSizes.sm },
+  cancelOutlineText: {
+    color: THEME.colors.emergency.dark,
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  btnDisabled: {
+    opacity: 0.45,
+  },
 });

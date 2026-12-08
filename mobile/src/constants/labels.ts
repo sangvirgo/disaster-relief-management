@@ -345,6 +345,11 @@ export function formatNoticeDisplay(notice: any): {
       title: 'Nhiệm Vụ Được Ghi Nhận Hoàn Thành',
       message: 'Xem thông tin kết quả do đội cứu hộ ghi nhận trong hồ sơ.',
     },
+    MISSION_FAILED: {
+      title: 'Nhiệm Vụ Gặp Trở Ngại / Không Hoàn Thành',
+      message: 'Đội cứu hộ đã báo không thể hoàn thành nhiệm vụ. Trung tâm điều phối sẽ xem xét phương án tiếp theo.',
+      isUrgent: true,
+    },
     REPORTER_SUPPLEMENT: {
       title: 'Ghi Nhận Thông Tin Bổ Sung',
       message: 'Ghi chú và hình ảnh hiện trường mới của bạn đã được cập nhật thành công vào hồ sơ theo dõi.',

@@ -47,6 +47,7 @@ import {
   TRACKING_CODE_MAX_LENGTH,
 } from '../../../utils/formValidation';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
+import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import {
   RefreshCw,
   Copy,
@@ -140,6 +141,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const [supplementChildrenCount, setSupplementChildrenCount] = useState('');
   const [supplementElderlyCount, setSupplementElderlyCount] = useState('');
   const [supplementLocation, setSupplementLocation] = useState<GeoLocation | null>(null);
+  const [supplementLocationAddress, setSupplementLocationAddress] = useState<string | null>(null);
   const [dangerChoice, setDangerChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
   const [needsRescueChoice, setNeedsRescueChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
   const [needsReliefChoice, setNeedsReliefChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
@@ -148,6 +150,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const [selectedImages, setSelectedImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [isSubmittingSupplement, setIsSubmittingSupplement] = useState<boolean>(false);
   const [uploadedEvidence, setUploadedEvidence] = useState<RequestEvidenceReference[]>([]);
+  const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
   const [openingEvidenceId, setOpeningEvidenceId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const initialFetchStarted = useRef(false);
@@ -175,9 +178,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const locationChanged = Boolean(supplementLocation && !sameGeoLocation(supplementLocation, data?.current_location));
   const hasStructuredUpdate = Boolean(
     pendingSupplementCommand || referenceNoteChanged || peopleChanged || locationChanged || dangerChanged ||
-    (isReportEditable && (
-      childrenChanged || elderlyChanged || needsRescueChanged || needsReliefChanged
-    ))
+    childrenChanged || elderlyChanged || needsRescueChanged || needsReliefChanged
   );
   const supplementSubmitDisabled = isSubmittingSupplement ||
     (!descriptionChanged && !hasStructuredUpdate && selectedImages.length === 0);
@@ -356,6 +357,25 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!showSupplementModal || !supplementLocation?.coordinates) {
+      setSupplementLocationAddress(null);
+      return;
+    }
+    const [lng, lat] = supplementLocation.coordinates;
+    let live = true;
+    void reverseGeocodeCoordinates(lng, lat)
+      .then((address) => {
+        if (live) setSupplementLocationAddress(address);
+      })
+      .catch(() => {
+        if (live) setSupplementLocationAddress(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [showSupplementModal, supplementLocation]);
+
+  useEffect(() => {
     const initialCode = consumeTrackingCodeForNavigation();
     if (initialCode && !initialFetchStarted.current) {
       initialFetchStarted.current = true;
@@ -420,6 +440,28 @@ export const SOSTrackingScreen: React.FC = () => {
           : data.current_needs_relief_supplies ? 'YES' : 'NO');
       }
       setShowSupplementModal(true);
+      // Tải trước link xem nhanh cho các ảnh đã tải lên trước đó để hiển thị ngay trong form cập nhật.
+      const imageItems = uploadedEvidence.filter((item) => item.detected_mime !== 'video/mp4');
+      if (imageItems.length > 0 && data.tracking_code) {
+        void Promise.all(
+          imageItems.map(async (item) => {
+            try {
+              const res = await ResponseApi.getEvidenceDownloadUrl(item.id, data.tracking_code);
+              return [item.id, res.url] as const;
+            } catch {
+              return null;
+            }
+          }),
+        ).then((entries) => {
+          const nextMap: Record<string, string> = {};
+          for (const entry of entries) {
+            if (entry) nextMap[entry[0]] = entry[1];
+          }
+          if (Object.keys(nextMap).length > 0) {
+            setEvidenceThumbUrls((prev) => ({ ...prev, ...nextMap }));
+          }
+        });
+      }
     } catch {
       Alert.alert('Không thể tiếp tục', 'Không truy cập được ghi chú đang chờ gửi. Vui lòng thử lại.');
     }
@@ -434,14 +476,9 @@ export const SOSTrackingScreen: React.FC = () => {
     if (!data) return;
 
     const kind = pendingSupplementCommand?.kind || (isUnverifiedRequestStatus(data.status) ? 'REPORT_UPDATE' : 'SUPPLEMENT');
-    const isReportUpdate = kind === 'REPORT_UPDATE';
     const peopleError = optionalCountError(supplementPeopleAffected, 'Số người bị ảnh hưởng', false);
-    const childrenError = isReportUpdate
-      ? optionalCountError(supplementChildrenCount, 'Số trẻ em', true)
-      : undefined;
-    const elderlyError = isReportUpdate
-      ? optionalCountError(supplementElderlyCount, 'Số người cao tuổi', true)
-      : undefined;
+    const childrenError = optionalCountError(supplementChildrenCount, 'Số trẻ em', true);
+    const elderlyError = optionalCountError(supplementElderlyCount, 'Số người cao tuổi', true);
     if (!pendingSupplementCommand && referenceNote.length > 500) {
       setSupplementError('Ghi chú nhận diện hộ gia đình không được vượt quá 500 ký tự.');
       return;
@@ -453,13 +490,13 @@ export const SOSTrackingScreen: React.FC = () => {
     const total = peopleAffected ?? null;
     const vulnerableTotal = (supplementChildrenCount.trim() ? Number(supplementChildrenCount) : 0) +
       (supplementElderlyCount.trim() ? Number(supplementElderlyCount) : 0);
-    if (!pendingSupplementCommand && isReportUpdate && total !== null && vulnerableTotal > total) {
+    if (!pendingSupplementCommand && total !== null && vulnerableTotal > total) {
       setSupplementError('Tổng số trẻ em và người cao tuổi không được lớn hơn tổng số người bị ảnh hưởng.');
       return;
     }
     const nextNeedsRescue = needsRescueValue ?? data.current_needs_rescue;
     const nextNeedsRelief = needsReliefValue ?? data.current_needs_relief_supplies;
-    if (!pendingSupplementCommand && isReportUpdate && nextNeedsRescue === false && nextNeedsRelief === false) {
+    if (!pendingSupplementCommand && nextNeedsRescue === false && nextNeedsRelief === false) {
       setSupplementError('Yêu cầu phải còn ít nhất một nhu cầu: cứu hộ hoặc hàng cứu trợ.');
       return;
     }
@@ -481,18 +518,14 @@ export const SOSTrackingScreen: React.FC = () => {
           ...(descriptionChanged ? { description: note } : {}),
           ...(referenceNoteChanged ? { household_reference_note: referenceNote } : {}),
           ...(peopleChanged ? { people_affected: peopleAffected ?? null } : {}),
+          ...(childrenChanged ? { children_count: childrenCount ?? null } : {}),
+          ...(elderlyChanged ? { elderly_count: elderlyCount ?? null } : {}),
           ...(locationChanged && supplementLocation ? { location: supplementLocation } : {}),
           ...(dangerChanged && dangerValue !== undefined ? { reporter_declared_danger: dangerValue } : {}),
+          ...(needsRescueChanged && needsRescueValue !== undefined ? { needs_rescue: needsRescueValue } : {}),
+          ...(needsReliefChanged && needsReliefValue !== undefined ? { needs_relief_supplies: needsReliefValue } : {}),
         };
-        const payload: RequestReportUpdatePayload | RequestSupplementPayload = pendingSupplementCommand?.payload || (isReportUpdate
-          ? {
-              ...commonFields,
-              ...(childrenChanged ? { children_count: childrenCount ?? null } : {}),
-              ...(elderlyChanged ? { elderly_count: elderlyCount ?? null } : {}),
-              ...(needsRescueChanged && needsRescueValue !== undefined ? { needs_rescue: needsRescueValue } : {}),
-              ...(needsReliefChanged && needsReliefValue !== undefined ? { needs_relief_supplies: needsReliefValue } : {}),
-            }
-          : commonFields);
+        const payload: RequestReportUpdatePayload | RequestSupplementPayload = pendingSupplementCommand?.payload || commonFields;
         const pending = await StorageService.getOrCreatePendingSupplement(data.id, kind, payload);
         setPendingSupplementCommand(pending);
         const pendingKind = pending.kind || kind;
@@ -1073,6 +1106,11 @@ export const SOSTrackingScreen: React.FC = () => {
                       AlertCircle,
                       THEME.colors.primary.main,
                     )}
+                    {needsReliefChoice === 'YES' ? (
+                      <Text style={styles.supplementLocationText}>
+                        Bạn có thể ghi cụ thể nhu yếu phẩm cần hỗ trợ (nước uống, lương thực, thuốc men...) trong phần Mô tả tình hình ở trên.
+                      </Text>
+                    ) : null}
                   </>
                 ) : null}
                 {renderChoiceSwitch(
@@ -1137,6 +1175,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 {supplementLocation ? (
                   <Text style={styles.supplementLocationText}>
                     {locationChanged ? 'Đã chọn vị trí mới trên bản đồ' : 'Đang giữ vị trí đã ghi nhận'}
+                    {supplementLocationAddress ? `: ${supplementLocationAddress}` : ''}
                   </Text>
                 ) : null}
               </View>
@@ -1147,29 +1186,76 @@ export const SOSTrackingScreen: React.FC = () => {
                     <ImageIcon size={18} color={THEME.colors.text.secondary} />
                     <Text style={styles.supplementCardTitle}>ẢNH/VIDEO HIỆN TRƯỜNG</Text>
                   </View>
-                  <Text style={styles.evidenceLimit}>{MAX_EVIDENCE_FILES_PER_REQUEST} tệp tối đa</Text>
+                  <Text style={styles.evidenceLimit}>
+                    {uploadedEvidence.length + selectedImages.length}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp
+                  </Text>
                 </View>
+
                 <MediaPickerButton
                   onCapturePhoto={handleCapturedPhoto}
                   onPickLibrary={pickImage}
-                  label="Thêm ảnh / video hiện trường"
-                  subLabel="Mở máy ảnh hoặc chọn từ thư viện"
+                  label={
+                    uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST
+                      ? `Đã đủ tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp đính kèm`
+                      : 'Thêm ảnh / video hiện trường'
+                  }
+                  subLabel={
+                    uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST
+                      ? 'Hồ sơ đã đạt giới hạn tệp minh chứng'
+                      : `Còn thêm được ${Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - uploadedEvidence.length - selectedImages.length)} tệp · Mở máy ảnh hoặc thư viện`
+                  }
                   disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
                 />
 
-                {selectedImages.length > 0 && (
+                {(uploadedEvidence.length > 0 || selectedImages.length > 0) && (
                   <>
                     <Text style={styles.selectedEvidenceCount}>
-                      Đã chọn {selectedImages.length}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp
+                      Tổng {uploadedEvidence.length + selectedImages.length}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp của hồ sơ
                     </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.selectedEvidenceRow}
-                      accessibilityLabel="Các tệp bằng chứng đã chọn"
+                      accessibilityLabel="Các tệp bằng chứng của hồ sơ"
                     >
+                      {uploadedEvidence.map((item) => {
+                        const isVideo = item.detected_mime === 'video/mp4';
+                        const thumbUrl = evidenceThumbUrls[item.id];
+                        return (
+                          <TouchableOpacity
+                            key={`uploaded-${item.id}`}
+                            style={styles.previewContainer}
+                            onPress={() => void openUploadedEvidence(item)}
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel={isVideo ? 'Xem video đã tải lên' : 'Xem ảnh đã tải lên'}
+                          >
+                            {isVideo ? (
+                              <View style={styles.videoPreview}>
+                                <Video size={26} color={THEME.colors.primary.main} />
+                                <Text style={styles.videoPreviewText} numberOfLines={2}>
+                                  Video MP4
+                                </Text>
+                              </View>
+                            ) : thumbUrl ? (
+                              <Image source={{ uri: thumbUrl }} style={styles.previewImage} />
+                            ) : (
+                              <View style={styles.videoPreview}>
+                                <ImageIcon size={24} color={THEME.colors.primary.main} />
+                                <Text style={styles.videoPreviewText} numberOfLines={1}>
+                                  Ảnh đã gửi
+                                </Text>
+                              </View>
+                            )}
+                            <View style={styles.uploadedBadge}>
+                              <Text style={styles.uploadedBadgeText}>Đã gửi</Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+
                       {selectedImages.map((asset) => (
-                        <View key={asset.uri} style={styles.previewContainer}>
+                        <View key={`new-${asset.uri}`} style={styles.previewContainer}>
                           {asset.type === 'video' ? (
                             <View style={styles.videoPreview}>
                               <Video size={28} color={THEME.colors.primary.main} />
@@ -1180,6 +1266,9 @@ export const SOSTrackingScreen: React.FC = () => {
                           ) : (
                             <Image source={{ uri: asset.uri }} style={styles.previewImage} />
                           )}
+                          <View style={[styles.uploadedBadge, { backgroundColor: THEME.colors.primary.main }]}>
+                            <Text style={styles.uploadedBadgeText}>Mới</Text>
+                          </View>
                           <TouchableOpacity
                             style={styles.removeImageBtn}
                             onPress={() => {
@@ -1229,6 +1318,22 @@ export const SOSTrackingScreen: React.FC = () => {
               </View>
             </View>
           </View>
+          {previewImage ? (
+            <View style={styles.inlineImageViewerOverlay}>
+              <TouchableOpacity
+                style={styles.closeImageBtn}
+                onPress={() => setPreviewImage(null)}
+                activeOpacity={0.8}
+              >
+                <X size={26} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Image
+                source={{ uri: previewImage }}
+                style={styles.fullPreviewImage}
+                resizeMode="contain"
+              />
+            </View>
+          ) : null}
         </ScreenContainer>
       </Modal>
 
@@ -1256,7 +1361,7 @@ export const SOSTrackingScreen: React.FC = () => {
       />
 
       {/* MODAL XEM ẢNH HIỆN TRƯỜNG PHÓNG TO */}
-      <Modal visible={!!previewImage} transparent={true} animationType="fade">
+      <Modal visible={Boolean(previewImage) && !showSupplementModal} transparent={true} animationType="fade">
         <View style={styles.imageViewerOverlay}>
           <TouchableOpacity
             style={styles.closeImageBtn}
@@ -1816,6 +1921,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingRight: 8,
   },
+  existingEvidenceSection: {
+    marginBottom: 12,
+  },
+  uploadedBadge: {
+    position: 'absolute',
+    bottom: 4,
+    left: 4,
+    right: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    borderRadius: 6,
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
+  uploadedBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+  },
   previewImage: {
     width: 80,
     height: 80,
@@ -1909,6 +2032,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
+  },
+  inlineImageViewerOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    zIndex: 50,
   },
   closeImageBtn: {
     position: 'absolute',

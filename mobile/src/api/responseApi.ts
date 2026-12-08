@@ -379,12 +379,17 @@ export const ResponseApi = {
     limit = 50,
     cursor?: string,
     q?: string,
-  ): Promise<{ items: NoticeItem[]; more: boolean; cursor?: string }> {
+  ): Promise<{ items: NoticeItem[]; more: boolean; cursor?: string; unread_count?: number }> {
     const params: Record<string, any> = { limit };
     if (unread !== undefined) params.unread = unread ? 'true' : 'false';
     if (cursor) params.cursor = cursor;
     if (q?.trim()) params.q = q.trim();
-    const response = await apiClient.get<{ items: NoticeItem[]; more: boolean; cursor?: string }>(
+    const response = await apiClient.get<{
+      items: NoticeItem[];
+      more: boolean;
+      cursor?: string;
+      unread_count?: number;
+    }>(
       '/response/notices',
       { params }
     );

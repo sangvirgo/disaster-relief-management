@@ -36,7 +36,7 @@ import {
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
-import { NoticeItem, WeatherLocationForecast } from '../../../types/api';
+import { WeatherLocationForecast } from '../../../types/api';
 import { formatUserDisplayName } from '../../../constants/labels';
 import { HomeCurvedHeader } from '../components/HomeCurvedHeader';
 
@@ -52,7 +52,7 @@ export const EmergencyHomeScreen: React.FC = () => {
 
   const [trackingCode, setTrackingCode] = useState('');
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
-  const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
   const [weatherLocations, setWeatherLocations] = useState<WeatherLocationForecast[]>([]);
   const [showHotlineModal, setShowHotlineModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,8 +68,6 @@ export const EmergencyHomeScreen: React.FC = () => {
     isReviewer,
   } = useAuthStore();
 
-  const unreadNoticesCount = notices.filter((n) => !n.read_at).length;
-
   const loadHomeData = useCallback(async () => {
     const tasks: Promise<void>[] = [
       ResponseApi.getWeatherAlerts(true)
@@ -84,18 +82,23 @@ export const EmergencyHomeScreen: React.FC = () => {
     if (
       isAuthenticated &&
       !user?.must_change_password &&
-      !isCitizen() &&
-      (isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id)
+      (isCitizen() || isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id)
     ) {
       tasks.push(
-        ResponseApi.getNotices()
+        ResponseApi.getNotices(undefined, 1)
           .then((res) => {
-            if (res?.items) setNotices(res.items);
+            if (typeof res?.unread_count === 'number') {
+              setUnreadNoticesCount(res.unread_count);
+            } else if (res?.items) {
+              setUnreadNoticesCount(res.items.filter((n) => !n.read_at).length);
+            }
           })
           .catch(() => {
             // Bỏ qua khi chưa tải được thông báo.
           }),
       );
+    } else {
+      setUnreadNoticesCount(0);
     }
 
     await Promise.all(tasks);
@@ -275,7 +278,7 @@ export const EmergencyHomeScreen: React.FC = () => {
           <HomeCurvedHeader
             greetingName={greetingName}
             roleLabel={roleShortLabel}
-            isAuthenticated={isAuthenticated && !isCitizen()}
+            isAuthenticated={isAuthenticated}
             unreadNoticesCount={unreadNoticesCount}
             onPressNotices={() => router.push('/notices')}
             onPressHotline={() => setShowHotlineModal(true)}

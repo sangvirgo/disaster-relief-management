@@ -163,6 +163,12 @@ const codeMessages: Record<string, string> = {
   SUPPLY_CODE_BUSY: 'Hệ thống đang cấp mã nhận hàng. Vui lòng thử lại sau giây lát.',
   UNSETTLED_ISSUED_GOODS: 'Đội đang giữ hàng chưa giao. Cần xử lý hàng trước khi dừng nhiệm vụ.',
   ROUTING_UNAVAILABLE: 'Dịch vụ tính tuyến tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
+  PASSWORD_CHANGE_REQUIRED: 'Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng ứng dụng.',
+  QUANTITY_OVER_LIMIT: 'Số lượng vượt quá giới hạn cho phép.',
+  POSITION_IMPLAUSIBLE: 'Vị trí báo cáo cách vị trí trước đó quá xa so với thời gian di chuyển. Vui lòng kiểm tra lại tọa độ.',
+  TEAM_NAME_TAKEN: 'Tên đội cứu hộ này đã được sử dụng. Vui lòng chọn tên khác.',
+  EXTERNAL_TEAM_SELF_SUPPLIED: 'Đội cứu hộ bên ngoài tự quản lý vật tư, không tạo phiếu lấy hàng qua kho.',
+  REASON_REQUIRED: 'Vui lòng nhập lý do thực hiện thao tác.',
 };
 
 const fieldErrorCodeMessages: Record<string, string> = {
@@ -238,7 +244,17 @@ export function formatApiError(error: unknown): MobileApiError {
   const envelopeMessage = typeof envelope?.message === 'string' && envelope.message.trim()
     ? envelope.message.trim()
     : undefined;
-  const message = (code ? codeMessages[code] : undefined) || envelopeMessage || messageForStatus(status);
+  const preferEnvelopeCodes = new Set([
+    'VALIDATION_FAILED',
+    'STATE_TRANSITION_INVALID',
+    'FORBIDDEN',
+    'CONFLICT',
+  ]);
+  const message =
+    (code && preferEnvelopeCodes.has(code) && envelopeMessage) ||
+    (code ? codeMessages[code] : undefined) ||
+    envelopeMessage ||
+    messageForStatus(status);
   const fallback = axiosError?.code === 'ECONNABORTED' || axiosError?.message?.toLowerCase().includes('timeout')
     ? 'Kết nối máy chủ quá thời gian. Vui lòng kiểm tra mạng rồi thử lại.'
     : !axiosError?.response

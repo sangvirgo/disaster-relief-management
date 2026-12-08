@@ -255,7 +255,14 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
           : 'Kết quả kiểm đếm bổ sung đã được ghi nhận và đang chờ người duyệt khác xác nhận.',
       );
     } catch (err) {
-      await handleMutationError(err, 'Không thể lưu kiểm đếm');
+      if (receipt?.delivery.status === 'POSTED' && isApiErrorCode(err, 'STATE_TRANSITION_INVALID')) {
+        Alert.alert(
+          'Không thể tự kiểm đếm bổ sung',
+          'Tài khoản đã duyệt biên nhận này không được phép đồng thời kiểm đếm bổ sung (nguyên tắc tách biệt người kiểm đếm và người duyệt). Vui lòng dùng tài khoản người kiểm đếm ban đầu để chuyển hàng tạm giữ sang tiếp nhận, sau đó tài khoản duyệt sẽ phê duyệt và nhập kho bổ sung.',
+        );
+      } else {
+        await handleMutationError(err, 'Không thể lưu kiểm đếm');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -363,7 +370,14 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       setReleaseReason('');
       Alert.alert('Đã nhập bổ sung hàng tạm giữ', 'Phần hàng được duyệt bổ sung đã cộng vào tồn kho.');
     } catch (err) {
-      await handleMutationError(err, 'Không thể nhập bổ sung hàng tạm giữ');
+      if (isApiErrorCode(err, 'VALIDATION_FAILED')) {
+        Alert.alert(
+          'Chưa thể nhập bổ sung hàng tạm giữ',
+          'Chưa có lượt kiểm đếm chuyển hàng tạm giữ sang tiếp nhận được duyệt độc lập. Hãy bấm "Chuyển hàng tạm giữ sang tiếp nhận" trước, sau đó người duyệt độc lập xác nhận duyệt rồi mới nhập bổ sung vào kho.',
+        );
+      } else {
+        await handleMutationError(err, 'Không thể nhập bổ sung hàng tạm giữ');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -533,12 +547,16 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
   const canPost = Boolean(receipt && status === 'APPROVED' && !isCountAuthor);
 
+  const isInitialAutoPostReview =
+    review?.reason?.trim() === 'Hai lần kiểm đếm độc lập trùng khớp; đã duyệt và ghi sổ.';
+
   const canReleaseHeld = Boolean(
     receipt &&
       status === 'POSTED' &&
       count &&
       count.revision > 1 &&
       review?.decision === 'APPROVE' &&
+      !isInitialAutoPostReview &&
       !isCountAuthor,
   );
 
@@ -671,7 +689,18 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                       key={item.ref.id}
                       style={styles.evidenceThumbCard}
                       onPress={() => {
-                        if (item.uri) setPreviewPhotoUri(item.uri);
+                        if (item.uri) {
+                          setPreviewPhotoUri(item.uri);
+                          return;
+                        }
+                        void LogisticsApi.getDonationEvidenceDownloadUrl(item.ref.id)
+                          .then((res) => setPreviewPhotoUri(res.url))
+                          .catch((err) =>
+                            Alert.alert(
+                              'Không thể mở ảnh',
+                              getApiErrorMessage(err, 'Không tải được ảnh minh chứng. Vui lòng thử lại.'),
+                            ),
+                          );
                       }}
                       activeOpacity={0.85}
                     >
@@ -1051,7 +1080,15 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
           {/* Chuyển hàng tạm giữ sang tiếp nhận khi POSTED, còn held_quantity > 0 và không có lượt bổ sung đang chờ */}
           {canStartHeldReleaseCount && (
-            <View style={{ marginBottom: 14 }}>
+            <View style={{ marginBottom: 14, gap: 10 }}>
+              {!isCountAuthor && (
+                <View style={styles.warningCard}>
+                  <ShieldAlert size={18} color={THEME.colors.warning.dark} />
+                  <Text style={styles.warningText}>
+                    Nguyên tắc độc lập: người đã duyệt biên nhận này không thể tự lập lượt kiểm đếm bổ sung. Hãy dùng tài khoản người kiểm đếm ban đầu để chuyển hàng tạm giữ sang tiếp nhận, rồi dùng tài khoản duyệt để phê duyệt và nhập kho bổ sung.
+                  </Text>
+                </View>
+              )}
               {!showHeldEditor ? (
                 <TouchableOpacity
                   style={styles.outlineBtn}

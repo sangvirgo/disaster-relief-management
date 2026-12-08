@@ -284,17 +284,65 @@ export const TeamDashboardScreen: React.FC = () => {
 
   const sendLiveGpsOnce = useCallback(async (teamId: string, silent = false): Promise<boolean> => {
     let nextLocation: GeoLocation | null = location;
+    const isFreshLocation = (loc: GeoLocation | null): boolean => {
+      if (!loc || loc.source !== 'GPS' || !loc.captured_at) return false;
+      const ageMs = Date.now() - Date.parse(loc.captured_at);
+      return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 60_000;
+    };
+
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
+      const existingPerm = await Location.getForegroundPermissionsAsync();
+      const perm = existingPerm.status === 'granted'
+        ? existingPerm
+        : await Location.requestForegroundPermissionsAsync();
+
       if (perm.status === 'granted') {
-        const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        nextLocation = {
-          type: 'Point',
-          coordinates: [fresh.coords.longitude, fresh.coords.latitude],
-          source: 'GPS',
-          accuracy_m: typeof fresh.coords.accuracy === 'number' ? Math.round(fresh.coords.accuracy) : undefined,
-          captured_at: new Date(fresh.timestamp || Date.now()).toISOString(),
-        };
+        // Ưu tiên lấy nhanh vị trí đệm gần nhất (<= 60 giây) để tránh chờ khóa vệ tinh lâu.
+        const lastKnown = await Location.getLastKnownPositionAsync({
+          maxAge: 60_000,
+          requiredAccuracy: 250,
+        }).catch(() => null);
+
+        if (lastKnown?.coords) {
+          nextLocation = {
+            type: 'Point',
+            coordinates: [lastKnown.coords.longitude, lastKnown.coords.latitude],
+            source: 'GPS',
+            accuracy_m: typeof lastKnown.coords.accuracy === 'number' ? Math.round(lastKnown.coords.accuracy) : undefined,
+            captured_at: new Date(lastKnown.timestamp || Date.now()).toISOString(),
+          };
+        }
+
+        // Chỉ chờ GPS mới tối đa 3.5 giây nếu chưa có vị trí tươi (< 60 giây); hết giờ thì dùng vị trí đệm ngay.
+        if (!isFreshLocation(nextLocation)) {
+          const fresh = await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+          ]);
+          if (fresh?.coords) {
+            nextLocation = {
+              type: 'Point',
+              coordinates: [fresh.coords.longitude, fresh.coords.latitude],
+              source: 'GPS',
+              accuracy_m: typeof fresh.coords.accuracy === 'number' ? Math.round(fresh.coords.accuracy) : undefined,
+              captured_at: new Date(fresh.timestamp || Date.now()).toISOString(),
+            };
+          } else if (!nextLocation) {
+            const fallbackLow = await Promise.race([
+              Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }).catch(() => null),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+            ]);
+            if (fallbackLow?.coords) {
+              nextLocation = {
+                type: 'Point',
+                coordinates: [fallbackLow.coords.longitude, fallbackLow.coords.latitude],
+                source: 'GPS',
+                accuracy_m: typeof fallbackLow.coords.accuracy === 'number' ? Math.round(fallbackLow.coords.accuracy) : undefined,
+                captured_at: new Date(fallbackLow.timestamp || Date.now()).toISOString(),
+              };
+            }
+          }
+        }
       }
     } catch {
       // Fallback sang vị trí GPS gần nhất từ hook useLocation
@@ -302,7 +350,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
     if (!nextLocation) {
       if (!silent) {
-        Alert.alert('Chưa có vị trí GPS', 'Đang cập nhật GPS, vui lòng thử lại sau vài giây.');
+        Alert.alert('Chưa có vị trí GPS', 'Đang cập nhật GPS, vui lòng thử lại sau vài giây hoặc ghim vị trí trên bản đồ.');
         refreshLocation();
       }
       return false;

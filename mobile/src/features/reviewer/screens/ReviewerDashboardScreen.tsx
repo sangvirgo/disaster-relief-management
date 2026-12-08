@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -12,17 +13,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Home,
   LogOut,
   MessageSquareWarning,
   ShieldCheck,
+  User,
   Warehouse,
   X,
 } from 'lucide-react-native';
@@ -437,13 +440,6 @@ export const ReviewerDashboardScreen: React.FC = () => {
       scrollable
       headerRight={
         <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.headerIconBtn}
-            onPress={() => router.push('/')}
-            accessibilityLabel="Về trang chủ"
-          >
-            <Home size={18} color={THEME.colors.text.primary} />
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.headerIconBtn}
             onPress={handleLogout}
@@ -916,31 +912,112 @@ export const ReviewerDashboardScreen: React.FC = () => {
           if (!resolveBusy) setRecountingDispute(null);
         }}
       >
-        <View style={[styles.recountScreen, { paddingTop: Math.max(insets.top, 12) }]}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{recountingDispute?.public_code ?? 'Đếm lại'}</Text>
-            <TouchableOpacity
-              onPress={() => {
-                if (!resolveBusy) setRecountingDispute(null);
-              }}
-              style={{ padding: 4 }}
-            >
-              <X size={20} color={THEME.colors.text.primary} />
-            </TouchableOpacity>
+        <View style={styles.recountScreen}>
+          <StatusBar style="dark" />
+          <View style={[styles.recountHeader, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+            <View style={styles.recountHeaderLeft}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!resolveBusy) setRecountingDispute(null);
+                }}
+                style={styles.recountBackBtn}
+                disabled={resolveBusy}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Quay lại"
+              >
+                <ChevronLeft size={26} color={THEME.colors.text.primary} />
+              </TouchableOpacity>
+              <View style={styles.recountTitleBlock}>
+                <Text style={styles.recountHeaderTitle} numberOfLines={1}>
+                  {recountingDispute?.public_code ?? 'Biên nhận quyên góp'}
+                </Text>
+                <Text style={styles.recountHeaderSubtitle} numberOfLines={1}>
+                  Đếm lại theo khiếu nại
+                </Text>
+              </View>
+            </View>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-            {recountingDispute ? (
-              <ReceiptCountEditor
-                key={`recount-${recountingDispute.id}`}
-                mode="recount"
-                initialLines={recountLines}
-                catalogItems={recountCatalog}
-                driveItemIds={new Set(recountLines.map((line) => line.item_id))}
-                submitting={resolveBusy}
-                onSubmit={handleRecountSubmit}
-              />
-            ) : null}
-          </ScrollView>
+
+          <KeyboardAvoidingView
+            style={[
+              styles.recountKeyboardArea,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight }
+                : null,
+            ]}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="always"
+              keyboardDismissMode="none"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={[
+                styles.recountScrollContent,
+                { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+              ]}
+            >
+              {recountingDispute ? (
+                <>
+                  {/* Thẻ thông tin chung (đồng bộ với màn hình kiểm đếm biên nhận) */}
+                  <View style={styles.recountSummaryCard}>
+                    <View style={styles.recountSummaryHeaderRow}>
+                      <Text style={styles.recountPublicCode}>
+                        {recountingDispute.public_code}
+                      </Text>
+                      <View
+                        style={[
+                          styles.recountStatusBadge,
+                          { backgroundColor: THEME.colors.primary.bg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.recountStatusBadgeText,
+                            { color: THEME.colors.primary.main },
+                          ]}
+                        >
+                          Chờ đếm lại
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.recountDriveTitle}>
+                      {recountingDispute.drive_title || 'Đợt quyên góp cứu trợ'}
+                    </Text>
+
+                    <View style={styles.recountInfoRow}>
+                      <User size={14} color={THEME.colors.text.secondary} />
+                      <Text style={styles.recountInfoText}>
+                        Người quyên góp: {recountingDispute.donor_phone || '—'}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.recountMetaText}>
+                      Mở khiếu nại lúc {formatViDateTime(recountingDispute.opened_at)}
+                    </Text>
+
+                    {recountingDispute.reason ? (
+                      <View style={styles.recountReasonBox}>
+                        <Text style={styles.recountReasonLabel}>Nội dung khiếu nại</Text>
+                        <Text style={styles.recountReasonText}>{recountingDispute.reason}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <ReceiptCountEditor
+                    key={`recount-${recountingDispute.id}`}
+                    mode="recount"
+                    initialLines={recountLines}
+                    catalogItems={recountCatalog}
+                    driveItemIds={new Set(recountLines.map((line) => line.item_id))}
+                    submitting={resolveBusy}
+                    onSubmit={handleRecountSubmit}
+                  />
+                </>
+              ) : null}
+            </ScrollView>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
     </ScreenContainer>
@@ -951,6 +1028,126 @@ const styles = StyleSheet.create({
   recountScreen: {
     flex: 1,
     backgroundColor: THEME.colors.surface.background,
+  },
+  recountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.surface.border,
+    backgroundColor: THEME.colors.surface.card,
+    ...THEME.shadows.sm,
+  },
+  recountHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+  },
+  recountBackBtn: {
+    marginRight: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.surface.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recountTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
+  recountHeaderTitle: {
+    fontSize: THEME.typography.fontSizes.lg,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+  },
+  recountHeaderSubtitle: {
+    fontSize: THEME.typography.fontSizes.xs,
+    color: THEME.colors.text.secondary,
+    marginTop: 2,
+  },
+  recountKeyboardArea: {
+    flex: 1,
+    minHeight: 0,
+  },
+  recountScrollContent: {
+    padding: 16,
+    gap: 14,
+  },
+  recountSummaryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+  },
+  recountSummaryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 8,
+  },
+  recountPublicCode: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: THEME.colors.primary.main,
+    flexShrink: 1,
+  },
+  recountStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  recountStatusBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  recountDriveTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.text.primary,
+    marginBottom: 8,
+  },
+  recountInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  recountInfoText: {
+    fontSize: 13,
+    color: THEME.colors.text.secondary,
+    flex: 1,
+  },
+  recountMetaText: {
+    fontSize: 12,
+    color: THEME.colors.text.muted,
+    marginTop: 4,
+  },
+  recountReasonBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  recountReasonLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#92400E',
+    marginBottom: 3,
+  },
+  recountReasonText: {
+    fontSize: 13,
+    color: THEME.colors.text.primary,
+    lineHeight: 18,
   },
   decisionLabel: {
     fontSize: 13,

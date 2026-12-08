@@ -266,7 +266,20 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
 
       const expiry = line.expiry_date.trim();
       if (expiry && !isValidCalendarYmd(expiry)) {
+        setExpandedExtras((prev) => ({ ...prev, [line.item_id]: true }));
         setValidationError(`"${line.item_name}": Hạn sử dụng không hợp lệ (định dạng YYYY-MM-DD, ví dụ 2027-06-30).`);
+        return;
+      }
+
+      if ((hUnits > 0n || rUnits > 0n) && !line.condition_note.trim()) {
+        setExpandedExtras((prev) => ({ ...prev, [line.item_id]: true }));
+        setValidationError(`"${line.item_name}": Vui lòng ghi rõ tình trạng hàng bị tạm giữ hoặc từ chối.`);
+        return;
+      }
+
+      if (aUnits > 0n && expiry && expiry < new Date().toISOString().slice(0, 10)) {
+        setExpandedExtras((prev) => ({ ...prev, [line.item_id]: true }));
+        setValidationError(`"${line.item_name}": Hàng đã hết hạn không thể được tiếp nhận vào kho.`);
         return;
       }
 
@@ -353,7 +366,6 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
             const isBalanced =
               Math.round(counted * factor) ===
               Math.round(accepted * factor) + Math.round(held * factor) + Math.round(rejected * factor);
-            const origHeldNum = parseNonNegativeDecimal(line.original_held ?? line.held_quantity) ?? 0;
             const isExtraOpen = Boolean(expandedExtras[line.item_id]);
             const hasExtraData = Boolean(line.condition_note.trim() || line.expiry_date.trim());
             const isLast = index === lines.length - 1;
@@ -412,7 +424,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                   </View>
                 </View>
 
-                {mode === 'held-release' && origHeldNum > 0 && (
+                {mode === 'held-release' && held > 0 && (
                   <TouchableOpacity
                     style={styles.quickReleaseBtn}
                     onPress={() => handleReleaseAllHeld(index)}
@@ -420,7 +432,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                   >
                     <CheckCircle2 size={13} color={THEME.colors.success.dark} />
                     <Text style={styles.quickReleaseText}>
-                      Chuyển hết {formatDecimalInput(origHeldNum)} {line.unit_name} tạm giữ → tiếp nhận
+                      Chuyển hết {formatDecimalInput(held)} {line.unit_name} tạm giữ → tiếp nhận
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -511,38 +523,59 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                   </Text>
                 )}
 
-                {/* Nút mở rộng Tình trạng / HSD gọn gàng */}
-                {mode !== 'confirm' && (
+                {/* Nút mở rộng Tình trạng / HSD gọn gàng (hiện cả ở chế độ confirm khi có hàng tạm giữ / từ chối) */}
+                {(mode !== 'confirm' || held > 0 || rejected > 0) && (() => {
+                  const forceOpenExtras = (held > 0 || rejected > 0) && !line.condition_note.trim();
+                  return (
                   <View style={styles.extraWrap}>
-                    <TouchableOpacity
-                      style={styles.extraToggle}
-                      onPress={() => toggleExtras(line.item_id)}
-                      activeOpacity={0.75}
-                    >
-                      <View style={styles.extraToggleLeft}>
-                        <FileText size={12} color={THEME.colors.text.secondary} />
-                        <Text style={styles.extraToggleText} numberOfLines={1}>
-                          {hasExtraData
-                            ? [
-                                line.condition_note.trim() || null,
-                                line.expiry_date.trim() ? `HSD: ${line.expiry_date.trim()}` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')
-                            : 'Thêm tình trạng / hạn sử dụng'}
-                        </Text>
+                    {forceOpenExtras ? (
+                      <View style={styles.extraToggle}>
+                        <View style={styles.extraToggleLeft}>
+                          <FileText size={12} color={THEME.colors.warning.dark} />
+                          <Text
+                            style={[
+                              styles.extraToggleText,
+                              { color: THEME.colors.warning.dark, fontWeight: '700' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            Bắt buộc ghi tình trạng hàng tạm giữ / từ chối
+                          </Text>
+                        </View>
                       </View>
-                      {isExtraOpen ? (
-                        <ChevronUp size={14} color={THEME.colors.text.secondary} />
-                      ) : (
-                        <ChevronDown size={14} color={THEME.colors.text.secondary} />
-                      )}
-                    </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.extraToggle}
+                        onPress={() => toggleExtras(line.item_id)}
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.extraToggleLeft}>
+                          <FileText size={12} color={THEME.colors.text.secondary} />
+                          <Text style={styles.extraToggleText} numberOfLines={1}>
+                            {hasExtraData
+                              ? [
+                                  line.condition_note.trim() || null,
+                                  line.expiry_date.trim() ? `HSD: ${line.expiry_date.trim()}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                              : 'Thêm tình trạng / hạn sử dụng'}
+                          </Text>
+                        </View>
+                        {isExtraOpen ? (
+                          <ChevronUp size={14} color={THEME.colors.text.secondary} />
+                        ) : (
+                          <ChevronDown size={14} color={THEME.colors.text.secondary} />
+                        )}
+                      </TouchableOpacity>
+                    )}
 
-                    {isExtraOpen && (
+                    {(isExtraOpen || forceOpenExtras) && (
                       <View style={styles.extraFieldsRow}>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.miniFieldLabel}>Tình trạng</Text>
+                          <Text style={styles.miniFieldLabel}>
+                            Tình trạng{(held > 0 || rejected > 0) ? ' *' : ''}
+                          </Text>
                           <TextInput
                             style={styles.miniInput}
                             value={line.condition_note}
@@ -569,7 +602,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
                       </View>
                     )}
                   </View>
-                )}
+                  );
+                })()}
               </View>
             );
           })}

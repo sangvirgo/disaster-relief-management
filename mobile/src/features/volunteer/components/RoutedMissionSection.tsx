@@ -392,12 +392,17 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         danger: true,
       });
     } else if (mode === 'FAIL_STOP') {
+      const isWarehouse = currentStop?.kind === 'WAREHOUSE';
       setNoteModal({
         mode,
-        title: 'Báo không hoàn thành SOS',
-        subtitle: 'Hệ thống sẽ ghi nhận trở ngại và tự tính lại tuyến cho các điểm còn lại:',
-        placeholder: 'Ví dụ: Đường ngập sâu bị chia cắt, không thể tiếp cận...',
-        submitLabel: 'Xác nhận báo trở ngại',
+        title: isWarehouse ? 'Bỏ qua điểm lấy hàng tại kho' : 'Báo không hoàn thành SOS',
+        subtitle: isWarehouse
+          ? 'Ghi rõ lý do không thể lấy hàng tại kho (nếu có phiếu đang mở, hãy hủy phiếu trước). Hệ thống sẽ tính lại tuyến cho các điểm còn lại:'
+          : 'Hệ thống sẽ ghi nhận trở ngại và tự tính lại tuyến cho các điểm còn lại:',
+        placeholder: isWarehouse
+          ? 'Ví dụ: Đường vào kho bị ngập sâu, không thể tiếp cận kho...'
+          : 'Ví dụ: Đường ngập sâu bị chia cắt, không thể tiếp cận...',
+        submitLabel: isWarehouse ? 'Xác nhận bỏ qua kho' : 'Xác nhận báo trở ngại',
         danger: true,
       });
     } else if (mode === 'COMPLETE_STOP') {
@@ -406,10 +411,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         mode,
         title: isWarehouse ? 'Xác nhận đã nhận hàng tại kho' : 'Hoàn thành điểm SOS',
         subtitle: isWarehouse
-          ? 'Ghi chú ngắn về hàng đã nhận tại kho để chuyển sang điểm tiếp theo:'
+          ? 'Ghi chú ngắn về hàng đã nhận tại kho (không bắt buộc):'
           : 'Mô tả kết quả cứu hộ/hỗ trợ tại điểm SOS này:',
         placeholder: isWarehouse
-          ? 'Ví dụ: Đã nhận đủ hàng cứu trợ theo phiếu...'
+          ? 'Ví dụ: Đã nhận đủ hàng cứu trợ theo phiếu (không bắt buộc)...'
           : 'Ví dụ: Đã đưa 4 người đến nơi an toàn và bàn giao nhu yếu phẩm...',
         submitLabel: isWarehouse ? 'Xác nhận & chuyển điểm' : 'Hoàn thành SOS này',
       });
@@ -459,7 +464,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const handleNoteModalSubmit = async () => {
     if (!noteModal || busy) return;
     const text = noteValue.trim();
-    if (!text) {
+    const allowEmptyNote = noteModal.mode === 'COMPLETE_STOP' && currentStop?.kind === 'WAREHOUSE';
+    if (!text && !allowEmptyNote) {
       setNoteError('Vui lòng nhập nội dung ghi chú / lý do.');
       return;
     }
@@ -472,7 +478,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     if (noteModal.mode === 'DECLINE') {
       await executeRouteAction('DECLINE', { note: text });
     } else if (noteModal.mode === 'COMPLETE_STOP' && currentStop) {
-      await executeRouteAction('COMPLETE_STOP', { stopId: currentStop.id, note: text });
+      await executeRouteAction('COMPLETE_STOP', {
+        stopId: currentStop.id,
+        ...(text ? { note: text } : {}),
+      });
     } else if (noteModal.mode === 'FAIL_STOP' && currentStop) {
       await executeRouteAction('FAIL_STOP', { stopId: currentStop.id, note: text });
     } else if (noteModal.mode === 'DELIVER_SUPPLY' && noteModal.supplyReceipt) {
@@ -1154,13 +1163,17 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                       </TouchableOpacity>
                     )}
 
-                    {currentStop.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(currentStop.status) && (
+                    {['EN_ROUTE', 'ON_SCENE'].includes(currentStop.status) && (
                       <TouchableOpacity
                         style={styles.subtleDangerBtn}
                         disabled={busy}
                         onPress={() => openNoteModal('FAIL_STOP')}
                       >
-                        <Text style={styles.subtleDangerText}>Báo trở ngại / Không hoàn thành SOS này</Text>
+                        <Text style={styles.subtleDangerText}>
+                          {currentStop.kind === 'WAREHOUSE'
+                            ? 'Bỏ qua điểm kho này'
+                            : 'Báo trở ngại / Không hoàn thành SOS này'}
+                        </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1351,15 +1364,45 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
           )}
 
           {activeGroupedReceipt?.status === 'READY' && activeGroupedReceipt.pickup_code && (
-            <View style={[styles.card, { gap: 8 }]}>
+            <View style={styles.card}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                  <View style={styles.activeSeqCircle}>
+                    <Package size={15} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.stopEyebrow}>MÃ NHẬN HÀNG CHUNG</Text>
+                    <Text style={styles.stopTitle} numberOfLines={1}>
+                      {activeGroupedReceipt.warehouse?.name || 'Kho lấy hàng'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={[styles.stopStatusPill, { backgroundColor: '#FEF3C7' }]}>
+                  <Text style={[styles.stopStatusText, { color: '#B45309' }]}>
+                    Chờ nhận tại kho
+                  </Text>
+                </View>
+              </View>
+
+              {activeGroupedReceipt.warehouse?.address_note ? (
+                <View style={styles.metaChipRow}>
+                  <View style={styles.metaChip}>
+                    <MapPin size={13} color={THEME.colors.text.secondary} />
+                    <Text style={[styles.metaChipText, { flexShrink: 1 }]} numberOfLines={1}>
+                      {activeGroupedReceipt.warehouse.address_note}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
               <TouchableOpacity
                 style={styles.pickupStrip}
                 activeOpacity={0.8}
                 onPress={() => void handleCopyPickupCode(activeGroupedReceipt.pickup_code!)}
               >
-                <View>
-                  <Text style={styles.pickupStripLabel}>
-                    Mã nhận hàng chung · {activeGroupedReceipt.warehouse?.name || 'Kho'}
+                <View style={styles.pickupStripInfo}>
+                  <Text style={styles.pickupStripLabel} numberOfLines={1}>
+                    Đọc mã này cho nhân viên kho
                   </Text>
                   <Text style={styles.pickupStripCode}>{activeGroupedReceipt.pickup_code}</Text>
                 </View>
@@ -1368,14 +1411,18 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                   <Text style={styles.copyPillText}>Sao chép</Text>
                 </View>
               </TouchableOpacity>
+
               {canManageRoute && (
-                <TouchableOpacity
-                  style={styles.smallDangerBtn}
-                  disabled={busy}
-                  onPress={() => openNoteModal('CANCEL_SUPPLY', activeGroupedReceipt)}
-                >
-                  <Text style={styles.smallDangerBtnText}>Hủy phiếu lấy hàng</Text>
-                </TouchableOpacity>
+                <View style={styles.supplyCardFooter}>
+                  <TouchableOpacity
+                    style={[styles.smallDangerBtn, busy && { opacity: 0.6 }]}
+                    disabled={busy}
+                    onPress={() => openNoteModal('CANCEL_SUPPLY', activeGroupedReceipt)}
+                  >
+                    <XCircle size={15} color={THEME.colors.emergency.main} />
+                    <Text style={styles.smallDangerBtnText}>Hủy phiếu lấy hàng</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
           )}
@@ -1385,6 +1432,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               const targetLines = receipt ? getReceiptLinesForTarget(receipt, requestId) : [];
               const targetDelivered = isTargetDelivered(receipt, requestId);
               const stop = view.stops.find((s) => s.request_id === requestId);
+              const isCurrentTarget = !isTerminal && currentStop?.id === stop?.id;
               const canDeliverHere =
                 canManageRoute &&
                 receipt?.status === 'HANDED_OVER' &&
@@ -1394,7 +1442,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
               const returned = receipt?.returns?.find((entry) => entry.request_id === requestId);
               const canReturnHere =
-                view.can_manage && !view.on_behalf &&
+                view.can_manage &&
+                !view.on_behalf &&
                 receipt?.status === 'HANDED_OVER' &&
                 !targetDelivered &&
                 !returned &&
@@ -1402,25 +1451,20 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 (stop?.status === 'CANCELLED' ||
                   (stop?.status === 'FAILED' && ['PARTIALLY_COMPLETED', 'FAILED'].includes(view.status)));
 
-              const statusText = targetDelivered
-                ? 'Đã giao tại SOS'
+              const statusMeta = targetDelivered
+                ? { label: 'Đã giao tại SOS', color: '#15803D', bg: '#DCFCE7', dot: '#16A34A' }
                 : returned?.status === 'CONFIRMED'
-                  ? 'Kho đã nhận lại'
+                  ? { label: 'Kho đã nhận lại', color: '#15803D', bg: '#DCFCE7', dot: '#16A34A' }
                   : returned?.status === 'REQUESTED'
-                    ? 'Chờ kho xác nhận trả'
+                    ? { label: 'Chờ kho xác nhận trả', color: '#B45309', bg: '#FEF3C7', dot: '#D97706' }
                     : receipt?.status === 'HANDED_OVER'
-                      ? 'Đã lấy từ kho'
+                      ? { label: 'Đã lấy từ kho', color: '#1D4ED8', bg: '#DBEAFE', dot: '#2563EB' }
                       : receipt?.status === 'READY'
-                        ? 'Chờ nhận tại kho'
-                        : 'Chưa yêu cầu';
+                        ? { label: 'Chờ nhận tại kho', color: '#B45309', bg: '#FEF3C7', dot: '#D97706' }
+                        : { label: 'Chưa yêu cầu', color: '#475569', bg: '#F1F5F9', dot: '#CBD5E1' };
 
-              const statusColor = targetDelivered || returned?.status === 'CONFIRMED'
-                ? '#16A34A'
-                : returned?.status === 'REQUESTED' || receipt?.status === 'READY'
-                  ? '#D97706'
-                  : receipt?.status === 'HANDED_OVER'
-                    ? '#2563EB'
-                    : '#64748B';
+              const dotColor = isCurrentTarget ? THEME.colors.primary.main : statusMeta.dot;
+              const dotLightText = dotColor !== '#CBD5E1';
 
               return (
                 <View
@@ -1428,18 +1472,61 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                   style={[
                     styles.supplyRow,
                     idx < Math.min(supplyRows.length, supplyRowLimit) - 1 && styles.stopRowDivider,
+                    isCurrentTarget && styles.stopRowCurrent,
                   ]}
                 >
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.stopRowTitle}>{stop?.tracking_code || 'SOS'}</Text>
-                    <Text style={[styles.supplyStatusPill, { color: statusColor }]}>{statusText}</Text>
+                  <View style={styles.stopRowHeader}>
+                    <View style={[styles.seqDot, { backgroundColor: dotColor }]}>
+                      {stop?.sequence != null ? (
+                        <Text style={[styles.seqDotText, dotLightText && { color: '#FFFFFF' }]}>
+                          {stop.sequence}
+                        </Text>
+                      ) : (
+                        <Package size={12} color={dotLightText ? '#FFFFFF' : THEME.colors.text.primary} />
+                      )}
+                    </View>
+
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.stopRowTitle} numberOfLines={1}>
+                          {stop?.tracking_code || 'SOS'}
+                        </Text>
+                        {stop?.priority && PRIORITY_LABELS[stop.priority] && (
+                          <Text
+                            style={[
+                              styles.priorityChip,
+                              {
+                                color: PRIORITY_LABELS[stop.priority].color,
+                                backgroundColor: PRIORITY_LABELS[stop.priority].bg,
+                              },
+                            ]}
+                          >
+                            {stop.priority}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+
+                    <View style={[styles.stopStatusPill, { backgroundColor: statusMeta.bg }]}>
+                      <Text style={[styles.stopStatusText, { color: statusMeta.color }]}>
+                        {statusMeta.label}
+                      </Text>
+                    </View>
                   </View>
 
-                  {targetLines.length > 0 && (
-                    <View style={{ gap: 3, marginTop: 6 }}>
-                      {targetLines.map((line) => (
-                        <View key={`${line.request_id ?? requestId}:${line.item_id}`} style={styles.rowBetween}>
-                          <Text style={styles.mutedText}>{line.item_name}</Text>
+                  {targetLines.length > 0 ? (
+                    <View style={styles.supplyItemsBox}>
+                      {targetLines.map((line, lineIdx) => (
+                        <View
+                          key={`${line.request_id ?? requestId}:${line.item_id}`}
+                          style={[
+                            styles.supplyItemLine,
+                            lineIdx < targetLines.length - 1 && styles.supplyItemLineDivider,
+                          ]}
+                        >
+                          <Text style={[styles.mutedText, { flex: 1 }]} numberOfLines={1}>
+                            {line.item_name}
+                          </Text>
                           <Text style={styles.itemQtyText}>
                             {formatQuantity(line.reserved_quantity)} {line.unit_name}
                             {Number(line.shortfall_quantity) > 0
@@ -1449,10 +1536,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         </View>
                       ))}
                     </View>
+                  ) : (
+                    <Text style={[styles.mutedText, { marginTop: 8, paddingLeft: 34 }]}>
+                      Chưa có mặt hàng nào được yêu cầu cho điểm SOS này.
+                    </Text>
                   )}
 
                   {canDeliverHere && receipt && (
-                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                       <TouchableOpacity
                         style={[styles.smallPrimaryBtn, { flex: 1 }]}
                         disabled={busy}
@@ -1465,10 +1556,12 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                   )}
 
                   {canReturnHere && receipt && (
-                    <View style={{ gap: 8, marginTop: 8 }}>
-                      <Text style={styles.mutedText}>Mang hàng chưa giao về {receipt.warehouse.name} để kho kiểm đếm.</Text>
+                    <View style={{ gap: 8, marginTop: 10 }}>
+                      <Text style={styles.mutedText}>
+                        Mang hàng chưa giao về {receipt.warehouse.name} để kho kiểm đếm.
+                      </Text>
                       <TouchableOpacity
-                        style={[styles.smallOutlineBtn, { flex: 1, justifyContent: 'center', borderColor: THEME.colors.warning.border, backgroundColor: THEME.colors.warning.bg }]}
+                        style={[styles.smallOutlineBtn, { justifyContent: 'center', paddingVertical: 9, borderRadius: 10, borderColor: THEME.colors.warning.border, backgroundColor: THEME.colors.warning.bg }]}
                         disabled={busy}
                         onPress={() => openNoteModal('RETURN_SUPPLY', receipt, requestId)}
                       >
@@ -2181,27 +2274,56 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   supplyRow: {
-    padding: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  supplyStatusPill: {
-    fontSize: 12,
-    fontWeight: '700',
+  supplyItemsBox: {
+    marginTop: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.surface.border,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  supplyItemLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  supplyItemLineDivider: {
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(15, 23, 42, 0.06)',
+  },
+  supplyCardFooter: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.surface.border,
   },
   pickupStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
+    gap: 10,
+    marginTop: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: '#EFF6FF',
     borderWidth: 1,
     borderColor: '#BFDBFE',
   },
+  pickupStripInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
   pickupStripLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '600',
     color: '#1E40AF',
   },
   pickupStripCode: {
@@ -2209,18 +2331,22 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#1D4ED8',
     letterSpacing: 3,
+    marginTop: 2,
   },
   copyPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
+    flexShrink: 0,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
   },
   copyPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1D4ED8',
   },
@@ -2234,20 +2360,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: '#0284C7',
+    borderRadius: 11,
+    backgroundColor: THEME.colors.primary.main,
   },
   smallPrimaryBtnText: {
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 13,
+    fontSize: 13.5,
   },
   smallDangerBtn: {
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: '#FCA5A5',
     backgroundColor: '#FEF2F2',
@@ -2255,7 +2385,7 @@ const styles = StyleSheet.create({
   smallDangerBtnText: {
     color: THEME.colors.emergency.main,
     fontWeight: '700',
-    fontSize: 12.5,
+    fontSize: 13,
   },
   supplyDraftRow: {
     flexDirection: 'row',
