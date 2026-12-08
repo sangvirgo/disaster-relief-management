@@ -509,7 +509,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
   // --- Mission Actions ---
   async function acceptMission(mission: Mission | MissionDetail) {
-    if (!(await confirmAction('Xác nhận tiếp nhận nhiệm vụ này?'))) return;
     setBusy(true);
     setActionMessage('');
     try {
@@ -596,11 +595,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   // --- Team Actions ---
   async function toggleTeamAvailability(team: Team) {
     const nextAvailability = team.availability === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
-    const confirmText =
-      nextAvailability === 'AVAILABLE'
-        ? `Chuyển ${team.name} sang trạng thái sẵn sàng hoạt động?`
-        : `Tạm ngưng hoạt động ${team.name}?`;
-    if (!(await confirmAction(confirmText))) return;
     setBusy(true);
     setTeamMessage('');
     try {

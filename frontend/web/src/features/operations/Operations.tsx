@@ -873,7 +873,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               <section className="dispute-detail__resolve" aria-label="Giải quyết khiếu nại">
                 <div className="dispute-detail__resolve-head">
                   <h3>Giải quyết khiếu nại</h3>
-                  <p>Chỉ người chưa từng đếm, duyệt hoặc ghi sổ quyên góp này mới xử lý được. Chọn đã giải quyết xong, hoặc cho phép đếm lại: chỉ cần một người đếm lại một lần.</p>
+                  <p>Chỉ người chưa từng đếm, duyệt hoặc ghi sổ quyên góp này mới xử lý được. Chọn đã giải quyết xong, hoặc cho phép đếm lại: một người khác (không phải người cho phép) đếm lại một lần, số đếm lại là số chính thức và tồn kho được điều chỉnh theo.</p>
                 </div>
                 <CommandForm key={`resolve-dispute-${id}`} spec={{
                   title: 'Xác nhận giải quyết',
@@ -888,7 +888,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     ] },
                     { name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000 },
                   ],
-                  warning: 'Xác nhận kết quả xử lý khiếu nại? Người đóng góp sẽ được thông báo.',
                 }} onSuccess={(result) => {
                   const resolved = result && typeof result === 'object' ? result as Row : {};
                   const resolvedAt = string(resolved.resolved_at) || new Date().toISOString();
@@ -1195,7 +1194,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     service: 'logistics',
                     path: `/donation-drives/${id}/open`,
                     version,
-                    warning: 'Xác nhận mở đợt quyên góp?',
                   })
                 ) : status === 'OPEN' ? (
                   <DriveStatusActions key={id} id={id} version={version} command={command} />
@@ -1205,7 +1203,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     service: 'logistics',
                     path: `/donation-drives/${id}/resume`,
                     version,
-                    warning: 'Tiếp tục tiếp nhận đóng góp?',
                   })
                 ) : null)}
               {canCount && selected?.id && !selected.receipt_id && selected.status === 'DECLARED' && (
@@ -1311,7 +1308,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                         decision: values.decision,
                         reason: values.reason,
                       }),
-                      warning: 'Xác nhận quyết định duyệt độc lập cho phiên bản hiện tại?',
                     })}</details>}
                     {status === 'APPROVED' &&
                       command({
@@ -1319,7 +1315,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                         service: 'logistics',
                         path: `/donation-receipts/${receiptId}/post`,
                         version,
-                        warning: 'Ghi nhận số lượng đã duyệt vào tồn kho?',
                       })}
                   </>
                 )}
@@ -1330,7 +1325,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   path: `/donation-receipts/${receiptId}/release-held`, version,
                   fields: [{ name: 'reason', label: 'Lý do nhập bổ sung', type: 'textarea', required: true, maxLength: 1000 }],
                   build: values => ({ count_revision: count.revision, declaration_revision: count.declaration_revision, reason: values.reason }),
-                  warning: 'Chỉ xác nhận khi lần kiểm đếm hiện tại đã chuyển hàng tạm giữ sang tiếp nhận và được duyệt độc lập. Phần đã ghi sổ không được cộng lại.',
                 })}</details>}
             </div>
             </div>

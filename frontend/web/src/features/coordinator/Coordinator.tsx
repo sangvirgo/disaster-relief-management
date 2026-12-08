@@ -1006,7 +1006,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         title, hideTitle: true, service: 'response',
         path: `/requests/${detail.id}/ai-advisories/${detail.ai_advisory.id}/retry`,
         version: detail.version,
-        warning: 'Gửi lại yêu cầu đánh giá AI? Kết quả vẫn chỉ để tham khảo.',
       });
     }
     if (!detail.ai_advisory || status === 'STALE' || status === 'SKIPPED') {
@@ -1014,7 +1013,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         title, hideTitle: true, service: 'response',
         path: `/requests/${detail.id}/ai-advisories`,
         version: detail.version,
-        warning: 'Gửi thông tin SOS đã rút gọn cho AI đánh giá? Kết quả chỉ để tham khảo.',
       });
     }
     const reason = status === 'QUEUED' || status === 'PROCESSING'
@@ -1274,7 +1272,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   service: 'response',
                   path: `/requests/${detail.id}/close`,
                   version: detail.version,
-                  warning: 'Xác nhận đóng yêu cầu đã xử lý?',
                 })}
               {['RESOLVED', 'CLOSED'].includes(detail.status) &&
                 extraAction({
@@ -1284,7 +1281,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   service: 'response',
                   path: `/requests/${detail.id}/reopen`,
                   version: detail.version,
-                  warning: 'Xác nhận mở chu kỳ xử lý mới cho yêu cầu này?',
                   fields: [
                     { name: 'reason', label: 'Lý do mở lại', type: 'textarea', required: true, maxLength: 2000 },
                   ],
@@ -1425,7 +1421,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 service: 'response',
                 path: `/requests/${detail.id}/start-verification`,
                 version: detail.version,
-                warning: 'Bắt đầu xác minh yêu cầu này?',
               })}
             </div>}
             </div>
@@ -1474,7 +1469,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       path: `/requests/${detail.id}/fast-track`,
                       version: detail.version,
                       hideTitle: true,
-                      warning: `Bạn đã xem thông tin SOS và đồng ý xác minh, đặt mức ưu tiên ${ft.suggested_priority}? Bước tiếp theo là chọn đội.`,
                       fields: urgentMedicalReview ? [{
                         name: 'note', label: 'Nội dung đã đối chiếu và căn cứ xác minh',
                         type: 'textarea', required: true, maxLength: 1000,
@@ -1486,7 +1480,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
                       version: detail.version,
-                      warning: 'Xác nhận xác minh SOS và đặt mức ưu tiên do bạn chọn?',
                       fields: [
                         { name: 'priority', label: 'Mức ưu tiên', type: 'select', required: true, options: priorities },
                         { name: 'note', label: 'Lý do chọn khác gợi ý', type: 'textarea', required: true, maxLength: 1000 },
@@ -1522,9 +1515,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     service: 'response',
                     path: `/requests/${detail.id}/supplements/${event.id}/review`,
                     version: detail.version,
-                    warning: decision === 'ACCEPT'
-                      ? 'Xác nhận thông tin mới đã được đối chiếu và có thể cập nhật vào hồ sơ SOS?'
-                      : 'Xác nhận không sử dụng thông tin bổ sung này?',
                     fields: [{ name: 'reason', label: 'Lý do quyết định', type: 'textarea', required: true, maxLength: 1000 }],
                     build: (values) => ({ decision, reason: values.reason }),
                   }))}
@@ -1593,8 +1583,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       service: 'response',
                       path: `/requests/${detail.id}/concur`,
                       version: detail.version,
-                      warning:
-                        'Bạn đã kiểm tra độc lập yêu cầu báo hộ này? Một điều phối viên khác sẽ thực hiện bước xác minh cuối.',
                       fields: [
                         {
                           name: 'note',
@@ -1612,10 +1600,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       path: `/requests/${detail.id}/verify`,
                       uploadPath: `/requests/${detail.id}/staff-evidence`,
                       version: detail.version,
-                      warning:
-                        hasReadyEvidence
-                          ? 'Bạn đã đối chiếu vị trí, thông tin và tệp minh chứng của SOS? Quyết định này do điều phối viên thực hiện.'
-                          : 'Bạn đã đối chiếu vị trí và thông tin của SOS? Hồ sơ này không có tệp minh chứng để kiểm tra. Quyết định này do điều phối viên thực hiện.',
                       fields: [
                         {
                           name: 'reason',
@@ -1643,8 +1627,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       service: 'response',
                       path: `/requests/${detail.id}/verify`,
                       version: detail.version,
-                      warning:
-                        'Bạn phải là điều phối viên khác người đã đồng xác nhận. Xác nhận quyết định xác minh báo hộ?',
                       fields: [
                         {
                           name: 'concurrence_event_id',
@@ -1732,7 +1714,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {detail.status === 'VERIFIED' && (detail.fast_track?.suggested_priority || detail.ai_priority_advisory?.suggested_priority) && command({
                 title: `Xác nhận ${detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority} và chọn đội`,
                 hideTitle: true, service: 'response', path: `/requests/${detail.id}/triage`, version: detail.version,
-                warning: `Xác nhận mức ưu tiên ${detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority} cho SOS đã xác minh?`,
                 build: () => ({ priority: detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority,
                   priority_basis: detail.fast_track?.suggested_priority_basis ?? 'COMPLETE',
                   reason: 'Điều phối viên đã xem thông tin SOS đã xác minh và xác nhận mức ưu tiên được gợi ý.' }),
@@ -1743,7 +1724,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   service: 'response',
                   path: `/requests/${detail.id}/triage`,
                   version: detail.version,
-                  warning: 'Xác nhận quyết định ưu tiên thủ công cho yêu cầu này?',
                   fields: [
                     {
                       name: 'priority',
@@ -1842,7 +1822,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         service: 'response',
                         path: `/requests/${detail.id}/missions`,
                         version: detail.version,
-                        warning: `Xác nhận giao yêu cầu ${detail.tracking_code} cho ${candidate.team.name}?`,
                         build: () => ({ team_id: candidate.team.id,
                           ...(!candidate.suggested ? { override_reason: `Điều phối viên chủ động chọn đội ${candidate.team.name} thay cho đội được gợi ý.` } : {}),
                         }),

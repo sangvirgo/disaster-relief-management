@@ -190,7 +190,6 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   // Live campaigns keep their name and details, but their area can be changed; the server adopts unmatched SOS inside it.
   const changeArea = selected && id && version && ['ACTIVE', 'PAUSED'].includes(selected.status) ? <CommandForm key={`${id}-area-${version}`} spec={{
     title: 'Điều chỉnh vùng chiến dịch', successMessage: 'Đã cập nhật vùng chiến dịch.', service: 'response', method: 'POST', path: `/campaigns/${id}/area`, version,
-    warning: 'Các SOS chưa thuộc vùng nằm trong vùng mới sẽ được gắn vào chiến dịch này. Xác nhận điều chỉnh?',
     fields: [
       { name: 'center', label: 'Tâm vùng (chạm lên bản đồ để chọn)', type: 'location',
         initialValue: selected.center ? `${selected.center.lng},${selected.center.lat}` : '',

@@ -437,8 +437,9 @@ export class DonationReceiptsService {
 
   /**
    * The single recount allowed by a dispute: one person unrelated to the delivery counts the goods again. No second
-   * confirmation is needed. The figures are compared with the posted count and kept in the audit log; stock is not
-   * changed here, a difference is reported to the donor and left for the warehouse to reconcile.
+   * confirmation is needed and the recount is the final figure: for a posted donation the difference is booked as an
+   * ADJUSTMENT movement (requested by the person who allowed the recount, approved by the recounter). The original
+   * count and receipt movements are never rewritten.
    */
   async recountDispute(id: string, dto: RecountDonationDisputeDto, request: ReceiptRequest): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
@@ -458,6 +459,9 @@ export class DonationReceiptsService {
         requireReceiptPermission(session.grants, 'DONATION_REVIEW', dispute);
         if (dispute.status !== 'RECOUNT_ALLOWED') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         await this.assertUnrelatedToDelivery(manager, dispute.delivery_id, session.userId);
+        const allowed = await manager.query('SELECT recount_allowed_by_user_id FROM donation_dispute WHERE id=$1', [id]) as Array<{ recount_allowed_by_user_id: string }>;
+        const allowedBy = allowed[0]!.recount_allowed_by_user_id;
+        if (allowedBy === session.userId) throw new AppError('DISPUTE_CONFLICT_OF_INTEREST', { status: 403 });
         const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
         const receiptId = receipts[0]?.id;
         if (!receiptId) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
@@ -466,11 +470,16 @@ export class DonationReceiptsService {
         if (!revision) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const scales = await this.itemScales(manager, itemIds);
         this.validateLines(dto.lines, scales);
-        const mismatches = compareCounts(await this.countLines(manager, receiptId, revision), dto.lines, scales);
+        const recorded = await this.countLines(manager, receiptId, revision);
+        const mismatches = compareCounts(recorded, dto.lines, scales);
         const matched = mismatches.length === 0;
+        const stock = await this.applyRecount(manager, { disputeId: id, receiptId, recorded, lines: dto.lines, requestedBy: allowedBy, reviewedBy: session.userId });
         const outcome = matched
           ? 'Đếm lại một lần: số liệu trùng khớp với kết quả đã ghi sổ.'
-          : `Đếm lại một lần: có chênh lệch ở ${mismatches.length} vật phẩm so với kết quả đã ghi sổ; đã ghi nhận để kho đối soát.`;
+          : [`Đếm lại một lần: có chênh lệch ở ${mismatches.length} vật phẩm.`,
+            stock.adjusted ? `Đã điều chỉnh tồn kho ${stock.adjusted} vật phẩm theo số đếm lại.` : '',
+            stock.manual ? `${stock.manual} vật phẩm cần kho đối soát thủ công (hàng đang tạm giữ, đã xuất hoặc đã giữ chỗ).` : '',
+          ].filter(Boolean).join(' ');
         const resolutionNote = note ? `${outcome} ${note}` : outcome;
         const [rows] = await manager.query(
           `UPDATE donation_dispute SET status='RESOLVED',resolution_note=$2,resolved_by_user_id=$3,resolved_at=now(),recount_matched=$4
@@ -487,6 +496,55 @@ export class DonationReceiptsService {
       },
       replay: async (manager, resource) => this.replayDispute(manager, resource),
     });
+  }
+
+  /** Books recounted accepted quantity minus posted quantity. Items that cannot be corrected safely are left for staff. */
+  private async applyRecount(manager: EntityManager, input: {
+    disputeId: string; receiptId: string; recorded: ReadonlyArray<ReceiptLineFacts>; lines: readonly ReceiptCountLineDto[];
+    requestedBy: string; reviewedBy: string;
+  }): Promise<{ adjusted: number; manual: number }> {
+    const posted = await manager.query(
+      `SELECT b.id AS balance_id,b.item_id,SUM(m.delta_on_hand)::text AS quantity,r.warehouse_id
+         FROM stock_movement m JOIN stock_balance b ON b.id=m.balance_id JOIN donation_receipt r ON r.id=m.receipt_id
+        WHERE m.receipt_id=$1 GROUP BY b.id,b.item_id,r.warehouse_id`,
+      [input.receiptId],
+    ) as Array<{ balance_id: string; item_id: string; quantity: string; warehouse_id: string }>;
+    const result = { adjusted: 0, manual: 0 };
+    // Nothing was posted (for example a rejected donation): there is no stock to correct.
+    if (!posted.length) return result;
+    const itemIds = [...new Set([...posted.map((row) => row.item_id), ...input.lines.map((line) => line.item_id)])].sort();
+    const scales = await this.itemScales(manager, itemIds);
+    for (const itemId of itemIds) {
+      const scale = scales.get(itemId)!;
+      const before = posted.find((row) => row.item_id === itemId);
+      const line = input.lines.find((candidate) => candidate.item_id === itemId);
+      const held = [line, input.recorded.find((candidate) => candidate.item_id === itemId)]
+        .some((facts) => facts && Number(facts.held_quantity) > 0);
+      const delta = Number((Number(line?.accepted_quantity ?? 0) - Number(before?.quantity ?? 0)).toFixed(scale));
+      if (delta === 0) continue;
+      if (held) { result.manual += 1; continue; }
+      let balanceId = before?.balance_id;
+      if (!balanceId) {
+        await manager.query('INSERT INTO stock_balance (warehouse_id,item_id) VALUES ($1,$2) ON CONFLICT (warehouse_id,item_id) DO NOTHING', [posted[0]!.warehouse_id, itemId]);
+        const rows = await manager.query('SELECT id FROM stock_balance WHERE warehouse_id=$1 AND item_id=$2', [posted[0]!.warehouse_id, itemId]) as Array<{ id: string }>;
+        balanceId = rows[0]!.id;
+      }
+      const enough = await manager.query('SELECT on_hand+$2::numeric>=reserved AS ok FROM stock_balance WHERE id=$1 FOR UPDATE', [balanceId, delta]) as Array<{ ok: boolean }>;
+      if (!enough[0]?.ok) { result.manual += 1; continue; }
+      const inserted = await manager.query(
+        'INSERT INTO stock_adjustment (balance_id,delta_on_hand,reason,requested_by_user_id) VALUES ($1,$2::numeric,$3,$4) RETURNING id',
+        [balanceId, delta, `Đếm lại theo khiếu nại ${input.disputeId}`, input.requestedBy],
+      ) as Array<{ id: string }>;
+      const adjustmentId = inserted[0]!.id;
+      await manager.query("UPDATE stock_adjustment SET status='APPROVED',reviewed_by_user_id=$2,reviewed_at=now() WHERE id=$1", [adjustmentId, input.reviewedBy]);
+      await manager.query(
+        `INSERT INTO stock_movement (balance_id,movement_type,delta_on_hand,delta_reserved,adjustment_id,operation_ref,actor_user_id)
+         VALUES ($1,'ADJUSTMENT',$2::numeric,0,$3,'ADJ:'||$4::text,$5)`,
+        [balanceId, delta, adjustmentId, adjustmentId, input.reviewedBy],
+      );
+      result.adjusted += 1;
+    }
+    return result;
   }
 
   private async assertUnrelatedToDelivery(manager: EntityManager, deliveryId: string, userId: string): Promise<void> {

@@ -170,7 +170,6 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       service: 'logistics',
       path: `/supply-gaps/${gap.id}/accept`,
       version: gap.version,
-      warning: 'Xác nhận tạo đợt quyên góp ở trạng thái nháp từ đề xuất này? Đợt sẽ chưa mở cho người đóng góp cho đến khi được mở.',
       fields: [
         { name: 'title', label: 'Tên đợt quyên góp', required: true, maxLength: 200, initialValue: draft.title ?? '' },
         { name: 'description', label: 'Mô tả đợt quyên góp (nếu có)', type: 'textarea', initialValue: draft.description ?? '' },

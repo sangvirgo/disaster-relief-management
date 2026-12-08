@@ -73,12 +73,12 @@ INSERT INTO team_skill (team_id, skill_code) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO team_position (team_id, location, accuracy_m, captured_at, source, set_by_user_id) VALUES
-  (pg_temp.u('a1'), pg_temp.pt(106.70, 10.78), 12.0, now(),                         'GPS',                 pg_temp.u('10c')),
-  (pg_temp.u('a2'), pg_temp.pt(106.65, 10.73), 18.0, now() - interval '40 minutes', 'GPS',                 pg_temp.u('10d')),   -- stale
-  (pg_temp.u('a3'), pg_temp.pt(106.75, 10.80), NULL, now() - interval '5 minutes',  'COORDINATOR_REPORTED', pg_temp.u('102')),
-  (pg_temp.u('a6'), pg_temp.pt(106.7176, 10.79), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102')),
-  (pg_temp.u('a7'), pg_temp.pt(106.7268, 10.79), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102')),
-  (pg_temp.u('a8'), pg_temp.pt(106.7814, 10.79), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102'))
+  (pg_temp.u('a1'), pg_temp.pt(105.8500, 21.0300), 12.0, now(),                         'GPS',                 pg_temp.u('10c')),
+  (pg_temp.u('a2'), pg_temp.pt(105.8000, 20.9800), 18.0, now() - interval '40 minutes', 'GPS',                 pg_temp.u('10d')),   -- stale
+  (pg_temp.u('a3'), pg_temp.pt(105.9000, 21.0500), NULL, now() - interval '5 minutes',  'COORDINATOR_REPORTED', pg_temp.u('102')),
+  (pg_temp.u('a6'), pg_temp.pt(105.8676, 21.0400), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102')),
+  (pg_temp.u('a7'), pg_temp.pt(105.8768, 21.0400), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102')),
+  (pg_temp.u('a8'), pg_temp.pt(105.9314, 21.0400), NULL, now() - interval '5 minutes', 'COORDINATOR_REPORTED', pg_temp.u('102'))
 ON CONFLICT (team_id) DO UPDATE SET
   location = EXCLUDED.location,
   accuracy_m = EXCLUDED.accuracy_m,
@@ -177,19 +177,19 @@ INSERT INTO assistance_request (id, tracking_code, campaign_id, incident_categor
 INSERT INTO request_subject (request_id, people_affected, location, location_source, location_accuracy_m, location_captured_at,
                              reporter_relationship, beneficiary_contact_phone, alternate_contact_name, alternate_contact_phone,
                              information_source, contactability) VALUES
-  (pg_temp.u('f1'), NULL, pg_temp.pt(106.66, 10.77), 'GPS', 25.0, now() - interval '5 minutes', NULL, NULL, NULL, NULL, NULL, NULL),
-  (pg_temp.u('f2'), 3,    pg_temp.pt(106.72, 10.74), 'MANUAL_PIN', NULL, NULL, 'Con cháu', NULL, 'Người hàng xóm', '0900000102', 'Người nhà báo qua điện thoại', 'UNKNOWN'),
-  (pg_temp.u('f3'), 4,    pg_temp.pt(106.68, 10.76), 'GPS', 15.0, now() - interval '3 hours', NULL, '0900000003', NULL, NULL, NULL, 'REACHABLE'),
-  (pg_temp.u('f4'), 4,    pg_temp.pt(106.68, 10.76), 'GPS', 30.0, now() - interval '150 minutes', NULL, NULL, NULL, NULL, NULL, 'REACHABLE'),
-  (pg_temp.u('f5'), 5,    pg_temp.pt(106.69, 10.79), 'GPS', 10.0, now() - interval '6 hours', NULL, '0900000005', NULL, NULL, NULL, 'REACHABLE'),
-  (pg_temp.u('f6'), 3,    pg_temp.pt(106.74, 10.81), 'GPS', 8.0,  now() - interval '2 hours', NULL, '0900000006', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('f1'), NULL, pg_temp.pt(105.8100, 21.0200), 'GPS', 25.0, now() - interval '5 minutes', NULL, NULL, NULL, NULL, NULL, NULL),
+  (pg_temp.u('f2'), 3,    pg_temp.pt(105.8700, 20.9900), 'MANUAL_PIN', NULL, NULL, 'Con cháu', NULL, 'Người hàng xóm', '0900000102', 'Người nhà báo qua điện thoại', 'UNKNOWN'),
+  (pg_temp.u('f3'), 4,    pg_temp.pt(105.8300, 21.0100), 'GPS', 15.0, now() - interval '3 hours', NULL, '0900000003', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('f4'), 4,    pg_temp.pt(105.8300, 21.0100), 'GPS', 30.0, now() - interval '150 minutes', NULL, NULL, NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('f5'), 5,    pg_temp.pt(105.8400, 21.0400), 'GPS', 10.0, now() - interval '6 hours', NULL, '0900000005', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('f6'), 3,    pg_temp.pt(105.8900, 21.0600), 'GPS', 8.0,  now() - interval '2 hours', NULL, '0900000006', NULL, NULL, NULL, 'REACHABLE'),
   (pg_temp.u('f7'), 2,    pg_temp.pt(105.00, 21.00), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN'),
-  (pg_temp.u('f8'), NULL, pg_temp.pt(106.63, 10.72), 'GPS', 40.0, now() - interval '12 minutes', NULL, NULL, NULL, NULL, NULL, NULL),
-  (pg_temp.u('f9'), 6,    pg_temp.pt(106.77, 10.83), 'GPS', 20.0, now() - interval '45 minutes', NULL, '0900000009', NULL, NULL, NULL, 'REACHABLE'),
-  (pg_temp.u('fa'), 1,    pg_temp.pt(106.62, 10.71), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN'),
-  (pg_temp.u('fb'), 12,   pg_temp.pt(106.64, 10.74), 'MANUAL_PIN', NULL, NULL, 'Hàng xóm', NULL, 'Trưởng xóm', '0900000111', 'Người báo hộ trực tiếp quan sát', 'REACHABLE'),
-  (pg_temp.u('fc'), 1,    pg_temp.pt(106.71, 10.77), 'GPS', 12.0, now() - interval '22 hours', NULL, '0900000012', NULL, NULL, NULL, 'REACHABLE'),
-  (pg_temp.u('fd'), 2,    pg_temp.pt(106.69, 10.79), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN');
+  (pg_temp.u('f8'), NULL, pg_temp.pt(105.7800, 20.9700), 'GPS', 40.0, now() - interval '12 minutes', NULL, NULL, NULL, NULL, NULL, NULL),
+  (pg_temp.u('f9'), 6,    pg_temp.pt(105.9200, 21.0800), 'GPS', 20.0, now() - interval '45 minutes', NULL, '0900000009', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('fa'), 1,    pg_temp.pt(105.7700, 20.9600), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN'),
+  (pg_temp.u('fb'), 12,   pg_temp.pt(105.7900, 20.9900), 'MANUAL_PIN', NULL, NULL, 'Hàng xóm', NULL, 'Trưởng xóm', '0900000111', 'Người báo hộ trực tiếp quan sát', 'REACHABLE'),
+  (pg_temp.u('fc'), 1,    pg_temp.pt(105.8600, 21.0200), 'GPS', 12.0, now() - interval '22 hours', NULL, '0900000012', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('fd'), 2,    pg_temp.pt(105.8400, 21.0400), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN');
 
 -- Varied assistance needs and vulnerable-person facts for coordinator and scoring scenarios.
 UPDATE assistance_request AS r

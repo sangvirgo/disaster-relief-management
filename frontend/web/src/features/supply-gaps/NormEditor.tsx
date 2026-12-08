@@ -92,7 +92,6 @@ export function NormEditor({ user }: { user: Me }) {
       method: 'PATCH',
       path: `/need-norms/${norm.id}`,
       version: norm.version,
-      warning: 'Xác nhận cập nhật định mức này? Định mức mới được dùng cho các lần ước tính nhu cầu sau khi lưu.',
       fields: [
         { name: 'quantity_basis', label: 'Cách tính', type: 'select', required: true, options: [...normBasisOptions], initialValue: norm.quantity_basis },
         { name: 'qty_adult', label: normFieldLabels.qty_adult!, type: 'number', min: 0, visibleFor: (values) => values.quantity_basis === 'BY_GROUP', initialValue: norm.qty_adult },

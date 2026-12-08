@@ -173,17 +173,17 @@ SELECT fixture.id, fixture.tracking_code, fixture.tracking_secret_hash, fixture.
        fixture.reporter_user_id, fixture.reporter_name, fixture.phone, fixture.description,
        fixture.status::request_status, fixture.verifying_since, fixture.received_at
   FROM (VALUES
-    ('00000000-0000-4000-8000-00000000f101'::uuid, 'C48SEED0001', NULL::text, '00000000-0000-4000-8000-0000000000c3'::uuid, 'FLOOD', 'SUBMITTED', NULL::timestamptz, now() - interval '3 hours', 'Ngập vào sân nhà, cần hỗ trợ di chuyển đồ dùng.', '0900000301', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
+    ('00000000-0000-4000-8000-00000000f101'::uuid, 'C48SEED0001', NULL::text, '00000000-0000-4000-8000-0000000000c4'::uuid, 'FLOOD', 'SUBMITTED', NULL::timestamptz, now() - interval '3 hours', 'Ngập vào sân nhà, cần hỗ trợ di chuyển đồ dùng.', '0900000301', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f102'::uuid, 'C48SEED0002', 'demo$seed-expansion$0002', '00000000-0000-4000-8000-0000000000c4'::uuid, 'STORM', 'SUBMITTED', NULL::timestamptz, now() - interval '160 minutes', 'Mái tôn bị tốc sau gió lớn, gia đình đang ở nơi an toàn.', '0900000302', NULL::uuid, 'Người báo 02'),
     ('00000000-0000-4000-8000-00000000f103'::uuid, 'C48SEED0003', NULL::text, '00000000-0000-4000-8000-0000000000c5'::uuid, 'LANDSLIDE', 'SUBMITTED', NULL::timestamptz, now() - interval '145 minutes', 'Đất đá tràn ra lối đi, cần kiểm tra tuyến đường.', '0900000303', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f104'::uuid, 'C48SEED0004', 'demo$seed-expansion$0004', '00000000-0000-4000-8000-0000000000c6'::uuid, 'FLOOD', 'SUBMITTED', NULL::timestamptz, now() - interval '120 minutes', 'Nước ngập tuyến đường trước nhà, cần hướng dẫn di chuyển.', '0900000304', NULL::uuid, 'Người báo 04'),
-    ('00000000-0000-4000-8000-00000000f105'::uuid, 'C48SEED0005', NULL::text, '00000000-0000-4000-8000-0000000000c7'::uuid, 'MEDICAL', 'SUBMITTED', NULL::timestamptz, now() - interval '100 minutes', 'Người thân cần được hỗ trợ y tế tại điểm sơ tán.', '0900000305', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
+    ('00000000-0000-4000-8000-00000000f105'::uuid, 'C48SEED0005', NULL::text, '00000000-0000-4000-8000-0000000000c9'::uuid, 'MEDICAL', 'SUBMITTED', NULL::timestamptz, now() - interval '100 minutes', 'Người thân cần được hỗ trợ y tế tại điểm sơ tán.', '0900000305', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f106'::uuid, 'C48SEED0006', 'demo$seed-expansion$0006', '00000000-0000-4000-8000-0000000000c8'::uuid, 'STORM', 'SUBMITTED', NULL::timestamptz, now() - interval '80 minutes', 'Cây đổ chắn lối vào khu dân cư, chưa ghi nhận người bị thương.', '0900000306', NULL::uuid, 'Người báo 06'),
-    ('00000000-0000-4000-8000-00000000f107'::uuid, 'C48SEED0007', NULL::text, '00000000-0000-4000-8000-0000000000c3'::uuid, 'FLOOD', 'SUBMITTED', NULL::timestamptz, now() - interval '60 minutes', 'Một hộ cần nước uống và hỗ trợ kiểm tra an toàn.', '0900000307', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
+    ('00000000-0000-4000-8000-00000000f107'::uuid, 'C48SEED0007', NULL::text, '00000000-0000-4000-8000-0000000000c4'::uuid, 'FLOOD', 'SUBMITTED', NULL::timestamptz, now() - interval '60 minutes', 'Một hộ cần nước uống và hỗ trợ kiểm tra an toàn.', '0900000307', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f108'::uuid, 'C48SEED0008', 'demo$seed-expansion$0008', '00000000-0000-4000-8000-0000000000c4'::uuid, 'OTHER', 'SUBMITTED', NULL::timestamptz, now() - interval '50 minutes', 'Nước sinh hoạt bị gián đoạn sau mưa lớn.', '0900000308', NULL::uuid, 'Người báo 08'),
     ('00000000-0000-4000-8000-00000000f109'::uuid, 'C48SEED0009', NULL::text, '00000000-0000-4000-8000-0000000000c5'::uuid, 'LANDSLIDE', 'VERIFYING', now() - interval '30 minutes', now() - interval '45 minutes', 'Có vết nứt mới trên taluy gần nhà, đang chờ xác minh.', '0900000309', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f10a'::uuid, 'C48SEED0010', 'demo$seed-expansion$0010', '00000000-0000-4000-8000-0000000000c6'::uuid, 'FLOOD', 'VERIFYING', now() - interval '25 minutes', now() - interval '40 minutes', 'Nước vào tầng trệt, cần xác nhận số người và tình hình hiện trường.', '0900000310', NULL::uuid, 'Người báo 10'),
-    ('00000000-0000-4000-8000-00000000f10b'::uuid, 'C48SEED0011', NULL::text, '00000000-0000-4000-8000-0000000000c7'::uuid, 'MEDICAL', 'VERIFYING', now() - interval '20 minutes', now() - interval '35 minutes', 'Người cao tuổi cần hỗ trợ sơ cứu tại nơi trú tạm.', '0900000311', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
+    ('00000000-0000-4000-8000-00000000f10b'::uuid, 'C48SEED0011', NULL::text, '00000000-0000-4000-8000-0000000000ca'::uuid, 'MEDICAL', 'VERIFYING', now() - interval '20 minutes', now() - interval '35 minutes', 'Người cao tuổi cần hỗ trợ sơ cứu tại nơi trú tạm.', '0900000311', '00000000-0000-4000-8000-000000000113'::uuid, 'Người dân 3'),
     ('00000000-0000-4000-8000-00000000f10c'::uuid, 'C48SEED0012', 'demo$seed-expansion$0012', '00000000-0000-4000-8000-0000000000c8'::uuid, 'STORM', 'VERIFYING', now() - interval '15 minutes', now() - interval '30 minutes', 'Mái che bị hư hỏng, hộ dân đã đến điểm trú tạm.', '0900000312', NULL::uuid, 'Người báo 12')
   ) AS fixture(id, tracking_code, tracking_secret_hash, campaign_id, category_code, status, verifying_since,
                received_at, description, phone, reporter_user_id, reporter_name)
@@ -195,6 +195,8 @@ SELECT fixture.id, fixture.tracking_code, fixture.tracking_secret_hash, fixture.
                  WHEN '00000000-0000-4000-8000-0000000000c6'::uuid THEN 'Nước sạch và nhu yếu phẩm Huế'
                  WHEN '00000000-0000-4000-8000-0000000000c7'::uuid THEN 'Hỗ trợ sơ tán và an sinh Cần Thơ'
                  WHEN '00000000-0000-4000-8000-0000000000c8'::uuid THEN 'Cứu trợ y tế Nghệ An'
+                 WHEN '00000000-0000-4000-8000-0000000000c9'::uuid THEN 'Cứu trợ lũ lụt Quảng Bình'
+                 WHEN '00000000-0000-4000-8000-0000000000ca'::uuid THEN 'Hỗ trợ bão số Hà Tĩnh'
                END
  WHERE true
 ON CONFLICT DO NOTHING;
@@ -203,17 +205,17 @@ INSERT INTO request_subject (request_id, people_affected, children_count, elderl
 SELECT fixture.id, fixture.people_affected, fixture.children_count, fixture.elderly_count,
        ST_SetSRID(ST_MakePoint(fixture.longitude, fixture.latitude), 4326)::geography, 'MANUAL_PIN'
   FROM (VALUES
-    ('00000000-0000-4000-8000-00000000f101'::uuid, 'C48SEED0001', 3, 1, 1, 106.7000::float8, 10.7800::float8),
+    ('00000000-0000-4000-8000-00000000f101'::uuid, 'C48SEED0001', 3, 1, 1, 108.2150::float8, 16.0450::float8),
     ('00000000-0000-4000-8000-00000000f102'::uuid, 'C48SEED0002', 2, 0, 1, 108.2000::float8, 16.0500::float8),
     ('00000000-0000-4000-8000-00000000f103'::uuid, 'C48SEED0003', 4, 2, 0, 105.8500::float8, 21.0500::float8),
     ('00000000-0000-4000-8000-00000000f104'::uuid, 'C48SEED0004', 5, 1, 1, 107.5900::float8, 16.4700::float8),
-    ('00000000-0000-4000-8000-00000000f105'::uuid, 'C48SEED0005', 1, 0, 1, 105.7500::float8, 10.0500::float8),
+    ('00000000-0000-4000-8000-00000000f105'::uuid, 'C48SEED0005', 1, 0, 1, 106.6100::float8, 17.4700::float8),
     ('00000000-0000-4000-8000-00000000f106'::uuid, 'C48SEED0006', 3, 1, 1, 105.6900::float8, 18.6800::float8),
-    ('00000000-0000-4000-8000-00000000f107'::uuid, 'C48SEED0007', 4, 1, 0, 106.6800::float8, 10.7400::float8),
+    ('00000000-0000-4000-8000-00000000f107'::uuid, 'C48SEED0007', 4, 1, 0, 108.2180::float8, 16.0480::float8),
     ('00000000-0000-4000-8000-00000000f108'::uuid, 'C48SEED0008', 2, 0, 1, 108.2300::float8, 16.0700::float8),
     ('00000000-0000-4000-8000-00000000f109'::uuid, 'C48SEED0009', 6, 2, 1, 103.9800::float8, 22.5000::float8),
     ('00000000-0000-4000-8000-00000000f10a'::uuid, 'C48SEED0010', 3, 0, 1, 107.6100::float8, 16.4500::float8),
-    ('00000000-0000-4000-8000-00000000f10b'::uuid, 'C48SEED0011', 4, 1, 1, 105.7600::float8, 10.0600::float8),
+    ('00000000-0000-4000-8000-00000000f10b'::uuid, 'C48SEED0011', 4, 1, 1, 105.9020::float8, 18.3450::float8),
     ('00000000-0000-4000-8000-00000000f10c'::uuid, 'C48SEED0012', 2, 0, 1, 105.7000::float8, 18.6900::float8)
   ) AS fixture(id, tracking_code, people_affected, children_count, elderly_count, longitude, latitude)
   JOIN assistance_request request ON request.id = fixture.id AND request.tracking_code = fixture.tracking_code

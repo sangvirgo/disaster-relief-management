@@ -72,6 +72,14 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
   const positionCanAssign = Boolean(positionTeam && !routing && renderAssign
     && canAssignExternalTeam(positionTeam, missionByTeam.has(positionTeam.id)));
   const hasMissions = missionByTeam.size > 0;
+  // Collapsed until asked for; route preparation and a mission already held by an external team open it.
+  const [expanded, setExpanded] = useState(false);
+  const forced = Boolean(routing) || list.items.some((team) => missionByTeam.has(team.id));
+  const show = expanded || forced;
+
+  if (!show) return <section className="external-teams">
+    <button type="button" className="button secondary" aria-expanded={false} onClick={() => setExpanded(true)}>Hiện đội ngoài hệ thống</button>
+  </section>;
 
   return <section className="external-teams" aria-labelledby="external-teams-title">
     <div className="external-teams__head">
@@ -79,6 +87,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
         <h3 id="external-teams-title">Đội ngoài hệ thống</h3>
         <p className="muted">Xem kỹ năng, vị trí và đầu mối trước khi giao đội. Đội đang làm nhiệm vụ khác không có trong danh sách.</p>
       </div>
+      {!forced && <button type="button" className="button secondary small" aria-expanded onClick={() => setExpanded(false)}>Ẩn</button>}
       <button type="button" className="icon-button" title="Tải lại" aria-label="Tải lại đội ngoài hệ thống" disabled={list.loading} onClick={() => { list.reload(); onChanged(); }}><span aria-hidden="true">↻</span></button>
     </div>
     <ListFilters search={search} onSearch={setSearch} searchLabel="Tìm đội ngoài hệ thống" searchPlaceholder="Tên đội hoặc đầu mối liên hệ"

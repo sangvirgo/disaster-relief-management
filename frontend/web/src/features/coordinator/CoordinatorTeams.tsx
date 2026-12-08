@@ -158,7 +158,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           { name: 'external_contact_note', label: 'Đầu mối liên hệ', type: 'textarea', required: true, maxLength: 1000, initialValue: selected.external_contact_note ?? '' },
           { name: 'availability', label: 'Khả năng nhận nhiệm vụ', type: 'select', required: true, initialValue: selected.availability,
             options: [{ value: 'AVAILABLE', label: 'Sẵn sàng' }, { value: 'UNAVAILABLE', label: 'Tạm ngưng nhận nhiệm vụ' }] },
-        ], warning: 'Xác nhận cập nhật thông tin đội ngoài hệ thống?',
+        ], 
         build: (values) => ({ name: values.name.trim().normalize('NFC'), external_contact_note: values.external_contact_note.trim().normalize('NFC'),
           ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
         }),

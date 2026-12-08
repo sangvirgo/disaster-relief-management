@@ -570,7 +570,6 @@ export function Admin({ page }: { page: string }) {
                     service: 'identity',
                     path: `/users/${detail.id}/enable`,
                     version: detail.version,
-                    warning: `Kích hoạt tài khoản ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}?`,
                     fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 500 }],
                   }}
                   onSuccess={success}

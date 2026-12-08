@@ -28,6 +28,12 @@ Applies to every `COORDINATOR`-reported team (government, military and other out
 - Both primary and sub-coordinators see them in SOS dispatch, may report their position (routing needs a position newer than 30 minutes within 10 km) and record their progress.
 - Teams busy on another mission are not listed for assignment. Keep their flows short: no step or field that only an app team needs.
 
+## Demo behaviour (user decision, 2026-12-09)
+
+- `C48_DEMO_KEEP_TEAM_POSITIONS` (default `on` in Compose) keeps every saved team position inside the 30-minute window; set it to `off` outside demonstrations.
+- Routine actions run without a confirmation dialog; keep one only for destructive or hard-to-undo actions.
+- A dispute recount is final: posted stock is adjusted to it, and the recounter must differ from the person who allowed it.
+
 ## Working conventions
 
 - Prioritize the SOS → human verification/priority → team assignment/progress → resolution workflow. AI is optional support for coordinators. Following the user's 2026-10-27 scope direction, donations and Logistics are supporting capabilities: keep their demo short and optional; do not expand warehouse/donation depth or require every API operation in Postman. Necessary repeated login, version reads, and state transitions are allowed. Preserve existing stock accounting, independent review, ownership boundaries, and resolution guards when those capabilities are used.

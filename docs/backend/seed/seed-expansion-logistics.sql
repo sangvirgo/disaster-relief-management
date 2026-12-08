@@ -9,10 +9,10 @@ ON CONFLICT DO NOTHING;
 INSERT INTO item (id, item_type_code, unit_code, name, returnable, aliases)
 SELECT fixture.id, fixture.item_type_code, fixture.unit_code, fixture.name, fixture.returnable, fixture.aliases
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a1010'::uuid, 'LUONG_THUC', 'KG', 'Gạo đóng túi TP. Hồ Chí Minh', 'Lương thực', 'kg', 3, false, ARRAY['gạo đóng túi']::text[]),
-    ('00000000-0000-4000-8000-0000000a1011'::uuid, 'NUOC_UONG', 'CHAI', 'Nước uống đóng chai TP. Hồ Chí Minh', 'Nước uống', 'chai', 0, false, ARRAY['nước uống chai','nước suối']::text[]),
-    ('00000000-0000-4000-8000-0000000a1012'::uuid, 'Y_TE', 'CAI', 'Bộ sơ cứu cộng đồng TP. Hồ Chí Minh', 'Vật tư y tế', 'cái', 0, false, ARRAY['sơ cứu cộng đồng','thuốc']::text[]),
-    ('00000000-0000-4000-8000-0000000a1013'::uuid, 'CHAN_MEN', 'CAI', 'Chăn giữ nhiệt TP. Hồ Chí Minh', 'Chăn màn, nơi trú ẩn', 'cái', 0, true, ARRAY['chăn giữ nhiệt']::text[])
+    ('00000000-0000-4000-8000-0000000a1010'::uuid, 'LUONG_THUC', 'KG', 'Gạo tẻ túi 5 kg', 'Lương thực', 'kg', 3, false, ARRAY['gạo đóng túi']::text[]),
+    ('00000000-0000-4000-8000-0000000a1011'::uuid, 'NUOC_UONG', 'CHAI', 'Nước suối chai 500 ml', 'Nước uống', 'chai', 0, false, ARRAY['nước uống chai','nước suối']::text[]),
+    ('00000000-0000-4000-8000-0000000a1012'::uuid, 'Y_TE', 'CAI', 'Túi sơ cứu gia đình', 'Vật tư y tế', 'cái', 0, false, ARRAY['sơ cứu cộng đồng','thuốc']::text[]),
+    ('00000000-0000-4000-8000-0000000a1013'::uuid, 'CHAN_MEN', 'CAI', 'Chăn giữ nhiệt khẩn cấp', 'Chăn màn, nơi trú ẩn', 'cái', 0, true, ARRAY['chăn giữ nhiệt']::text[])
   ) AS fixture(id, item_type_code, unit_code, name, item_type_name, unit_name, unit_scale, returnable, aliases)
   JOIN item_type item_type ON item_type.code = fixture.item_type_code AND item_type.display_name = fixture.item_type_name
   JOIN unit unit ON unit.code = fixture.unit_code AND unit.display_name = fixture.unit_name AND unit.scale = fixture.unit_scale
@@ -41,10 +41,10 @@ ON CONFLICT DO NOTHING;
 INSERT INTO drive_item (drive_id, item_id, target_quantity, acceptance_note)
 SELECT drive.id, item.id, fixture.target_quantity, fixture.acceptance_note
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo đóng túi TP. Hồ Chí Minh', 100.000::numeric, 'Bao gói nguyên vẹn, còn hạn sử dụng'),
-    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước uống đóng chai TP. Hồ Chí Minh', 240.000::numeric, 'Chai nguyên niêm phong'),
-    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1012'::uuid, 'Bộ sơ cứu cộng đồng TP. Hồ Chí Minh', 40.000::numeric, 'Bộ dụng cụ còn nguyên vẹn'),
-    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt TP. Hồ Chí Minh', 60.000::numeric, NULL::text)
+    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo tẻ túi 5 kg', 100.000::numeric, 'Bao gói nguyên vẹn, còn hạn sử dụng'),
+    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước suối chai 500 ml', 240.000::numeric, 'Chai nguyên niêm phong'),
+    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1012'::uuid, 'Túi sơ cứu gia đình', 40.000::numeric, 'Bộ dụng cụ còn nguyên vẹn'),
+    ('00000000-0000-4000-8000-0000000a6010'::uuid, 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh', '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt khẩn cấp', 60.000::numeric, NULL::text)
   ) AS fixture(drive_id, drive_title, item_id, item_name, target_quantity, acceptance_note)
   JOIN donation_drive drive ON drive.id = fixture.drive_id AND drive.title = fixture.drive_title
                            AND drive.campaign_id = '00000000-0000-4000-8000-0000000000c3'
@@ -58,10 +58,10 @@ INSERT INTO donation_delivery (id, public_code, drive_id, donor_name, donor_phon
 SELECT fixture.id, fixture.public_code, drive.id, fixture.donor_name, fixture.donor_phone,
        fixture.capability_hash, 'DECLARED', now() - fixture.age
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a7011'::uuid, 'GD7K2N01', 'Nhà hảo tâm giả lập 11', '0900000301', '{{donation_capability_hash}}', interval '3 hours'),
-    ('00000000-0000-4000-8000-0000000a7012'::uuid, 'GD7K2N02', 'Nhà hảo tâm giả lập 12', '0900000302', NULL::text, interval '2 hours'),
-    ('00000000-0000-4000-8000-0000000a7013'::uuid, 'GD7K2N03', 'Nhà hảo tâm giả lập 13', '0900000303', NULL::text, interval '90 minutes'),
-    ('00000000-0000-4000-8000-0000000a7014'::uuid, 'GD7K2N04', 'Nhà hảo tâm giả lập 14', '0900000304', NULL::text, interval '1 hour')
+    ('00000000-0000-4000-8000-0000000a7011'::uuid, 'GD7K2N01', 'Hoàng Thị Hà', '0900000301', '{{donation_capability_hash}}', interval '3 hours'),
+    ('00000000-0000-4000-8000-0000000a7012'::uuid, 'GD7K2N02', 'Võ Thanh Hải', '0900000302', NULL::text, interval '2 hours'),
+    ('00000000-0000-4000-8000-0000000a7013'::uuid, 'GD7K2N03', 'Đặng Ngọc Lan', '0900000303', NULL::text, interval '90 minutes'),
+    ('00000000-0000-4000-8000-0000000a7014'::uuid, 'GD7K2N04', 'Bùi Đức Long', '0900000304', NULL::text, interval '1 hour')
   ) AS fixture(id, public_code, donor_name, donor_phone, capability_hash, age)
   JOIN donation_drive drive ON drive.id = '00000000-0000-4000-8000-0000000a6010'
                            AND drive.title = 'Quyên góp nhu yếu phẩm TP. Hồ Chí Minh'
@@ -97,10 +97,10 @@ ON CONFLICT DO NOTHING;
 INSERT INTO donation_line (delivery_id, revision, item_id, declared_quantity)
 SELECT delivery.id, declaration.revision, item.id, fixture.quantity
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a7011'::uuid, 'GD7K2N01', '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo đóng túi TP. Hồ Chí Minh', 25.500::numeric),
-    ('00000000-0000-4000-8000-0000000a7012'::uuid, 'GD7K2N02', '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước uống đóng chai TP. Hồ Chí Minh', 48.000::numeric),
-    ('00000000-0000-4000-8000-0000000a7013'::uuid, 'GD7K2N03', '00000000-0000-4000-8000-0000000a1012'::uuid, 'Bộ sơ cứu cộng đồng TP. Hồ Chí Minh', 12.000::numeric),
-    ('00000000-0000-4000-8000-0000000a7014'::uuid, 'GD7K2N04', '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt TP. Hồ Chí Minh', 20.000::numeric)
+    ('00000000-0000-4000-8000-0000000a7011'::uuid, 'GD7K2N01', '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo tẻ túi 5 kg', 25.500::numeric),
+    ('00000000-0000-4000-8000-0000000a7012'::uuid, 'GD7K2N02', '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước suối chai 500 ml', 48.000::numeric),
+    ('00000000-0000-4000-8000-0000000a7013'::uuid, 'GD7K2N03', '00000000-0000-4000-8000-0000000a1012'::uuid, 'Túi sơ cứu gia đình', 12.000::numeric),
+    ('00000000-0000-4000-8000-0000000a7014'::uuid, 'GD7K2N04', '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt khẩn cấp', 20.000::numeric)
   ) AS fixture(delivery_id, public_code, item_id, item_name, quantity)
   JOIN donation_delivery delivery ON delivery.id = fixture.delivery_id AND delivery.public_code = fixture.public_code
                                  AND delivery.drive_id = '00000000-0000-4000-8000-0000000a6010'
@@ -114,10 +114,10 @@ ON CONFLICT DO NOTHING;
 INSERT INTO stock_balance (id, warehouse_id, item_id)
 SELECT fixture.balance_id, warehouse.id, item.id
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a5c00'::uuid, '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo đóng túi TP. Hồ Chí Minh'),
-    ('00000000-0000-4000-8000-0000000a5c01'::uuid, '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước uống đóng chai TP. Hồ Chí Minh'),
-    ('00000000-0000-4000-8000-0000000a5c02'::uuid, '00000000-0000-4000-8000-0000000a1012'::uuid, 'Bộ sơ cứu cộng đồng TP. Hồ Chí Minh'),
-    ('00000000-0000-4000-8000-0000000a5c03'::uuid, '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt TP. Hồ Chí Minh')
+    ('00000000-0000-4000-8000-0000000a5c00'::uuid, '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo tẻ túi 5 kg'),
+    ('00000000-0000-4000-8000-0000000a5c01'::uuid, '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước suối chai 500 ml'),
+    ('00000000-0000-4000-8000-0000000a5c02'::uuid, '00000000-0000-4000-8000-0000000a1012'::uuid, 'Túi sơ cứu gia đình'),
+    ('00000000-0000-4000-8000-0000000a5c03'::uuid, '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt khẩn cấp')
   ) AS fixture(balance_id, item_id, item_name)
   JOIN warehouse ON warehouse.id = '00000000-0000-4000-8000-0000000a2010'
                 AND warehouse.name = 'Kho phân phối TP. Hồ Chí Minh'
@@ -129,10 +129,10 @@ INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_rese
 SELECT balance.id, 'OPENING', fixture.quantity, 0, fixture.operation_ref,
        '00000000-0000-4000-8000-000000000112', 'Tồn đầu kỳ kho TP. Hồ Chí Minh (dữ liệu giả lập)', now() - interval '5 days'
   FROM (VALUES
-    ('00000000-0000-4000-8000-0000000a5c00'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo đóng túi TP. Hồ Chí Minh', 80.000::numeric, 'OPEN:DEMO_C:RICE'),
-    ('00000000-0000-4000-8000-0000000a5c01'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước uống đóng chai TP. Hồ Chí Minh', 180.000::numeric, 'OPEN:DEMO_C:WATER'),
-    ('00000000-0000-4000-8000-0000000a5c02'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1012'::uuid, 'Bộ sơ cứu cộng đồng TP. Hồ Chí Minh', 32.000::numeric, 'OPEN:DEMO_C:MEDICAL'),
-    ('00000000-0000-4000-8000-0000000a5c03'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt TP. Hồ Chí Minh', 45.000::numeric, 'OPEN:DEMO_C:BLANKETS')
+    ('00000000-0000-4000-8000-0000000a5c00'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1010'::uuid, 'Gạo tẻ túi 5 kg', 80.000::numeric, 'OPEN:DEMO_C:RICE'),
+    ('00000000-0000-4000-8000-0000000a5c01'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1011'::uuid, 'Nước suối chai 500 ml', 180.000::numeric, 'OPEN:DEMO_C:WATER'),
+    ('00000000-0000-4000-8000-0000000a5c02'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1012'::uuid, 'Túi sơ cứu gia đình', 32.000::numeric, 'OPEN:DEMO_C:MEDICAL'),
+    ('00000000-0000-4000-8000-0000000a5c03'::uuid, '00000000-0000-4000-8000-0000000a2010'::uuid, '00000000-0000-4000-8000-0000000a1013'::uuid, 'Chăn giữ nhiệt khẩn cấp', 45.000::numeric, 'OPEN:DEMO_C:BLANKETS')
   ) AS fixture(balance_id, warehouse_id, item_id, item_name, quantity, operation_ref)
   JOIN stock_balance balance ON balance.id = fixture.balance_id
                              AND balance.warehouse_id = fixture.warehouse_id AND balance.item_id = fixture.item_id
@@ -275,7 +275,7 @@ DECLARE
   rec uuid;
   bal uuid;
   qty numeric;
-  donors text[] := ARRAY['Nhóm thiện nguyện Ánh Dương (giả lập)', 'Hội phụ nữ phường (giả lập)', 'Công ty Thực phẩm An Phát (giả lập)', 'Nhà hảo tâm ẩn danh (giả lập)'];
+  donors text[] := ARRAY['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Minh Châu', 'Phạm Quốc Dũng', 'Hoàng Thị Hà', 'Võ Thanh Hải', 'Đặng Ngọc Lan', 'Bùi Đức Long', 'Nhóm thiện nguyện Ánh Dương', 'Hội Phụ nữ phường', 'Công ty Thực phẩm An Phát', 'Đoàn Thanh niên xã'];
 BEGIN
   FOR d IN
     SELECT drive.id, drive.intake_warehouse_id, substr(drive.id::text, 35, 2) AS num
@@ -294,7 +294,7 @@ BEGIN
       qty := greatest(1, floor(it.target_quantity * (0.15 + 0.05 * k)));
 
       INSERT INTO donation_delivery (id, public_code, drive_id, donor_name, donor_phone, capability_hash, status, created_at)
-      VALUES (del, 'GDRS' || n || k || 'Q', d.id, donors[k], '09000004' || n, NULL, 'DECLARED', now() - (5 - k) * interval '18 hours');
+      VALUES (del, 'GDRS' || n || k || 'Q', d.id, donors[1 + (n::int * 4 + k) % array_length(donors, 1)], '09000004' || n, NULL, 'DECLARED', now() - (5 - k) * interval '18 hours');
       INSERT INTO donation_declaration (delivery_id, revision, created_by_kind, created_at)
       VALUES (del, 1, 'DONOR', now() - (5 - k) * interval '18 hours');
       INSERT INTO donation_line (delivery_id, revision, item_id, declared_quantity) VALUES (del, 1, it.item_id, qty);

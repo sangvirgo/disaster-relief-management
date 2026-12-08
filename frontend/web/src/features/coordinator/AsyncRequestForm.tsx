@@ -78,14 +78,7 @@ export function AsyncRequestForm({
     event.preventDefault();
     setTouched({ reason: true, basis: true });
     if (invalid || blockers.length > 0) return;
-    if (
-      !(await confirmAction(
-        kind === 'cancel'
-          ? 'Xác nhận hủy yêu cầu này?'
-          : 'Xác nhận hoàn tất xử lý và đóng hồ sơ SOS này?'
-      ))
-    )
-      return;
+    if (kind === 'cancel' && !(await confirmAction('Xác nhận hủy yêu cầu này?'))) return;
     setBusy(true);
     setMessage('');
     try {

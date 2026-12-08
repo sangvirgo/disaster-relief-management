@@ -70,7 +70,6 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
     method: 'PUT',
     path: `/campaigns/${encodeURIComponent(campaignId)}/primary-warehouse`,
     version: current.assignment_version,
-    warning: 'Xác nhận đổi kho chính của chiến dịch? Thao tác và lý do sẽ được ghi vào nhật ký.',
     fields: [
       {
         name: 'warehouse_id',
@@ -91,7 +90,6 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
     successMessage: null,
     service: 'logistics',
     path: `/campaigns/${encodeURIComponent(campaignId)}/warehouses/reevaluate`,
-    warning: 'Xác nhận tính lại kho phục vụ cho chiến dịch này?',
     fields: [
       {
         name: 'clear_manual',

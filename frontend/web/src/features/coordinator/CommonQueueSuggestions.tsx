@@ -7,7 +7,6 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { ListFilters } from '../../components/ui/ListFilters';
 import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap';
-import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
 import { Badge } from '../../components/ui/Badge';
 import { PriorityBadge } from '../../components/PriorityBadge';
@@ -215,9 +214,6 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
   async function attachConflictsBySuggestion() {
     const plan = conflictsOnPage.map((item) => ({ item, target: rankCandidates(item)[0]!.id }));
     if (!plan.length) return;
-    const summary = plan.slice(0, 6).map(({ item, target }) => `${item.tracking_code} → ${targetName(target)}`).join('; ');
-    const ok = await confirmAction(`Gắn ${plan.length} SOS trùng vùng vào chiến dịch có tâm gần nhất? ${summary}${plan.length > 6 ? '; …' : ''}. Bạn vẫn có thể chuyển SOS sang chiến dịch khác sau đó.`);
-    if (!ok) return;
     let done = 0;
     const failed: string[] = [];
     await run(async () => {

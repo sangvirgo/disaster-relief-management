@@ -186,6 +186,7 @@ services:
       NODE_ENV: '${NODE_ENV:-development}'
       PORT: "3002"
       DATABASE_URL: 'postgresql://response_app_login:${RESPONSE_APP_PASSWORD}@postgres:5432/c48_response'
+      C48_DEMO_KEEP_TEAM_POSITIONS: '${C48_DEMO_KEEP_TEAM_POSITIONS:-on}'
       DB_POOL_MAX: '${RESPONSE_DB_POOL_MAX:-30}'
       DB_LOCK_TIMEOUT_MS: "3000"
       DB_STATEMENT_TIMEOUT_MS: "8000"

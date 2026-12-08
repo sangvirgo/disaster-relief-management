@@ -38,6 +38,11 @@ SELECT 13 + n,
     (0, -0.0130, 0.0090), (1, -0.0270, -0.0140), (2, -0.0190, 0.0310),
     (3, -0.0420, 0.0060), (4, -0.0110, -0.0230), (5, -0.0340, 0.0220)
   ) AS spread(n, dlon, dlat);
+-- Three reports of one incident (same category and needs, similar text, within 200 m) for the duplicate-merge demo.
+INSERT INTO central_case VALUES
+  (19, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0080, -0.0060, 5, 'Gia đình kẹt trên mái nhà cạnh chợ, nước đang lên nhanh, cần xuồng.'),
+  (20, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0084, -0.0063, 5, 'Gia đình kẹt trên mái nhà cạnh chợ, nước lên nhanh, xin xuồng cứu.'),
+  (21, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0077, -0.0058, 4, 'Hàng xóm báo: có gia đình kẹt trên mái nhà cạnh chợ, nước đang lên.');
 
 CREATE TEMP TABLE central_sos ON COMMIT DROP AS
 SELECT h.hub, h.place, h.campaign_id, c.*, h.lon + c.dlon AS lon, h.lat + c.dlat AS lat,
@@ -83,13 +88,16 @@ SELECT s.event_id, s.request_id, 'VERIFIED', 'CONTACT_CONFIRMED', '00000000-0000
 UPDATE assistance_request r SET verification_revision = s.event_id
   FROM central_sos s WHERE r.id = s.request_id AND s.status = 'TRIAGED';
 
--- ---------- external teams: two with the skills, one without BOAT/FIRST_AID/CLIMBING (hidden in dispatch) ----------
+-- ---------- external teams: short names per area; team 3 lacks the rescue skills (hidden in rescue dispatch) ----------
 CREATE TEMP TABLE central_team ON COMMIT DROP AS
 SELECT h.*, t.*, overlay(overlay(md5('c48-central-team-' || h.hub || '-' || t.no) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS team_id
   FROM central_hub h CROSS JOIN (VALUES
-    (1, 'Đội xuồng cứu hộ',      ARRAY['BOAT','FIRST_AID'],            0.006,  0.004),
-    (2, 'Đội phản ứng nhanh',    ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.012, -0.006),
-    (3, 'Đội vận tải hậu cần',   ARRAY['TRUCK_DRIVER','RADIO'],        0.003, -0.005)
+    (1, 'Xuồng',    ARRAY['BOAT','FIRST_AID'],            0.006,  0.004),
+    (2, 'Cơ động',  ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.012, -0.006),
+    (3, 'Vận tải',  ARRAY['TRUCK_DRIVER','RADIO'],        0.003, -0.005),
+    (4, 'Quân đội', ARRAY['BOAT','FIRST_AID','CLIMBING'], 0.009, -0.003),
+    (5, 'Dân quân', ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.005, 0.008),
+    (6, 'Y tế',     ARRAY['BOAT','FIRST_AID'],            -0.008, 0.002)
   ) AS t(no, label, skills, dlon, dlat);
 
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)

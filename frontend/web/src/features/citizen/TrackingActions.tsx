@@ -11,7 +11,6 @@ import { evidenceFileError } from '../../i18n/evidence';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import type { components as ResponseComponents } from '../../api/generated/response';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
-import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
@@ -212,12 +211,6 @@ export function TrackingActions({
     );
   }
   async function claim() {
-    if (
-      !(await confirmAction(
-        'Gắn yêu cầu này với tài khoản đang đăng nhập?'
-      ))
-    )
-      return;
     setBusy(true);
     setMessage('');
     try {

@@ -105,13 +105,13 @@ INSERT INTO drive_item (drive_id, item_id, target_quantity, acceptance_note) VAL
 -- IDs: deliveries a7001..a7004, receipts a8002..a8004 (no receipt for the declared-only delivery), disputes a9001..a9003.
 INSERT INTO donation_delivery (id, public_code, drive_id, donor_name, donor_phone, capability_hash, status, created_at) VALUES
   ('00000000-0000-4000-8000-0000000a7001', 'GD7K2M01', '00000000-0000-4000-8000-0000000a6001',
-   'Nhà hảo tâm giả lập 01', '0900000001', 'demo-capability-hash-0001', 'DECLARED', now() - interval '1 hour'),
+   'Nguyễn Văn An', '0900000001', 'demo-capability-hash-0001', 'DECLARED', now() - interval '1 hour'),
   ('00000000-0000-4000-8000-0000000a7002', 'GD7K2M02', '00000000-0000-4000-8000-0000000a6001',
-   'Nhà hảo tâm giả lập 02', '0900000002', 'demo-capability-hash-0002', 'DECLARED', now() - interval '6 days'),
+   'Trần Thị Bình', '0900000002', 'demo-capability-hash-0002', 'DECLARED', now() - interval '6 days'),
   ('00000000-0000-4000-8000-0000000a7003', 'GD7K2M03', '00000000-0000-4000-8000-0000000a6001',
-   'Nhà hảo tâm giả lập 03', '0900000003', 'demo-capability-hash-0003', 'DECLARED', now() - interval '5 days'),
+   'Lê Minh Châu', '0900000003', 'demo-capability-hash-0003', 'DECLARED', now() - interval '5 days'),
   ('00000000-0000-4000-8000-0000000a7004', 'GD7K2M04', '00000000-0000-4000-8000-0000000a6001',
-   'Nhà hảo tâm giả lập 04', '0900000004', 'demo-capability-hash-0004', 'DECLARED', now() - interval '3 hours');
+   'Phạm Quốc Dũng', '0900000004', 'demo-capability-hash-0004', 'DECLARED', now() - interval '3 hours');
 
 INSERT INTO donation_declaration (delivery_id, revision, created_by_kind, created_at) VALUES
   ('00000000-0000-4000-8000-0000000a7001', 1, 'DONOR', now() - interval '1 hour'),
