@@ -1,15 +1,25 @@
--- Central Vietnam dispatch demo for c48_logistics: one stocked warehouse near each SOS cluster, then non-overlapping
--- service circles for all seeded warehouses. Additive and idempotent; runs after the base and expansion seeds.
+-- Dispatch demo for c48_logistics: one stocked warehouse near each central SOS cluster and in each hazard-prone area
+-- (hazard-areas.ts) that had none within about 70 km, then non-overlapping service circles for all seeded warehouses. Additive and idempotent; runs after the base and expansion seeds.
 
 CREATE TEMP TABLE central_warehouse (no int, id uuid, name text, lon float8, lat float8) ON COMMIT DROP;
 INSERT INTO central_warehouse
-SELECT no, ('00000000-0000-4000-8000-0000000a2e0' || no)::uuid, name, lon, lat FROM (VALUES
+SELECT no, ('00000000-0000-4000-8000-0000000a2e' || lpad(no::text, 2, '0'))::uuid, name, lon, lat FROM (VALUES
   (1, 'Kho demo Đà Nẵng',    108.1720, 16.0420),
   (2, 'Kho demo Quảng Bình', 106.5680, 17.4680),
   (3, 'Kho demo Hà Tĩnh',    105.8600, 18.3430),
   (4, 'Kho demo Quảng Ngãi', 108.7580, 15.1210),
   (5, 'Kho demo Quy Nhơn',   109.1720, 13.7790),
-  (6, 'Kho demo Huế',        107.5500, 16.4640)
+  (6, 'Kho demo Huế',        107.5500, 16.4640),
+  (7,  'Kho demo Hà Giang',   104.9800, 22.8200),
+  (8,  'Kho demo Điện Biên',  103.0170, 21.3900),
+  (9,  'Kho demo Quảng Ninh', 107.0800, 20.9600),
+  (10, 'Kho demo Hải Phòng',  106.6800, 20.8500),
+  (11, 'Kho demo Thanh Hóa',  105.7700, 19.8000),
+  (12, 'Kho demo Phú Yên',    109.3000, 13.0950),
+  (13, 'Kho demo Khánh Hòa',  109.1800, 12.2450),
+  (14, 'Kho demo Gia Lai',    108.0000, 13.9800),
+  (15, 'Kho demo Lâm Đồng',   108.4500, 11.9400),
+  (16, 'Kho demo An Giang',   105.4350, 10.3800)
 ) AS w(no, name, lon, lat);
 
 INSERT INTO warehouse (id, name, address_note, location, location_public, service_radius_m)

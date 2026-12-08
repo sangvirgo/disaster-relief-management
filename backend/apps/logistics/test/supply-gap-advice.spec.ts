@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
-import { daysOfStock, stormSeason } from '../src/supply-gaps/storm-season';
+import { daysOfStock, floodSeason, nearestArea } from '../src/supply-gaps/hazard-areas';
 import { AdviceInput, GapFact, parseAdvice, ruleAdvice } from '../src/supply-gaps/supply-gap-advice.logic';
 
 const gap = (ref: string, over: Partial<GapFact> = {}): GapFact => ({
   ref, item: ref, unit: 'kg', severity: 'RED', shortage: '10', free_stock: '0', pledged: '0', estimated_extra_need: '0',
-  backup_has_stock: false, issued_last_30_days: '0', days_of_stock: null, region: 'Nam Bộ', storm_season_now_or_next_month: true, ...over,
+  backup_has_stock: false, issued_last_30_days: '0', days_of_stock: null, region: 'Huế', area_hazards: ['FLOOD'], flood_season_now_or_soon: true, forecast_24h: null, ...over,
 });
 const input: AdviceInput = { gaps: [gap('g1'), gap('g2', { severity: 'YELLOW' })], weather_warnings: [], catalog: ['Chăn', 'g1'] };
 
@@ -26,9 +26,11 @@ describe('supply gap advice', () => {
     expect(ruleAdvice(input).rows.map((row) => row.action)).toEqual(['OPEN_DRIVE', 'MONITOR']);
   });
 
-  it('estimates days of stock, raised in the storm season', () => {
-    expect(stormSeason(10, 12)).toEqual({ region: 'Nam Bộ', inOrNear: true });
-    expect(stormSeason(21, 12).inOrNear).toBe(false);
+  it('uses the legal flood season of the nearest area and raises demand in season', () => {
+    expect(nearestArea(16.46, 107.59).name).toBe('Huế');
+    expect(floodSeason('QUANG_BINH_NINH_THUAN', '2026-12-15')).toEqual({ label: '01/09 – 15/12', active: true, soon: true });
+    expect(floodSeason('QUANG_BINH_NINH_THUAN', '2026-12-16').soon).toBe(false);
+    expect(floodSeason('NORTH', '2026-06-01')).toMatchObject({ active: false, soon: true });
     expect(daysOfStock(100, 150, true)).toBe(13);
     expect(daysOfStock(100, 0, true)).toBeNull();
   });

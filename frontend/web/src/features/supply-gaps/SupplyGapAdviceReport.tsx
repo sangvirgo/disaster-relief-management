@@ -3,8 +3,10 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { Pager } from '../../components/ui/Pager';
+import { Tabs } from '../../components/ui/Tabs';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { formatQuantity } from '../../i18n/quantity';
+import { AdviceAreas, ItemBasis, type AreaBasis } from './AdviceBasis';
 import { SeverityBadge } from './SupplyBadges';
 import type { SupplyGap } from './supplyModel';
 import './supply-advice.css';
@@ -17,10 +19,10 @@ export type Advice = {
     gap_id: string; item_name: string; warehouse_name: string; severity: SupplyGap['severity'];
     demand: string; free_stock: string; pledged: string; gap_qty: string; unit_name: string; days_of_stock: number | null;
     campaign_ids: string[]; backups: { warehouse_id: string; name: string; available: string }[];
-    action: Action; reason: string;
+    action: Action; reason: string; evidence: (AreaBasis & { area: string }) | null;
   }[];
   prepare_items: { item_id: string; name: string }[];
-  weather_warnings: string[];
+  areas: (AreaBasis & { name: string })[];
   generated_at: string;
 };
 
@@ -45,6 +47,8 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
   const [warehouseId, setWarehouseId] = useState('');
   const [busyItem, setBusyItem] = useState('');
   const [message, setMessage] = useState('');
+  const [tab, setTab] = useState('advice');
+  const tabsId = useId();
   const warehouseFieldId = useId();
   const [itemCursor, setItemCursor, prevItems, itemPage] = useCursorNav<string>('');
   const [prepareCursor, setPrepareCursor, prevPrepare, preparePage] = useCursorNav<string>('');
@@ -60,10 +64,13 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
   }
   return <div className="supply-advice">
     <p className="notice">{sourceText[advice.source]} Người quản lý quyết định. Lập lúc {generatedAt}.</p>
-    {advice.weather_warnings.length > 0 && <p className="notice warning">Đang có cảnh báo thời tiết: {advice.weather_warnings.join(', ')}.</p>}
+    <Tabs idBase={tabsId} ariaLabel="Nội dung tư vấn" value={tab} onChange={setTab}
+      items={[{ id: 'advice', label: 'Đề xuất' }, { id: 'areas', label: 'Vùng thiên tai và thời tiết' }]} />
+    <div className="supply-advice" role="tabpanel" id={`${tabsId}-tabpanel`} aria-labelledby={`${tabsId}-tab-${tab}`}>
+    {tab === 'areas' ? <AdviceAreas areas={advice.areas ?? []} /> : <>
     {!advice.items.length ? <p>Hiện không có đề xuất thiếu hàng đang mở.</p> : <div className="operations-table-scroll">
-      <ResponsiveTable compact={[0, 4, 6]} className="operations-record-table supply-advice-table">
-        <thead><tr><th>Vật phẩm và kho</th><th>Nhu cầu</th><th>Còn trong kho</th><th>Đang kêu gọi</th><th>Còn thiếu</th><th>AI khuyên</th><th>Thao tác</th></tr></thead>
+      <ResponsiveTable compact={[0, 5, 7]} className="operations-record-table supply-advice-table">
+        <thead><tr><th>Vật phẩm và kho</th><th>Nhu cầu</th><th>Còn trong kho</th><th>Đang kêu gọi</th><th>Còn thiếu</th><th>Căn cứ khu vực</th><th>AI khuyên</th><th>Thao tác</th></tr></thead>
         <tbody>{shownItems.map((item) => {
           const quantity = (value: string) => `${formatQuantity(value)} ${item.unit_name}`;
           const accept = canManage && item.action === 'OPEN_DRIVE' && item.severity === 'RED';
@@ -79,6 +86,7 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
               {item.days_of_stock !== null && <small>đủ khoảng {item.days_of_stock} ngày</small>}</>}</td>
             <td>{quantity(item.pledged)}</td>
             <td>{Number(item.gap_qty) > 0 ? <b className="supply-advice__alert">{quantity(item.gap_qty)}</b> : 'Đủ hàng'}</td>
+            <td className="supply-advice__basis"><ItemBasis basis={item.evidence} /></td>
             <td className="supply-advice__advice">
               <Badge tone={actions[item.action].tone}>{actions[item.action].label}</Badge>
               <p>{item.reason}</p>
@@ -93,8 +101,8 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
         onPrev={prevItems} onNext={() => setItemCursor(String(itemStart + LIST_PAGE_SIZE))} />
     </div>}
     {advice.prepare_items.length > 0 && <section className="supply-advice__prepare">
-      <h3>Nên chuẩn bị thêm</h3>
-      <p className="muted">Chưa thiếu, nhưng nên có sẵn trong mùa bão hoặc khi có cảnh báo.</p>
+      <h3>Gợi ý dự trữ trước mùa lũ</h3>
+      <p className="muted">Vật phẩm AI cho là nên có sẵn khi mưa lũ, ngoài các mục trong bảng đề xuất. Đây chưa phải cảnh báo thiếu hàng và chưa kiểm tra tồn của từng kho. Muốn theo dõi ở kho nào thì chọn kho rồi bấm “Thêm vào cảnh báo”.</p>
       {canManage && <div className="supply-advice__warehouse" data-static-label>
         <label htmlFor={warehouseFieldId}>Kho cần chuẩn bị</label>
         <Dropdown id={warehouseFieldId} aria-label="Kho cần chuẩn bị" aria-describedby={`${warehouseFieldId}-hint`}
@@ -123,5 +131,7 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
         onPrev={prevPrepare} onNext={() => setPrepareCursor(String(prepareStart + LIST_PAGE_SIZE))} />
     </section>}
     <p className="muted">Số ngày còn đủ hàng là ước tính từ lượng xuất 30 ngày qua, không phải dự báo bão.</p>
+    </>}
+    </div>
   </div>;
 }

@@ -206,3 +206,7 @@
   .supply-inbox .supply-gap-table th:first-child { width: auto; min-width: 0; }
   .supply-inbox .supply-gap-table :is(th, td):nth-child(n+2) { white-space: normal; }
 }
+
+/* Filters and the two page actions share one row on wide screens. */
+.operations-workspace .supply-inbox .list-toolbar > .list-filters { flex: 1 1 520px; }
+.supply-inbox .list-toolbar__actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; }

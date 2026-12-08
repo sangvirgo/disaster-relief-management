@@ -21,7 +21,9 @@ export interface GapFact {
   issued_last_30_days: string;
   days_of_stock: number | null;
   region: string;
-  storm_season_now_or_next_month: boolean;
+  area_hazards: readonly string[];
+  flood_season_now_or_soon: boolean;
+  forecast_24h: { rain_24h_mm: number; max_gust_kmh: number; alerts: readonly string[] } | null;
 }
 
 export interface AdviceInput {
@@ -74,11 +76,11 @@ export function adviceSchema(input: AdviceInput, withPrepare: boolean): GeminiJs
 export function geminiAdvicePrompt(input: AdviceInput): string {
   return [
     'Bạn tư vấn người quản lý kho cứu trợ. Chỉ gợi ý; con người quyết định.',
-    '- rows: mỗi mục thiếu hàng đúng một dòng, xếp món cần xử lý gấp nhất lên đầu (hàng thiết yếu cho sinh tồn, thiếu nhiều, đang mùa bão, sắp hết).',
+    '- rows: mỗi mục thiếu hàng đúng một dòng, xếp món cần xử lý gấp nhất lên đầu (hàng thiết yếu cho sinh tồn, thiếu nhiều, đang mùa lũ, có cảnh báo thời tiết, sắp hết).',
     '- action: USE_BACKUP chỉ khi backup_has_stock=true; OPEN_DRIVE khi đang thiếu mà không có kho bù; MONITOR khi chưa thiếu thật (YELLOW).',
     '- reason: một câu tiếng Việt có dấu, dưới 200 ký tự, chỉ dựa trên dữ liệu đã cho. Không ghi con số hay số lượng.',
-    `- prepare: tối đa ${ADVICE_MAX_PREPARE} mặt hàng trong catalog, chưa có trong danh sách thiếu, nên chuẩn bị thêm nếu đang mùa bão hoặc có cảnh báo thời tiết; không thì để rỗng.`,
-    '- Mùa bão là giả định theo tháng, không phải dự báo bão. Không khẳng định sẽ có bão.',
+    `- prepare: tối đa ${ADVICE_MAX_PREPARE} mặt hàng trong catalog, chưa có trong danh sách thiếu, nên chuẩn bị thêm nếu đang mùa lũ hoặc có cảnh báo thời tiết; không thì để rỗng.`,
+    '- Mùa lũ và vùng hay chịu thiên tai là dữ liệu tham chiếu; forecast_24h là dự báo mô hình. Không khẳng định sẽ có bão hay lũ.',
     `Dữ liệu (JSON): ${JSON.stringify(input)}`,
   ].join('\n');
 }
