@@ -49,7 +49,7 @@ import {
   PublicDriveContributionsPage,
 } from '../../../types/api';
 import { PendingDonationCommand, StorageService, generateUUID } from '../../../utils/secureStore';
-import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
+import { MobileApiError, getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useAuthStore } from '../../../store/authStore';
 import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
@@ -595,6 +595,10 @@ export const DonationScreen: React.FC = () => {
   };
 
   const handleQuantityChange = (itemId: string, text: string) => {
+    if (pendingDonationCommand) {
+      void StorageService.clearPendingDonation().catch(() => undefined);
+      setPendingDonationCommand(null);
+    }
     const nextQuantities = { ...quantities, [itemId]: text };
     const driveItem = selectedDrive?.items?.find((item) => item.item_id === itemId);
     const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
@@ -626,13 +630,24 @@ export const DonationScreen: React.FC = () => {
     else if (!pendingDonationCommand && !isValidPhone(donorPhone)) errors.donorPhone = 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
 
     if (!pendingDonationCommand) {
+      const selectedDriveProgress = selectedDrive ? driveProgress[selectedDrive.id] : undefined;
       Object.entries(quantities).forEach(([itemId, value]) => {
         const quantity = value.trim();
         if (!quantity) return;
         const driveItem = selectedDrive?.items?.find((item) => item.item_id === itemId);
         const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
         const error = quantityFieldError(quantity, maxScale);
-        if (error) errors[itemId] = error;
+        if (error) {
+          errors[itemId] = error;
+          return;
+        }
+        if (isPositiveQuantity(quantity) && driveItem && selectedDriveProgress?.status === 'ready') {
+          const accepted = selectedDriveProgress.acceptedByItem[itemId] ?? '0';
+          const target = driveItem.target_quantity || '0';
+          if (compareQuantities(target, '0') > 0 && compareQuantities(accepted, target) >= 0) {
+            errors[itemId] = 'Vật phẩm này đã đạt mục tiêu tiếp nhận, không nhận thêm.';
+          }
+        }
       });
     }
 
@@ -722,11 +737,20 @@ export const DonationScreen: React.FC = () => {
           : 'Thủ kho sẽ kiểm đếm độc lập khi nhận hàng.',
       });
     } catch (error: any) {
-      if (isApiErrorCode(error, 'DRIVE_WINDOW_CLOSED')) {
-        // The backend only stores a successful idempotent command. This conflict means
-        // the declaration was not accepted, so its local retry key can be discarded.
+      const isDeterministicClientRejection =
+        error instanceof MobileApiError &&
+        typeof error.status === 'number' &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 408 &&
+        error.status !== 429;
+      if (isDeterministicClientRejection) {
+        // The backend rejected the request without committing it, so clear the local retry command
+        // to let the user edit quantities and submit a fresh declaration.
         await StorageService.clearPendingDonation().catch(() => undefined);
         setPendingDonationCommand(null);
+      }
+      if (isApiErrorCode(error, 'DRIVE_WINDOW_CLOSED')) {
         const availability = selectedDrive ? getDriveAvailability(selectedDrive) : null;
         Alert.alert(
           availability && !availability.canAccept ? availability.alertTitle : 'Thời gian tiếp nhận đã thay đổi',
@@ -2043,6 +2067,10 @@ export const DonationScreen: React.FC = () => {
                   ? selectedDriveProgress.acceptedByItem[it.item_id] ?? '0'
                   : undefined;
                 const remaining = accepted === undefined ? undefined : subtractQuantities(target, accepted);
+                const isFulfilled =
+                  accepted !== undefined &&
+                  compareQuantities(target, '0') > 0 &&
+                  compareQuantities(accepted, target) >= 0;
                 const unit = it.unit_name || 'đơn vị';
 
                 return (
@@ -2057,20 +2085,25 @@ export const DonationScreen: React.FC = () => {
                             ? selectedDriveProgress?.status === 'unavailable'
                               ? 'Chưa tải được tiến độ nhập kho; bạn vẫn có thể khai báo hiện vật.'
                               : 'Đang tải tiến độ nhập kho…'
-                            : compareQuantities(remaining!, '0') > 0
+                            : !isFulfilled && compareQuantities(remaining!, '0') > 0
                               ? `Đã nhập kho: ${formatNumberVN(accepted)} ${unit} · Còn cần: ${formatNumberVN(remaining)} ${unit}`
-                              : `Đã nhập kho: ${formatNumberVN(accepted)} ${unit} · Đã đủ mục tiêu (${formatNumberVN(target)} ${unit})`}
+                              : `Đã nhập kho: ${formatNumberVN(accepted)} ${unit} · Đã đủ mục tiêu (${formatNumberVN(target)} ${unit}), không nhận thêm`}
                         </Text>
                       </View>
                       <TextInput
-                        style={styles.modalItemInput}
+                        style={[
+                          styles.modalItemInput,
+                          isFulfilled && { backgroundColor: '#F1F5F9', color: THEME.colors.text.muted, opacity: 0.7 },
+                        ]}
+                        editable={!isFulfilled}
                         accessibilityLabel={`Số lượng ${it.item_name || it.name} (${unit})`}
-                        placeholder="0"
+                        placeholder={isFulfilled ? 'Đủ' : '0'}
                         placeholderTextColor={THEME.colors.text.muted}
                         keyboardType="numeric"
-                        value={quantities[it.item_id] || ''}
+                        value={isFulfilled ? '' : quantities[it.item_id] || ''}
                         onChangeText={(value) => handleQuantityChange(it.item_id, value)}
                         onBlur={() => {
+                          if (isFulfilled) return;
                           const value = quantities[it.item_id] || '';
                           const error = quantityError(value);
                           const anyPositive = Object.values(quantities).some(isPositiveQuantity);
