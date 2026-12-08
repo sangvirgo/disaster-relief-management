@@ -31,7 +31,7 @@ const NEXT_STEP: Record<string, string> = {
   IN_PROGRESS: 'Đội cứu hộ đang xử lý. Làm theo hướng dẫn của đội khi gặp.',
   RESOLVING: 'Nhiệm vụ sắp kết thúc, điều phối viên đang xác nhận kết quả.',
   RESOLVED: 'Yêu cầu đã được giải quyết. Nếu tình hình xấu đi, hãy gửi SOS mới.',
-  CLOSED: 'Hồ sơ đã đóng. Nếu cần hỗ trợ thêm, hãy gửi SOS mới.',
+  CLOSED: 'Điều phối viên đã kết thúc xử lý hồ sơ. Trạng thái này không xác nhận đã nhận đủ mọi vật phẩm. Nếu vẫn còn nhu cầu hỗ trợ, hãy gửi SOS mới và nêu phần còn thiếu.',
   CANCELLED: 'Yêu cầu đã được hủy.',
 };
 

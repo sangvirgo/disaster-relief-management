@@ -23,8 +23,8 @@ function readOptions(children: ReactNode): Option[] {
   return result;
 }
 
-/** A bounded, inline alternative to the browser's unbounded native select menu. */
-export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, searchable: allowSearch = true, ...rest }: Props) {
+/** Fixed choices do not need search. Record/catalog selectors explicitly opt in. */
+export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, searchable: allowSearch = false, ...rest }: Props) {
   const options = readOptions(children);
   const selected = options.find((option) => option.value === String(value)) ?? options[0];
   const menuOptions = required ? options.filter((option) => option.value !== '') : options;

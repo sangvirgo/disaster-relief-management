@@ -133,7 +133,7 @@ export function NormEditor({ user }: { user: Me }) {
           <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => setRevision((value) => value + 1)}>Làm mới</button>
         </div>
       </div>
-      <p className="muted">Định mức dùng để ước tính nhu cầu SOS từ số người, trẻ em và người cao tuổi. Nhu cầu ước tính chỉ được cam kết xuất kho sau khi quản lý vận hành duyệt.</p>
+      <p className="muted">Định mức hỗ trợ ước tính nhu cầu từ số người, trẻ em và người cao tuổi. Đội trưởng kiểm tra và gửi yêu cầu hàng; kho chỉ giữ lượng hàng hiện có và bàn giao bằng mã nhận hàng. Đội ngoài hệ thống tự lo vật tư.</p>
       {notice && <p className="notice warning" role="status">{notice}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {canManage && !loading && !itemsReady && norms.length > 0 && (

@@ -36,7 +36,7 @@
   .sos-form .location-map-wrap { flex: 1; height: auto; min-height: 420px; }
   .sos-form .location-map-wrap > .location-map { position: absolute; inset: 0; width: auto !important; height: auto !important; }
 }
-.sos-form .location-locate-button { position: absolute; z-index: 1000; right: 12px; bottom: 12px; left: auto; top: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid #cbd9ed; border-radius: 999px; background: #fff; color: #3265cf; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px #17365724; }
+.sos-form div.location-map-wrap > .location-locate-button { position: absolute; z-index: 1000; left: 10px; top: 84px; right: auto; bottom: auto; grid-row: 1; margin: 0; transform: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 12px; border: 1px solid #cbd9ed; border-radius: 8px; background: #fff; color: #3265cf; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px #17365724; }
 .sos-form .location-locate-button svg { width: 20px; height: 20px; }
 .sos-form .location-locate-button:hover { background: #f0f4fa; }
 .sos-step-card > h2,

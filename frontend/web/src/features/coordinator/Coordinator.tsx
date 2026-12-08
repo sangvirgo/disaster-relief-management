@@ -471,6 +471,11 @@ function queueViewKey(userId: string, page: string): string {
 
 function readQueueView(userId: string, page: string): QueueView {
   const fallback: QueueView = { status: stateFilter[page] || '', reviewLane: 'NORMAL', overdue: false };
+  const query = new URL(window.location.href).searchParams;
+  if (query.has('queue_status') || query.has('overdue')) return {
+    status: queueStatuses.some(([value]) => value === query.get('queue_status')) ? query.get('queue_status')! : fallback.status,
+    reviewLane: 'NORMAL', overdue: query.get('overdue') === 'true',
+  };
   try {
     const stored = JSON.parse(window.sessionStorage.getItem(queueViewKey(userId, page)) || 'null') as Partial<QueueView> | null;
     if (!stored || typeof stored !== 'object') return fallback;
@@ -520,7 +525,7 @@ const advisoryStatusLabels: Record<string, string> = {
   QUEUED: 'Đang chờ AI đánh giá',
   PROCESSING: 'AI đang đánh giá',
   COMPLETED: 'Đã có kết quả AI',
-  STALE: 'Thông tin SOS đã đổi; kết quả AI cần cập nhật',
+  STALE: 'Kết quả AI cũ; cần đánh giá lại',
   SKIPPED: 'Chưa thực hiện đánh giá AI',
   FAILED: 'Chưa có kết quả AI dùng được',
   UNKNOWN: 'Chưa rõ trạng thái đánh giá AI',
@@ -585,6 +590,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [error, setError] = useState('');
   const [detailError, setDetailError] = useState('');
   const [updateMessage, setUpdateMessage] = useState('');
+  const referralPending = useRef(false);
+  const [referralBusy, setReferralBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [detailRevision, setDetailRevision] = useState(0);
@@ -665,6 +672,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       window.sessionStorage.setItem(queueViewKey(currentUserId, page), JSON.stringify({
         status: queueStatus, reviewLane, overdue,
       } satisfies QueueView));
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('queue_status') || url.searchParams.has('overdue')) {
+        url.searchParams.set('queue_status', queueStatus);
+        url.searchParams.set('overdue', String(overdue));
+        window.history.replaceState(null, '', url);
+      }
     } catch {
       // The queue remains usable when session storage is unavailable.
     }
@@ -835,7 +848,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setRevision((value) => value + 1);
   }, []);
   const referralDone = useCallback(() => {
-    if (!detail) return;
+    if (!detail || referralPending.current) return;
+    referralPending.current = true;
+    setReferralBusy(true);
     const requestId = detail.id;
     void (async () => {
       setUpdateMessage('Đã ghi nhận chuyển cơ quan chức năng. Đang kiểm tra điều kiện đóng SOS…');
@@ -870,6 +885,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         const reason = cause instanceof Error ? cause.message : 'Không thể tự đóng SOS.';
         setUpdateMessage(`Đã ghi nhận chuyển cơ quan. Chưa thể đóng SOS: ${reason} Kiểm tra điều kiện kết thúc trong hồ sơ.`);
       } finally {
+        referralPending.current = false;
+        setReferralBusy(false);
         setRevision((value) => value + 1);
       }
     })();
@@ -1077,7 +1094,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <button type="submit" disabled={loading}>Tìm</button>
           </span>
           <span className="filter-bar__select" data-static-label>
-            <Dropdown value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => { setQueueStatus(event.target.value); setCursor(''); }}>
+            <Dropdown searchable={false} value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => { setQueueStatus(event.target.value); setCursor(''); }}>
               {queueStatuses.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
             </Dropdown>
           </span>
@@ -1210,7 +1227,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
               <fieldset className="sos-head__actions" disabled={claimBlockedBy(detail, currentUserId)}>
-              {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
+              {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (detail.timeline.items.some(event => event.event_type === 'AUTHORITY_REFERRED')
+                ? <button type="button" className="button secondary" disabled={referralBusy} onClick={referralDone}>{referralBusy ? 'Đang hoàn tất…' : 'Hoàn tất chuyển giao'}</button>
+                :
                 secondaryCommand({
                   title: 'Chuyển cơ quan chức năng',
                   hideTitle: true,
@@ -1223,7 +1242,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   }),
                   confirmOptions: { title: 'Xác nhận chuyển giao', tone: 'warning' },
                   warning: 'Cơ quan tiếp nhận cần chịu trách nhiệm xử lý toàn bộ, Reliva sẽ không tiếp tục theo dõi tín hiệu này',
-                }, undefined, referralDone)}
+                }, undefined, referralDone))}
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && <>
                   {!routedMissionId && <button type="button" className="button primary sos-head__resolve" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
                   <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
@@ -1422,6 +1441,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <span title="Điểm từ dấu hiệu trong hồ sơ SOS; không phải độ tin cậy của AI">Điểm quy tắc <b>{rule.score}</b>/100</span>
                 </p>}
                 {aiAdviceCard()}
+                {aiDone && ai.suggested_priority && ai.suggested_priority !== ft.suggested_priority && <p className="notice warning" role="status">
+                  Gợi ý đang khác nhau: quy tắc và tổng hợp đề xuất {ft.suggested_priority}, AI đề xuất {ai.suggested_priority}. Đọc lời kể, đặc biệt các câu phủ định như “không bị thương”, trước khi chọn mức ưu tiên. Hệ thống không tự quyết định thay bạn.
+                </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
                   {ft.eligible && <>
                     {command({
@@ -1606,6 +1628,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           name: 'concurrence_event_id',
                           label: 'Lần đồng xác nhận',
                           type: 'select',
+                          searchable: true,
                           required: true,
                           options: detail.timeline.items
                             .filter((event) => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId)
@@ -1941,7 +1964,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                                     { value: 'REPLACED', label: 'Đã có nhiệm vụ thay thế hoàn thành' },
                                     { value: 'REFERRED', label: 'Đã chuyển cơ quan chức năng' },
                                   ] },
-                                { name: 'replacement_mission_id', label: 'Nhiệm vụ thay thế', type: 'select',
+                                { name: 'replacement_mission_id', label: 'Nhiệm vụ thay thế', type: 'select', searchable: true,
                                   requiredWhen: { field: 'disposition', values: ['REPLACED'] },
                                   visibleWhen: { field: 'disposition', value: 'REPLACED' },
                                   options: detail.mission_history!.items.filter(row => row.id !== mission.id && row.status === 'COMPLETED' && row.work_cycle === detail.work_cycle)

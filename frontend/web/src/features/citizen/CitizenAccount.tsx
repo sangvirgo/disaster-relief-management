@@ -152,7 +152,7 @@ export function CitizenRequests({
 
 const ROLE_INFO: Record<string, { summary: string; tone: string }> = {
   CITIZEN: { summary: 'Gửi SOS, theo dõi tiến độ và đóng góp hàng cứu trợ.', tone: 'citizen' },
-  VOLUNTEER: { summary: 'Nhận nhiệm vụ, cập nhật tiến độ và quản lý đội cứu hộ.', tone: 'volunteer' },
+  VOLUNTEER: { summary: 'Xem nhiệm vụ và thông tin đội. Trưởng đội tiếp nhận nhiệm vụ, cập nhật tiến độ và quản lý thành viên.', tone: 'volunteer' },
   COORDINATOR: { summary: 'Xác minh, ưu tiên SOS và giao đội cứu hộ trong chiến dịch.', tone: 'coordinator' },
   OPERATIONS_MANAGER: { summary: 'Quản lý kho, đợt quyên góp và giao hàng cho đội.', tone: 'operations' },
   REVIEWER: { summary: 'Duyệt độc lập biên nhận hàng quyên góp.', tone: 'operations' },

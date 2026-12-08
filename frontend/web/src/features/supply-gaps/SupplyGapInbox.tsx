@@ -244,14 +244,14 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       )}
       {items.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng đề xuất quyên góp" tabIndex={0}>
-          <ResponsiveTable compact={[0, 6, 7]} className="operations-record-table">
+          <ResponsiveTable compact={[0, 5, 7]} className="operations-record-table supply-gap-table">
             <thead>
               <tr>
                 <th scope="col">Kho và vật phẩm</th>
                 <th scope="col">Mức</th>
                 <th scope="col">Nhu cầu</th>
                 <th scope="col">Nguồn hàng</th>
-                <th scope="col">Đã có đợt quyên góp</th>
+                <th scope="col">Đang kêu gọi</th>
                 <th scope="col">Còn thiếu</th>
                 <th scope="col">Trạng thái</th>
                 <th scope="col">Thao tác</th>
@@ -263,7 +263,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 return (
                   <tr key={gap.id} className={gap.status === 'OPEN' && !seenProposals.has(gap.id) ? 'supply-gap-row--new' : undefined}>
                     <th scope="row">
-                      {gap.warehouse_name} · {gap.item_name}
+                      <span className="supply-gap-table__warehouse">{gap.warehouse_name}</span>
+                      <strong className="supply-gap-table__item">{gap.item_name}</strong>
                       {gap.status === 'OPEN' && !seenProposals.has(gap.id) && <span className="supply-gap-new-label">Mới</span>}
                     </th>
                     <td><SeverityBadge severity={gap.severity} /></td>

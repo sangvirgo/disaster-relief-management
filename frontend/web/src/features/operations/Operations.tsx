@@ -637,13 +637,13 @@ export function Operations({ page, user }: { page: string; user: Me }) {
           )}
           {showReceiptScopeFilters && <>
             <span className="filter-bar__select" data-static-label>
-              <Dropdown aria-label="Chiến dịch" value={receiptCampaign} onChange={(event) => { setReceiptCampaign(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
+              <Dropdown searchable aria-label="Chiến dịch" value={receiptCampaign} onChange={(event) => { setReceiptCampaign(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
                 <option value="">Tất cả chiến dịch</option>
                 {Object.entries(seenFilters.campaigns).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
               </Dropdown>
             </span>
             <span className="filter-bar__select" data-static-label>
-              <Dropdown aria-label="Kho" value={receiptWarehouse} onChange={(event) => { setReceiptWarehouse(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
+              <Dropdown searchable aria-label="Kho" value={receiptWarehouse} onChange={(event) => { setReceiptWarehouse(event.target.value); setCursor(''); setSelected(null); setDetail(null); }}>
                 <option value="">Tất cả kho</option>
                 {Object.entries(seenFilters.warehouses).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
               </Dropdown>
@@ -682,7 +682,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {report === 'reconciliation' && (
               <label className="filter">
                 Kho cần đối soát
-                <Dropdown
+                <Dropdown searchable
                   value={warehouse}
                   onChange={(event) => {
                     setWarehouse(event.target.value);
@@ -700,7 +700,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         )}
         {(page === 'stock' || (page === 'reports' && report === 'stock-summary')) && <label className="filter">
           Kho cần xem tồn
-          <Dropdown value={warehouse} onChange={(event) => {
+          <Dropdown searchable value={warehouse} onChange={(event) => {
             setWarehouse(event.target.value);
             setCursor(''); setSelected(null); setDetail(null);
           }}>
@@ -1325,7 +1325,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 (['PENDING_REVIEW', 'APPROVED'].includes(status) || (status === 'POSTED' && !detail.review)) &&
                 rights.has('REVIEWER') && !(status === 'PENDING_REVIEW' && countedBefore) && (
                   <>
-                    {(status === 'PENDING_REVIEW' || status === 'POSTED') && <details><summary>Từ chối hoặc yêu cầu đếm lại</summary>{command({
+                    {(status === 'PENDING_REVIEW' || status === 'POSTED') && <details open={status === 'POSTED'}><summary>{status === 'POSTED' ? 'Duyệt phần hàng tiếp nhận bổ sung' : 'Từ chối hoặc yêu cầu đếm lại'}</summary>{command({
                       title: 'Duyệt kiểm đếm',
                       hideTitle: true,
                       service: 'logistics',

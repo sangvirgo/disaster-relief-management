@@ -8,6 +8,7 @@ import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { clearCountDraft, readCountDraft, writeCountDraft, type CountLine as Line } from './countDraft';
 import { appendCountEvidence, uploadCountEvidence, type CountEvidence } from './countEvidence';
 import { CountEvidenceFiles } from './CountEvidenceFiles';
+import { heldReleaseErrors } from './heldReleaseValidation';
 import './receipt-count.css';
 
 type Item = { id: string; name: string; unit: { display_name: string; scale: number } };
@@ -113,7 +114,7 @@ export function ReceiptCountForm({
   const visibleCatalog = catalogItems.filter(item => allowUnexpected || lines.some(line => line.item_id === item.id));
   const items = [...driveItems, ...existingItems.filter(item => !driveItems.some(driveItem => driveItem.id === item.id)),
     ...visibleCatalog.filter(item => !driveItems.some(driveItem => driveItem.id === item.id) && !existingItems.some(existingItem => existingItem.id === item.id))];
-  const fieldErrors: Record<string, string> = {};
+  const fieldErrors: Record<string, string> = heldRelease ? heldReleaseErrors(lines, existing?.lines ?? []) : {};
   const seenItems = new Set<string>();
   for (const [index, line] of lines.entries()) {
     const itemKey = `${index}.item_id`;
@@ -124,11 +125,6 @@ export function ReceiptCountForm({
     else if (seenItems.has(line.item_id.trim())) fieldErrors[itemKey] = 'Mỗi vật phẩm chỉ được xuất hiện một lần.';
     if (line.item_id.trim()) seenItems.add(line.item_id.trim());
     const item = items.find((candidate) => candidate.id === line.item_id);
-    const previous = existing?.lines?.[index];
-    if (heldRelease && previous && Number(line.accepted_quantity) < Number(previous.accepted_quantity || 0))
-      fieldErrors[`${index}.accepted_quantity`] = 'Không được giảm phần đã tiếp nhận ở phiếu đã ghi sổ.';
-    if (heldRelease && previous && Number(line.held_quantity) > Number(previous.held_quantity || 0))
-      fieldErrors[`${index}.held_quantity`] = 'Chỉ được chuyển phần tạm giữ sang tiếp nhận; không được tăng số tạm giữ.';
     for (const [field, title] of [
       ['counted_quantity', 'Số đã đếm'],
       ['accepted_quantity', 'Số tiếp nhận'],
@@ -154,8 +150,6 @@ export function ReceiptCountForm({
       fieldErrors[`${index}.counted_quantity`] = 'Số đã đếm phải bằng số tiếp nhận cộng số tạm giữ và số từ chối.';
   }
   if (note.length > 1000) fieldErrors.note = 'Ghi chú chung không được vượt quá 1.000 ký tự.';
-  if (heldRelease && !lines.some((line, index) => Number(line.accepted_quantity) > Number(existing?.lines?.[index]?.accepted_quantity || 0)))
-    fieldErrors.note = 'Cần chuyển ít nhất một phần hàng tạm giữ sang tiếp nhận trước khi gửi duyệt bổ sung.';
   const hasInvalidFields = Object.keys(fieldErrors).length > 0;
   function showFieldError(field: string, value: string) {
     return attempted || touched[field] || Boolean(value);
@@ -356,7 +350,7 @@ export function ReceiptCountForm({
         </div>
         {lines.map((line, index) => {
           const item = items.find((candidate) => candidate.id === line.item_id);
-          const rowErrors = [`${index}.item_id`, ...columns.map(([field]) => `${index}.${field}`)]
+          const rowErrors = [`${index}.item_id`, `${index}.condition_note`, `${index}.expiry_date`, ...columns.map(([field]) => `${index}.${field}`)]
             .filter((field) => fieldErrors[field] && showFieldError(field, field.endsWith('item_id') ? line.item_id : line[field.split('.')[1] as keyof Line] as string))
             .map((field) => fieldErrors[field]);
           return <div key={index} className={`count-form__line${line.outside ? ' count-form__line--outside' : ''}`}>
@@ -364,7 +358,7 @@ export function ReceiptCountForm({
             <div className="count-form__row" role="row" style={{ gridTemplateColumns }}>
               <span role="cell" className="count-form__item">
                 {fixedItem(line) ? <><strong>{item?.name || 'Vật phẩm'}</strong><small>{itemUnitName(item?.id, item?.unit.display_name)}</small></>
-                  : <Dropdown
+                  : <Dropdown searchable
                     aria-label={`Vật phẩm dòng ${index + 1}`}
                     value={items.some((candidate) => candidate.id === line.item_id) ? line.item_id : ''}
                     onChange={(event) => edit(index, 'item_id', event.target.value)}
@@ -377,7 +371,7 @@ export function ReceiptCountForm({
                     ))}
                   </Dropdown>}
               </span>
-              {columns.map(([field, title]) => <span role="cell" key={field} className="count-form__qty">
+              {columns.map(([field, title]) => <span role="cell" key={field} className="count-form__qty" data-label={title}>
                 <input
                   inputMode="decimal"
                   aria-label={`${title} · ${item?.name || `dòng ${index + 1}`}`}
@@ -394,15 +388,16 @@ export function ReceiptCountForm({
                   onClick={() => { setDirty(true); setLines(lines.filter((_, position) => position !== index)); key.current = null; }}>×</button>}
               </span>
             </div>
-            {(advanced || heldRelease) && <details className="count-form__line-details"><summary>Ghi chú và hạn sử dụng{line.condition_note || line.expiry_date ? ' · Có thông tin' : ''}</summary><div className="count-form__extra">
+            {(advanced || heldRelease) && <details className="count-form__line-details" open={Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0 || undefined}><summary>Ghi chú và hạn sử dụng{line.condition_note || line.expiry_date ? ' · Có thông tin' : ''}</summary><div className="count-form__extra">
+              <label className="count-form__condition" data-static-label><span>{Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0 ? 'Lý do tạm giữ hoặc từ chối *' : 'Ghi chú tình trạng'}</span>
               <input
                 maxLength={1001}
                 aria-label={`Ghi chú tình trạng · ${item?.name || `dòng ${index + 1}`}`}
-                placeholder="Ghi chú tình trạng (nếu có)"
+                placeholder="Tình trạng thực tế của vật phẩm"
                 aria-invalid={Boolean(showFieldError(`${index}.condition_note`, line.condition_note) && fieldErrors[`${index}.condition_note`])}
                 value={line.condition_note}
                 onChange={(event) => edit(index, 'condition_note', event.target.value)}
-              />
+              /></label>
               <span className="count-form__date">
                 <small>Hạn sử dụng</small>
                 <input type="date" aria-label={`Hạn sử dụng · ${item?.name || `dòng ${index + 1}`}`} value={line.expiry_date} onChange={(event) => edit(index, 'expiry_date', event.target.value)} />
@@ -419,7 +414,7 @@ export function ReceiptCountForm({
         key.current = null;
       }}>+ Thêm vật phẩm</button>}
 
-      {(advanced || heldRelease) && <label className="count-form__note">
+      {(advanced || heldRelease) && <label className="count-form__note" data-static-label>
         <span>Ghi chú chung</span>
         <textarea
           maxLength={1001}
@@ -447,6 +442,7 @@ export function ReceiptCountForm({
         <CountEvidenceFiles entries={evidence} onRemove={entryKey => { setFileSelectionChanged(true); setEvidence(current => current.filter(entry => entry.key !== entryKey)); setFileMessage(''); }} />
       </div>}
       {error && <p className="notice error" role="alert">{error}</p>}
+      {!driveLoading && hasInvalidFields && dirty && <p className="field-error" role="status">Chưa thể gửi: {[...new Set(Object.values(fieldErrors))].join(' ')}</p>}
       <div className="count-form__footer"><button className="button count-form__submit" disabled={busy || driveLoading || !driveItems.length || hasInvalidFields}>
         {busy ? 'Đang gửi…' : recount ? 'Gửi kết quả đếm lại' : confirm ? 'Gửi xác nhận kiểm đếm' : 'Gửi kết quả đếm'}
       </button></div>

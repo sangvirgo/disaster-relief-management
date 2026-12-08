@@ -59,3 +59,22 @@
 .receipt-count-disclosure { border-top: 1px solid var(--color-surface-border); padding-top: 12px; }
 .receipt-count-disclosure > summary { cursor: pointer; font-weight: 600; padding: 8px 0; color: var(--color-text-secondary); }
 .receipt-count-disclosure[open] > summary { margin-bottom: 12px; }
+
+/* Keep labels beside their controls without the global floating-label treatment. */
+.count-form__note, .count-form__condition { display: grid !important; gap: 6px; min-width: 0; }
+.count-form__note > span, .count-form__condition > span { position: static !important; transform: none !important; padding: 0 !important; background: none !important; font-size: 13px; line-height: 1.5; }
+.count-form__note textarea { box-sizing: border-box; width: 100%; min-height: 88px; padding: 12px; border: 1px solid var(--color-surface-border); border-radius: 8px; background: var(--color-surface-card); color: var(--color-text-primary); font: inherit; line-height: 1.5; resize: vertical; }
+.count-form__qty::before { content: none; }
+@media (max-width: 640px) {
+  .record-detail-dialog .count-form__table { padding: 0; border: 0; overflow: visible; background: transparent; }
+  .count-form__row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .count-form__row--head { display: none; }
+  .count-form__item { grid-column: 1 / -1; padding: 4px 0; }
+  .count-form__qty { display: grid; gap: 4px; }
+  .count-form__qty::before { content: attr(data-label); color: var(--color-text-secondary); font-size: 13px; }
+  .record-detail-dialog .count-form__line { padding: 14px 0; gap: 10px; }
+  .count-form__line-details { min-width: 0; }
+  .count-form__extra { grid-template-columns: minmax(0, 1fr); }
+  .count-form__file { flex-wrap: wrap; }
+  .count-form__file-name { white-space: normal; overflow-wrap: anywhere; }
+}

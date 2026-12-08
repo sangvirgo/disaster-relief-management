@@ -71,7 +71,7 @@ export function OpeningStockForm({ warehouse, items, itemScales, itemUnits, onSu
           const unit = itemUnits.find(item => item.value === line.itemId)?.label;
           const scale = Number(itemScales.find(item => item.value === line.itemId)?.label ?? 0);
           return <tr key={line.id}>
-            <td><Dropdown aria-label={`Vật phẩm dòng ${index + 1}`} required disabled={busy} value={line.itemId}
+            <td><Dropdown searchable aria-label={`Vật phẩm dòng ${index + 1}`} required disabled={busy} value={line.itemId}
               aria-invalid={Boolean(attempted && lineErrors[index].item)}
               onChange={event => updateLine(line.id, { itemId: event.target.value, quantity: '' })}>
               <option value="">Chọn vật phẩm</option>

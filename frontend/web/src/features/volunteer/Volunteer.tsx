@@ -662,7 +662,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       setTeamAccuracy(null);
       refreshAll();
     } catch (cause) {
-      setTeamMessage(cause instanceof Error ? cause.message : 'Không thể cập nhật vị trí của đội.');
+      const message = cause instanceof Error ? cause.message : 'Không thể cập nhật vị trí của đội.';
+      setTeamMessage(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

@@ -25,12 +25,13 @@ export function MissionRouteMap({
     // Initialize the view before adding vector layers; their renderer needs pixel bounds.
     const first = route.geometry.coordinates[0];
     const map = L.map(ref.current, {
-      zoomControl: true,
+      zoomControl: false,
       center: route.origin
         ? [route.origin.latitude, route.origin.longitude]
         : [first[1], first[0]],
       zoom: 13,
     });
+    L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
     const vector = maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map);
     const line = L.geoJSON(route.geometry, {
       interactive: false,
@@ -77,7 +78,7 @@ export function MissionRouteMap({
       ref={ref}
       style={{ height: 360, width: '100%', borderRadius: 12 }}
       role="region"
-      aria-label="Tuyến đường ô tô đề xuất qua các điểm nhiệm vụ"
+      aria-label="Tuyến đường bộ tham khảo qua các điểm nhiệm vụ"
     />
   );
 }

@@ -76,6 +76,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
         name: 'warehouse_id',
         label: 'Kho chính mới (chỉ kho đủ điều kiện)',
         type: 'select',
+        searchable: true,
         required: true,
         emptyLabel: 'Chọn kho',
         options: eligibleRows.map((row) => ({ value: row.warehouse_id, label: `${row.name} · ${distanceLabel(row.distance_m)}` })),

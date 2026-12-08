@@ -357,7 +357,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
       <CampaignAreaMap
         density={heat.points}
         onZoomChange={setZoom}
-        toolbar={<button type="button" className="density-toggle" aria-pressed={density} onClick={() => onDensityChange(!density)}>🔥 Mật độ SOS</button>}
+        toolbar={<button type="button" className="density-toggle" aria-pressed={density} onClick={() => onDensityChange(!density)}>Mật độ SOS</button>}
         viewKey="coordinator-sos-campaigns"
         height="clamp(540px, 76dvh, 880px)"
         focusRequestId={mapFocus}
@@ -537,7 +537,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
               </details>}
             </td>
             <td className="suggestion-table__actions"><div className="suggestion-table__attach">
-              <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
+              <Dropdown searchable aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
                 <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
               </Dropdown><button type="button" className="button primary" disabled={busy || !selectedTarget} onClick={() => void attach(item,selectedTarget)}>Gắn</button>
             </div><div className="suggestion-table__alternatives">

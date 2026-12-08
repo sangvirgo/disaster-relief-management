@@ -133,7 +133,7 @@ export function SupplyQueuePage() {
             onClick={() => setRevision((value) => value + 1)}>Làm mới</button>}>
           {warehouses.length > 1 && (
             <span className="filter-bar__select supply-queue__filter" data-static-label>
-              <Dropdown id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
+              <Dropdown searchable id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
                 <option value="">Tất cả kho</option>
                 {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
               </Dropdown>

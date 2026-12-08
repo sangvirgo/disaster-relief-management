@@ -14,3 +14,6 @@ dialog.record-detail-dialog.operations-management-dialog > .detail-surface-heade
 .operations-management-dialog .drive-create-form .form-actions { position: static; margin-top: 8px; }
 .drive-location-summary { display: grid; gap: 4px; padding: 10px 12px; margin: 10px 0; border: 1px solid #cbd9e9; border-radius: 10px; background: #f4f8ff; }
 .drive-location-summary small { color: #526379; }
+@media (max-width: 640px) {
+  .operations-management-dialog > .detail-surface-header h2 { font-size: 16px; overflow-wrap: anywhere; line-height: 1.4; }
+}

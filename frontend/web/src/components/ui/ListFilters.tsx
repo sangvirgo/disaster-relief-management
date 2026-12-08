@@ -66,7 +66,7 @@ export function ListFilters({
       <button type="submit" disabled={loading}>Tìm</button>
     </span>}
     {onStatus && statuses && <span className="filter-bar__select" data-static-label>
-      <Dropdown value={status ?? ''} aria-label={statusLabel} onChange={(event) => onStatus(event.target.value)}>
+      <Dropdown searchable={false} value={status ?? ''} aria-label={statusLabel} onChange={(event) => onStatus(event.target.value)}>
         <option value="">{allLabel}</option>
         {statuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </Dropdown>

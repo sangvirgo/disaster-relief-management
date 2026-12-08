@@ -25,4 +25,10 @@
   .list-toolbar__actions .button { flex: 1 1 auto; white-space: normal; }
   .list-filters .filter-bar__select { flex: 1 1 100%; }
   .list-filters .filter-bar__summary { margin-left: 0; }
+  .list-filters .campaign-date-filter { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 8px; }
+  .list-filters .campaign-date-filter > .button { width: 100%; }
+  .list-filters .admin-audit-calendar { box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px; }
+  .list-filters .admin-audit-range-picker { flex: 1 1 100%; width: 100%; }
+  .list-filters .admin-audit-range { min-height: 58px; padding: 23px 12px 9px; }
+  .list-filters .admin-audit-range__value { white-space: normal; overflow: visible; font-size: 14px; line-height: 1.4; }
 }

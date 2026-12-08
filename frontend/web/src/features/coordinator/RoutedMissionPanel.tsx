@@ -186,6 +186,8 @@ export function RoutedMissionPanel({
   }
   async function closeout() {
     if (!view || busy) return;
+    const shortages = supplies.flatMap(supply => supply.lines ?? []).filter(line => Number(line.shortfall_quantity) > 0);
+    if (shortages.length && !await confirmAction('Nhiệm vụ còn hàng chưa cấp đủ. Kết thúc sẽ đóng các SOS đủ điều kiện, không có nghĩa người dân đã nhận đủ hàng. Hãy xác định cách xử lý nhu cầu còn thiếu trước khi tiếp tục.', { title: 'Kết thúc khi còn thiếu hàng?', tone: 'warning' })) return;
     setBusy(true); setError(''); setCloseoutMessage('');
     try {
       const result = await api<{closed:number;pending:number;blocked:number;items:{request_id:string;status:string;message?:string}[]}>(
@@ -270,6 +272,7 @@ export function RoutedMissionPanel({
       <MissionProgress stops={view.stops} />
       {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}
       {closeoutMessage && !closeoutDone && <p className="notice" role="status">{closeoutMessage}</p>}
+      {terminal && supplies.some(supply => supply.lines?.some(line => Number(line.shortfall_quantity) > 0)) && <p className="notice warning" role="status">Chuyến giao đã kết thúc nhưng vẫn còn hàng chưa cấp đủ. Xem số lượng còn thiếu trong chi tiết tuyến và bố trí hỗ trợ tiếp.</p>}
       {refusedSupply && !pickupComplete && <p className="notice warning" role="status">Kho chưa giao được hàng: {refusedSupply.cancel_reason}. Có thể gửi lại yêu cầu hoặc ghi lý do và báo không lấy được hàng để tiếp tục cứu hộ. Nhu cầu hàng chưa được đáp ứng vẫn cần xử lý sau.</p>}
 
       {(compact || (terminal && view.can_closeout && openClosableStops.length > 0)) && <div className="mission-planner__summary-actions">
@@ -336,7 +339,7 @@ export function RoutedMissionPanel({
           </div>
           {current.description && <p>{current.description}</p>}
           <p className="muted">
-            Mở Google Maps đến đúng điểm này bằng ô tô. Thứ tự ghé theo tuyến nhiệm vụ.
+            Tuyến đường bộ tham khảo, không xác nhận đường đang đi được khi ngập hoặc sạt lở. Đội dùng xuồng cần tự xác định lối tiếp cận an toàn. Thứ tự ghé theo tuyến nhiệm vụ.
           </p>
         </section>
       )}

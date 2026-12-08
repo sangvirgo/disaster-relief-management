@@ -40,7 +40,11 @@
 .donation-history-layout > .card { margin: 0; }
 .donation-drive-dialog { max-width: 850px; }
 .tracking-update-form label > small.field-error { color: #b42318; }
-.tracking-quick-update { display: none; }
+.tracking-quick-update { display: inline-flex; justify-content: center; min-height: 44px; align-self: flex-start; }
+.prepared-mission-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.prepared-mission-actions .button { min-height: 44px; }
+.campaign-area-map__tools .campaign-tools__panel { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; }
+.campaign-area-map__tools { width: min(420px, calc(100% - 20px)); }
 /* Keep context and the exit action visible inside long detail dialogs. */
 .record-detail-dialog { box-sizing: border-box; max-height: calc((100dvh - 32px) / var(--app-ui-zoom, 1)); }
 .volunteer-mission-history .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 180px)); }

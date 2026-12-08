@@ -138,6 +138,7 @@ export function AsyncRequestForm({
     <form className={`form-stack command-form async-request-form async-request-form--${kind}`} data-static-label onSubmit={submit} noValidate>
       {!hideTitle && <h3>{kind === 'cancel' ? 'Hủy yêu cầu' : 'Kết thúc xử lý yêu cầu'}</h3>}
       {kind === 'cancel' && <div className="notice warning" role="note">Hủy yêu cầu sẽ dừng xử lý SOS và không thể tiếp tục giao nhiệm vụ cho yêu cầu này.</div>}
+      {kind === 'resolve' && <p className="notice" role="note">Đối chiếu riêng kết quả cứu người và hàng đã giao. Hoàn thành nhiệm vụ không đồng nghĩa đã cấp đủ vật phẩm; ghi rõ nhu cầu còn thiếu và phương án tiếp tục hỗ trợ trước khi đóng hồ sơ.</p>}
       {blockers.length > 0 && <div className="notice warning" role="status"><strong>Chưa thể kết thúc yêu cầu</strong><ul>{blockers.map(blocker => <li key={blocker.href}><a href={blocker.href}>{blocker.text}</a></li>)}</ul></div>}
       {kind === 'resolve' && (
         <fieldset className="resolve-basis" aria-describedby={touched.basis && basisError ? 'async-request-basis-error' : undefined}>

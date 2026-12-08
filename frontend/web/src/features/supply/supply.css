@@ -119,8 +119,13 @@
 
 @media (max-width: 640px) {
   .supply-card__state { align-items: flex-start; }
-  .supply-form__lines li { grid-template-columns: minmax(0, 1fr) auto; }
-  .supply-form__lines li > button { grid-column: 1 / -1; justify-self: end; }
+  .supply-form__lines li { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .supply-form__lines li > div:first-child { grid-column: 1 / -1; gap: 4px; }
+  .supply-form__lines li > button { grid-column: 2; grid-row: 2; align-self: end; min-height: 44px; }
+  .supply-form__qty { min-width: 0; width: 100%; }
+  .supply-form__qty-control input { width: 100%; min-width: 0; }
+  .supply-form__qty-control > span { min-width: 0; flex: none; }
+  .supply-form__line-error { max-width: none; line-height: 1.5; }
 }
 
 /* Warehouse queue as a data table (one row per team request), 2026-11-28. */

@@ -198,3 +198,9 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 /* Route details keep one enclosing surface, without nested panel outlines. */
 .mission-route-panel > .mission-progress { border: 0; border-radius: 0; padding: 0; }
 .mission-detail-card > .mission-route-panel { border: 0; border-radius: 0; padding: 0; background: transparent; }
+.route-supply-request__sos { display: block; margin-top: 4px; color: var(--color-text-secondary); font-weight: 400; }
+@media (max-width: 640px) {
+  .route-supply-request .detail-record-table { table-layout: auto; }
+  .route-supply-request .detail-record-table :is(th, td):last-child { width: 112px; }
+  .route-supply-request input[type='number'] { width: 100%; min-width: 96px; box-sizing: border-box; }
+}

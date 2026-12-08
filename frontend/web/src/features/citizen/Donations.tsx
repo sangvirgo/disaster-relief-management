@@ -111,18 +111,18 @@ function DonationLookupCode({ id }: { id: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(id);
-      setMessage('Đã sao chép định danh bản khai.');
+      setMessage('Đã sao chép mã tra cứu đóng góp.');
     } catch {
       setMessage('Chưa sao chép được. Hãy chọn và sao chép định danh trong ô bên trên.');
     }
   }
   return <div className="donation-lookup-code">
-    <strong>Định danh bản khai</strong>
+    <strong>Mã tra cứu đóng góp</strong>
     <div className="donation-lookup-code-row">
-      <input aria-label="Định danh để lưu và tra cứu" readOnly value={id} onFocus={event => event.currentTarget.select()} />
+      <input aria-label="Mã tra cứu để lưu và sao chép" readOnly value={id} onFocus={event => event.currentTarget.select()} />
       <button type="button" className="button secondary" onClick={() => void copy()}>Sao chép</button>
     </div>
-    <small>Giữ định danh này để tra cứu trên thiết bị khác.</small>
+    <small>Sao chép toàn bộ mã này để tra cứu trên thiết bị khác. Đây là mã dùng ở mục Theo dõi đóng góp.</small>
     {message && <small className="donation-copy-message" role="status">{message}</small>}
   </div>;
 }
@@ -235,10 +235,10 @@ export function Donations({ user }: { user: Me | null }) {
         : `Số lượng chỉ được có tối đa ${item.scale} chữ số thập phân.`;
   }
   const declarationInvalid = Boolean(Object.keys(declarationErrors).length || !hasPositiveQuantity);
-  const donationTrackIdError = !trackId.trim() ? 'Định danh bản khai là bắt buộc.'
-    : trackId.trim().length > 36 ? 'Định danh bản khai không được vượt quá 36 ký tự.'
+  const donationTrackIdError = !trackId.trim() ? 'Mã tra cứu đóng góp là bắt buộc.'
+    : trackId.trim().length > 36 ? 'Mã tra cứu đóng góp không được vượt quá 36 ký tự.'
       : !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackId.trim())
-        ? 'Định danh bản khai không đúng định dạng.' : '';
+        ? 'Mã tra cứu đóng góp không đúng định dạng.' : '';
   const donationDisputeError = !disputeReason.trim() ? 'Nội dung cần rà soát là bắt buộc.'
     : disputeReason.length > 2000 ? 'Nội dung cần rà soát không được vượt quá 2.000 ký tự.' : '';
   const guestCredentials = user ? ('include' as const) : ('omit' as const);
@@ -563,13 +563,13 @@ export function Donations({ user }: { user: Me | null }) {
         </section>}
         <section className="card donation-lookup-card">
           <h2>Tra cứu đóng góp</h2>
-          <p>Nhập định danh bản khai để xem tiến độ. Không cần mã bảo mật, dù bạn đã đăng nhập hay đang là khách.</p>
+          <p>Nhập mã tra cứu đóng góp để xem tiến độ. Bạn có thể xem tiến độ mà không cần đăng nhập.</p>
           <form className="form-stack" onSubmit={track} noValidate>
             <label>
-              <span>Định danh bản khai <span className="required-mark" aria-hidden="true">*</span></span>
+              <span>Mã tra cứu đóng góp <span className="required-mark" aria-hidden="true">*</span></span>
               <input
                 ref={trackIdInput}
-                aria-label="Định danh bản khai"
+                aria-label="Mã tra cứu đóng góp"
                 required
                 disabled={loading}
                 maxLength={37}
@@ -585,7 +585,7 @@ export function Donations({ user }: { user: Me | null }) {
                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                 aria-describedby="donation-lookup-id-hint"
               />
-              <small id="donation-lookup-id-hint">Dùng định danh được cấp sau khi gửi bản khai, khác với mã phiếu ngắn.</small>
+              <small id="donation-lookup-id-hint">Dán mã tra cứu đã sao chép sau khi gửi. Mã phiếu ngắn chỉ để đối chiếu với nhân viên kho, không dùng trong ô này.</small>
               {(trackingAttempted || trackingTouched.trackId) && donationTrackIdError && <small className="field-error" role="alert">{donationTrackIdError}</small>}
             </label>
             <button className="button" disabled={loading || Boolean(donationTrackIdError)}>
@@ -729,7 +729,7 @@ export function Donations({ user }: { user: Me | null }) {
       <section className="card confirmation" role="status">
         <h2>Đã nhận bản khai vật phẩm</h2>
         <p>
-          Mã phiếu: <strong>{created.public_code}</strong>
+          Mã phiếu đối chiếu tại kho: <strong>{created.public_code}</strong>
         </p>
         <DonationLookupCode key={created.id} id={created.id} />
         <p>

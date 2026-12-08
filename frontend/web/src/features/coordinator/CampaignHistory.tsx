@@ -175,7 +175,7 @@ export function CampaignHistoryTab({ campaigns, campaignId, preferredIds, onCamp
         <button type="button" aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Phiên điều phối của tôi</button>
       </div>
       {mode === 'campaign' && <span className="filter-bar__select history-toolbar__campaign">
-        <Dropdown value={campaignId} aria-label="Chiến dịch" onChange={(event) => onCampaignChange(event.target.value)}>
+        <Dropdown searchable value={campaignId} aria-label="Chiến dịch" onChange={(event) => onCampaignChange(event.target.value)}>
           {!campaigns.length && <option value="">Chưa có chiến dịch</option>}
           {campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}
         </Dropdown>

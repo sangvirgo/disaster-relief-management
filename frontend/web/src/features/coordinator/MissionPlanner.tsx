@@ -678,7 +678,7 @@ function QuickSosReview({
                 ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (
                   <label>
                     Đồng xác nhận của điều phối viên khác
-                    <Dropdown value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
+                    <Dropdown searchable value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
                       <option value="">Chọn đồng xác nhận</option>
                       {concurrences.map((c, i) => (
                         <option key={c.id} value={c.id}>
@@ -841,6 +841,7 @@ export function PreparedMissionDialog({
               </p>
             </>
           )}
+          <div className="prepared-mission-actions">
           {draft.status === 'READY' && (
             <button
               type="button"
@@ -861,6 +862,7 @@ export function PreparedMissionDialog({
               Tính lại tuyến
             </button>
           )}
+          </div>
           {draft.status === 'OFFERED' && (
             <p className="notice">Nhiệm vụ đã được giao. Theo dõi tiến độ trong hồ sơ SOS.</p>
           )}

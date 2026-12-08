@@ -8,7 +8,7 @@
 .admin-audit-range { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; min-height: 50px; padding: 10px 10px 5px; border: 1px solid var(--color-surface-divider); border-radius: var(--radius-sm); background: #fff; color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
 .admin-audit-range:focus-visible { border-color: var(--color-primary); outline: 3px solid var(--color-primary-bg); }
 .admin-audit-range.is-disabled { border-color: var(--color-surface-divider); background: var(--color-surface-bg); color: var(--color-text-muted); opacity: .72; cursor: not-allowed; }
-.admin-audit-range__label { position: absolute; top: -8px; left: 10px; padding: 0 4px; background: inherit; color: var(--color-text-muted); font-size: 12px; line-height: 1.2; }
+.admin-audit-range__label { position: absolute; top: 5px; left: 10px; padding: 0; background: inherit; color: var(--color-text-muted); font-size: 11px; line-height: 1.2; white-space: nowrap; }
 .admin-audit-range__icon { flex: none; width: 18px; height: 18px; color: var(--color-text-muted); }
 .admin-audit-range__value { overflow: hidden; min-width: 0; color: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .admin-audit-calendar { position: absolute; z-index: 50; top: calc(100% + 7px); left: 0; width: min(320px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--color-surface-divider); border-radius: var(--radius-md); background: var(--color-surface-card); box-shadow: var(--shadow-lg, 0 12px 36px #14223a2b); color: var(--color-text-primary); }

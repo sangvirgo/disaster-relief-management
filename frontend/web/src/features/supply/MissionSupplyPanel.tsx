@@ -121,7 +121,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
           <p className="muted">
             {canRequest
               ? received ? 'Cần bổ sung thêm hàng cho nhiệm vụ?' : 'Chưa có yêu cầu hàng cứu trợ.'
-              : received ? 'Hàng đã được bàn giao cho đội.' : 'Chưa có yêu cầu hàng cứu trợ.'}
+              : received ? (received.delivered_at ? 'Đội đã xác nhận giao hàng cho người cần hỗ trợ.' : 'Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.') : 'Chưa có yêu cầu hàng cứu trợ.'}
           </p>
           {canRequest && <Button onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
         </div>
@@ -389,12 +389,13 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
         </ul>
       )}
       {suggestionNotice && <p className="notice" role="status">{suggestionNotice}</p>}
-      {warehousePreview && <p className="notice">Kho dự kiến theo danh sách gợi ý: <strong>{warehousePreview}</strong>. Kho được chọn lại theo hàng và tồn kho khi gửi yêu cầu.</p>}
+      {warehousePreview && <p className="notice">Kho dự kiến: <strong>{warehousePreview}</strong>. Đây chưa phải điểm nhận cuối cùng. Sau khi gửi, kiểm tra tên kho và mã nhận hàng trước khi xuất phát; máy chủ có thể chọn kho khác theo tồn kho.</p>}
+      <p className="muted">Đối chiếu danh sách với lời người dân. Nếu thiếu vật phẩm như sữa hoặc thuốc, chọn “Thêm mặt hàng”; nếu danh mục chưa có, báo điều phối viên để được hỗ trợ. Không coi vật phẩm vắng trong gợi ý là không cần.</p>
       {catalogFailed && <div className="notice error" role="alert"><p>Chưa tải được danh mục và đơn vị vật phẩm. Các số lượng đang nhập được giữ nguyên.</p><Button type="button" variant="secondary" onClick={() => setLookupRevision(value => value + 1)}>Thử tải lại danh mục</Button></div>}
       {available.length > 0 && (
         <label className="filter supply-form__add" htmlFor={addId}>
           <span>Thêm mặt hàng</span>
-          <Dropdown id={addId} value={adding} onChange={(event) => add(event.target.value)}>
+          <Dropdown searchable id={addId} value={adding} onChange={(event) => add(event.target.value)}>
             <option value="">Chọn mặt hàng…</option>
             {available.map((item) => <option key={item.id} value={item.id}>{item.name}{item.unit_name ? ` (${item.unit_name})` : ''}</option>)}
           </Dropdown>
