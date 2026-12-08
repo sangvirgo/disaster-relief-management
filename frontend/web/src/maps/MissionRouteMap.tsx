@@ -76,7 +76,7 @@ export function MissionRouteMap({
   return (
     <div
       ref={ref}
-      style={{ height: 360, width: '100%', borderRadius: 12 }}
+      style={{ isolation: 'isolate', position: 'relative', zIndex: 0, height: 360, width: '100%', borderRadius: 12 }}
       role="region"
       aria-label="Tuyến đường bộ tham khảo qua các điểm nhiệm vụ"
     />

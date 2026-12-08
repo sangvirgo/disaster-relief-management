@@ -1,3 +1,4 @@
+import { useSupplyInbox } from './app/useSupplyInbox';
 import { ResponsiveTable } from './components/ui/ResponsiveTable';
 import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
@@ -1502,6 +1503,7 @@ function App() {
   }, []);
   const [user, setUser] = useState<Me | null>(null);
   const noticeCount = useUnreadNoticeCount(user && (roles(user).has('VOLUNTEER') || roles(user).has('COORDINATOR')) ? user.id : null);
+  const supplyInbox = useSupplyInbox(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const supplyGapCount = useSupplyGapCount(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
@@ -1919,12 +1921,13 @@ function App() {
               <button
                 key={page.id}
                 className={`nav-item ${page.id === selected.id ? 'active' : ''}`}
-                onClick={() => changePage(page.id)}
+                onClick={() => { if (workspace === 'operations' && page.id === 'handover') supplyInbox.markRead(); changePage(page.id); }}
                 aria-current={page.id === selected.id ? 'page' : undefined}
               >
                 {icon(page.icon)}
                 <span>{page.title}</span>
                 {page.id === 'notices' && noticeCount > 0 && <span className="nav-notice-count" aria-label={`${noticeCount} thông báo chưa đọc`}>{noticeCount}</span>}
+                {workspace === 'operations' && page.id === 'handover' && supplyInbox.count > 0 && <span className="nav-notice-count" aria-label={`${supplyInbox.count} yêu cầu giao hoặc hoàn hàng mới chưa xem`}>{supplyInbox.count}</span>}
                 {workspace === 'operations' && page.id === 'supply' && supplyGapCount > 0 && <span className="nav-notice-count" aria-label={`${supplyGapCount} đề xuất thiếu hàng mới chưa xem`}>{supplyGapCount}</span>}
               </button>
             ))}
@@ -2105,7 +2108,7 @@ function App() {
                 ) : workspace === 'operations' && selected.id === 'intake' && user ? (
                   <IntakeReview user={user} />
                 ) : workspace === 'operations' && selected.id === 'handover' && user ? (
-                  <SupplyQueuePage />
+                  <SupplyQueuePage userId={user.id} pendingReturns={supplyInbox.pendingReturns} />
                 ) : workspace === 'operations' && selected.id === 'supply' && user ? (
                   <SupplyGapsPage key={`supply:${user.id}`} user={user} />
                 ) : workspace === 'operations' && selected.id === 'assets' && user && new URL(window.location.href).searchParams.get('warehouse_id') ? (

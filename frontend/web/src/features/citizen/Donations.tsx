@@ -537,7 +537,7 @@ export function Donations({ user }: { user: Me | null }) {
               <input id="donation-history-search" type="search" value={ownedSearch} maxLength={120} disabled={ownedLoading}
                 onChange={(event) => setOwnedSearch(event.target.value)} placeholder="Nhập từ khóa cần tìm" />
               <span className="filter-bar__select" data-static-label>
-                <Dropdown value={ownedStatus} searchable={false} aria-label="Lọc phiếu theo trạng thái" disabled={ownedLoading} onChange={(event) => setOwnedStatus(event.target.value)}>
+                <Dropdown value={ownedStatus} aria-label="Lọc phiếu theo trạng thái" disabled={ownedLoading} onChange={(event) => setOwnedStatus(event.target.value)}>
                   <option value="">Tất cả trạng thái</option>
                   {DONATION_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                 </Dropdown>

@@ -235,7 +235,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
       onRefresh={() => setRefresh((value) => value + 1)} />}
     {tab === 'workspace' && <>
       {engagements.length > 0 ? <div className="card campaign-engagement-toolbar">
-        <label className="campaign-engagement-toolbar__select">Chiến dịch đang điều phối <Dropdown searchable value={selectedEngagement?.campaign_id ?? ''} onChange={(event) => setSelectedId(event.target.value)}>
+        <label className="campaign-engagement-toolbar__select">Chiến dịch đang điều phối <Dropdown value={selectedEngagement?.campaign_id ?? ''} onChange={(event) => setSelectedId(event.target.value)}>
           {engagements.map((item) => <option key={item.id} value={item.campaign_id}>{item.campaign_name ?? item.campaign_id}</option>)}
         </Dropdown></label>
         <div className="campaign-engagement-toolbar__actions">

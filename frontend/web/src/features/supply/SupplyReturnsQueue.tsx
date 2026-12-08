@@ -1,3 +1,4 @@
+import { markSupplyInboxSeen } from '../../app/supplyInboxSeen';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
@@ -12,7 +13,7 @@ type ReturnRow = { id: string; team_name: string; warehouse: { id: string; name:
   requested_at: string; version: number; lines: { item_id: string; item_name: string; unit_name: string; quantity: string }[] };
 
 /** Operations staff confirm physical goods returned by a team; no SOS details are shown. */
-export function SupplyReturnsQueue() {
+export function SupplyReturnsQueue({ userId }: { userId: string }) {
   const [items, setItems] = useState<ReturnRow[]>([]);
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
   const [next, setNext] = useState('');
@@ -49,7 +50,7 @@ export function SupplyReturnsQueue() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa xác nhận được hàng trả về.'); }
     finally { setBusy(false); }
   }
-  return <section className="card supply-inbox" aria-label="Hàng đội trả về kho">
+  return <section id="supply-returns" style={{ scrollMarginTop: 88 }} className="card supply-inbox" aria-label="Hàng đội trả về kho">
     <div className="supply-queue__toolbar"><h2>Hàng đội trả về kho</h2>
       <button type="button" className="button secondary small" disabled={loading} onClick={() => setRevision((value) => value + 1)}>Làm mới</button></div>
     <p className="muted">Đối chiếu đủ số lượng hàng đội mang về rồi xác nhận. Tồn kho chỉ tăng sau bước này.</p>
@@ -60,7 +61,7 @@ export function SupplyReturnsQueue() {
       <ResponsiveTable compact={[0, -1]} className="supply-table"><thead><tr><th scope="col">Đội</th><th scope="col">Kho</th><th scope="col">Hàng cần nhận lại</th><th scope="col">Yêu cầu lúc</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map((row) => <tr key={row.id}><th scope="row">{row.team_name}</th><td>{row.warehouse.name}</td>
           <td><ul className="supply-table__items">{row.lines.map((line) => <li key={line.item_id}><span>{line.item_name}</span><strong>{quantityText(line.quantity, line.unit_name, line.item_id)}</strong></li>)}</ul></td>
-          <td>{timeLabel(row.requested_at)}</td><td><button type="button" className="button secondary small" onClick={() => { setSelected(row); setChecked(false); }}>Nhận lại hàng</button></td></tr>)}</tbody></ResponsiveTable>
+          <td>{timeLabel(row.requested_at)}</td><td><button type="button" className="button secondary small" onClick={() => { markSupplyInboxSeen(userId, [`return:${row.id}`]); setSelected(row); setChecked(false); }}>Nhận lại hàng</button></td></tr>)}</tbody></ResponsiveTable>
     </div>}
     {!!items.length && <ListNav page={page} hasNext={Boolean(next)} loading={loading} count={items.length} noun="yêu cầu trả hàng" onPrev={prev} onNext={() => setCursor(next)} />}
     {selected && <DetailSurface modal open heading={`Nhận lại hàng từ ${selected.team_name}`} label="Xác nhận trả hàng về kho"

@@ -359,7 +359,6 @@ export function CommandForm({
             {field.options?.length && !manualFields[field.name] &&
             (!values[field.name] || field.options.some((option) => option.value === values[field.name])) ? (
               <Dropdown
-                searchable={field.searchable ?? true}
                 id={`reference-${field.name}`}
                 aria-label={field.label}
                 required={isRequired(field, values)}
@@ -503,7 +502,6 @@ export function CommandForm({
             />
           ) : field.type === 'select' ? (
             <Dropdown
-              searchable={field.searchable ?? false}
               aria-label={field.label}
               required={isRequired(field, values)}
               aria-invalid={Boolean(inlineError)}

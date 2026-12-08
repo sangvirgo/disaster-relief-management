@@ -305,7 +305,7 @@ export function MissionPlanner<T extends RouteTeam>({
           {selected.map((s) => (
             <li key={s.id}>
               <strong>{s.tracking_code}</strong>
-              <span>{s.priority || 'Chưa đặt'}</span>
+              {s.priority ? <PriorityBadge priority={s.priority as 'P1' | 'P2' | 'P3' | 'P4'} /> : <span>Chưa đặt</span>}
               {s.id === anchor.id ? <em>Đang xem</em> : (
                 <button type="button" disabled={busy} aria-label={`Bỏ ${s.tracking_code} khỏi nhóm`} title="Bỏ khỏi nhóm"
                   onClick={() => setSelected((rows) => rows.filter((row) => row.id !== s.id))}>✕</button>
@@ -353,7 +353,7 @@ export function MissionPlanner<T extends RouteTeam>({
                   <StatusBadge status={sos.status} context="sos" />
                   {blockReason(sos) && <small>{blockReason(sos)}</small>}
                 </td>
-                <td>{sos.priority || 'Chưa đặt'}</td>
+                <td>{sos.priority ? <PriorityBadge priority={sos.priority as 'P1' | 'P2' | 'P3' | 'P4'} /> : 'Chưa đặt'}</td>
                 <td>
                   {Math.round(sos.distance_m || 0).toLocaleString('vi-VN')} m
                 </td>
@@ -678,7 +678,7 @@ function QuickSosReview({
                 ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (
                   <label>
                     Đồng xác nhận của điều phối viên khác
-                    <Dropdown searchable value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
+                    <Dropdown value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
                       <option value="">Chọn đồng xác nhận</option>
                       {concurrences.map((c, i) => (
                         <option key={c.id} value={c.id}>

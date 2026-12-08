@@ -1,3 +1,4 @@
+import { markSupplyInboxSeen } from '../../app/supplyInboxSeen';
 import { ResponsiveTable, ResponsiveTableRow } from '../../components/ui/ResponsiveTable';
 import { announceSupplyUpdate } from './liveSupply';
 import { readCombinedSupplyPage } from './combinedSupplyPage';
@@ -14,7 +15,6 @@ import { Dropdown } from '../../components/ui/Dropdown';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ListNav } from '../../components/ui/Pager';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { Tabs } from '../../components/ui/Tabs';
 import { timeLabel } from '../../i18n/labels';
 import {
   deadlineText, isUrgent, normalizePickupCode, quantityText, supplyStatusLabels, supplyStatusTones,
@@ -26,7 +26,7 @@ import { toast } from '../../components/toast';
 import { ListFilters } from '../../components/ui/ListFilters';
 import { SupplyReturnsQueue } from './SupplyReturnsQueue';
 
-const STATUS_TABS: Array<{ id: SupplyStatus | 'all'; label: string }> = [
+const STATUS_OPTIONS: Array<{ id: SupplyStatus | 'all'; label: string }> = [
   { id: 'all', label: 'Tất cả' },
   { id: 'READY', label: 'Chờ nhận hàng' },
   { id: 'HANDED_OVER', label: 'Đã giao' },
@@ -42,7 +42,7 @@ type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
  * them here. Staff only see the team name and the goods, hand them over when the team reads out its six-digit code, and
  * may cancel a request they cannot serve. No slips, approvals or reconciliation.
  */
-export function SupplyQueuePage() {
+export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pendingReturns: number }) {
   const filterId = useId();
   const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'all');
   const [search, setSearch] = useState('');
@@ -125,7 +125,10 @@ export function SupplyQueuePage() {
   return (
     <div className="operations-workspace supply-page">
       <section className="card supply-queue">
+        <div className="supply-queue__toolbar"><h2>Yêu cầu giao hàng</h2><button type="button" className="button secondary" onClick={() => document.getElementById('supply-returns')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Hàng đội trả về kho{pendingReturns > 0 ? ` (${pendingReturns})` : ''}</button></div>
         <ListFilters search={search} onSearch={(value) => { setRows([]); setNext(''); setSearch(value); setCursor(''); }}
+          status={status === 'all' ? '' : status} onStatus={value => changeStatus(value || 'all')}
+          statuses={STATUS_OPTIONS.filter(option => option.id !== 'all').map(option => [option.id, option.label] as const)} statusLabel="Trạng thái yêu cầu hàng" allLabel="Tất cả trạng thái"
           searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading}
           extraActive={Boolean(warehouseId)} onClear={() => { setRows([]); setNext(''); setWarehouseId(''); setCursor(''); }}
           summary={loading && rows.length === 0 ? 'Đang tải…' : <><strong>{rows.length}</strong> yêu cầu trên trang</>}
@@ -133,19 +136,16 @@ export function SupplyQueuePage() {
             onClick={() => setRevision((value) => value + 1)}>Làm mới</button>}>
           {warehouses.length > 1 && (
             <span className="filter-bar__select supply-queue__filter" data-static-label>
-              <Dropdown searchable id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
+              <Dropdown id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
                 <option value="">Tất cả kho</option>
                 {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
               </Dropdown>
             </span>
           )}
         </ListFilters>
-        <div className="supply-queue__toolbar">
-          <Tabs items={STATUS_TABS} value={status} onChange={changeStatus} ariaLabel="Trạng thái yêu cầu hàng" idBase="supply-queue" />
-        </div>
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
-        <div id="supply-queue-tabpanel" role="tabpanel" aria-labelledby={`supply-queue-tab-${status}`}>
+        <div>
           {loading && rows.length === 0 ? <Skeleton rows={4} /> : rows.length === 0 && !error ? (
             <EmptyState
               title={search ? 'Không có yêu cầu phù hợp' : status === 'READY' ? 'Chưa có đội nào chờ nhận hàng' : 'Không có yêu cầu nào'}
@@ -161,8 +161,8 @@ export function SupplyQueuePage() {
                   <th scope="col">{status === 'READY' ? 'Hạn giữ hàng' : status === 'HANDED_OVER' ? 'Giao lúc' : 'Cập nhật'}</th>
                   <th scope="col">Trạng thái</th><th scope="col">Thao tác</th>
                 </tr></thead>
-                <tbody>{rows.map((row) => <QueueRow key={row.id} row={row} disabled={loading || Boolean(error)} onHandOver={() => setDialog({ mode: 'handover', row })}
-                  onCancel={() => setDialog({ mode: 'cancel', row })} />)}</tbody>
+                <tbody>{rows.map((row) => <QueueRow key={row.id} row={row} disabled={loading || Boolean(error)} onHandOver={() => { markSupplyInboxSeen(userId, [`request:${row.id}`]); setDialog({ mode: 'handover', row }); }}
+                  onCancel={() => { markSupplyInboxSeen(userId, [`request:${row.id}`]); setDialog({ mode: 'cancel', row }); }} />)}</tbody>
               </ResponsiveTable>
             </div>
           )}
@@ -170,7 +170,7 @@ export function SupplyQueuePage() {
         <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading} count={rows.length} noun="yêu cầu"
           onPrev={prevPage} onNext={() => setCursor(next)} />
       </section>
-      <SupplyReturnsQueue />
+      <SupplyReturnsQueue userId={userId} />
       {dialog?.mode === 'handover' && <HandOverDialog row={dialog.row} onClose={() => setDialog(null)}
         onDone={() => finished(`Đã giao hàng cho ${dialog.row.team_name}. Tồn kho đã được trừ.`)} onStale={() => { setDialog(null); setRevision((value) => value + 1); }} />}
       {dialog?.mode === 'cancel' && <CancelDialog row={dialog.row} onClose={() => setDialog(null)}

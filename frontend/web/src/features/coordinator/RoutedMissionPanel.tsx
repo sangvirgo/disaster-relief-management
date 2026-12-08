@@ -448,8 +448,8 @@ export function RoutedMissionPanel({
               onBusyChange={setUploadBusy}
             />
           )}
-          {!atWarehouse && <label>
-            Kết quả tại điểm / lý do
+          {!atWarehouse && <label className="routed-mission-note" data-static-label>
+            <span>Kết quả tại điểm / lý do</span>
             <textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>}
           {!atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}

@@ -6,7 +6,6 @@ type Option = { value: string; label: ReactNode; disabled: boolean };
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'value' | 'defaultValue'> & {
   children: ReactNode;
   value: string | number;
-  searchable?: boolean;
 };
 
 function readOptions(children: ReactNode): Option[] {
@@ -23,23 +22,16 @@ function readOptions(children: ReactNode): Option[] {
   return result;
 }
 
-/** Fixed choices do not need search. Record/catalog selectors explicitly opt in. */
-export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, searchable: allowSearch = false, ...rest }: Props) {
+/** Shared non-searchable selector for fixed choices and record catalogs. */
+export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, ...rest }: Props) {
   const options = readOptions(children);
   const selected = options.find((option) => option.value === String(value)) ?? options[0];
   const menuOptions = required ? options.filter((option) => option.value !== '') : options;
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const searchable = allowSearch && menuOptions.length >= 4;
-  const visibleOptions = searchable && search.trim()
-    ? menuOptions.filter((option) => String(option.label ?? '').toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN')))
-    : menuOptions;
-  useEffect(() => { if (open && searchable) searchInput.current?.focus(); }, [open, searchable]);
   const [placement, setPlacement] = useState({ top: 0, left: 0, width: 0, maxHeight: 260 });
 
   useLayoutEffect(() => {
@@ -101,7 +93,6 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
     if (next.disabled) return;
     onChange?.({ target: { value: next.value }, currentTarget: { value: next.value } } as ChangeEvent<HTMLSelectElement>);
     setOpen(false);
-    setSearch('');
     trigger.current?.focus();
   }
 
@@ -139,7 +130,7 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
     <button {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)} ref={trigger} type="button"
       className="ui-dropdown__trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       aria-controls={open ? listId : undefined} aria-required={required || undefined}
-      onClick={() => { setSearch(''); setOpen((current) => !current); }}>
+      onClick={() => setOpen((current) => !current)}>
       <span className="ui-dropdown__value">{selected?.label ?? 'Chọn một mục'}</span>
       <span className="ui-dropdown__chevron" aria-hidden="true" />
     </button>
@@ -148,12 +139,11 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
       onKeyDown={onKeyDown} onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}>
-      {searchable && <input ref={searchInput} className="ui-dropdown__search" type="search" aria-label="Tìm trong danh sách" placeholder="Tìm trong danh sách…" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />}
-      {visibleOptions.map((option, index) => <button key={`${option.value}-${index}`} type="button" role="option"
+      {menuOptions.map((option, index) => <button key={`${option.value}-${index}`} type="button" role="option"
         aria-selected={option.value === String(value)} disabled={option.disabled}
         className={`ui-dropdown__option ${option.value === String(value) ? 'is-selected' : ''}`}
         onClick={() => choose(option)}>{option.label}</button>)}
-      {visibleOptions.length === 0 && <p className="ui-dropdown__empty">Không có mục phù hợp.</p>}
+      {menuOptions.length === 0 && <p className="ui-dropdown__empty">Chưa có lựa chọn.</p>}
     </div>, trigger.current?.closest('dialog') ?? document.body)}
   </div>;
 }

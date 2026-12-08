@@ -187,11 +187,11 @@
     \caption{#2}\label{#3}
   \end{figure}%
 }
-\newcommand{\webscreenshot}[3]{%
+\newcommand{\webscreenshot}[4][0.38]{%
   \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth,height=0.31\textheight,keepaspectratio]{#1}
-    \caption{#2}\label{#3}
+    \includegraphics[width=\textwidth,height=#1\textheight,keepaspectratio]{#2}
+    \caption{#3}\label{#4}
   \end{figure}%
 }
 
@@ -1651,42 +1651,109 @@ Response lưu vị trí địa lý bằng PostGIS và tự gắn SOS với chi�
 \end{figure}
 
 \chapter{THIẾT KẾ GIAO DIỆN WEB}\label{ch:web}
-Giao diện Web được tổ chức theo quyền của từng vai trò trong cùng một luồng xử lý: người dân gửi và theo dõi SOS; điều phối viên xác minh, ưu tiên và giao nhiệm vụ; đội cứu hộ tiếp nhận, cập nhật tiến độ; quản lý vận hành xem nhu cầu vật tư; quản trị viên quản lý tài khoản. Đề xuất của AI chỉ hỗ trợ người phụ trách xem xét, không tự xác minh SOS, điều đội hay phê duyệt vật tư.
+Giao diện Web được tổ chức theo quyền của từng vai trò: người dân gửi và theo dõi SOS; điều phối viên xác minh, chọn ưu tiên và giao nhiệm vụ; đội trưởng tiếp nhận và cập nhật tiến độ; quản lý vận hành quản lý kho và giao hàng; người thẩm định duyệt biên nhận; quản trị viên quản lý tài khoản và quyền truy cập.
 
 \section{Người dân: gửi và theo dõi SOS}
+\subsection{Gửi yêu cầu SOS}
+Biểu mẫu gồm vị trí, tình huống, số người, thông tin liên hệ và loại hỗ trợ. Người đã đăng nhập có thể báo cho bản thân hoặc người thân ở địa điểm khác. Sau khi xác nhận một điểm trên bản đồ, người dân xem dự báo mưa và gió tại đó.
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=.61\textheight,keepaspectratio]{images/web-citizen-sos-full-2026.png}
-  \caption{Toàn bộ biểu mẫu gửi SOS trên Web}\label{fig:web-citizen-sos}
+  \includegraphics[width=\textwidth,height=.60\textheight,keepaspectratio]{images/web-citizen-sos-20261208.jpg}
+  \caption{Biểu mẫu gửi SOS và dự báo thời tiết tại vị trí đã chọn}\label{fig:web-citizen-sos}
 \end{figure}
-Biểu mẫu gồm vị trí, tình huống, số người, thông tin liên hệ và loại hỗ trợ. Sau khi xác nhận một điểm trên bản đồ, người dân xem dự báo mưa tại đó. Mã SOS và dòng thời gian giúp theo dõi tiến độ xử lý.
-\webscreenshot{images/web-citizen-rain-point-2026.png}{Điểm được chọn trên bản đồ với lượng mưa và gió dự báo}{fig:web-citizen-rain}
-\webscreenshot{images/web-citizen-tracking-2026.png}{Dòng thời gian theo dõi yêu cầu SOS của người dân}{fig:web-citizen-tracking}
 
+\clearpage
+\subsection{Theo dõi tiến độ xử lý}
+Mã SOS và lịch sử xử lý cho biết các bước xác minh, giao đội, cập nhật tại hiện trường và kết thúc hồ sơ.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{images/web-citizen-tracking-20261208.jpg}
+  \caption{Tiến độ và lịch sử xử lý SOS sau khi hoàn tất hỗ trợ}\label{fig:web-citizen-tracking}
+\end{figure}
+
+\clearpage
+\subsection{Tìm đợt quyên góp}
+\webscreenshot[0.55]{images/web-citizen-donations-20261208.jpg}{Bản đồ điểm tiếp nhận và danh sách đợt quyên góp}{fig:web-citizen-donations}
+
+\clearpage
 \section{Điều phối viên: xác minh và điều phối}
-Hàng đợi tập trung các SOS theo trạng thái và mức ưu tiên để điều phối viên kiểm tra thông tin trước khi ra quyết định. Chi tiết yêu cầu hiển thị tín hiệu ưu tiên và phần giải thích của AI; người phụ trách vẫn phải xác minh, chọn ưu tiên và quyết định giao đội. Bản đồ thể hiện vị trí các SOS và vùng chiến dịch, đồng thời gợi ý các cụm SOS gần nhau để người phụ trách cân nhắc mở chiến dịch. Bảng thống kê giúp theo dõi số yêu cầu quá hạn xác minh và nhiệm vụ cần xử lý.
-\webscreenshot{images/web-coordinator-sos-queue-2026.png}{Hàng đợi SOS với trạng thái và tín hiệu ưu tiên}{fig:web-coordinator-queue}
-\webscreenshot{images/web-coordinator-ai-priority-2026.png}{Chi tiết SOS với đề xuất ưu tiên và giải thích của AI}{fig:web-coordinator-ai}
-\webscreenshot{images/web-coordinator-campaign-map-2026.png}{Bản đồ chiến dịch và phân bố các yêu cầu SOS}{fig:web-coordinator-map}
-\webscreenshot{images/web-coordinator-cluster-suggestion-2026.png}{Gợi ý cụm SOS gần nhau để điều phối viên xem xét tạo chiến dịch}{fig:web-coordinator-cluster}
-\webscreenshot{images/web-coordinator-dashboard-2026.png}{Chỉ số ứng cứu và các yêu cầu cần theo dõi}{fig:web-coordinator-dashboard}
+\subsection{Hàng đợi và xác minh SOS}
+Hàng đợi hiển thị trạng thái, loại sự cố, số người và tín hiệu cần chú ý. Điều phối viên đối chiếu thông tin người báo, xem đề xuất của AI và ghi căn cứ xác minh, chọn ưu tiên. Đề xuất của AI không tự thay đổi mức ưu tiên hoặc giao đội.
+\webscreenshot{images/web-coordinator-queue-20261208.jpg}{Hàng đợi SOS với trạng thái và tín hiệu cần chú ý}{fig:web-coordinator-queue}
+\webscreenshot{images/web-coordinator-ai-priority-20261208.jpg}{Hồ sơ SOS và đánh giá ưu tiên của AI}{fig:web-coordinator-ai}
 
+\clearpage
+\subsection{Bản đồ chiến dịch}
+\webscreenshot[0.55]{images/web-coordinator-map-20261208.jpg}{Vùng chiến dịch và vị trí các SOS tại Lệ Thủy}{fig:web-coordinator-map}
+
+\clearpage
+\subsection{Nhiệm vụ gồm nhiều SOS}
+Điều phối viên có thể gộp tối đa năm SOS cùng loại sự cố vào một nhiệm vụ; khoảng cách giữa hai SOS xa nhất không quá 2 km và mỗi nhiệm vụ chỉ có một SOS mức P1. Tuyến thể hiện vị trí xuất phát của đội, thứ tự các điểm và quãng đường tham khảo. Kết quả được ghi riêng cho từng SOS; điều phối viên xác nhận kết thúc sau khi đội hoàn tất.
+\webscreenshot{images/web-coordinator-route-progress-20261208.jpg}{Tuyến nhiệm vụ gồm hai SOS và tiến độ từng điểm}{fig:web-coordinator-route}
+\webscreenshot{images/web-coordinator-route-resolution-20261208.jpg}{Kết thúc nhiệm vụ và đóng các SOS trong tuyến}{fig:web-coordinator-route-resolution}
+
+\clearpage
+\subsection{Bảng điều khiển}
+\webscreenshot[0.55]{images/web-coordinator-dashboard-20261208.jpg}{Các yêu cầu cần xử lý và chỉ số ứng cứu}{fig:web-coordinator-dashboard}
+
+\clearpage
 \section{Đội trưởng cứu hộ: nhiệm vụ và năng lực đội}
-Nhiệm vụ được đề nghị cho đội trưởng kèm thông tin hiện trường để đội xem xét nhận hoặc từ chối. Hồ sơ đội thể hiện kỹ năng và trạng thái sẵn sàng, giúp điều phối viên chọn đội phù hợp. Đội trưởng có thể tìm và thêm thành viên vào đội theo quyền được cấp; các bước thực hiện nhiệm vụ tiếp tục được cập nhật về hệ thống để người dân theo dõi.
-\webscreenshot{images/web-leader-mission-offer-2026.png}{Nhiệm vụ được đề nghị cho đội trưởng cứu hộ}{fig:web-leader-mission}
-\webscreenshot{images/web-leader-team-skills-2026.png}{Hồ sơ đội cứu hộ với kỹ năng và trạng thái sẵn sàng}{fig:web-leader-skills}
-\webscreenshot{images/web-leader-add-member-2026.png}{Hộp thoại tìm và thêm thành viên đội cứu hộ}{fig:web-leader-member}
+\subsection{Nhận nhiệm vụ và xem đường đi}
+Đội trưởng xem các SOS được giao, thứ tự ghé và bản đồ tuyến trước khi nhận nhiệm vụ. Tại mỗi điểm, liên kết chỉ đường mở bản đồ dẫn đường đến vị trí SOS. Tuyến đường bộ chỉ dùng để tham khảo; đội xác định lối tiếp cận theo điều kiện hiện trường.
+\webscreenshot{images/web-leader-route-offer-20261208.jpg}{Nhiệm vụ hai SOS được đề nghị cho đội trưởng}{fig:web-leader-mission}
+\webscreenshot{images/web-leader-route-progress-20261208.jpg}{Bản đồ tuyến còn lại sau khi hoàn thành SOS thứ nhất}{fig:web-leader-route}
 
-\section{Quản lý vận hành: nhu cầu vật tư và điểm hỗ trợ}
-Từ thông tin SOS, quản lý vận hành có thể xem gợi ý nhu cầu vật tư và định lượng trước khi chấp thuận hoặc bác bỏ. Bản đồ hỗ trợ quan sát kho, vùng phục vụ và đợt quyên góp; khi chọn một kho, hệ thống hiển thị tồn thực tế và lượng khả dụng. Nếu nhu cầu đã duyệt vượt nguồn hàng tại kho, phần đề xuất nêu rõ số còn thiếu và căn cứ để người quản lý cân nhắc tạo đợt quyên góp. Việc phân bổ vật tư vẫn do con người quyết định theo số liệu tồn kho và phạm vi chiến dịch.
-\webscreenshot{images/web-operations-ai-needs-2026.png}{Gợi ý nhu cầu vật tư từ SOS để quản lý vận hành xem xét}{fig:web-operations-ai}
-\webscreenshot{images/web-operations-warehouse-map-2026.png}{Bản đồ kho, đợt quyên góp và thao tác thêm địa điểm}{fig:web-operations-map}
-\webscreenshot{images/web-operations-warehouse-stock-map-2026.png}{Tồn thực tế và lượng khả dụng của kho được chọn trên bản đồ}{fig:web-operations-stock-map}
-\webscreenshot{images/web-operations-shortage-proposal-2026.png}{Căn cứ đề xuất bổ sung vật tư và dự thảo đợt quyên góp}{fig:web-operations-shortage}
+\clearpage
+\subsection{Cập nhật kết quả từng SOS}
+\webscreenshot[0.55]{images/web-leader-point-update-20261208.jpg}{Ghi nhận kết quả và minh chứng tại từng điểm trong tuyến}{fig:web-leader-point-update}
 
+\clearpage
+\subsection{Hồ sơ và thành viên đội}
+Đội trưởng cập nhật trạng thái sẵn sàng, kỹ năng và vị trí của đội, đồng thời quản lý thành viên theo quyền được cấp.
+\webscreenshot{images/web-leader-team-20261208.jpg}{Hồ sơ đội với kỹ năng, vị trí và tình trạng nhiệm vụ}{fig:web-leader-skills}
+\webscreenshot{images/web-leader-members-20261208.jpg}{Tìm tài khoản tình nguyện viên để thêm vào đội}{fig:web-leader-member}
+
+\clearpage
+\section{Quản lý vận hành: kho và hàng cứu trợ}
+\subsection{Tổng quan vận hành}
+\webscreenshot[0.55]{images/web-operations-dashboard-20261208.jpg}{Công việc cần xử lý tại kho và tình trạng giao hàng}{fig:web-operations-dashboard}
+
+\clearpage
+\subsection{Bản đồ kho và tồn kho}
+Bản đồ thể hiện kho, vùng phục vụ và đợt quyên góp. Khi chọn một kho, quản lý vận hành xem tồn thực tế và lượng khả dụng theo từng vật phẩm.
+\webscreenshot{images/web-operations-warehouse-map-20261208.jpg}{Bản đồ kho, vùng phục vụ và đợt quyên góp}{fig:web-operations-map}
+\webscreenshot{images/web-operations-warehouse-stock-20261208.jpg}{Tồn thực tế và lượng khả dụng tại kho được chọn}{fig:web-operations-stock-map}
+
+\clearpage
+\subsection{Giao hàng cho đội cứu hộ}
+Nhân viên kho xem tên đội, kho nhận và danh sách hàng cần soạn. Khi đội đến nhận, nhân viên nhập mã sáu chữ số do đội trưởng cung cấp để xác nhận bàn giao. Hàng đội trả về được đối chiếu và xác nhận riêng trước khi cộng lại tồn kho.
+\webscreenshot{images/web-operations-supply-queue-20261208.jpg}{Danh sách yêu cầu giao hàng cho đội cứu hộ}{fig:web-operations-supply-queue}
+\webscreenshot{images/web-operations-handover-20261208.jpg}{Xác nhận bàn giao vật tư bằng mã nhận hàng của đội}{fig:web-operations-handover}
+
+\clearpage
+\subsection{Cảnh báo thiếu hàng}
+Đề xuất bổ sung vật tư đối chiếu nhu cầu đang chờ, nguồn hàng khả dụng và lượng đang kêu gọi. Quản lý vận hành xem căn cứ thiếu hụt, kho dự phòng và nội dung dự kiến trước khi tạo đợt quyên góp.
+\webscreenshot[0.60]{images/web-operations-shortage-20261208.jpg}{Căn cứ thiếu hàng và đề xuất tạo đợt quyên góp}{fig:web-operations-shortage}
+
+\clearpage
+\subsection{Tư vấn bổ sung hàng cứu trợ}
+AI tổng hợp nhu cầu, tồn kho, nguồn dự phòng và cảnh báo thời tiết để gợi ý bổ sung hàng. Số ngày còn đủ hàng được ước tính từ lượng xuất trong 30 ngày gần nhất. Quản lý vận hành chọn kho để thêm vật phẩm được gợi ý vào cảnh báo hoặc tạo đợt quyên góp.
+\webscreenshot[0.43]{images/web-operations-ai-advice-20261208.jpg}{Tư vấn bổ sung hàng theo nhu cầu, tồn kho và nguồn dự phòng}{fig:web-operations-ai-advice}
+\webscreenshot[0.33]{images/web-operations-ai-prepare-20261208.jpg}{Chọn kho và vật phẩm nên chuẩn bị thêm}{fig:web-operations-ai-prepare}
+
+\clearpage
+\section{Người thẩm định: duyệt biên nhận quyên góp}
+Người thẩm định xem các biên nhận và khiếu nại trong phạm vi được cấp quyền. Kết quả kiểm đếm thể hiện số lượng khai báo, kiểm đếm, tiếp nhận, tạm giữ và từ chối. Hai lần kiểm đếm độc lập phải trùng khớp trước khi biên nhận được duyệt và ghi sổ.
+\webscreenshot[0.60]{images/web-reviewer-receipts-20261208.jpg}{Danh sách biên nhận và khiếu nại của người thẩm định}{fig:web-reviewer-receipts}
+\clearpage
+\webscreenshot[0.60]{images/web-reviewer-receipt-detail-20261208.jpg}{Đối chiếu số lượng khai báo và kết quả kiểm đếm đã duyệt}{fig:web-reviewer-receipt-detail}
+
+\clearpage
 \section{Quản trị viên: tài khoản và quyền truy cập}
-Quản trị viên tra cứu tài khoản, trạng thái và vai trò để quản lý quyền truy cập của các nhóm tham gia cứu trợ. Màn hình này phục vụ quản trị hệ thống; các quyết định nghiệp vụ SOS và vật tư thuộc những vai trò phụ trách tương ứng.
-\webscreenshot{images/web-admin-users-2026.png}{Danh sách tài khoản và vai trò trong trang quản trị}{fig:web-admin-users}
+Quản trị viên tra cứu tài khoản, trạng thái và vai trò để quản lý quyền truy cập. Quyền được cấp theo phạm vi toàn hệ thống hoặc chiến dịch; các quyết định nghiệp vụ SOS và vật tư thuộc những vai trò phụ trách tương ứng.
+\webscreenshot{images/web-admin-users-20261208.jpg}{Danh sách tài khoản trong trang quản trị}{fig:web-admin-users}
+\webscreenshot{images/web-admin-permissions-20261208.jpg}{Vai trò và phạm vi quyền của một tài khoản}{fig:web-admin-permissions}
+
 
 \chapter{THIẾT KẾ ỨNG DỤNG DI ĐỘNG}\label{ch:mobile}
 \section{Mục tiêu và cấu trúc ứng dụng}

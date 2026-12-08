@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Badge, type BadgeTone } from '../../components/ui/Badge';
+import { Dropdown } from '../../components/ui/Dropdown';
+import { Pager } from '../../components/ui/Pager';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { formatQuantity } from '../../i18n/quantity';
 import { SeverityBadge } from './SupplyBadges';
@@ -42,6 +45,13 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
   const [warehouseId, setWarehouseId] = useState('');
   const [busyItem, setBusyItem] = useState('');
   const [message, setMessage] = useState('');
+  const warehouseFieldId = useId();
+  const [itemCursor, setItemCursor, prevItems, itemPage] = useCursorNav<string>('');
+  const [prepareCursor, setPrepareCursor, prevPrepare, preparePage] = useCursorNav<string>('');
+  const itemStart = Number(itemCursor || 0);
+  const prepareStart = Number(prepareCursor || 0);
+  const shownItems = advice.items.slice(itemStart, itemStart + LIST_PAGE_SIZE);
+  const shownPrepare = advice.prepare_items.slice(prepareStart, prepareStart + LIST_PAGE_SIZE);
   async function add(itemId: string) {
     setBusyItem(itemId); setMessage('');
     try { setMessage(await onAddWarning(warehouseId, itemId)); }
@@ -54,7 +64,7 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
     {!advice.items.length ? <p>Hiện không có đề xuất thiếu hàng đang mở.</p> : <div className="operations-table-scroll">
       <ResponsiveTable compact={[0, 4, 6]} className="operations-record-table supply-advice-table">
         <thead><tr><th>Vật phẩm và kho</th><th>Nhu cầu</th><th>Còn trong kho</th><th>Đang kêu gọi</th><th>Còn thiếu</th><th>AI khuyên</th><th>Thao tác</th></tr></thead>
-        <tbody>{advice.items.map((item) => {
+        <tbody>{shownItems.map((item) => {
           const quantity = (value: string) => `${formatQuantity(value)} ${item.unit_name}`;
           const accept = canManage && item.action === 'OPEN_DRIVE' && item.severity === 'RED';
           return <tr key={item.gap_id}>
@@ -79,23 +89,38 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
           </tr>;
         })}</tbody>
       </ResponsiveTable>
+      <Pager page={itemPage} count={shownItems.length} noun="đề xuất" hasNext={itemStart + LIST_PAGE_SIZE < advice.items.length}
+        onPrev={prevItems} onNext={() => setItemCursor(String(itemStart + LIST_PAGE_SIZE))} />
     </div>}
     {advice.prepare_items.length > 0 && <section className="supply-advice__prepare">
       <h3>Nên chuẩn bị thêm</h3>
       <p className="muted">Chưa thiếu, nhưng nên có sẵn trong mùa bão hoặc khi có cảnh báo.</p>
-      {canManage && <label className="supply-advice__warehouse">Kho cần chuẩn bị
-        <select value={warehouseId} onChange={(event) => { setWarehouseId(event.target.value); setMessage(''); }}>
+      {canManage && <div className="supply-advice__warehouse" data-static-label>
+        <label htmlFor={warehouseFieldId}>Kho cần chuẩn bị</label>
+        <Dropdown id={warehouseFieldId} aria-label="Kho cần chuẩn bị" aria-describedby={`${warehouseFieldId}-hint`}
+          value={warehouseId} onChange={(event) => { setWarehouseId(event.target.value); setMessage(''); }}>
           <option value="">Chọn kho để thêm cảnh báo</option>
           {warehouses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
+        </Dropdown>
+        <p id={`${warehouseFieldId}-hint`} className="muted">Chọn kho trước khi thêm vật phẩm vào cảnh báo. Bạn vẫn có thể tạo đợt quyên góp riêng.</p>
+      </div>}
       {message && <p className="notice" role="status">{message}</p>}
-      <ul>{advice.prepare_items.map((item) => <li key={item.item_id}>
-        <span>{item.name}</span>
-        {canManage && <button type="button" className="button" disabled={!warehouseId || Boolean(busyItem)} onClick={() => void add(item.item_id)}>
-          {busyItem === item.item_id ? 'Đang thêm…' : 'Thêm vào cảnh báo'}</button>}
-        {canManage && <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&new_drive_item=${encodeURIComponent(item.item_id)}`}>Tạo đợt quyên góp</a>}
-      </li>)}</ul>
+      <div className="operations-table-scroll">
+        <ResponsiveTable compact={[0, 1]} className="operations-record-table supply-advice-prepare-table" aria-label="Vật phẩm nên chuẩn bị thêm">
+          <thead><tr><th>Vật phẩm</th>{canManage && <th>Thao tác</th>}</tr></thead>
+          <tbody>{shownPrepare.map((item) => <tr key={item.item_id}>
+            <th scope="row">{item.name}</th>
+            {canManage && <td><div className="supply-advice__prepare-actions">
+              <button type="button" className="button" disabled={!warehouseId || Boolean(busyItem)} onClick={() => void add(item.item_id)}>
+                {busyItem === item.item_id ? 'Đang thêm…' : 'Thêm vào cảnh báo'}
+              </button>
+              <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&new_drive_item=${encodeURIComponent(item.item_id)}`}>Tạo đợt quyên góp</a>
+            </div></td>}
+          </tr>)}</tbody>
+        </ResponsiveTable>
+      </div>
+      <Pager page={preparePage} count={shownPrepare.length} noun="vật phẩm" hasNext={prepareStart + LIST_PAGE_SIZE < advice.prepare_items.length}
+        onPrev={prevPrepare} onNext={() => setPrepareCursor(String(prepareStart + LIST_PAGE_SIZE))} />
     </section>}
     <p className="muted">Số ngày còn đủ hàng là ước tính từ lượng xuất 30 ngày qua, không phải dự báo bão.</p>
   </div>;

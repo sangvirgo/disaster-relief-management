@@ -29,6 +29,6 @@
   .list-filters .campaign-date-filter > .button { width: 100%; }
   .list-filters .admin-audit-calendar { box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px; }
   .list-filters .admin-audit-range-picker { flex: 1 1 100%; width: 100%; }
-  .list-filters .admin-audit-range { min-height: 58px; padding: 23px 12px 9px; }
+  .list-filters .admin-audit-range { min-height: 58px; padding: 8px 12px; }
   .list-filters .admin-audit-range__value { white-space: normal; overflow: visible; font-size: 14px; line-height: 1.4; }
 }

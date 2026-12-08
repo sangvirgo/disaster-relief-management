@@ -90,7 +90,7 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
       } else {
         toast.success(outcome === 'CONTINUED'
           ? 'Đã gắn SOS vào chiến dịch và tiếp tục xử lý.'
-          : 'Đã gắn SOS vào chiến dịch và bàn giao xử lý.');
+          : 'Đã gắn SOS vào chiến dịch. Bạn không còn nhận xử lý; điều phối viên khác có thể nhận SOS.');
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa gắn được SOS vào chiến dịch.');
@@ -133,12 +133,13 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
           <div className="attach-campaign-footer">
             <span>{selected ? <>Đã chọn: <strong>{selected.name}</strong></> : 'Chưa chọn chiến dịch.'}</span>
             <button type="submit" className="button secondary" disabled={!selected || busy} onClick={() => { submitMode.current = 'handover'; }}>
-              {busy ? 'Đang gắn…' : 'Gắn và bàn giao'}
+              {busy ? 'Đang gắn…' : 'Gắn và để người khác nhận'}
             </button>
             <button type="submit" className="button" disabled={!selected || busy} onClick={() => { submitMode.current = 'continue'; }}>
               {busy ? 'Đang gắn…' : 'Gắn và tiếp tục xử lý'}
             </button>
           </div>
+          <p className="muted">“Gắn và để người khác nhận” bỏ quyền nhận xử lý của bạn. “Gắn và tiếp tục xử lý” giữ bạn là người xử lý SOS. Cả hai đều trở về hồ sơ này.</p>
         </form>
       </DetailSurface>
     </div>

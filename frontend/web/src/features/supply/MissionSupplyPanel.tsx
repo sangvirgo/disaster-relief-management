@@ -395,7 +395,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
       {available.length > 0 && (
         <label className="filter supply-form__add" htmlFor={addId}>
           <span>Thêm mặt hàng</span>
-          <Dropdown searchable id={addId} value={adding} onChange={(event) => add(event.target.value)}>
+          <Dropdown id={addId} value={adding} onChange={(event) => add(event.target.value)}>
             <option value="">Chọn mặt hàng…</option>
             {available.map((item) => <option key={item.id} value={item.id}>{item.name}{item.unit_name ? ` (${item.unit_name})` : ''}</option>)}
           </Dropdown>

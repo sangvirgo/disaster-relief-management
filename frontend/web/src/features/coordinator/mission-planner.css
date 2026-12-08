@@ -230,3 +230,6 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .stop-state:is([data-status='EN_ROUTE'], [data-status='ON_SCENE']) { background: #eff6ff; color: #1d4ed8; }
 .mission-supply-history, .mission-itinerary { margin-top: 20px; }
 .mission-supply-history h4, .mission-itinerary h4 { margin: 0 0 10px; font-size: 16px; }
+.routed-mission-note { display: grid; gap: 8px; min-width: 0; }
+.routed-mission-note > span { font-size: 14px; line-height: 1.5; font-weight: 600; }
+.routed-mission-note > textarea { width: 100%; min-height: 112px; padding: 12px; font: inherit; line-height: 1.5; }

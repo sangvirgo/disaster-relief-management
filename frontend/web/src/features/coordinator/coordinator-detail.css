@@ -813,3 +813,16 @@ dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:h
 .dispatch-failure-warning { display: grid; gap: 10px; }
 .dispatch-failure-warning p { margin: 0; line-height: 1.6; }
 .dispatch-failure-warning > .button { justify-self: start; }
+
+.sos-more-actions { position: relative; flex: none; }
+.sos-head__buttons .sos-more-actions__trigger { width: 42px; min-width: 42px; min-height: 42px; padding: 0; font-size: 26px; line-height: 1; background: #fff; color: var(--color-text-secondary); }
+.sos-more-actions__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: min(280px, calc(100vw - 48px)); padding: 6px; display: grid; gap: 2px; border: 1px solid var(--color-surface-border); border-radius: 12px; background: #fff; box-shadow: 0 8px 24px #172b4d26; }
+.sos-more-actions__menu > button { width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; text-align: left; white-space: normal; }
+.sos-more-actions__menu > button:hover:not(:disabled), .sos-more-actions__menu > button:focus-visible { background: var(--color-primary-bg); outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.sos-more-actions__menu > .sos-more-actions__danger { color: #b91c1c; }
+.sos-more-actions__menu > button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .sos-head__buttons { position: relative; }
+  .sos-more-actions { position: static; }
+  .sos-more-actions__menu { right: 0; left: 0; width: auto; }
+}

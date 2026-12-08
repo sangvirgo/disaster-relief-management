@@ -155,7 +155,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     {!externalOnly && <label>Chế độ báo cáo *<Dropdown value={reportingMode} onChange={(e) => { setReportingMode(e.target.value); changed(); }}><option value="APP">Qua ứng dụng</option>
       <option value="COORDINATOR">Điều phối viên ghi nhận</option></Dropdown></label>}
     {reportingMode === 'APP' ? <label>Đội trưởng *
-      <Dropdown searchable required value={leaderId} disabled={leaders.loading || Boolean(leaders.error)} onChange={(event) => { setLeaderId(event.target.value); changed(); }}>
+      <Dropdown required value={leaderId} disabled={leaders.loading || Boolean(leaders.error)} onChange={(event) => { setLeaderId(event.target.value); changed(); }}>
         <option value="">{leaders.loading ? 'Đang tải tình nguyện viên…' : 'Chọn tình nguyện viên'}</option>
         {leaders.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </Dropdown>

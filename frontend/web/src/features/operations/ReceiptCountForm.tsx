@@ -358,7 +358,7 @@ export function ReceiptCountForm({
             <div className="count-form__row" role="row" style={{ gridTemplateColumns }}>
               <span role="cell" className="count-form__item">
                 {fixedItem(line) ? <><strong>{item?.name || 'Vật phẩm'}</strong><small>{itemUnitName(item?.id, item?.unit.display_name)}</small></>
-                  : <Dropdown searchable
+                  : <Dropdown
                     aria-label={`Vật phẩm dòng ${index + 1}`}
                     value={items.some((candidate) => candidate.id === line.item_id) ? line.item_id : ''}
                     onChange={(event) => edit(index, 'item_id', event.target.value)}

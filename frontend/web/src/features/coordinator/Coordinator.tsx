@@ -1,3 +1,7 @@
+import { SosMoreActions } from './SosMoreActions';
+import { confirmAction } from '../../components/confirmAction';
+import { toast } from '../../components/toast';
+import { sendRetryableCommand } from '../../api/retryableCommand';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { isSubCoordinator } from '../../auth/session';
 import { Fragment } from 'react';
@@ -340,20 +344,6 @@ function SosCommandPopup({ spec, onSuccess, onStale }: { spec: CommandSpec; onSu
   </div>;
 }
 
-function CancelRequestPopup({ requestId, version, onCompleted, onStale }: {
-  requestId: string; version: number; onCompleted: () => void; onStale: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return <div className="secondary-command">
-    <button type="button" className="secondary-action-button" onClick={() => setOpen(true)}>Hủy yêu cầu</button>
-    <DetailSurface modal open={open} label="Hủy yêu cầu" heading="Hủy yêu cầu" className="sos-cancel-dialog" scrollBody onClose={() => setOpen(false)}>
-      <AsyncRequestForm requestId={requestId} version={version} kind="cancel" hideTitle onCancel={() => setOpen(false)}
-        onCompleted={() => { setOpen(false); onCompleted(); }}
-        onStale={() => { setOpen(false); onStale(); }} />
-    </DetailSurface>
-  </div>;
-}
-
 const recordedBasisLabel: Record<string, string> = {
   RADIO: 'Bộ đàm', PHONE: 'Điện thoại', IN_PERSON: 'Trao đổi trực tiếp', OTHER: 'Cách khác',
 };
@@ -603,6 +593,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   } | null>(null);
   const [showAdditionalDispatch, setShowAdditionalDispatch] = useState(false);
   const [closeoutOpen, setCloseoutOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [extraCommand, setExtraCommand] = useState<{ spec: CommandSpec; onSuccess: () => void } | null>(null);
+  const extraActionPending = useRef(false);
+  const [extraActionBusy, setExtraActionBusy] = useState(false);
+  useEffect(() => { setExtraCommand(null); setCancelOpen(false); }, [selected]);
   const [supplyMissionId, setSupplyMissionId] = useState<string | null>(null);
   // Per-viewer convenience: hide the map column (button or the M key) to give the record the full width.
   const [mapHidden, setMapHidden] = useState(() => { try { return window.localStorage.getItem('c48:sos-map-hidden') === '1'; } catch { return false; } });
@@ -922,6 +917,31 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       />
     );
   }
+  function extraAction(spec: CommandSpec, onSuccess = done) {
+    return <button type="button" role="menuitem" onClick={() => {
+      if (spec.fields?.length || spec.uploadPath) setExtraCommand({ spec, onSuccess });
+      else void runExtraAction(spec, onSuccess);
+    }}>{spec.title}</button>;
+  }
+  async function runExtraAction(spec: CommandSpec, onSuccess: () => void) {
+    if (extraActionPending.current) return;
+    extraActionPending.current = true;
+    setExtraActionBusy(true);
+    try {
+      if (spec.warning && !(await confirmAction(spec.warning, spec.confirmOptions))) return;
+      const body = spec.build ? await spec.build({}, []) : {};
+      if (spec.version !== undefined) body.expected_version = spec.version;
+      await sendRetryableCommand(`sos-extra:${spec.path}`, spec.service, spec.path, body, spec.method);
+      toast.success(spec.successMessage ?? `Đã hoàn tất: ${spec.title}.`);
+      onSuccess();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Thao tác chưa được xác nhận.');
+      if (cause instanceof ApiError && ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'].includes(cause.code)) refreshAfterConflict();
+    } finally {
+      extraActionPending.current = false;
+      setExtraActionBusy(false);
+    }
+  }
   function secondaryCommand(spec: CommandSpec, tone?: 'danger', onSuccess = done) {
     return (
       <div className={`secondary-command${tone ? ` secondary-command--${tone}` : ''}`}>
@@ -1094,7 +1114,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <button type="submit" disabled={loading}>Tìm</button>
           </span>
           <span className="filter-bar__select" data-static-label>
-            <Dropdown searchable={false} value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => { setQueueStatus(event.target.value); setCursor(''); }}>
+            <Dropdown value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => { setQueueStatus(event.target.value); setCursor(''); }}>
               {queueStatuses.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
             </Dropdown>
           </span>
@@ -1224,11 +1244,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 onClick={() => { const target = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) ? 'overview' : 'dispatch'; changeTab(target); window.requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
-              <fieldset className="sos-head__actions" disabled={claimBlockedBy(detail, currentUserId)}>
+              {!['RESOLVING', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <SosMoreActions key={detail.id} disabled={extraActionBusy || claimBlockedBy(detail, currentUserId)}>
               {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (detail.timeline.items.some(event => event.event_type === 'AUTHORITY_REFERRED')
-                ? <button type="button" className="button secondary" disabled={referralBusy} onClick={referralDone}>{referralBusy ? 'Đang hoàn tất…' : 'Hoàn tất chuyển giao'}</button>
+                ? <button type="button" role="menuitem" disabled={referralBusy} onClick={referralDone}>{referralBusy ? 'Đang hoàn tất…' : 'Hoàn tất chuyển giao'}</button>
                 :
-                secondaryCommand({
+                extraAction({
                   title: 'Chuyển cơ quan chức năng',
                   hideTitle: true,
                   service: 'response',
@@ -1240,15 +1260,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   }),
                   confirmOptions: { title: 'Xác nhận chuyển giao', tone: 'warning' },
                   warning: 'Cơ quan tiếp nhận cần chịu trách nhiệm xử lý toàn bộ, Reliva sẽ không tiếp tục theo dõi tín hiệu này',
-                }, undefined, referralDone))}
+                }, referralDone))}
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && <>
-                  {!routedMissionId && <button type="button" className="button primary sos-head__resolve" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
-                  <CancelRequestPopup key={`cancel-${detail.id}-${detail.version}`}
-                    requestId={detail.id} version={detail.version} onCompleted={done} onStale={refreshAfterConflict} />
+                  {!routedMissionId && <button type="button" role="menuitem" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
+                  <button type="button" role="menuitem" className="sos-more-actions__danger" onClick={() => setCancelOpen(true)}>Hủy yêu cầu</button>
               </>}
               {['RESOLVED', 'CLOSED'].includes(detail.status) && <>
               {detail.status === 'RESOLVED' &&
-                command({
+                extraAction({
                   title: 'Đóng yêu cầu',
                   successMessage: 'Đã đóng yêu cầu.',
                   hideTitle: true,
@@ -1258,7 +1277,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   warning: 'Xác nhận đóng yêu cầu đã xử lý?',
                 })}
               {['RESOLVED', 'CLOSED'].includes(detail.status) &&
-                command({
+                extraAction({
                   title: 'Mở lại yêu cầu',
                   successMessage: 'Đã mở lại yêu cầu.',
                   tone: 'secondary',
@@ -1271,17 +1290,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   ],
                 })}
               </>}
-              </fieldset>
-              {mapHidden && detail.subject.location && <button type="button" className="sos-map-show" onClick={toggleMap} title="Hiện bản đồ (phím M)">
-                <span aria-hidden="true">🗺</span> Hiện bản đồ <kbd>M</kbd></button>}
-              </div>
-              {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
-              <div className="sos-head__sub sos-head__meta">
-                <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{label(detail.category)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
-                <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? (attachedCampaign?.id === detail.campaign_id ? attachedCampaign.name : 'Chiến dịch đã gắn') : 'Chưa có chiến dịch'}</strong>
                   {detail.campaign_id && canSeeUnassigned && !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) &&
-                    <fieldset className="sos-strip__action" disabled={claimBlockedBy(detail, currentUserId)}>
-                      {secondaryCommand({
+                    extraAction({
                         title: 'Gỡ khỏi chiến dịch',
                         hideTitle: true,
                         service: 'response',
@@ -1290,13 +1300,19 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         fields: [],
                         warning: 'Xác nhận gỡ yêu cầu này khỏi chiến dịch?',
                       })}
-                    </fieldset>}</div>
+              {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && detail.handled_by === currentUserId && claimActive(detail) && <button type="button" role="menuitem" disabled={claimBusy} onClick={() => void runClaim('release')}>Trả về hàng đợi</button>}
+              </SosMoreActions>}
+              {mapHidden && detail.subject.location && <button type="button" className="sos-map-show" onClick={toggleMap} title="Hiện bản đồ (phím M)">
+                <span aria-hidden="true">🗺</span> Hiện bản đồ <kbd>M</kbd></button>}
+              </div>
+              {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
+              <div className="sos-head__sub sos-head__meta">
+                <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{label(detail.category)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
+                <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? (attachedCampaign?.id === detail.campaign_id ? attachedCampaign.name : 'Chiến dịch đã gắn') : 'Chưa có chiến dịch'}</strong></div>
                 {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <div className="sos-head__fact" aria-label="Người xử lý hồ sơ" role="status"><small>Người xử lý</small><strong>{detail.handled_by && claimActive(detail)
                   ? detail.handled_by === currentUserId ? 'Bạn' : detail.handled_by_name || 'Điều phối viên khác'
                   : 'Chưa có'}</strong>
-                  {detail.handled_by === currentUserId && claimActive(detail)
-                    ? <button type="button" className="button secondary small sos-head__meta-action sos-head__meta-action--release" disabled={claimBusy} onClick={() => void runClaim('release')}>Trả về hàng đợi</button>
-                    : !claimBlockedBy(detail, currentUserId) && <button type="button" className="button secondary small sos-head__meta-action sos-head__meta-action--claim" disabled={claimBusy}
+                  {!(detail.handled_by === currentUserId && claimActive(detail)) && !claimBlockedBy(detail, currentUserId) && <button type="button" className="button secondary small sos-head__meta-action sos-head__meta-action--claim" disabled={claimBusy}
                       title="Bạn cũng tự được ghi nhận khi xác minh, đặt ưu tiên hoặc giao đội." onClick={() => void runClaim('claim')}>Nhận xử lý</button>}
                   {claimBlockedBy(detail, currentUserId) && <em> (bạn chỉ xem)</em>}
                 </div>}
@@ -1312,6 +1328,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
               </p>}
             </header>
+            <DetailSurface modal open={Boolean(extraCommand)} label={extraCommand?.spec.title} heading={extraCommand?.spec.title} scrollBody onClose={() => setExtraCommand(null)}>
+              {extraCommand && <CommandForm key={extraCommand.spec.path + detail.version} spec={{ ...extraCommand.spec, hideTitle: true }} onSuccess={() => { const finish = extraCommand.onSuccess; setExtraCommand(null); finish(); }} onStale={() => { setExtraCommand(null); refreshAfterConflict(); }} />}
+            </DetailSurface>
+            <DetailSurface modal open={cancelOpen} label="Hủy yêu cầu" heading="Hủy yêu cầu" className="sos-cancel-dialog" scrollBody onClose={() => setCancelOpen(false)}>
+              <AsyncRequestForm key={detail.id + detail.version} requestId={detail.id} version={detail.version} kind="cancel" hideTitle onCancel={() => setCancelOpen(false)} onCompleted={() => { setCancelOpen(false); done(); }} onStale={() => { setCancelOpen(false); refreshAfterConflict(); }} />
+            </DetailSurface>
             {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) &&
                   <DetailSurface modal open={closeoutOpen} label="Kết thúc xử lý SOS" heading="Kết thúc xử lý SOS" className="sos-closeout-dialog" scrollBody onClose={() => setCloseoutOpen(false)}>
                   <div className="sos-closeout">
