@@ -1,0 +1,15 @@
+.drive-donors { display: grid; gap: 10px; margin-top: 20px; min-width: 0; }
+.drive-donors h3 { margin: 0; }
+.drive-donors-table { width: 100%; }
+.drive-donors-table th[scope='row'] { text-align: left; }
+.drive-donors-table th small { display: block; margin-top: 3px; font-weight: 400; color: var(--color-text-secondary); }
+.drive-donors__line { display: block; }
+.drive-status-actions { display: grid; gap: 12px; width: 100%; grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--color-surface-divider); }
+.drive-status-actions__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.drive-status-actions__buttons .button { margin: 0; }
+.drive-status-actions__buttons .button[aria-pressed='true'] { background: var(--color-primary-bg); border-color: var(--color-primary); }
+.drive-status-actions .drive-status-actions__danger { color: #b91c1c; border-color: #fca5a5; }
+.drive-status-actions .drive-status-actions__danger[aria-pressed='true'] { background: #fef2f2; border-color: #b91c1c; }
+.drive-status-actions__panel { padding: 14px 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; }
+.drive-status-actions__panel.is-danger { border-color: #fca5a5; background: #fef2f2; }
+.drive-status-actions__panel > p { margin: 0 0 10px; }

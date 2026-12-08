@@ -26,6 +26,8 @@ import { assetViews, reportViews, reviewViews } from '../../app/routeViews';
 import { ListFilters } from '../../components/ui/ListFilters';
 import { AuditDateRangePicker, type DateRangeValue } from '../admin/AuditDateRangePicker';
 import '../admin/admin-audit.css';
+import { DriveDonors, DriveStatusActions } from './DriveDetailParts';
+import './report-toolbar.css';
 
 type Row = Record<string, unknown> & {
   id?: string;
@@ -144,9 +146,6 @@ function DriveNeedProgress({ items }: { items: Row[] }) {
     </ul>
   </div>;
 }
-const fields = (entries: [string, string, boolean?][]) =>
-  entries.map(([name, title, required]) => ({ name, label: title, required }));
-
 function readReportFilters(userId: string): { warehouse?: string } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(`operations-filters:${userId}`) || '{}');
@@ -650,55 +649,32 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </span>
           </>}
         </ListFilters>}
-        {!listFilter && !(page === 'assets' && asset === 'warehouses') && <div className="list-toolbar" aria-label={page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}>
+        {!listFilter && page !== 'reports' && !(page === 'assets' && asset === 'warehouses') && <div className="list-toolbar" aria-label={page === 'review' && reviewTab === 'disputes' ? 'Xử lý khiếu nại' : headings[page]}>
           <div className="list-toolbar__actions">{pageActions}</div>
         </div>}
         {page === 'assets' && asset === 'warehouses' && <WarehouseMapManager
           canManage={rights.has('OPERATIONS_MANAGER')} canManageDrives={rights.has('OPERATIONS_MANAGER') || rights.has('COORDINATOR')}
           warehouseOptions={warehouseOptions} campaigns={references.campaigns || []} items={references.items || []} itemScales={references.itemScales || []} itemUnits={references.itemUnits || []}
           refreshKey={revision} onChanged={() => setRevision((value) => value + 1)} onRefresh={() => { setCursor(''); setRevision(value => value + 1); }} />}
-        {page === 'reports' && (
-          <>
-            <div className="tabs">
-              {(
-                [
-                  ['stock-summary', 'Tồn kho'],
-                  ['reconciliation', 'Kiểm tra số liệu'],
-                ] as const
-              ).map(([value, title]) => (
-                <button
-                  key={value}
-                  className={report === value ? 'active' : ''}
-                  onClick={() => {
-                    setReport(value);
-                    setCursor('');
-                    setSelected(null);
-                  }}
-                >
-                  {title}
-                </button>
-              ))}
-            </div>
-            {report === 'reconciliation' && (
-              <label className="filter">
-                Kho cần đối soát
-                <Dropdown
-                  value={warehouse}
-                  onChange={(event) => {
-                    setWarehouse(event.target.value);
-                    setCursor('');
-                    setSelected(null);
-                    setDetail(null);
-                  }}
-                >
-                  <option value="">Chọn kho</option>
-                  {warehouseOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Dropdown>
-              </label>
-            )}
-          </>
-        )}
-        {(page === 'stock' || (page === 'reports' && report === 'stock-summary')) && <label className="filter">
+        {page === 'reports' && <div className="report-toolbar">
+          <Tabs idBase="operations-report" ariaLabel="Loại báo cáo" value={report}
+            items={[{ id: 'stock-summary', label: 'Tồn kho' }, { id: 'reconciliation', label: 'Kiểm tra số liệu' }]}
+            onChange={(value) => { setReport(value as typeof report); setCursor(''); setSelected(null); }} />
+          <div className="report-toolbar__row">
+            <span data-static-label>
+              <Dropdown aria-label={report === 'reconciliation' ? 'Kho cần đối soát' : 'Kho cần xem tồn'} value={warehouse} onChange={(event) => {
+                setWarehouse(event.target.value);
+                setCursor(''); setSelected(null); setDetail(null);
+              }}>
+                <option value="">{report === 'reconciliation' ? 'Chọn kho cần đối soát' : 'Tất cả kho được cấp quyền'}</option>
+                {warehouseOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </Dropdown>
+            </span>
+            {generatedAt && <small>Cập nhật lúc {timeLabel(generatedAt)}</small>}
+            <div className="list-toolbar__actions">{pageActions}</div>
+          </div>
+        </div>}
+        {page === 'stock' && <label className="filter">
           Kho cần xem tồn
           <Dropdown value={warehouse} onChange={(event) => {
             setWarehouse(event.target.value);
@@ -717,7 +693,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {error}
           </p>
         )}
-        {generatedAt && <p className="muted">Dữ liệu tạo lúc {timeLabel(generatedAt)}</p>}
+        {generatedAt && page !== 'reports' && <p className="muted">Dữ liệu tạo lúc {timeLabel(generatedAt)}</p>}
         {!loading && ready && !error && !items.length && (
           <div className="empty">{page === 'review' && receiptStatus === 'COUNTING' ? 'Không có phiếu cần đếm lại theo bộ lọc đang chọn.' : 'Không có kết quả theo bộ lọc đang chọn.'}</div>
         )}
@@ -1130,6 +1106,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 </nav>}
               </> : <div className="empty drive-items-empty"><p>Đợt này chưa khai báo danh sách vật phẩm tiếp nhận.</p>{string(detail.description) && <p>Mô tả: {string(detail.description)}</p>}</div>}
             </section>}
+            {page === 'drives' && id && status !== 'DRAFT' && (rights.has('OPERATIONS_MANAGER') || rights.has('REVIEWER')) && <DriveDonors key={id} driveId={id} />}
             {Array.isArray(detail.lines) && (
               <div>
                 <h3>Vật phẩm và số lượng</h3>
@@ -1221,24 +1198,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                     warning: 'Xác nhận mở đợt quyên góp?',
                   })
                 ) : status === 'OPEN' ? (
-                  <>
-                    {command({
-                      title: 'Tạm dừng đợt',
-                      service: 'logistics',
-                      path: `/donation-drives/${id}/pause`,
-                      version,
-                      fields: fields([['reason', 'Lý do tạm dừng', true]]),
-                      warning: 'Tạm dừng tiếp nhận đóng góp?',
-                    })}
-                    {command({
-                      title: 'Đóng đợt',
-                      service: 'logistics',
-                      path: `/donation-drives/${id}/close`,
-                      version,
-                      fields: fields([['reason', 'Lý do đóng', true]]),
-                      warning: 'Đóng đợt quyên góp này?',
-                    })}
-                  </>
+                  <DriveStatusActions key={id} id={id} version={version} command={command} />
                 ) : status === 'PAUSED' ? (
                   command({
                     title: 'Tiếp tục đợt',

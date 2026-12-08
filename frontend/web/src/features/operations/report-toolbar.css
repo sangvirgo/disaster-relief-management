@@ -1,0 +1,9 @@
+.report-toolbar { display: grid; gap: 14px; margin-bottom: 14px; }
+.report-toolbar .ui-tabs { margin: 0; }
+.report-toolbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.report-toolbar__row > [data-static-label] { flex: 0 1 340px; min-width: 0; }
+.report-toolbar__row .ui-dropdown { width: 100%; }
+.report-toolbar__row > small { color: var(--color-text-secondary); }
+.report-toolbar__row > .list-toolbar__actions .button { margin: 0; }
+.stock-table--summary :is(th, td) { padding-block: 10px; vertical-align: middle; }
+.stock-table--summary tbody tr:hover > * { background: var(--color-surface-subtle); }

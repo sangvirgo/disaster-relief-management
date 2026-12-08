@@ -59,7 +59,17 @@ export class DonationReceiptsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT dd.id,dd.drive_id,d.title AS drive_title,d.campaign_id,d.intake_warehouse_id,w.name AS warehouse_name,dd.public_code,dd.donor_name,
               dd.donor_phone,dd.status,dd.version,r.id AS receipt_id,
-              dd.created_at,to_char(dd.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+              dd.created_at,to_char(dd.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('item_name',i.name,'unit_name',u.display_name,'quantity',dl.declared_quantity::text) ORDER BY i.name)
+                          FROM donation_line dl JOIN item i ON i.id=dl.item_id JOIN unit u ON u.code=i.unit_code
+                         WHERE dl.delivery_id=dd.id
+                           AND dl.revision=(SELECT max(revision) FROM donation_declaration WHERE delivery_id=dd.id)),'[]'::jsonb) AS declared_items,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('item_name',t.name,'unit_name',t.unit_name,'quantity',t.quantity) ORDER BY t.name)
+                          FROM (SELECT i.name,u.display_name AS unit_name,SUM(sm.delta_on_hand)::text AS quantity
+                                  FROM stock_movement sm JOIN stock_balance sb ON sb.id=sm.balance_id
+                                  JOIN item i ON i.id=sb.item_id JOIN unit u ON u.code=i.unit_code
+                                 WHERE sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+                                 GROUP BY i.id,i.name,u.display_name) t),'[]'::jsonb) AS accepted_items
          FROM donation_delivery dd JOIN donation_drive d ON d.id=dd.drive_id
          JOIN warehouse w ON w.id=d.intake_warehouse_id LEFT JOIN donation_receipt r ON r.delivery_id=dd.id
         WHERE ${conditions.join(' AND ')} ORDER BY dd.created_at DESC,dd.id DESC LIMIT $${values.length}`,
