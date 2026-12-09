@@ -112,7 +112,7 @@ export function RoutedMissionPanel({
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [note, setNote] = useState('');
-  const [reporter, setReporter] = useState(() => loadTeamReporter(missionId).name);
+  const [reporter, setReporter] = useState(() => loadTeamReporter(missionId).name || 'Đầu mối của đội');
   const [basis, setBasis] = useState(() => loadTeamReporter(missionId).basis);
   const [closeoutMessage, setCloseoutMessage] = useState('');
   const keys = useRef(new Map<string, string>());
