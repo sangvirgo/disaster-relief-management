@@ -325,7 +325,8 @@ dialog.record-detail-dialog.campaign-management-dialog:not(.detail-surface--cont
   .sos-table th, .sos-table td { padding-left: 8px; padding-right: 8px; }
   .sos-table td:last-child, .sos-table th:last-child { white-space: normal; min-width: 0; }
   .sos-table { min-width: 0; }
-  .sos-table th:nth-child(2), .sos-table td:nth-child(2) { max-width: 200px; }
+  .sos-table th:nth-child(2), .sos-table td:nth-child(2) { max-width: 165px; }
+  .sos-table td:last-child time { white-space: normal; display: block; max-width: 92px; }
 }
 .content--sos .sos-form { padding-bottom: 96px; }
 
