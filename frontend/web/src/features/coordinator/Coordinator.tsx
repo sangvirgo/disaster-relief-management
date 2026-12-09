@@ -1072,7 +1072,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     .filter((m) => m.work_cycle === detail?.work_cycle && ['DECLINED', 'FAILED'].includes(m.status)).map((m) => m.team_id));
   const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length && failedTeamIds.size > 0
     ? [...(candidates?.items ?? [])].filter((c) => !failedTeamIds.has(c.team.id))
-      .sort((a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0) || a.distance_m - b.distance_m)[0]
+      .sort((a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0) || (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity))[0]
     : undefined;
   const autoReassignKey = useRef('');
   const offerNextTeam = useCallback((target: Candidate, automatic: boolean) => {
