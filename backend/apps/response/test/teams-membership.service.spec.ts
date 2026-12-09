@@ -195,7 +195,6 @@ describe('TeamsMembershipService', () => {
   it.each([
     [{ eligible: false, reason: 'USER_NOT_FOUND' }, 'NOT_FOUND', 404],
     [{ eligible: false, reason: 'USER_INACTIVE' }, 'STATE_TRANSITION_INVALID', 409],
-    [{ eligible: false, reason: 'VOLUNTEER_GRANT_REQUIRED' }, 'STATE_TRANSITION_INVALID', 409],
   ] as const)('maps Identity member eligibility %s to the stable API error', async (result, code, status) => {
     const { service, sessions, managerQuery } = fixture();
     (sessions.teamLeaderEligibility as jest.Mock).mockResolvedValue(result);

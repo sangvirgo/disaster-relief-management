@@ -203,8 +203,11 @@ export class TeamsMembershipService {
       databaseErrorMappings: memberErrorMappings,
       execute: async (manager) => {
         const eligibility = await this.sessions.teamLeaderEligibility(dto.user_id);
-        if (!eligibility.eligible && eligibility.reason !== 'VOLUNTEER_GRANT_REQUIRED') {
-          throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
+        if (!eligibility.eligible && eligibility.reason === 'USER_NOT_FOUND') {
+          throw new AppError('NOT_FOUND', { status: 404 });
+        }
+        if (!eligibility.eligible && eligibility.reason === 'USER_INACTIVE') {
+          throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         }
         const lockedTeam = await this.findTeam(manager, teamId, true);
         await this.assertCanManage(lockedTeam, session, manager);
@@ -300,7 +303,7 @@ export class TeamsMembershipService {
           );
           return {
             status: 201,
-            value: { outcome: 'ADDED' as const, team_id: teamId, user_id: dto.user_id, member_role: current.member_role, joined_at: joinedAt },
+            value: { team_id: teamId, user_id: dto.user_id, member_role: current.member_role, joined_at: joinedAt },
             resource: { type: 'team_member', id: dto.user_id },
           };
         }
@@ -329,7 +332,7 @@ export class TeamsMembershipService {
         );
         return {
           status: 201,
-          value: { outcome: 'ADDED' as const, team_id: teamId, user_id: dto.user_id, member_role: 'MEMBER', joined_at: joinedAt },
+          value: { team_id: teamId, user_id: dto.user_id, member_role: 'MEMBER', joined_at: joinedAt },
           resource: { type: 'team_member', id: dto.user_id },
         };
       },
