@@ -248,11 +248,11 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
             {item.notice_type === 'TEAM_INVITATION' && typeof item.payload.invitation_id === 'string' && (item.payload.status === 'PENDING' || !item.payload.status) && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap' }}>
-                <button type="button" className="button primary" style={{ whiteSpace: 'nowrap' }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'accept')}>
+              <div style={{ display: 'inline-flex', alignItems: 'stretch', gap: 8, flexWrap: 'nowrap' }}>
+                <button type="button" className="button primary" style={{ whiteSpace: 'nowrap', minHeight: 38, padding: '8px 14px', fontSize: 13 }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'accept')}>
                   {invitationBusyId === item.payload.invitation_id ? 'Đang xử lý…' : 'Đồng ý gia nhập'}
                 </button>
-                <button type="button" className="button danger" style={{ whiteSpace: 'nowrap' }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'decline')}>
+                <button type="button" className="button danger" style={{ whiteSpace: 'nowrap', minHeight: 38, padding: '8px 14px', fontSize: 13 }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'decline')}>
                   Từ chối
                 </button>
               </div>

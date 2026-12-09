@@ -1864,8 +1864,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {Boolean(candidates?.items.length) && <>
-                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 5]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Gợi ý</th><th scope="col" className="numeric" title="Điểm 0–100: gần SOS (50), còn sức làm việc (30), vị trí mới (20). Chỉ để tham khảo.">Điểm phù hợp</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ trong 24 giờ qua / 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24h / 7 ngày</small></th><th scope="col">Thao tác</th></tr></thead>
+                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 6]} className="workspace-table dispatch-table">
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Gợi ý</th><th scope="col" className="numeric" title="Điểm 0–100: gần SOS (50), còn sức làm việc (30), vị trí mới (20). Chỉ để tham khảo.">Điểm phù hợp</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{[...(routePick ? routePick.items ?? [] : candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
@@ -1891,7 +1891,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         <div>{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</div>
                         <small>{candidate.position_age_s === null ? 'Chưa có GPS' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</small>
                       </td>
-                      <td className="numeric">{candidate.recent_missions_24h} / {candidate.recent_missions_7d}</td>
+                      <td className="numeric">{candidate.recent_missions_24h}</td>
+                      <td className="numeric">{candidate.recent_missions_7d}</td>
                       <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
                         aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
                         {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn đội'}
@@ -1908,7 +1909,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       })}
                       </td>
                       </tr>
-                      {historyExpanded && <tr className="dispatch-history-row"><td colSpan={6}>
+                      {historyExpanded && <tr className="dispatch-history-row"><td colSpan={7}>
                         <div className="dispatch-history-row__heading"><strong>Lịch sử nhiệm vụ gần đây</strong><span>{candidate.team.name}</span></div>
                         <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1]} className="dispatch-history-table">
                           <thead><tr><th scope="col">Nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Ghi nhận</th></tr></thead>
