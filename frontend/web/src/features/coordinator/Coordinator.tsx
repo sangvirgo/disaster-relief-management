@@ -403,7 +403,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
         { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: loadTeamReporter(missionId).basis,
           options: [{ value: 'RADIO', label: 'Bộ đàm' }, { value: 'PHONE', label: 'Điện thoại' },
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
-        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: loadTeamReporter(missionId).name },
+        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: loadTeamReporter(missionId).name || 'Đầu mối của đội' },
         { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 2000 },
         { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000, initialValue: 'Đã hoàn thành hỗ trợ tại hiện trường.',
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
