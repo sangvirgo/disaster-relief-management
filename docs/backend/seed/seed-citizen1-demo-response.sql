@@ -78,7 +78,7 @@ SELECT s.request_id, s.code, s.campaign_id, 'MANUAL', s.category, 'SELF', '00000
        CASE WHEN s.status = 'VERIFYING' THEN now() - make_interval(mins => GREATEST(s.age_min - 2, 1)) END,
        -- ST0008 duplicates ST0006 (same campaign); the id repeats the derivation above.
        CASE WHEN s.status = 'DUPLICATE' THEN overlay(overlay(md5('c48-citizen1-request-C48ST0006') placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid END,
-       CASE WHEN s.status = 'RESOLVED' THEN 1 END,
+       1,
        CASE WHEN s.status = 'RESOLVED' THEN now() - interval '9 hours' END,
        CASE WHEN s.status = 'RESOLVED' THEN now() - interval '8 hours' END,
        now() - make_interval(mins => s.age_min),
