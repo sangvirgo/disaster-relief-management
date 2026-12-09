@@ -1045,7 +1045,7 @@ Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu ph
       4. Khi hai lần đếm khớp, trong một giao dịch hệ thống cộng số lượng chấp nhận vào tồn kho, ghi biến động nhập kho, nhật ký và thông báo.\newline
       5. Người quyên góp xem biên nhận riêng tư. \\
     \hline
-    \textbf{Luồng ngoại lệ} & Hai lần đếm lệch nhau: người thẩm định yêu cầu đếm lại, biên nhận quay về kiểm đếm. Bản kiểm đếm hoặc khai báo thay đổi sau khi duyệt: phê duyệt mất hiệu lực. Gửi lại lệnh ghi sổ không ghi tồn kho lần hai. Hàng tạm giữ chưa được xuất. Người quyên góp không đồng ý có thể mở tối đa 2 phản ánh sai lệch; người giải quyết độc lập có thể cho phép đếm lại một lần (RECOUNT\_ALLOWED). \\
+    \textbf{Luồng ngoại lệ} & Hai lần đếm lệch nhau: hệ thống chuyển biên nhận về trạng thái kiểm đếm để đếm lại. Bản kiểm đếm hoặc khai báo thay đổi sau khi duyệt: phê duyệt mất hiệu lực. Gửi lại lệnh ghi sổ không ghi tồn kho lần hai. Hàng tạm giữ chưa được xuất. Người quyên góp không đồng ý có thể mở tối đa 2 phản ánh sai lệch; người giải quyết độc lập có thể cho phép đếm lại một lần (RECOUNT\_ALLOWED). Người đếm lại phải khác người đã cho phép đếm lại; kết quả đếm lại là chốt cuối cùng và hệ thống tự động tạo điều chỉnh tồn kho (ADJUSTMENT) tương ứng cho biên nhận đã ghi sổ. \\
     \hline
     \textbf{Hậu điều kiện} & Tồn kho thay đổi đúng một lần theo số lượng được chấp nhận. \\
     \hline
@@ -1213,7 +1213,7 @@ Số ngày còn đủ hàng được ước tính từ lượng xuất $X$ trong
 \begin{equation}
   N = \left\lfloor \frac{A}{(X/30) \times h} \right\rfloor
 \end{equation}
-với $h = 1{,}5$ nếu kho đang ở hoặc sắp vào mùa bão, ngược lại $h = 1$. Mùa bão được giả định theo vĩ độ: Bắc Bộ tháng 6–9, Bắc Trung Bộ tháng 8–11, Nam Trung Bộ và Tây Nguyên tháng 9–12, Nam Bộ tháng 10–12. Đây là giả định để chuẩn bị hàng, không phải dự báo thời tiết. Kho chưa xuất hàng trong 30 ngày thì không ước tính.
+với $h = 1{,}5$ nếu kho đang ở hoặc trong vòng 30 ngày trước mùa lũ theo Quyết định 18/2021/QĐ-TTg (Bắc Bộ 15/06–31/10, Thanh Hóa–Hà Tĩnh 01/07–30/11, Quảng Bình–Ninh Thuận 01/09–15/12, Tây Nguyên và Nam Bộ 15/06–30/11, đối chiếu theo 27 khu vực trọng điểm thiên tai), ngược lại $h = 1$. Đây là căn cứ chuẩn bị hàng dự phòng, không phải dự báo thời tiết. Kho chưa xuất hàng trong 30 ngày thì không ước tính.
 
 \subsection{Ước tính nhu cầu theo định mức}
 Mỗi loại nhu yếu phẩm có một định mức theo một trong ba cách: theo nhóm tuổi $q = n_{l} q_{l} + n_{t} q_{t} + n_{g} q_{g}$ (người lớn, trẻ em, người già); cứ $k$ người một đơn vị, $q = \lceil n/k \rceil$; hoặc một lượng cố định cho mỗi yêu cầu. Kết quả được làm tròn lên theo đơn vị của mặt hàng và tính bằng số nguyên để không sai số dấu phẩy động.
@@ -1268,6 +1268,8 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
     Tạo đội cứu hộ &  &  &  &  &  &  & X \\
     \hline
     Cập nhật hồ sơ và kỹ năng đội &  &  & X &  &  &  & X \\
+    \hline
+    Cập nhật vị trí và tiến độ thay mặt đội bên ngoài &  &  &  & X &  &  &  \\
     \hline
     Xem nhiệm vụ của đội mình &  & X & X &  &  &  &  \\
     \hline
@@ -1609,7 +1611,7 @@ Quản trị viên tra cứu tài khoản, trạng thái và vai trò để qu�
     \hline
     \centering\textbf{Nhóm màn hình} & \centering\textbf{Thông tin và thao tác chính} & \centering\arraybackslash\textbf{Dịch vụ} \\
     \hline
-    Đăng nhập, đăng ký, đổi mật khẩu & Xác thực tài khoản (hoặc Google), đăng ký công dân và cập nhật mật khẩu. & Identity \\
+    Đăng nhập, đăng ký, đổi mật khẩu & Xác thực tài khoản (hoặc Google), đăng ký công dân, đặt lại mật khẩu qua OTP và cập nhật mật khẩu. & Identity \\
     \hline
     Trang chủ, SOS, chiến dịch & Chọn SELF hoặc PROXY, ghi nhận tình huống, vị trí hiện trường và xem chiến dịch. & Response \\
     \hline
@@ -1617,7 +1619,7 @@ Quản trị viên tra cứu tài khoản, trạng thái và vai trò để qu�
     \hline
     Quyên góp & Xem đợt nhận đang mở, khai báo hiện vật và theo dõi biên nhận. & Logistics \\
     \hline
-    Duyệt biên nhận (Người thẩm định) & Xem hàng đợi biên nhận, đếm xác nhận độc lập, duyệt/yêu cầu đếm lại và ghi sổ kho. & Logistics \\
+    Duyệt biên nhận (Người thẩm định) & Xem hàng đợi biên nhận, đếm xác nhận độc lập, duyệt/yêu cầu đếm lại, ghi sổ kho và xử lý/đếm lại khiếu nại. & Logistics \\
     \hline
     Bảng đội và nhiệm vụ & Xem trạng thái đội, danh sách và chi tiết nhiệm vụ đơn/theo tuyến, bàn giao và trả hàng cứu trợ. & Response, Logistics \\
     \hline

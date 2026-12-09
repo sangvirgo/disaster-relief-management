@@ -29,11 +29,11 @@
 \draw[seqmsg] (10.8,-9.964) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {9. Kiểm tra mã, hạn; ghi ISSUE} (14.4,-9.964);
 \draw[seqret] (14.4,-10.985) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {10. Giao dịch đã ghi} (10.8,-10.985);
 \draw[seqret] (10.8,-12.006) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11. 200: HANDED\_OVER} (7.2,-12.006);
-\draw[seqmsg] (0,-13.027) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {12. Xác nhận giao tại điểm SOS} (7.2,-13.027);
-\draw[seqmsg] (7.2,-14.048) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {13. POST /\{id\}/deliver} (10.8,-14.048);
-\draw[seqmsg] (10.8,-15.068) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {14. Lưu lượng giao và thời điểm} (14.4,-15.068);
-\draw[seqret] (14.4,-16.089) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {15. Đã ghi nhận giao hàng} (10.8,-16.089);
-\draw[seqret] (10.8,-17.110) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {16. Kết quả và số hàng còn lại} (7.2,-17.110);
+\draw[seqmsg] (0,-13.027) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {12. Xác nhận giao tại SOS hoặc gửi trả hàng} (7.2,-13.027);
+\draw[seqmsg] (7.2,-14.048) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {13. POST /\{id\}/deliver\\hoặc POST /\{id\}/returns} (10.8,-14.048);
+\draw[seqmsg] (10.8,-15.068) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {14. Lưu giao hàng / yêu cầu trả} (14.4,-15.068);
+\draw[seqret] (14.4,-16.089) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {15. Đã ghi nhận} (10.8,-16.089);
+\draw[seqret] (10.8,-17.110) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {16. Kết quả giao / trả (kho\\xác nhận POST .../confirm)} (7.2,-17.110);
 \draw[seqret] (7.2,-18.131) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {17. Hiển thị kết quả giao} (0,-18.131);
 \draw[draw=black,line width=0.75pt] (14.31,-3.7399999999999998) rectangle (14.49,-4.96);
 \draw[draw=black,line width=0.75pt] (14.31,-9.864) rectangle (14.49,-11.084999999999999);
