@@ -126,9 +126,9 @@ UPDATE assistance_request r SET verification_revision = s.verified_id
 -- if one team is busy or fails. Da Nang also keeps the six central teams; Ha Noi also keeps the app teams (Bac) listed in the expansion seed.
 CREATE TEMP TABLE c1_team (name text PRIMARY KEY, hub text, dlon float8, dlat float8) ON COMMIT DROP;
 INSERT INTO c1_team VALUES
-  ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225), ('Đội dự phòng GA3', 'DN', -0.0495,  0.0160),
-  ('Đội dự phòng GB1', 'DN',  0.0310,  0.0105), ('Đội dự phòng GB2', 'DN',  0.0280,  0.0120),
-  ('Đội dự phòng ST1', 'DN', -0.0080,  0.0440), ('Đội dự phòng ST2', 'DN',  0.0120,  0.0470),
+  ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225),
+  ('Đội dự phòng GB1', 'DN',  0.0310,  0.0105),
+  ('Đội dự phòng ST1', 'DN', -0.0080,  0.0440),
   ('Đội dự phòng GH1', 'HN',  0.0030,  0.0050), ('Đội dự phòng GH2', 'HN',  0.0010,  0.0030),
   ('Đội dự phòng HN1', 'HN', -0.0040,  0.0020), ('Đội dự phòng HN2', 'HN',  0.0080,  0.0030);
 

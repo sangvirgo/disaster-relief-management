@@ -28,7 +28,7 @@ INSERT INTO th_leg VALUES
   ('C48HS00004', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã sơ cứu tại chỗ và đưa người bị thương đến trạm y tế.'),
   ('C48HS00005', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã khám, cấp thuốc hạ sốt và hướng dẫn theo dõi.'),
   ('C48HS00006', 1, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã phá cổng và đưa hai người ra ngoài an toàn.'),
-  ('C48HS00007', 1, 'Dân quân Đà Nẵng', 'FAILED',    'Không vào được nhà vì nước còn quá sâu, cần phương tiện lớn hơn.'),
+  ('C48HS00007', 1, 'Đội dự phòng GA2', 'FAILED',    'Không vào được nhà vì nước còn quá sâu, cần phương tiện lớn hơn.'),
   ('C48HS00007', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã dùng xuồng lớn đưa ba người xuống an toàn.'),
   ('C48HS00008', 1, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã di dời đồ đạc cần thiết và đưa bốn người sang nhà người thân.'),
   ('C48HS00009', 1, 'Đội dự phòng GA1', 'FAILED',    'Không liên lạc được với người báo tại hiện trường, đội quay về.'),

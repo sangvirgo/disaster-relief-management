@@ -204,6 +204,8 @@ export function CampaignAreaMap({
   const [zoom, setZoom] = useState(6);
   const [sosFilter, setSosFilter] = useState<SosFilter>('all');
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
+  // Bumped (debounced) after the map stops moving, so close-up views draw only the SOS dots that are on screen.
+  const [viewTick, setViewTick] = useState(0);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -223,6 +225,9 @@ export function CampaignAreaMap({
     setMapInstance(map);
     const updateZoom = () => setZoom(map.getZoom());
     map.on('zoomend', updateZoom);
+    let viewTimer = 0;
+    const bumpView = () => { window.clearTimeout(viewTimer); viewTimer = window.setTimeout(() => setViewTick((n) => n + 1), 120); };
+    map.on('moveend', bumpView);
     updateZoom();
     layerRef.current = L.layerGroup().addTo(map);
     sosLayerRef.current = L.layerGroup().addTo(map);
@@ -251,6 +256,8 @@ export function CampaignAreaMap({
       map.getContainer().removeEventListener('pointerdown', chooseView);
       map.off('moveend', saveView);
       map.off('zoomend', updateZoom);
+      map.off('moveend', bumpView);
+      window.clearTimeout(viewTimer);
       map.remove();
       setMapInstance(null);
       mapRef.current = null;
@@ -366,7 +373,12 @@ export function CampaignAreaMap({
     const detailed = zoom >= SOS_DETAIL_ZOOM;
     const groups = new Map<string, AreaMapRequest[]>();
     const clusterPx = zoom >= SOS_NEAR_ZOOM ? SOS_NEAR_CLUSTER_PX : SOS_CLUSTER_PX;
-    for (const request of requests.filter(SOS_FILTERS.find((item) => item.key === sosFilter)!.match)) {
+    // Close-up: only SOS inside the (padded) screen get a dot, and labels stay permanent only while few are visible.
+    const view = detailed ? map.getBounds().pad(0.4) : null;
+    const visible = requests.filter(SOS_FILTERS.find((item) => item.key === sosFilter)!.match)
+      .filter((request) => !view || view.contains([request.location.latitude, request.location.longitude]));
+    const fewDots = visible.length <= 25;
+    for (const request of visible) {
       let key = request.id;
       if (!detailed) {
         const cell = map.project([request.location.latitude, request.location.longitude], zoom).divideBy(clusterPx).floor();
@@ -417,12 +429,12 @@ export function CampaignAreaMap({
         fillOpacity: 1,
         className: 'campaign-sos-dot' + (urgent ? ' campaign-sos-dot--urgent' : '') + (conflict ? ' campaign-sos-dot--conflict' : ''),
       })
-        .bindTooltip(label, { permanent: detailed || (urgent && zoom >= SOS_NEAR_ZOOM), direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
+        .bindTooltip(label, { permanent: (detailed && fewDots) || (urgent && zoom >= SOS_NEAR_ZOOM), direction: 'top', offset: [0, -8], className: 'campaign-sos-tooltip' + (urgent ? ' campaign-sos-tooltip--urgent' : '') })
         .on('click', () => selectRef.current?.(request.id))
         .addTo(layer);
       markersRef.current.set(request.id, marker);
     }
-  }, [requests, requestColor, zoom, sosFilter]);
+  }, [requests, requestColor, zoom, sosFilter, viewTick]);
 
   useEffect(() => { onZoomChange?.(zoom); }, [zoom, onZoomChange]);
 

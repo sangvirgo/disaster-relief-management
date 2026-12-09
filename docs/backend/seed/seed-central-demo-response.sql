@@ -80,7 +80,9 @@ SELECT h.*, t.*, overlay(overlay(md5('c48-central-team-' || h.hub || '-' || t.no
     (4, 'Quân đội', ARRAY['BOAT','FIRST_AID','CLIMBING'], 0.009, -0.003),
     (5, 'Dân quân', ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.005, 0.008),
     (6, 'Y tế',     ARRAY['BOAT','FIRST_AID'],            -0.008, 0.002)
-  ) AS t(no, label, skills, dlon, dlat);
+  ) AS t(no, label, skills, dlon, dlat)
+ -- Da Nang keeps four teams (no Van tai, no Dan quan): too many teams in one area clutter dispatch and the map.
+ WHERE NOT (h.hub = 1 AND t.no IN (3, 5));
 
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
 SELECT team_id, label || ' ' || place, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban ' || place || ' (giả lập).', 'AVAILABLE'
