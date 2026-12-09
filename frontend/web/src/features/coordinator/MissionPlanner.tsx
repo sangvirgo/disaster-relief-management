@@ -195,7 +195,9 @@ export function MissionPlanner<T extends RouteTeam>({
   }, [rankId, refresh]);
   const teams = rankId ? (urgentTeams?.id === rankId ? urgentTeams.items : null) : candidates;
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
-  const overrideReason = chosenTeam && !chosenTeam.suggested ? reason.trim() : '';
+  // A team other than the suggested one needs a reason; a default sentence is used when none is typed, so choosing a team is one tap.
+  const overrideReason = chosenTeam && !chosenTeam.suggested
+    ? reason.trim() || `Điều phối viên chủ động chọn đội ${chosenTeam.team.name} thay cho đội được gợi ý.` : '';
   useEffect(() => {
     onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
   }, [routed, teams, teamId, onRouteChange]);
@@ -263,10 +265,27 @@ export function MissionPlanner<T extends RouteTeam>({
     && `${d.team_id}:${d.requests.map((r) => r.id).sort().join(',')}` === routeKey);
   // Picking a team computes its route right away; a non-suggested team still needs its reason first.
   useEffect(() => {
-    if (!routed || !chosenTeam?.suggested || draftsFor !== anchor.id || prepared || busy || autoComputed.current.has(routeKey)) return;
+    if (!routed || !chosenTeam || draftsFor !== anchor.id || prepared || busy || autoComputed.current.has(routeKey)) return;
     autoComputed.current.add(routeKey);
     void create(false);
   }, [routed, chosenTeam?.team.id, chosenTeam?.suggested, draftsFor, prepared?.id, busy, routeKey]);
+  // Choosing a team is the decision: once its route is ready the mission is offered at once (no review step).
+  const autoOffered = useRef(new Set<string>());
+  useEffect(() => {
+    if (!routed || !prepared || prepared.status !== 'READY' || autoOffered.current.has(prepared.id)) return;
+    autoOffered.current.add(prepared.id);
+    void api<{ id?: string }>('response', `/mission-drafts/${prepared.id}/offer`, {
+      method: 'POST', body: { expected_version: prepared.version }, idempotencyKey: newCommandKey(),
+    }).then((result) => {
+      if (result.id) { const url = new URL(location.href); url.searchParams.set('mission_route', result.id); history.pushState(null, '', url); window.dispatchEvent(new PopStateEvent('popstate')); }
+      toast.success('Đã giao nhiệm vụ cho đội.');
+      setRefresh((v) => v + 1);
+      onOffered();
+    }).catch((cause) => {
+      autoOffered.current.delete(prepared.id);
+      setError(cause instanceof Error ? cause.message : 'Chưa giao được nhiệm vụ.');
+    });
+  }, [routed, prepared?.id, prepared?.status, prepared?.version]);
   useEffect(() => {
     if (teamId) setGroupOpen(false);
   }, [teamId]);
@@ -407,7 +426,7 @@ export function MissionPlanner<T extends RouteTeam>({
           <button
             type="button"
             className="button primary"
-            disabled={busy || !chosenTeam || (!prepared && !chosenTeam.suggested && !reason.trim())}
+            disabled={busy || !chosenTeam}
             onClick={() => (prepared ? setDraftId(prepared.id) : void create())}
           >
             {busy ? 'Đang tạo…' : !chosenTeam ? 'Xem tuyến (chưa chọn đội)' : prepared?.status === 'READY' ? `Xem tuyến và giao cho ${chosenTeam.team.name}`
