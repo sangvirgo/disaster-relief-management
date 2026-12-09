@@ -1,0 +1,330 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% Quy cách QĐ 449/QĐ-HV: A4; trên/dưới/phải 2 cm, trái 3 cm; header/footer cách mép 1 cm.
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=2cm,headheight=15pt,headsep=0.45cm,footskip=1cm]{geometry}
+\usepackage{fontspec}
+% Times New Roman theo quy cách; trên máy chưa có bản gốc thì dùng SVN-Times New Roman (đủ dấu tiếng Việt).
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFontExistsTF{SVN-Times New Roman}{\setmainfont{SVN-Times New Roman}}{\setmainfont{Liberation Serif}}}
+\usepackage{setspace}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage[xetex]{graphicx}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage[hyphens]{url}
+\urlstyle{same}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{newfloat}
+\usepackage{tocloft}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,shapes.multipart,arrows.meta,fit,backgrounds,calc}
+% Giữ kiểu chữ của mục lục, đồng thời cho phép bấm tên mục hoặc số trang để đi tới nội dung.
+\usepackage[unicode,pdfencoding=auto,hidelinks,linktoc=all]{hyperref}
+
+\DeclareFloatingEnvironment[within=chapter,fileext=lod,listname={DANH MỤC SƠ ĐỒ},name={Sơ đồ}]{diagram}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+% Paragraph: Justified; spacing before/after 3 pt; line spacing multiple 1,1--1,2.
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1cm}
+\setstretch{1.15}
+\justifying
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.25}
+
+% Tên chương: in hoa, in đậm, cỡ 14, căn giữa; đề mục trong chương in đậm, cỡ 13.
+\titleformat{\chapter}[block]
+  {\normalfont\bfseries\fontsize{14}{17}\selectfont\filcenter}
+  {\MakeUppercase{\chaptername~\thechapter:}}
+  {0.4em}
+  {\MakeUppercase}
+\titleformat{\section}
+  {\normalfont\bfseries\fontsize{13}{16}\selectfont}
+  {\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\normalfont\bfseries\fontsize{13}{16}\selectfont}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{14pt}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+% Header: trái "Đồ án tốt nghiệp Đại học", phải "Chương và tên chương".
+% Footer: trái tên sinh viên, tên lớp; phải số trang.
+\newcommand{\footerstudents}{Nguyễn Lưu Tấn Sang, Vũ Ngọc Sơn, Đỗ Xuân Trí – Lớp D22CQCNPM01-N}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Đồ án tốt nghiệp Đại học}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[L]{\footnotesize\footerstudents}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\chaptermark}[1]{\markboth{\ifnum\value{chapter}>0 \chaptername~\thechapter: \MakeUppercase{#1}\else #1\fi}{}}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[L]{\small Đồ án tốt nghiệp Đại học}
+  \fancyhead[R]{\small\nouppercase{\leftmark}}
+  \fancyfoot[L]{\footnotesize\footerstudents}
+  \fancyfoot[R]{\small\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+% Chú thích: bảng ghi phía trên, hình và sơ đồ ghi phía dưới; danh mục ghi BẢNG/SƠ ĐỒ/HÌNH.
+\captionsetup{font=normalsize,labelfont=bf,justification=centering,skip=6pt}
+\DeclareCaptionListFormat{listtable}{BẢNG~#2}
+\DeclareCaptionListFormat{listdiagram}{SƠ ĐỒ~#2}
+\DeclareCaptionListFormat{listfigure}{HÌNH~#2}
+\captionsetup[table]{listformat=listtable,position=top}
+\captionsetup[diagram]{listformat=listdiagram}
+\captionsetup[figure]{listformat=listfigure}
+
+% Mục lục theo Mẫu 5: tên chương và các phần lớn in hoa, in đậm, cỡ 12.
+\renewcommand{\cftchappresnum}{CHƯƠNG~}
+\renewcommand{\cftchapaftersnum}{:}
+\setlength{\cftchapnumwidth}{2.55cm}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftchapleader}{\bfseries\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{3pt}
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{\bfseries}
+\setlength{\cftsecindent}{0.5cm}
+\setlength{\cftsecnumwidth}{1.0cm}
+\setlength{\cftsubsecindent}{1.5cm}
+\setlength{\cftsubsecnumwidth}{1.3cm}
+\setlength{\cfttabindent}{0pt}
+\setlength{\cfttabnumwidth}{3.1cm}
+\setlength{\cftfigindent}{0pt}
+\setlength{\cftfignumwidth}{3.1cm}
+\makeatletter
+\AtBeginDocument{\let\l@diagram\l@figure}
+\makeatother
+
+\newcommand{\projecttitle}{Hệ thống quản lý ứng phó khẩn cấp và cứu trợ thiên tai}
+\newcommand{\advisorname}{ThS. Trương Thị Mỹ Ngọc}
+\newcommand{\reportyear}{2026}
+\newcommand{\frontchapter}[1]{%
+  \chapter*{#1}%
+  \phantomsection%
+  \addcontentsline{toc}{chapter}{#1}%
+  \markboth{#1}{}%
+}
+\newcommand{\pageheading}{\noindent\hfill\textbf{Trang}\par}
+\newcommand{\signdate}{ngày 10 tháng 12 năm 2026}
+\newcommand{\signspace}{\vspace{2.6cm}}
+\newcommand{\signatureblock}{%
+  \par\vspace{0.4cm}
+  \noindent\hfill\begin{minipage}{8cm}\centering
+    \textit{TPHCM, \signdate}\par
+    \textbf{ĐẠI DIỆN NHÓM SINH VIÊN}\par
+    \textit{(Ký và ghi rõ họ tên)}\par
+    \signspace
+  \end{minipage}\par
+}
+% Mẫu 1 (bìa và gáy) và Mẫu 2 (bìa phụ) dựng lại theo vị trí đo trên file quy cách:
+% BỘ KHOA HỌC VÀ CÔNG NGHỆ 14 đậm; HỌC VIỆN 16 đậm; gạch 16; ĐỒ ÁN / TỐT NGHIỆP ĐẠI HỌC 36 đậm;
+% Đề tài 16--30 đậm nghiêng; giáo viên hướng dẫn, nhóm sinh viên 13 đậm; dòng Mã SV 13; nơi, năm 13 đậm.
+\newcommand{\cpt}[2]{($(current page.north west)+({#1},{-(#2)})$)}
+\newcommand{\coverdashes}{-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}-{}}
+% #1 BỘ, #2 HỌC VIỆN, #3 gạch, #4 tâm logo, #5 ĐỒ ÁN, #6 TỐT NGHIỆP, #7 Đề tài, #8 GVHD, #9 nơi, năm (tọa độ y, cm).
+\newcommand{\coverbody}[9]{%
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#1} {\bfseries\fontsize{14}{16}\selectfont BỘ KHOA HỌC VÀ CÔNG NGHỆ};
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#2} {\bfseries\fontsize{16}{19}\selectfont HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG};
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#3} {\fontsize{16}{19}\selectfont\coverdashes};
+  \node[inner sep=0] at \cpt{10.97}{#4} {\includegraphics[height=3.05cm]{images/ptit-logo.jpg}};
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#5} {\bfseries\fontsize{36}{40}\selectfont ĐỒ ÁN};
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#6} {\bfseries\fontsize{36}{40}\selectfont TỐT NGHIỆP ĐẠI HỌC};
+  \node[anchor=north west,inner sep=0,text width=14.6cm] at \cpt{4.27}{#7} {%
+    \bfseries\itshape\fontsize{16}{22}\selectfont
+    Đề tài : “HỆ THỐNG QUẢN LÝ ỨNG PHÓ KHẨN CẤP\\
+    \phantom{Đề tài : “}VÀ CỨU TRỢ THIÊN TAI”};
+  \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8} {\bfseries\fontsize{13}{15}\selectfont
+    \makebox[5.2cm][l]{Giáo viên hướng dẫn}: \MakeUppercase{\advisorname}};
+  \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8+0.62} {\bfseries\fontsize{13}{15}\selectfont
+    \makebox[5.2cm][l]{Nhóm sinh viên thực hiện}:};
+  \foreach \msv/\hoten [count=\row] in {N22DCCN068/Nguyễn Lưu Tấn Sang,N22DCCN071/Vũ Ngọc Sơn,N22DCCN088/Đỗ Xuân Trí}{
+    \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8+0.62+0.69*\row} {\fontsize{13}{15}\selectfont Mã SV: \msv};
+    \node[anchor=base west,inner sep=0] at \cpt{11.89}{#8+0.62+0.69*\row} {\fontsize{13}{15}\selectfont Họ và tên: \hoten};
+  }
+  \node[anchor=base,inner sep=0] at \cpt{11.0}{#9} {\bfseries\fontsize{13}{15}\selectfont TP. HỒ CHÍ MINH, NĂM \reportyear};
+}
+\newcommand{\makeoutercover}{%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \begin{tikzpicture}[remember picture,overlay,line width=0.75pt]
+      \draw \cpt{3.42}{2.96} rectangle \cpt{19.86}{28.20};
+      % Gáy
+      \draw \cpt{1.50}{2.93} rectangle \cpt{2.79}{28.20};
+      \node[anchor=west,rotate=-90,inner sep=0] at \cpt{2.145}{3.90} {\fontsize{10}{12}\selectfont
+        \makebox[20.3cm][l]{NGUYỄN LƯU TẤN SANG – VŨ NGỌC SƠN – ĐỖ XUÂN TRÍ\hfill
+        CHUYÊN NGÀNH: CÔNG NGHỆ PHẦN MỀM\hfill 2022 – 2027}};
+      \node[align=center,inner sep=0] at \cpt{2.145}{25.75} {\fontsize{11}{13}\selectfont TP.\\HCM};
+      \coverbody{5.55}{6.20}{6.98}{8.87}{12.57}{14.07}{16.10}{20.68}{27.90}
+    \end{tikzpicture}
+  \end{titlepage}%
+}
+\newcommand{\makeinnercover}{%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \begin{tikzpicture}[remember picture,overlay,line width=0.75pt]
+      \draw \cpt{2.31}{2.61} rectangle \cpt{19.56}{27.48};
+      \coverbody{3.66}{4.29}{5.02}{7.55}{11.25}{12.71}{15.20}{19.80}{26.63}
+    \end{tikzpicture}
+  \end{titlepage}%
+}
+\newcommand{\mobilescreenshot}[3]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.39\textwidth,height=0.67\textheight,keepaspectratio]{#1}
+    \caption{#2}\label{#3}
+  \end{figure}%
+}
+\newcommand{\webscreenshot}[4][0.38]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth,height=#1\textheight,keepaspectratio]{#2}
+    \caption{#3}\label{#4}
+  \end{figure}%
+}
+
+% Danh mục tài liệu tham khảo theo Mẫu 10: đánh số 1., 2., ... và chia nhóm theo loại tài liệu.
+\makeatletter
+\renewcommand{\@biblabel}[1]{#1.}
+\newenvironment{reflist}{%
+  \list{\@biblabel{\@arabic\c@enumiv}}{%
+    \settowidth\labelwidth{\@biblabel{99}}%
+    \leftmargin\labelwidth\advance\leftmargin\labelsep
+    \usecounter{enumiv}%
+    \let\p@enumiv\@empty
+    \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+  \RaggedRight\clubpenalty4000\widowpenalty4000\sfcode`\.\@m}
+  {\endlist}
+\newcommand{\inserttoc}[1]{\@starttoc{#1}}
+\newcounter{refsaved}
+\makeatother
+
+\tikzset{
+  flowbox/.style={rectangle,draw,thick,fill=white,align=center,minimum width=3.7cm,minimum height=1.05cm,font=\small},
+  flowdecision/.style={diamond,draw,thick,fill=white,align=center,aspect=2.1,inner sep=1pt,font=\small},
+  flowarrow/.style={-{Stealth[length=2.6mm]},thick},
+  flowlabel/.style={font=\small\itshape,fill=white,inner sep=1.5pt},
+  database/.style={cylinder,shape border rotate=90,aspect=0.22,draw,thick,fill=white,align=center,minimum width=3.0cm,minimum height=1.45cm,font=\small},
+}
+% Ký hiệu cho sơ đồ ca sử dụng, sơ đồ tuần tự và sơ đồ trạng thái.
+\tikzset{
+  ucactor/.pic={
+    \draw[thick,fill=white] (0,0.62) circle (0.17);
+    \draw[thick] (0,0.45) -- (0,0.0) (-0.3,0.3) -- (0.3,0.3) (0,0.0) -- (-0.24,-0.4) (0,0.0) -- (0.24,-0.4);
+  },
+  usecase/.style={ellipse,draw,thick,fill=white,align=center,text width=3.4cm,inner sep=0pt,font=\footnotesize},
+  ucline/.style={thick},
+  ucrel/.style={-{Stealth[length=2.2mm]},dashed},
+  seqhead/.style={rectangle,draw,thick,fill=white,align=center,text width=2.1cm,minimum height=0.9cm,font=\footnotesize},
+  seqmsg/.style={-{Stealth[length=2.2mm]},thick},
+  seqret/.style={-{Straight Barb[length=2.2mm]},draw=black,line width=0.7pt,dashed},
+  seqlabel/.style={font=\scriptsize,execute at begin node={\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax},above,inner sep=1.5pt,align=center,text width=3.1cm,fill=none,text opacity=1},
+  seqframe/.style={draw=black,line width=0.8pt},
+  seqtag/.style={draw,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=2pt},
+  seqguard/.style={anchor=north west,font=\scriptsize\itshape,inner sep=2pt},
+  ststate/.style={rectangle,rounded corners=6pt,draw,thick,fill=white,align=center,minimum width=2.45cm,minimum height=1.05cm,font=\footnotesize},
+  starrow/.style={-{Stealth[length=2.4mm]},thick},
+  stlabel/.style={font=\scriptsize\itshape,fill=white,inner sep=1pt,align=center},
+  stinit/.style={circle,fill=black,inner sep=0pt,minimum size=0.3cm},
+  stfinal/.style={circle,draw,thick,inner sep=0pt,minimum size=0.36cm,path picture={\fill (path picture bounding box.center) circle (0.1cm);}},
+}
+\tikzset{
+  cls/.style={rectangle split,rectangle split parts=2,draw,thick,fill=white,font=\scriptsize,text width=3.5cm,align=left,inner sep=3pt,rectangle split part align={center,left}},
+  clsrel/.style={thick},
+  mult/.style={font=\scriptsize,inner sep=1pt,fill=white},
+  contbox/.style={rectangle,draw,thick,fill=white,align=center,font=\footnotesize,minimum height=1.1cm},
+  lanebox/.style={rectangle,draw,thick,fill=white,align=center,font=\scriptsize,text width=3.2cm,inner sep=3pt,minimum height=0.8cm},
+}
+% #1 tên nút, #2 tọa độ, #3 nhãn tác nhân
+\newcommand{\ucactor}[3]{%
+  \coordinate (#1) at (#2);
+  \pic at (#1) {ucactor};
+  \node[font=\footnotesize,align=center,anchor=north,inner sep=1pt,fill=white] at ($(#1)+(0,-0.45)$) {#3};
+}
+
+\begin{document}
+% Trang nhiệm vụ đề tài: có đủ chữ ký phê duyệt, giao nhiệm vụ.
+\pagenumbering{gobble}
+\markboth{PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI}{}
+\thispagestyle{plain}
+{\setstretch{1.0}
+\noindent\hspace*{-0.8cm}\begin{minipage}[t]{0.54\textwidth}\centering
+  \fontsize{10.5}{13}\selectfont \mbox{HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG}\\
+  CƠ SỞ TẠI THÀNH PHỐ HỒ CHÍ MINH\\
+  \textbf{KHOA CÔNG NGHỆ THÔNG TIN 2}\\[-4pt]
+  \rule{3.5cm}{0.4pt}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+  \fontsize{10.5}{13}\selectfont\textbf{\mbox{CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM}}\\
+  \textbf{Độc lập – Tự do – Hạnh phúc}\\[-4pt]
+  \rule{4.6cm}{0.4pt}\\[4pt]
+  \textit{TP. Hồ Chí Minh, \signdate}
+\end{minipage}\par}
+\vspace{0.6cm}
+\begin{center}
+  {\bfseries\fontsize{14}{17}\selectfont PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI\par}
+  \vspace{2pt}
+  {\bfseries ĐỒ ÁN TỐT NGHIỆP ĐẠI HỌC\par}
+\end{center}
+\vspace{0.2cm}
+{\setlength{\parskip}{3pt}
+\noindent\textbf{1. Tên đề tài:} \projecttitle.\par
+\noindent\textbf{2. Giảng viên hướng dẫn:} \advisorname.\par
+\noindent\textbf{3. Ngành:} Công nghệ thông tin; \textbf{Chuyên ngành:} Công nghệ phần mềm.\par
+\noindent\textbf{4. Nhóm sinh viên thực hiện:}\par
+\vspace{2pt}
+{\small\noindent\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}p{1.0cm}|>{\centering\arraybackslash}p{3.2cm}|Y|>{\centering\arraybackslash}p{3.8cm}|}
+  \hline
+  \textbf{STT} & \textbf{Mã SV} & \centering\arraybackslash\textbf{Họ và tên} & \textbf{Lớp} \\
+  \hline
+  1 & N22DCCN068 & Nguyễn Lưu Tấn Sang & D22CQCNPM01-N \\
+  \hline
+  2 & N22DCCN071 & Vũ Ngọc Sơn & D22CQCNPM01-N \\
+  \hline
+  3 & N22DCCN088 & Đỗ Xuân Trí & D22CQCNPM01-N \\
+  \hline
+\end{tabularx}\par}
+\vspace{2pt}
+\noindent\textbf{5. Nội dung nhiệm vụ:}
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+  \item Khảo sát nghiệp vụ tiếp nhận yêu cầu trợ giúp khẩn cấp, điều phối đội ứng cứu và quản lý cứu trợ hiện vật; xác định tác nhân, yêu cầu chức năng và phi chức năng.
+  \item Phân tích, thiết kế kiến trúc hệ thống gồm các dịch vụ quản lý tài khoản, ứng cứu và hậu cần cứu trợ; thiết kế cơ sở dữ liệu có hỗ trợ dữ liệu vị trí.
+  \item Xây dựng phần máy chủ, ứng dụng Web và ứng dụng di động cho người dân, đội cứu hộ, điều phối viên, quản lý vận hành và quản trị viên.
+  \item Kiểm thử, triển khai bản trình diễn; hoàn thiện quyển báo cáo, tài liệu đặc tả, thiết kế, ca kiểm thử, hướng dẫn cài đặt và hướng dẫn sử dụng.
+\end{itemize}
+\noindent\textbf{6. Sản phẩm cần nộp:} quyển đồ án tốt nghiệp, bản tóm tắt, mã nguồn và bản trình diễn hệ thống.\par
+}
+\vspace{0.5cm}
+{\setstretch{1.0}\small
+\noindent\begin{minipage}[t]{0.29\textwidth}\centering
+  \textbf{PHÊ DUYỆT}\\
+  \textbf{TRƯỞNG KHOA}\\
+  \textit{(Ký và ghi rõ họ tên)}\\
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\textwidth}\centering
+  \textbf{GIAO NHIỆM VỤ}\\
+  \textbf{\fontsize{10.5}{13}\selectfont\mbox{GIẢNG VIÊN HƯỚNG DẪN}}\\
+  \textit{(Ký và ghi rõ họ tên)}\\[2.6cm]
+  \textbf{\advisorname}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.36\textwidth}\centering
+  \textbf{NHẬN NHIỆM VỤ}\\
+  \textbf{ĐẠI DIỆN NHÓM SINH VIÊN}\\
+  \textit{(Ký và ghi rõ họ tên)}\\
+\end{minipage}\par}
+
+\clearpage
+\end{document}

@@ -4,6 +4,10 @@ These instructions apply only to files under `report/`. Follow the parent C48 `A
 
 ## Source authority
 
+### Academic review and separate assignment sheet (2026-12-09)
+
+The owner's latest instructions supersede the older report order and diagram framing below. `main.tex` excludes the task-assignment sheet; build `task-assignment.tex` separately for printing. Section 2.7 (implementation status) is removed. The report's operational workflow assigns donation counting to two distinct independent reviewers, never to the operations manager. Matching counts automatically approve and post accepted goods. Keep this allocation consistent in prose, UR-09, UC-12, the responsibility matrix and every diagram. This is a report-only decision; do not change application permissions as part of report editing. Sequence diagrams have no outer interaction border; retain UML alternative/optional fragment frames. Sequence 3.11 labels its lead actor `Đội trưởng đội tình nguyện`. Float-only diagram pages align at the top. Real flood photographs in Chapter 1 are attributed in the prose and bibliography, with provenance in `images/flood-photos-sources.md`.
+
 ### Diagram correction decision (2026-12-09)
 
 The owner explicitly expanded the scope to every Chapter 4 ERD (4.1–4.11): show table names and connectors/cardinalities only, with captions beginning `Sơ đồ ERD mức vật lý`. Do not re-include the old column/type PDF images. Current supply-request and return tables replace retired distribution/pickup-ticket tables. Use-case actors may be arranged on multiple sides to keep associations short. Sequence labels must not paint white masks over execution bars or frames; keep complete black rectangular outlines and black dashed lifelines/replies. This decision supersedes the previous three-figure-only scope.

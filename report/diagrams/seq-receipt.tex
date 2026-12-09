@@ -1,43 +1,42 @@
 \begin{tikzpicture}[scale=.91,transform shape,font=\small,gen/.style={-{Triangle[open,length=3mm,width=3mm]},thick}]
-\ucactor{h0}{0,0}{Quản lý\\vận hành}
-\draw[dashed,black,line width=0.55pt] (0,-0.95) -- (0,-16.8);
-\ucactor{h1}{3.6,0}{Người thẩm\\định}
-\draw[dashed,black,line width=0.55pt] (3.6,-0.95) -- (3.6,-16.8);
+\ucactor{h0}{0,0}{Người kiểm đếm 1}
+\draw[dashed,black,line width=0.55pt] (0,-0.95) -- (0,-17.8);
+\ucactor{h1}{3.6,0}{Người kiểm đếm 2}
+\draw[dashed,black,line width=0.55pt] (3.6,-0.95) -- (3.6,-17.8);
 \node[seqhead,text width=2.75cm] (h2) at (7.2,0) {Trình duyệt};
-\draw[dashed,black,line width=0.55pt] (7.2,-0.95) -- (7.2,-16.8);
+\draw[dashed,black,line width=0.55pt] (7.2,-0.95) -- (7.2,-17.8);
 \node[seqhead,text width=2.75cm] (h3) at (10.8,0) {Logistics API};
-\draw[dashed,black,line width=0.55pt] (10.8,-0.95) -- (10.8,-16.8);
+\draw[dashed,black,line width=0.55pt] (10.8,-0.95) -- (10.8,-17.8);
 \node[seqhead,text width=2.75cm] (h4) at (14.4,0) {CSDL Logistics};
-\draw[dashed,black,line width=0.55pt] (14.4,-0.95) -- (14.4,-16.8);
+\draw[dashed,black,line width=0.55pt] (14.4,-0.95) -- (14.4,-17.8);
 \draw[draw=black,fill=white,line width=0.75pt] (14.31,-3.74) rectangle (14.49,-4.96);
 \draw[draw=black,fill=white,line width=0.75pt] (14.31,-8.84) rectangle (14.49,-10.06);
 \draw[draw=black,fill=white,line width=.75pt] (7.11,-1.67) rectangle (7.29,-6.01);
-\draw[draw=black,fill=white,line width=.75pt] (7.11,-6.77) rectangle (7.29,-16.25);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-6.77) rectangle (7.29,-17.15);
 \draw[draw=black,fill=white,line width=.75pt] (10.71,-2.69) rectangle (10.89,-6.01);
-\draw[draw=black,fill=white,line width=.75pt] (10.71,-7.79) rectangle (10.89,-15.05);
+\draw[draw=black,fill=white,line width=.75pt] (10.71,-7.79) rectangle (10.89,-15.85);
 \draw[seqmsg] (0,-1.80) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {1. Nhập số lượng kiểm đếm} (7.2,-1.80);
 \draw[seqmsg] (7.2,-2.82) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {2. POST counts} (10.8,-2.82);
-\draw[seqmsg] (10.8,-3.84) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {3. Lưu bản đếm (PENDING\_REVIEW)} (14.4,-3.84);
+\draw[seqmsg] (10.8,-3.84) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {3. Lưu bản đếm\\Chờ đối chiếu} (14.4,-3.84);
 \draw[seqret] (14.4,-4.86) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {4. Bản đếm đã lưu} (10.8,-4.86);
 \draw[seqret] (10.8,-5.88) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {5. Kết quả kiểm đếm} (7.2,-5.88);
 \draw[seqmsg] (3.6,-6.90) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {6. Nhập số lượng đếm xác nhận} (7.2,-6.90);
 \draw[seqmsg] (7.2,-7.92) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {7. POST confirmations} (10.8,-7.92);
 \draw[seqmsg] (10.8,-8.94) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {8. Kiểm tra người đếm khác, đối chiếu} (14.4,-8.94);
 \draw[seqret] (14.4,-9.96) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {9. Kết quả đối chiếu} (10.8,-9.96);
-\draw[seqframe] (6.75,-10.55) rectangle (14.9,-15.25);
+\draw[seqframe] (6.75,-10.55) rectangle (14.9,-16.05);
 \node[seqtag] at (6.75,-10.55) {alt};
-\node[seqguard] at (7.5,-10.72) {[Khớp lần 1, đúng phiên bản]};
+\node[seqguard] at (7.5,-10.72) {[Khớp, phiên bản hợp lệ]};
 \draw[seqmsg] (10.8,-11.75) -- node[seqlabel,text width=3.2cm,font=\footnotesize] {10.1. Duyệt, cộng tồn, ghi RECEIPT} (14.4,-11.75);
 \draw[seqret] (10.8,-12.75) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11.1. 200: khớp, đã ghi sổ (POSTED)} (7.2,-12.75);
 \draw[dashed,black] (6.75,-13.25)--(14.9,-13.25);
-\node[seqguard] at (7.5,-13.42) {[Lệch số lượng hoặc phiên bản đã đổi]};
-\draw[seqret] (10.8,-14.65) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11.2. 200: lệch (COUNTING) / 409} (7.2,-14.65);
-\draw[seqret] (7.2,-16.10) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {12. Hiển thị kết quả tương ứng} (3.6,-16.10);
+\node[seqguard,text width=3cm,align=left] at (7.5,-13.42) {[Không khớp /\\lỗi phiên bản]};
+\draw[seqret] (10.8,-15.35) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11.2. Đếm lại /\\tải lại dữ liệu} (7.2,-15.35);
+\draw[seqret] (7.2,-17.00) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {12. Hiển thị kết quả tương ứng} (3.6,-17.00);
 \draw[draw=black,line width=0.75pt] (14.31,-3.74) rectangle (14.49,-4.96);
 \draw[draw=black,line width=0.75pt] (14.31,-8.84) rectangle (14.49,-10.06);
 \draw[draw=black,line width=.75pt] (7.11,-1.67) rectangle (7.29,-6.01);
-\draw[draw=black,line width=.75pt] (7.11,-6.77) rectangle (7.29,-16.25);
+\draw[draw=black,line width=.75pt] (7.11,-6.77) rectangle (7.29,-17.15);
 \draw[draw=black,line width=.75pt] (10.71,-2.69) rectangle (10.89,-6.01);
-\draw[draw=black,line width=.75pt] (10.71,-7.79) rectangle (10.89,-15.05);
-\node[draw=black,line width=0.8pt,inner sep=3mm,fit=(current bounding box)] {};
+\draw[draw=black,line width=.75pt] (10.71,-7.79) rectangle (10.89,-15.85);
 \end{tikzpicture}

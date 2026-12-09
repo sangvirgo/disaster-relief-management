@@ -8,10 +8,18 @@
 \pic at (user) {ucactor};
 \node[font=\footnotesize,anchor=west] at (.55,2.1) {Người dùng};
 \draw[ucline] ($(user)+(0,-.4)$)--(0,.7);
-\ucactor{citizen}{-6.7,-6}{Người dân}
-\ucactor{operations}{6.7,-6}{Quản lý\\vận hành}
-\ucactor{reviewer}{-6.7,-15}{Người thẩm\\định}
-\ucactor{admin}{6.7,-15}{Quản trị\\viên}
+\coordinate (citizen) at (-6.7,-6);
+\pic at (citizen) {ucactor};
+\node[font=\footnotesize,align=center,anchor=south] at ($(citizen)+(0,.88)$) {Người dân};
+\coordinate (operations) at (6.7,-6);
+\pic at (operations) {ucactor};
+\node[font=\footnotesize,align=center,anchor=south] at ($(operations)+(0,.88)$) {Quản lý\\vận hành};
+\coordinate (reviewer) at (-6.7,-15);
+\pic at (reviewer) {ucactor};
+\node[font=\footnotesize,align=center,anchor=south] at ($(reviewer)+(0,.88)$) {Người thẩm\\định};
+\coordinate (admin) at (6.7,-15);
+\pic at (admin) {ucactor};
+\node[font=\footnotesize,align=center,anchor=south] at ($(admin)+(0,.88)$) {Quản trị\\viên};
 \node[usecase,text width=2.1cm] (login) at (-3.45,-1.1) {Đăng nhập};
 \draw[ucline] (0,.7) -- (login.north);
 \node[usecase,text width=2.1cm] (profile) at (0,-1.1) {Hồ sơ cá nhân};
@@ -34,17 +42,17 @@
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o1.east);
 \node[usecase] (o2) at (2.65,-5.2) {UC-09\\Kho, hàng, đơn vị};
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o2.east);
-\node[usecase] (o3) at (2.65,-6.9) {UC-12\\Kiểm đếm hàng};
+\node[usecase] (o3) at (2.65,-6.9) {Quản lý định mức};
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o3.east);
 \node[usecase] (o4) at (2.65,-8.6) {UC-13\\Giao hàng tại kho};
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o4.east);
 \node[usecase] (o5) at (2.65,-10.3) {Xác nhận trả,\\điều chỉnh tồn};
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o5.east);
-\node[usecase] (r1) at (-2.65,-12.5) {UC-12\\Đếm xác nhận};
+\node[usecase] (r1) at (-2.65,-12.5) {UC-12\\Kiểm đếm độc lập};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r1.west);
 \node[usecase] (r2) at (-2.65,-14.2) {Duyệt / từ chối biên nhận};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r2.west);
-\node[usecase] (r3) at (-2.65,-15.9) {Ghi sổ nhập kho};
+\node[usecase] (r3) at (-2.65,-15.9) {Theo dõi biên nhận};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r3.west);
 \node[usecase] (r4) at (-2.65,-17.6) {Xử lý hàng tạm giữ};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r4.west);
