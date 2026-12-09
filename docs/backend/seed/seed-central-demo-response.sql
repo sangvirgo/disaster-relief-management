@@ -11,33 +11,15 @@ INSERT INTO central_hub VALUES
   (5, 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
   (6, 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
 
--- Slots 1-12 sit within about 1 km of the hub so they can be grouped. Slots 13-18 are unverified and scattered inland.
+-- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped; 8 is unverified; 19-21 are one incident reported three times.
 CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
   dlon float8, dlat float8, people int, note text) ON COMMIT DROP;
 INSERT INTO central_case VALUES
   (1,  'FLOOD',     'TRIAGED',   'P1', true,  false,  0.0000,  0.0000, 4, 'Nước ngập quá ngực, người già mắc kẹt trong nhà.'),
   (2,  'FLOOD',     'TRIAGED',   'P1', true,  true,   0.0020,  0.0010, 5, 'Gia đình có trẻ sơ sinh cần sơ tán gấp, đã hết nước uống.'),
   (3,  'FLOOD',     'TRIAGED',   'P2', true,  false, -0.0020,  0.0015, 3, 'Nước đang lên, cần xuồng đưa đi sơ tán.'),
-  (4,  'FLOOD',     'TRIAGED',   'P3', true,  false,  0.0015, -0.0020, 2, 'Nhà ngập tầng trệt, cần hỗ trợ di chuyển.'),
   (5,  'FLOOD',     'TRIAGED',   'P2', false, true,  -0.0015, -0.0015, 6, 'Cần gạo, mì gói và nước đóng chai cho 6 người.'),
-  (6,  'FLOOD',     'TRIAGED',   'P3', false, true,   0.0035,  0.0000, 4, 'Hết lương thực, cần gạo và nước uống.'),
-  (7,  'FLOOD',     'TRIAGED',   'P2', true,  true,   0.0000,  0.0035, 4, 'Cần đưa người bệnh ra ngoài và tiếp tế chăn, nước.'),
-  (8,  'FLOOD',     'SUBMITTED', NULL, true,  false, -0.0035,  0.0000, 3, 'Nước tràn vào nhà, xin hỗ trợ.'),
-  (9,  'FLOOD',     'SUBMITTED', NULL, false, true,   0.0000, -0.0035, 5, 'Khu trọ bị cô lập, cần mì gói và nước.'),
-  (10, 'MEDICAL',   'TRIAGED',   'P2', true,  false,  0.0045,  0.0025, 1, 'Người cao tuổi khó thở, cần sơ cứu.'),
-  (11, 'TRAPPED',   'TRIAGED',   'P3', true,  false, -0.0045, -0.0025, 2, 'Hai người kẹt trên gác, chưa ra được.'),
-  (12, 'LANDSLIDE', 'TRIAGED',   'P3', true,  false, -0.0050,  0.0040, 3, 'Đất đá sạt xuống chặn lối vào nhà.');
-INSERT INTO central_case
-SELECT 13 + n,
-       (ARRAY['FLOOD','FLOOD','STORM','MEDICAL','TRAPPED','SUPPLY_SHORTAGE'])[1 + n % 6],
-       'SUBMITTED', NULL, n % 6 <> 5, n % 6 = 5 OR n % 4 = 0,
-       spread.dlon, spread.dlat, 1 + n % 6,
-       (ARRAY['Nước dâng nhanh quanh nhà, cần kiểm tra.','Ngập đường vào xóm, cần hỗ trợ.','Gió làm tốc mái, cần chỗ trú.',
-              'Có người sốt cao, đường bị ngập.','Người nhà chưa thoát ra được.','Cần gạo và nước uống cho gia đình.'])[1 + n % 6]
-  FROM (VALUES
-    (0, -0.0130, 0.0090), (1, -0.0270, -0.0140), (2, -0.0190, 0.0310),
-    (3, -0.0420, 0.0060), (4, -0.0110, -0.0230), (5, -0.0340, 0.0220)
-  ) AS spread(n, dlon, dlat);
+  (8,  'FLOOD',     'SUBMITTED', NULL, true,  false, -0.0035,  0.0000, 3, 'Nước tràn vào nhà, xin hỗ trợ.');
 -- Three reports of one incident (same category and needs, similar text, within 200 m) for the duplicate-merge demo.
 INSERT INTO central_case VALUES
   (19, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0080, -0.0060, 5, 'Gia đình kẹt trên mái nhà cạnh chợ, nước đang lên nhanh, cần xuồng.'),
