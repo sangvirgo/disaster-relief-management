@@ -559,10 +559,12 @@ export interface DonationDrive {
   closes_at?: string | null;
   status: 'OPEN';
   campaign_status?: 'ACTIVE' | 'PAUSED' | 'CLOSED' | null;
+  campaign_status_at?: string | null;
   /** Only when the list was requested with a position; null when the warehouse hides its location. */
   distance_m?: number | null;
   items: DonationDriveItem[];
   accepted_total?: string;
+  created_at?: string;
   generated_at?: string;
 }
 
@@ -723,6 +725,12 @@ export type ReceiptLineFlag =
   | 'UNIT_OR_SCALE_ERROR'
   | 'EXPIRING_SOON';
 
+export interface StaffDonationDeliveryItemSummary {
+  item_name: string;
+  unit_name: string;
+  quantity: string;
+}
+
 export interface StaffDonationDelivery {
   id: string;
   drive_id: string;
@@ -737,6 +745,8 @@ export interface StaffDonationDelivery {
   version: number;
   receipt_id: string | null;
   created_at: string;
+  declared_items?: StaffDonationDeliveryItemSummary[];
+  accepted_items?: StaffDonationDeliveryItemSummary[];
 }
 
 export interface DonationReceiptLine {

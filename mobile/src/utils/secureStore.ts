@@ -1,5 +1,32 @@
-import * as SecureStore from 'expo-secure-store';
+import * as ExpoSecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import { Platform } from 'react-native';
+
+const SecureStore = Platform.OS === 'web'
+  ? {
+      getItemAsync: async (key: string): Promise<string | null> => {
+        try {
+          return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+        } catch {
+          return null;
+        }
+      },
+      setItemAsync: async (key: string, value: string): Promise<void> => {
+        try {
+          if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+        } catch {
+          // Ignore storage quota / privacy mode failures on web preview.
+        }
+      },
+      deleteItemAsync: async (key: string): Promise<void> => {
+        try {
+          if (typeof window !== 'undefined') window.localStorage.removeItem(key);
+        } catch {
+          // Ignore storage cleanup failures on web preview.
+        }
+      },
+    }
+  : ExpoSecureStore;
 import {
   CreateProxySOSPayload,
   CreateSOSPayload,

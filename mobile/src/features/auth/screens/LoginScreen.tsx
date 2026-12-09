@@ -233,7 +233,7 @@ export const LoginScreen: React.FC = () => {
         </View>
         <Text style={styles.brandTitle}>Reliva</Text>
         <Text style={styles.subtitle}>
-          Đăng nhập với tài khoản công dân hoặc thành viên đội cứu hộ.
+          Đăng nhập với tài khoản công dân, thành viên đội cứu hộ hoặc người duyệt quyên góp.
         </Text>
       </View>
 

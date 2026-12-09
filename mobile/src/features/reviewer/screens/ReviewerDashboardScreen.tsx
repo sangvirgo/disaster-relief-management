@@ -331,7 +331,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       Alert.alert(
         resolveDecision === 'ALLOW_RECOUNT' ? 'Đã cho phép đếm lại' : 'Đã giải quyết khiếu nại',
         resolveDecision === 'ALLOW_RECOUNT'
-          ? 'Khiếu nại chuyển sang chờ đếm lại. Chỉ cần một người không liên quan đếm lại một lần.'
+          ? 'Khiếu nại chuyển sang chờ đếm lại. Một người duyệt khác (không liên quan và khác người vừa cho phép) sẽ đếm lại một lần; kết quả đếm lại là chốt cuối cùng và tự động điều chỉnh tồn kho đã ghi sổ.'
           : 'Kết quả xử lý đã được ghi nhận và thông báo tới người quyên góp.',
       );
       await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
@@ -346,28 +346,56 @@ export const ReviewerDashboardScreen: React.FC = () => {
     setRecountLoading(true);
     try {
       const [drive, catalog] = await Promise.all([
-        LogisticsApi.getDonationDriveDetail(item.drive_id),
+        LogisticsApi.getDonationDriveDetail(item.drive_id).catch(() => null),
         LogisticsApi.getCatalogItems().catch(() => [] as CatalogItemOption[]),
       ]);
       setRecountCatalog(catalog);
-      setRecountLines(
-        (drive.items ?? []).map((driveItem) => {
-          const matched = catalog.find((c) => c.id === driveItem.item_id);
-          return {
-            item_id: driveItem.item_id,
-            item_name: driveItem.item_name || 'Vật phẩm',
-            unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
-            unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
-            declared_quantity: null,
-            counted_quantity: '',
-            accepted_quantity: '',
-            held_quantity: '0',
-            rejected_quantity: '0',
-            condition_note: '',
-            expiry_date: '',
-          };
-        }),
-      );
+
+      let initialLines: EditableCountLine[] = (drive?.items ?? []).map((driveItem) => {
+        const matched = catalog.find((c) => c.id === driveItem.item_id);
+        return {
+          item_id: driveItem.item_id,
+          item_name: driveItem.item_name || driveItem.name || matched?.name || 'Vật phẩm',
+          unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
+          unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
+          declared_quantity: null,
+          counted_quantity: '',
+          accepted_quantity: '',
+          held_quantity: '0',
+          rejected_quantity: '0',
+          condition_note: '',
+          expiry_date: '',
+        };
+      });
+
+      // Khi đợt tiếp nhận đã tạm dừng hoặc đóng, API công khai trả 404.
+      // Lấy danh sách vật phẩm từ biên nhận hiện tại (ẩn số lượng cũ để đảm bảo đếm lại độc lập).
+      if (initialLines.length === 0) {
+        try {
+          const deliveryPage = await LogisticsApi.getDonationDeliveries({ q: item.public_code, limit: 5 });
+          const delivery = deliveryPage.items.find((d) => d.id === item.delivery_id);
+          if (delivery?.receipt_id) {
+            const receiptDetail = await LogisticsApi.getDonationReceipt(delivery.receipt_id);
+            initialLines = (receiptDetail.count?.lines ?? []).map((line) => ({
+              item_id: line.item_id,
+              item_name: line.item_name || 'Vật phẩm',
+              unit_name: line.unit_name || 'đơn vị',
+              unit_scale: Number(line.unit_scale ?? 0),
+              declared_quantity: null,
+              counted_quantity: '',
+              accepted_quantity: '',
+              held_quantity: '0',
+              rejected_quantity: '0',
+              condition_note: '',
+              expiry_date: '',
+            }));
+          }
+        } catch {
+          // Giữ danh sách trống để người duyệt thêm trực tiếp từ danh mục catalog.
+        }
+      }
+
+      setRecountLines(initialLines);
       setRecountingDispute(item);
     } catch (err) {
       Alert.alert('Không thể mở form đếm lại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
@@ -384,9 +412,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
       setRecountingDispute(null);
       Alert.alert(
         'Đã ghi nhận kết quả đếm lại',
-        result.recount_matched
-          ? 'Số liệu đếm lại trùng khớp với kết quả đã ghi sổ. Khiếu nại đã được đóng.'
-          : 'Số liệu đếm lại có chênh lệch so với kết quả đã ghi sổ; đã ghi nhận để kho đối soát. Khiếu nại đã được đóng.',
+        result.resolution_note?.trim()
+          || (result.recount_matched
+            ? 'Số liệu đếm lại trùng khớp với kết quả đã ghi sổ. Khiếu nại đã được đóng.'
+            : 'Đã ghi nhận kết quả đếm lại và điều chỉnh tồn kho theo số liệu chốt cuối cùng. Khiếu nại đã được đóng.'),
       );
       await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
     } catch (err) {
@@ -571,6 +600,24 @@ export const ReviewerDashboardScreen: React.FC = () => {
                         {item.warehouse_name}
                       </Text>
                     </View>
+
+                    {(() => {
+                      const summaryItems = item.accepted_items?.length
+                        ? item.accepted_items
+                        : item.declared_items;
+                      if (!summaryItems?.length) return null;
+                      const prefix = item.accepted_items?.length ? 'Đã nhập' : 'Khai báo';
+                      const text = summaryItems
+                        .slice(0, 3)
+                        .map((entry) => `${entry.item_name} (${entry.quantity} ${entry.unit_name})`)
+                        .join(', ');
+                      const suffix = summaryItems.length > 3 ? ` +${summaryItems.length - 3}` : '';
+                      return (
+                        <Text style={styles.metaText} numberOfLines={1}>
+                          {prefix}: {text}{suffix}
+                        </Text>
+                      );
+                    })()}
 
                     <View style={styles.recordFooter}>
                       <View style={{ flex: 1 }}>
