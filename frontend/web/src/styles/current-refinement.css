@@ -178,11 +178,12 @@ dialog.record-detail-dialog :is(form,fieldset,input,textarea,select,section,div)
 dialog.record-detail-dialog :is(form,fieldset) { min-width: 0; max-width: 100%; }
 dialog.record-detail-dialog:not(.detail-surface--contained):not(.supply-dialog):not(.team-member-dialog):not(.operations-management-dialog) > .detail-surface-header,
 dialog.record-detail-dialog:not(.detail-surface--contained):not(.supply-dialog):not(.team-member-dialog):not(.operations-management-dialog) > .admin-detail-heading {
-  margin: calc(-1 * var(--detail-dialog-padding, 28px)) calc(-1 * var(--detail-dialog-padding, 28px)) 16px;
+  margin: calc(-1 * var(--detail-dialog-padding, 28px)) calc(-1 * var(--detail-dialog-padding, 28px)) 20px;
   top: 0;
-  padding: 18px var(--detail-dialog-padding, 28px);
+  padding: 16px var(--detail-dialog-padding, 28px);
   gap: 12px;
   background: var(--color-surface-card, #fff);
+  border-bottom: 1px solid var(--color-surface-border, #dce4ee);
 }
 /* Cover the dialog's padding above sticky headers while the dialog itself scrolls. */
 dialog.record-detail-dialog:not(.detail-surface--contained) > :is(.detail-surface-header, .admin-detail-heading)::before {
@@ -193,17 +194,9 @@ dialog.record-detail-dialog:not(.detail-surface--contained) > :is(.detail-surfac
   background: var(--color-surface-card, #fff);
   pointer-events: none;
 }
-/* The body scrolls behind sticky headings. Cover their bottom margin as well. */
+/* Do not hang a bottom mask over the first form field below sticky headings. */
 dialog.record-detail-dialog:not(.detail-surface--contained):not(.operations-management-dialog) > :is(.detail-surface-header, .admin-detail-heading)::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 18px;
-  background: var(--color-surface-card, #fff);
-  border-bottom: 1px solid var(--color-surface-border, #dce4ee);
-  pointer-events: none;
+  content: none;
 }
 dialog.record-detail-dialog.donation-tracking-dialog,
 dialog.record-detail-dialog.tracking-update-dialog { --detail-dialog-padding: 24px; }

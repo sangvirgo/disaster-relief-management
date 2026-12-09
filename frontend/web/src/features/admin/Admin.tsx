@@ -51,7 +51,6 @@ const subCoordinatorHint = 'Điều phối viên phụ tự chọn chiến dịc
 function grantScopeLabel(grant: { role_code: string; scope_type: string; campaign_id?: string | null }): string {
   return grant.role_code === 'COORDINATOR' && grant.scope_type === 'CAMPAIGN' && !grant.campaign_id ? subCoordinatorLabel : label(grant.scope_type);
 }
-const systemOperationsWarning = 'Phạm vi toàn hệ thống cho quản lý vận hành: người này sẽ điều khiển TẤT CẢ chiến dịch (tiếp nhận quyên góp, giao hàng cho đội cứu hộ và đối soát), cùng danh mục và kho. Chỉ chọn khi thật sự cần; nên chọn phạm vi chiến dịch.';
 const roleHints: Record<string, string> = {
   CITIZEN: 'Gửi SOS, theo dõi tiến độ và đóng góp hàng cứu trợ.',
   VOLUNTEER: 'Nhận nhiệm vụ cứu hộ; có thể được chọn làm đội trưởng khi tạo đội.',
@@ -607,11 +606,9 @@ export function Admin({ page }: { page: string }) {
                     path: `/users/${detail.id}/grants`,
                     hideTitle: true,
                     warningFor: (values) => {
-                      const scopeDetails = [
-                        values.campaign_id && `Chiến dịch ${campaignName(values.campaign_id)}`,
-                      ].filter(Boolean).join(' · ');
-                      const scopeName = values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorLabel : label(values.scope_type);
-                      return `Cấp quyền ${label(values.role_code)} · ${scopeName}${scopeDetails ? ` · ${scopeDetails}` : ''} cho ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
+                      const effectiveScope = values.role_code === 'COORDINATOR' ? (values.scope_type || 'SYSTEM') : 'SYSTEM';
+                      const scopeName = effectiveScope === SUB_COORDINATOR_SCOPE ? subCoordinatorLabel : label('SYSTEM');
+                      return `Cấp quyền ${label(values.role_code)} · ${scopeName} cho ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
                     },
                     fields: [
                       {
@@ -623,36 +620,28 @@ export function Admin({ page }: { page: string }) {
                           .map((value) => ({ value, label: label(value) })),
                         emptyLabel: 'Chọn vai trò',
                         hintFor: (values) => roleHints[values.role_code],
-                        resetOnChange: ['scope_type', 'campaign_id'],
+                        resetOnChange: ['scope_type'],
                       },
                       {
                         name: 'scope_type',
                         label: 'Phạm vi',
                         type: 'select',
                         required: true,
-                        defaultFor: (values) => (values.role_code === 'OPERATIONS_MANAGER' ? 'CAMPAIGN' : undefined),
-                        // A coordinator is either primary (SYSTEM) or a sub-coordinator that chooses its campaigns itself:
-                        // COORDINATOR at CAMPAIGN scope without a campaign. Same role, fewer rights; no campaign code to enter.
+                        visibleWhen: { field: 'role_code', value: 'COORDINATOR' },
+                        defaultFor: (values) => (values.role_code ? 'SYSTEM' : undefined),
+                        // Only COORDINATOR can choose between primary (SYSTEM) and sub-coordinator (self-chosen campaigns).
+                        // All other roles default to SYSTEM and hide the scope selector.
                         optionsFor: (values) => values.role_code === 'COORDINATOR'
                           ? [{ value: 'SYSTEM', label: 'Toàn hệ thống (điều phối viên chính)' }, { value: SUB_COORDINATOR_SCOPE, label: subCoordinatorLabel }]
-                          : (['ADMIN', 'CITIZEN', 'VOLUNTEER'].includes(values.role_code)
-                            ? ['SYSTEM']
-                            : values.role_code ? ['SYSTEM', 'CAMPAIGN'] : []
-                          ).map((value) => ({ value, label: label(value) })),
-                        hintFor: (values) => values.role_code === 'OPERATIONS_MANAGER' && values.scope_type === 'SYSTEM' ? systemOperationsWarning
-                          : values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorHint : undefined,
-                        resetOnChange: ['campaign_id'],
+                          : [{ value: 'SYSTEM', label: label('SYSTEM') }],
+                        hintFor: (values) => values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorHint : undefined,
                       },
-                      campaignOptions.length
-                        ? { name: 'campaign_id', label: 'Chiến dịch', type: 'select', required: true, searchable: true, options: campaignOptions, emptyLabel: 'Chọn chiến dịch', visibleWhen: { field: 'scope_type', value: 'CAMPAIGN' } }
-                        : { name: 'campaign_id', label: 'Chiến dịch', type: 'reference', required: true, visibleWhen: { field: 'scope_type', value: 'CAMPAIGN' }, placeholder: 'Dán mã chiến dịch cần cấp quyền' },
                       { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 500,
                         placeholder: 'Ghi thêm thông tin nếu cần' },
                     ],
                     build: (values) => ({
                       role_code: values.role_code,
-                      scope_type: values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : values.scope_type,
-                      ...(values.scope_type === 'CAMPAIGN' ? { campaign_id: values.campaign_id } : {}),
+                      scope_type: values.role_code === 'COORDINATOR' && values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : 'SYSTEM',
                       reason: values.reason?.trim() || 'Cấp quyền theo thao tác của quản trị viên.',
                     }),
                   }}

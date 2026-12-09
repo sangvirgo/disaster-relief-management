@@ -247,14 +247,16 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
-            {item.notice_type === 'TEAM_INVITATION' && typeof item.payload.invitation_id === 'string' && (item.payload.status === 'PENDING' || !item.payload.status) && <>
-              <button type="button" className="button primary" disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'accept')}>
-                {invitationBusyId === item.payload.invitation_id ? 'Đang xử lý…' : 'Đồng ý gia nhập'}
-              </button>
-              <button type="button" className="button secondary" disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'decline')}>
-                Từ chối
-              </button>
-            </>}
+            {item.notice_type === 'TEAM_INVITATION' && typeof item.payload.invitation_id === 'string' && (item.payload.status === 'PENDING' || !item.payload.status) && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap' }}>
+                <button type="button" className="button primary" style={{ whiteSpace: 'nowrap' }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'accept')}>
+                  {invitationBusyId === item.payload.invitation_id ? 'Đang xử lý…' : 'Đồng ý gia nhập'}
+                </button>
+                <button type="button" className="button danger" style={{ whiteSpace: 'nowrap' }} disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'decline')}>
+                  Từ chối
+                </button>
+              </div>
+            )}
             {typeof item.payload.draft_id === 'string' && <button type="button" className="button secondary" onClick={() => void openNotice(item, () => { const url = new URL(location.href); url.searchParams.set('mission_draft', String(item.payload.draft_id)); location.assign(url.toString()); })}>Mở nhiệm vụ đã chuẩn bị</button>}
             {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenRequest(item.payload.request_id as string))}>Mở hồ sơ SOS</button>}
             {onTrackCode && typeof item.payload.tracking_code === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onTrackCode(item.payload.tracking_code as string))}>Xem tiến độ SOS</button>}

@@ -1864,14 +1864,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {Boolean(candidates?.items.length) && <>
-                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 6]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric" title="Điểm 0–100: gần SOS (50), còn sức làm việc (30), vị trí mới (20). Chỉ để tham khảo.">Điểm phù hợp</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 5]} className="workspace-table dispatch-table">
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Gợi ý</th><th scope="col" className="numeric" title="Điểm 0–100: gần SOS (50), còn sức làm việc (30), vị trí mới (20). Chỉ để tham khảo.">Điểm phù hợp</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ trong 24 giờ qua / 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24h / 7 ngày</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{[...(routePick ? routePick.items ?? [] : candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
                       return <Fragment key={candidate.team.id}>
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
-                      <th scope="row"><strong>{candidate.team.name}</strong><small>{candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}{candidate.team.reporting_mode === 'COORDINATOR' ? ' · Báo qua điều phối' : ''}</small>
+                      <th scope="row">
+                        <strong>{candidate.team.name}</strong>
                         {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
                         {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
@@ -1879,10 +1880,18 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           {historyExpanded ? 'Ẩn lịch sử đội' : 'Xem ' + candidate.recent_history.length + ' nhiệm vụ gần đây'}
                         </button>}
                       </th>
+                      <td>
+                        <span className={`badge ${candidate.suggested ? 'badge--success' : candidate.in_band ? 'badge--info' : ''}`}>
+                          {candidate.suggested ? 'Đề xuất phù hợp' : candidate.in_band ? 'Trong nhóm gần' : 'Ngoài nhóm gần'}
+                        </span>
+                        {candidate.team.reporting_mode === 'COORDINATOR' && <small style={{ display: 'block', marginTop: 4 }}>Báo qua điều phối</small>}
+                      </td>
                       <td className="numeric"><strong className={`fit-score ${(candidate.fit_score ?? 0) >= 70 ? 'fit-score--high' : (candidate.fit_score ?? 0) >= 45 ? 'fit-score--mid' : 'fit-score--low'}`}>{candidate.fit_score ?? '—'}</strong></td>
-                      <td className="numeric">{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</td>
-                      <td>{candidate.position_age_s === null ? 'Chưa có' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</td>
-                      <td className="numeric">{candidate.recent_missions_24h}</td><td className="numeric">{candidate.recent_missions_7d}</td>
+                      <td className="numeric">
+                        <div>{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</div>
+                        <small>{candidate.position_age_s === null ? 'Chưa có GPS' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</small>
+                      </td>
+                      <td className="numeric">{candidate.recent_missions_24h} / {candidate.recent_missions_7d}</td>
                       <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
                         aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
                         {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn đội'}
