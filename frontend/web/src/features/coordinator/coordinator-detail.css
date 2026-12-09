@@ -562,6 +562,8 @@
 /* External teams panel (teams without accounts). */
 .external-teams { display: grid; gap: 10px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; background: var(--color-surface-card); }
 .external-teams__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.external-teams__tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.external-teams-toggle { display: flex; justify-content: flex-start; margin-top: 8px; }
 .external-teams__head h3 { margin: 0; font-size: 15px; }
 .external-teams__head p { margin: 2px 0 0; font-size: 13px; }
 .external-teams__empty { margin: 0; padding: 12px; border-radius: 10px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 13.5px; }

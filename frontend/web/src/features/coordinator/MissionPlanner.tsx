@@ -289,7 +289,8 @@ export function MissionPlanner<T extends RouteTeam>({
         </label>
       )}
       {!anchor.campaign_id ? (
-        <p className="muted">{nearby.grouping_reason === 'CAMPAIGN_PAUSED' ? 'Chiến dịch trong khu vực đang tạm dừng nên chưa thể gộp SOS.' : 'SOS chưa thuộc chiến dịch nên chỉ giao riêng, không gộp tuyến.'}</p>
+        // The campaign banner above already says this SOS has no campaign; only a paused campaign needs a note here.
+        nearby.grouping_reason === 'CAMPAIGN_PAUSED' && <p className="muted">Chiến dịch trong khu vực đang tạm dừng nên chưa thể gộp SOS.</p>
       ) : (
         <details className="mission-planner__group" open={groupOpen} onToggle={(e) => setGroupOpen(e.currentTarget.open)}>
           <summary>
@@ -760,16 +761,17 @@ export function PreparedMissionDialog({
 }) {
   const [draft, setDraft] = useState<PreparedMission | null>(null);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
     const load = () => {
       void api<PreparedMission>('response', '/mission-drafts/' + id)
         .then((d) => {
-          if (live) setDraft(d);
+          if (live) { setDraft(d); setLoadError(''); }
         })
         .catch((e) => {
-          if (live) setError(e.message);
+          if (live) setLoadError(e.message);
         });
     };
     load();
@@ -868,9 +870,9 @@ export function PreparedMissionDialog({
           )}
         </>
       )}
-      {error && (
+      {(error || (!draft && loadError)) && (
         <p role="alert" className="notice error">
-          {error}
+          {error || `${loadError} Hệ thống đang tự tải lại.`}
         </p>
       )}
     </DetailSurface>
