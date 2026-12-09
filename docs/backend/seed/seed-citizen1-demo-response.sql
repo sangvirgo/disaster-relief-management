@@ -1,7 +1,7 @@
 -- Demo SOS owned by citizen1 for the 12-minute defense, in every state the demo needs. Synthetic records only.
 -- Additive and idempotent (rows whose tracking code already exists are skipped). Run after the central demo seed.
 --
--- The tracking code is the note. Letters say what the SOS is for; read DEMO_SOS_CITIZEN1.md before the demo.
+-- The tracking code is the note. Letters say what the SOS is for; read TEST_ACCOUNTS.md (section 3) before the demo.
 --   C48GA00001-00004  Da Nang, TRIAGED floods within ~600 m: group A to MERGE into one route (0001 is the only P1, 0004 is a spare)
 --   C48GB00001-00003  Da Nang east, TRIAGED floods within ~500 m: BACKUP merge group if group A fails
 --   C48GH00001-00003  Ha Noi, TRIAGED floods within ~500 m: merge group for the APP team (not exercised end to end yet)

@@ -1,6 +1,6 @@
 # Evening flow fixes and verification — 2026-12-06
 
-Scope: all findings G1–G43, N4, N12 and N21 in [the evening report](frontend-web-flow-retest-2026-12-06-evening.md) and [the fix/retest guide](frontend-web-flow-fix-and-retest-guide-2026-12-06.md). The original reports remain unchanged. This document records the final local implementation and observed checks, not a claim that every historical failure was reproduced before editing.
+Scope: all findings G1–G43, N4, N12 and N21 in the evening report and the fix/retest guide (removed from the tree; kept in git history). The original reports remain unchanged. This document records the final local implementation and observed checks, not a claim that every historical failure was reproduced before editing.
 
 ## Approved decisions and environment
 

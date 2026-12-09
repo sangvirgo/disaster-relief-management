@@ -633,7 +633,7 @@ Sign in with the **username** (not an email) on the live demo or on your own sta
 | Team leader | `vol_leader1` .. `vol_leader4` | Accept missions, manage the team |
 | Volunteer | `vol_member1`, `vol_free1` | Team member / not yet in a team |
 
-Main demo flow: `citizen1` sends an SOS → `coord1` verifies and assigns → `vol_leader1` accepts and completes the mission. The full list and role rules are in [demo account roles](docs/test-accounts.md).
+Main demo flow: `citizen1` sends an SOS → `coord1` verifies and assigns → `vol_leader1` accepts and completes the mission. The full list and role rules are in [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md) (accounts, demo script and backups).
 
 ## Tech stack
 
