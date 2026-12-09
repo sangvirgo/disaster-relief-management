@@ -12,7 +12,7 @@ export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds,
   const [open, setOpen] = useState(false);
   const [priority, setPriority] = useState<Priority | ''>(suggested ?? '');
   const [priorityBasis, setPriorityBasis] = useState(basis);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState('Đã đối chiếu vị trí, tình trạng và ảnh SOS; chọn mức ưu tiên theo gợi ý.');
   const [concurrence, setConcurrence] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

@@ -245,6 +245,18 @@ export function RoutedMissionPanel({
     const url=new URL(location.href);url.searchParams.set('mission_route',missionId);
     history.replaceState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));
   }
+  // A finished mission closes its completed SOS on its own (one try per mission version); shortages and blocked SOS stay manual.
+  const autoCloseKey = useRef('');
+  useEffect(() => {
+    if (!view || busy || !view.can_closeout || !['COMPLETED', 'PARTIALLY_COMPLETED'].includes(view.status)) return;
+    const open = view.stops.filter(stop => stop.kind === 'SOS' && stop.status === 'COMPLETED'
+      && !(stop.request_status === 'CLOSED' && stop.request_work_cycle === stop.work_cycle));
+    if (!open.length || supplies.flatMap(supply => supply.lines ?? []).some(line => Number(line.shortfall_quantity) > 0)) return;
+    const key = `${missionId}:${view.version}`;
+    if (autoCloseKey.current === key) return;
+    autoCloseKey.current = key;
+    void closeout();
+  }, [view, busy, supplies]);
   if (!view) return <p role="status">{loadError || 'Đang tải tuyến nhiệm vụ…'}</p>;
   const terminal = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'].includes(
     view.status

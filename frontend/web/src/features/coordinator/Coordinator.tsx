@@ -379,7 +379,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
     key={`${missionId}-${mission.version}-cancel`}
     spec={{ title: 'Hủy giao nhiệm vụ', successMessage: 'Đã hủy nhiệm vụ.', tone: 'danger', service: 'response', path: `/missions/${missionId}/cancel`,
       version: mission.version, warning: 'Xác nhận hủy nhiệm vụ này? Đội sẽ không tiếp tục xử lý nhiệm vụ đã hủy.',
-      fields: [{ name: 'reason', label: 'Lý do hủy nhiệm vụ', type: 'textarea', required: true, maxLength: 2000 }] }}
+      fields: [{ name: 'reason', label: 'Lý do hủy nhiệm vụ', type: 'textarea', required: true, maxLength: 2000, initialValue: 'Đội không thực hiện được nhiệm vụ này; giao lại đội khác.' }] }}
     onSuccess={onSuccess} onStale={onStale}
   />;
   if (!mission.can_record_on_behalf || (mission.team.reporting_mode === 'APP' && mission.status === 'OFFERED')) return cancel;
@@ -405,7 +405,7 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
         { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: loadTeamReporter(missionId).name },
         { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 2000 },
-        { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000,
+        { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000, initialValue: 'Đã hoàn thành hỗ trợ tại hiện trường.',
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
       ],
       build: (values) => {
@@ -1055,6 +1055,24 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const suggestedBasis = completedInCurrentCycle ? resolutionOptions.suggestedBasis : undefined;
   const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
   const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
+  // When the team has finished and nothing else is open, the SOS closes by itself (a routed mission closes in its own panel).
+  const autoResolveKey = useRef('');
+  useEffect(() => {
+    if (!detail || detail.status !== 'TRIAGED' || !completedInCurrentCycle || routedMissionId) return;
+    if (detail.active_missions?.items.length || suggestedBasis !== 'RESCUE_COMPLETED') return;
+    const failures = detail.mission_history?.items.filter(m => m.status === 'FAILED' && m.work_cycle === detail.work_cycle
+      && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
+    const key = `${detail.id}:${detail.version}`;
+    if (failures.length || autoResolveKey.current === key) return;
+    autoResolveKey.current = key;
+    void api('response', `/requests/${detail.id}/resolve`, {
+      method: 'POST', idempotencyKey: newCommandKey(),
+      body: {
+        expected_version: detail.version, outcome_basis: 'RESCUE_COMPLETED', close_after_resolution: true,
+        resolution_reason: 'Đội cứu hộ đã báo hoàn thành nhiệm vụ; hệ thống tự động kết thúc xử lý và đóng hồ sơ SOS.',
+      },
+    }).then(() => { done(); window.setTimeout(done, 4000); }).catch(() => undefined);
+  }, [detail?.id, detail?.version, detail?.status, completedInCurrentCycle, routedMissionId, suggestedBasis]);
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
   const showTeamCandidates = !latestCompletedMissionId ||
@@ -1592,6 +1610,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           type: 'textarea',
                           required: true,
                           maxLength: 1000,
+                          initialValue: 'Đã đối chiếu thông tin báo hộ với người báo.',
                         },
                       ],
                     })}
@@ -1609,7 +1628,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           type: 'textarea',
                           required: true,
                           maxLength: 1000,
-                          placeholder: 'Ví dụ: Đã xác nhận vị trí, tình trạng và số người cần hỗ trợ.',
+                          initialValue: 'Đã xác nhận vị trí, tình trạng và số người cần hỗ trợ.',
                         },
                       ],
                       build: (values, uploadedIds) => ({
@@ -1649,6 +1668,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           type: 'textarea',
                           required: true,
                           maxLength: 1000,
+                          initialValue: 'Hai điều phối viên đã đối chiếu độc lập, thông tin khớp.',
                         },
                       ],
                       build: (values) => ({
@@ -1690,6 +1710,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                                 type: 'textarea',
                                 required: true,
                                 maxLength: 1000,
+                                initialValue: 'Cùng một sự việc: cùng loại sự cố, vị trí gần nhau và nội dung tương tự.',
                               },
                             ],
                             build: (values) => ({
@@ -1870,7 +1891,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       path: `/requests/${detail.id}/missions`,
                       version: detail.version,
                       fields: [{ name: 'override_reason', label: 'Lý do chọn đội ngoài hệ thống', type: 'textarea', required: true, maxLength: 2000,
-                        placeholder: 'Ví dụ: đã gọi đầu mối, đội xác nhận đang ở gần khu vực và nhận hỗ trợ.' }],
+                        initialValue: 'Điều phối viên đã liên hệ đầu mối; đội ở gần khu vực và nhận hỗ trợ.' }],
                       build: (values) => ({ team_id: team.id, override_reason: values.override_reason.trim() }),
                     }, onSuccess)}
                     renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}

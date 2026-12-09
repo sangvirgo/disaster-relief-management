@@ -886,7 +886,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                       { value: 'CLOSE', label: 'Đã giải quyết xong' },
                       { value: 'ALLOW_RECOUNT', label: 'Cho phép đếm lại (một lần)' },
                     ] },
-                    { name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000 },
+                    { name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000, initialValue: 'Đã xem xét khiếu nại và xử lý theo kết quả kiểm đếm.' },
                   ],
                 }} onSuccess={(result) => {
                   const resolved = result && typeof result === 'object' ? result as Row : {};
