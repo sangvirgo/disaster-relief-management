@@ -2,52 +2,52 @@
 -- Additive and idempotent (rows whose tracking code already exists are skipped). Run after the central demo seed.
 --
 -- The tracking code is the note. Letters say what the SOS is for; read DEMO_SOS_CITIZEN1.md before the demo.
---   C48GA0001-0004  Da Nang, TRIAGED floods within ~600 m: group A to MERGE into one route (0001 is the only P1, 0004 is a spare)
---   C48GB0001-0003  Da Nang east, TRIAGED floods within ~500 m: BACKUP merge group if group A fails
---   C48GH0001-0003  Ha Noi, TRIAGED floods within ~500 m: merge group for the APP team (not exercised end to end yet)
---   C48TA0001-0003  Da Nang, SUBMITTED: three reports of ONE incident, for the DUPLICATE demo (group A)
---   C48TB0001-0003  Ha Noi, SUBMITTED: three reports of one incident, BACKUP duplicate group
---   C48ST0001-0008  one SOS per state: SUBMITTED, VERIFYING, VERIFIED, TRIAGED P2, TRIAGED P3 goods, RESOLVED, REJECTED, DUPLICATE
---   C48HN0001-0003  Ha Noi single SOS for the app team (leader accepts and walks it): two TRIAGED and one SUBMITTED
+--   C48GA00001-00004  Da Nang, TRIAGED floods within ~600 m: group A to MERGE into one route (0001 is the only P1, 0004 is a spare)
+--   C48GB00001-00003  Da Nang east, TRIAGED floods within ~500 m: BACKUP merge group if group A fails
+--   C48GH00001-00003  Ha Noi, TRIAGED floods within ~500 m: merge group for the APP team (not exercised end to end yet)
+--   C48TA00001-00003  Da Nang, SUBMITTED: three reports of ONE incident, for the DUPLICATE demo (group A)
+--   C48TB00001-00003  Ha Noi, SUBMITTED: three reports of one incident, BACKUP duplicate group
+--   C48ST00001-00008  one SOS per state: SUBMITTED, VERIFYING, VERIFIED, TRIAGED P2, TRIAGED P3 goods, RESOLVED, REJECTED, DUPLICATE
+--   C48HN00001-00003  Ha Noi single SOS for the app team (leader accepts and walks it): two TRIAGED and one SUBMITTED
 
 CREATE TEMP TABLE c1_case (code text PRIMARY KEY, hub text, category text, status text, priority text, danger boolean,
   rescue boolean, goods boolean, people int, children int, elderly int, dlon float8, dlat float8, age_min int, note text) ON COMMIT DROP;
 
 INSERT INTO c1_case VALUES
   -- group A (merge): hub DN offset (-0.050, +0.020)
-  ('C48GA0001', 'DN', 'FLOOD', 'TRIAGED', 'P1', true,  true, false, 4, 1, 1, -0.0500, 0.0200, 14, 'Nước ngập quá ngực, cả nhà kẹt trên gác, có cụ già không tự đi được.'),
-  ('C48GA0002', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 3, 0, 0, -0.0480, 0.0215, 15, 'Nước đang lên nhanh quanh nhà, cần xuồng đưa đi sơ tán.'),
-  ('C48GA0003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1, -0.0525, 0.0185, 16, 'Nhà ngập tầng trệt, cần hỗ trợ di chuyển sang nơi cao hơn.'),
-  ('C48GA0004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 5, 2, 0, -0.0510, 0.0230, 17, 'Hẻm ngập sâu, năm người chưa ra được, cần xuồng.'),
+  ('C48GA00001', 'DN', 'FLOOD', 'TRIAGED', 'P1', true,  true, false, 4, 1, 1, -0.0500, 0.0200, 14, 'Nước ngập quá ngực, cả nhà kẹt trên gác, có cụ già không tự đi được.'),
+  ('C48GA00002', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 3, 0, 0, -0.0480, 0.0215, 15, 'Nước đang lên nhanh quanh nhà, cần xuồng đưa đi sơ tán.'),
+  ('C48GA00003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1, -0.0525, 0.0185, 16, 'Nhà ngập tầng trệt, cần hỗ trợ di chuyển sang nơi cao hơn.'),
+  ('C48GA00004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 5, 2, 0, -0.0510, 0.0230, 17, 'Hẻm ngập sâu, năm người chưa ra được, cần xuồng.'),
   -- group B (backup merge): hub DN offset (+0.030, +0.010)
-  ('C48GB0001', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0300, 0.0100, 18, 'Nước dâng ven sông, cần đưa trẻ nhỏ ra khỏi nhà.'),
-  ('C48GB0002', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 0,  0.0320, 0.0115, 19, 'Nhà bị cô lập bởi nước, cần hỗ trợ sơ tán.'),
-  ('C48GB0003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1,  0.0285, 0.0085, 20, 'Người cao tuổi ở một mình, nước vào nhà.'),
+  ('C48GB00001', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0300, 0.0100, 18, 'Nước dâng ven sông, cần đưa trẻ nhỏ ra khỏi nhà.'),
+  ('C48GB00002', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 0,  0.0320, 0.0115, 19, 'Nhà bị cô lập bởi nước, cần hỗ trợ sơ tán.'),
+  ('C48GB00003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1,  0.0285, 0.0085, 20, 'Người cao tuổi ở một mình, nước vào nhà.'),
   -- Ha Noi merge group (app team): hub HN offset (+0.0020, +0.0040)
-  ('C48GH0001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0020, 0.0040, 12, 'Nước ngập sân, cần xuồng đưa người ra đường lớn.'),
-  ('C48GH0002', 'HN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 1,  0.0045, 0.0055, 13, 'Ngõ ngập, người già khó di chuyển.'),
-  ('C48GH0003', 'HN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 0,  0.0000, 0.0065, 14, 'Tầng trệt ngập, hai người cần hỗ trợ ra khỏi khu vực.'),
+  ('C48GH00001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0020, 0.0040, 12, 'Nước ngập sân, cần xuồng đưa người ra đường lớn.'),
+  ('C48GH00002', 'HN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 1,  0.0045, 0.0055, 13, 'Ngõ ngập, người già khó di chuyển.'),
+  ('C48GH00003', 'HN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 0,  0.0000, 0.0065, 14, 'Tầng trệt ngập, hai người cần hỗ trợ ra khỏi khu vực.'),
   -- duplicate group A (Da Nang): three reports of one incident within 200 m, same needs, similar text
-  ('C48TA0001', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 5, 1, 0, -0.0300, -0.0250, 9, 'Gia đình kẹt trên mái nhà cạnh chợ, nước đang lên nhanh, cần xuồng.'),
-  ('C48TA0002', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 5, 1, 0, -0.0296, -0.0253, 8, 'Gia đình kẹt trên mái nhà cạnh chợ, nước lên nhanh, xin xuồng cứu.'),
-  ('C48TA0003', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 1, 0, -0.0303, -0.0248, 7, 'Hàng xóm báo: có gia đình kẹt trên mái nhà cạnh chợ, nước đang lên.'),
+  ('C48TA00001', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 5, 1, 0, -0.0300, -0.0250, 9, 'Gia đình kẹt trên mái nhà cạnh chợ, nước đang lên nhanh, cần xuồng.'),
+  ('C48TA00002', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 5, 1, 0, -0.0296, -0.0253, 8, 'Gia đình kẹt trên mái nhà cạnh chợ, nước lên nhanh, xin xuồng cứu.'),
+  ('C48TA00003', 'DN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 1, 0, -0.0303, -0.0248, 7, 'Hàng xóm báo: có gia đình kẹt trên mái nhà cạnh chợ, nước đang lên.'),
   -- duplicate group B (Ha Noi, backup)
-  ('C48TB0001', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 0, 1, -0.0500, -0.0300, 9, 'Nhà ven đê bị nước tràn, bốn người kẹt trên tầng hai, cần xuồng.'),
-  ('C48TB0002', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 0, 1, -0.0496, -0.0303, 8, 'Nhà ven đê nước tràn vào, bốn người kẹt tầng hai, xin cứu hộ bằng xuồng.'),
-  ('C48TB0003', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 3, 0, 1, -0.0503, -0.0298, 7, 'Hàng xóm báo: nhà ven đê bị ngập, có người kẹt trên tầng hai.'),
+  ('C48TB00001', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 0, 1, -0.0500, -0.0300, 9, 'Nhà ven đê bị nước tràn, bốn người kẹt trên tầng hai, cần xuồng.'),
+  ('C48TB00002', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 4, 0, 1, -0.0496, -0.0303, 8, 'Nhà ven đê nước tràn vào, bốn người kẹt tầng hai, xin cứu hộ bằng xuồng.'),
+  ('C48TB00003', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 3, 0, 1, -0.0503, -0.0298, 7, 'Hàng xóm báo: nhà ven đê bị ngập, có người kẹt trên tầng hai.'),
   -- one SOS per state
-  ('C48ST0001', 'HN', 'MEDICAL', 'SUBMITTED', NULL, false, true, false, 1, 0, 1,  0.0090, -0.0050, 5, 'Người cao tuổi khó thở, cần được sơ cứu và đưa đến trạm y tế.'),
-  ('C48ST0002', 'DN', 'TRAPPED', 'VERIFYING', NULL, false, true, false, 2, 0, 0,  0.0150, -0.0300, 25, 'Hai người kẹt trong nhà do nước ngập cổng.'),
-  ('C48ST0003', 'DN', 'FLOOD', 'VERIFIED', NULL, false, true, false, 3, 0, 0,  0.0200, -0.0350, 30, 'Nước ngập tầng trệt, ba người ở trên gác.'),
-  ('C48ST0004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0100, 0.0450, 22, 'Nước dâng cao quanh nhà, cần xuồng đón gia đình.'),
-  ('C48ST0005', 'DN', 'SUPPLY_SHORTAGE', 'TRIAGED', 'P3', false, false, true, 6, 2, 0,  0.0100, 0.0480, 24, 'Nước đã rút nhưng hết gạo và nước uống cho sáu người.'),
-  ('C48ST0006', 'DN', 'MEDICAL', 'RESOLVED', 'P3', false, true, false, 1, 0, 0,  0.0400, -0.0100, 600, 'Người bị thương nhẹ cần sơ cứu; đội đã đưa đến trạm y tế.'),
-  ('C48ST0007', 'DN', 'OTHER', 'REJECTED', NULL, false, false, false, 1, 0, 0, 0.0450, -0.0150, 400, 'Nội dung thử nghiệm, không có sự cố.'),
-  ('C48ST0008', 'DN', 'MEDICAL', 'DUPLICATE', NULL, false, true, false, 1, 0, 0, 0.0402, -0.0102, 590, 'Báo lại sự việc người bị thương nhẹ ở cùng địa chỉ.'),
+  ('C48ST00001', 'HN', 'MEDICAL', 'SUBMITTED', NULL, false, true, false, 1, 0, 1,  0.0090, -0.0050, 5, 'Người cao tuổi khó thở, cần được sơ cứu và đưa đến trạm y tế.'),
+  ('C48ST00002', 'DN', 'TRAPPED', 'VERIFYING', NULL, false, true, false, 2, 0, 0,  0.0150, -0.0300, 25, 'Hai người kẹt trong nhà do nước ngập cổng.'),
+  ('C48ST00003', 'DN', 'FLOOD', 'VERIFIED', NULL, false, true, false, 3, 0, 0,  0.0200, -0.0350, 30, 'Nước ngập tầng trệt, ba người ở trên gác.'),
+  ('C48ST00004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0100, 0.0450, 22, 'Nước dâng cao quanh nhà, cần xuồng đón gia đình.'),
+  ('C48ST00005', 'DN', 'SUPPLY_SHORTAGE', 'TRIAGED', 'P3', false, false, true, 6, 2, 0,  0.0100, 0.0480, 24, 'Nước đã rút nhưng hết gạo và nước uống cho sáu người.'),
+  ('C48ST00006', 'DN', 'MEDICAL', 'RESOLVED', 'P3', false, true, false, 1, 0, 0,  0.0400, -0.0100, 600, 'Người bị thương nhẹ cần sơ cứu; đội đã đưa đến trạm y tế.'),
+  ('C48ST00007', 'DN', 'OTHER', 'REJECTED', NULL, false, false, false, 1, 0, 0, 0.0450, -0.0150, 400, 'Nội dung thử nghiệm, không có sự cố.'),
+  ('C48ST00008', 'DN', 'MEDICAL', 'DUPLICATE', NULL, false, true, false, 1, 0, 0, 0.0402, -0.0102, 590, 'Báo lại sự việc người bị thương nhẹ ở cùng địa chỉ.'),
   -- Ha Noi singles for the app team
-  ('C48HN0001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0030, 0.0020, 10, 'Nước ngập nhà, cần xuồng đưa gia đình ra điểm an toàn.'),
-  ('C48HN0002', 'HN', 'TRAPPED', 'TRIAGED', 'P2', false, true, false, 2, 0, 1, -0.0060, -0.0010, 11, 'Hai người kẹt trên gác, nước chưa rút.'),
-  ('C48HN0003', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 3, 0, 0, 0.0070, 0.0030, 4, 'Nước vào nhà, ba người cần hỗ trợ sơ tán.');
+  ('C48HN00001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0030, 0.0020, 10, 'Nước ngập nhà, cần xuồng đưa gia đình ra điểm an toàn.'),
+  ('C48HN00002', 'HN', 'TRAPPED', 'TRIAGED', 'P2', false, true, false, 2, 0, 1, -0.0060, -0.0010, 11, 'Hai người kẹt trên gác, nước chưa rút.'),
+  ('C48HN00003', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 3, 0, 0, 0.0070, 0.0030, 4, 'Nước vào nhà, ba người cần hỗ trợ sơ tán.');
 
 CREATE TEMP TABLE c1_sos ON COMMIT DROP AS
 SELECT c.*,
@@ -77,7 +77,7 @@ SELECT s.request_id, s.code, s.campaign_id, 'MANUAL', s.category, 'SELF', '00000
        CASE WHEN s.priority IS NOT NULL THEN 'COMPLETE' END, s.danger, s.rescue, s.goods,
        CASE WHEN s.status = 'VERIFYING' THEN now() - make_interval(mins => GREATEST(s.age_min - 2, 1)) END,
        -- ST0008 duplicates ST0006 (same campaign); the id repeats the derivation above.
-       CASE WHEN s.status = 'DUPLICATE' THEN overlay(overlay(md5('c48-citizen1-request-C48ST0006') placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid END,
+       CASE WHEN s.status = 'DUPLICATE' THEN overlay(overlay(md5('c48-citizen1-request-C48ST00006') placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid END,
        1,
        CASE WHEN s.status = 'RESOLVED' THEN now() - interval '9 hours' END,
        CASE WHEN s.status = 'RESOLVED' THEN now() - interval '8 hours' END,
@@ -120,3 +120,30 @@ SELECT s.verified_id, s.request_id, 'VERIFIED', 'CONTACT_CONFIRMED', '00000000-0
 
 UPDATE assistance_request r SET verification_revision = s.verified_id
   FROM c1_sos s WHERE r.id = s.request_id AND s.status IN ('VERIFIED', 'TRIAGED', 'RESOLVED');
+
+-- ---------- backup external teams around every SOS group (names carry the group code) ----------
+-- Each group has at least two rescue-capable teams within about 1 km, saved just now, so dispatch and routing never run dry
+-- if one team is busy or fails. Da Nang also keeps the six central teams; Ha Noi also keeps the app teams (Bac) listed in the expansion seed.
+CREATE TEMP TABLE c1_team (name text PRIMARY KEY, hub text, dlon float8, dlat float8) ON COMMIT DROP;
+INSERT INTO c1_team VALUES
+  ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225), ('Đội dự phòng GA3', 'DN', -0.0495,  0.0160),
+  ('Đội dự phòng GB1', 'DN',  0.0310,  0.0105), ('Đội dự phòng GB2', 'DN',  0.0280,  0.0120),
+  ('Đội dự phòng ST1', 'DN', -0.0080,  0.0440), ('Đội dự phòng ST2', 'DN',  0.0120,  0.0470),
+  ('Đội dự phòng GH1', 'HN',  0.0030,  0.0050), ('Đội dự phòng GH2', 'HN',  0.0010,  0.0030),
+  ('Đội dự phòng HN1', 'HN', -0.0040,  0.0020), ('Đội dự phòng HN2', 'HN',  0.0080,  0.0030);
+
+CREATE TEMP TABLE c1_team_fixture ON COMMIT DROP AS
+SELECT t.name, overlay(overlay(md5('c48-citizen1-team-' || t.name) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS team_id,
+       CASE t.hub WHEN 'DN' THEN 108.2120 ELSE 105.8500 END + t.dlon AS lon,
+       CASE t.hub WHEN 'DN' THEN 16.0420 ELSE 21.0340 END + t.dlat AS lat
+  FROM c1_team t;
+
+INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
+SELECT team_id, name, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban (đội dự phòng giả lập).', 'AVAILABLE'
+  FROM c1_team_fixture ON CONFLICT (id) DO NOTHING;
+INSERT INTO team_skill (team_id, skill_code)
+SELECT team_id, skill FROM c1_team_fixture CROSS JOIN (VALUES ('BOAT'), ('FIRST_AID'), ('CLIMBING')) AS s(skill) ON CONFLICT DO NOTHING;
+INSERT INTO team_position (team_id, location, captured_at, source, set_by_user_id)
+SELECT team_id, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, now(), 'COORDINATOR_REPORTED', '00000000-0000-4000-8000-000000000102'
+  FROM c1_team_fixture
+ON CONFLICT (team_id) DO UPDATE SET captured_at = EXCLUDED.captured_at;
