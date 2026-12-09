@@ -1117,7 +1117,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 ))}
               </div>
             )}
-            {Boolean((detail.review as Row | undefined)?.reason) && <div className="notice warning">
+            {Boolean((detail.review as Row | undefined)?.reason) && <div className={`notice ${(detail.review as Row).decision === 'REQUEST_RECOUNT' ? 'warning' : 'success'}`}>
               <strong>{(detail.review as Row).decision === 'REQUEST_RECOUNT' ? 'Cần kiểm đếm lại' : 'Kết quả duyệt kiểm đếm'}</strong>
               <p>{string((detail.review as Row).reason)}</p>
             </div>}

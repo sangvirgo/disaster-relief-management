@@ -396,7 +396,8 @@ export function SosForm({
   return (
     <form className="form-stack sos-form" onSubmit={submit} onBlurCapture={(event) => {
       const field = (event.target as HTMLElement).dataset.sosField;
-      if (field) setTouched((current) => ({ ...current, [field]: true }));
+      // The category list is a custom dropdown: its focus moves while it opens, which is not a skipped field.
+      if (field && field !== 'category') setTouched((current) => ({ ...current, [field]: true }));
     }} onChange={(event) => {
       const field = (event.target as HTMLElement).dataset.sosField;
       if (field) setTouched((current) => ({ ...current, [field]: true }));
@@ -472,7 +473,6 @@ export function SosForm({
                   aria-invalid={fieldInvalid('category')}
                   required
                   value={category}
-                  onBlur={() => setTouched((current) => ({ ...current, category: true }))}
                   onChange={(e) => {
                     setCategory(e.target.value);
                     setTouched((current) => ({ ...current, category: true }));

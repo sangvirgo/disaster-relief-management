@@ -397,6 +397,28 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     };
   }, [isTeam, cursor, revision, missionFilter, listSearch, missionDateFilter]);
 
+  // A newly assigned mission appears on its own: quietly re-read the first page while the list is showing.
+  useEffect(() => {
+    if (isTeam || missionId || cursor || noTeam) return;
+    let live = true;
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (missionFilter !== 'all') params.set('view', missionFilter);
+    if (missionDateFilter.from) params.set('from', missionDayIso(missionDateFilter.from));
+    if (missionDateFilter.to) params.set('to', missionDayIso(missionDateFilter.to, true));
+    if (listSearch) params.set('q', listSearch);
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      api<{ items: Mission[]; cursor?: string }>('response', `/missions/mine?${params}`)
+        .then((value) => {
+          if (!live) return;
+          setItems(value.items.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)));
+          setNext(value.cursor || '');
+        })
+        .catch(() => undefined);
+    }, 8000);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [isTeam, missionId, cursor, noTeam, missionFilter, listSearch, missionDateFilter]);
+
   useEffect(() => {
     if (!isTeam) return;
     let live = true;

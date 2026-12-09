@@ -63,7 +63,7 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
     finally { setBusyItem(''); }
   }
   return <div className="supply-advice">
-    <p className="notice">{sourceText[advice.source]} Người quản lý quyết định. Lập lúc {generatedAt}.</p>
+    <p className="notice">{advice.source === 'RULES' && !advice.items.length && !advice.prepare_items.length ? 'Không có đề xuất thiếu hàng đang mở nên chưa cần hỏi AI.' : sourceText[advice.source]} Người quản lý quyết định. Lập lúc {generatedAt}.</p>
     <Tabs idBase={tabsId} ariaLabel="Nội dung tư vấn" value={tab} onChange={setTab}
       items={[{ id: 'advice', label: 'Đề xuất' }, { id: 'areas', label: 'Vùng thiên tai và thời tiết' }]} />
     <div className="supply-advice" role="tabpanel" id={`${tabsId}-tabpanel`} aria-labelledby={`${tabsId}-tab-${tab}`}>

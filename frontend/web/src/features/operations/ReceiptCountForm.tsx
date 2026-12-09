@@ -160,7 +160,7 @@ export function ReceiptCountForm({
     setItemsError('');
     Promise.all([
       loadStaffDrive<Drive>(driveId),
-      create && !confirm && !recount ? api<{ declaration?: { lines?: { item_id: string }[] } }>('logistics', `/public/donations/${encodeURIComponent(deliveryId)}`, { credentials: 'omit' }) : Promise.resolve(null),
+      (create || recount) && !confirm ? api<{ declaration?: { lines?: { item_id: string }[] } }>('logistics', `/public/donations/${encodeURIComponent(deliveryId)}`, { credentials: 'omit' }).catch(() => null) : Promise.resolve(null),
     ]).then(([drive, declaration]) => { if (!live) return;
         const sortOutsideLast = (list: Line[]) =>
           [...list].sort((a, b) => Number(Boolean(a.outside)) - Number(Boolean(b.outside)));

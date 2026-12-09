@@ -776,8 +776,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             setQueueStatus('');
             setCursor('');
             setUpdateMessage(reason === 'success'
-                ? `Đã cập nhật. Trạng thái hiện tại: ${requestStatusLabel(value.status)}.`
-                : `Đã tải lại hồ sơ. Trạng thái hiện tại: ${requestStatusLabel(value.status)}.`);
+                ? 'Đã cập nhật.'
+                : 'Đã tải lại hồ sơ.');
           }
         }
       })
@@ -1413,8 +1413,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               ) : <p>Không có thông tin hồ sơ gốc trong phạm vi truy cập hiện tại.</p>}</div>}
               {detail.subject.household_reference_note && <p className="sos-profile__note"><strong>Ghi chú nhận diện nơi ở:</strong> {detail.subject.household_reference_note}</p>}
             </section>
-            {detail.status === 'SUBMITTED' && !detail.fast_track && <div className="sos-start-verification">
-              <p><strong>Bước tiếp theo:</strong> bắt đầu xác minh để nhận xử lý SOS này, sau đó liên hệ người báo và đối chiếu thông tin.</p>
+            {detail.status === 'SUBMITTED' && (!detail.fast_track || detail.fast_track.blockers.includes('POSSIBLE_DUPLICATE')) && <div className="sos-start-verification">
+              <p><strong>Bước tiếp theo:</strong> {detail.fast_track
+                ? 'nếu nghi trùng với SOS khác, bắt đầu xác minh để đối chiếu và đánh dấu trùng; nếu không, chọn mức ưu tiên ở bên dưới.'
+                : 'bắt đầu xác minh để nhận xử lý SOS này, sau đó liên hệ người báo và đối chiếu thông tin.'}</p>
               {command({
                 title: 'Bắt đầu xác minh',
                 hideTitle: true,

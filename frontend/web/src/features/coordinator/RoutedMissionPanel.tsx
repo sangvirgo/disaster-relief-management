@@ -385,7 +385,7 @@ export function RoutedMissionPanel({
       {mapRoute && (routeReady || terminal) && (
         <>
           <MissionRouteMap route={mapRoute} />
-          <div className="mission-map-legend">{terminal && <><span>● Hoàn thành</span><span>● Không hoàn thành</span></>}<span>● Chưa xử lý</span><span>● Kho</span></div>
+          <div className="mission-map-legend">{terminal && <><span>● Hoàn thành</span><span>● Không hoàn thành</span></>}<span>● Chưa xử lý</span>{mapRoute.stops.some(stop => stop.kind === 'WAREHOUSE') && <span>● Kho</span>}</div>
           <p>
             {terminal && view.route_revision>1 ? 'Tuyến được giao ban đầu · ' : ''}
             {(displayedRoute.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}{' '}

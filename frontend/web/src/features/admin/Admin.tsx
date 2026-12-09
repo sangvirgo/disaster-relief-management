@@ -226,9 +226,9 @@ export function Admin({ page }: { page: string }) {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [auditType, setAuditType] = useUrlView('audit_type', auditTypes, 'app_user');
-  const [auditDatePreset, setAuditDatePreset] = useState<AuditDatePreset>('today');
-  const [auditDateDraft, setAuditDateDraft] = useState<AuditDateRange>(() => auditPresetRange('today'));
-  const [auditDateFilter, setAuditDateFilter] = useState<AuditDateRange>(() => auditPresetRange('today'));
+  const [auditDatePreset, setAuditDatePreset] = useState<AuditDatePreset>('this_week');
+  const [auditDateDraft, setAuditDateDraft] = useState<AuditDateRange>(() => auditPresetRange('this_week'));
+  const [auditDateFilter, setAuditDateFilter] = useState<AuditDateRange>(() => auditPresetRange('this_week'));
   const [auditDateError, setAuditDateError] = useState('');
   useEffect(() => { setCursor(''); }, [auditType]);
   const [query, setQuery] = useState('');

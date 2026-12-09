@@ -120,7 +120,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
       await api('response', `/campaigns/${campaignId}/engage`, { method: 'POST', idempotencyKey: newCommandKey() });
       const mine = await api<{ items: Engagement[] }>('response', '/me/engagements');
       setEngagements(mine.items);
-      selectCampaign(campaignId); setFocusCampaignId(campaignId); setTab('routing'); setRefresh((value) => value + 1);
+      selectCampaign(campaignId); setFocusCampaignId(campaignId); setTab('workspace'); setRefresh((value) => value + 1);
       toast.success('Đã nhận điều phối chiến dịch.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể bắt đầu điều phối chiến dịch.'); }
     finally { setLoading(false); }

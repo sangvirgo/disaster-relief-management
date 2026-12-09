@@ -529,7 +529,7 @@ export class DonationReceiptsService {
         const rows = await manager.query('SELECT id FROM stock_balance WHERE warehouse_id=$1 AND item_id=$2', [posted[0]!.warehouse_id, itemId]) as Array<{ id: string }>;
         balanceId = rows[0]!.id;
       }
-      const enough = await manager.query('SELECT on_hand+$2::numeric>=reserved AS ok FROM stock_balance WHERE id=$1 FOR UPDATE', [balanceId, delta]) as Array<{ ok: boolean }>;
+      const enough = await manager.query('SELECT on_hand+$2::numeric>=reserved AS ok FROM stock_balance WHERE id=$1', [balanceId, delta]) as Array<{ ok: boolean }>;
       if (!enough[0]?.ok) { result.manual += 1; continue; }
       const inserted = await manager.query(
         'INSERT INTO stock_adjustment (balance_id,delta_on_hand,reason,requested_by_user_id) VALUES ($1,$2::numeric,$3,$4) RETURNING id',

@@ -55,6 +55,7 @@ export function NormEditor({ user }: { user: Me }) {
   const [norms, setNorms] = useState<NeedNorm[]>([]);
   const [items, setItems] = useState<ActiveItem[]>([]);
   const [itemsReady, setItemsReady] = useState(false);
+  const [itemsFailed, setItemsFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,9 +78,10 @@ export function NormEditor({ user }: { user: Me }) {
     if (!canManage) return;
     let live = true;
     setItemsReady(false);
+    setItemsFailed(false);
     fetchAll<ActiveItem>('logistics', '/items?status=ACTIVE')
       .then((value) => { if (live) { setItems(value); setItemsReady(true); } })
-      .catch(() => { if (live) setItemsReady(false); });
+      .catch(() => { if (live) { setItemsReady(false); setItemsFailed(true); } });
     return () => { live = false; };
   }, [canManage, revision]);
 
@@ -135,7 +137,7 @@ export function NormEditor({ user }: { user: Me }) {
       <p className="muted">Định mức hỗ trợ ước tính nhu cầu từ số người, trẻ em và người cao tuổi. Đội trưởng kiểm tra và gửi yêu cầu hàng; kho chỉ giữ lượng hàng hiện có và bàn giao bằng mã nhận hàng. Đội ngoài hệ thống tự lo vật tư.</p>
       {notice && <p className="notice warning" role="status">{notice}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
-      {canManage && !loading && !itemsReady && norms.length > 0 && (
+      {canManage && !loading && itemsFailed && norms.length > 0 && (
         <p className="notice error" role="alert">Chưa tải được danh mục vật phẩm nên chưa thể sửa định mức. Hãy bấm Làm mới để thử lại.</p>
       )}
       {loading && <Skeleton rows={4} label="Đang tải bảng định mức…" />}
