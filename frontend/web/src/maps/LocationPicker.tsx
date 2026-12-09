@@ -693,6 +693,9 @@ export function LocationPicker({
     setSuggestions([]);
     if (selectionModeRef.current.selectOnPick) {
       applyAutoSelection(point, label);
+    } else if (autoConfirmDelayMs) {
+      // Choosing an address from the list is deliberate: confirm now instead of making an emergency reporter wait for the idle timer.
+      confirmSelection();
     } else if (confirmedPointRef.current) {
       confirmedPointRef.current = null;
       selectRef.current(null);
