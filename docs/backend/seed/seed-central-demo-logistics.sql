@@ -47,3 +47,20 @@ UPDATE warehouse w SET service_radius_m = greatest(1, least(w.service_radius_m, 
      GROUP BY a.id
   ) AS nearest
  WHERE w.id = nearest.id AND w.id::text LIKE '00000000-0000-4000-8000-0000000a2%' AND w.service_radius_m IS NOT NULL;
+
+-- The other four items (can water, first-aid kit, bandages, mosquito net), so medical and water SOS also find stock in every demo
+-- warehouse. Quantities differ per item; the Da Nang first-aid kits are deliberately low to show the "low stock" warning.
+INSERT INTO stock_balance (warehouse_id, item_id)
+SELECT w.id, i.id FROM central_warehouse w JOIN item i ON i.id IN (
+  '00000000-0000-4000-8000-0000000a1004', '00000000-0000-4000-8000-0000000a1005',
+  '00000000-0000-4000-8000-0000000a1006', '00000000-0000-4000-8000-0000000a1008')
+ON CONFLICT (warehouse_id, item_id) DO NOTHING;
+
+INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_reserved, operation_ref, actor_user_id, reason)
+SELECT b.id, 'OPENING',
+       CASE right(b.item_id::text, 4)
+         WHEN '1004' THEN 300 WHEN '1005' THEN CASE WHEN w.no = 1 THEN 12 ELSE 80 END WHEN '1006' THEN 60 ELSE 150 END,
+       0, 'OPEN:CENTRAL:' || w.no || ':' || right(b.item_id::text, 4),
+       '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho demo, bổ sung vật phẩm (dữ liệu giả lập)'
+  FROM central_warehouse w JOIN stock_balance b ON b.warehouse_id = w.id
+ WHERE NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.balance_id = b.id);

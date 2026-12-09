@@ -129,6 +129,8 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 
 # 6. Lỗi đã biết và cách né
 
+- **Hàng trong kho demo:** mỗi kho `Kho demo …` có đủ 8 loại hàng: gạo, mì gói, nước chai, chăn (500 mỗi loại), nước sạch đóng can (300), bộ sơ cứu (80), băng gạc y tế (60), màn chống muỗi (150). Riêng **bộ sơ cứu ở Kho demo Đà Nẵng chỉ còn 12** để cảnh báo sắp hết hàng hiện trên bảng của `ops_mgr`.
+
 - **Cứu hộ / cứu trợ:** hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ, Cả hai) và ba nút lọc cùng tên. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100, chỉ tham khảo).
 - **Đội từ chối:** hiện dòng "Đội phù hợp nhì: … (điểm)" kèm nút "Giao đội nhì" (1 bấm). Công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" (mặc định tắt, lưu theo trình duyệt) sẽ tự giao khi điều phối viên đang mở hồ sơ SOS. Đã kiểm trên prod ngày 2026-12-09 (đội app từ chối → nút; đội ngoài từ chối với công tắc bật → tự giao đội kế). Lý do từ chối của đội app vẫn bắt buộc gõ.
 
