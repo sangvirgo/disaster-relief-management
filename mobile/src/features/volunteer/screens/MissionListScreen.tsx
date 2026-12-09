@@ -40,6 +40,7 @@ export const MissionListScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const hasLoadedOnce = useRef(false);
+  const hasAppendedPages = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
@@ -97,6 +98,11 @@ export const MissionListScreen: React.FC = () => {
         from,
         to,
       });
+      if (append) {
+        hasAppendedPages.current = true;
+      } else {
+        hasAppendedPages.current = false;
+      }
       setMissions((current) => append
         ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]
         : page.items);
@@ -124,7 +130,32 @@ export const MissionListScreen: React.FC = () => {
       const retain = hasLoadedOnce.current;
       hasLoadedOnce.current = true;
       void fetchMissions(undefined, false, retain);
-    }, [fetchMissions]),
+
+      // Tự động làm mới nhẹ trang đầu mỗi 8 giây để nhiệm vụ mới giao xuất hiện ngay (khớp với Web).
+      let live = true;
+      const timer = setInterval(() => {
+        if (!live || hasAppendedPages.current) return;
+        const { from, to } = dateRangeToApiBounds(dateRange);
+        void ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, undefined, {
+          view: viewForTab,
+          status: statusFilter || undefined,
+          q: searchTerm || undefined,
+          from,
+          to,
+        })
+          .then((page) => {
+            if (!live || hasAppendedPages.current) return;
+            setMissions(page.items);
+            setCursor(page.cursor);
+            setHasMore(page.more);
+          })
+          .catch(() => undefined);
+      }, 8000);
+      return () => {
+        live = false;
+        clearInterval(timer);
+      };
+    }, [dateRange, fetchMissions, searchTerm, statusFilter, viewForTab]),
   );
 
   const onRefresh = () => {

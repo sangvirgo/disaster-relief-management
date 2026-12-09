@@ -976,6 +976,7 @@ export const MissionDetailScreen: React.FC = () => {
                 style={[styles.primaryActionBtn, { backgroundColor: THEME.colors.success.main }]}
                 onPress={() => {
                   setFormErrors((current) => ({ ...current, outcomeNote: undefined }));
+                  setOutcomeNote((current) => current.trim() ? current : 'Đã hỗ trợ xong tại hiện trường.');
                   setShowCompleteModal(true);
                 }}
                 disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}

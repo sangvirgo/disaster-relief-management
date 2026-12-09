@@ -412,10 +412,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         title: isWarehouse ? 'Xác nhận đã nhận hàng tại kho' : 'Hoàn thành điểm SOS',
         subtitle: isWarehouse
           ? 'Ghi chú ngắn về hàng đã nhận tại kho (không bắt buộc):'
-          : 'Mô tả kết quả cứu hộ/hỗ trợ tại điểm SOS này:',
+          : 'Mô tả kết quả cứu hộ/hỗ trợ tại điểm SOS này (không bắt buộc — nếu để trống sẽ gửi ghi chú mặc định):',
         placeholder: isWarehouse
           ? 'Ví dụ: Đã nhận đủ hàng cứu trợ theo phiếu (không bắt buộc)...'
-          : 'Ví dụ: Đã đưa 4 người đến nơi an toàn và bàn giao nhu yếu phẩm...',
+          : 'Mặc định: Đã hỗ trợ xong tại điểm.',
         submitLabel: isWarehouse ? 'Xác nhận & chuyển điểm' : 'Hoàn thành SOS này',
       });
     } else if (mode === 'DELIVER_SUPPLY' && supplyReceipt) {
@@ -464,7 +464,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const handleNoteModalSubmit = async () => {
     if (!noteModal || busy) return;
     const text = noteValue.trim();
-    const allowEmptyNote = noteModal.mode === 'COMPLETE_STOP' && currentStop?.kind === 'WAREHOUSE';
+    const allowEmptyNote = noteModal.mode === 'COMPLETE_STOP';
     if (!text && !allowEmptyNote) {
       setNoteError('Vui lòng nhập nội dung ghi chú / lý do.');
       return;
@@ -478,9 +478,11 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     if (noteModal.mode === 'DECLINE') {
       await executeRouteAction('DECLINE', { note: text });
     } else if (noteModal.mode === 'COMPLETE_STOP' && currentStop) {
+      const stopNote =
+        text || (currentStop.kind === 'SOS' ? 'Đã hỗ trợ xong tại điểm.' : '');
       await executeRouteAction('COMPLETE_STOP', {
         stopId: currentStop.id,
-        ...(text ? { note: text } : {}),
+        ...(stopNote ? { note: stopNote } : {}),
       });
     } else if (noteModal.mode === 'FAIL_STOP' && currentStop) {
       await executeRouteAction('FAIL_STOP', { stopId: currentStop.id, note: text });

@@ -345,31 +345,44 @@ export const ReviewerDashboardScreen: React.FC = () => {
   const openRecount = async (item: DonationDisputeItem) => {
     setRecountLoading(true);
     try {
-      const [drive, catalog] = await Promise.all([
+      const [drive, catalog, publicDetail] = await Promise.all([
         LogisticsApi.getDonationDriveDetail(item.drive_id).catch(() => null),
         LogisticsApi.getCatalogItems().catch(() => [] as CatalogItemOption[]),
+        LogisticsApi.trackDonation(item.delivery_id).catch(() => null),
       ]);
       setRecountCatalog(catalog);
 
-      let initialLines: EditableCountLine[] = (drive?.items ?? []).map((driveItem) => {
-        const matched = catalog.find((c) => c.id === driveItem.item_id);
-        return {
-          item_id: driveItem.item_id,
-          item_name: driveItem.item_name || driveItem.name || matched?.name || 'Vật phẩm',
-          unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
-          unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
-          declared_quantity: null,
-          counted_quantity: '',
-          accepted_quantity: '',
-          held_quantity: '0',
-          rejected_quantity: '0',
-          condition_note: '',
-          expiry_date: '',
-        };
-      });
+      const driveItems = drive?.items ?? [];
+      const declaredItemIds = new Set(
+        (publicDetail?.declaration?.lines ?? [])
+          .map((line) => line.item_id)
+          .filter((id): id is string => Boolean(id)),
+      );
 
-      // Khi đợt tiếp nhận đã tạm dừng hoặc đóng, API công khai trả 404.
-      // Lấy danh sách vật phẩm từ biên nhận hiện tại (ẩn số lượng cũ để đảm bảo đếm lại độc lập).
+      // Ưu tiên điền sẵn đúng các vật phẩm người quyên góp đã khai báo (ẩn số lượng cũ để đảm bảo đếm lại độc lập),
+      // khớp với Web; nếu không đọc được bản khai thì lấy theo biên nhận hiện tại hoặc danh sách vật phẩm của đợt.
+      let initialLines: EditableCountLine[] = [];
+      if (declaredItemIds.size > 0) {
+        initialLines = Array.from(declaredItemIds).map((itemId) => {
+          const driveItem = driveItems.find((d) => d.item_id === itemId);
+          const declLine = publicDetail?.declaration?.lines?.find((l) => l.item_id === itemId);
+          const matched = catalog.find((c) => c.id === itemId);
+          return {
+            item_id: itemId,
+            item_name: driveItem?.item_name || driveItem?.name || declLine?.item_name || matched?.name || 'Vật phẩm',
+            unit_name: driveItem?.unit_name || declLine?.unit_name || matched?.unit?.display_name || 'đơn vị',
+            unit_scale: Number(driveItem?.scale ?? matched?.unit?.scale ?? 0),
+            declared_quantity: null,
+            counted_quantity: '',
+            accepted_quantity: '',
+            held_quantity: '0',
+            rejected_quantity: '0',
+            condition_note: '',
+            expiry_date: '',
+          };
+        });
+      }
+
       if (initialLines.length === 0) {
         try {
           const deliveryPage = await LogisticsApi.getDonationDeliveries({ q: item.public_code, limit: 5 });
@@ -391,8 +404,27 @@ export const ReviewerDashboardScreen: React.FC = () => {
             }));
           }
         } catch {
-          // Giữ danh sách trống để người duyệt thêm trực tiếp từ danh mục catalog.
+          // Tiếp tục fallback sang danh sách vật phẩm của đợt nếu có.
         }
+      }
+
+      if (initialLines.length === 0 && driveItems.length > 0) {
+        initialLines = driveItems.map((driveItem) => {
+          const matched = catalog.find((c) => c.id === driveItem.item_id);
+          return {
+            item_id: driveItem.item_id,
+            item_name: driveItem.item_name || driveItem.name || matched?.name || 'Vật phẩm',
+            unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
+            unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
+            declared_quantity: null,
+            counted_quantity: '',
+            accepted_quantity: '',
+            held_quantity: '0',
+            rejected_quantity: '0',
+            condition_note: '',
+            expiry_date: '',
+          };
+        });
       }
 
       setRecountLines(initialLines);
