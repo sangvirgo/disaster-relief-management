@@ -219,6 +219,8 @@ try {
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-citizen1-demo-response.sql'));
+  process.stdout.write('Ensured citizen1 demo SOS (see DEMO_SOS_CITIZEN1.md).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
 } finally {
