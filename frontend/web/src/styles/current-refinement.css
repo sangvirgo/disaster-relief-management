@@ -319,3 +319,10 @@ dialog.record-detail-dialog.campaign-management-dialog:not(.detail-surface--cont
 .action-confirm-dialog,
 .campaign-public-dialog { box-sizing: border-box; max-width: calc((100dvw - 24px) / var(--app-ui-zoom, 1)); max-height: calc((100dvh - 24px) / var(--app-ui-zoom, 1)); }
 .donation-modal .donation-modal-header { z-index: 30; }
+
+/* 1366px laptops: keep the SOS queue inside its card (the last column wraps instead of being cut) and leave room under the form for the floating submit button. */
+@media (max-width: 1440px) {
+  .sos-table th, .sos-table td { padding-left: 8px; padding-right: 8px; }
+  .sos-table td:last-child, .sos-table th:last-child { white-space: normal; min-width: 0; }
+}
+.content--sos .sos-form { padding-bottom: 96px; }
