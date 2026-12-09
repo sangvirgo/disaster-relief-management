@@ -42,7 +42,7 @@ INSERT INTO c1_case VALUES
   ('C48ST00004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0100, 0.0450, 22, 'Nước dâng cao quanh nhà, cần xuồng đón gia đình.'),
   ('C48ST00005', 'DN', 'SUPPLY_SHORTAGE', 'TRIAGED', 'P3', false, false, true, 6, 2, 0,  0.0100, 0.0480, 24, 'Nước đã rút nhưng hết gạo và nước uống cho sáu người.'),
   ('C48ST00006', 'DN', 'MEDICAL', 'RESOLVED', 'P3', false, true, false, 1, 0, 0,  0.0400, -0.0100, 600, 'Người bị thương nhẹ cần sơ cứu; đội đã đưa đến trạm y tế.'),
-  ('C48ST00007', 'DN', 'OTHER', 'REJECTED', NULL, false, false, false, 1, 0, 0, 0.0450, -0.0150, 400, 'Nội dung thử nghiệm, không có sự cố.'),
+  ('C48ST00007', 'DN', 'OTHER', 'REJECTED', NULL, false, true, false, 1, 0, 0, 0.0450, -0.0150, 400, 'Nội dung thử nghiệm, không có sự cố.'),
   ('C48ST00008', 'DN', 'MEDICAL', 'DUPLICATE', NULL, false, true, false, 1, 0, 0, 0.0402, -0.0102, 590, 'Báo lại sự việc người bị thương nhẹ ở cùng địa chỉ.'),
   -- Ha Noi singles for the app team
   ('C48HN00001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0030, 0.0020, 10, 'Nước ngập nhà, cần xuồng đưa gia đình ra điểm an toàn.'),
