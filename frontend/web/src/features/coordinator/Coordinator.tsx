@@ -1065,6 +1065,31 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const suggestedBasis = completedInCurrentCycle ? resolutionOptions.suggestedBasis : undefined;
   const routedMissionId = detail?.mission_history?.items.find(m => m.is_routed && m.work_cycle === detail.work_cycle)?.id;
   const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
+  // Second-best team: after a team declines or fails, the best remaining candidate (by fit score) that has not already
+  // declined or failed on this SOS. Offering it is one tap; with the coordinator's switch on, it is offered automatically.
+  const [autoReassign, setAutoReassign] = useState(() => window.localStorage.getItem('c48.autoReassign') === 'on');
+  const failedTeamIds = new Set((detail?.mission_history?.items ?? [])
+    .filter((m) => m.work_cycle === detail?.work_cycle && ['DECLINED', 'FAILED'].includes(m.status)).map((m) => m.team_id));
+  const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length && failedTeamIds.size > 0
+    ? [...(candidates?.items ?? [])].filter((c) => !failedTeamIds.has(c.team.id))
+      .sort((a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0) || a.distance_m - b.distance_m)[0]
+    : undefined;
+  const autoReassignKey = useRef('');
+  const offerNextTeam = useCallback((target: Candidate, automatic: boolean) => {
+    if (!detail) return Promise.resolve();
+    return api('response', `/requests/${detail.id}/missions`, {
+      method: 'POST', idempotencyKey: newCommandKey(),
+      body: { expected_version: detail.version, team_id: target.team.id,
+        override_reason: `${automatic ? 'Hệ thống tự giao' : 'Điều phối viên giao'} đội phù hợp nhì (${target.fit_score ?? '—'} điểm) sau khi đội trước từ chối hoặc không hoàn thành.` },
+    }).then(() => { done(); }).catch((cause) => { setError(cause instanceof Error ? cause.message : 'Chưa giao được đội tiếp theo.'); });
+  }, [detail?.id, detail?.version, done]);
+  useEffect(() => {
+    if (!autoReassign || !nextTeam || !detail) return;
+    const key = `${detail.id}:${detail.version}`;
+    if (autoReassignKey.current === key) return;
+    autoReassignKey.current = key;
+    void offerNextTeam(nextTeam, true);
+  }, [autoReassign, nextTeam?.team.id, detail?.id, detail?.version]);
   // When the team has finished and nothing else is open, the SOS closes by itself (a routed mission closes in its own panel).
   const autoResolveKey = useRef('');
   useEffect(() => {
@@ -1786,6 +1811,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 })}
               </div>
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
+              {nextTeam && <div className="notice warning next-team-banner" role="status">
+                <span>Đội trước đã từ chối hoặc không hoàn thành. Đội phù hợp nhì: <strong>{nextTeam.team.name}</strong> ({nextTeam.fit_score ?? '—'} điểm)</span>
+                <button type="button" className="button primary" onClick={() => void offerNextTeam(nextTeam, false)}>Giao đội nhì</button>
+              </div>}
+              <label className="auto-reassign-switch">
+                <input type="checkbox" checked={autoReassign} onChange={(event) => {
+                  setAutoReassign(event.target.checked); window.localStorage.setItem('c48.autoReassign', event.target.checked ? 'on' : 'off');
+                }} /> Tự giao đội phù hợp nhì khi đội trước từ chối
+              </label>
               {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} compact onChange={done} />}
               {detail.status === 'TRIAGED' && (
                 <section className="dispatch-candidates">

@@ -339,3 +339,5 @@ dialog.record-detail-dialog.campaign-management-dialog:not(.detail-surface--cont
 .fit-score--high { background: #dcfce7; color: #166534; }
 .fit-score--mid { background: #fef3c7; color: #92400e; }
 .fit-score--low { background: #f1f5f9; color: #475569; }
+.next-team-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.auto-reassign-switch { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-size: var(--text-caption); color: var(--color-text-secondary); cursor: pointer; }
