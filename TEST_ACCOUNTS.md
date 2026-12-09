@@ -66,7 +66,7 @@ Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Hai chữ sau `C48` 
 | Mã | Khu vực / chiến dịch | Trạng thái | Dùng để |
 |---|---|---|---|
 | `C48GA00001`–`00004` | Đà Nẵng · Tiếp tế vùng duyên hải Đà Nẵng | Đã xác định ưu tiên (`00001` là P1 duy nhất, `00004` dự phòng thêm) | **Gộp tuyến** nhiều SOS (E) |
-| `C48GB00001`–`00003` | Đà Nẵng, phía đông | Đã xác định ưu tiên (P2, P3, P3) | **Dự phòng gộp tuyến** nếu nhóm GA lỗi |
+| `C48GB00001`–`00003` | Đà Nẵng, khu Hải Châu (đất liền, có đường) | Đã xác định ưu tiên (P2, P3, P3) | **Dự phòng gộp tuyến** nếu nhóm GA lỗi |
 | `C48GH00001`–`00003` | Hà Nội · Chiến dịch cứu trợ khẩn cấp mùa mưa lũ | Đã xác định ưu tiên (P2, P3, P3) | Gộp tuyến cho **đội dùng app**; chưa chạy thử trọn vẹn |
 | `C48TA00001`–`00003` | Đà Nẵng | Đã tiếp nhận | **Gộp SOS trùng** (D): 3 báo cáo của một sự việc |
 | `C48TB00001`–`00003` | Hà Nội | Đã tiếp nhận | **Dự phòng gộp SOS trùng** |

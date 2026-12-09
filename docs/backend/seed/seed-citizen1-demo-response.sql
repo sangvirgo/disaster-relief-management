@@ -19,10 +19,10 @@ INSERT INTO c1_case VALUES
   ('C48GA00002', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 3, 0, 0, -0.0480, 0.0215, 15, 'Nước đang lên nhanh quanh nhà, cần xuồng đưa đi sơ tán.'),
   ('C48GA00003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1, -0.0525, 0.0185, 16, 'Nhà ngập tầng trệt, cần hỗ trợ di chuyển sang nơi cao hơn.'),
   ('C48GA00004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 5, 2, 0, -0.0510, 0.0230, 17, 'Hẻm ngập sâu, năm người chưa ra được, cần xuồng.'),
-  -- group B (backup merge): hub DN offset (+0.030, +0.010)
-  ('C48GB00001', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0300, 0.0100, 18, 'Nước dâng ven sông, cần đưa trẻ nhỏ ra khỏi nhà.'),
-  ('C48GB00002', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 0,  0.0320, 0.0115, 19, 'Nhà bị cô lập bởi nước, cần hỗ trợ sơ tán.'),
-  ('C48GB00003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1,  0.0285, 0.0085, 20, 'Người cao tuổi ở một mình, nước vào nhà.'),
+  -- group B (backup merge): hub DN offset (-0.015, -0.005); it must sit on a street, a point near the east beach gave ROUTE_POINT_UNREACHABLE
+  ('C48GB00001', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  -0.0150, -0.0050, 18, 'Nước dâng ven sông, cần đưa trẻ nhỏ ra khỏi nhà.'),
+  ('C48GB00002', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 0,  -0.0130, -0.0035, 19, 'Nhà bị cô lập bởi nước, cần hỗ trợ sơ tán.'),
+  ('C48GB00003', 'DN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 2, 0, 1,  -0.0165, -0.0065, 20, 'Người cao tuổi ở một mình, nước vào nhà.'),
   -- Ha Noi merge group (app team): hub HN offset (+0.0020, +0.0040)
   ('C48GH00001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0,  0.0020, 0.0040, 12, 'Nước ngập sân, cần xuồng đưa người ra đường lớn.'),
   ('C48GH00002', 'HN', 'FLOOD', 'TRIAGED', 'P3', false, true, false, 3, 0, 1,  0.0045, 0.0055, 13, 'Ngõ ngập, người già khó di chuyển.'),
@@ -127,7 +127,7 @@ UPDATE assistance_request r SET verification_revision = s.verified_id
 CREATE TEMP TABLE c1_team (name text PRIMARY KEY, hub text, dlon float8, dlat float8) ON COMMIT DROP;
 INSERT INTO c1_team VALUES
   ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225),
-  ('Đội dự phòng GB1', 'DN',  0.0310,  0.0105),
+  ('Đội dự phòng GB1', 'DN', -0.0140, -0.0045),
   ('Đội dự phòng ST1', 'DN', -0.0080,  0.0440),
   ('Đội dự phòng GH1', 'HN',  0.0030,  0.0050), ('Đội dự phòng GH2', 'HN',  0.0010,  0.0030),
   ('Đội dự phòng HN1', 'HN', -0.0040,  0.0020), ('Đội dự phòng HN2', 'HN',  0.0080,  0.0030);
