@@ -83,6 +83,8 @@ SELECT h.*, t.*, overlay(overlay(md5('c48-central-team-' || h.hub || '-' || t.no
   ) AS t(no, label, skills, dlon, dlat)
  -- Da Nang keeps four teams (no Van tai, no Dan quan): too many teams in one area clutter dispatch and the map.
  WHERE NOT (h.hub = 1 AND t.no IN (3, 5));
+-- The Da Nang Co dong offset landed 370 m from any road, beyond the router's 300 m limit (ROUTE_POINT_UNREACHABLE).
+UPDATE central_team SET dlon = -0.006, dlat = -0.006 WHERE hub = 1 AND no = 2;
 
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
 SELECT team_id, label || ' ' || place, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban ' || place || ' (giả lập).', 'AVAILABLE'

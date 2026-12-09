@@ -132,7 +132,7 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 
 # 6. Lỗi đã biết và cách né
 
-- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `C48GB` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`C48GA`, `C48GH`) hoặc bỏ bớt SOS nằm xa đường.
+- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** (cũng xảy ra khi vị trí của ĐỘI cách đường trên 300 m, ví dụ Cơ động Đà Nẵng cũ cách 370 m, đã dời sau reset-demo; tạm thời chọn đội khác) ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `C48GB` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`C48GA`, `C48GH`) hoặc bỏ bớt SOS nằm xa đường.
 
 - **Hàng trong kho demo:** mỗi kho `Kho demo …` có đủ 8 loại hàng: gạo, mì gói, nước chai, chăn (500 mỗi loại), nước sạch đóng can (300), bộ sơ cứu (80), băng gạc y tế (60), màn chống muỗi (150). Riêng **bộ sơ cứu ở Kho demo Đà Nẵng chỉ còn 12** để cảnh báo sắp hết hàng hiện trên bảng của `ops_mgr`.
 
