@@ -223,6 +223,8 @@ try {
   process.stdout.write('Ensured citizen1 demo SOS (see TEST_ACCOUNTS.md).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-history-response.sql'));
+  process.stdout.write('Ensured finished mission history for some teams.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-full-skills-response.sql'));
   process.stdout.write('Gave every seeded team every skill.\n');
 } finally {
