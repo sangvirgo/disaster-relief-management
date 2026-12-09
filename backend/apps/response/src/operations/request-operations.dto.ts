@@ -62,6 +62,10 @@ export class RequestQueueQueryDto extends RequestOperationPageDto {
 
   @IsOptional() @IsIn(campaignMatchStates)
   declare campaign_match_state?: string;
+
+  // RESCUE: needs a rescue team only; RELIEF: needs supplies only; BOTH: needs both.
+  @IsOptional() @IsIn(['RESCUE', 'RELIEF', 'BOTH'])
+  declare need?: string;
 }
 
 export class RequestQueueSearchDto extends RequestQueueQueryDto {

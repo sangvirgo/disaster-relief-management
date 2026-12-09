@@ -36,6 +36,8 @@ import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
 type QueueItem = {
+  needs_rescue?: boolean | null;
+  needs_relief_supplies?: boolean;
   handled_by?: string | null;
   handled_at?: string | null;
   handled_by_name?: string | null;
@@ -106,6 +108,11 @@ type AiPriorityAdvisory = {
   human_review_required: true;
   review_status: string | null;
 };
+function needKind(item: { needs_rescue?: boolean | null; needs_relief_supplies?: boolean }) {
+  const rescue = Boolean(item.needs_rescue); const relief = Boolean(item.needs_relief_supplies);
+  return rescue && relief ? 'BOTH' : relief ? 'RELIEF' : 'RESCUE';
+}
+const NEED_LABEL: Record<string, string> = { RESCUE: 'Cứu hộ', RELIEF: 'Cứu trợ', BOTH: 'Cả hai' };
 type Queue = { items: QueueItem[]; cursor?: string; more: boolean; generated_at: string };
 type Event = {
   id: string;
@@ -241,6 +248,7 @@ type Candidate = {
   }[];
   in_band: boolean;
   suggested: boolean;
+  fit_score?: number;
 };
 type Candidates = { items: Candidate[]; unknown_position: Candidate[] };
 
@@ -575,6 +583,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [reviewLane, setReviewLane] = useState(restoredView.current.reviewLane);
   const [overdue, setOverdue] = useState(restoredView.current.overdue);
   const [unassignedOnly, setUnassignedOnly] = useState(initialUnassignedOnly);
+  const [needFilter, setNeedFilter] = useState('');
   const [queueSearch, setQueueSearch] = useState('');
   const [queueSearchTerm, setQueueSearchTerm] = useState('');
   const [error, setError] = useState('');
@@ -730,6 +739,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     if (cursor) params.set('cursor', cursor);
     if (reviewLane) params.set('review_lane', reviewLane);
     if (overdue) params.set('overdue', 'true');
+    if (needFilter) params.set('need', needFilter);
     if (unassignedOnly && canSeeUnassigned) params.set('unassigned', 'true');
     if (campaignId) params.set('campaign_id', campaignId);
     if (campaignMatchState && canSeeUnassigned) params.set('campaign_match_state', campaignMatchState);
@@ -752,7 +762,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return () => {
       live = false;
     };
-  }, [page, queueStatus, cursor, revision, reviewLane, overdue, unassignedOnly, canSeeUnassigned, campaignId, campaignMatchState, currentUserId, queueSearchTerm]);
+  }, [page, queueStatus, cursor, revision, reviewLane, overdue, needFilter, unassignedOnly, canSeeUnassigned, campaignId, campaignMatchState, currentUserId, queueSearchTerm]);
   useEffect(() => {
     if (!selected) return;
     let live = true;
@@ -1143,13 +1153,16 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               ].map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </Dropdown>
           </span>
+          {(['RESCUE', 'RELIEF', 'BOTH'] as const).map((kind) => <button key={kind} type="button" className="filter-chip" aria-pressed={needFilter === kind}
+            title={kind === 'RESCUE' ? 'Chỉ SOS cần đội cứu hộ' : kind === 'RELIEF' ? 'Chỉ SOS cần hàng cứu trợ' : 'SOS cần cả đội cứu hộ và hàng cứu trợ'}
+            onClick={() => { setNeedFilter(needFilter === kind ? '' : kind); setCursor(''); }}>{NEED_LABEL[kind]}</button>)}
           <button type="button" className="filter-chip" aria-pressed={overdue} title="Chỉ hiện SOS đã quá thời hạn xử lý"
             onClick={() => { setOverdue(!overdue); setCursor(''); }}>Quá hạn</button>
           {canSeeUnassigned && <button type="button" className="filter-chip" aria-pressed={unassignedOnly}
             title="SOS chưa gắn chiến dịch" onClick={() => { setUnassignedOnly(!unassignedOnly); setCursor(''); setSelected(null); }}>Chưa có chiến dịch</button>}
-          {(queueSearchTerm || queueStatus || reviewLane !== 'NORMAL' || overdue || unassignedOnly) && <button type="button" className="filter-bar__clear" disabled={loading}
+          {(queueSearchTerm || queueStatus || reviewLane !== 'NORMAL' || overdue || needFilter || unassignedOnly) && <button type="button" className="filter-bar__clear" disabled={loading}
             onClick={() => {
-              setQueueSearch(''); setQueueSearchTerm(''); setQueueStatus(''); setReviewLane('NORMAL'); setOverdue(false); setUnassignedOnly(false);
+              setQueueSearch(''); setQueueSearchTerm(''); setQueueStatus(''); setReviewLane('NORMAL'); setOverdue(false); setNeedFilter(''); setUnassignedOnly(false);
               setCursor(''); setSelected(null); setDetail(null);
             }}>Xóa bộ lọc</button>}
           <span className="filter-bar__summary" role="status">{queue ? <><strong>{queue.items.length}</strong> SOS trên trang</> : 'Đang tải…'}</span>
@@ -1171,7 +1184,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             )}
             {queue.items.length > 0 && <div className="sos-table-scroll" role="region" aria-label="Bảng danh sách SOS" tabIndex={0}>
               <ResponsiveTable compact={[0, 5]} className="sos-table">
-                <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tín hiệu cần chú ý</th><th scope="col">Loại sự cố</th><th scope="col">Số người</th><th scope="col">Ưu tiên</th><th scope="col">Trạng thái</th><th scope="col">Tiếp nhận</th></tr></thead>
+                <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tín hiệu cần chú ý</th><th scope="col">Loại sự cố</th><th scope="col">Nhu cầu</th><th scope="col">Số người</th><th scope="col">Ưu tiên</th><th scope="col">Trạng thái</th><th scope="col">Tiếp nhận</th></tr></thead>
                 <tbody>{queue.items.map((item) => <tr key={item.id} className={selected === item.id ? 'is-selected' : ''}
                   onClick={() => openRequest(item.id)}>
                   <td><button type="button" className="sos-table-open" onClick={(event) => { event.stopPropagation(); openRequest(item.id); }}
@@ -1195,7 +1208,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <span className="muted">Đánh giá: {advisoryScoreLabel(item.priority_advisory.score, item.priority_advisory.level)}</span>}
                     {!item.declared_danger && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
                   </div></td>
-                  <td>{label(item.category)}</td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
+                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{NEED_LABEL[needKind(item)]}</span></td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
                   <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null | undefined} /></td>
                   <td><StatusBadge status={item.status} context="sos" /></td><td><time dateTime={item.received_at}>{timeLabel(item.received_at)}</time></td>
                 </tr>)}</tbody>
@@ -1817,8 +1830,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {Boolean(candidates?.items.length) && <>
-                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                  <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 6]} className="workspace-table dispatch-table">
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col" className="numeric" title="Điểm 0–100: gần SOS (50), còn sức làm việc (30), vị trí mới (20). Chỉ để tham khảo.">Điểm phù hợp</th><th scope="col" className="numeric">Cách SOS</th><th scope="col">Cập nhật GPS</th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 24 giờ qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric" title="Số nhiệm vụ được giao hoặc có cập nhật trong 7 ngày qua, không tính đã hủy hoặc từ chối">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{[...(routePick ? routePick.items ?? [] : candidates?.items ?? [])].sort((a, b) => Number(b.suggested) - Number(a.suggested)).slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map(candidate => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
@@ -1832,6 +1845,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                           {historyExpanded ? 'Ẩn lịch sử đội' : 'Xem ' + candidate.recent_history.length + ' nhiệm vụ gần đây'}
                         </button>}
                       </th>
+                      <td className="numeric"><strong className={`fit-score ${(candidate.fit_score ?? 0) >= 70 ? 'fit-score--high' : (candidate.fit_score ?? 0) >= 45 ? 'fit-score--mid' : 'fit-score--low'}`}>{candidate.fit_score ?? '—'}</strong></td>
                       <td className="numeric">{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</td>
                       <td>{candidate.position_age_s === null ? 'Chưa có' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</td>
                       <td className="numeric">{candidate.recent_missions_24h}</td><td className="numeric">{candidate.recent_missions_7d}</td>

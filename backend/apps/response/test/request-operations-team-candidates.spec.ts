@@ -1,4 +1,4 @@
-import { rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
+import { fitScore, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
 
 function candidate(id: string, distance_m: number, recent_missions_24h: number) {
   return { id, distance_m, recent_missions_24h };
@@ -71,5 +71,21 @@ describe('rankTeamCandidates', () => {
 
   it('suggests nobody when there are no fresh in-radius candidates', () => {
     expect(rankTeamCandidates([], 2_000)).toEqual([]);
+  });
+});
+
+describe('fitScore', () => {
+  it('is 100 for a free team on the spot with a fresh position', () => {
+    expect(fitScore({ id: 'a', distance_m: 0, recent_missions_24h: 0, position_age_s: 60 })).toBe(100);
+  });
+  it('falls with distance, recent work and an old position, and stays within 0-100', () => {
+    const near = fitScore({ id: 'a', distance_m: 500, recent_missions_24h: 0, position_age_s: 60 });
+    const far = fitScore({ id: 'b', distance_m: 5_000, recent_missions_24h: 0, position_age_s: 60 });
+    const busy = fitScore({ id: 'c', distance_m: 500, recent_missions_24h: 3, recent_missions_7d: 8, position_age_s: 60 });
+    const stale = fitScore({ id: 'd', distance_m: 500, recent_missions_24h: 0, position_age_s: 1_700 });
+    expect(near).toBeGreaterThan(far);
+    expect(near).toBeGreaterThan(busy);
+    expect(near).toBeGreaterThan(stale);
+    expect(fitScore({ id: 'e', distance_m: 1_000_000, recent_missions_24h: 50, position_age_s: null })).toBeGreaterThanOrEqual(0);
   });
 });

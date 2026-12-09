@@ -75,6 +75,9 @@ export class RequestOperationsQueriesService {
     }
     if (query.unassigned === 'true') conditions.push("r.campaign_id IS NULL AND r.campaign_match_state IN ('UNMATCHED','CONFLICT')");
     if (query.campaign_match_state) add((index) => `r.campaign_match_state=$${index}`, query.campaign_match_state);
+    if (query.need === 'RESCUE') conditions.push('COALESCE(r.needs_rescue,false) AND NOT r.needs_relief_supplies');
+    if (query.need === 'RELIEF') conditions.push('NOT COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies');
+    if (query.need === 'BOTH') conditions.push('COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies');
     const bbox = parseBbox(query.bbox);
     if (bbox) {
       values.push(...bbox);

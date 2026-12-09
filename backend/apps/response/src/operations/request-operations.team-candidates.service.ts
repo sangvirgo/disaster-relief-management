@@ -6,7 +6,7 @@ import { ReporterSessionService } from '../requests/reporter-session';
 import { teamView, TeamRow } from '../teams/teams.helpers';
 import { TeamCandidatesQueryDto } from './request-operations.dto';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
-import { rankTeamCandidates } from './request-operations.team-candidates.helpers';
+import { fitScore, rankTeamCandidates } from './request-operations.team-candidates.helpers';
 
 interface TeamCandidateRow extends TeamRow {
   distance_m: number | null;
@@ -105,6 +105,7 @@ export class RequestOperationsTeamCandidatesService {
         team: teamView(row, false, true), distance_m: Number(row.distance_m.toFixed(1)), position_age_s: row.position_age_s,
         accuracy_m: row.position_accuracy_m === null ? null : Number(row.position_accuracy_m),
         recent_missions_24h: row.recent_missions_24h, has_active_work: false, in_band: row.in_band, suggested: row.suggested,
+        fit_score: fitScore({ ...row, position_age_s: row.position_age_s }),
         recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [],
       }));
     const unknownPosition = rows.filter((row) => row.distance_m === null).map((row) => ({
