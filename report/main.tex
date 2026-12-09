@@ -230,9 +230,9 @@
   ucrel/.style={-{Stealth[length=2.2mm]},dashed},
   seqhead/.style={rectangle,draw,thick,fill=white,align=center,text width=2.1cm,minimum height=0.9cm,font=\footnotesize},
   seqmsg/.style={-{Stealth[length=2.2mm]},thick},
-  seqret/.style={-{Stealth[length=2.2mm]},dashed},
-  seqlabel/.style={font=\scriptsize,execute at begin node={\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax},above,inner sep=1.5pt,align=center,text width=3.1cm,fill=white,fill opacity=0.9,text opacity=1},
-  seqframe/.style={draw,thin},
+  seqret/.style={-{Straight Barb[length=2.2mm]},draw=black,line width=0.7pt,dashed},
+  seqlabel/.style={font=\scriptsize,execute at begin node={\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax},above,inner sep=1.5pt,align=center,text width=3.1cm,fill=none,text opacity=1},
+  seqframe/.style={draw=black,line width=0.8pt},
   seqtag/.style={draw,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=2pt},
   seqguard/.style={anchor=north west,font=\scriptsize\itshape,inner sep=2pt},
   ststate/.style={rectangle,rounded corners=6pt,draw,thick,fill=white,align=center,minimum width=2.45cm,minimum height=1.05cm,font=\footnotesize},
@@ -761,9 +761,11 @@ Bản đồ được giới hạn theo khu vực hiển thị, thời gian, tr�
   \centering
   \begin{tikzpicture}
     \foreach \x/\t in {-5.85/{Người báo},-1.95/{Điều phối viên},1.95/{Đội cứu hộ},5.85/{Quản lý vận hành,\\nhân viên kho}}{
-      \node[rectangle,draw,thick,fill=white,font=\footnotesize\bfseries,align=center,minimum width=3.9cm,minimum height=0.9cm] at (\x,0) {\t};
+      \node[font=\footnotesize\bfseries,align=center,text width=3.65cm,inner sep=0pt] at (\x,0) {\t};
     }
-    \foreach \x in {-7.8,-3.9,0,3.9,7.8} \draw[gray] (\x,-0.45) -- (\x,-17.6);
+    \draw[black,line width=.7pt] (-7.8,-.55) rectangle (7.8,.55);
+    \foreach \x in {-3.9,0,3.9} \draw[black,line width=.7pt] (\x,-.55)--(\x,.55);
+    \foreach \x in {-7.8,-3.9,0,3.9,7.8} \draw[gray] (\x,-0.55) -- (\x,-17.6);
     \draw[gray] (-7.8,-17.6) -- (7.8,-17.6);
     \node[stinit] (init) at (-5.85,-1.2) {};
     \node[lanebox] (a1) at (-5.85,-2.4) {Gửi SOS (SELF hoặc PROXY), nhận mã theo dõi};
@@ -909,7 +911,7 @@ Các ca sử dụng chính đi theo luồng gửi SOS, xác minh, giao nhiệm v
     \hline
     UC-03 & Giao và nhận nhiệm vụ & Chọn đội đủ điều kiện; giao/nhận và cập nhật theo chuyển trạng thái hợp lệ; có lý do khi ghi thay đội. \\
     \hline
-    UC-04 & Ước tính nhu cầu, cam kết và đáp ứng một phần & Ước tính do quản lý vận hành xác nhận; theo dõi lượng yêu cầu, cam kết, xuất, giao và còn thiếu riêng biệt; cảnh báo thiếu hụt chỉ mang tính tư vấn. \\
+    UC-04 & Ước tính nhu cầu, cam kết và đáp ứng một phần & Ước tính do điều phối viên xác nhận; theo dõi lượng yêu cầu, cam kết, xuất, giao và còn thiếu riêng biệt; cảnh báo thiếu hụt chỉ mang tính tư vấn. \\
     \hline
     UC-05 & Xem bảng điều hành/báo cáo & Tổng hợp đúng phạm vi, có thời điểm tạo; không đưa dữ liệu nhạy cảm vào báo cáo công khai. \\
     \hline
@@ -930,65 +932,19 @@ Các ca sử dụng chính đi theo luồng gửi SOS, xác minh, giao nhiệm v
   \end{tabularx}
 \end{table}
 \subsection{Sơ đồ ca sử dụng}
-Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu phục vụ tiếp nhận SOS, xác minh và điều phối đội; nhóm cứu trợ và quản trị phục vụ chiến dịch, quyên góp hiện vật, tồn kho, phân phối và tài khoản. Mọi tác nhân nội bộ phải đăng nhập trước khi thực hiện ca sử dụng; người dân và người quyên góp được dùng một số chức năng mà không cần tài khoản.
+Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu phục vụ tiếp nhận SOS, xác minh và điều phối đội; nhóm cứu trợ và quản trị phục vụ chiến dịch, quyên góp hiện vật, tồn kho, phân phối và tài khoản. Khách vãng lai được gửi SOS, tra cứu bằng mã đã lưu và quyên góp hiện vật. Người dùng là tác nhân tổng quát cho các vai trò có tài khoản; các vai trò kế thừa chức năng đăng nhập và quản lý hồ sơ, không kế thừa quyền nghiệp vụ của nhau. Bản đồ và thời tiết tại vị trí SOS là tiện ích dùng chung; các dữ liệu điều hành vẫn chịu kiểm soát quyền. Các thao tác ghi rõ đội trưởng chỉ dành cho trưởng đội APP. Đội COORDINATOR tự cung ứng vật tư, không tạo yêu cầu lấy hàng từ kho.
 
-\begin{diagram}[htbp]
+\clearpage
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \draw[thick,rounded corners=4pt] (-5.4,-5.7) rectangle (5.4,6.3);
-    \node[font=\small\bfseries,anchor=north] at (0,6.25) {Phân hệ ứng cứu};
-    \node[usecase] (uc01) at (-2.75,3.6) {UC-01\\Gửi SOS cho bản thân};
-    \node[usecase] (trk)  at (-2.75,1.8) {Theo dõi, bổ sung thông tin yêu cầu};
-    \node[usecase] (uc15) at (-2.75,0.0) {UC-15\\Báo giúp hộ gia đình từ xa};
-    \node[usecase] (login) at (-2.75,-2.4) {Đăng nhập};
-    \node[usecase] (uc16) at (2.8,4.6) {UC-16\\Xem bản đồ nhiệt, hàng đợi};
-    \node[usecase] (uc02) at (2.8,2.85) {UC-02\\Xác minh, phân loại yêu cầu};
-    \node[usecase] (uc03) at (2.8,1.1) {UC-03\\Giao, nhận, giải quyết};
-    \node[usecase] (uc08) at (2.8,-0.65) {UC-08\\Lập, kích hoạt chiến dịch};
-    \node[usecase] (uc17) at (2.8,-2.4) {UC-17\\Xem nhiệm vụ của đội};
-    \node[usecase] (uc18) at (2.8,-4.15) {UC-18\\Hồ sơ và vị trí đội};
-    \ucactor{dan}{-6.8,1.8}{Người dân\\(khách hoặc\\có tài khoản)}
-    \ucactor{qlvh}{6.8,4.0}{Quản lý\\vận hành}
-    \ucactor{dpv}{6.8,0.8}{Điều phối viên}
-    \ucactor{doi}{6.8,-3.0}{Đội cứu hộ\\(đội trưởng,\\thành viên)}
-    \begin{scope}[on background layer]
-      \foreach \u in {uc01,trk,uc15} \draw[ucline] ($(dan)+(0.35,0.25)$) -- (\u.west);
-      \draw[ucline] ($(qlvh)+(-0.35,0.25)$) -- (uc16.east);
-      \foreach \u in {uc16,uc02,uc03,uc08,uc18} \draw[ucline] ($(dpv)+(-0.35,0.25)$) -- (\u.east);
-      \foreach \u in {uc03,uc17,uc18} \draw[ucline] ($(doi)+(-0.35,0.25)$) -- (\u.east);
-    \end{scope}
-    \draw[ucrel] (uc15) -- node[right,font=\scriptsize] {«include»} (login);
-  \end{tikzpicture}
+  \input{diagrams/uc-response.tex}
   \caption{Ca sử dụng tiếp nhận và điều phối SOS}\label{dia:uc-response}
 \end{diagram}
 
-\begin{diagram}[htbp]
+\clearpage
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \draw[thick,rounded corners=4pt] (-5.4,-5.2) rectangle (5.4,5.7);
-    \node[font=\small\bfseries,anchor=north] at (0,5.65) {Phân hệ cứu trợ và quản trị};
-    \node[usecase] (uc11) at (-2.8,3.9) {UC-11\\Khai báo bàn giao hiện vật};
-    \node[usecase] (trkd) at (-2.8,2.0) {Theo dõi biên nhận, phản ánh sai lệch};
-    \node[usecase] (uc05) at (-2.8,-0.6) {UC-05\\Xem bảng điều hành, báo cáo};
-    \node[usecase] (uc06) at (-2.8,-2.8) {UC-06\\Quản lý tài khoản, quyền};
-    \node[usecase] (uc10) at (2.8,3.9) {UC-10\\Công bố đợt quyên góp có vị trí};
-    \node[usecase] (uc09) at (2.8,2.0) {UC-09\\Quản lý kho, danh mục hàng};
-    \node[usecase] (uc04) at (2.8,0.1) {UC-04\\Ước tính nhu cầu, cam kết hàng};
-    \node[usecase] (uc12) at (2.8,-1.8) {UC-12\\Kiểm đếm, duyệt biên nhận};
-    \node[usecase] (uc13) at (2.8,-3.7) {UC-13\\Phiếu lấy hàng, xuất kho};
-    \ucactor{donor}{-6.8,2.9}{Người quyên góp\\(khách hoặc\\có tài khoản)}
-    \ucactor{dpv}{-6.8,-0.2}{Điều phối viên}
-    \ucactor{admin}{-6.8,-3.3}{Quản trị viên}
-    \ucactor{qlvh}{6.8,2.4}{Quản lý\\vận hành}
-    \ucactor{tdinh}{6.8,-2.8}{Người thẩm định\\độc lập}
-    \begin{scope}[on background layer]
-      \foreach \u in {uc11,trkd} \draw[ucline] ($(donor)+(0.35,0.25)$) -- (\u.west);
-      \draw[ucline] ($(dpv)+(0.35,0.25)$) -- (uc05.west);
-      \foreach \u in {uc06,uc05} \draw[ucline] ($(admin)+(0.35,0.25)$) -- (\u.west);
-      \foreach \u in {uc10,uc09,uc04,uc12,uc13} \draw[ucline] ($(qlvh)+(-0.35,0.25)$) -- (\u.east);
-      \foreach \u in {uc12,uc13} \draw[ucline] ($(tdinh)+(-0.35,0.25)$) -- (\u.east);
-    \end{scope}
-  \end{tikzpicture}
+  \input{diagrams/uc-logistics.tex}
   \caption{Ca sử dụng cứu trợ hiện vật và quản trị tài khoản}\label{dia:uc-logistics}
 \end{diagram}
 
@@ -1123,294 +1079,91 @@ Hệ thống được chia thành hai nhóm ca sử dụng: nhóm ứng cứu ph
   \end{tabularx}
 \end{table}
 
+\clearpage
 \section{Sơ đồ tuần tự}
 \subsection{Gửi yêu cầu SOS}
 Ứng dụng tạo khóa chống gửi lặp trước khi gửi. Khi phản hồi bị mất và người dân gửi lại, Response nhận ra khóa đã dùng với cùng nội dung và trả lại đúng yêu cầu đã tạo, nên không phát sinh yêu cầu trùng. Sau khi lưu, vị trí được đối chiếu với ranh giới các chiến dịch đang hoạt động để gắn chiến dịch hoặc chuyển yêu cầu vào hàng đợi chung.
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \def\bottom{-13.4}
-    \foreach \n/\x/\t in {u/0/{Người dân},a/3.9/{Ứng dụng\\Web, Mobile},r/7.8/{Response API},d/11.7/{CSDL Response}}{
-      \node[seqhead] (h\n) at (\x,0) {\t};
-      \draw[dashed,gray] (h\n.south) -- (\x,\bottom);
-    }
-    \draw[seqmsg] (0,-1.4) -- node[seqlabel] {Chọn tình huống, nhập thông tin, xác nhận vị trí} (3.9,-1.4);
-    \draw[seqmsg] (3.9,-2.1) -- ++(0.6,0) -- ++(0,-0.45) -- ++(-0.6,0);
-    \node[font=\scriptsize,anchor=west,align=left] at (4.6,-2.33) {Tạo khóa chống gửi lặp,\\bí mật theo dõi};
-    \draw[seqmsg] (3.9,-3.7) -- node[seqlabel] {POST /requests\\(Idempotency-Key)} (7.8,-3.7);
-    \draw[seqmsg] (7.8,-4.7) -- node[seqlabel] {Kiểm tra khóa chống gửi lặp} (11.7,-4.7);
-    \draw[seqframe] (6.6,-5.15) rectangle (12.95,-10.5);
-    \node[seqtag] at (6.6,-5.15) {alt};
-    \node[seqguard] at (7.25,-5.15) {[Khóa mới]};
-    \draw[seqmsg] (7.8,-6.4) -- node[seqlabel] {Lưu yêu cầu, sự kiện, nhật ký trong một giao dịch} (11.7,-6.4);
-    \draw[seqmsg] (7.8,-7.4) -- node[seqlabel] {Đối chiếu ranh giới chiến dịch (PostGIS)} (11.7,-7.4);
-    \draw[seqret] (11.7,-8.2) -- node[seqlabel] {Đã lưu, trạng thái gắn chiến dịch} (7.8,-8.2);
-    \draw[dashed] (6.6,-8.65) -- (12.95,-8.65);
-    \node[seqguard] at (6.6,-8.65) {[Khóa đã dùng, cùng nội dung]};
-    \draw[seqret] (11.7,-10.05) -- node[seqlabel] {Yêu cầu đã tạo trước đó} (7.8,-10.05);
-    \draw[seqret] (7.8,-11.4) -- node[seqlabel] {201: mã yêu cầu, mã tra cứu, SUBMITTED} (3.9,-11.4);
-    \draw[seqret] (3.9,-12.7) -- node[seqlabel] {Báo đã tiếp nhận, hiển thị mã tra cứu} (0,-12.7);
-  \end{tikzpicture}
+  \input{diagrams/seq-sos.tex}
   \caption{Trình tự gửi yêu cầu SOS}\label{dia:seq-sos}
 \end{diagram}
 
+\clearpage
 \subsection{Xác minh yêu cầu và giao nhiệm vụ}
-Mỗi lệnh thay đổi trạng thái gửi kèm phiên bản dữ liệu mà người dùng đang xem; nếu người khác đã thay đổi yêu cầu, lệnh bị từ chối và giao diện tải lại dữ liệu mới.
+Sơ đồ mô tả đến khi giao nhiệm vụ; việc đội trưởng nhận nhiệm vụ là tương tác tiếp theo qua trình duyệt và API. Mỗi lệnh thay đổi trạng thái gửi kèm phiên bản dữ liệu mà người dùng đang xem; nếu người khác đã thay đổi yêu cầu, lệnh bị từ chối và giao diện tải lại dữ liệu mới.
 
-\begin{diagram}[p]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \def\bottom{-15.3}
-    \foreach \n/\x/\t in {c/0/{Điều phối viên},w/3.3/{Ứng dụng Web},r/6.6/{Response API},d/9.9/{CSDL Response},l/13.2/{Đội trưởng\\(Mobile)}}{
-      \node[seqhead] (h\n) at (\x,0) {\t};
-      \draw[dashed,gray] (h\n.south) -- (\x,\bottom);
-    }
-    \draw[seqmsg] (0,-1.3) -- node[seqlabel] {Mở hàng đợi, chọn yêu cầu} (3.3,-1.3);
-    \draw[seqmsg] (3.3,-2.3) -- node[seqlabel] {POST start-verification} (6.6,-2.3);
-    \draw[seqmsg] (6.6,-3.2) -- node[seqlabel] {SUBMITTED $\rightarrow$ VERIFYING} (9.9,-3.2);
-    \draw[seqmsg] (3.3,-4.2) -- node[seqlabel] {POST contact-attempts, verify} (6.6,-4.2);
-    \draw[seqmsg] (6.6,-5.1) -- node[seqlabel] {VERIFYING $\rightarrow$ VERIFIED, lưu căn cứ} (9.9,-5.1);
-    \draw[seqmsg] (3.3,-6.1) -- node[seqlabel] {POST triage (P1–P4, lý do)} (6.6,-6.1);
-    \draw[seqmsg] (6.6,-7.0) -- node[seqlabel] {VERIFIED $\rightarrow$ TRIAGED} (9.9,-7.0);
-    \draw[seqmsg] (3.3,-8.0) -- node[seqlabel] {Lấy danh sách đội đủ điều kiện} (6.6,-8.0);
-    \draw[seqret] (6.6,-9.0) -- node[seqlabel] {Đội, khoảng cách, tải gần đây} (3.3,-9.0);
-    \draw[seqmsg] (0,-10.0) -- node[seqlabel] {Chọn đội, ghi lý do nếu khác gợi ý} (3.3,-10.0);
-    \draw[seqmsg] (3.3,-11.0) -- node[seqlabel] {POST /requests/\{id\}/missions} (6.6,-11.0);
-    \draw[seqmsg] (6.6,-12.0) -- node[seqlabel] {Tạo nhiệm vụ OFFERED; yêu cầu DISPATCHED} (9.9,-12.0);
-    \draw[seqret] (6.6,-13.0) -- node[seqlabel,text width=4.6cm,pos=0.75] {Thông báo nhiệm vụ mới} (13.2,-13.0);
-    \draw[seqmsg] (13.2,-14.0) -- node[seqlabel,text width=4.6cm,pos=0.25] {POST /missions/\{id\}/accept} (6.6,-14.0);
-    \draw[seqmsg] (6.6,-14.9) -- node[seqlabel] {OFFERED $\rightarrow$ ACCEPTED; yêu cầu IN\_PROGRESS} (9.9,-14.9);
-  \end{tikzpicture}
+  \input{diagrams/seq-mission.tex}
   \caption{Trình tự xác minh yêu cầu và giao nhiệm vụ}\label{dia:seq-mission}
 \end{diagram}
 
+\clearpage
 \subsection{Kiểm đếm, duyệt và ghi sổ biên nhận quyên góp}
-Quản lý vận hành kiểm đếm hàng thực nhận; người thẩm định đếm xác nhận độc lập, không phải người đã đếm trước đó. Lệnh ghi sổ chỉ thành công khi bản kiểm đếm và bản khai báo được duyệt vẫn là phiên bản hiện hành; gửi lại lệnh không ghi tồn kho lần hai.
+Mỗi tác nhân sử dụng phiên đăng nhập riêng; đường sống Trình duyệt biểu diễn cùng loại giao diện, không phải dùng chung phiên. Quản lý vận hành kiểm đếm hàng thực nhận; người thẩm định đếm xác nhận độc lập, không phải người đã đếm trước đó. Lệnh ghi sổ chỉ thành công khi bản kiểm đếm và bản khai báo được duyệt vẫn là phiên bản hiện hành; gửi lại lệnh không ghi tồn kho lần hai.
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \def\bottom{-12.6}
-    \foreach \n/\x/\t in {q/0/{Quản lý\\vận hành},v/4.4/{Người thẩm định\\độc lập},a/8.8/{Logistics API},d/13.2/{CSDL Logistics}}{
-      \node[seqhead] (h\n) at (\x,0) {\t};
-      \draw[dashed,gray] (h\n.south) -- (\x,\bottom);
-    }
-    \draw[seqmsg] (0,-1.4) -- node[seqlabel,text width=4.6cm,pos=0.65] {POST /donation-receipts/\{id\}/counts} (8.8,-1.4);
-    \draw[seqmsg] (8.8,-2.3) -- node[seqlabel] {Lưu bản kiểm đếm (phiên bản mới)} (13.2,-2.3);
-    \draw[seqmsg] (4.4,-3.3) -- node[seqlabel,text width=4.6cm,pos=0.55] {POST confirmations (đếm độc lập)} (8.8,-3.3);
-    \draw[seqmsg] (8.8,-4.2) -- node[seqlabel] {Lưu bản đếm xác nhận; người đếm khác nhau} (13.2,-4.2);
-    \draw[seqmsg] (4.4,-5.2) -- node[seqlabel] {POST review (APPROVE)} (8.8,-5.2);
-    \draw[seqmsg] (8.8,-6.1) -- node[seqlabel] {Ghi quyết định, gắn đúng phiên bản} (13.2,-6.1);
-    \draw[seqmsg] (4.4,-7.1) -- node[seqlabel] {POST post} (8.8,-7.1);
-    \draw[seqframe] (3.3,-7.5) rectangle (14.45,-11.85);
-    \node[seqtag] at (3.3,-7.5) {alt};
-    \node[seqguard] at (3.95,-7.5) {[Đúng phiên bản được duyệt]};
-    \draw[seqmsg] (8.8,-8.8) -- node[seqlabel] {Cộng tồn kho, ghi RECEIPT, nhật ký (một giao dịch)} (13.2,-8.8);
-    \draw[seqret] (8.8,-9.55) -- node[seqlabel] {200: đã ghi sổ} (4.4,-9.55);
-    \draw[dashed] (3.3,-9.95) -- (14.45,-9.95);
-    \node[seqguard] at (3.3,-9.95) {[Bản đếm hoặc khai báo đã đổi]};
-    \draw[seqret] (8.8,-11.35) -- node[seqlabel] {409: phê duyệt mất hiệu lực} (4.4,-11.35);
-  \end{tikzpicture}
+  \input{diagrams/seq-receipt.tex}
   \caption{Trình tự kiểm đếm, duyệt và ghi sổ biên nhận}\label{dia:seq-receipt}
 \end{diagram}
 
+\clearpage
 \subsection{Cấp phát vật tư theo nhiệm vụ, giao hàng và trả hàng}
-Đội trưởng hoặc điều phối viên tạo yêu cầu cấp phát vật tư gắn nhiệm vụ; hệ thống giữ tồn kho ngay và sinh mã nhận hàng 6 chữ số. Tại kho, quản lý vận hành đối chiếu mã để giao hàng và trừ tồn trong một giao dịch; nếu mã sai, hết hạn hoặc thiếu tồn kho, giao dịch được hoàn tác. Sau khi nhận hàng, đội xác nhận giao tại từng điểm SOS hoặc gửi yêu cầu trả hàng chưa phát để kho xác nhận hoàn tồn.
+Đội trưởng đội APP tạo yêu cầu cấp phát vật tư gắn nhiệm vụ; hệ thống giữ tồn kho ngay và sinh mã nhận hàng 6 chữ số. Tại kho, quản lý vận hành đối chiếu mã để giao hàng và trừ tồn trong một giao dịch; nếu mã sai, hết hạn hoặc thiếu tồn kho, giao dịch được hoàn tác. Sau khi nhận hàng, đội xác nhận giao tại từng điểm SOS hoặc gửi yêu cầu trả hàng chưa phát để kho xác nhận hoàn tồn.
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \def\bottom{-12.5}
-    \foreach \n/\x/\t in {q/0/{Đội trưởng /\\Điều phối viên},v/4.4/{Quản lý vận hành\\(nhân viên kho)},a/8.8/{Logistics API},d/13.2/{CSDL Logistics}}{
-      \node[seqhead] (h\n) at (\x,0) {\t};
-      \draw[dashed,gray] (h\n.south) -- (\x,\bottom);
-    }
-    \draw[seqmsg] (0,-1.4) -- node[seqlabel,text width=4.6cm,pos=0.65] {POST /supply-requests (nhiệm vụ, mặt hàng)} (8.8,-1.4);
-    \draw[seqmsg] (8.8,-2.4) -- node[seqlabel] {Giữ tồn kho; tạo READY + pickup\_code (6 số)} (13.2,-2.4);
-    \draw[seqret] (8.8,-3.3) -- node[seqlabel,text width=4.4cm,pos=0.65] {201: mã nhận hàng 6 chữ số} (0,-3.3);
-    \draw[seqmsg] (4.4,-4.5) -- node[seqlabel] {POST handover (pickup\_code)} (8.8,-4.5);
-    \draw[seqframe] (-0.9,-5.0) rectangle (14.45,-8.8);
-    \node[seqtag] at (-0.9,-5.0) {alt};
-    \node[seqguard] at (-0.25,-5.0) {[Mã hợp lệ, còn hạn, đủ tồn]};
-    \draw[seqmsg] (8.8,-6.1) -- node[seqlabel] {Ghi xuất kho, trừ tồn; HANDED\_OVER (1 giao dịch)} (13.2,-6.1);
-    \draw[seqret] (8.8,-6.9) -- node[seqlabel] {200: đã giao cho đội} (4.4,-6.9);
-    \draw[dashed] (-0.9,-7.3) -- (14.45,-7.3);
-    \node[seqguard] at (-0.9,-7.3) {[Mã sai, hết hạn hoặc xung đột phiên bản]};
-    \draw[seqret] (8.8,-8.35) -- node[seqlabel] {409: từ chối, giữ nguyên tồn} (4.4,-8.35);
-    \draw[seqmsg] (0,-9.7) -- node[seqlabel,text width=4.8cm,pos=0.65] {POST deliver (tại SOS) hoặc POST returns (trả hàng)} (8.8,-9.7);
-    \draw[seqmsg] (4.4,-10.8) -- node[seqlabel] {POST confirm return (nếu trả hàng)} (8.8,-10.8);
-    \draw[seqmsg] (8.8,-11.8) -- node[seqlabel] {Ghi nhận giao SOS / hoàn tồn kho (CONFIRMED)} (13.2,-11.8);
-  \end{tikzpicture}
-  \caption{Trình tự cấp phát vật tư theo nhiệm vụ, giao hàng và trả hàng}\label{dia:seq-distribution}
+  \input{diagrams/seq-supply.tex}
+  \caption{Trình tự nhận vật tư và xác nhận giao hàng tại điểm SOS}\label{dia:seq-distribution}
 \end{diagram}
 
+\clearpage
 \section{Sơ đồ lớp miền}
-Các sơ đồ lớp thể hiện những đối tượng nghiệp vụ chính và quan hệ trong từng dịch vụ. Thuộc tính được chọn từ lược đồ cơ sở dữ liệu; định danh thuộc dịch vụ khác chỉ được biểu diễn dưới dạng tham chiếu.
+Các sơ đồ lớp thể hiện những đối tượng nghiệp vụ chính và quan hệ trong từng dịch vụ. Thuộc tính và quan hệ được đối chiếu với mã nguồn. Chuyên biệt hóa biểu diễn các loại nghiệp vụ: nhiệm vụ đơn/theo tuyến, đội dùng ứng dụng/đội ngoài và loại biến động kho. Các loại này được lưu chung bảng qua trường phân loại, không phải các bảng con hay lớp TypeScript kế thừa. Tam giác rỗng trỏ về lớp tổng quát; đường liên kết kèm bội số biểu diễn quan hệ giữa các đối tượng. Định danh thuộc dịch vụ khác chỉ là tham chiếu.
 
-\begin{diagram}[p]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \node[cls] (cm) at (-5.5,0) {\textbf{Campaign}\nodepart{second}name\\status\\center\\radius\_m};
-    \node[cls] (ar) at (0,0) {\textbf{AssistanceRequest}\nodepart{second}tracking\_code\\status\\priority\\review\_lane\\work\_cycle\\campaign\_match\_state\\needs\_rescue\\needs\_relief\_supplies};
-    \node[cls] (rs) at (5.5,0) {\textbf{RequestSubject}\nodepart{second}people\_affected\\location\\children\_count\\elderly\_count\\contactability};
-    \node[cls] (vd) at (-5.5,-4.6) {\textbf{VerificationDecision}\nodepart{second}outcome\\basis\\reason\\decided\_at};
-    \node[cls] (ca) at (5.5,-4.6) {\textbf{ContactAttempt}\nodepart{second}contact\_target\\outcome\\attempted\_at};
-    \node[cls] (ms) at (0,-5.6) {\textbf{Mission}\nodepart{second}status\\work\_cycle\\mission\_kind};
-    \node[cls] (me) at (-5.5,-9.6) {\textbf{MissionEvent}\nodepart{second}from\_status\\to\_status\\reason};
-    \node[cls] (ev) at (5.5,-9.6) {\textbf{EvidenceMetadata}\nodepart{second}state\\detected\_mime\\size\_bytes};
-    \node[cls] (rt) at (0,-9.6) {\textbf{RescueTeam}\nodepart{second}name\\team\_kind\\availability\\status};
-    \node[cls] (tm) at (0,-13.2) {\textbf{TeamMember}\nodepart{second}user\_id\\member\_role\\left\_at};
-    \draw[clsrel] (cm.east) -- node[mult,near start,above] {0..1} node[mult,near end,above] {0..*} (ar.west);
-    \draw[clsrel] (ar.east) -- node[mult,near start,above] {1} node[mult,near end,above] {1} (rs.west);
-    \draw[clsrel] (ar.south west) -- node[mult,near start,left] {1} node[mult,near end,left] {0..*} (vd.north east);
-    \draw[clsrel] (ar.south east) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (ca.north west);
-    \draw[clsrel] (ar.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (ms.north);
-    \draw[clsrel] (ms.south west) -- node[mult,near start,left] {1} node[mult,near end,left] {0..*} (me.north east);
-    \draw[clsrel] (ms.south east) -- node[mult,near start,right] {0..1} node[mult,near end,right] {0..*} (ev.north west);
-    \draw[clsrel] (ms.south) -- node[mult,near start,right] {0..*} node[mult,near end,right] {1} (rt.north);
-    \draw[clsrel] (rt.south) -- node[mult,near start,right] {1} node[mult,near end,right] {1..*} (tm.north);
-  \end{tikzpicture}
+  \input{diagrams/class-response.tex}
   \caption{Các đối tượng nghiệp vụ ứng cứu}\label{dia:class-response}
 \end{diagram}
 
-\begin{diagram}[p]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \node[cls] (dd) at (-5.5,0) {\textbf{DonationDrive}\nodepart{second}title\\status\\opens\_at\\closes\_at\\location};
-    \node[cls] (dl) at (0,0) {\textbf{DonationDelivery}\nodepart{second}public\_code\\status\\donor\_name};
-    \node[cls] (rc) at (5.5,0) {\textbf{DonationReceipt}\nodepart{second}delivery\_id\\warehouse\_id};
-    \node[cls] (rn) at (5.5,-3.4) {\textbf{ReceiptCount}\nodepart{second}revision\\counted\_by\_user\_id\\counted\_at};
-    \node[cls] (wh) at (-5.5,-4.6) {\textbf{Warehouse}\nodepart{second}name\\status\\location\\service\_radius\_m};
-    \node[cls] (sb) at (0,-4.6) {\textbf{StockBalance}\nodepart{second}on\_hand\\reserved};
-    \node[cls] (it) at (-5.5,-8.4) {\textbf{Item}\nodepart{second}name\\unit\_code\\returnable\\perishable};
-    \node[cls] (sm) at (0,-8.4) {\textbf{StockMovement}\nodepart{second}movement\_type\\delta\_on\_hand\\delta\_reserved};
-    \node[cls] (rn2) at (-5.5,-12.0) {\textbf{ReliefNeed}\nodepart{second}status\\requested\_quantity\\source};
-    \node[cls] (sr) at (0,-12.0) {\textbf{SupplyRequest}\nodepart{second}mission\_id\\status\\pickup\_code\\delivered\_at};
-    \node[cls] (srl) at (5.5,-12.0) {\textbf{SupplyRequestLine}\nodepart{second}item\_id\\reserved\_quantity\\shortfall\_quantity};
-    \node[cls] (srt) at (0,-15.8) {\textbf{SupplyRequestTarget}\nodepart{second}request\_id\\delivered\_at};
-    \node[cls] (sret) at (5.5,-15.8) {\textbf{SupplyReturn}\nodepart{second}request\_id\\status\\confirmed\_at};
-    \draw[clsrel] (dd.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (dl.west);
-    \draw[clsrel] (dl.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (rc.west);
-    \draw[clsrel] (rc.south) -- node[mult,near start,right] {1} node[mult,near end,right] {1..*} (rn.north);
-    \draw[clsrel] (rc.south west) -- node[mult,near start,below] {*} node[mult,near end,above] {1} (wh.north east);
-    \draw[clsrel] (wh.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (sb.west);
-    \draw[clsrel] (it.north east) -- node[mult,near start,left] {1} node[mult,near end,left] {0..*} (sb.south west);
-    \draw[clsrel] (sb.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sm.north);
-    \draw[clsrel] (rn2.east) -- node[mult,near start,above] {0..*} node[mult,near end,above] {0..*} (sr.west);
-    \draw[clsrel] (sr.east) -- node[mult,near start,above] {1} node[mult,near end,above] {1..*} (srl.west);
-    \draw[clsrel] (sr.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (srt.north);
-    \draw[clsrel] (sr.south east) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sret.north west);
-  \end{tikzpicture}
+  \input{diagrams/class-logistics.tex}
   \caption{Các đối tượng nghiệp vụ cứu trợ hiện vật}\label{dia:class-logistics}
 \end{diagram}
 
+\clearpage
 \section{Sơ đồ trạng thái}
 \subsection{Trạng thái yêu cầu}
-Yêu cầu SOS có mười hai trạng thái. Bốn trạng thái REJECTED, DUPLICATE, CANCELLED và CLOSED là trạng thái kết thúc; yêu cầu RESOLVED hoặc CLOSED có thể được mở lại về TRIAGED ở chu kỳ xử lý mới. DISPATCHED và IN\_PROGRESS được tính lại từ trạng thái các nhiệm vụ của yêu cầu. Khi đang RESOLVING, hệ thống từ chối cung cấp nhiệm vụ, cập nhật tiến độ, bổ sung thông tin và các lệnh giải quyết hoặc hủy cạnh tranh. Mức ưu tiên P1–P4 được lưu riêng, không phải một trạng thái.
+Yêu cầu SOS có mười hai trạng thái. REJECTED và CANCELLED kết thúc xử lý. RESOLVED hoặc CLOSED có thể mở lại: trở về TRIAGED nếu đã có ưu tiên, VERIFIED nếu chỉ còn căn cứ xác minh, hoặc VERIFYING nếu chưa có cả hai. DUPLICATE có thể trở lại VERIFYING khi yêu cầu gốc bị từ chối. Sơ đồ thể hiện luồng chính và nhánh mở lại khi đã có ưu tiên. DISPATCHED và IN\_PROGRESS được tính lại từ trạng thái các nhiệm vụ của yêu cầu. Khi đang RESOLVING, hệ thống từ chối cung cấp nhiệm vụ, cập nhật tiến độ, bổ sung thông tin và các lệnh giải quyết hoặc hủy cạnh tranh. Mức ưu tiên P1–P4 được lưu riêng, không phải một trạng thái. Các nhánh ngoại lệ không vẽ để giữ sơ đồ dễ đọc: khi không còn nhiệm vụ hoạt động, trạng thái có thể trở về TRIAGED; hủy có thể khởi phát từ các trạng thái đang xử lý khác và qua RESOLVING; lỗi hoàn tất có thể trả về trạng thái trước đó.
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \node[stinit] (init) at (0,1.5) {};
-    \node[ststate] (sub) at (0,0) {SUBMITTED\\Đã tiếp nhận};
-    \node[ststate] (ver) at (4.2,0) {VERIFYING\\Đang xác minh};
-    \node[ststate] (vfd) at (8.4,0) {VERIFIED\\Đã xác minh};
-    \node[ststate] (tri) at (12.6,0) {TRIAGED\\Đã xếp ưu tiên};
-    \node[ststate] (rej) at (0,-3.4) {REJECTED\\Bị từ chối};
-    \node[ststate] (dup) at (4.2,-3.4) {DUPLICATE\\Báo cáo trùng};
-    \node[ststate] (dis) at (12.6,-3.4) {DISPATCHED\\Đã giao đội};
-    \node[ststate] (inp) at (12.6,-6.8) {IN\_PROGRESS\\Đang xử lý};
-    \node[ststate] (rsg) at (12.6,-10.2) {RESOLVING\\Đang giải quyết};
-    \node[ststate] (rsd) at (8.4,-10.2) {RESOLVED\\Đã giải quyết};
-    \node[ststate] (clo) at (4.2,-10.2) {CLOSED\\Đã đóng};
-    \node[ststate] (can) at (12.6,-13.6) {CANCELLED\\Đã hủy};
-    \node[stfinal] (frej) at ($(rej.south)+(0,-0.8)$) {};
-    \node[stfinal] (fdup) at ($(dup.south)+(0,-0.8)$) {};
-    \node[stfinal] (fclo) at ($(clo.south)+(0,-0.8)$) {};
-    \node[stfinal] (fcan) at ($(can.south)+(0,-0.8)$) {};
-    \draw[starrow] (rej) -- (frej);
-    \draw[starrow] (dup) -- (fdup);
-    \draw[starrow] (clo) -- (fclo);
-    \draw[starrow] (can) -- (fcan);
-    \draw[starrow] (init) -- (sub);
-    \draw[starrow] (sub) -- node[stlabel,above] {bắt đầu\\xác minh} (ver);
-    \draw[starrow] (ver) -- node[stlabel,above] {xác minh\\(căn cứ)} (vfd);
-    \draw[starrow] (vfd) -- node[stlabel,above] {xếp ưu tiên\\(lý do)} (tri);
-    \draw[starrow] (tri) -- node[stlabel,right] {giao đội (OFFERED)} (dis);
-    \draw[starrow] (dis) -- node[stlabel,right] {đội nhận nhiệm vụ} (inp);
-    \draw[starrow] (inp) -- node[stlabel,right] {giải quyết hoặc hủy} (rsg);
-    \draw[starrow] (rsg) -- node[stlabel,above] {hoàn tất\\giải quyết} (rsd);
-    \draw[starrow] (rsd) -- node[stlabel,above] {đóng} (clo);
-    \draw[starrow] (rsg) -- node[stlabel,right] {hoàn tất hủy} (can);
-    \draw[starrow] (ver.south west) -- node[stlabel,pos=0.45,left,xshift=-2pt] {từ chối\\(lý do)} (rej.north east);
-    \draw[starrow] (ver) -- node[stlabel,right] {trùng} (dup);
-    \draw[starrow] (rsd.north) -- node[stlabel,pos=0.45,right] {mở lại (lý do)} (8.4,-1.7) -- (11.9,-1.7) -- ($(tri.south)+(-0.7,0)$);
-  \end{tikzpicture}
+  \input{diagrams/state-request.tex}
   \caption{Trạng thái yêu cầu SOS}\label{dia:state-request}
 \end{diagram}
 
+\clearpage
 \subsection{Trạng thái nhiệm vụ cứu hộ}
-Nhiệm vụ có trạng thái riêng, độc lập với trạng thái yêu cầu và trạng thái đáp ứng vật tư. Mỗi đội chỉ có tối đa một nhiệm vụ ở các trạng thái OFFERED, ACCEPTED, EN\_ROUTE, ON\_SCENE. Năm trạng thái DECLINED, CANCELLED, FAILED, PARTIALLY\_COMPLETED (hoàn thành một phần đối với nhiệm vụ gom nhóm theo tuyến) và COMPLETED là trạng thái kết thúc; giao lại cho đội khác sẽ tạo nhiệm vụ mới. Hủy hoặc đánh dấu thất bại phải kèm lý do; việc điều phối viên ghi thay đội cũng tuân theo đúng các chuyển trạng thái này.
+Nhiệm vụ có trạng thái riêng, độc lập với trạng thái yêu cầu và trạng thái đáp ứng vật tư. Mỗi đội chỉ có tối đa một nhiệm vụ ở các trạng thái OFFERED, ACCEPTED, EN\_ROUTE, ON\_SCENE. Sơ đồ mô tả nhiệm vụ đơn. Các trạng thái DECLINED, CANCELLED, FAILED và COMPLETED kết thúc nhiệm vụ đơn; với nhiệm vụ theo tuyến còn có PARTIALLY\_COMPLETED khi chỉ một phần điểm SOS hoàn thành. Kết quả tuyến được tổng hợp từ các điểm dừng, không phải một bước chuyển thủ công sau COMPLETED; giao lại cho đội khác sẽ tạo nhiệm vụ mới. Có thể hủy hoặc báo thất bại từ OFFERED, ACCEPTED, EN\_ROUTE và ON\_SCENE; sơ đồ chỉ vẽ một số nhánh để tránh các đường chồng chéo. Hủy hoặc đánh dấu thất bại phải kèm lý do; việc điều phối viên ghi thay đội cũng tuân theo đúng các chuyển trạng thái này.
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}[ststate/.append style={minimum width=2.45cm,font=\scriptsize}]
-    \node[stinit] (init) at (-2.1,0) {};
-    \node[ststate] (off) at (0,0) {OFFERED\\Đã giao, chờ nhận};
-    \node[ststate] (acc) at (3.6,0) {ACCEPTED\\Đã nhận};
-    \node[ststate] (enr) at (7.0,0) {EN\_ROUTE\\Đang di chuyển};
-    \node[ststate] (ons) at (10.4,0) {ON\_SCENE\\Đã đến hiện trường};
-    \begin{scope}[on background layer]
-      \node[draw,thick,dashed,rounded corners=6pt,inner sep=0.28cm,fit=(acc)(enr)(ons),
-            label={[font=\scriptsize\bfseries,anchor=south west,inner sep=2pt]north west:Đang thực hiện}] (active) {};
-    \end{scope}
-    \node[ststate] (dec) at (-0.6,-3.6) {DECLINED\\Đội từ chối};
-    \node[ststate] (can) at (2.4,-3.6) {CANCELLED\\Đã hủy};
-    \node[ststate] (fai) at (5.4,-3.6) {FAILED\\Thất bại};
-    \node[ststate] (par) at (8.4,-3.6) {PARTIALLY\_COMPLETED\\Hoàn thành một phần};
-    \node[ststate] (com) at (11.5,-3.6) {COMPLETED\\Hoàn thành};
-    \foreach \s in {dec,can,fai,par,com} \node[stfinal] (f\s) at ($(\s.south)+(0,-0.65)$) {};
-    \foreach \s in {dec,can,fai,par,com} \draw[starrow] (\s) -- (f\s);
-    \draw[starrow] (init) -- (off);
-    \draw[starrow] (off) -- node[stlabel,below,yshift=-8pt] {chấp nhận} (acc);
-    \draw[starrow] (acc) -- (enr);
-    \draw[starrow] (enr) -- (ons);
-    \draw[starrow] (off) -- node[stlabel,left] {từ chối\\(lý do)} (dec);
-    \draw[starrow] (off.south east) -- node[stlabel,pos=0.45] {hủy} (can.north west);
-    \draw[starrow] (active.south -| can.north east) -- node[stlabel,right] {hủy} (can.north east);
-    \draw[starrow] (active.south -| fai.north) -- node[stlabel] {thất bại} (fai.north);
-    \draw[starrow] (active.south -| par.north) -- node[stlabel,right] {tuyến xong\\một phần} (par.north);
-    \draw[starrow] (ons.south east) -- node[stlabel,right] {hoàn thành,\\kết quả} (com.north);
-  \end{tikzpicture}
+  \input{diagrams/state-mission.tex}
   \caption{Trạng thái nhiệm vụ cứu hộ}\label{dia:state-mission}
 \end{diagram}
 
+\clearpage
 \subsection{Trạng thái yêu cầu cấp phát vật tư}
 Yêu cầu cấp phát vật tư (\texttt{supply\_request}) được tạo ở trạng thái READY kèm giữ tồn kho và mã nhận hàng 6 chữ số. Khi chưa giao cho đội, yêu cầu có thể hủy (CANCELLED) hoặc tự hết hạn (EXPIRED) và giải phóng lượng giữ hàng. Sau khi nhân viên kho đối chiếu mã và giao hàng (HANDED\_OVER), đội xác nhận giao tại từng điểm SOS hoặc gửi yêu cầu trả hàng chưa phát (\texttt{supply\_return}: REQUESTED $\rightarrow$ CONFIRMED khi kho kiểm nhận).
 
-\begin{diagram}[htbp]
+\begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \node[stinit] (init) at (0,1.9) {};
-    \node[ststate] (rdy) at (0,0) {READY\\Chờ nhận tại kho\\(mã 6 chữ số)};
-    \node[ststate] (hov) at (5.3,0) {HANDED\_OVER\\Đã giao cho đội\\(đã xuất kho)};
-    \node[ststate] (can) at (-2.2,-3.5) {CANCELLED\\Đã hủy};
-    \node[ststate] (exp) at (2.2,-3.5) {EXPIRED\\Hết hạn nhận};
-    \node[ststate,dashed] (ret) at (10.2,0) {supply\_return\\REQUESTED $\rightarrow$\\CONFIRMED};
-    \node[stfinal] (fcan) at ($(can.south)+(0,-0.7)$) {};
-    \node[stfinal] (fexp) at ($(exp.south)+(0,-0.7)$) {};
-    \node[stfinal] (fhov) at ($(hov.south)+(0,-1.0)$) {};
-    \draw[starrow] (init) -- node[stlabel,right] {tạo yêu cầu, giữ hàng} (rdy);
-    \draw[starrow] (rdy) -- node[stlabel,above,yshift=2pt] {đối chiếu mã 6 số,\\giao hàng và trừ tồn} (hov);
-    \draw[starrow] (rdy.south west) -- node[stlabel,left] {hủy,\\nhả giữ hàng} (can.north);
-    \draw[starrow] (rdy.south east) -- node[stlabel,right] {quá hạn,\\nhả giữ hàng} (exp.north);
-    \draw[starrow] ($(hov.north)+(-0.6,0)$) .. controls +(0,1.3) and +(0,1.3) .. node[stlabel,above] {xác nhận giao tại từng điểm SOS (delivered\_at)} ($(hov.north)+(0.6,0)$);
-    \draw[starrow,dashed] (hov) -- node[stlabel,above,yshift=2pt] {hàng chưa phát,\\trả về kho} (ret);
-    \draw[starrow] (can) -- (fcan);
-    \draw[starrow] (exp) -- (fexp);
-    \draw[starrow] (hov) -- (fhov);
-  \end{tikzpicture}
+  \input{diagrams/state-supply.tex}
   \caption{Trạng thái yêu cầu cấp phát vật tư và trả hàng chưa phát}\label{dia:state-distribution}
 \end{diagram}
 
@@ -1528,7 +1281,7 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
     \hline
     Đếm xác nhận, duyệt và ghi sổ biên nhận &  &  &  &  &  & X &  \\
     \hline
-    Xác nhận ước tính nhu cầu, cam kết hàng, chấp nhận thiếu hụt &  &  &  &  & X &  &  \\
+    Xác nhận ước tính nhu cầu cứu trợ &  &  &  & X &  &  &  \\
     \hline
     Xem cảnh báo thiếu hụt &  &  &  &  & X &  &  \\
     \hline
@@ -1549,44 +1302,7 @@ Hệ thống có sáu vai trò cấp quyền. VOL (LEAD) là tình nguyện viê
 \section{Kiến trúc hệ thống}
 \begin{diagram}[H]
   \centering
-  \begin{tikzpicture}
-    \node[flowbox,minimum width=12.6cm] (actors) at (0,0) {Người dân $\cdot$ Người quyên góp $\cdot$ Tình nguyện viên $\cdot$ Điều phối viên\\Quản lý vận hành $\cdot$ Người thẩm định $\cdot$ Quản trị viên};
-    \node[flowbox,minimum width=4.6cm] (web) at (-3.0,-2.0) {Web\\React, Vite};
-    \node[flowbox,minimum width=4.6cm] (mobile) at (3.0,-2.0) {Mobile\\React Native, Expo};
-    \node[flowbox,minimum width=9.0cm] (nginx) at (0,-4.0) {Nginx: định tuyến API theo tiền tố, giới hạn tần suất};
-    \node[flowbox,minimum width=3.6cm] (identity) at (-5.4,-7.4) {\textbf{Identity}\\tài khoản $\cdot$ quyền};
-    \node[flowbox,minimum width=3.6cm] (response) at (0,-7.4) {\textbf{Response}\\SOS $\cdot$ nhiệm vụ\\chiến dịch};
-    \node[flowbox,minimum width=3.6cm] (logistics) at (5.4,-7.4) {\textbf{Logistics}\\quyên góp $\cdot$ kho\\nhu cầu $\cdot$ cấp phát};
-    \coordinate (backendtop) at ($(identity.north west)+(0,0.9)$);
-    \begin{scope}[on background layer]
-      \node[draw,thick,dashed,rounded corners=3pt,inner xsep=0.35cm,inner ysep=0.3cm,
-            fit=(identity)(response)(logistics)(backendtop),label={[anchor=north west,align=left,font=\small\bfseries,inner sep=4pt]north west:Backend NestJS $\cdot$ TypeORM}] (backend) {};
-    \end{scope}
-    \node[database,minimum width=2.6cm] (dbidentity) at (-5.4,-11.4) {c48\_identity};
-    \node[database,minimum width=2.6cm] (dbresponse) at (0,-11.4) {c48\_response};
-    \node[database,minimum width=2.6cm] (dblogistics) at (5.4,-11.4) {c48\_logistics};
-    \begin{scope}[on background layer]
-      \node[draw,thick,dashed,rounded corners=3pt,inner xsep=0.3cm,inner ysep=0.25cm,
-            fit=(dbidentity)(dbresponse)(dblogistics),label={[anchor=south west,font=\small\bfseries,inner sep=3pt]north west:PostgreSQL + PostGIS (một máy chủ, ba cơ sở dữ liệu)}] (pg) {};
-    \end{scope}
-    \node[database,minimum width=4.0cm] (minio) at (0.4,-15.4) {MinIO (cục bộ) /\\Amazon S3 (AWS)};
-    \node[flowbox,dashed,minimum width=4.8cm,font=\scriptsize] (ext) at (-5.2,-15.4) {Dịch vụ AI \& thời tiết tùy chọn\\Gemini + Ollama (dự phòng cục bộ)\\Open-Meteo (mưa, gió 24 giờ)};
-
-    \draw[flowarrow] (actors.south -| web) -- (web.north);
-    \draw[flowarrow] (actors.south -| mobile) -- (mobile.north);
-    \draw[flowarrow] (web.south) -- (web.south |- nginx.north);
-    \draw[flowarrow] (mobile.south) -- (mobile.south |- nginx.north);
-    \draw[flowarrow] (nginx.south) -- ++(0,-0.6) -| (identity.north);
-    \draw[flowarrow] (nginx.south) -- ++(0,-0.6) -| (logistics.north);
-    \draw[flowarrow] (nginx.south) -- (response.north);
-    \draw[{Stealth[length=2.6mm]}-{Stealth[length=2.6mm]},thick] (identity) -- node[flowlabel,above] {REST} (response);
-    \draw[{Stealth[length=2.6mm]}-{Stealth[length=2.6mm]},thick] (response) -- node[flowlabel,above] {REST} (logistics);
-    \draw[flowarrow] (identity.south) -- (dbidentity.north);
-    \draw[flowarrow] (response.south) -- (dbresponse.north);
-    \draw[flowarrow] (logistics.south) -- (dblogistics.north);
-    \draw[flowarrow,dashed] (-1.5,-8.3) -- node[flowlabel,pos=0.55,left] {S3} (-1.5,-14.35);
-    \draw[flowarrow,dashed] (3.8,-8.3) -- (3.8,-13.6) -- node[flowlabel,pos=0.5,above] {S3} (1.5,-14.35);
-  \end{tikzpicture}
+  \input{diagrams/architecture.tex}
   \caption{Kiến trúc hệ thống}\label{dia:architecture}
 \end{diagram}
 
@@ -1707,72 +1423,73 @@ Các quan hệ trong phạm vi một dịch vụ được bảo vệ bằng khó
 
 Response lưu vị trí địa lý bằng PostGIS và tự gắn SOS với chiến dịch đang hoạt động khi vị trí khớp duy nhất một vùng chiến dịch; nhiều kết quả được đánh dấu xung đột, còn trường hợp không khớp được để chưa gán cho điều phối viên xử lý. Phạm vi cấp quyền hiện dùng SYSTEM/CAMPAIGN, không dùng vùng địa lý làm phạm vi phân quyền. Bản đồ tổng hợp không cấp quyền xem vị trí chính xác. Thời hạn lưu dữ liệu và chính sách chia sẻ vị trí cần được thống nhất trước khi sử dụng dữ liệu thật.
 
-\section{Sơ đồ cơ sở dữ liệu vật lý}
+\section{Sơ đồ cơ sở dữ liệu}
+Các sơ đồ ERD mức vật lý trình bày tên bảng, đường nối và bội số. Các bảng được chia theo nhóm nghiệp vụ trong từng cơ sở dữ liệu; thuộc tính và kiểu dữ liệu không đưa vào hình. Các mã tham chiếu giữa ba dịch vụ không được vẽ thành khóa ngoại liên cơ sở dữ liệu.
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-identity.pdf}
-  \caption{ERD vật lý của cơ sở dữ liệu Identity}\label{fig:erd-identity}
+  \input{diagrams/erd-identity.tex}
+  \caption{Sơ đồ ERD mức vật lý của Identity}\label{fig:erd-identity}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-response-requests.pdf}
-  \caption{ERD vật lý Response: tiếp nhận, xác minh và giải quyết yêu cầu}\label{fig:erd-response-requests}
+  \input{diagrams/erd-requests.tex}
+  \caption{Sơ đồ ERD mức vật lý của nhóm tiếp nhận và xử lý SOS}\label{fig:erd-response-requests}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-response-campaigns.pdf}
-  \caption{ERD vật lý Response: chiến dịch, phân loại sự cố và gợi ý AI}\label{fig:erd-response-campaigns}
+  \input{diagrams/erd-campaigns.tex}
+  \caption{Sơ đồ ERD mức vật lý của nhóm chiến dịch, phân loại và AI}\label{fig:erd-response-campaigns}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-response-missions.pdf}
-  \caption{ERD vật lý Response: đội cứu hộ và nhiệm vụ}\label{fig:erd-response-missions}
+  \input{diagrams/erd-response-missions.tex}
+  \caption{Sơ đồ ERD mức vật lý của Response: đội cứu hộ và nhiệm vụ}\label{fig:erd-response-missions}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-donations.pdf}
-  \caption{ERD vật lý Logistics: đợt quyên góp và khai báo bàn giao}\label{fig:erd-logistics-donations}
+  \input{diagrams/erd-logistics-donations.tex}
+  \caption{Sơ đồ ERD mức vật lý của Logistics: đợt quyên góp và khai báo bàn giao}\label{fig:erd-logistics-donations}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-receipts.pdf}
-  \caption{ERD vật lý Logistics: kiểm đếm, duyệt biên nhận và phản ánh sai lệch}\label{fig:erd-logistics-receipts}
+  \input{diagrams/erd-logistics-receipts.tex}
+  \caption{Sơ đồ ERD mức vật lý của Logistics: kiểm đếm và duyệt biên nhận}\label{fig:erd-logistics-receipts}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-stock.pdf}
-  \caption{ERD vật lý Logistics: danh mục, kho và sổ tồn}\label{fig:erd-logistics-stock}
+  \input{diagrams/erd-logistics-stock.tex}
+  \caption{Sơ đồ ERD mức vật lý của Logistics: danh mục, kho và sổ tồn}\label{fig:erd-logistics-stock}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-needs.pdf}
-  \caption{ERD vật lý Logistics: đợt cứu trợ, nhu cầu và cam kết}\label{fig:erd-logistics-needs}
+  \input{diagrams/erd-logistics-needs.tex}
+  \caption{Sơ đồ ERD mức vật lý của Logistics: đợt cứu trợ, nhu cầu và cam kết}\label{fig:erd-logistics-needs}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-gaps.pdf}
-  \caption{ERD vật lý Logistics: kho phụ trách chiến dịch, trích xuất nhu cầu và thiếu hụt}\label{fig:erd-logistics-gaps}
+  \input{diagrams/erd-logistics-gaps.tex}
+  \caption{Sơ đồ ERD mức vật lý của Logistics: kho phụ trách chiến dịch, trích xuất nhu cầu và thiếu hụt}\label{fig:erd-logistics-gaps}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-handoff.pdf}
-  \caption{ERD vật lý Logistics: phân phối, bàn giao và quyết toán}\label{fig:erd-logistics-handoff}
+  \input{diagrams/erd-logistics-handoff.tex}
+  \caption{Sơ đồ ERD mức vật lý của nhóm yêu cầu cấp phát vật tư}\label{fig:erd-logistics-handoff}
 \end{figure}
 \clearpage
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{images/c48-erd-logistics-pickup.pdf}
-  \caption{ERD vật lý Logistics: phiếu lấy hàng theo nhiệm vụ và đóng phiếu}\label{fig:erd-logistics-pickup}
+  \input{diagrams/erd-logistics-pickup.tex}
+  \caption{Sơ đồ ERD mức vật lý của nhóm trả hàng và hoàn tồn}\label{fig:erd-logistics-pickup}
 \end{figure}
 
 \chapter{THIẾT KẾ GIAO DIỆN WEB}\label{ch:web}
@@ -1981,10 +1698,12 @@ Phần cứu trợ hiện vật tập trung vào tiếp nhận, kiểm đếm đ
   \bibitem{zalo-sos} Báo Nông nghiệp và Môi trường, \textit{Zalo đưa gần 1 tỷ thông báo cảnh báo thiên tai tới người dân}: \url{https://nongnghiepmoitruong.vn/zalo-dua-gan-1-ty-thong-bao-canh-bao-thien-tai-toi-nguoi-dan-d803703.html}
   \bibitem{docker-compose} Docker, \textit{Docker Compose}: \url{https://docs.docker.com/compose/}
   \bibitem{expo-location} Expo, \textit{Location}: \url{https://docs.expo.dev/versions/latest/sdk/location/}
+  \bibitem{ibm-data-model} IBM, \textit{Physical dimensional data models}: \url{https://www.ibm.com/docs/en/ida/9.1.1?topic=design-physical-dimensional-data-models}
   \bibitem{wfp-warehouse} Logistics Cluster, \textit{Warehousing Documentation}: \url{https://log.logcluster.org/en/warehousing-documentation}
   \bibitem{minio} MinIO, \textit{MinIO Community source repository}: \url{https://github.com/minio/minio}
   \bibitem{nestjs} NestJS, \textit{First steps}: \url{https://docs.nestjs.com/first-steps}
   \bibitem{ocha-data} OCHA Centre for Humanitarian Data, \textit{OCHA Data Responsibility Guidelines 2025}: \url{https://centre.humdata.org/data-responsibility-guidelines-2025/}
+  \bibitem{uml} Object Management Group, \textit{Unified Modeling Language, Version 2.5.1}: \url{https://www.omg.org/spec/UML/2.5.1/}
   \bibitem{sahana} OSGeo, \textit{Sahana Eden Overview}: \url{https://live-archive.osgeo.org/7.9/en/overview/sahana_overview.html}
   \bibitem{owasp-bola} OWASP, \textit{API1:2023 Broken Object Level Authorization}: \url{https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/}
   \bibitem{postgis} PostGIS Project, \textit{PostGIS Manual}: \url{https://postgis.net/docs/}

@@ -1,0 +1,66 @@
+\begin{tikzpicture}[scale=.86,transform shape,
+ usecase/.append style={text width=6.1cm,font=\small,minimum height=.95cm},
+ ucline/.append style={line width=.65pt},
+ gen/.style={-{Triangle[open,length=3mm,width=3mm]},line width=.8pt}]
+\draw[line width=.8pt] (-2,1.3) rectangle (7,-24.3);
+\node[font=\small\bfseries,anchor=north] at (2.5,1.15) {Phân hệ ứng cứu};
+\draw[line width=.8pt] (8.7,.9) rectangle (12.4,-4.1);
+\node[font=\footnotesize\bfseries,anchor=north] at (10.55,.8) {Chức năng công khai};
+\ucactor{guest}{7.6,-1.6}{Khách\\vãng lai}
+\node[usecase,text width=2.2cm,font=\footnotesize] (g1) at (10.55,-0.3) {UC-01: Gửi SOS};
+\draw[ucline] ($(guest)+(.35,.25)$)--(g1.west);
+\node[usecase,text width=2.2cm,font=\footnotesize] (g2) at (10.55,-1.8) {Tra cứu bằng mã};
+\draw[ucline] ($(guest)+(.35,.25)$)--(g2.west);
+\node[usecase,text width=2.2cm,font=\footnotesize] (g3) at (10.55,-3.3) {UC-11: Quyên góp};
+\draw[ucline] ($(guest)+(.35,.25)$)--(g3.west);
+\ucactor{user}{-4.4,-1.1}{Người dùng}
+\node[usecase] (user0) at (2.5,0) {Đăng nhập, đăng xuất};
+\draw[ucline] ($(user)+(.35,.25)$)--(user0.west);
+\node[usecase] (user1) at (2.5,-1.1) {Hồ sơ, đổi mật khẩu};
+\draw[ucline] ($(user)+(.35,.25)$)--(user1.west);
+\node[usecase] (user2) at (2.5,-2.2) {Bản đồ, thời tiết};
+\draw[ucline] ($(user)+(.35,.25)$)--(user2.west);
+\ucactor{citizen}{-4.4,-6.2}{Người dân}
+\node[usecase] (citizen0) at (2.5,-4) {UC-01 / UC-15: Gửi SOS, báo giúp};
+\draw[ucline] ($(citizen)+(.35,.25)$)--(citizen0.west);
+\node[usecase] (citizen1) at (2.5,-5.1) {Xem SOS của tôi};
+\draw[ucline] ($(citizen)+(.35,.25)$)--(citizen1.west);
+\node[usecase] (citizen2) at (2.5,-6.2) {Bổ sung thông tin, bằng chứng};
+\draw[ucline] ($(citizen)+(.35,.25)$)--(citizen2.west);
+\node[usecase] (citizen3) at (2.5,-7.3) {Hủy / đóng SOS};
+\draw[ucline] ($(citizen)+(.35,.25)$)--(citizen3.west);
+\node[usecase] (citizen4) at (2.5,-8.4) {Nhận SOS vào tài khoản};
+\draw[ucline] ($(citizen)+(.35,.25)$)--(citizen4.west);
+\ucactor{coordinator}{-4.4,-12.95}{Điều phối viên}
+\node[usecase] (coordinator0) at (2.5,-10.2) {UC-16: Bản đồ, hàng đợi};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator0.west);
+\node[usecase] (coordinator1) at (2.5,-11.3) {UC-02: Liên hệ, xác minh};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator1.west);
+\node[usecase] (coordinator2) at (2.5,-12.4) {Xếp ưu tiên, xem gợi ý AI};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator2.west);
+\node[usecase] (coordinator3) at (2.5,-13.5) {UC-03: Giao đội, theo dõi};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator3.west);
+\node[usecase] (coordinator4) at (2.5,-14.6) {UC-08: Quản lý chiến dịch};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator4.west);
+\node[usecase] (coordinator5) at (2.5,-15.7) {Đội ngoài: vị trí, tiến độ};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator5.west);
+\ucactor{volunteer}{-4.4,-18.05}{Tình nguyện viên}
+\node[usecase] (volunteer0) at (2.5,-17.5) {UC-17: Xem nhiệm vụ đội};
+\draw[ucline] ($(volunteer)+(.35,.25)$)--(volunteer0.west);
+\node[usecase] (volunteer1) at (2.5,-18.6) {UC-18: Xem hồ sơ đội};
+\draw[ucline] ($(volunteer)+(.35,.25)$)--(volunteer1.west);
+\ucactor{leader}{-4.4,-21.95}{Đội trưởng}
+\node[usecase] (leader0) at (2.5,-20.3) {Nhận / từ chối nhiệm vụ};
+\draw[ucline] ($(leader)+(.35,.25)$)--(leader0.west);
+\node[usecase] (leader1) at (2.5,-21.4) {Cập nhật tiến độ};
+\draw[ucline] ($(leader)+(.35,.25)$)--(leader1.west);
+\node[usecase] (leader2) at (2.5,-22.5) {Xin vật tư, xác nhận giao hàng};
+\draw[ucline] ($(leader)+(.35,.25)$)--(leader2.west);
+\node[usecase] (leader3) at (2.5,-23.6) {Quản lý thành viên};
+\draw[ucline] ($(leader)+(.35,.25)$)--(leader3.west);
+\draw[ucline] ($(citizen)+(-.35,.25)$)--(-5.8,-5.95);
+\draw[ucline] ($(coordinator)+(-.35,.25)$)--(-5.8,-12.7);
+\draw[ucline] ($(volunteer)+(-.35,.25)$)--(-5.8,-17.8);
+\draw[gen] (-5.8,-17.8)--(-5.8,-.85)--($(user)+(-.35,.25)$);
+\draw[gen] ($(leader)+(0,.85)$)--($(volunteer)+(0,-1.05)$);
+\end{tikzpicture}

@@ -1,0 +1,21 @@
+\begin{tikzpicture}[ststate/.append style={text width=2.6cm,font=\small}]
+\node[stinit] (i) at (-2,0) {};
+\node[ststate] (o) at (0,0) {OFFERED};
+\node[ststate] (a) at (4.6,0) {ACCEPTED};
+\node[ststate] (e) at (9.2,0) {EN\_ROUTE};
+\node[ststate] (s) at (9.2,-3) {ON\_SCENE};
+\node[ststate] (c) at (9.2,-6) {COMPLETED};
+\node[ststate] (d) at (0,-3) {DECLINED};
+\node[ststate] (f) at (4.6,-6) {FAILED};
+\node[ststate] (x) at (0,-6) {CANCELLED};
+\draw[starrow] (i)--(o);
+\draw[starrow] (o)--node[stlabel,above]{chấp nhận}(a);
+\draw[starrow] (a)--node[stlabel,above]{khởi hành}(e);
+\draw[starrow] (e)--node[stlabel,right]{đến điểm SOS}(s);
+\draw[starrow] (s)--node[stlabel,right]{báo hoàn thành}(c);
+\draw[starrow] (o)--node[stlabel,left]{từ chối}(d);
+\draw[starrow] (s.west)--(4.6,-3)--node[stlabel,left]{báo thất bại}(f.north);
+\draw[starrow] (o.west)--(-2.1,0)--node[stlabel,left]{hủy}(-2.1,-6)--(x.west);
+\node[stfinal] (zd) at (0,-4.2) {};\draw[starrow](d)--(zd);
+\foreach \n in {f,x,c}{\node[stfinal] (z\n) at ($(\n.south)+(0,-1)$) {};\draw[starrow](\n)--(z\n);}
+\end{tikzpicture}

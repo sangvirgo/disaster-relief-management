@@ -1,0 +1,17 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (supply_request) at (-4,0) {supply\_request};
+\node[tbl] (supply_return) at (4,0) {supply\_return};
+\node[tbl] (stock_balance) at (-4,-4) {stock\_balance};
+\node[tbl] (stock_movement) at (4,-4) {stock\_movement};
+\node[tbl] (warehouse) at (-4,-8) {warehouse};
+\node[tbl] (commitment) at (4,-8) {commitment};
+\draw[rel] (supply_request) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_return);
+\draw[rel] (supply_return) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (stock_movement);
+\draw[rel] (stock_balance) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (stock_movement);
+\draw[rel] (warehouse) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (stock_balance);
+\draw[rel] (commitment) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (stock_movement);
+\draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (commitment);
+\end{tikzpicture}

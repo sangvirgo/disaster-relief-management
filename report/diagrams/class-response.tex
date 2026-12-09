@@ -1,0 +1,28 @@
+\begin{tikzpicture}[scale=.90,transform shape,
+ cls/.append style={font=\small,text width=3.7cm},
+ mult/.append style={font=\footnotesize,fill=none},
+ gen/.style={-{Triangle[open,length=3mm,width=3mm]},line width=.8pt}]
+\node[cls] (request) at (0,0) {\textbf{AssistanceRequest}\nodepart{second}status, priority\\tracking\_code\\work\_cycle};
+\node[cls] (mission) at (8.4,0) {\textbf{Mission}\nodepart{second}status\\is\_routed\\work\_cycle};
+\node[cls] (subject) at (0,-4) {\textbf{RequestSubject}\nodepart{second}location\\people\_affected\\contactability};
+\node[cls] (single) at (5.6,-4) {\textbf{Nhiệm vụ đơn}\nodepart{second}is\_routed = false\\Một SOS};
+\node[cls] (routed) at (11.2,-4) {\textbf{Nhiệm vụ theo tuyến}\nodepart{second}is\_routed = true\\Các điểm dừng\\có thứ tự};
+\draw[clsrel] (single.north)--(5.6,-2.1)--(11.2,-2.1)--(routed.north);
+\draw[gen] (8.4,-2.1)--(mission.south);
+\draw[clsrel] (request.east)--node[mult,above,near start]{1..*}node[mult,above,near end]{0..*}(mission.west);
+\draw[clsrel] (request.south)--node[mult,left,near start]{1}node[mult,left,near end]{1}(subject.north);
+\node[cls] (campaign) at (0,-8.3) {\textbf{Campaign}\nodepart{second}name, status\\center, radius\_m};
+\node[cls] (team) at (8.4,-8.3) {\textbf{RescueTeam}\nodepart{second}name, status\\reporting\_mode\\availability};
+\draw[clsrel] (request.west)--(-2.6,0)--(-2.6,-8.3)--(campaign.west);
+\node[mult,anchor=east] at (-2.7,-1) {0..*};
+\node[mult,anchor=east] at (-2.7,-7.3) {0..1};
+\draw[clsrel] (mission.east)--(14,0)--(14,-8.3)--(team.east);
+\node[mult,anchor=west] at (10.7,.3) {0..*};
+\node[mult,anchor=west] at (10.7,-8) {1};
+\node[cls] (app) at (5.6,-11.8) {\textbf{Đội dùng ứng dụng}\nodepart{second}reporting\_mode = APP\\Đội trưởng cập nhật};
+\node[cls] (outside) at (11.2,-11.8) {\textbf{Đội ngoài hệ thống}\nodepart{second}COORDINATOR\\Tự cung ứng vật tư\\Điều phối viên ghi thay};
+\draw[clsrel] (app.north)--(5.6,-10)--(11.2,-10)--(outside.north);
+\draw[gen] (8.4,-10)--(team.south);
+\node[cls] (member) at (5.6,-15.4) {\textbf{TeamMember}\nodepart{second}user\_id\\member\_role\\left\_at};
+\draw[clsrel] (app.south)--node[mult,right,near start]{1}node[mult,right,near end]{1..*}(member.north);
+\end{tikzpicture}

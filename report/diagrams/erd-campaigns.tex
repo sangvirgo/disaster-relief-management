@@ -1,0 +1,19 @@
+\begin{tikzpicture}[tbl/.style={draw,thick,fill=white,font=\small,align=center,minimum width=4.3cm,minimum height=.95cm},rel/.style={thick},lab/.style={font=\small,inner sep=2pt}]
+\node[tbl] (c) at (-4.5,0) {campaign};
+\node[tbl] (ce) at (4.5,0) {campaign\_engagement};
+\draw[rel](c)--node[lab,near start,above]{1}node[lab,near end,above]{0..*}(ce);
+\node[tbl] (cat) at (-5,-3) {incident\_category};
+\node[tbl] (cs) at (0,-3) {incident\_category\_skill};
+\node[tbl] (sk) at (5,-3) {skill};
+\draw[rel](cat)--node[lab,near start,above]{1}node[lab,near end,below]{0..*}(cs);
+\draw[rel](sk)--node[lab,near start,above]{1}node[lab,near end,below]{0..*}(cs);
+\node[tbl] (r) at (0,-6) {assistance\_request};
+\node[tbl] (a) at (-4.5,-9) {ai\_advisory};
+\node[tbl] (cmp) at (4.5,-9) {ai\_advisory\_comparison};
+\draw[rel](r)--node[lab,near start,above]{1}node[lab,near end,below]{0..*}(a);
+\draw[rel](r)--node[lab,near start,above]{1}node[lab,near end,below]{0..*}(cmp);
+\node[tbl] at (-5,-12) {ai\_daily\_usage};
+\node[tbl] at (0,-12) {ai\_console\_settings};
+\node[tbl] at (5,-12) {ai\_console\_audit};
+\node[font=\small\itshape] at (0,-11.1) {Các bảng không khai báo khóa ngoại};
+\end{tikzpicture}

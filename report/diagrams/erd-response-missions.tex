@@ -1,0 +1,29 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (skill) at (-5,0) {skill};
+\node[tbl] (team_skill) at (0,0) {team\_skill};
+\node[tbl] (team_member) at (5,0) {team\_member};
+\node[tbl] (team_position) at (-5,-3) {team\_position};
+\node[tbl] (rescue_team) at (0,-3) {rescue\_team};
+\node[tbl] (mission_draft) at (5,-3) {mission\_draft};
+\node[tbl] (assistance_request) at (-5,-6) {assistance\_request};
+\node[tbl] (mission) at (0,-6) {mission};
+\node[tbl] (mission_route_revision) at (5,-6) {mission\_route\_revision};
+\node[tbl] (mission_event) at (-5,-9) {mission\_event};
+\node[tbl] (mission_stop) at (0,-9) {mission\_stop};
+\node[tbl] (mission_stop_event) at (5,-9) {mission\_stop\_event};
+\draw[rel] (skill) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (team_skill);
+\draw[rel] (rescue_team) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (team_skill);
+\draw[rel] (rescue_team) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (team_member);
+\draw[rel] (rescue_team) -- node[lab,near start,above]{1} node[lab,near end,below]{0..1} (team_position);
+\draw[rel] (rescue_team) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (mission);
+\draw[rel] (rescue_team) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (mission_draft);
+\draw[rel] (assistance_request) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (mission);
+\draw[rel] (mission) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (mission_route_revision);
+\draw[rel] (mission) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (mission_event);
+\draw[rel] (mission) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (mission_stop);
+\draw[rel] (mission_stop) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (mission_stop_event);
+\draw[rel] (mission) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..1} (mission_draft);
+\end{tikzpicture}

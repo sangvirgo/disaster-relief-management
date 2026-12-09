@@ -1,0 +1,22 @@
+\begin{tikzpicture}[tbl/.style={draw,thick,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=.95cm},rel/.style={thick},lab/.style={font=\small,inner sep=2pt}]
+\node[tbl] (r) at (0,0) {assistance\_request};
+\node[tbl] (c) at (-5,3) {campaign};
+\node[tbl] (s) at (0,3) {request\_subject};
+\node[tbl] (cat) at (5,3) {incident\_category};
+\node[tbl] (v) at (-5,-3) {verification\_decision};
+\node[tbl] (e) at (0,-3) {request\_event};
+\node[tbl] (a) at (5,-3) {contact\_attempt};
+\node[tbl] (i) at (-5,-6) {resolution\_intent};
+\node[tbl] (ev) at (0,-6) {evidence\_metadata};
+\node[tbl] (rec) at (5,-6) {capability\_recovery};
+\draw[rel](r)--node[lab,near start,above]{0..*}node[lab,near end,below]{0..1}(c);
+\draw[rel](r)--node[lab,near start,right]{1}node[lab,near end,right]{1}(s);
+\draw[rel](r)--node[lab,near start,above]{0..*}node[lab,near end,below]{1}(cat);
+\foreach \n in {v,e,a}\draw[rel](r)--node[lab,near start,above]{1}node[lab,near end,below]{0..*}(\n);
+\draw[rel](r.west)--(-7.5,0)--(-7.5,-6)--node[lab,near end,above]{0..*}(i.west);
+\node[lab,above] at (-3,0) {1};
+\draw[rel](r.east)--(7.5,0)--(7.5,-6)--node[lab,near end,above]{0..*}(rec.east);
+\node[lab,above] at (3,0) {1};
+\draw[rel](r.south east)--(2.6,-1.8)--(2.6,-6)--node[lab,near end,above]{0..*}(ev.east);
+\node[lab,above] at (2.6,-1.5) {0..1};
+\end{tikzpicture}

@@ -1,0 +1,25 @@
+\begin{tikzpicture}[flowbox/.append style={font=\small,minimum width=3.6cm}]
+\node[flowbox] (web) at (-3,0) {Web\\React, Vite};
+\node[flowbox] (mobile) at (3,0) {Mobile\\React Native, Expo};
+\node[flowbox,minimum width=10cm] (gateway) at (0,-2.2) {Nginx: truy cập HTTPS, định tuyến API};
+\node[flowbox] (id) at (-5,-5) {Identity\\Tài khoản, quyền};
+\node[flowbox] (re) at (0,-5) {Response\\SOS, đội, nhiệm vụ};
+\node[flowbox] (lo) at (5,-5) {Logistics\\Quyên góp, vật tư};
+\node[database,minimum width=3.2cm] (dbi) at (-5,-8) {c48\_identity};
+\node[database,minimum width=3.2cm] (dbr) at (0,-8) {c48\_response};
+\node[database,minimum width=3.2cm] (dbl) at (5,-8) {c48\_logistics};
+\node[flowbox,minimum width=12cm] (internet) at (0,-11) {Kết nối dịch vụ bên thứ ba qua Internet};
+\node[flowbox,text width=3.4cm] (mail) at (-5,-13.5) {Google OAuth\\SMTP (email)};
+\node[flowbox,text width=3.4cm] (geo) at (0,-13.5) {Open-Meteo, GDACS\\OSRM, bản đồ nền};
+\node[flowbox,text width=3.4cm] (ai) at (5,-13.5) {Gemini\\Amazon S3 (AWS)};
+\node[flowbox,minimum width=12cm,font=\footnotesize] (local) at (0,-16) {Cục bộ: MinIO lưu tệp; Ollama dự phòng AI (profile cấu hình)};
+\foreach \n in {web,mobile} \draw[flowarrow] (\n)--(\n |- gateway.north);
+\foreach \n in {id,re,lo} \draw[flowarrow] (gateway.south)--(0,-3.2)-|(\n.north);
+\draw[<->,thick] (id)--node[flowlabel,above]{REST}(re);
+\draw[<->,thick] (re)--node[flowlabel,above]{REST}(lo);
+\draw[flowarrow](id)--(dbi);\draw[flowarrow](re)--(dbr);\draw[flowarrow](lo)--(dbl);
+\draw[flowarrow](id.west)--(-7.2,-5)--(-7.2,-11)--(internet.west);
+\draw[flowarrow](re.south east)--(2.2,-6.4)--(2.2,-10.2)--(internet.north -| 2.2,0);
+\draw[flowarrow](lo.east)--(7.2,-5)--(7.2,-11)--(internet.east);
+\foreach \n in {mail,geo,ai} \draw[flowarrow](internet.south -| \n)--(\n.north);
+\end{tikzpicture}

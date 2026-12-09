@@ -1,0 +1,20 @@
+\begin{tikzpicture}[ststate/.append style={text width=3cm,font=\small}]
+\node[font=\small\bfseries] at (3,1.8) {Yêu cầu cấp phát vật tư};
+\node[stinit] (i) at (-2,0) {};
+\node[ststate] (r) at (0,0) {READY};
+\node[ststate] (h) at (6.4,0) {HANDED\_OVER};
+\node[ststate] (c) at (0,-3) {CANCELLED};
+\node[ststate] (e) at (6.4,-3) {EXPIRED};
+\draw[starrow] (i)--(r);
+\draw[starrow] (r)--node[stlabel,above]{giao tại kho [mã hợp lệ, còn hạn]}(h);
+\draw[starrow] (r)--node[stlabel,left]{hủy}(c);
+\draw[starrow] (r.south east)--node[stlabel,sloped,above]{hết thời hạn nhận}(e.north west);
+\foreach \n in {h,c,e}{\node[stfinal] (z\n) at ($(\n.east)+(.8,0)$) {};\draw[starrow](\n)--(z\n);}
+\node[font=\small\bfseries] at (3,-5.4) {Yêu cầu trả hàng (đối tượng riêng)};
+\node[stinit] (j) at (-2,-7) {};
+\node[ststate] (rr) at (0,-7) {REQUESTED};
+\node[ststate] (cc) at (6.4,-7) {CONFIRMED};
+\draw[starrow] (j)--(rr);
+\draw[starrow] (rr)--node[stlabel,above]{kho kiểm nhận, xác nhận trả}(cc);
+\node[stfinal] (zz) at (8.8,-7) {};\draw[starrow](cc)--(zz);
+\end{tikzpicture}

@@ -1,0 +1,18 @@
+\begin{tikzpicture}[tbl/.style={draw,thick,fill=white,font=\small,align=center,minimum width=4.1cm,minimum height=.95cm},rel/.style={thick},lab/.style={font=\small,inner sep=2pt}]
+\node[tbl] (u) at (0,0) {app\_user};
+\node[tbl] (r) at (-5,-3) {role\_grant};
+\node[tbl] (x) at (0,-3) {external\_identity};
+\node[tbl] (v) at (5,-3) {email\_verification\_challenge};
+\node[tbl] (f) at (-5,3) {session\_family};
+\node[tbl] (s) at (-5,6) {refresh\_session};
+\node[tbl] (p) at (5,3) {password\_reset\_challenge};
+\node[tbl] (e) at (5,6) {identity\_email\_outbox};
+\foreach \n in {r,x,v,f} \draw[rel] (u)--node[lab,near start,above]{1} node[lab,near end,below]{0..*}(\n);
+\draw[rel](u)--node[lab,near start,above]{0..1}node[lab,near end,below]{0..*}(p);
+\draw[rel](f)--node[lab,near start,left]{1}node[lab,near end,left]{0..*}(s);
+\draw[rel](p)--node[lab,near start,right]{1}node[lab,near end,right]{0..1}(e);
+\node[tbl] at (-5,-6) {email\_registration};
+\node[tbl] at (0,-6) {audit\_log};
+\node[tbl] at (5,-6) {idempotency\_record};
+\node[font=\small\itshape] at (0,-5.1) {Các bảng không khai báo khóa ngoại};
+\end{tikzpicture}

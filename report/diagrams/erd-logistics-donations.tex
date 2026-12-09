@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (donation_drive) at (-5,0) {donation\_drive};
+\node[tbl] (drive_item) at (0,0) {drive\_item};
+\node[tbl] (item) at (5,0) {item};
+\node[tbl] (donation_delivery) at (-5,-3.5) {donation\_delivery};
+\node[tbl] (donation_declaration) at (0,-3.5) {donation\_declaration};
+\node[tbl] (donation_line) at (5,-3.5) {donation\_line};
+\node[tbl] (donation_dispute) at (-5,-7) {donation\_dispute};
+\node[tbl] (logistics_attachment) at (0,-7) {logistics\_attachment};
+\node[tbl] (capability_recovery) at (5,-7) {capability\_recovery};
+\draw[rel] (donation_drive) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (drive_item);
+\draw[rel] (item) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (drive_item);
+\draw[rel] (donation_delivery) -- node[lab,near start,above]{1} node[lab,near end,below]{1..*} (donation_declaration);
+\draw[rel] (donation_declaration) -- node[lab,near start,above]{1} node[lab,near end,below]{1..*} (donation_line);
+\draw[rel] (item) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (donation_line);
+\draw[rel] (donation_delivery) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (donation_dispute);
+\draw[rel] (donation_dispute) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (logistics_attachment);
+\draw[rel] (donation_delivery) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (logistics_attachment);
+\draw[rel] (donation_delivery.west) -- (-7.5,-3.5) -- (-7.5,-9) -- (5,-9) -- node[lab,above,near end]{0..*} (capability_recovery.south);
+\end{tikzpicture}

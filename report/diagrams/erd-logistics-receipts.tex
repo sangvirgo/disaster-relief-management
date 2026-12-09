@@ -1,0 +1,22 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (donation_delivery) at (-5,0) {donation\_delivery};
+\node[tbl] (donation_receipt) at (0,0) {donation\_receipt};
+\node[tbl] (warehouse) at (5,0) {warehouse};
+\node[tbl] (donation_declaration) at (-5,-4) {donation\_declaration};
+\node[tbl] (receipt_count) at (0,-4) {receipt\_count};
+\node[tbl] (receipt_count_line) at (5,-4) {receipt\_count\_line};
+\node[tbl] (receipt_review) at (-5,-8) {receipt\_review};
+\node[tbl] (item) at (5,-8) {item};
+\draw[rel] (donation_delivery) -- node[lab,near start,above]{1} node[lab,near end,below]{0..1} (donation_receipt);
+\draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (donation_receipt);
+\draw[rel] (donation_delivery) -- node[lab,near start,left]{1} node[lab,near end,right]{1..*} (donation_declaration);
+\draw[rel] (donation_receipt) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (receipt_count);
+\draw[rel] (receipt_count) -- node[lab,near start,above]{1} node[lab,near end,below]{1..*} (receipt_count_line);
+\draw[rel] (item) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (receipt_count_line);
+\draw[rel] (donation_declaration) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (receipt_review);
+\draw[rel] (receipt_count) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (receipt_review);
+\draw[rel] (donation_receipt) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (receipt_review);
+\end{tikzpicture}

@@ -1,0 +1,47 @@
+\begin{tikzpicture}[font=\small,gen/.style={-{Triangle[open,length=3mm,width=3mm]},thick}]
+\ucactor{h0}{0,0}{Điều phối viên}
+\draw[dashed,black,line width=0.55pt] (0,-0.95) -- (0,-19.882);
+\node[seqhead,text width=2.75cm] (h1) at (3.6,0) {Trình duyệt};
+\draw[dashed,black,line width=0.55pt] (3.6,-0.95) -- (3.6,-19.882);
+\node[seqhead,text width=2.75cm] (h2) at (7.2,0) {Response API};
+\draw[dashed,black,line width=0.55pt] (7.2,-0.95) -- (7.2,-19.882);
+\node[seqhead,text width=2.75cm] (h3) at (10.8,0) {CSDL Response};
+\draw[dashed,black,line width=0.55pt] (10.8,-0.95) -- (10.8,-19.882);
+\draw[draw=black,fill=white,line width=0.75pt] (10.71,-3.7399999999999998) rectangle (10.89,-4.96);
+\draw[draw=black,fill=white,line width=0.75pt] (10.71,-8.844000000000001) rectangle (10.89,-10.064);
+\draw[draw=black,fill=white,line width=0.75pt] (10.71,-15.988999999999999) rectangle (10.89,-17.21);
+\draw[draw=black,fill=white,line width=.75pt] (3.51,-1.668) rectangle (3.69,-6.011);
+\draw[draw=black,fill=white,line width=.75pt] (3.51,-6.772) rectangle (3.69,-13.157);
+\draw[draw=black,fill=white,line width=.75pt] (3.51,-13.918) rectangle (3.69,-19.282);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-2.689) rectangle (7.29,-6.011);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-7.793) rectangle (7.29,-13.157);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-14.938) rectangle (7.29,-18.261);
+\draw[seqmsg] (0,-1.798) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {1. Chọn SOS, bắt đầu xác minh} (3.6,-1.798);
+\draw[seqmsg] (3.6,-2.819) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {2. POST start-verification} (7.2,-2.819);
+\draw[seqmsg] (7.2,-3.840) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {3. Cập nhật VERIFYING, sự kiện} (10.8,-3.840);
+\draw[seqret] (10.8,-4.860) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {4. Phiên bản mới} (7.2,-4.860);
+\draw[seqret] (7.2,-5.881) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {5. Kết quả xác minh ban đầu} (3.6,-5.881);
+\draw[seqmsg] (0,-6.902) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {6. Ghi liên hệ, xác minh, xếp ưu tiên} (3.6,-6.902);
+\draw[seqmsg] (3.6,-7.923) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {7. Liên hệ; xác minh; xếp ưu tiên\\(các lệnh riêng, kèm phiên bản)} (7.2,-7.923);
+\draw[seqmsg] (7.2,-8.944) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {8. Lưu căn cứ, VERIFIED → TRIAGED} (10.8,-8.944);
+\draw[seqret] (10.8,-9.964) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {9. Trạng thái, phiên bản mới} (7.2,-9.964);
+\draw[seqret] (7.2,-10.985) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {10. Kết quả xử lý} (3.6,-10.985);
+\draw[seqmsg] (3.6,-12.006) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11. Tìm đội đủ điều kiện} (7.2,-12.006);
+\draw[seqret] (7.2,-13.027) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {12. Danh sách đội sẵn sàng} (3.6,-13.027);
+\draw[seqmsg] (0,-14.048) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {13. Chọn đội, xác nhận giao} (3.6,-14.048);
+\draw[seqmsg] (3.6,-15.068) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {14. POST /requests/\\\{id\}/missions} (7.2,-15.068);
+\draw[seqmsg] (7.2,-16.089) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {15. Tạo OFFERED, sự kiện, thông báo} (10.8,-16.089);
+\draw[seqret] (10.8,-17.110) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {16. Nhiệm vụ đã lưu} (7.2,-17.110);
+\draw[seqret] (7.2,-18.131) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {17. Nhiệm vụ và trạng thái SOS} (3.6,-18.131);
+\draw[seqret] (3.6,-19.152) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {18. Hiển thị kết quả giao đội} (0,-19.152);
+\draw[draw=black,line width=0.75pt] (10.71,-3.7399999999999998) rectangle (10.89,-4.96);
+\draw[draw=black,line width=0.75pt] (10.71,-8.844000000000001) rectangle (10.89,-10.064);
+\draw[draw=black,line width=0.75pt] (10.71,-15.988999999999999) rectangle (10.89,-17.21);
+\draw[draw=black,line width=.75pt] (3.51,-1.668) rectangle (3.69,-6.011);
+\draw[draw=black,line width=.75pt] (3.51,-6.772) rectangle (3.69,-13.157);
+\draw[draw=black,line width=.75pt] (3.51,-13.918) rectangle (3.69,-19.282);
+\draw[draw=black,line width=.75pt] (7.11,-2.689) rectangle (7.29,-6.011);
+\draw[draw=black,line width=.75pt] (7.11,-7.793) rectangle (7.29,-13.157);
+\draw[draw=black,line width=.75pt] (7.11,-14.938) rectangle (7.29,-18.261);
+\node[draw=black,line width=0.8pt,inner sep=3mm,fit=(current bounding box)] {};
+\end{tikzpicture}

@@ -1,0 +1,30 @@
+\begin{tikzpicture}[cls/.append style={font=\footnotesize},mult/.append style={font=\footnotesize},scale=.92,transform shape,gen/.style={-{Triangle[open,length=3mm,width=3mm]},thick}]
+    \node[cls] (dd) at (-5.5,0) {\textbf{DonationDrive}\nodepart{second}title\\status\\opens\_at\\closes\_at\\location};
+    \node[cls] (dl) at (0,0) {\textbf{DonationDelivery}\nodepart{second}public\_code\\status\\donor\_name};
+    \node[cls] (rc) at (5.5,0) {\textbf{DonationReceipt}\nodepart{second}delivery\_id\\warehouse\_id};
+    \node[cls] (rn) at (5.5,-3.4) {\textbf{ReceiptCount}\nodepart{second}revision\\counted\_by\_user\_id\\counted\_at};
+    \node[cls] (wh) at (-5.5,-4.6) {\textbf{Warehouse}\nodepart{second}name\\status\\location\\service\_radius\_m};
+    \node[cls] (sb) at (0,-4.6) {\textbf{StockBalance}\nodepart{second}on\_hand\\reserved};
+    \node[cls] (it) at (-5.5,-8.4) {\textbf{Item}\nodepart{second}name\\unit\_code\\returnable\\perishable};
+    \node[cls] (sm) at (0,-8.4) {\textbf{StockMovement}\nodepart{second}movement\_type\\delta\_on\_hand\\delta\_reserved};
+\node[cls,text width=2.2cm] (inmov) at (4.5,-6.8) {\textbf{Nhập quyên góp}\nodepart{second}RECEIPT};
+\node[cls,text width=2.2cm] (outmov) at (7,-9.4) {\textbf{Xuất cho đội}\nodepart{second}ISSUE};
+\draw[gen] (inmov.west) -- (sm.east);
+\draw[gen] (outmov.west) -- (sm.east);
+\node[cls] (rn2) at (-5.5,-12.0) {\textbf{ReliefNeed}\nodepart{second}status\\requested\_quantity\\source};
+    \node[cls] (sr) at (0,-12.0) {\textbf{SupplyRequest}\nodepart{second}mission\_id\\status\\pickup\_code\\delivered\_at};
+    \node[cls] (srl) at (5.5,-12.0) {\textbf{SupplyRequestLine}\nodepart{second}item\_id\\reserved\_quantity\\shortfall\_quantity};
+    \node[cls] (srt) at (0,-15.8) {\textbf{SupplyRequestTarget}\nodepart{second}request\_id\\delivered\_at};
+    \node[cls] (sret) at (5.5,-15.8) {\textbf{SupplyReturn}\nodepart{second}request\_id\\status\\confirmed\_at};
+    \draw[clsrel] (dd.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (dl.west);
+    \draw[clsrel] (dl.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (rc.west);
+    \draw[clsrel] (rc.south) -- node[mult,near start,right] {1} node[mult,near end,right] {1..*} (rn.north);
+    \draw[clsrel] (rc.south west) -- node[mult,near start,below] {*} node[mult,near end,above] {1} (wh.north east);
+    \draw[clsrel] (wh.east) -- node[mult,near start,above] {1} node[mult,near end,above] {0..*} (sb.west);
+    \draw[clsrel] (it.north east) -- node[mult,near start,left] {1} node[mult,near end,left] {0..*} (sb.south west);
+    \draw[clsrel] (sb.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sm.north);
+    \draw[clsrel] (rn2.east) -- node[mult,near start,above] {0..*} node[mult,near end,above] {0..*} (sr.west);
+    \draw[clsrel] (sr.east) -- node[mult,near start,above] {1} node[mult,near end,above] {1..*} (srl.west);
+    \draw[clsrel] (sr.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (srt.north);
+    \draw[clsrel] (sr.south east) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sret.north west);
+  \end{tikzpicture}

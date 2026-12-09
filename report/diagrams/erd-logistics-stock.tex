@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (item_type) at (-5,0) {item\_type};
+\node[tbl] (item) at (0,0) {item};
+\node[tbl] (unit) at (5,0) {unit};
+\node[tbl] (warehouse) at (-5,-3.5) {warehouse};
+\node[tbl] (stock_balance) at (0,-3.5) {stock\_balance};
+\node[tbl] (donation_receipt) at (5,-3.5) {donation\_receipt};
+\node[tbl] (stock_adjustment) at (-5,-7) {stock\_adjustment};
+\node[tbl] (stock_movement) at (0,-7) {stock\_movement};
+\node[tbl] (commitment) at (5,-7) {commitment};
+\draw[rel] (item_type) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (item);
+\draw[rel] (unit) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (item);
+\draw[rel] (item) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (stock_balance);
+\draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (stock_balance);
+\draw[rel] (stock_balance) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (stock_movement);
+\draw[rel] (stock_balance) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (stock_adjustment);
+\draw[rel] (stock_adjustment) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (stock_movement);
+\draw[rel] (donation_receipt) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (stock_movement);
+\draw[rel] (commitment) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (stock_movement);
+\end{tikzpicture}

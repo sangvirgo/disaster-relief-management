@@ -1,0 +1,20 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (warehouse) at (0,0) {warehouse};
+\node[tbl] (supply_request_target) at (-5,-3.5) {supply\_request\_target};
+\node[tbl] (supply_request) at (0,-3.5) {supply\_request};
+\node[tbl] (supply_return) at (5,-3.5) {supply\_return};
+\node[tbl] (relief_need) at (-5,-7) {relief\_need};
+\node[tbl] (supply_request_line) at (0,-7) {supply\_request\_line};
+\node[tbl] (item) at (5,-7) {item};
+\node[tbl] (commitment) at (0,-10.5) {commitment};
+\draw[rel] (warehouse) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (supply_request);
+\draw[rel] (supply_request) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_request_target);
+\draw[rel] (supply_request) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_return);
+\draw[rel] (supply_request) -- node[lab,near start,left]{1} node[lab,near end,right]{1..*} (supply_request_line);
+\draw[rel] (relief_need) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_request_line);
+\draw[rel] (item) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_request_line);
+\draw[rel] (commitment) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (supply_request_line);
+\end{tikzpicture}

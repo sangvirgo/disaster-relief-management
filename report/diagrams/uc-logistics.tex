@@ -1,0 +1,68 @@
+\begin{tikzpicture}[scale=.94,transform shape,
+ usecase/.append style={text width=3.0cm,font=\small,minimum height=1.0cm},
+ ucline/.append style={line width=.65pt},
+ gen/.style={-{Triangle[open,length=3mm,width=3mm]},line width=.8pt}]
+\draw[line width=.8pt] (-5.25,.3) rectangle (5.25,-21.1);
+\node[font=\small\bfseries,anchor=north] at (0,-2.3) {Cứu trợ hiện vật và quản trị};
+\coordinate (user) at (0,2.1);
+\pic at (user) {ucactor};
+\node[font=\footnotesize,anchor=west] at (.55,2.1) {Người dùng};
+\draw[ucline] ($(user)+(0,-.4)$)--(0,.7);
+\ucactor{citizen}{-6.7,-6}{Người dân}
+\ucactor{operations}{6.7,-6}{Quản lý\\vận hành}
+\ucactor{reviewer}{-6.7,-15}{Người thẩm\\định}
+\ucactor{admin}{6.7,-15}{Quản trị\\viên}
+\node[usecase,text width=2.1cm] (login) at (-3.45,-1.1) {Đăng nhập};
+\draw[ucline] (0,.7) -- (login.north);
+\node[usecase,text width=2.1cm] (profile) at (0,-1.1) {Hồ sơ cá nhân};
+\draw[ucline] (0,.7) -- (profile.north);
+\node[usecase,text width=2.1cm] (weather) at (3.45,-1.1) {Bản đồ, thời tiết};
+\draw[ucline] (0,.7) -- (weather.north);
+\node[usecase] (c1) at (-2.65,-3.5) {Xem đợt nhận,\\điểm quyên góp};
+\node[usecase] (o6) at (2.65,-11.9) {Thiếu hụt, AI,\\báo cáo kho};
+\draw[ucline] ($(operations)+(-.35,.25)$)--(o6.east);
+\draw[ucline] ($(citizen)+(.35,.25)$) -- (c1.west);
+\node[usecase] (c2) at (-2.65,-5.2) {UC-11\\Khai báo hàng tặng};
+\draw[ucline] ($(citizen)+(.35,.25)$) -- (c2.west);
+\node[usecase] (c3) at (-2.65,-6.9) {Lịch sử quyên góp};
+\draw[ucline] ($(citizen)+(.35,.25)$) -- (c3.west);
+\node[usecase] (c4) at (-2.65,-8.6) {Theo dõi biên nhận};
+\draw[ucline] ($(citizen)+(.35,.25)$) -- (c4.west);
+\node[usecase] (c5) at (-2.65,-10.3) {Phản ánh sai lệch};
+\draw[ucline] ($(citizen)+(.35,.25)$) -- (c5.west);
+\node[usecase] (o1) at (2.65,-3.5) {UC-10\\Đợt quyên góp};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o1.east);
+\node[usecase] (o2) at (2.65,-5.2) {UC-09\\Kho, hàng, đơn vị};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o2.east);
+\node[usecase] (o3) at (2.65,-6.9) {UC-12\\Kiểm đếm hàng};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o3.east);
+\node[usecase] (o4) at (2.65,-8.6) {UC-13\\Giao hàng tại kho};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o4.east);
+\node[usecase] (o5) at (2.65,-10.3) {Xác nhận trả,\\điều chỉnh tồn};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o5.east);
+\node[usecase] (r1) at (-2.65,-12.5) {UC-12\\Đếm xác nhận};
+\draw[ucline] ($(reviewer)+(.35,.25)$) -- (r1.west);
+\node[usecase] (r2) at (-2.65,-14.2) {Duyệt / từ chối biên nhận};
+\draw[ucline] ($(reviewer)+(.35,.25)$) -- (r2.west);
+\node[usecase] (r3) at (-2.65,-15.9) {Ghi sổ nhập kho};
+\draw[ucline] ($(reviewer)+(.35,.25)$) -- (r3.west);
+\node[usecase] (r4) at (-2.65,-17.6) {Xử lý hàng tạm giữ};
+\draw[ucline] ($(reviewer)+(.35,.25)$) -- (r4.west);
+\node[usecase] (r5) at (-2.65,-19.3) {Xử lý phản ánh sai lệch};
+\draw[ucline] ($(reviewer)+(.35,.25)$) -- (r5.west);
+\node[usecase] (a1) at (2.65,-13.5) {UC-06\\Quản lý tài khoản};
+\draw[ucline] ($(admin)+(-.35,.25)$) -- (a1.east);
+\node[usecase] (a2) at (2.65,-15.1) {Cấp, thu hồi quyền};
+\draw[ucline] ($(admin)+(-.35,.25)$) -- (a2.east);
+\node[usecase] (a3) at (2.65,-16.7) {Tạo, quản lý\\đội cứu hộ};
+\draw[ucline] ($(admin)+(-.35,.25)$) -- (a3.east);
+\node[usecase] (a4) at (2.65,-18.3) {UC-05\\Bảng điều hành};
+\draw[ucline] ($(admin)+(-.35,.25)$) -- (a4.east);
+\node[usecase] (a5) at (2.65,-19.9) {Xem nhật ký kiểm toán};
+\draw[ucline] ($(admin)+(-.35,.25)$) -- (a5.east);
+\draw[ucline] ($(citizen)+(-.35,.25)$)--(-7.65,-5.75)--(-7.65,3.3)--(0,3.3);
+\draw[ucline] ($(reviewer)+(-.35,.25)$)--(-7.65,-14.75)--(-7.65,-5.75);
+\draw[ucline] ($(operations)+(.35,.25)$)--(7.65,-5.75)--(7.65,3.3)--(0,3.3);
+\draw[ucline] ($(admin)+(.35,.25)$)--(7.65,-14.75)--(7.65,-5.75);
+\draw[gen] (0,3.3)--($(user)+(0,.85)$);
+\end{tikzpicture}

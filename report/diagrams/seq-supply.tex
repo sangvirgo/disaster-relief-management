@@ -1,0 +1,48 @@
+\begin{tikzpicture}[scale=.91,transform shape,font=\small,gen/.style={-{Triangle[open,length=3mm,width=3mm]},thick}]
+\ucactor{h0}{0,0}{Đội trưởng\\đội APP}
+\draw[dashed,black,line width=0.55pt] (0,-0.95) -- (0,-18.862);
+\ucactor{h1}{3.6,0}{Nhân viên kho}
+\draw[dashed,black,line width=0.55pt] (3.6,-0.95) -- (3.6,-18.862);
+\node[seqhead,text width=2.75cm] (h2) at (7.2,0) {Trình duyệt};
+\draw[dashed,black,line width=0.55pt] (7.2,-0.95) -- (7.2,-18.862);
+\node[seqhead,text width=2.75cm] (h3) at (10.8,0) {Logistics API};
+\draw[dashed,black,line width=0.55pt] (10.8,-0.95) -- (10.8,-18.862);
+\node[seqhead,text width=2.75cm] (h4) at (14.4,0) {CSDL Logistics};
+\draw[dashed,black,line width=0.55pt] (14.4,-0.95) -- (14.4,-18.862);
+\draw[draw=black,fill=white,line width=0.75pt] (14.31,-3.7399999999999998) rectangle (14.49,-4.96);
+\draw[draw=black,fill=white,line width=0.75pt] (14.31,-9.864) rectangle (14.49,-11.084999999999999);
+\draw[draw=black,fill=white,line width=0.75pt] (14.31,-14.968) rectangle (14.49,-16.189);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-1.668) rectangle (7.29,-7.032);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-7.793) rectangle (7.29,-12.136);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-12.897) rectangle (7.29,-18.261);
+\draw[draw=black,fill=white,line width=.75pt] (10.71,-2.689) rectangle (10.89,-6.011);
+\draw[draw=black,fill=white,line width=.75pt] (10.71,-8.814) rectangle (10.89,-12.136);
+\draw[draw=black,fill=white,line width=.75pt] (10.71,-13.918) rectangle (10.89,-17.240);
+\draw[seqmsg] (0,-1.798) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {1. Xác nhận mặt hàng cần nhận} (7.2,-1.798);
+\draw[seqmsg] (7.2,-2.819) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {2. POST /supply-requests} (10.8,-2.819);
+\draw[seqmsg] (10.8,-3.840) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {3. Giữ tồn kho, tạo READY và mã} (14.4,-3.840);
+\draw[seqret] (14.4,-4.860) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {4. Yêu cầu đã lưu} (10.8,-4.860);
+\draw[seqret] (10.8,-5.881) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {5. 201: mã nhận hàng 6 số} (7.2,-5.881);
+\draw[seqret] (7.2,-6.902) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {6. Hiện mã, kho và hàng được giữ} (0,-6.902);
+\draw[seqmsg] (3.6,-7.923) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {7. Nhập mã đội cung cấp} (7.2,-7.923);
+\draw[seqmsg] (7.2,-8.944) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {8. POST /\{id\}/hand-over} (10.8,-8.944);
+\draw[seqmsg] (10.8,-9.964) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {9. Kiểm tra mã, hạn; ghi ISSUE} (14.4,-9.964);
+\draw[seqret] (14.4,-10.985) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {10. Giao dịch đã ghi} (10.8,-10.985);
+\draw[seqret] (10.8,-12.006) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {11. 200: HANDED\_OVER} (7.2,-12.006);
+\draw[seqmsg] (0,-13.027) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {12. Xác nhận giao tại điểm SOS} (7.2,-13.027);
+\draw[seqmsg] (7.2,-14.048) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {13. POST /\{id\}/deliver} (10.8,-14.048);
+\draw[seqmsg] (10.8,-15.068) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {14. Lưu lượng giao và thời điểm} (14.4,-15.068);
+\draw[seqret] (14.4,-16.089) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {15. Đã ghi nhận giao hàng} (10.8,-16.089);
+\draw[seqret] (10.8,-17.110) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {16. Kết quả và số hàng còn lại} (7.2,-17.110);
+\draw[seqret] (7.2,-18.131) -- node[seqlabel,text width=5.7cm,font=\footnotesize] {17. Hiển thị kết quả giao} (0,-18.131);
+\draw[draw=black,line width=0.75pt] (14.31,-3.7399999999999998) rectangle (14.49,-4.96);
+\draw[draw=black,line width=0.75pt] (14.31,-9.864) rectangle (14.49,-11.084999999999999);
+\draw[draw=black,line width=0.75pt] (14.31,-14.968) rectangle (14.49,-16.189);
+\draw[draw=black,line width=.75pt] (7.11,-1.668) rectangle (7.29,-7.032);
+\draw[draw=black,line width=.75pt] (7.11,-7.793) rectangle (7.29,-12.136);
+\draw[draw=black,line width=.75pt] (7.11,-12.897) rectangle (7.29,-18.261);
+\draw[draw=black,line width=.75pt] (10.71,-2.689) rectangle (10.89,-6.011);
+\draw[draw=black,line width=.75pt] (10.71,-8.814) rectangle (10.89,-12.136);
+\draw[draw=black,line width=.75pt] (10.71,-13.918) rectangle (10.89,-17.240);
+\node[draw=black,line width=0.8pt,inner sep=3mm,fit=(current bounding box)] {};
+\end{tikzpicture}

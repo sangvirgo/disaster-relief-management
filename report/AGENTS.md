@@ -4,6 +4,14 @@ These instructions apply only to files under `report/`. Follow the parent C48 `A
 
 ## Source authority
 
+### Diagram correction decision (2026-12-09)
+
+The owner explicitly expanded the scope to every Chapter 4 ERD (4.1–4.11): show table names and connectors/cardinalities only, with captions beginning `Sơ đồ ERD mức vật lý`. Do not re-include the old column/type PDF images. Current supply-request and return tables replace retired distribution/pickup-ticket tables. Use-case actors may be arranged on multiple sides to keep associations short. Sequence labels must not paint white masks over execution bars or frames; keep complete black rectangular outlines and black dashed lifelines/replies. This decision supersedes the previous three-figure-only scope.
+
+### Diagram revision decision (2026-12-08)
+
+The owner's current diagram instructions supersede the older diagram inventory below. Editable sources for diagrams 3.6–3.16, architecture 3.18, and simplified table relationship figures 4.1–4.3 are in `diagrams/`, included by `main.tex`. Keep guest/user separation, hollow-triangle generalization, human sequence actors, browser lifelines, numbered calls/replies and execution specifications. Keep state diagrams distinct from activity diagrams. Domain specialization is conceptual and maps to existing discriminator fields; do not invent table or TypeScript inheritance. See `diagrams/README.md` for evidence, exclusions and notation references.
+
 1. Follow the user's current instructions and the official rule file `3_Phuluc_Hinh thuc va quy cach trinh bay quyen DATN-QD449-09032026.doc` as mandatory requirements. If it conflicts with a sample, the rule file wins.
 2. Follow the layout and report organization in `Report Template Must Follow.pdf`, the sample the user identified as receiving 9.2 points. Adapt its chapter content to C48; do not copy its unrelated medical-system content.
 3. Use `../docs/c48-project-context.md` for assigned scope and `../docs/c48-technology-and-delivery-plan.md` (including Appendix A) for C48 design decisions, implementation invariants, and open questions.

@@ -1,0 +1,36 @@
+\begin{tikzpicture}[font=\small,gen/.style={-{Triangle[open,length=3mm,width=3mm]},thick}]
+\ucactor{h0}{0,0}{Người dân}
+\draw[dashed,black,line width=0.55pt] (0,-0.95) -- (0,-10.324);
+\node[seqhead,text width=2.75cm] (h1) at (3.6,0) {Trình duyệt};
+\draw[dashed,black,line width=0.55pt] (3.6,-0.95) -- (3.6,-10.324);
+\node[seqhead,text width=2.75cm] (h2) at (7.2,0) {Response API};
+\draw[dashed,black,line width=0.55pt] (7.2,-0.95) -- (7.2,-10.324);
+\node[seqhead,text width=2.75cm] (h3) at (10.8,0) {CSDL Response};
+\draw[dashed,black,line width=0.55pt] (10.8,-0.95) -- (10.8,-10.324);
+\draw[draw=black,fill=white,line width=0.75pt] (10.71,-3.7399999999999998) rectangle (10.89,-4.96);
+\draw[draw=black,fill=white,line width=0.75pt] (10.71,-5.781000000000001) rectangle (10.89,-7.652);
+\draw[draw=black,fill=white,line width=.75pt] (3.51,-1.668) rectangle (3.69,-2.949);
+\draw[draw=black,fill=white,line width=.75pt] (3.51,-8.443) rectangle (3.69,-9.724);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-2.689) rectangle (7.29,-3.970);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-4.730) rectangle (7.29,-6.661);
+\draw[draw=black,fill=white,line width=.75pt] (7.11,-7.422) rectangle (7.29,-8.703);
+\draw[seqmsg] (0,-1.798) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {1. Nhập SOS, điện thoại, vị trí} (3.6,-1.798);
+\draw[seqmsg] (3.6,-2.819) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {2. POST /requests\\khóa chống gửi lặp} (7.2,-2.819);
+\draw[seqmsg] (7.2,-3.840) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {3. Kiểm tra khóa và nội dung} (10.8,-3.840);
+\draw[seqret] (10.8,-4.860) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {4. Kết quả kiểm tra} (7.2,-4.860);
+\draw[seqframe] (6.8,-5.243) rectangle (11.200000000000001,-7.900);
+\node[seqtag] at (6.8,-5.243) {opt};
+\node[seqguard] at (7.6,-5.243) {[Khóa mới]};
+\draw[seqmsg] (7.2,-6.531) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {5.1. Lưu SOS và sự kiện} (10.8,-6.531);
+\draw[seqret] (10.8,-7.552) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {5.2. Yêu cầu đã lưu} (7.2,-7.552);
+\draw[seqret] (7.2,-8.573) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {6. 201: SOS và mã tra cứu} (3.6,-8.573);
+\draw[seqret] (3.6,-9.594) -- node[seqlabel,text width=3.0cm,font=\footnotesize] {7. Hiện kết quả, nhắc lưu mã} (0,-9.594);
+\draw[draw=black,line width=0.75pt] (10.71,-3.7399999999999998) rectangle (10.89,-4.96);
+\draw[draw=black,line width=0.75pt] (10.71,-5.781000000000001) rectangle (10.89,-7.652);
+\draw[draw=black,line width=.75pt] (3.51,-1.668) rectangle (3.69,-2.949);
+\draw[draw=black,line width=.75pt] (3.51,-8.443) rectangle (3.69,-9.724);
+\draw[draw=black,line width=.75pt] (7.11,-2.689) rectangle (7.29,-3.970);
+\draw[draw=black,line width=.75pt] (7.11,-4.730) rectangle (7.29,-6.661);
+\draw[draw=black,line width=.75pt] (7.11,-7.422) rectangle (7.29,-8.703);
+\node[draw=black,line width=0.8pt,inner sep=3mm,fit=(current bounding box)] {};
+\end{tikzpicture}

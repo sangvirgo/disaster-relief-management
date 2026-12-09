@@ -1,0 +1,31 @@
+\begin{tikzpicture}[scale=.94,transform shape,ststate/.append style={text width=2.6cm,minimum height=1.05cm}]
+\node[stinit] (start) at (-1.9,0) {};
+\node[ststate] (sub) at (0,0) {SUBMITTED};
+\node[ststate] (ver) at (4.5,0) {VERIFYING};
+\node[ststate] (vfd) at (9,0) {VERIFIED};
+\node[ststate] (tri) at (9,-3.1) {TRIAGED};
+\node[ststate] (dis) at (4.5,-3.1) {DISPATCHED};
+\node[ststate] (prog) at (0,-3.1) {IN\_PROGRESS};
+\node[ststate] (rsg) at (0,-6.5) {RESOLVING};
+\node[ststate] (rsd) at (4.5,-6.5) {RESOLVED};
+\node[ststate] (closed) at (9,-6.5) {CLOSED};
+\node[ststate] (can) at (0,-9.5) {CANCELLED};
+\node[ststate] (rej) at (4.5,3) {REJECTED};
+\node[ststate] (dup) at (9,3) {DUPLICATE};
+\draw[starrow] (start)--(sub);
+\draw[starrow] (sub)--node[stlabel,above]{bắt đầu xác minh}(ver);
+\draw[starrow] (ver)--node[stlabel,above]{xác minh đạt}(vfd);
+\draw[starrow] (vfd)--node[stlabel,right]{xếp ưu tiên}(tri);
+\draw[starrow] (tri)--node[stlabel,above]{giao đội}(dis);
+\draw[starrow] (dis)--node[stlabel,above]{đội chấp nhận}(prog);
+\draw[starrow] (ver)--node[stlabel,left]{từ chối}(rej);
+\draw[starrow] (ver.north east)--node[stlabel,sloped,above]{xác định trùng}(dup.south west);
+\draw[starrow] (prog)--node[stlabel,left]{đề nghị giải quyết / hủy}(rsg);
+\draw[starrow] (rsg)--node[stlabel,above]{hoàn tất giải quyết}(rsd);
+\draw[starrow] (rsd)--node[stlabel,above]{người báo đóng}(closed);
+\draw[starrow] (rsg)--node[stlabel,right]{hoàn tất hủy}(can);
+\draw[starrow] (closed.east)--(11.1,-6.5)--node[stlabel,right]{mở lại\,[đã có ưu tiên]}(11.1,-3.1)--(tri.east);
+\draw[starrow] (rsd.north)--(4.5,-4.8)--node[stlabel,above]{mở lại\,[đã có ưu tiên]}(9,-4.8)--(tri.south);
+\node[stfinal] (end) at (0,-11) {};\draw[starrow] (can)--(end);
+\node[stfinal] (end2) at (4.5,4.4) {};\draw[starrow] (rej)--(end2);
+\end{tikzpicture}

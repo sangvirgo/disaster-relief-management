@@ -1,0 +1,21 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (campaign_warehouse) at (-5,0) {campaign\_warehouse};
+\node[tbl] (warehouse) at (0,0) {warehouse};
+\node[tbl] (donation_drive) at (5,0) {donation\_drive};
+\node[tbl] (item) at (-5,-4) {item};
+\node[tbl] (supply_gap) at (0,-4) {supply\_gap};
+\node[tbl] (campaign_area_snapshot) at (5,-4) {campaign\_area\_snapshot};
+\node[tbl] (need_norm) at (-5,-8) {need\_norm};
+\node[tbl] (item_type) at (0,-8) {item\_type};
+\node[tbl] (need_extraction_log) at (-5,-11.5) {need\_extraction\_log};
+\node[tbl] (need_extraction_daily_usage) at (5,-11.5) {need\_extraction\_daily\_usage};
+\draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (campaign_warehouse);
+\draw[rel] (warehouse) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (supply_gap);
+\draw[rel] (donation_drive) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (supply_gap);
+\draw[rel] (item) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (supply_gap);
+\draw[rel] (item) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (need_norm);
+\draw[rel] (item_type) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (need_norm);
+\end{tikzpicture}
