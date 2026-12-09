@@ -154,7 +154,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   useEffect(() => {
     const term = query.trim();
     const sequence = ++searchSequence.current;
-    const shouldSearch = pickerVisible && term.length >= 2;
+    const shouldSearch = pickerVisible && term.length <= 64;
     const timer = setTimeout(() => {
       if (!shouldSearch) {
         setSearching(false);
@@ -176,7 +176,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
         .finally(() => {
           if (sequence === searchSequence.current) setSearching(false);
         });
-    }, shouldSearch ? 350 : 0);
+    }, term.length === 0 ? 0 : 350);
     return () => clearTimeout(timer);
   }, [pickerVisible, query, searchRetry, teamId]);
 
@@ -231,11 +231,19 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
     if (!selected || adding) return;
     setAdding(true);
     try {
-      await ResponseApi.addTeamMember(teamId, selected.user_id);
+      const result = await ResponseApi.addTeamMember(teamId, selected.user_id);
       const name = selected.display_name;
-      closePicker();
-      await loadMembers();
-      Alert.alert('Đã thêm thành viên', `${name} đã được thêm vào đội.`);
+      if (result?.outcome === 'INVITED' || selected.candidate_kind === 'CITIZEN') {
+        setCandidates((current) =>
+          current.map((c) => c.user_id === selected.user_id ? { ...c, pending_invitation: true } : c),
+        );
+        setSelected(null);
+        Alert.alert('Đã gửi lời mời', `Đã gửi lời mời gia nhập đội tới ${name}. Khi họ đồng ý trong mục Thông báo, tài khoản sẽ được cấp quyền Tình nguyện viên và gia nhập đội.`);
+      } else {
+        closePicker();
+        await loadMembers();
+        Alert.alert('Đã thêm thành viên', `${name} đã được thêm vào đội.`);
+      }
     } catch (error) {
       if (isApiErrorCode(error, 'USER_IN_OTHER_TEAM')) {
         setCandidateError('Tài khoản này vừa tham gia đội khác. Hãy tìm lại danh sách thành viên.');
@@ -412,7 +420,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
           <View style={styles.modalHeader}>
             <View style={{ flex: 1 }}>
               <Text style={styles.modalTitle}>Thêm thành viên vào đội</Text>
-              <Text style={styles.modalSubtitle}>Tìm tài khoản đang hoạt động theo tên hoặc tên đăng nhập.</Text>
+              <Text style={styles.modalSubtitle}>Hiển thị Tình nguyện viên và Công dân chưa vào đội. Công dân sẽ nhận lời mời qua Thông báo.</Text>
             </View>
             <TouchableOpacity onPress={closePicker} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Đóng danh sách chọn">
               <X size={20} color={THEME.colors.text.secondary} />
@@ -427,7 +435,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
               outlined={false}
               value={query}
               onChangeText={handleQueryChange}
-              placeholder="Nhập tên hoặc tên đăng nhập"
+              placeholder="Tìm theo tên hoặc tên đăng nhập (để trống xem tất cả)"
               placeholderTextColor={THEME.colors.text.muted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -437,10 +445,6 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
               style={[styles.searchInput, { flex: 0 }]}
             />
           </View>
-
-          {query.trim().length < 2 ? (
-            <Text style={styles.stateText}>Nhập ít nhất 2 ký tự để tìm tài khoản đang hoạt động.</Text>
-          ) : null}
 
           {candidateError ? (
             <View style={styles.inlineError}>
@@ -471,16 +475,21 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => {
               const isSelected = selected?.user_id === item.user_id;
+              const isCitizen = item.candidate_kind === 'CITIZEN';
+              const invited = Boolean(item.pending_invitation);
               return (
                 <TouchableOpacity
-                  style={[styles.candidateRow, isSelected && styles.selectedCandidate]}
-                  onPress={() => setSelected(isSelected ? null : item)}
+                  style={[styles.candidateRow, isSelected && styles.selectedCandidate, invited && { opacity: 0.6 }]}
+                  disabled={invited}
+                  onPress={() => !invited && setSelected(isSelected ? null : item)}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityState={{ selected: isSelected, disabled: invited }}
                 >
                   <View style={styles.memberIdentity}>
                     <Text style={styles.memberName} numberOfLines={1}>{item.display_name}</Text>
-                    <Text style={styles.memberDate}>{/^g_[0-9a-f]{24}$/i.test(item.username) ? 'Đăng nhập Google' : `@${item.username}`}</Text>
+                    <Text style={styles.memberDate}>
+                      {/^g_[0-9a-f]{24}$/i.test(item.username) ? 'Đăng nhập Google' : `@${item.username}`} · {isCitizen ? 'Công dân' : 'Tình nguyện viên'}{invited ? ' · Đã gửi lời mời' : ''}
+                    </Text>
                   </View>
                   <View style={[styles.radio, isSelected && styles.radioSelected]}>
                     {isSelected ? <View style={styles.radioDot} /> : null}
@@ -489,11 +498,11 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
               );
             }}
             ListEmptyComponent={
-              !searching && query.trim().length >= 2 && !candidateError ? (
+              !searching && !candidateError ? (
                 <Text style={styles.stateText}>
                   {candidatesMore
                     ? 'Trang này chưa có tài khoản phù hợp. Tải thêm kết quả để xem tiếp.'
-                    : 'Không tìm thấy tài khoản phù hợp.'}
+                    : 'Không tìm thấy tình nguyện viên hoặc công dân chưa tham gia đội.'}
                 </Text>
               ) : undefined
             }
@@ -508,7 +517,13 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
           {selected ? (
             <TouchableOpacity style={[styles.addButton, adding && styles.disabledButton]} onPress={() => void addSelectedMember()} disabled={adding} accessibilityRole="button">
               {adding ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Plus size={18} color="#FFFFFF" />}
-              <Text style={styles.addButtonText}>{adding ? 'Đang thêm…' : `Thêm ${selected.display_name}`}</Text>
+              <Text style={styles.addButtonText}>
+                {adding
+                  ? (selected.candidate_kind === 'CITIZEN' ? 'Đang gửi lời mời…' : 'Đang thêm…')
+                  : (selected.candidate_kind === 'CITIZEN'
+                    ? `Gửi lời mời tới ${selected.display_name}`
+                    : `Thêm ${selected.display_name}`)}
+              </Text>
             </TouchableOpacity>
           ) : null}
         </KeyboardAvoidingView>

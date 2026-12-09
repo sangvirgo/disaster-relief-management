@@ -10,7 +10,13 @@ import { displayHandle } from '../../i18n/labels';
 
 type Member = { user_id: string; display_name: string; member_role: 'LEADER' | 'MEMBER' };
 type MemberPage = { items: Member[]; can_manage_members: boolean; cursor?: string; more: boolean };
-type Candidate = { user_id: string; username: string; display_name: string };
+type Candidate = {
+  user_id: string;
+  username: string;
+  display_name: string;
+  candidate_kind?: 'VOLUNTEER' | 'CITIZEN';
+  pending_invitation?: boolean;
+};
 type CandidatePage = { items: Candidate[]; cursor?: string; more: boolean };
 
 export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onCloseAdd, readOnly = false, canTransferLeader = false, teamVersion = 0, onTeamChanged }: { readOnly?: boolean; canTransferLeader?: boolean; teamId: string; teamVersion?: number; onManageChange: (allowed: boolean) => void; addOpen: boolean; onOpenAdd: () => void; onCloseAdd: () => void; onTeamChanged?: (version?: number) => void }) {
@@ -36,7 +42,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   const searchGeneration = useRef(0);
   const searchDebounce = useRef<number | null>(null);
   const searchTerm = query.trim();
-  const queryInvalid = searchTerm.length < 2 || searchTerm.length > 64;
+  const queryInvalid = searchTerm.length > 64;
 
   useEffect(() => {
     let live = true;
@@ -80,7 +86,8 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     setSearching(true);
     setSearchError('');
     try {
-      const params = new URLSearchParams({ query: term, limit: String(LIST_PAGE_SIZE) });
+      const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+      if (term) params.set('query', term);
       if (nextCursor) params.set('cursor', nextCursor);
       const page = await api<CandidatePage>('response', `/teams/${teamId}/member-candidates?${params}`);
       if (generation !== searchGeneration.current) return;
@@ -114,9 +121,9 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       searchDebounce.current = null;
     }
     const generation = ++searchGeneration.current;
-    if (!addOpen || searchTerm.length < 2 || searchTerm.length > 64) {
+    if (!addOpen || searchTerm.length > 64) {
       setSearching(false);
-      if (searchTerm.length < 2 || searchTerm.length > 64) {
+      if (!addOpen) {
         setCandidates([]);
         setSelectedCandidate(null);
         setCandidateNext('');
@@ -130,10 +137,11 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     setSearchError('');
     setCandidates([]);
     setSelectedCandidate(null);
+    const delay = searchTerm.length === 0 ? 0 : 300;
     const timer = window.setTimeout(() => {
       searchDebounce.current = null;
       void loadCandidates(searchTerm, candidateCursor, generation);
-    }, 300);
+    }, delay);
     searchDebounce.current = timer;
     return () => {
       window.clearTimeout(timer);
@@ -166,15 +174,23 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     if (pendingAdd.current?.userId !== candidate.user_id)
       pendingAdd.current = { userId: candidate.user_id, key: newCommandKey() };
     try {
-      await api('response', `/teams/${teamId}/members`, {
+      const result = await api<{ outcome?: 'ADDED' | 'INVITED' }>('response', `/teams/${teamId}/members`, {
         method: 'POST', idempotencyKey: pendingAdd.current.key, body: { user_id: candidate.user_id },
       });
       pendingAdd.current = null;
-      setCandidates((current) => current.filter((item) => item.user_id !== candidate.user_id));
-      toast.success(`Đã thêm ${candidate.display_name} vào đội.`);
-      setMemberCursor('');
-      setRevision((value) => value + 1);
-      closeAddDialog(true);
+      if (result?.outcome === 'INVITED' || candidate.candidate_kind === 'CITIZEN') {
+        setCandidates((current) =>
+          current.map((item) => item.user_id === candidate.user_id ? { ...item, pending_invitation: true } : item),
+        );
+        setSelectedCandidate(null);
+        toast.success(`Đã gửi lời mời gia nhập đội tới ${candidate.display_name}. Khi họ đồng ý, tài khoản sẽ tự động nhận quyền Tình nguyện viên và vào đội.`);
+      } else {
+        setCandidates((current) => current.filter((item) => item.user_id !== candidate.user_id));
+        toast.success(`Đã thêm ${candidate.display_name} vào đội.`);
+        setMemberCursor('');
+        setRevision((value) => value + 1);
+        closeAddDialog(true);
+      }
     } catch (cause) {
       setSearchError(cause instanceof Error ? cause.message : 'Chưa thể thêm thành viên.');
     } finally {
@@ -274,11 +290,11 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     {addOpen && <DetailSurface modal open canClose={() => !busyId} onClose={closeAddDialog} label="Thêm thành viên vào đội" heading="Thêm thành viên" className="team-member-dialog"><div className="team-member-add">
       {!loading && !canManage && <p className="notice error" role="alert">Bạn không có quyền thêm thành viên vào đội này.</p>}
       {canManage && <>
-      <p className="muted team-member-add__intro">Chỉ hiển thị tài khoản đang hoạt động có quyền Tình nguyện viên phạm vi toàn hệ thống và chưa tham gia đội nào. Một tài khoản có thể đồng thời có quyền người dân.</p>
+      <p className="muted team-member-add__intro">Hiển thị danh sách Tình nguyện viên và Công dân đang hoạt động chưa tham gia đội nào. Tình nguyện viên sẽ được thêm trực tiếp; Công dân sẽ nhận lời mời trong mục Thông báo và được cấp quyền Tình nguyện viên ngay khi đồng ý.</p>
       <form className="team-member-search" noValidate onSubmit={(event) => void search(event)}>
         <label htmlFor="team-member-query">Tìm người tham gia</label>
         <div className="team-member-search-row">
-          <input id="team-member-query" autoFocus value={query} disabled={Boolean(busyId)} maxLength={65} placeholder="Nhập ít nhất 2 ký tự để tìm" aria-invalid={Boolean(query.trim() && queryInvalid)}
+          <input id="team-member-query" autoFocus value={query} disabled={Boolean(busyId)} maxLength={65} placeholder="Tìm theo tên hoặc tên đăng nhập (để trống để xem tất cả)" aria-invalid={Boolean(query.trim() && queryInvalid)}
             onChange={(event) => {
               if (searchDebounce.current !== null) {
                 window.clearTimeout(searchDebounce.current);
@@ -290,23 +306,36 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
             }} />
         </div>
       </form>
-      {searchTerm.length >= 2 && searchTerm.length <= 64 && <div className="team-member-search-results" aria-busy={searching}>
+      {searchTerm.length <= 64 && <div className="team-member-search-results" aria-busy={searching}>
       {searchError && <p className="notice error" role="alert">{searchError}</p>}
-      {searching && <p className="team-member-search-status" role="status">Đang tìm người phù hợp…</p>}
-      {searched && !searching && !searchError && candidates.length === 0 && <p className="empty" role="status">{candidatePage === 0 ? 'Không tìm thấy tình nguyện viên đủ điều kiện chưa tham gia đội nào. Hãy thử tên hoặc tên đăng nhập khác.' : 'Không còn tình nguyện viên đủ điều kiện trên trang này. Hãy quay lại trang trước hoặc tìm tên khác.'}</p>}
-      {candidates.length > 0 && <div className="team-member-results-heading"><strong>Kết quả phù hợp</strong><span>{candidates.length}{candidateNext ? '+' : ''} người</span></div>}
+      {searching && <p className="team-member-search-status" role="status">Đang tải danh sách người phù hợp…</p>}
+      {searched && !searching && !searchError && candidates.length === 0 && <p className="empty" role="status">{candidatePage === 0 ? 'Không tìm thấy tình nguyện viên hoặc công dân chưa tham gia đội nào.' : 'Không còn người phù hợp trên trang này. Hãy quay lại trang trước hoặc tìm tên khác.'}</p>}
+      {candidates.length > 0 && <div className="team-member-results-heading"><strong>{searchTerm ? 'Kết quả phù hợp' : 'Danh sách chưa tham gia đội'}</strong><span>{candidates.length}{candidateNext ? '+' : ''} người</span></div>}
       <div className="team-member-candidates">
-        {candidates.map((candidate) => <button type="button" className={`team-member-row team-member-candidate-choice${selectedCandidate?.user_id === candidate.user_id ? ' is-selected' : ''}`}
-          key={candidate.user_id} aria-pressed={selectedCandidate?.user_id === candidate.user_id} disabled={Boolean(busyId)}
-          onClick={() => setSelectedCandidate((current) => current?.user_id === candidate.user_id ? null : candidate)}>
-          <span className="team-member-avatar" aria-hidden="true">{candidate.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</span>
-          <span className="team-member-identity"><strong>{candidate.display_name}</strong><span>{displayHandle(candidate.username)} · Tình nguyện viên</span></span>
-          <span className="team-member-candidate-check" aria-hidden="true">{selectedCandidate?.user_id === candidate.user_id ? '✓' : ''}</span>
-        </button>)}
+        {candidates.map((candidate) => {
+          const isCitizen = candidate.candidate_kind === 'CITIZEN';
+          const invited = Boolean(candidate.pending_invitation);
+          return <button type="button" className={`team-member-row team-member-candidate-choice${selectedCandidate?.user_id === candidate.user_id ? ' is-selected' : ''}`}
+            key={candidate.user_id} aria-pressed={selectedCandidate?.user_id === candidate.user_id} disabled={Boolean(busyId) || invited}
+            onClick={() => !invited && setSelectedCandidate((current) => current?.user_id === candidate.user_id ? null : candidate)}>
+            <span className="team-member-avatar" aria-hidden="true">{candidate.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</span>
+            <span className="team-member-identity">
+              <strong>{candidate.display_name}</strong>
+              <span>{displayHandle(candidate.username)} · {isCitizen ? 'Công dân' : 'Tình nguyện viên'}{invited ? ' · Đã gửi lời mời' : ''}</span>
+            </span>
+            <span className="team-member-candidate-check" aria-hidden="true">{invited ? 'Chờ' : selectedCandidate?.user_id === candidate.user_id ? '✓' : ''}</span>
+          </button>;
+        })}
       </div>
       {!searching && !searchError && (candidates.length > 0 || candidatePage > 0) && <ListNav page={candidatePage} hasNext={Boolean(candidateNext) && candidates.length > 0} loading={Boolean(busyId)} onPrev={prevCandidates} onNext={() => candidateNext && setCandidateCursor(candidateNext)} count={candidates.length} noun="kết quả" />}
       {selectedCandidate && <button type="button" className="button team-member-confirm-add" disabled={Boolean(busyId)}
-        onClick={() => void add(selectedCandidate)}>{busyId ? 'Đang thêm…' : `Thêm ${selectedCandidate.display_name} vào đội`}</button>}
+        onClick={() => void add(selectedCandidate)}>
+        {busyId
+          ? (selectedCandidate.candidate_kind === 'CITIZEN' ? 'Đang gửi lời mời…' : 'Đang thêm…')
+          : (selectedCandidate.candidate_kind === 'CITIZEN'
+            ? `Gửi lời mời gia nhập tới ${selectedCandidate.display_name}`
+            : `Thêm ${selectedCandidate.display_name} vào đội`)}
+      </button>}
       </div>}
       </>}
     </div></DetailSurface>}

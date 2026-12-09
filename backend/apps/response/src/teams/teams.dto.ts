@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { SearchTerm } from '@c48/technical/pagination/search';
 
@@ -49,9 +49,10 @@ export class TeamMembersPageQueryDto {
 }
 
 export class TeamMemberCandidatesQueryDto extends TeamMembersPageQueryDto {
+  @IsOptional()
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @MinLength(2) @MaxLength(64) @Matches(/\S/u)
-  query!: string;
+  @IsString() @MaxLength(64)
+  declare query?: string;
 }
 
 export class CreateTeamDto {

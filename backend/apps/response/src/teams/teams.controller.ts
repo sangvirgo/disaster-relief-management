@@ -122,6 +122,34 @@ export class TeamsController {
     return result.value;
   }
 
+  @Post('teams/invitations/:id/accept')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async acceptInvitation(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Req() request: TeamRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.teams.acceptInvitation(id, key(request), request);
+    replayHeader(response, result.replay);
+    return result.value;
+  }
+
+  @Post('teams/invitations/:id/decline')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async declineInvitation(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Req() request: TeamRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.teams.declineInvitation(id, key(request), request);
+    replayHeader(response, result.replay);
+    return result.value;
+  }
+
   @Put('teams/:id/position')
   @HttpCode(HttpStatus.NO_CONTENT)
   async setPosition(

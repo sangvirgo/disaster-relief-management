@@ -481,24 +481,25 @@ export const ResponseApi = {
 
   async searchTeamMemberCandidates(
     teamId: string,
-    query: string,
+    query = '',
     limit = 50,
     cursor?: string
   ): Promise<CollectionPage<TeamMemberCandidate>> {
+    const trimmed = query.trim();
     const response = await apiClient.get<CollectionPage<TeamMemberCandidate>>(
       `/response/teams/${teamId}/member-candidates`,
-      { params: { query, limit, ...(cursor ? { cursor } : {}) } }
+      { params: { ...(trimmed ? { query: trimmed } : {}), limit, ...(cursor ? { cursor } : {}) } }
     );
     return response.data;
   },
 
-  // Đội trưởng thêm thành viên bằng tài khoản đã tìm thấy (POST /response/teams/:id/members).
+  // Đội trưởng thêm thành viên hoặc gửi lời mời gia nhập (POST /response/teams/:id/members).
   async addTeamMember(
     teamId: string,
     userId: string,
     idempotencyKey?: string
-  ): Promise<TeamMemberItem> {
-    const response = await apiClient.post<TeamMemberItem>(
+  ): Promise<TeamMemberItem & { outcome?: 'ADDED' | 'INVITED'; invitation_id?: string }> {
+    const response = await apiClient.post<TeamMemberItem & { outcome?: 'ADDED' | 'INVITED'; invitation_id?: string }>(
       `/response/teams/${teamId}/members`,
       { user_id: userId.trim() },
       {
@@ -506,6 +507,36 @@ export const ResponseApi = {
           'Idempotency-Key': idempotencyKey || generateUUID(),
         },
       }
+    );
+    return response.data;
+  },
+
+  async acceptTeamInvitation(
+    invitationId: string,
+    idempotencyKey?: string,
+  ): Promise<{ invitation_id: string; team_id: string; team_name: string; status: 'ACCEPTED'; role_granted: 'VOLUNTEER' }> {
+    const response = await apiClient.post<{
+      invitation_id: string;
+      team_id: string;
+      team_name: string;
+      status: 'ACCEPTED';
+      role_granted: 'VOLUNTEER';
+    }>(
+      `/response/teams/invitations/${invitationId}/accept`,
+      {},
+      { headers: { 'Idempotency-Key': idempotencyKey || generateUUID() } },
+    );
+    return response.data;
+  },
+
+  async declineTeamInvitation(
+    invitationId: string,
+    idempotencyKey?: string,
+  ): Promise<{ invitation_id: string; team_id: string; status: 'DECLINED' }> {
+    const response = await apiClient.post<{ invitation_id: string; team_id: string; status: 'DECLINED' }>(
+      `/response/teams/invitations/${invitationId}/decline`,
+      {},
+      { headers: { 'Idempotency-Key': idempotencyKey || generateUUID() } },
     );
     return response.data;
   },

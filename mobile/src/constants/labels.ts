@@ -235,6 +235,9 @@ export function formatNoticeDisplay(notice: any): {
   message: string;
   requestId?: string;
   missionId?: string;
+  invitationId?: string;
+  invitationStatus?: string;
+  teamName?: string;
   isUrgent?: boolean;
 } {
   if (!notice) {
@@ -249,6 +252,26 @@ export function formatNoticeDisplay(notice: any): {
     notice.type ||
     ''
   ).toUpperCase();
+
+  if (code === 'TEAM_INVITATION' && typeof payload.invitation_id === 'string') {
+    const teamName = typeof payload.team_name === 'string' && payload.team_name.trim() ? payload.team_name : 'đội cứu hộ';
+    const inviterName = typeof payload.invited_by_name === 'string' && payload.invited_by_name.trim() ? payload.invited_by_name : 'Quản trị / Đội trưởng';
+    const status = typeof payload.status === 'string' ? payload.status : 'PENDING';
+    const base = `Bạn có muốn gia nhập đội cứu hộ ${teamName} này không? Bạn đã nhận lời mời từ ${inviterName}.`;
+    const message = status === 'ACCEPTED'
+      ? `${base} Bạn đã đồng ý gia nhập đội và được cấp quyền Tình nguyện viên.`
+      : status === 'DECLINED'
+        ? `${base} Bạn đã từ chối lời mời này.`
+        : `${base} Khi đồng ý, tài khoản của bạn sẽ được cấp quyền Tình nguyện viên.`;
+    return {
+      title: 'Lời Mời Gia Nhập Đội Cứu Hộ',
+      message,
+      invitationId: payload.invitation_id,
+      invitationStatus: status,
+      teamName,
+      isUrgent: status === 'PENDING',
+    };
+  }
 
   const requestId = payload.request_id || payload.requestId || notice.request_id;
   const shortId = requestId ? String(requestId).slice(0, 8).toUpperCase() : '';

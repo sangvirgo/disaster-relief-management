@@ -444,6 +444,8 @@ export interface TeamMemberCandidate {
   user_id: string;
   username: string;
   display_name: string;
+  candidate_kind?: 'VOLUNTEER' | 'CITIZEN';
+  pending_invitation?: boolean;
 }
 
 // ==================== NOTICES & CAMPAIGNS ====================

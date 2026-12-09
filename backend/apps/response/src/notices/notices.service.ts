@@ -15,6 +15,8 @@ interface NoticeRow {
   created_at: Date | string;
   read_at: Date | string | null;
   cursor_created_at: string;
+  resolved_tracking_code: string | null;
+  resolved_category_code: string | null;
 }
 
 const cursorTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/u;
@@ -50,17 +52,18 @@ export class NoticesService {
     const limit = query.limit ?? 50;
     const unreadClause = query.unread === 'true' ? ' AND read_at IS NULL' : query.unread === 'false' ? ' AND read_at IS NOT NULL' : '';
     const rows = await this.dataSource.query(
-      `SELECT id,notice_type,payload,created_at,read_at,
-              to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
+      `SELECT notice.id,notice.notice_type,notice.payload,notice.created_at,notice.read_at,
+              to_char(notice.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
+              COALESCE(req.tracking_code, mreq.tracking_code) AS resolved_tracking_code,
+              COALESCE(req.incident_category_code, mreq.incident_category_code) AS resolved_category_code
          FROM notice
-        WHERE recipient_user_id=$1${unreadClause}
-          AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
-          AND ($5::text IS NULL OR EXISTS (
-                SELECT 1 FROM assistance_request r
-                 LEFT JOIN mission m ON m.request_id=r.id AND m.id::text=notice.payload->>'mission_id'
-                 WHERE (r.id::text=notice.payload->>'request_id' OR m.id IS NOT NULL)
-                   AND r.tracking_code ILIKE $5 ESCAPE '!'))
-        ORDER BY created_at DESC,id DESC LIMIT $4`,
+         LEFT JOIN assistance_request req ON req.id::text = notice.payload->>'request_id'
+         LEFT JOIN mission mis ON mis.id::text = notice.payload->>'mission_id'
+         LEFT JOIN assistance_request mreq ON mreq.id = mis.request_id
+        WHERE notice.recipient_user_id=$1${unreadClause.replace(/\bread_at\b/g, 'notice.read_at')}
+          AND ($2::timestamptz IS NULL OR (notice.created_at,notice.id)<($2::timestamptz,$3::uuid))
+          AND ($5::text IS NULL OR COALESCE(req.tracking_code, mreq.tracking_code) ILIKE $5 ESCAPE '!')
+        ORDER BY notice.created_at DESC,notice.id DESC LIMIT $4`,
       [session.userId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1, searchPattern(query.q)],
     ) as NoticeRow[];
     const more = rows.length > limit;
@@ -69,13 +72,20 @@ export class NoticesService {
     const [unread] = await this.dataSource.query('SELECT count(*)::int AS count FROM notice WHERE recipient_user_id=$1 AND read_at IS NULL', [session.userId]) as Array<{ count: number }>;
 
     return {
-      items: page.map((row) => ({
-        id: row.id,
-        notice_type: row.notice_type,
-        payload: row.payload,
-        created_at: toIso(row.created_at),
-        read_at: row.read_at === null ? null : toIso(row.read_at),
-      })),
+      items: page.map((row) => {
+        const enrichedPayload: Record<string, unknown> = {
+          ...row.payload,
+          ...(row.resolved_tracking_code && !row.payload.tracking_code ? { tracking_code: row.resolved_tracking_code } : {}),
+          ...(row.resolved_category_code && !row.payload.incident_category_code ? { incident_category_code: row.resolved_category_code } : {}),
+        };
+        return {
+          id: row.id,
+          notice_type: row.notice_type,
+          payload: enrichedPayload,
+          created_at: toIso(row.created_at),
+          read_at: row.read_at === null ? null : toIso(row.read_at),
+        };
+      }),
       more,
       unread_count: Number(unread?.count ?? 0),
       ...(next ? { cursor: encodeKeysetCursor([next.cursor_created_at], next.id, filters) } : {}),

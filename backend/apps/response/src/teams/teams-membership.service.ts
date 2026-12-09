@@ -14,7 +14,25 @@ import { TeamsQueriesService } from './teams-queries.service';
 type TeamCommandRequest = Request & { idempotencyKey?: string };
 type MemberRole = 'LEADER' | 'MEMBER';
 type MemberRow = { user_id?: string; member_role: MemberRole; left_at: Date | string | null };
-type TeamMembershipView = { team_id: string; user_id: string; member_role: MemberRole; joined_at: string };
+type TeamMembershipView = {
+  outcome?: 'ADDED' | 'INVITED';
+  team_id: string;
+  team_name?: string;
+  user_id: string;
+  member_role?: MemberRole;
+  joined_at?: string;
+  invitation_id?: string;
+  status?: 'PENDING';
+};
+type TeamInvitationRow = {
+  id: string;
+  team_id: string;
+  invitee_user_id: string;
+  invited_by_user_id: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  created_at: Date | string;
+  responded_at: Date | string | null;
+};
 type TeamMemberListRow = { user_id: string; member_role: MemberRole; joined_at: Date | string };
 type TeamMemberListStage = 'SESSION' | 'TEAM_LOOKUP' | 'AUTHORIZATION' | 'MEMBER_QUERY' | 'IDENTITY_LOOKUP' | 'RESPONSE_MAPPING';
 
@@ -112,7 +130,7 @@ export class TeamsMembershipService {
     const team = await this.findTeam(this.dataSource, teamId);
     await this.assertCanManage(team, session);
 
-    const query = dto.query.trim().toLowerCase();
+    const query = (dto.query ?? '').trim().toLowerCase();
     const filters = { route: 'response.team.member-candidates', team_id: teamId, user_id: session.userId, grants: session.grants, query };
     const cursor = dto.cursor ? decodeKeysetCursor(dto.cursor, filters) : undefined;
     if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string' ||
@@ -121,24 +139,46 @@ export class TeamsMembershipService {
     }
 
     const limit = dto.limit ?? 50;
-    type Candidate = { user_id: string; username: string; display_name: string };
+    type Candidate = {
+      user_id: string;
+      username: string;
+      display_name: string;
+      candidate_kind: 'VOLUNTEER' | 'CITIZEN';
+      pending_invitation: boolean;
+    };
     const items: Candidate[] = [];
     let sourceCursor = cursor?.sort[0] as string | undefined;
-    // Identity paginates volunteers; Response owns membership. Fill the visible page
-    // after excluding assigned people, and look ahead before promising another page.
+    // Identity paginates volunteers & citizens; Response owns membership & pending invitations.
     for (;;) {
       const beforePage = sourceCursor;
-      const page = await this.sessions.searchActiveUsers(query, sourceCursor, Math.max(1, limit - items.length));
+      const page = await this.sessions.searchActiveUsers(
+        query,
+        sourceCursor,
+        Math.max(1, limit - items.length),
+        ['VOLUNTEER', 'CITIZEN'],
+      );
       const ids = page.items.map(({ id }) => id);
       const assigned = ids.length ? await this.dataSource.query(
         'SELECT user_id FROM team_member WHERE user_id=ANY($1::uuid[]) AND left_at IS NULL', [ids],
       ) as Array<{ user_id: string }> : [];
       const assignedIds = new Set(assigned.map(({ user_id }) => user_id));
+      const pendingInvites = ids.length ? await this.dataSource.query(
+        `SELECT invitee_user_id FROM team_member_invitation
+          WHERE team_id=$1::uuid AND invitee_user_id=ANY($2::uuid[]) AND status='PENDING'`,
+        [teamId, ids],
+      ) as Array<{ invitee_user_id: string }> : [];
+      const pendingInviteIds = new Set(pendingInvites.map(({ invitee_user_id }) => invitee_user_id));
       const available = page.items.filter(({ id }) => !assignedIds.has(id));
       if (items.length === limit && available.length) {
         return { items, more: true, cursor: encodeKeysetCursor([beforePage!], teamId, filters) };
       }
-      items.push(...available.map(({ id, username, display_name }) => ({ user_id: id, username, display_name })));
+      items.push(...available.map(({ id, username, display_name, is_volunteer }) => ({
+        user_id: id,
+        username,
+        display_name,
+        candidate_kind: is_volunteer === false ? 'CITIZEN' as const : 'VOLUNTEER' as const,
+        pending_invitation: pendingInviteIds.has(id),
+      })));
       if (!page.more || !page.cursor) return { items, more: false };
       if (page.cursor === sourceCursor) throw new AppError('IDENTITY_UNAVAILABLE', { status: 503 });
       sourceCursor = page.cursor;
@@ -162,7 +202,10 @@ export class TeamsMembershipService {
       requestHash: canonicalRequestHash({ team_id: teamId, actor_user_id: session.userId, dto }),
       databaseErrorMappings: memberErrorMappings,
       execute: async (manager) => {
-        await this.assertEligibleLeader(dto.user_id);
+        const eligibility = await this.sessions.teamLeaderEligibility(dto.user_id);
+        if (!eligibility.eligible && eligibility.reason !== 'VOLUNTEER_GRANT_REQUIRED') {
+          throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
+        }
         const lockedTeam = await this.findTeam(manager, teamId, true);
         await this.assertCanManage(lockedTeam, session, manager);
         const activeTeams = await manager.query(
@@ -171,6 +214,69 @@ export class TeamsMembershipService {
         ) as Array<{ team_id: string }>;
         if (activeTeams.some(({ team_id: activeTeamId }) => activeTeamId !== teamId)) {
           throw new AppError('USER_IN_OTHER_TEAM', { status: 409 });
+        }
+
+        // Citizen without VOLUNTEER role: send team invitation notice instead of direct add.
+        if (!eligibility.eligible && eligibility.reason === 'VOLUNTEER_GRANT_REQUIRED') {
+          const existingInvites = await manager.query(
+            `SELECT id, team_id, invitee_user_id, invited_by_user_id, status, created_at, responded_at
+               FROM team_member_invitation
+              WHERE team_id=$1 AND invitee_user_id=$2 AND status='PENDING'
+              FOR UPDATE`,
+            [teamId, dto.user_id],
+          ) as TeamInvitationRow[];
+          let invitationId = existingInvites[0]?.id;
+          if (!invitationId) {
+            const inserted = await manager.query(
+              `INSERT INTO team_member_invitation (team_id, invitee_user_id, invited_by_user_id, status)
+               VALUES ($1, $2, $3, 'PENDING')
+               RETURNING id`,
+              [teamId, dto.user_id, session.userId],
+            ) as Array<{ id: string }>;
+            invitationId = inserted[0]?.id;
+            if (!invitationId) throw new AppError('INTERNAL_ERROR', { status: 500 });
+
+            const inviterProfiles = await this.sessions.lookupUsers([session.userId]).catch(() => []);
+            const inviterName = inviterProfiles[0]?.display_name || 'Quản trị / Đội trưởng';
+            await manager.query(
+              `INSERT INTO notice (recipient_user_id, source_id, source_version, notice_type, payload)
+               VALUES ($1, $2, 1, 'TEAM_INVITATION', $3::jsonb)
+               ON CONFLICT (source_id, source_version, recipient_user_id, notice_type) DO NOTHING`,
+              [
+                dto.user_id,
+                invitationId,
+                JSON.stringify({
+                  invitation_id: invitationId,
+                  team_id: teamId,
+                  team_name: lockedTeam.name,
+                  invited_by_user_id: session.userId,
+                  invited_by_name: inviterName,
+                  status: 'PENDING',
+                }),
+              ],
+            );
+            await this.auditMember(
+              manager,
+              session.userId,
+              'TEAM_MEMBER_INVITED',
+              teamId,
+              dto.user_id,
+              null,
+              { team_id: teamId, user_id: dto.user_id, invitation_id: invitationId, idempotency_key: key },
+            );
+          }
+          return {
+            status: 201,
+            value: {
+              outcome: 'INVITED' as const,
+              invitation_id: invitationId,
+              team_id: teamId,
+              team_name: lockedTeam.name,
+              user_id: dto.user_id,
+              status: 'PENDING' as const,
+            },
+            resource: { type: 'team_member_invitation', id: invitationId },
+          };
         }
 
         const currentRows = await manager.query(
@@ -194,7 +300,7 @@ export class TeamsMembershipService {
           );
           return {
             status: 201,
-            value: { team_id: teamId, user_id: dto.user_id, member_role: current.member_role, joined_at: joinedAt },
+            value: { outcome: 'ADDED' as const, team_id: teamId, user_id: dto.user_id, member_role: current.member_role, joined_at: joinedAt },
             resource: { type: 'team_member', id: dto.user_id },
           };
         }
@@ -223,13 +329,194 @@ export class TeamsMembershipService {
         );
         return {
           status: 201,
-          value: { team_id: teamId, user_id: dto.user_id, member_role: 'MEMBER', joined_at: joinedAt },
+          value: { outcome: 'ADDED' as const, team_id: teamId, user_id: dto.user_id, member_role: 'MEMBER', joined_at: joinedAt },
           resource: { type: 'team_member', id: dto.user_id },
         };
       },
       replay: async (manager, resource) => {
+        if (resource?.type === 'team_member_invitation' && resource.id) {
+          const rows = await manager.query(
+            'SELECT i.id, i.team_id, i.invitee_user_id, t.name AS team_name FROM team_member_invitation i JOIN rescue_team t ON t.id=i.team_id WHERE i.id=$1',
+            [resource.id],
+          ) as Array<{ id: string; team_id: string; invitee_user_id: string; team_name: string }>;
+          const row = rows[0];
+          if (!row) throw new AppError('INTERNAL_ERROR', { status: 500 });
+          return {
+            outcome: 'INVITED' as const,
+            invitation_id: row.id,
+            team_id: row.team_id,
+            team_name: row.team_name,
+            user_id: row.invitee_user_id,
+            status: 'PENDING' as const,
+          };
+        }
         if (resource?.type !== 'team_member' || resource.id !== dto.user_id) throw new AppError('INTERNAL_ERROR', { status: 500 });
         return this.replayAddedMember(manager, teamId, dto.user_id, key);
+      },
+    });
+  }
+
+  async acceptInvitation(invitationId: string, key: string, request: TeamCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
+    const session = await this.sessions.require(request);
+    return this.idempotency.execute(this.dataSource, {
+      scopeKey: `response.team.invitation:${invitationId}:${session.userId}`,
+      command: 'response.teams.invitations.accept',
+      key,
+      requestHash: canonicalRequestHash({ invitation_id: invitationId, user_id: session.userId, action: 'ACCEPT' }),
+      databaseErrorMappings: memberErrorMappings,
+      execute: async (manager) => {
+        const rows = await manager.query(
+          `SELECT id, team_id, invitee_user_id, invited_by_user_id, status, created_at, responded_at
+             FROM team_member_invitation
+            WHERE id=$1 AND invitee_user_id=$2
+            FOR UPDATE`,
+          [invitationId, session.userId],
+        ) as TeamInvitationRow[];
+        const inv = rows[0];
+        if (!inv) throw new AppError('NOT_FOUND', { status: 404 });
+        if (inv.status !== 'PENDING') {
+          throw new AppError('STATE_TRANSITION_INVALID', {
+            status: 409,
+            userMessage: 'Lời mời này đã được phản hồi hoặc không còn hiệu lực.',
+          });
+        }
+        const team = await this.findTeam(manager, inv.team_id, true);
+        const activeTeams = await manager.query(
+          'SELECT team_id FROM team_member WHERE user_id=$1 AND left_at IS NULL FOR UPDATE',
+          [session.userId],
+        ) as Array<{ team_id: string }>;
+        if (activeTeams.some(({ team_id: activeTeamId }) => activeTeamId !== inv.team_id)) {
+          throw new AppError('USER_IN_OTHER_TEAM', { status: 409 });
+        }
+
+        await this.sessions.grantVolunteerRole(
+          session.userId,
+          inv.invited_by_user_id,
+          `Công dân chấp nhận lời mời gia nhập đội cứu hộ ${team.name}.`,
+        );
+
+        const existingMembers = await manager.query(
+          'SELECT member_role, left_at FROM team_member WHERE team_id=$1 AND user_id=$2 FOR UPDATE',
+          [inv.team_id, session.userId],
+        ) as MemberRow[];
+        if (existingMembers[0]) {
+          await manager.query(
+            `UPDATE team_member SET member_role='MEMBER', left_at=NULL WHERE team_id=$1 AND user_id=$2`,
+            [inv.team_id, session.userId],
+          );
+        } else {
+          await manager.query(
+            `INSERT INTO team_member (team_id, user_id, member_role) VALUES ($1, $2, 'MEMBER')`,
+            [inv.team_id, session.userId],
+          );
+        }
+        await manager.query(
+          `UPDATE team_member_invitation SET status='ACCEPTED', responded_at=clock_timestamp() WHERE id=$1`,
+          [inv.id],
+        );
+        await manager.query(
+          `UPDATE team_member_invitation SET status='CANCELLED', responded_at=clock_timestamp()
+            WHERE invitee_user_id=$1 AND id<>$2 AND status='PENDING'`,
+          [session.userId, inv.id],
+        );
+        await manager.query(
+          `UPDATE notice
+              SET read_at=COALESCE(read_at, clock_timestamp()),
+                  payload=payload || '{"status":"ACCEPTED"}'::jsonb
+            WHERE source_id=$1 AND recipient_user_id=$2 AND notice_type='TEAM_INVITATION'`,
+          [inv.id, session.userId],
+        );
+        await this.auditMember(
+          manager,
+          session.userId,
+          'TEAM_MEMBER_ADDED',
+          inv.team_id,
+          session.userId,
+          null,
+          { team_id: inv.team_id, user_id: session.userId, member_role: 'MEMBER', invitation_id: inv.id, idempotency_key: key },
+        );
+        return {
+          status: 200,
+          value: {
+            invitation_id: inv.id,
+            team_id: inv.team_id,
+            team_name: team.name,
+            user_id: session.userId,
+            member_role: 'MEMBER',
+            status: 'ACCEPTED',
+            role_granted: 'VOLUNTEER',
+          },
+          resource: { type: 'team_member_invitation', id: inv.id },
+        };
+      },
+      replay: async (manager) => {
+        const rows = await manager.query(
+          `SELECT i.id, i.team_id, t.name AS team_name FROM team_member_invitation i JOIN rescue_team t ON t.id=i.team_id WHERE i.id=$1`,
+          [invitationId],
+        ) as Array<{ id: string; team_id: string; team_name: string }>;
+        const row = rows[0];
+        if (!row) throw new AppError('NOT_FOUND', { status: 404 });
+        return {
+          invitation_id: row.id,
+          team_id: row.team_id,
+          team_name: row.team_name,
+          user_id: session.userId,
+          member_role: 'MEMBER',
+          status: 'ACCEPTED',
+          role_granted: 'VOLUNTEER',
+        };
+      },
+    });
+  }
+
+  async declineInvitation(invitationId: string, key: string, request: TeamCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
+    const session = await this.sessions.require(request);
+    return this.idempotency.execute(this.dataSource, {
+      scopeKey: `response.team.invitation:${invitationId}:${session.userId}`,
+      command: 'response.teams.invitations.decline',
+      key,
+      requestHash: canonicalRequestHash({ invitation_id: invitationId, user_id: session.userId, action: 'DECLINE' }),
+      execute: async (manager) => {
+        const rows = await manager.query(
+          `SELECT id, team_id, invitee_user_id, invited_by_user_id, status, created_at, responded_at
+             FROM team_member_invitation
+            WHERE id=$1 AND invitee_user_id=$2
+            FOR UPDATE`,
+          [invitationId, session.userId],
+        ) as TeamInvitationRow[];
+        const inv = rows[0];
+        if (!inv) throw new AppError('NOT_FOUND', { status: 404 });
+        if (inv.status !== 'PENDING') {
+          throw new AppError('STATE_TRANSITION_INVALID', {
+            status: 409,
+            userMessage: 'Lời mời này đã được phản hồi hoặc không còn hiệu lực.',
+          });
+        }
+        await manager.query(
+          `UPDATE team_member_invitation SET status='DECLINED', responded_at=clock_timestamp() WHERE id=$1`,
+          [inv.id],
+        );
+        await manager.query(
+          `UPDATE notice
+              SET read_at=COALESCE(read_at, clock_timestamp()),
+                  payload=payload || '{"status":"DECLINED"}'::jsonb
+            WHERE source_id=$1 AND recipient_user_id=$2 AND notice_type='TEAM_INVITATION'`,
+          [inv.id, session.userId],
+        );
+        return {
+          status: 200,
+          value: { invitation_id: inv.id, team_id: inv.team_id, status: 'DECLINED' },
+          resource: { type: 'team_member_invitation', id: inv.id },
+        };
+      },
+      replay: async (manager) => {
+        const rows = await manager.query(
+          'SELECT id, team_id FROM team_member_invitation WHERE id=$1',
+          [invitationId],
+        ) as Array<{ id: string; team_id: string }>;
+        const row = rows[0];
+        if (!row) throw new AppError('NOT_FOUND', { status: 404 });
+        return { invitation_id: row.id, team_id: row.team_id, status: 'DECLINED' };
       },
     });
   }

@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } fro
 import type { Request, Response } from 'express';
 import { AppError } from '@c48/technical/errors/errors';
 import { InternalService } from './internal.service';
-import { ActiveUserCheckDto, IntrospectDto, LookupUsersDto, RequestCoordinatorQueryDto, SearchActiveUsersDto, ServiceTokenDto, TeamLeaderEligibilityDto } from './internal.dto';
+import { ActiveUserCheckDto, GrantVolunteerRoleDto, IntrospectDto, LookupUsersDto, RequestCoordinatorQueryDto, SearchActiveUsersDto, ServiceTokenDto, TeamLeaderEligibilityDto } from './internal.dto';
 import { AdminRequest, IdentityServiceGuard } from '../admin/admin-security';
 import { noStore } from '@c48/technical/http/response-headers';
 
@@ -43,7 +43,20 @@ export class InternalController {
   ): Promise<Record<string, unknown>> {
     noStore(response);
     if (request.serviceCaller !== 'response') throw new AppError('FORBIDDEN', { status: 403 });
-    return this.internalService.searchActiveUsers(dto.query, dto.cursor, dto.limit, dto.role_code);
+    return this.internalService.searchActiveUsers(dto.query ?? '', dto.cursor, dto.limit, dto.role_code, dto.role_codes);
+  }
+
+  @Post('users\\:grant-volunteer')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(IdentityServiceGuard)
+  async grantVolunteerRole(
+    @Body() dto: GrantVolunteerRoleDto,
+    @Req() request: AdminRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<Record<string, unknown>> {
+    noStore(response);
+    if (request.serviceCaller !== 'response') throw new AppError('FORBIDDEN', { status: 403 });
+    return this.internalService.grantVolunteerRole(dto.user_id, dto.actor_user_id, dto.reason);
   }
 
   @Post('users\\:check-active')

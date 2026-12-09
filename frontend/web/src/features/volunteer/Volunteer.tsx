@@ -83,9 +83,11 @@ function positionAge(ageSeconds: number): string {
   return `${Math.round(ageSeconds / 86400)} ngày`;
 }
 
-export function Notices({ onOpenMission, onOpenRequest }: {
+export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGranted }: {
   onOpenMission?: (missionId: string) => void;
   onOpenRequest?: (requestId: string) => void;
+  onTrackCode?: (trackingCode: string) => void;
+  onRoleGranted?: () => void;
 }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +102,7 @@ export function Notices({ onOpenMission, onOpenRequest }: {
   const [markingAll, setMarkingAll] = useState(false);
   const pendingReads = useRef(new Set<string>());
   const [readingIds, setReadingIds] = useState<string[]>([]);
+  const [invitationBusyId, setInvitationBusyId] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -158,6 +161,42 @@ export function Notices({ onOpenMission, onOpenRequest }: {
     if (item.read_at || await markRead(item.id)) open();
   }
 
+  async function respondInvitation(item: Notice, action: 'accept' | 'decline') {
+    const invitationId = typeof item.payload.invitation_id === 'string' ? item.payload.invitation_id : '';
+    if (!invitationId || invitationBusyId) return;
+    setInvitationBusyId(invitationId);
+    setError('');
+    try {
+      await api('response', `/teams/invitations/${invitationId}/${action}`, {
+        method: 'POST',
+        idempotencyKey: newCommandKey(),
+      });
+      const nextStatus = action === 'accept' ? 'ACCEPTED' : 'DECLINED';
+      const nowIso = new Date().toISOString();
+      setItems((current) =>
+        activeFilter.current === 'unread'
+          ? current.filter((entry) => entry.id !== item.id)
+          : current.map((entry) =>
+              entry.id === item.id
+                ? { ...entry, read_at: entry.read_at || nowIso, payload: { ...entry.payload, status: nextStatus } }
+                : entry,
+            ),
+      );
+      window.dispatchEvent(new Event(NOTICES_UPDATED));
+      if (action === 'accept') {
+        const teamName = typeof item.payload.team_name === 'string' ? item.payload.team_name : 'đội cứu hộ';
+        toast.success(`Đã gia nhập đội cứu hộ ${teamName} và được cấp quyền Tình nguyện viên.`);
+        onRoleGranted?.();
+      } else {
+        toast.info('Đã từ chối lời mời gia nhập đội cứu hộ.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa thể phản hồi lời mời gia nhập đội.');
+    } finally {
+      setInvitationBusyId('');
+    }
+  }
+
   async function markAllRead() {
     setError('');
     setMarkingAll(true);
@@ -208,10 +247,19 @@ export function Notices({ onOpenMission, onOpenRequest }: {
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
           <td className="workspace-table__time"><time dateTime={item.created_at}>{timeLabel(item.created_at)}</time></td>
           <td><div className="workspace-table__actions">
+            {item.notice_type === 'TEAM_INVITATION' && typeof item.payload.invitation_id === 'string' && (item.payload.status === 'PENDING' || !item.payload.status) && <>
+              <button type="button" className="button primary" disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'accept')}>
+                {invitationBusyId === item.payload.invitation_id ? 'Đang xử lý…' : 'Đồng ý gia nhập'}
+              </button>
+              <button type="button" className="button secondary" disabled={Boolean(invitationBusyId) || markingAll} onClick={() => void respondInvitation(item, 'decline')}>
+                Từ chối
+              </button>
+            </>}
             {typeof item.payload.draft_id === 'string' && <button type="button" className="button secondary" onClick={() => void openNotice(item, () => { const url = new URL(location.href); url.searchParams.set('mission_draft', String(item.payload.draft_id)); location.assign(url.toString()); })}>Mở nhiệm vụ đã chuẩn bị</button>}
             {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenRequest(item.payload.request_id as string))}>Mở hồ sơ SOS</button>}
+            {onTrackCode && typeof item.payload.tracking_code === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onTrackCode(item.payload.tracking_code as string))}>Xem tiến độ SOS</button>}
             {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenMission(item.payload.mission_id as string))}>Xem nhiệm vụ</button>}
-            {!item.read_at && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
+            {!item.read_at && item.notice_type !== 'TEAM_INVITATION' && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
           </div></td>
         </tr>)}</tbody>
       </ResponsiveTable></div>}

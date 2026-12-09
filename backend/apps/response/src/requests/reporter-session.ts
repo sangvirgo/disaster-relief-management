@@ -53,7 +53,7 @@ export interface IdentityUserProfile {
 }
 
 export interface ActiveUserSearchResult {
-  items: Array<{ id: string; username: string; display_name: string }>;
+  items: Array<{ id: string; username: string; display_name: string; is_volunteer?: boolean }>;
   more: boolean;
   cursor?: string;
 }
@@ -226,12 +226,20 @@ export class ReporterSessionService implements OnModuleDestroy {
     return profiles;
   }
 
-  async searchActiveUsers(query: string, cursor?: string, limit = 50): Promise<ActiveUserSearchResult> {
+  async searchActiveUsers(
+    query: string,
+    cursor?: string,
+    limit = 50,
+    roleCodes?: Array<'VOLUNTEER' | 'CITIZEN'>,
+  ): Promise<ActiveUserSearchResult> {
     const token = await this.serviceTokens.get();
     let result;
     try {
       result = await this.client.post<unknown>('/api/v1/identity/internal/users:search', {
-        query: query.trim(), ...(cursor ? { cursor } : {}), limit, role_code: 'VOLUNTEER',
+        query: query.trim(),
+        ...(cursor ? { cursor } : {}),
+        limit,
+        ...(roleCodes?.length ? { role_codes: roleCodes } : { role_code: 'VOLUNTEER' }),
       }, {
         headers: { authorization: `Bearer ${token}` },
       });
@@ -248,13 +256,45 @@ export class ReporterSessionService implements OnModuleDestroy {
     const items = value.items.map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) throw unavailable();
       const user = item as Record<string, unknown>;
-      if (Object.keys(user).sort().join(',') !== 'display_name,id,username' ||
+      const keys = Object.keys(user).sort().join(',');
+      if ((keys !== 'display_name,id,username' && keys !== 'display_name,id,is_volunteer,username') ||
           typeof user.id !== 'string' || !uuidPattern.test(user.id) ||
           typeof user.username !== 'string' || !user.username.trim() ||
-          typeof user.display_name !== 'string' || !user.display_name.trim()) throw unavailable();
-      return { id: user.id, username: user.username, display_name: user.display_name };
+          typeof user.display_name !== 'string' || !user.display_name.trim() ||
+          (user.is_volunteer !== undefined && typeof user.is_volunteer !== 'boolean')) throw unavailable();
+      return {
+        id: user.id,
+        username: user.username,
+        display_name: user.display_name,
+        ...(typeof user.is_volunteer === 'boolean' ? { is_volunteer: user.is_volunteer } : {}),
+      };
     });
     return { items, more: value.more, ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}) };
+  }
+
+  async grantVolunteerRole(
+    userId: string,
+    actorUserId: string,
+    reason: string,
+  ): Promise<{ granted: boolean; already_had: boolean }> {
+    const token = await this.serviceTokens.get();
+    let result;
+    try {
+      result = await this.client.post<unknown>('/api/v1/identity/internal/users:grant-volunteer', {
+        user_id: userId,
+        actor_user_id: actorUserId,
+        reason,
+      }, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw unavailable();
+    }
+    if (result.status !== 200 || !result.body || typeof result.body !== 'object') throw unavailable();
+    const value = result.body as Record<string, unknown>;
+    if (typeof value.granted !== 'boolean' || typeof value.already_had !== 'boolean') throw unavailable();
+    return { granted: value.granted, already_had: value.already_had };
   }
 
   onModuleDestroy(): void {

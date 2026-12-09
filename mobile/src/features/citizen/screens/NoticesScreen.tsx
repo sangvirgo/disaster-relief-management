@@ -10,6 +10,7 @@ import {
   Modal,
   ScrollView,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +28,7 @@ import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
+import { useAuthStore } from '../../../store/authStore';
 import { NoticeItem } from '../../../types/api';
 import { formatNoticeDisplay } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
@@ -35,6 +37,8 @@ import { Bell, AlertCircle, CheckCircle2, ChevronRight, RefreshCw } from 'lucide
 export const NoticesScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const refreshMe = useAuthStore((s) => s.refreshMe);
+  const [invitationBusy, setInvitationBusy] = useState(false);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -102,6 +106,46 @@ export const NoticesScreen: React.FC = () => {
   const loadMoreNotices = () => {
     if (!loadingMore && hasMore && cursor) {
       void fetchNotices(cursor, true);
+    }
+  };
+
+  const handleRespondInvitation = async (notice: NoticeItem, action: 'accept' | 'decline') => {
+    const invitationId = typeof notice.payload?.invitation_id === 'string' ? notice.payload.invitation_id : '';
+    if (!invitationId || invitationBusy) return;
+    setInvitationBusy(true);
+    try {
+      if (action === 'accept') {
+        await ResponseApi.acceptTeamInvitation(invitationId);
+      } else {
+        await ResponseApi.declineTeamInvitation(invitationId);
+      }
+      const nextStatus = action === 'accept' ? 'ACCEPTED' : 'DECLINED';
+      const nowIso = new Date().toISOString();
+      setNotices((prev) =>
+        filterUnread
+          ? prev.filter((item) => item.id !== notice.id)
+          : prev.map((item) =>
+              item.id === notice.id
+                ? { ...item, read_at: item.read_at || nowIso, payload: { ...item.payload, status: nextStatus } }
+                : item,
+            ),
+      );
+      setSelectedNotice((cur) =>
+        cur && cur.id === notice.id
+          ? { ...cur, read_at: cur.read_at || nowIso, payload: { ...cur.payload, status: nextStatus } }
+          : cur,
+      );
+      if (action === 'accept') {
+        await refreshMe().catch(() => undefined);
+        const teamName = typeof notice.payload?.team_name === 'string' ? notice.payload.team_name : 'đội cứu hộ';
+        Alert.alert('Đã gia nhập đội', `Bạn đã gia nhập ${teamName} và được cấp quyền Tình nguyện viên.`);
+      } else {
+        Alert.alert('Đã từ chối', 'Bạn đã từ chối lời mời gia nhập đội cứu hộ.');
+      }
+    } catch (error) {
+      Alert.alert('Không thể phản hồi', getApiErrorMessage(error, 'Vui lòng thử lại sau.'));
+    } finally {
+      setInvitationBusy(false);
     }
   };
 
@@ -308,6 +352,29 @@ export const NoticesScreen: React.FC = () => {
                     {formatted?.message || 'Không có nội dung chi tiết.'}
                   </Text>
                 </ScrollView>
+
+                {formatted?.invitationId && formatted.invitationStatus === 'PENDING' && selectedNotice ? (
+                  <View style={{ gap: 8, marginBottom: 8 }}>
+                    <TouchableOpacity
+                      style={styles.modalPrimaryActionButton}
+                      disabled={invitationBusy}
+                      onPress={() => void handleRespondInvitation(selectedNotice, 'accept')}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.modalCloseButtonText}>
+                        {invitationBusy ? 'Đang xử lý…' : 'Đồng ý gia nhập đội'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.modalSecondaryButton}
+                      disabled={invitationBusy}
+                      onPress={() => void handleRespondInvitation(selectedNotice, 'decline')}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.modalSecondaryButtonText}>Từ chối</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
 
                 {formatted?.missionId ? (
                   <TouchableOpacity

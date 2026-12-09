@@ -28,6 +28,7 @@ export const pages: Record<Workspace, Page[]> = {
       service: 'logistics',
       path: '/public/donation-drives',
     },
+    { id: 'notices', title: 'Thông báo', icon: 'notice', service: 'response', path: '/notices' },
   ],
   volunteer: [
     {
@@ -95,7 +96,7 @@ export function workspaceRoleCodes(workspace: Workspace, user: Me | null): strin
 export function allowedPages(workspace: Workspace, user: Me | null): Page[] {
   const r: ReadonlySet<string> = roles(user);
   return pages[workspace].filter((page) => {
-    if (workspace === 'citizen') return true;
+    if (workspace === 'citizen') return page.id === 'notices' ? Boolean(user) : true;
     if (workspace === 'volunteer') return r.has('VOLUNTEER');
     // A sub-coordinator only chooses campaigns and works their SOS; system dashboards, reports and teams stay primary.
     if (workspace === 'coordinator') return r.has('COORDINATOR') && (!isSubCoordinator(user) || SUB_COORDINATOR_PAGES.includes(page.id));

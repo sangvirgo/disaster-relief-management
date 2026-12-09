@@ -59,4 +59,12 @@ export class TeamsService {
   transferLeader(teamId: string, dto: TransferTeamLeaderDto, key: string, request: Request) {
     return this.membership.transferLeader(teamId, dto, key, request as Request & { idempotencyKey?: string });
   }
+
+  acceptInvitation(invitationId: string, key: string, request: Request) {
+    return this.membership.acceptInvitation(invitationId, key, request as Request & { idempotencyKey?: string });
+  }
+
+  declineInvitation(invitationId: string, key: string, request: Request) {
+    return this.membership.declineInvitation(invitationId, key, request as Request & { idempotencyKey?: string });
+  }
 }

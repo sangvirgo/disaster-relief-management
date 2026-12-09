@@ -37,15 +37,35 @@ export class SearchActiveUsersDto {
   @IsOptional() @IsIn(['VOLUNTEER'])
   role_code?: 'VOLUNTEER';
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(2)
+  @IsIn(['VOLUNTEER', 'CITIZEN'], { each: true })
+  role_codes?: Array<'VOLUNTEER' | 'CITIZEN'>;
+
+  @IsOptional()
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @MinLength(2) @MaxLength(64) @Matches(/\S/u)
-  query!: string;
+  @IsString() @MaxLength(64)
+  query?: string;
 
   @IsOptional() @IsString() @MaxLength(2_048)
   cursor?: string;
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
   limit?: number;
+}
+
+export class GrantVolunteerRoleDto {
+  @IsUUID('all')
+  user_id!: string;
+
+  @IsUUID('all')
+  actor_user_id!: string;
+
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString() @MinLength(1) @MaxLength(500) @Matches(/\S/u)
+  reason!: string;
 }
 
 export class ActiveUserCheckDto {
