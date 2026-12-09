@@ -52,7 +52,11 @@ export function AsyncRequestForm({
   const closing = useRef<{ version: unknown; key: string } | null>(null);
   useEffect(() => () => tracking.current?.abort(), []);
   useEffect(() => {
-    if (kind === 'resolve' && suggestedBasis && !basisChosen.current) setBasis(suggestedBasis);
+    if (kind === 'resolve' && suggestedBasis && !basisChosen.current) {
+      setBasis(suggestedBasis);
+      // Ready-to-send wording; the coordinator can still edit it before confirming.
+      setReason((current) => current || resolveBases.find((option) => option.value === suggestedBasis)?.template || '');
+    }
   }, [kind, suggestedBasis]);
   const reasonError = !reason.trim()
     ? 'Lý do là bắt buộc.'

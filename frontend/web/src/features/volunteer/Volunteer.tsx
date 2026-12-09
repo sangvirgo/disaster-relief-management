@@ -459,6 +459,13 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     };
   }, [isTeam, missionId, revision, missionSelectionRevision]);
 
+  // On scene the next step is almost always "completed": open the report with a ready-to-send note, so finishing takes one tap.
+  useEffect(() => {
+    if (isTeam || missionDetail?.status !== 'ON_SCENE') return;
+    setShowCompleteForm(true);
+    setOutcomeNote((current) => current || 'Đã hỗ trợ xong tại hiện trường.');
+  }, [isTeam, missionDetail?.id, missionDetail?.status]);
+
   useEffect(() => {
     if (isTeam || !selectedMission?.id) return;
     missionCardRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' });
