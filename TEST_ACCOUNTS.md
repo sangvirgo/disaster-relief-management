@@ -129,6 +129,9 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 
 # 6. Lỗi đã biết và cách né
 
+- **Cứu hộ / cứu trợ:** hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ, Cả hai) và ba nút lọc cùng tên. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100, chỉ tham khảo).
+- **Đội từ chối:** hiện dòng "Đội phù hợp nhì: … (điểm)" kèm nút "Giao đội nhì" (1 bấm). Công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" (mặc định tắt, lưu theo trình duyệt) sẽ tự giao khi điều phối viên đang mở hồ sơ SOS. Đã kiểm trên prod ngày 2026-12-09 (đội app từ chối → nút; đội ngoài từ chối với công tắc bật → tự giao đội kế). Lý do từ chối của đội app vẫn bắt buộc gõ.
+
 - Ghi chú đã điền sẵn (sửa được, bấm là chạy): xác minh, đánh dấu trùng, hủy nhiệm vụ, đội ngoài báo hoàn thành, kết thúc SOS, xử lý khiếu nại, đội trưởng báo hoàn thành. Vẫn bắt buộc tự gõ ở các quyết định quan trọng: từ chối SOS, chọn mức ưu tiên khác gợi ý, mở lại SOS, báo thất bại, từ chối nhiệm vụ.
 - Tự đóng SOS chạy trên giao diện điều phối: cần có điều phối viên đang mở hồ sơ SOS (hoặc tab Điều phối) lúc đội hoàn thành; nếu không, mở hồ sơ là tự đóng. Đã đổi nhưng **chưa kiểm trên prod** (cần chờ CI deploy).
 
