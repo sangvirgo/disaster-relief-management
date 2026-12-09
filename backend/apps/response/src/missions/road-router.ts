@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { geodesicM, type RoadMatrix, type RoutePoint } from './route-optimizer';
 
+// Flooded areas are often a few hundred metres from a drivable road; the last stretch is covered on foot or by boat.
+const MAX_OFF_ROAD_M = 1500;
+
 @Injectable()
 export class RoadRouter {
   private tail: Promise<unknown> = Promise.resolve();
@@ -31,8 +34,8 @@ export class RoadRouter {
         (p, i) =>
           !p.location ||
           !Number.isFinite(p.distance) ||
-          p.distance > 300 ||
-          geodesicM(points[i]!, { longitude: p.location[0]!, latitude: p.location[1]! }) > 300,
+          p.distance > MAX_OFF_ROAD_M ||
+          geodesicM(points[i]!, { longitude: p.location[0]!, latitude: p.location[1]! }) > MAX_OFF_ROAD_M,
       )
     )
       throw new Error('ROUTE_POINT_UNREACHABLE');

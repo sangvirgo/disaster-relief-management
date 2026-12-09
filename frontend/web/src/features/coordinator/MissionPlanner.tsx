@@ -75,7 +75,7 @@ const stateLabel: Record<string, string> = {
 const errors: Record<string, string> = {
   ROUTE_NOT_FOUND: 'Không tìm được tuyến đường hợp lệ cho nhóm này.',
   ROUTING_UNAVAILABLE: 'Dịch vụ đường đi đang bận. Bạn có thể thử lại.',
-  ROUTE_POINT_UNREACHABLE: 'Có vị trí quá xa đường ô tô. Vui lòng kiểm tra điểm tiếp cận.',
+  ROUTE_POINT_UNREACHABLE: 'Có vị trí cách đường ô tô quá 1,5 km. Vui lòng kiểm tra điểm tiếp cận.',
   ROUTE_GROUP_TOO_WIDE: 'Khoảng cách đường bộ giữa các SOS vượt giới hạn nhóm.',
   SUPPLY_NEEDS_UNCONFIRMED:
     'Đang chuẩn bị đề xuất hàng cho SOS. Hãy tính lại tuyến sau ít phút.',
