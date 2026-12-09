@@ -127,6 +127,7 @@ export function LocationPicker({
   );
 
   // Leaflet refs
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   const mapInteractionRef = useRef<HTMLDivElement>(null);
   const confirmIdleRef = useRef<() => void>(() => undefined);
   const [idlePending, setIdlePending] = useState(false);
@@ -178,6 +179,24 @@ export function LocationPicker({
   const [tileError, setTileError] = useState(false);
   const [weatherMap, setWeatherMap] = useState<L.Map | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!suggestions.length) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (searchBoxRef.current && event.target instanceof Node && !searchBoxRef.current.contains(event.target)) {
+        setSuggestions([]);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSuggestions([]);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [suggestions.length]);
 
   function lookupAddress(point: Point, confirmed = false) {
     searchOnTypingRef.current = false;
@@ -805,7 +824,7 @@ export function LocationPicker({
 
           {/* Gợi ý địa chỉ xuất hiện khi nhập */}
           {mapEngine === 'osm' && (
-            <div className="location-search">
+            <div className="location-search" ref={searchBoxRef}>
               <input
                 type="search"
                 placeholder="Nhập địa chỉ hoặc tên địa điểm"

@@ -193,7 +193,7 @@
 
 .location-suggestions {
   position: absolute;
-  z-index: var(--z-popover);
+  z-index: 35;
   top: 50px;
   left: 0;
   right: 0;
