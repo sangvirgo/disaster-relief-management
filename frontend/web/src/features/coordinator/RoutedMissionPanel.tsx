@@ -155,7 +155,7 @@ export function RoutedMissionPanel({
       action,
       expected_version: view.version,
       ...(current ? { stop_id: current.id } : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(note.trim() || action === 'COMPLETE_STOP' ? { note: note.trim() || 'Đã hỗ trợ xong tại điểm.' } : {}),
       ...(view.on_behalf ? { recorded_basis: basis, reported_by: reporter.trim() } : {}),
     };
     try {
@@ -461,7 +461,7 @@ export function RoutedMissionPanel({
             />
           )}
           {!atWarehouse && <label className="routed-mission-note" data-static-label>
-            <span>Kết quả tại điểm / lý do</span>
+            <span>Kết quả tại điểm / lý do (không bắt buộc khi hoàn thành)</span>
             <textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>}
           {!atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
@@ -516,7 +516,7 @@ export function RoutedMissionPanel({
                   <>
                     <button
                       className="button primary"
-                      disabled={blocked || !note.trim()}
+                      disabled={blocked}
                       onClick={() => void act('COMPLETE_STOP')}
                     >
                       Hoàn thành SOS này
