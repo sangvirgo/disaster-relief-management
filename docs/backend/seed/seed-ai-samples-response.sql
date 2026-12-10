@@ -67,7 +67,7 @@ SELECT s.advisory_id, r.id, r.version,
        'demo-fixture:sample', 'v20', 'v5', 'COMPLETED', 1, s.extracted, r.received_at, r.received_at + interval '20 seconds'
   FROM ai_sample s JOIN assistance_request r ON r.id = s.request_id JOIN request_subject rs ON rs.request_id = r.id;
 
--- Advice for every other seeded SOS (tracking codes starting with C48) that has none yet, built from its own facts.
+-- Advice for every other seeded SOS (demo code prefixes) that has none yet, built from its own facts.
 -- Real SOS are never touched, and an existing advisory (from the provider or from above) is never replaced.
 WITH base AS (
   SELECT r.id, r.version, r.work_cycle, r.incident_category_code AS code, r.description, r.reporter_declared_danger AS danger,
@@ -79,7 +79,9 @@ WITH base AS (
            WHEN 'FIRE' THEN 'Hỏa hoạn' WHEN 'TRAPPED' THEN 'Mắc kẹt' WHEN 'MEDICAL' THEN 'Sự cố y tế'
            WHEN 'SUPPLY_SHORTAGE' THEN 'Thiếu nhu yếu phẩm' ELSE 'Sự cố khác' END AS incident
     FROM assistance_request r JOIN request_subject rs ON rs.request_id = r.id
-   WHERE r.tracking_code LIKE 'C48%' AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id = r.id)
+   -- Seeded SOS only: demo code prefixes and no source address (real intake always records one).
+   WHERE r.tracking_code ~ '^(C48|GHEP|TRNG|STEP|APPHN|HSCV|DANANG|QBNH|HATNH|QNGA|QNHN|HVE)' AND r.source_ip_hash IS NULL
+     AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id = r.id)
 ), advice AS (
   SELECT b.*, jsonb_build_object(
       'summary', 'Người báo cho biết sự việc: ' || lower(b.incident)
@@ -119,3 +121,10 @@ SELECT id, version,
        'demo-fixture:sample', 'v20', 'v5', 'COMPLETED', 1, extracted, received_at, received_at + interval '20 seconds'
   FROM advice
 ON CONFLICT (request_id, input_hash) DO NOTHING;
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM assistance_request r WHERE r.status = 'SUBMITTED' AND r.source_ip_hash IS NULL
+      AND r.tracking_code ~ '^(GHEP|TRNG|STEP|APPHN|DANANG)'
+      AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id = r.id))
+  THEN RAISE EXCEPTION 'Seeded SOS without sample AI advice'; END IF;
+END $$;
