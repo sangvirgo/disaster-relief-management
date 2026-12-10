@@ -115,7 +115,7 @@ export class TrackingService {
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const rows = await this.dataSource.query(
       `SELECT id, tracking_code, status, received_at,
-              incident_category_code, report_mode, description,
+              incident_category_code, report_mode,
               (SELECT json_build_object(
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
@@ -131,7 +131,7 @@ export class TrackingService {
         cursor?.sort[0] ?? null, cursor?.id ?? null, (query.limit ?? 50) + 1, query.status ?? null],
     ) as Array<{
       id: string; tracking_code: string; status: string; received_at: Date | string;
-      incident_category_code?: string | null; report_mode?: string | null; description?: string | null;
+      incident_category_code?: string | null; report_mode?: string | null;
       cursor_received_at: string; rescue_progress?: { active: number; completed: number };
     }>;
     const more = rows.length > (query.limit ?? 50);
@@ -143,7 +143,6 @@ export class TrackingService {
       received_at: toIso(row.received_at),
       ...(row.incident_category_code ? { incident_category_code: row.incident_category_code } : {}),
       ...(row.report_mode ? { report_mode: row.report_mode } : {}),
-      ...(row.description ? { description: row.description } : {}),
       ...(row.rescue_progress ? { rescue_progress: row.rescue_progress } : {}),
     }));
     const next = more && page.length ? page[page.length - 1]! : undefined;

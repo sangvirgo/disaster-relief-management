@@ -18,7 +18,6 @@ type OwnedRequest = {
   received_at: string;
   incident_category_code?: string | null;
   report_mode?: string | null;
-  description?: string | null;
   rescue_progress?: RescueProgress;
 };
 type OwnedPage = { items: OwnedRequest[]; more: boolean; cursor?: string };
@@ -141,7 +140,6 @@ export function CitizenRequests({
           <th scope="row"><code>{item.tracking_code}</code>{item.report_mode === 'PROXY' && <span className="chip" style={{ marginLeft: 6 }}>Báo hộ</span>}</th>
           <td>
             <strong>{item.incident_category_code ? label(item.incident_category_code) : 'Chưa phân loại'}</strong>
-            {item.description && <div className="muted" style={{ fontSize: 12, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.description}</div>}
           </td>
           <td className="workspace-table__time">{timeLabel(item.received_at)}</td>
           <td><span className={`chip request-status request-status--${requestStatusTone(item.status)}`}>{rescueProgressMessage(item.status, item.rescue_progress) || requestStatusLabel(item.status)}</span></td>
