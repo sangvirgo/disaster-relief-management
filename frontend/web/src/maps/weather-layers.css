@@ -7,7 +7,7 @@
 .weather-chip__spin { width: 11px; height: 11px; border: 2px solid #8aa; border-top-color: #1d6fd6; border-radius: 50%; animation: weather-spin .8s linear infinite; }
 .weather-chip__err { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #d62828; color: #fff; font-size: 10px; }
 @keyframes weather-spin { to { transform: rotate(360deg); } }
-.weather-note { position: absolute; z-index: 500; top: 52px; left: 54px; padding: 4px 10px; border-radius: 8px; background: #fffffff2; color: var(--color-text-secondary); font-size: 12px; }
+.weather-note { position: absolute; z-index: 500; top: 52px; left: 54px; right: 10px; max-width: calc(100% - 64px); padding: 4px 10px; border-radius: 8px; background: #fffffff2; color: var(--color-text-secondary); font-size: 12px; }
 .weather-legends { position: absolute; z-index: 500; left: 10px; bottom: 34px; display: grid; gap: 6px; pointer-events: none; }
 .weather-legend { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; width: 210px; padding: 6px 10px; border-radius: 10px; background: #1b2a3ccc; color: #fff; font-size: 11px; line-height: 14px; backdrop-filter: blur(6px); }
 .weather-legend i { grid-column: 1 / -1; height: 8px; border-radius: 4px; }

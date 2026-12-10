@@ -1843,6 +1843,7 @@ function App() {
     }
     setSelectedRequestId('');
     setPageId(id);
+    window.scrollTo({ top: 0, behavior: 'auto' });
     if (workspace === 'coordinator' && id === pageId && ['queue', 'verify', 'triage', 'assign'].includes(id)) {
       const url = new URL(window.location.href);
       if (url.searchParams.has('sos_id')) {
@@ -1925,28 +1926,30 @@ function App() {
             </button>
           </div>
 
-          <p className="nav-label">Xem theo vai trò</p>
-          <div className="ws-picker" ref={wsMenuRef}>
-            <button type="button" className="ws-picker__current" aria-haspopup="listbox" aria-expanded={wsMenuOpen}
-              onClick={() => setWsMenuOpen(!wsMenuOpen)}>
-              <span className="ws-picker__text">
-                <strong>{workspaceLabels[workspace]}</strong>
-                <small>{workspaceRoleCodes(workspace, user).map((code) => label(code)).join(' · ')}</small>
-              </span>
-              {workspaces.length > 1 && <span className="ws-picker__chevron" aria-hidden="true">▾</span>}
-            </button>
-            {quickWorkspace && <button type="button" className="ws-picker__quick" onClick={() => changeWorkspace(quickWorkspace)}
-              title={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`} aria-label={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`}>⇄</button>}
-            {wsMenuOpen && workspaces.length > 1 && <div className="ws-picker__menu" role="listbox" aria-label="Chọn vai trò">
-              {workspaces.map((item) => (
-                <button key={item} type="button" role="option" aria-selected={workspace === item}
-                  className={workspace === item ? 'active' : ''} onClick={() => changeWorkspace(item)}>
-                  <strong>{workspaceLabels[item]}</strong>
-                  <small>{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
-                </button>
-              ))}
-            </div>}
-          </div>
+          {workspaces.length > 1 && <>
+            <p className="nav-label">Xem theo vai trò</p>
+            <div className="ws-picker" ref={wsMenuRef}>
+              <button type="button" className="ws-picker__current" aria-haspopup="listbox" aria-expanded={wsMenuOpen}
+                onClick={() => setWsMenuOpen(!wsMenuOpen)}>
+                <span className="ws-picker__text">
+                  <strong>{workspaceLabels[workspace]}</strong>
+                  <small>{workspaceRoleCodes(workspace, user).map((code) => label(code)).join(' · ')}</small>
+                </span>
+                <span className="ws-picker__chevron" aria-hidden="true">▾</span>
+              </button>
+              {quickWorkspace && <button type="button" className="ws-picker__quick" onClick={() => changeWorkspace(quickWorkspace)}
+                title={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`} aria-label={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`}>⇄</button>}
+              {wsMenuOpen && <div className="ws-picker__menu" role="listbox" aria-label="Chọn vai trò">
+                {workspaces.map((item) => (
+                  <button key={item} type="button" role="option" aria-selected={workspace === item}
+                    className={workspace === item ? 'active' : ''} onClick={() => changeWorkspace(item)}>
+                    <strong>{workspaceLabels[item]}</strong>
+                    <small>{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
+                  </button>
+                ))}
+              </div>}
+            </div>
+          </>}
 
           <p className="nav-label">Chức năng</p>
           <nav>
@@ -2136,7 +2139,7 @@ function App() {
                     void api<Me>('identity', '/me').then((next) => setUser(next)).catch(() => undefined);
                   }} />
                 ) : workspace === 'volunteer' ? (
-                  <Volunteer key={selected.id} page={selected.id} currentUserId={user!.id}
+                  <Volunteer key={selected.id} page={selected.id} currentUserId={user!.id} currentUsername={user?.username}
                     sharingTeamId={sharingTeamId} sharingMessage={sharingMessage}
                     onToggleSharing={(teamId) => { setSharingTeamId((current) => current === teamId ? '' : teamId); setSharingMessage(''); }} />
                 ) : (workspace === 'coordinator' || workspace === 'admin') && selected.id === 'dashboard' ? (

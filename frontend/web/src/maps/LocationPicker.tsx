@@ -98,6 +98,7 @@ export function LocationPicker({
   overlay,
   weather,
   onLocate,
+  locating = false,
   validatePoint,
 }: {
   value: Point | null;
@@ -118,6 +119,8 @@ export function LocationPicker({
   weather?: LocationWeather | null;
   /** Adds a "use my current location" icon button on the map. */
   onLocate?: () => void;
+  /** Shows a loading state on the GPS locate button while geolocation is in flight. */
+  locating?: boolean;
   validatePoint?: (point: Point) => string;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -908,11 +911,13 @@ export function LocationPicker({
               type="button"
               className="location-locate-button"
               onClick={onLocate}
-              aria-label="GPS của tôi"
+              disabled={locating}
+              aria-busy={locating || undefined}
+              aria-label={locating ? 'Đang lấy vị trí GPS' : 'GPS của tôi'}
               title="GPS của tôi"
             >
               <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m21 3-7.3 18-2.8-7.9L3 10.3 21 3Z" /><path d="m10.9 13.1 5-5" /></svg>
-              <span>GPS của tôi</span>
+              <span>{locating ? 'Đang định vị…' : 'GPS của tôi'}</span>
             </button>}
             {mapEngine === 'osm' && (
               <div

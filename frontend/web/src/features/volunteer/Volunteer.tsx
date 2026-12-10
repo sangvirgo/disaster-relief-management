@@ -295,8 +295,8 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
 
 const noTeamMessage = 'Bạn chưa thuộc đội cứu hộ. Hãy liên hệ đội trưởng hoặc điều phối viên và cung cấp tên đăng nhập để được thêm vào đội.';
 
-export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMessage = '', onToggleSharing }: {
-  page: string; currentUserId: string; sharingTeamId?: string; sharingMessage?: string;
+export function Volunteer({ page, currentUserId, currentUsername = '', sharingTeamId = '', sharingMessage = '', onToggleSharing }: {
+  page: string; currentUserId: string; currentUsername?: string; sharingTeamId?: string; sharingMessage?: string;
   onToggleSharing?: (teamId: string) => void;
 }) {
   const isTeam = page === 'team';
@@ -866,7 +866,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         {actionMessage && <button type="button" className="button" disabled={missionLoading} onClick={() => setRevision(value => value + 1)}>Thử tải lại</button>}
       </section>}
       {(isTeam ? !selectedTeam && !loading : !missionId) && <section className={`card ${isTeam ? 'volunteer-team-list-card' : 'mission-list-panel'}`} ref={missionListRef}>
-        <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
+        {!(isTeam && noTeam) && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
           searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
           searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
           {...(!isTeam ? { status: missionFilter === 'all' ? '' : missionFilter,
@@ -884,7 +884,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
             }}>Lọc ngày giao</button>
             {missionDateError && <small className="field-error" role="alert">{missionDateError}</small>}
           </div>}
-        </ListFilters>
+        </ListFilters>}
         {error && (
           <p role="alert" className="notice error">
             {error}
@@ -892,7 +892,18 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         )}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
         {!loading && !items.length && !error && (
-          <div className="empty">{noTeam ? noTeamMessage : listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
+          <div className="empty">
+            <p>{noTeam ? noTeamMessage : listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</p>
+            {noTeam && currentUsername && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <span>Tên đăng nhập của bạn: <code>{currentUsername}</code></span>
+                <button type="button" className="button secondary" onClick={() => {
+                  void navigator.clipboard?.writeText(currentUsername).then(() => toast.success('Đã sao chép tên đăng nhập.'))
+                    .catch(() => toast.warning('Không sao chép được. Hãy chọn và sao chép thủ công.'));
+                }}>Sao chép</button>
+              </div>
+            )}
+          </div>
         )}
         {isTeam ? (
           (items as Team[]).length > 0 &&

@@ -39,6 +39,10 @@
 .sos-form div.location-map-wrap > .location-locate-button { position: absolute; z-index: 1000; left: 10px; top: 84px; right: auto; bottom: auto; grid-row: 1; margin: 0; transform: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 12px; border: 1px solid #cbd9ed; border-radius: 8px; background: #fff; color: #3265cf; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px #17365724; }
 .sos-form .location-locate-button svg { width: 20px; height: 20px; }
 .sos-form .location-locate-button:hover { background: #f0f4fa; }
+.sos-form .location-locate-button:disabled { opacity: 0.72; cursor: wait; }
+@media (max-width: 640px) {
+  .sos-form div.location-map-wrap > .location-locate-button { position: static; grid-row: 2; justify-self: end; margin: 6px; }
+}
 .sos-step-card > h2,
 .sos-location-card .location-heading h2 {
   display: flex;

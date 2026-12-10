@@ -120,6 +120,8 @@ export const statusLabels: Record<string, string> = {
   USER_DISABLED: 'Vô hiệu hóa tài khoản',
   USER_ENABLED: 'Kích hoạt tài khoản',
   PASSWORD_RESET: 'Đặt lại mật khẩu',
+  USER_PASSWORD_RESET: 'Đặt lại mật khẩu',
+  SEED_LOADED: 'Nạp dữ liệu mẫu',
   GRANT_CREATED: 'Cấp quyền',
   GRANT_REVOKED: 'Thu hồi quyền',
   CONCURRENCE: 'Điều phối viên khác đã đồng xác nhận',

@@ -37,10 +37,18 @@ interface MissionRow extends Record<string, unknown> {
   situation_approved_at?: Date | string | null;
   situation_changed?: boolean;
   member_role?: 'LEADER' | 'MEMBER';
+  fallback_category?: string | null;
+  fallback_description?: string | null;
+  fallback_people_affected?: number | string | null;
+  fallback_location?: unknown;
+  fallback_declared_danger?: boolean | null;
+  fallback_reporter_contact_phone?: string | null;
+  fallback_beneficiary_contact_phone?: string | null;
 }
 
 function missionView(row: MissionRow, includeContacts: boolean, canManageMission: boolean): Record<string, unknown> {
   const facts = asObject(row.approved_facts);
+  const people = facts.people_affected ?? row.fallback_people_affected;
   const view: Record<string, unknown> = {
     id: row.id,
     is_routed: row.is_routed === true,
@@ -53,16 +61,16 @@ function missionView(row: MissionRow, includeContacts: boolean, canManageMission
     version: Number(row.version),
     work_cycle: Number(row.work_cycle),
     created_at: toIso(row.created_at),
-    category: facts.incident_category_code ?? null,
-    description: facts.description ?? null,
-    people_affected: facts.people_affected == null ? null : Number(facts.people_affected),
-    location: facts.location ?? null,
-    declared_danger: facts.reporter_declared_danger === true,
+    category: facts.incident_category_code ?? row.fallback_category ?? null,
+    description: facts.description ?? row.fallback_description ?? null,
+    people_affected: people == null ? null : Number(people),
+    location: facts.location ?? row.fallback_location ?? null,
+    declared_danger: facts.reporter_declared_danger === true || (facts.reporter_declared_danger == null && row.fallback_declared_danger === true),
     can_manage_mission: canManageMission,
   };
   if (includeContacts) {
-    view.reporter_contact_phone = facts.reporter_contact_phone ?? null;
-    view.beneficiary_contact_phone = facts.beneficiary_contact_phone ?? null;
+    view.reporter_contact_phone = facts.reporter_contact_phone ?? row.fallback_reporter_contact_phone ?? null;
+    view.beneficiary_contact_phone = facts.beneficiary_contact_phone ?? row.fallback_beneficiary_contact_phone ?? null;
     view.alternate_contact = facts.alternate_contact ?? null;
   }
   if (row.current_approved_facts && row.situation_approved_at) {
@@ -186,9 +194,16 @@ export class MissionsQueriesService {
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
+              r.incident_category_code AS fallback_category,r.description AS fallback_description,
+              s.people_affected AS fallback_people_affected,
+              CASE WHEN s.location IS NOT NULL THEN ST_AsGeoJSON(s.location)::jsonb ELSE NULL END AS fallback_location,
+              r.reporter_declared_danger AS fallback_declared_danger,
+              r.reporter_contact_phone AS fallback_reporter_contact_phone,
+              s.beneficiary_contact_phone AS fallback_beneficiary_contact_phone,
               tm.member_role
          FROM mission m JOIN rescue_team t ON t.id=m.team_id
          JOIN assistance_request r ON r.id=m.request_id
+         LEFT JOIN request_subject s ON s.request_id=r.id
          JOIN request_event e ON e.id=m.verification_revision AND e.request_id=m.request_id
          LEFT JOIN request_event current_event ON current_event.id=r.verification_revision
            AND current_event.request_id=m.request_id AND r.work_cycle=m.work_cycle
@@ -315,9 +330,16 @@ export class MissionsQueriesService {
               r.campaign_id,r.priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
-              current_event.id<>m.verification_revision AS situation_changed
+              current_event.id<>m.verification_revision AS situation_changed,
+              r.incident_category_code AS fallback_category,r.description AS fallback_description,
+              s.people_affected AS fallback_people_affected,
+              CASE WHEN s.location IS NOT NULL THEN ST_AsGeoJSON(s.location)::jsonb ELSE NULL END AS fallback_location,
+              r.reporter_declared_danger AS fallback_declared_danger,
+              r.reporter_contact_phone AS fallback_reporter_contact_phone,
+              s.beneficiary_contact_phone AS fallback_beneficiary_contact_phone
          FROM mission m JOIN rescue_team t ON t.id=m.team_id
          JOIN assistance_request r ON r.id=m.request_id
+         LEFT JOIN request_subject s ON s.request_id=r.id
          JOIN request_event e ON e.id=m.verification_revision AND e.request_id=m.request_id
          LEFT JOIN request_event current_event ON current_event.id=r.verification_revision
            AND current_event.request_id=m.request_id AND r.work_cycle=m.work_cycle

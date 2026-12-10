@@ -23,6 +23,7 @@ interface UserRow {
   version: number;
   created_at: Date;
   cursor_created_at?: string;
+  role_codes?: string[];
 }
 
 function publicUser(row: UserRow): Record<string, unknown> {
@@ -34,6 +35,7 @@ function publicUser(row: UserRow): Record<string, unknown> {
     must_change_password: row.must_change_password,
     version: Number(row.version),
     created_at: new Date(row.created_at).toISOString(),
+    ...(Array.isArray(row.role_codes) ? { role_codes: row.role_codes } : {}),
   };
 }
 
@@ -88,7 +90,13 @@ export class UsersService {
     values.push(Math.min(dto.limit ?? 50, 100) + 1);
     const rows = await this.dataSource.query(
       `SELECT id, username, display_name, status, must_change_password, version, created_at,
-              created_at::text AS cursor_created_at
+              created_at::text AS cursor_created_at,
+              COALESCE(ARRAY(
+                SELECT DISTINCT CASE WHEN g.role_code = 'COORDINATOR' AND g.scope_type = 'CAMPAIGN' THEN 'SUB_COORDINATOR' ELSE g.role_code END
+                  FROM role_grant g
+                 WHERE g.user_id = app_user.id AND g.revoked_at IS NULL
+                 ORDER BY 1
+              ), ARRAY[]::text[]) AS role_codes
          FROM app_user${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
         ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
       values,

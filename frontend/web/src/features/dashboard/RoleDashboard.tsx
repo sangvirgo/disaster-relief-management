@@ -234,13 +234,13 @@ function SupplyStrip({ supply }: { supply: NonNullable<OperationsOverview['suppl
     <header><h3>Giao hàng cho đội cứu hộ</h3><a className="muted" href={handoverHref()}>Mở danh sách ›</a></header>
     <ol>
       <li><a href={handoverHref()} className={supply.waiting ? 'has-work' : ''}>
-        <span className="dash-pipeline__index">1</span><strong>{supply.waiting}</strong><span>Đội chờ nhận hàng</span>
+        <strong>{supply.waiting}</strong><span>Đội chờ nhận hàng</span>
       </a></li>
       <li><a href={handoverHref()} className={supply.expiring_soon ? 'has-work' : ''}>
-        <span className="dash-pipeline__index">!</span><strong>{supply.expiring_soon}</strong><span>Sắp hết hạn nhận (dưới 1 giờ)</span>
+        <strong>{supply.expiring_soon}</strong><span>Sắp hết hạn nhận (dưới 1 giờ)</span>
       </a></li>
       <li><a href={handoverHref('HANDED_OVER')}>
-        <span className="dash-pipeline__index">2</span><strong>{supply.handed_over_last_7d}</strong><span>Đã giao 7 ngày qua</span>
+        <strong>{supply.handed_over_last_7d}</strong><span>Đã giao 7 ngày qua</span>
       </a></li>
     </ol>
   </section>;

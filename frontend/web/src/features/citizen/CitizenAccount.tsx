@@ -16,6 +16,9 @@ type OwnedRequest = {
   tracking_code: string;
   status: string;
   received_at: string;
+  incident_category_code?: string | null;
+  report_mode?: string | null;
+  description?: string | null;
   rescue_progress?: RescueProgress;
 };
 type OwnedPage = { items: OwnedRequest[]; more: boolean; cursor?: string };
@@ -132,10 +135,14 @@ export function CitizenRequests({
             : <><p>Bạn chưa có yêu cầu SOS nào gắn với tài khoản.</p>{onNewSos && <button className="button" type="button" onClick={onNewSos}>Gửi yêu cầu SOS</button>}</>}
         </div>
       )}
-      {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 3]} className="workspace-table">
-        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tiếp nhận</th><th scope="col">Tiến độ</th><th scope="col">Thao tác</th></tr></thead>
+      {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, 3, 4]} className="workspace-table">
+        <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tình huống</th><th scope="col">Tiếp nhận</th><th scope="col">Tiến độ</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
-          <th scope="row"><code>{item.tracking_code}</code></th>
+          <th scope="row"><code>{item.tracking_code}</code>{item.report_mode === 'PROXY' && <span className="chip" style={{ marginLeft: 6 }}>Báo hộ</span>}</th>
+          <td>
+            <strong>{item.incident_category_code ? label(item.incident_category_code) : 'Chưa phân loại'}</strong>
+            {item.description && <div className="muted" style={{ fontSize: 12, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.description}</div>}
+          </td>
           <td className="workspace-table__time">{timeLabel(item.received_at)}</td>
           <td><span className={`chip request-status request-status--${requestStatusTone(item.status)}`}>{rescueProgressMessage(item.status, item.rescue_progress) || requestStatusLabel(item.status)}</span></td>
           <td><button type="button" className="button secondary" onClick={() => onTrack(item.tracking_code)} aria-label={`Xem tiến độ SOS ${item.tracking_code}, ${requestStatusLabel(item.status)}`}>Theo dõi</button></td>

@@ -26,6 +26,7 @@ type Row = Record<string, unknown> & {
   username?: string;
   status?: string;
   version?: number;
+  role_codes?: string[];
 };
 type Page = { items: Row[]; next_cursor?: string | null };
 type Detail = Row & {
@@ -510,11 +511,14 @@ export function Admin({ page }: { page: string }) {
             </tr>)}</tbody>
           </ResponsiveTable></div>
         )}
-        {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table">
-          <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
+        {items.length > 0 && page !== 'audit' && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 3, 5]} className="workspace-table">
+          <thead><tr><th scope="col">Người dùng</th><th scope="col">Tên đăng nhập</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{items.map((item, index) => <tr key={item.id || index}>
             <th scope="row">{String(item.display_name || item.name || displayUsername(item.username, 'Người dùng'))}</th>
             <td>{displayUsername(item.username)}</td>
+            <td>{Array.isArray(item.role_codes) && item.role_codes.length > 0
+              ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{item.role_codes.map((code) => <span key={code} className="chip">{label(code)}</span>)}</div>
+              : <span className="muted">Chưa cấp</span>}</td>
             <td>{item.status && <StatusBadge status={item.status} />}</td>
             <td className="workspace-table__time">{item.created_at ? timeLabel(item.created_at) : '—'}</td>
             <td><button type="button" className="button secondary" disabled={!item.id} onClick={() => setSelected(item.id || null)} aria-label={'Xem người dùng ' + String(item.display_name || displayUsername(item.username, 'người dùng'))}>Chi tiết</button></td>

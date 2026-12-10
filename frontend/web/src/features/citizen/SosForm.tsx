@@ -96,6 +96,7 @@ export function SosForm({
   const [situationAt, setSituationAt] = useState(initialDraft?.situationAt ?? '');
   const [contactability, setContactability] = useState(initialDraft?.contactability ?? 'UNKNOWN');
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -126,6 +127,7 @@ export function SosForm({
 
   function discardDraft() {
     locationAttempt.current += 1;
+    setLocating(false);
     clearSosDraft(user?.id);
     setRestored(false);
     setMode('SELF'); setCategory(''); setDescription(''); setPeople(''); setChildren('');
@@ -145,10 +147,12 @@ export function SosForm({
       setError('Trình duyệt không hỗ trợ xác định vị trí. Hãy chọn vị trí cần hỗ trợ trên bản đồ.');
       return;
     }
+    setLocating(true);
     setError('');
     navigator.geolocation.getCurrentPosition(
       ({ coords, timestamp }) => {
         if (attempt !== locationAttempt.current) return;
+        setLocating(false);
         setTouched((current) => ({ ...current, location: true }));
         setLongitude(String(coords.longitude));
         setLatitude(String(coords.latitude));
@@ -160,7 +164,11 @@ export function SosForm({
         setError('');
         pending.current = null;
       },
-      () => { if (attempt === locationAttempt.current) setError('Không thể lấy vị trí. Hãy chọn vị trí cần hỗ trợ trên bản đồ.'); },
+      () => {
+        if (attempt !== locationAttempt.current) return;
+        setLocating(false);
+        setError('Không thể lấy vị trí. Hãy chọn vị trí cần hỗ trợ trên bản đồ.');
+      },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }
@@ -194,7 +202,7 @@ export function SosForm({
       if (error) errors[field] = error;
     }
     const lon = Number(longitude), lat = Number(latitude);
-    if (!longitude || !latitude) errors.location = 'Đặt ghim trên bản đồ và chờ 5 giây để tự xác nhận vị trí.';
+    if (!longitude || !latitude) errors.location = 'Vui lòng chọn vị trí cần hỗ trợ trên bản đồ hoặc bấm GPS của tôi.';
     else if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90)
       errors.location = 'Vị trí cần hỗ trợ không hợp lệ.';
     if (people && Number(people) < 0) errors.people = 'Số người không được là số âm.';
@@ -414,9 +422,10 @@ export function SosForm({
             {fieldMessage('location')}
             {mode === 'PROXY' && <p className="sos-field-help">Đặt ghim tại vị trí của gia đình cần hỗ trợ.</p>}
             <LocationPicker
-              autoConfirmDelayMs={5000}
+              selectOnPick
               initiallyOpen
               onLocate={mode === 'SELF' ? locate : undefined}
+              locating={locating}
               value={longitude && latitude ? { longitude: Number(longitude), latitude: Number(latitude) } : null}
               onSelect={chooseMapPoint}
               weather={mapWeather ? {

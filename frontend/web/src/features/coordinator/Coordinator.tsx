@@ -1784,15 +1784,31 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 })}
               </div>
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
+              {detail.status !== 'TRIAGED' && !routedMissionId && !nextTeam && !detail.active_missions?.items.length && (
+                <div className="empty" role="status">
+                  <p>
+                    {['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status)
+                      ? 'Cần nhận xử lý, xác minh và chọn mức ưu tiên ở tab “Tổng quan & xác minh” trước khi phân công đội cứu hộ.'
+                      : 'SOS hiện không ở trạng thái chờ phân công đội cứu hộ.'}
+                  </p>
+                  {['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) && (
+                    <button type="button" className="button primary" onClick={() => setActiveTab('overview')}>
+                      Về Tổng quan & xác minh
+                    </button>
+                  )}
+                </div>
+              )}
               {nextTeam && <div className="notice warning next-team-banner" role="status">
                 <span>Đội trước đã từ chối hoặc không hoàn thành. Đội phù hợp nhì: <strong>{nextTeam.team.name}</strong> ({nextTeam.fit_score ?? '—'} điểm)</span>
                 {offerTeam(nextTeam)}
               </div>}
-              <label className="auto-reassign-switch">
-                <input type="checkbox" checked={autoReassign} onChange={(event) => {
-                  setAutoReassign(event.target.checked); window.localStorage.setItem('c48.autoReassign', event.target.checked ? 'on' : 'off');
-                }} /> Tự giao đội phù hợp nhì khi đội trước từ chối và không cần nhập lý do
-              </label>
+              {(detail.status === 'TRIAGED' || Boolean(nextTeam) || Boolean(routedMissionId) || Boolean(detail.active_missions?.items.length)) && (
+                <label className="auto-reassign-switch">
+                  <input type="checkbox" checked={autoReassign} onChange={(event) => {
+                    setAutoReassign(event.target.checked); window.localStorage.setItem('c48.autoReassign', event.target.checked ? 'on' : 'off');
+                  }} /> Tự giao đội phù hợp nhì khi đội trước từ chối và không cần nhập lý do
+                </label>
+              )}
               {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} compact onChange={done} />}
               {detail.status === 'TRIAGED' && (
                 <section className="dispatch-candidates">

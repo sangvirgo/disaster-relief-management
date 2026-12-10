@@ -129,7 +129,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 2, 3]} className="team-table">
-        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col" className="team-table-action-head"><span className="visually-hidden">Thao tác</span></th></tr></thead>
+        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
           <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
           <td><div className="team-skill-tags">{team.skills.length ? team.skills.map(code => <span className="chip" key={code}>{skills.find(item => item.code === code)?.display_name || label(code)}</span>) : 'Chưa gắn kỹ năng'}</div></td>

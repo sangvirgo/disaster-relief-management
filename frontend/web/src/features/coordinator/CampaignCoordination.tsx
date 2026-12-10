@@ -242,7 +242,10 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
           <button className="button secondary" type="button" onClick={() => setTab('choose')}>Chọn thêm chiến dịch gấp</button>
           {selectedEngagement && <button className="button secondary" type="button" disabled={loading} onClick={() => void disengage(selectedEngagement.campaign_id)}>Dừng điều phối</button>}
         </div>
-      </div> : <div className="empty">Bạn chưa tham gia điều phối chiến dịch nào. Hãy chọn chiến dịch gấp.</div>}
+      </div> : <div className="empty">
+        <p>Bạn chưa phụ trách chiến dịch nào. Hãy chọn một chiến dịch để bắt đầu theo dõi và xử lý SOS.</p>
+        <button className="button primary" type="button" onClick={() => setTab('choose')}>Chọn chiến dịch</button>
+      </div>}
       {selectedEngagement && <Coordinator key={selectedEngagement.campaign_id} page="queue" currentUserId={user.id} user={user} campaignId={selectedEngagement.campaign_id} />}
     </>}
   </section>;

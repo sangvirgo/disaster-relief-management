@@ -166,7 +166,8 @@
 .supply-page .supply-table__actions .button { display: block; width: 100%; margin: 0 0 6px; padding: 7px 8px; white-space: normal; font-size: 12px; }
 .supply-page .supply-table__actions .ui-button--secondary { border-color: #d98c22; color: #935000; background: #fff; }
 .supply-page .supply-table__actions .ui-button--secondary:hover:not(:disabled) { border-color: #b96800; background: #fff8eb; color: #794000; }
-.supply-page .supply-queue__toolbar { display: flex; flex-wrap: wrap; gap: 12px; }
+.supply-page .supply-queue__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.supply-page .supply-queue__toolbar > .button { width: auto; flex: 0 0 auto; }
 .supply-page .supply-queue__toolbar .tabs { flex: 1 1 480px; }
 .supply-page .supply-queue__tools { display: flex; width: auto; flex: 0 1 240px; }
 /* Dialog headings must not depend on a negative margin matching each feature's padding. */

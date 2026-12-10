@@ -105,6 +105,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   private dummyPasswordHash = '';
   private readonly rateLimiter = new WindowRateLimiter();
   private activeArgonOperations = 0;
+  private readonly argonWaiters: Array<() => void> = [];
   private readonly googleClient = new OAuth2Client();
 
   constructor(
@@ -415,7 +416,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   async login(dto: LoginDto, ip: string): Promise<IssuedSession> {
     const username = dto.username.toLowerCase();
-    this.consumeRate(`login-user:${ip}:${username}`, 5, 60_000);
+    this.consumeRate(`login-user:${ip}:${username}`, 15, 60_000);
     this.consumeRate(`login-ip:${ip}`, 30, 60_000);
     const users = await this.dataSource.query(
       'SELECT id, username, display_name, password_hash, status, must_change_password, authz_version FROM app_user WHERE username = $1',
@@ -424,7 +425,10 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const user = users[0];
     const candidateHash = user?.status === 'ACTIVE' && user.password_hash ? user.password_hash : this.dummyPasswordHash;
     const validPassword = await this.verifyPassword(candidateHash, dto.password);
-    if (!user || user.status !== 'ACTIVE' || !validPassword) throw new AppError('INVALID_CREDENTIALS', { status: 401 });
+    if (!user || user.status !== 'ACTIVE' || !validPassword) {
+      this.consumeRate(`login-fail:${ip}:${username}`, 5, 60_000);
+      throw new AppError('INVALID_CREDENTIALS', { status: 401 });
+    }
 
     const familyId = randomUUID();
     const refreshToken = randomBytes(32).toString('base64url');
@@ -850,10 +854,21 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async runArgon<T>(work: () => Promise<T>): Promise<T> {
+    const maxQueue = Math.max(8, this.config.argonMaxConcurrency * 4);
     if (this.activeArgonOperations >= this.config.argonMaxConcurrency) {
-      throw new AppError('RATE_LIMITED', { status: 429, retryAfterSeconds: 1 });
+      if (this.argonWaiters.length >= maxQueue) {
+        throw new AppError('RATE_LIMITED', { status: 429, retryAfterSeconds: 1 });
+      }
+      await new Promise<void>((resolve) => { this.argonWaiters.push(resolve); });
+    } else {
+      this.activeArgonOperations++;
     }
-    this.activeArgonOperations++;
-    try { return await work(); } finally { this.activeArgonOperations--; }
+    try {
+      return await work();
+    } finally {
+      const next = this.argonWaiters.shift();
+      if (next) next();
+      else this.activeArgonOperations--;
+    }
   }
 }

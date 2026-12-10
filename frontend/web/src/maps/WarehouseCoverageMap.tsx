@@ -207,10 +207,12 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
       const color = colorAt(row.index);
       const selected = row.id === selectedId;
       const point = map.project([row.lat, row.lng], zoomLevel);
-      const nearby = rows.filter((other) => map.project([other.lat, other.lng], zoomLevel).distanceTo(point) < 36).sort((a, b) => a.id.localeCompare(b.id));
+      const nearby = zoomLevel >= 9
+        ? rows.filter((other) => map.project([other.lat, other.lng], zoomLevel).distanceTo(point) < 36).sort((a, b) => a.id.localeCompare(b.id))
+        : [row];
       const place = nearby.findIndex((other) => other.id === row.id);
       const angle = nearby.length > 1 ? place * Math.PI * 2 / nearby.length - Math.PI / 2 : 0;
-      const spread = nearby.length > 1 ? 34 + Math.min(nearby.length, 6) * 3 : 0;
+      const spread = nearby.length > 1 ? 20 + Math.min(nearby.length, 6) * 2 : 0;
       const iconAnchor: L.PointTuple = [22 - Math.cos(angle) * spread, 22 - Math.sin(angle) * spread];
       if (row.radiusM && !(editingWarehouse && selected)) {
         L.circle([row.lat, row.lng], {
@@ -252,8 +254,9 @@ export function WarehouseCoverageMap({ rows, campaigns = [], loading = false, er
         const located = drive.lat !== undefined && drive.lng !== undefined;
         const angle = (driveIndex / Math.max(row.drives.length, 1)) * Math.PI * 2 - Math.PI / 2;
         const nearWarehouse = located && L.latLng(drive.lat!, drive.lng!).distanceTo([row.lat, row.lng]) < 2000;
-        const dx = located && !nearWarehouse ? 0 : Math.cos(angle) * 40;
-        const dy = located && !nearWarehouse ? 0 : Math.sin(angle) * 40;
+        const driveSpread = zoomLevel >= 9 ? 28 : 0;
+        const dx = located && !nearWarehouse ? 0 : Math.cos(angle) * driveSpread;
+        const dy = located && !nearWarehouse ? 0 : Math.sin(angle) * driveSpread;
         L.marker([located ? drive.lat! : row.lat, located ? drive.lng! : row.lng], {
           title: `Đợt quyên góp: ${drive.title}`,
           zIndexOffset: 800,
