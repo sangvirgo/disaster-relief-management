@@ -23,10 +23,10 @@ const login = async (username) => (await call('identity', 'auth/login', null,
 const db = new pg.Client({ host: '127.0.0.1', port: Number(env.POSTGRES_HOST_PORT), user: 'postgres',
   password: env.POSTGRES_PASSWORD, database: 'c48_logistics' });
 try {
-  const leader = await login('vol_free2');
-  const ops = await login('ops_mgr');
-  const coord = await login('coord1');
-  const outsider = await login('citizen2');
+  const leader = await login('tinhnguyen2');
+  const ops = await login('vanhanh1');
+  const coord = await login('dieuphoi1');
+  const outsider = await login('nguoidan2');
   const missionId = state.mission_id;
   const requestId = state.requests[1].id;
   const supply = (await call('logistics', `supply-requests?mission_id=${missionId}`, leader)).items

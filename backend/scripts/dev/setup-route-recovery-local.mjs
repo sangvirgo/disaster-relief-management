@@ -18,7 +18,7 @@ async function call(service, path, body, token, expected = 200, key = randomUUID
 }
 const login = async username => (await call('identity','auth/login',{ username,password:config.SEED_PASSWORD,client_kind:'NATIVE' })).access_token;
 
-const coord=await login('coord1');const citizen=await login('citizen2');
+const coord=await login('dieuphoi1');const citizen=await login('nguoidan2');
 const skills=await call('response','skills',undefined,coord);
 const name='DIỄN TẬP TUYẾN 4 SOS '+Date.now();
 const team=await call('response','teams',{name,team_kind:'VOLUNTEER',reporting_mode:'COORDINATOR',external_contact_note:'Đội diễn tập local, không phải sự cố thật.',skill_codes:(skills.items||skills).map(s=>s.code)},coord,201);

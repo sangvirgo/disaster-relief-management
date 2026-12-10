@@ -80,8 +80,8 @@ describe('request verification without a phone-contact step', () => {
     await expect(verify({ basis: 'EVIDENCE_REVIEWED' })).rejects.not.toMatchObject({ code: 'NO_CONTACT_ATTEMPT' });
   });
 
-  it('still requires independent corroboration or two coordinators for PROXY reports', async () => {
+  it('verifies a PROXY report with the same basis as a self report', async () => {
     const { verify } = fixture({ reportMode: 'PROXY' });
-    await expect(verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu.' })).rejects.toMatchObject({ code: 'SECOND_COORDINATOR_REQUIRED' });
+    await expect(verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu.' })).resolves.toMatchObject({ value: { status: 'VERIFIED' } });
   });
 });

@@ -9,7 +9,7 @@
 --
 -- Scenario map (request id suffix -> short name):
 --   f1 R1  guest SELF, UNKNOWN category, no phone/headcount/description, GPS near Demo A, SUBMITTED, has tracking_secret_hash
---   f2 R2  PROXY by citizen1, VERIFYING, alternate contact, 2 NO_ANSWER attempts (aged: overdue)
+--   f2 R2  PROXY by nguoidan1, VERIFYING, alternate contact, 2 NO_ANSWER attempts (aged: overdue)
 --   f3 R3  VERIFIED (CONTACT_CONFIRMED), campaign-linked          f4 R4  DUPLICATE of R3
 --   f5 R5  IN_PROGRESS P2, Logistics-admitted, ACCEPTED mission team 1 (+ earlier FAILED team B mission with EN_ROUTE history)
 --   f6 R6  P1 trapped-person report: declared danger, children + elderly, rescue + supplies, Gemini suggestion pending review
@@ -93,7 +93,7 @@ INSERT INTO assistance_request (id, tracking_code, tracking_secret_hash, inciden
   (pg_temp.u('f1'), 'C48DEM0001', 'demo$sha256$0000000000000000000000000000000000000000000000000000000000000001',
    'UNKNOWN', 'SELF', 'SUBMITTED', 'NORMAL', now() - interval '5 minutes');
 
--- R2 PROXY by citizen1, VERIFYING (verifying_since older than the 15 min threshold)
+-- R2 PROXY by nguoidan1, VERIFYING (verifying_since older than the 15 min threshold)
 INSERT INTO assistance_request (id, tracking_code, incident_category_code, report_mode, reporter_user_id, reporter_name, reporter_contact_phone,
                                 description, status, verifying_since, received_at) VALUES
   (pg_temp.u('f2'), 'C48DEM0002', 'FLOOD', 'PROXY', pg_temp.u('10f'), 'Người dân 1', '0900000002',
@@ -308,7 +308,7 @@ INSERT INTO resolution_intent (id, request_id, work_cycle, kind, state, actor_us
   (pg_temp.u('1e1'), pg_temp.u('fc'), 1, 'RESOLUTION', 'COMPLETED', pg_temp.u('103'), 7, 'IN_PROGRESS', 'Đã sơ cứu và bàn giao trạm y tế.', 2,
    now() - interval '18 hours' - interval '1 minute', now() - interval '18 hours');
 
--- ---------- notices for coord1 (codes + ids only; Vietnamese text is rendered from the catalog) ----------
+-- ---------- notices for dieuphoi1 (codes + ids only; Vietnamese text is rendered from the catalog) ----------
 INSERT INTO notice (id, recipient_user_id, source_id, source_version, notice_type, payload, created_at, read_at) VALUES
   (pg_temp.u('1f1'), pg_temp.u('102'), pg_temp.u('f9'), 1, 'REQUEST_OVERDUE',
      '{"request_id":"00000000-0000-4000-8000-0000000000f9","reason_code":"DECLARED_DANGER_AGED","review_lane":"NORMAL"}', now() - interval '20 minutes', NULL),
@@ -403,7 +403,7 @@ SELECT pg_temp.must('P3 comparison: B is 3 km with 2 recent missions, C is 4 km 
        AND recorded_basis = 'RADIO' AND reported_by IS NOT NULL) = 7);
 SELECT pg_temp.must('9 categories / 5 skills / 4 category-skill links',
   (SELECT count(*) FROM incident_category) = 9 AND (SELECT count(*) FROM skill) = 5 AND (SELECT count(*) FROM incident_category_skill) = 4);
-SELECT pg_temp.must('10 active campaigns; conflict notice for coord1',
+SELECT pg_temp.must('10 active campaigns; conflict notice for dieuphoi1',
   (SELECT count(*) FROM campaign WHERE status = 'ACTIVE') = 10
   AND (SELECT count(*) FROM notice WHERE recipient_user_id = pg_temp.u('102') AND notice_type='CAMPAIGN_MATCH_CONFLICT') = 1
   AND (SELECT count(*) FROM evidence_metadata) = 0);

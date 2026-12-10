@@ -144,8 +144,8 @@ export class RequestOperationsQueriesService {
         priority_advisory: ruleView,
         ai_priority_advisory: aiView,
         fast_track: assessFastTrack({
-          status: row.status, reportMode: row.report_mode, reviewLane: row.review_lane,
-          proxyFlagCount: (row.proxy_activity_flags ?? []).length, peopleAffected: countOrNull(row.people_affected),
+          status: row.status, reviewLane: row.review_lane,
+          peopleAffected: countOrNull(row.people_affected),
           declaredDanger: row.declared_danger,
           ruleAdvisory: ruleView, aiAdvisory: aiView,
         }),
@@ -251,8 +251,8 @@ export class RequestOperationsQueriesService {
       priority_advisory: requestPriorityAdvisory,
       ai_priority_advisory: aiView,
       fast_track: assessFastTrack({
-        status: row.status, reportMode: row.report_mode, reviewLane: row.review_lane,
-        proxyFlagCount: Array.isArray(flagViews[0]?.flags) ? (flagViews[0]!.flags as unknown[]).length : 0, peopleAffected: countOrNull(subject.people_affected), declaredDanger: row.reporter_declared_danger,
+        status: row.status, reviewLane: row.review_lane,
+        peopleAffected: countOrNull(subject.people_affected), declaredDanger: row.reporter_declared_danger,
         ruleAdvisory: requestPriorityAdvisory, aiAdvisory: aiView,
         pendingSupplement: await hasPendingSupplement(this.dataSource, row.id),
         possibleDuplicate: await hasPossibleDuplicate(this.dataSource, row.id, session.grants),

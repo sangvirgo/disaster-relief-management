@@ -25,10 +25,10 @@ function check(actual, expected, label) {
   console.log(`${label}: HTTP ${actual.status}${actual.result.code ? ` ${actual.result.code}` : ''}`);
 }
 
-const login = await call('identity', 'auth/login', 'POST', { username: 'ops_mgr', password, client_kind: 'NATIVE' });
+const login = await call('identity', 'auth/login', 'POST', { username: 'vanhanh1', password, client_kind: 'NATIVE' });
 check(login, 200, 'login');
 const token = login.result.access_token;
-const citizenLogin = await call('identity', 'auth/login', 'POST', { username: 'citizen1', password, client_kind: 'NATIVE' });
+const citizenLogin = await call('identity', 'auth/login', 'POST', { username: 'nguoidan1', password, client_kind: 'NATIVE' });
 check(citizenLogin, 200, 'citizen login');
 const types = await call('logistics', 'item-types?limit=10', 'GET', undefined, token);
 const units = await call('logistics', 'units?limit=10', 'GET', undefined, token);

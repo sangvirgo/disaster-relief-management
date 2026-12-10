@@ -20,7 +20,7 @@ const login = async username => (await call('identity','auth/login',{ username,p
 
 
 
-const coord=await login('coord1');const id='f203f79b-100b-4680-892b-2cf260754a29';
+const coord=await login('dieuphoi1');const id='f203f79b-100b-4680-892b-2cf260754a29';
 const view=await call('response','missions/'+id+'/route',undefined,coord);
 const done=view.stops.filter(s=>s.kind==='SOS'&&s.status==='COMPLETED');assert.equal(done.length,3);assert(done.every(s=>s.request_status==='CLOSED'));
 const failed=view.stops.find(s=>s.kind==='SOS'&&s.status==='FAILED');assert.equal(failed.request_status,'TRIAGED');assert.equal(failed.priority,'P1');
@@ -28,5 +28,5 @@ const key=randomUUID();const result=await call('response','missions/'+id+'/close
 assert.deepEqual(await call('response','missions/'+id+'/closeout',{expected_version:view.version},coord,200,key),result);
 await call('response','missions/'+id+'/closeout',{expected_version:view.version-1},coord,409);
 await call('response','missions/'+id+'/closeout',{expected_version:view.version},undefined,401);
-await call('response','missions/'+id+'/closeout',{expected_version:view.version},await login('citizen2'),403);
+await call('response','missions/'+id+'/closeout',{expected_version:view.version},await login('nguoidan2'),403);
 console.log('PASS: three CLOSED / failed P1 TRIAGED; safe replay; stale/anonymous/citizen rejected.');

@@ -76,5 +76,5 @@ Client IDs can remain blank when only username/password sign-in is needed. Do no
 
 - **Tài khoản test mẫu sẵn có trên hệ thống:**
   - **Đội trưởng cứu hộ:** `leader1` / `Password123!` (vào bảng điều khiển đội cứu nạn, nhận nhiệm vụ).
-  - **Công dân mẫu:** `citizen1` / `Password123!` (xem tin báo, gửi cứu trợ người thân).
+  - **Công dân mẫu:** `nguoidan1` / `Password123!` (xem tin báo, gửi cứu trợ người thân).
   - Hoặc tự đăng ký tài khoản công dân mới ngay trên app!

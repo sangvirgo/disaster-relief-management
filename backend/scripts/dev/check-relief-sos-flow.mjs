@@ -49,52 +49,52 @@ const location = { type: 'Point', coordinates: [105.65, 21.03] };
 const waterId = '00000000-0000-4000-8000-0000000a1004';
 
 try {
-  const warehouse = await step('warehouse', () => request('logistics', 'warehouses', { method: 'POST', actor: 'ops_mgr', body: {
+  const warehouse = await step('warehouse', () => request('logistics', 'warehouses', { method: 'POST', actor: 'vanhanh1', body: {
     name: `Kho thử luồng SOS ${state.suffix}`, location, location_public: false, service_radius_m: 30_000,
   } }));
-  const drive = await step('initialDrive', () => request('logistics', 'donation-drives', { method: 'POST', actor: 'ops_mgr', body: {
+  const drive = await step('initialDrive', () => request('logistics', 'donation-drives', { method: 'POST', actor: 'vanhanh1', body: {
     title: `Quyên góp kiểm thử SOS ${state.suffix}`, intake_warehouse_id: warehouse.id,
     items: [{ item_id: waterId, target_quantity: '1' }],
   } }));
   const opened = await step('initialDriveOpen', () => request('logistics', `donation-drives/${drive.id}/open`, {
-    method: 'POST', actor: 'ops_mgr', body: { expected_version: drive.version },
+    method: 'POST', actor: 'vanhanh1', body: { expected_version: drive.version },
   }));
   const donation = await step('donation', () => request('logistics', `public/donation-drives/${drive.id}/deliveries`, {
-    method: 'POST', actor: 'citizen1', body: {
+    method: 'POST', actor: 'nguoidan1', body: {
       donor_name: 'Người quyên góp kiểm thử', donor_phone: '+84901234567',
       lines: [{ item_id: waterId, declared_quantity: '1' }],
     },
   }));
   const receipt = await step('receipt', () => request('logistics', 'donation-receipts', {
-    method: 'POST', actor: 'ops_seed', body: { delivery_id: donation.id, warehouse_id: warehouse.id },
+    method: 'POST', actor: 'vanhanh2', body: { delivery_id: donation.id, warehouse_id: warehouse.id },
   }));
   const counted = await step('counted', () => request('logistics', `donation-receipts/${receipt.id}/counts`, {
-    method: 'POST', actor: 'ops_seed', body: { expected_version: receipt.version,
+    method: 'POST', actor: 'vanhanh2', body: { expected_version: receipt.version,
       lines: [{ item_id: waterId, counted_quantity: '1', accepted_quantity: '1', held_quantity: '0', rejected_quantity: '0' }],
     },
   }));
   const reviewed = await step('reviewed', () => request('logistics', `donation-receipts/${receipt.id}/review`, {
-    method: 'POST', actor: 'reviewer1', body: { expected_version: counted.version,
+    method: 'POST', actor: 'kiemduyet1', body: { expected_version: counted.version,
       count_revision: counted.count.revision, declaration_revision: counted.count.declaration_revision, decision: 'APPROVE',
     },
   }));
   await step('posted', () => request('logistics', `donation-receipts/${receipt.id}/post`, {
-    method: 'POST', actor: 'reviewer1', body: { expected_version: reviewed.version },
+    method: 'POST', actor: 'kiemduyet1', body: { expected_version: reviewed.version },
   }));
   await step('campaignPrimary', () => request('logistics', 'campaigns/00000000-0000-4000-8000-0000000000c1/primary-warehouse', {
-    method: 'PUT', actor: 'ops_mgr', body: { warehouse_id: warehouse.id, expected_version: 0,
+    method: 'PUT', actor: 'vanhanh1', body: { warehouse_id: warehouse.id, expected_version: 0,
       reason: 'Chọn kho thử trong vùng chiến dịch để kiểm tra thiếu hụt từ SOS.',
     },
   }));
   const teamId = '00000000-0000-4000-8000-0000000000a9';
   await step('teamPosition', () => request('response', `teams/${teamId}/position`, {
-    method: 'PUT', actor: 'vol_leader3', body: {
+    method: 'PUT', actor: 'doitruong3', body: {
       location: { ...location, source: 'MANUAL_PIN' }, captured_at: new Date().toISOString(),
       note: 'Tín hiệu vị trí cho ca kiểm thử SOS.',
     },
   }));
   const sos = await step('sos', () => request('response', 'requests', {
-    method: 'POST', actor: 'citizen1', body: {
+    method: 'POST', actor: 'nguoidan1', body: {
       incident_category_code: 'FLOOD',
       description: 'Gia đình mười người đang bị cô lập do ngập lụt. Cần đội xuồng cứu hộ và nước uống.',
       people_affected: 10, children_count: 2, elderly_count: 1,
@@ -103,17 +103,17 @@ try {
     },
   }));
   const sosId = sos.id;
-  const detail = () => request('response', `requests/${sosId}`, { actor: 'coord_seed' });
+  const detail = () => request('response', `requests/${sosId}`, { actor: 'dieuphoi2' });
   await step('verificationStarted', async () => {
     const current = await detail();
     return request('response', `requests/${sosId}/start-verification`, {
-      method: 'POST', actor: 'coord_seed', body: { expected_version: current.version },
+      method: 'POST', actor: 'dieuphoi2', body: { expected_version: current.version },
     });
   });
   await step('verified', async () => {
     const current = await detail();
     return request('response', `requests/${sosId}/verify`, {
-      method: 'POST', actor: 'coord_seed', body: { expected_version: current.version, basis: 'EVIDENCE_REVIEWED',
+      method: 'POST', actor: 'dieuphoi2', body: { expected_version: current.version, basis: 'EVIDENCE_REVIEWED',
         reason: 'Đã đối chiếu vị trí và nội dung ca thử, xác nhận nhu cầu cứu hộ và nước uống.',
       },
     });
@@ -121,7 +121,7 @@ try {
   await step('triaged', async () => {
     const current = await detail();
     return request('response', `requests/${sosId}/triage`, {
-      method: 'POST', actor: 'coord_seed', body: { expected_version: current.version,
+      method: 'POST', actor: 'dieuphoi2', body: { expected_version: current.version,
         priority: 'P2', priority_basis: 'COMPLETE', reason: 'Đánh giá thủ công ca ngập lụt có người cần hỗ trợ.',
       },
     });
@@ -129,13 +129,13 @@ try {
   await step('mission', async () => {
     const current = await detail();
     return request('response', `requests/${sosId}/missions`, {
-      method: 'POST', actor: 'coord_seed', body: { expected_version: current.version, team_id: teamId,
+      method: 'POST', actor: 'dieuphoi2', body: { expected_version: current.version, team_id: teamId,
         override_reason: 'Đội có vị trí mới và kỹ năng xuồng phù hợp ca kiểm thử.',
       },
     });
   });
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    const proposals = await request('logistics', 'need-proposals', { actor: 'ops_mgr' });
+    const proposals = await request('logistics', 'need-proposals', { actor: 'vanhanh1' });
     const group = proposals.items.find((item) => item.request_id === sosId);
     if (group) { state.proposal = group; save(); console.log('proposal', JSON.stringify(group).slice(0, 1000)); break; }
     await new Promise((resolve) => setTimeout(resolve, 2000));

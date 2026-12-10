@@ -625,15 +625,15 @@ Sign in with the **username** (not an email) on the live demo or on your own sta
 | Role | Usernames | Can do |
 |---|---|---|
 | Admin | `admin` | Accounts, grants, audit |
-| Coordinator (main) | `coord1`, `coord_seed` | Verify, prioritize, assign teams, campaign queue |
-| Coordinator (campaign) | `coord2`, `coord3` | Only the campaigns they engage |
-| Operations manager | `ops_mgr`, `ops_seed`, `ops_camp1` | Warehouses, donations and goods hand-over; cannot create/activate campaigns |
-| Reviewer | `reviewer1`, `reviewer2`, `citizen3` | Independent donation review; citizen3 also has CITIZEN |
-| Resident | `citizen1`, `citizen2`, `citizen3` | Send and track SOS, donate |
-| Team leader | `vol_leader1` .. `vol_leader4` | Accept missions, manage the team |
-| Volunteer | `vol_member1`, `vol_free1` | Team member / not yet in a team |
+| Coordinator (main) | `dieuphoi1`, `dieuphoi2` | Verify, prioritize, assign teams, campaign queue |
+| Coordinator (campaign) | `dieuphoiphu1`, `dieuphoiphu2` | Only the campaigns they engage |
+| Operations manager | `vanhanh1`, `vanhanh2`, `vanhanh_hcm` | Warehouses, donations and goods hand-over; cannot create/activate campaigns |
+| Reviewer | `kiemduyet1`, `kiemduyet2`, `nguoidan3` | Independent donation review; nguoidan3 also has CITIZEN |
+| Resident | `nguoidan1`, `nguoidan2`, `nguoidan3` | Send and track SOS, donate |
+| Team leader | `doitruong1` .. `doitruong4` | Accept missions, manage the team |
+| Volunteer | `thanhvien1`, `tinhnguyen1` | Team member / not yet in a team |
 
-Main demo flow: `citizen1` sends an SOS → `coord1` verifies and assigns → `vol_leader1` accepts and completes the mission. The full list and role rules are in [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md) (accounts, demo script and backups).
+Main demo flow: `nguoidan1` sends an SOS → `dieuphoi1` verifies and assigns → `doitruong1` accepts and completes the mission. The full list and role rules are in [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md) (accounts, demo script and backups).
 
 ## Tech stack
 

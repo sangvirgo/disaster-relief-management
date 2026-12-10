@@ -21,7 +21,7 @@ const cases = [
   ['logistics', '/stock?limit=2'],
   ['logistics', '/reports/stock-summary?limit=2'],
 ];
-const users = ['citizen3', 'coord_seed', 'vol_leader_seed', 'ops_seed', 'reviewer2', 'admin'];
+const users = ['nguoidan3', 'dieuphoi2', 'doitruong5', 'vanhanh2', 'kiemduyet2', 'admin'];
 
 function shape(value) {
   if (Array.isArray(value)) return `array(${value.length})`;
@@ -56,7 +56,7 @@ for (const user of users) {
     shape: shape(auth), code: response.ok ? undefined : auth?.code,
     message: response.ok ? undefined : auth?.message }));
   if (!response.ok || !auth?.access_token) continue;
-  if (user === 'coord_seed') {
+  if (user === 'dieuphoi2') {
     const invalidPath = `/reports/summary?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
     console.log(JSON.stringify({ user, path: `response${invalidPath}`, result: await request('response', invalidPath, auth.access_token) }));
   }

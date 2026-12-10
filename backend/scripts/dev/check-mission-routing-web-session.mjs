@@ -9,8 +9,8 @@ async function call(service,path,body){
  const data=await r.json();assert.equal(r.status,200,path+': '+data.code);return data;
 }
 csrf=(await call('identity','auth/csrf')).csrf_token;
-await call('identity','auth/login',{username:'coord1',password:env.SEED_PASSWORD,client_kind:'WEB'});
+await call('identity','auth/login',{username:'dieuphoi1',password:env.SEED_PASSWORD,client_kind:'WEB'});
 csrf=(await call('identity','auth/csrf')).csrf_token;
 const me=await call('identity','me');const drafts=await call('response','mission-drafts?limit=10');
 assert(drafts.items.length);const d=await call('response','mission-drafts/'+drafts.items[0].id);
-console.log(JSON.stringify({web_cookie_session:true,local_be:true,actor:me.username||me.user?.username||'coord1',draft_status:d.status}));
+console.log(JSON.stringify({web_cookie_session:true,local_be:true,actor:me.username||me.user?.username||'dieuphoi1',draft_status:d.status}));

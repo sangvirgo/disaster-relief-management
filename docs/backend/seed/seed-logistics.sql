@@ -5,7 +5,7 @@
 -- (the apply_stock_movement trigger updates balances); balances are pre-inserted at zero. No trigger is disabled.
 -- Cross-service ids (fixed, shared with seed-identity.sql / seed-response.sql):
 --   ORG_COORD 00000000-0000-4000-8000-000000000001   CAMPAIGN_ACTIVE ...0000000000c1   REQUEST_AID ...0000000000f5 (work_cycle 1)
---   users: coord1 ...102, ops_mgr ...105, ops_seed ...112, reviewer1 ...108, reviewer2 ...109
+--   users: dieuphoi1 ...102, vanhanh1 ...105, vanhanh2 ...112, kiemduyet1 ...108, kiemduyet2 ...109
 -- Local ids use the prefix 00000000-0000-4000-8000-0000000 + a 5-hex suffix (a1xxx items, a2xxx warehouses,
 -- a5xxx balances, a6xxx drives, a7xxx deliveries, a8xxx receipts, a9xxx disputes, b1xxx needs, b2xxx commitments, b3xxx supply requests,
 -- b7xxx cycle, b8xxx adjustment). Response mission ...0000000000b1 (team ...a1 "Đội xuồng cứu hộ 1", leader ...10c) carries the supply requests.
@@ -69,7 +69,7 @@ SELECT ('00000000-0000-4000-8000-0000000a5' || w.tag || '0' || right(i.id::text,
 FROM (VALUES ('a', '00000000-0000-4000-8000-0000000a2001'::uuid), ('b', '00000000-0000-4000-8000-0000000a2002'::uuid)) AS w(tag, id)
 CROSS JOIN item i;
 
--- ---------- OPENING stock (actor ops_mgr) ----------
+-- ---------- OPENING stock (actor vanhanh1) ----------
 INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_reserved, operation_ref, actor_user_id, reason, created_at) VALUES
   ('00000000-0000-4000-8000-0000000a5a01', 'OPENING', 800.000, 0, 'OPEN:A:GAO',     '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho A (dữ liệu giả lập)', now() - interval '10 days'),
   ('00000000-0000-4000-8000-0000000a5a02', 'OPENING', 200,     0, 'OPEN:A:MIGOI',   '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho A (dữ liệu giả lập)', now() - interval '10 days'),
@@ -130,7 +130,7 @@ INSERT INTO donation_receipt (id, delivery_id, warehouse_id, created_at) VALUES
   ('00000000-0000-4000-8000-0000000a8003', '00000000-0000-4000-8000-0000000a7003', '00000000-0000-4000-8000-0000000a2001', now() - interval '4 days 20 hours'),
   ('00000000-0000-4000-8000-0000000a8004', '00000000-0000-4000-8000-0000000a7004', '00000000-0000-4000-8000-0000000a2001', now() - interval '2 hours');
 
--- Counts. D2 rev1 by ops_seed; D3 rev1 by ops_seed and rev2 (held released) by ops_mgr; D4 rev1 by ops_mgr (pending, not reviewed).
+-- Counts. D2 rev1 by vanhanh2; D3 rev1 by vanhanh2 and rev2 (held released) by vanhanh1; D4 rev1 by vanhanh1 (pending, not reviewed).
 INSERT INTO receipt_count (receipt_id, revision, counted_by_user_id, counted_at, note) VALUES
   ('00000000-0000-4000-8000-0000000a8002', 1, '00000000-0000-4000-8000-000000000112', now() - interval '5 days 18 hours', 'Đếm 58 gói, 3 gói rách bao bì bị loại'),
   ('00000000-0000-4000-8000-0000000a8003', 1, '00000000-0000-4000-8000-000000000112', now() - interval '4 days 18 hours', 'Giữ lại 5 chai chờ kiểm tra hạn dùng'),
@@ -143,7 +143,7 @@ INSERT INTO receipt_count_line (receipt_id, revision, item_id, counted_quantity,
   ('00000000-0000-4000-8000-0000000a8003', 2, '00000000-0000-4000-8000-0000000a1003', 55, 55, 0, 0, 'Đã kiểm tra, đạt yêu cầu', NULL),
   ('00000000-0000-4000-8000-0000000a8004', 1, '00000000-0000-4000-8000-0000000a1001', 25.000, 24.500, 0, 0.500, 'Bao bì rách, hao hụt 0,5 kg', NULL);
 
--- Reviews: D2 APPROVE by reviewer1; D3 rev1 APPROVE by reviewer1, rev2 APPROVE by reviewer2. D4 has none (awaiting a reviewer).
+-- Reviews: D2 APPROVE by kiemduyet1; D3 rev1 APPROVE by kiemduyet1, rev2 APPROVE by kiemduyet2. D4 has none (awaiting a reviewer).
 INSERT INTO receipt_review (id, receipt_id, delivery_id, count_revision, declaration_revision, reviewer_user_id, decision, reason, reviewed_at) VALUES
   ('00000000-0000-4000-8000-0000000ac001', '00000000-0000-4000-8000-0000000a8002', '00000000-0000-4000-8000-0000000a7002', 1, 1,
    '00000000-0000-4000-8000-000000000108', 'APPROVE', 'Chênh lệch khai báo 60 và đếm 58 đã được ghi nhận, 3 gói bị loại', now() - interval '5 days 16 hours'),
@@ -167,8 +167,8 @@ UPDATE donation_delivery SET status = 'POSTED'         WHERE id IN ('00000000-00
 UPDATE donation_delivery SET status = 'PENDING_REVIEW' WHERE id = '00000000-0000-4000-8000-0000000a7004';
 
 -- Disputes (a donation carries at most 2). The resolver must be unrelated to the donation's count/review/posting:
--- D2 was counted by ops_seed and reviewed/posted by reviewer1, so reviewer2 (109) may handle it; D3 involved 105, 108, 109 and 112.
---   D2: one OPEN dispute (donor via capability secret) and one RECOUNT_ALLOWED (reviewer2 allowed a single independent recount).
+-- D2 was counted by vanhanh2 and reviewed/posted by kiemduyet1, so kiemduyet2 (109) may handle it; D3 involved 105, 108, 109 and 112.
+--   D2: one OPEN dispute (donor via capability secret) and one RECOUNT_ALLOWED (kiemduyet2 allowed a single independent recount).
 --   D3: one RESOLVED dispute closed by the admin account with no part in the receipt.
 INSERT INTO donation_dispute (id, delivery_id, status, opened_by_kind, opened_by_user_id, reason, opened_at,
                               resolution_note, resolved_by_user_id, resolved_at, recount_allowed_by_user_id, recount_allowed_at) VALUES
@@ -204,7 +204,7 @@ INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_rese
   ('00000000-0000-4000-8000-0000000a5a05', 'RESERVE', 0,  8, '00000000-0000-4000-8000-0000000b2002', 'COMMITMENT_RESERVE:00000000-0000-4000-8000-0000000b2002', '00000000-0000-4000-8000-00000000010c', now() - interval '60 minutes'),
   ('00000000-0000-4000-8000-0000000a5a03', 'RESERVE', 0, 12, '00000000-0000-4000-8000-0000000b2003', 'COMMITMENT_RESERVE:00000000-0000-4000-8000-0000000b2003', '00000000-0000-4000-8000-00000000010c', now() - interval '200 minutes');
 
--- Supply request S1 (handed over): the team asked for 12 bộ sơ cứu and 12 nước; ops_mgr handed them over against the code,
+-- Supply request S1 (handed over): the team asked for 12 bộ sơ cứu and 12 nước; vanhanh1 handed them over against the code,
 -- which issued the goods and counted them as delivered to the SOS needs.
 INSERT INTO supply_request (id, mission_id, request_id, work_cycle, campaign_id, team_id, team_name, warehouse_id, status, pickup_code,
                             requested_by, on_behalf, expires_at, handed_over_by, handed_over_at, version, created_at, updated_at) VALUES
@@ -219,7 +219,7 @@ INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_rese
   ('00000000-0000-4000-8000-0000000a5a05', 'ISSUE', -12, -12, '00000000-0000-4000-8000-0000000b2001', 'SUPPLY_ISSUE:00000000-0000-4000-8000-0000000b3001:00000000-0000-4000-8000-0000000b2001', '00000000-0000-4000-8000-000000000105', now() - interval '190 minutes'),
   ('00000000-0000-4000-8000-0000000a5a03', 'ISSUE', -12, -12, '00000000-0000-4000-8000-0000000b2003', 'SUPPLY_ISSUE:00000000-0000-4000-8000-0000000b3001:00000000-0000-4000-8000-0000000b2003', '00000000-0000-4000-8000-000000000105', now() - interval '190 minutes');
 
--- Supply request S2 (waiting at the warehouse): the remaining 8 bộ sơ cứu are reserved. Demo: log in as ops_mgr,
+-- Supply request S2 (waiting at the warehouse): the remaining 8 bộ sơ cứu are reserved. Demo: log in as vanhanh1,
 -- open "Giao hàng cho đội" and hand it over with code 527913 (the leader sees the same code on the mission).
 INSERT INTO supply_request (id, mission_id, request_id, work_cycle, campaign_id, team_id, team_name, warehouse_id, status, pickup_code,
                             requested_by, on_behalf, expires_at, version, created_at, updated_at) VALUES
@@ -229,12 +229,12 @@ INSERT INTO supply_request (id, mission_id, request_id, work_cycle, campaign_id,
 INSERT INTO supply_request_line (supply_request_id, item_id, relief_need_id, commitment_id, requested_quantity, reserved_quantity) VALUES
   ('00000000-0000-4000-8000-0000000b3002', '00000000-0000-4000-8000-0000000a1005', '00000000-0000-4000-8000-0000000b1001', '00000000-0000-4000-8000-0000000b2002', 8, 8);
 
--- ---------- pending stock adjustment (requested by ops_seed; awaiting ops_mgr or a reviewer) ----------
+-- ---------- pending stock adjustment (requested by vanhanh2; awaiting vanhanh1 or a reviewer) ----------
 INSERT INTO stock_adjustment (id, balance_id, delta_on_hand, reason, status, requested_by_user_id, requested_at) VALUES
   ('00000000-0000-4000-8000-0000000b8001', '00000000-0000-4000-8000-0000000a5a02', -3,
    'Kiểm kê phát hiện 3 gói mì bị ẩm mốc cần loại bỏ', 'PENDING', '00000000-0000-4000-8000-000000000112', now() - interval '1 hour');
 
--- ---------- notices for ops_mgr ----------
+-- ---------- notices for vanhanh1 ----------
 INSERT INTO notice (id, recipient_user_id, source_id, source_version, notice_type, payload, created_at) VALUES
   ('00000000-0000-4000-8000-0000000d1001', '00000000-0000-4000-8000-000000000105', '00000000-0000-4000-8000-0000000b8001', 1, 'STOCK_ADJUSTMENT_PENDING',
    '{"title": "Có yêu cầu điều chỉnh tồn kho chờ duyệt", "message": "Kho trung tâm A: giảm 3 gói Mì gói do ẩm mốc."}'::jsonb, now() - interval '1 hour'),

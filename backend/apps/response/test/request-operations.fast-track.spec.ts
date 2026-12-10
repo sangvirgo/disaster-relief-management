@@ -7,7 +7,7 @@ const facts = {
   peopleAffected: 4, childrenCount: 2, elderlyCount: 0, needsRescue: true, needsReliefSupplies: false,
 };
 const clean = {
-  status: 'SUBMITTED', reportMode: 'SELF', reviewLane: 'NORMAL', proxyFlagCount: 0, peopleAffected: 4,
+  status: 'SUBMITTED', reviewLane: 'NORMAL', peopleAffected: 4,
   ruleAdvisory: ruleAdvisory(facts), aiAdvisory: null,
 };
 const ai = (level: AiPriorityAdvisory['level'], over: Partial<AiPriorityAdvisory> = {}): AiPriorityAdvisory => ({
@@ -52,9 +52,7 @@ describe('assessFastTrack', () => {
   });
 
   it.each([
-    [{ reportMode: 'PROXY' }, 'PROXY_REPORT'],
     [{ reviewLane: 'RATE_LIMITED_REVIEW' }, 'REVIEW_LANE'],
-    [{ proxyFlagCount: 1 }, 'PROXY_FLAGS'],
     [{ pendingSupplement: true }, 'PENDING_SUPPLEMENT'],
     [{ possibleDuplicate: true }, 'POSSIBLE_DUPLICATE'],
     [{ status: 'VERIFIED' }, 'STATE_NOT_FAST_TRACKABLE'],

@@ -184,11 +184,9 @@ export class MissionsCommandsService {
     ) as unknown[];
     if (busy.length) throw new AppError('TEAM_BUSY', { status: 409 });
 
-    const leaders = team.reporting_mode === 'APP'
-      ? await manager.query(
-        `SELECT user_id FROM team_member WHERE team_id=$1 AND member_role='LEADER' AND left_at IS NULL FOR SHARE`, [team.id],
-      ) as Array<{ user_id: string }>
-      : [];
+    const leaders = await manager.query(
+      `SELECT user_id FROM team_member WHERE team_id=$1 AND member_role='LEADER' AND left_at IS NULL FOR SHARE`, [team.id],
+    ) as Array<{ user_id: string }>;
     if (team.reporting_mode === 'APP' && !leaders.length) throw new AppError('LEADER_REQUIRED', { status: 409 });
     const overrideReason = cleanText(dto.override_reason);
     if (dto.team_id !== suggestedTeamId && !overrideReason) throw new AppError('OVERRIDE_REASON_REQUIRED', { status: 400 });
@@ -224,7 +222,8 @@ export class MissionsCommandsService {
       [requestId, session.userId, row.status, nextRequestStatus, JSON.stringify({ mission_id: mission.id, suggested_team_id: suggestedTeamId })],
     );
 
-    const recipients = team.reporting_mode === 'APP' ? leaders.map(({ user_id }) => user_id) : [session.userId];
+    // An outside team with a leader account is told directly; otherwise the coordinator records for it.
+    const recipients = leaders.length ? leaders.map(({ user_id }) => user_id) : [session.userId];
     for (const recipient of recipients) {
       await manager.query(
         `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
@@ -284,7 +283,7 @@ export class MissionsCommandsService {
         `SELECT 1 FROM team_member WHERE team_id=$1 AND user_id=$2 AND member_role='LEADER' AND left_at IS NULL FOR SHARE`,
         [teamId, session.userId],
       ) as unknown[];
-      if (team.reporting_mode !== 'APP' || team.status !== 'ACTIVE' || !leaders.length) throw new AppError('MISSION_NOT_LEADER', { status: 403 });
+      if (team.status !== 'ACTIVE' || !leaders.length) throw new AppError('MISSION_NOT_LEADER', { status: 403 });
     } else if (change.mode === 'ASSIGN' && !canAccessRequest(session, 'MISSION_ASSIGN', request)) {
       throw new AppError('FORBIDDEN', { status: 403 });
     }

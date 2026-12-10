@@ -167,16 +167,16 @@ try {
     await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-expansion-identity.sql'));
     const identityPrerequisites = await clients.get('identity').query(`
       WITH fixture(user_id, username, role_code) AS (VALUES
-        ('00000000-0000-4000-8000-000000000112'::uuid, 'ops_seed', 'OPERATIONS_MANAGER'),
-        ('00000000-0000-4000-8000-000000000113'::uuid, 'citizen3', 'CITIZEN'),
-        ('00000000-0000-4000-8000-000000000114'::uuid, 'vol_leader3', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000115'::uuid, 'vol_member3', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000116'::uuid, 'vol_leader4', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000117'::uuid, 'vol_member4', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000118'::uuid, 'coord_seed', 'COORDINATOR'),
-        ('00000000-0000-4000-8000-000000000120'::uuid, 'vol_climb_north1', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000121'::uuid, 'vol_climb_north2', 'VOLUNTEER'),
-        ('00000000-0000-4000-8000-000000000122'::uuid, 'vol_climb_north3', 'VOLUNTEER')
+        ('00000000-0000-4000-8000-000000000112'::uuid, 'vanhanh2', 'OPERATIONS_MANAGER'),
+        ('00000000-0000-4000-8000-000000000113'::uuid, 'nguoidan3', 'CITIZEN'),
+        ('00000000-0000-4000-8000-000000000114'::uuid, 'doitruong3', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000115'::uuid, 'thanhvien3', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000116'::uuid, 'doitruong4', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000117'::uuid, 'thanhvien4', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000118'::uuid, 'dieuphoi2', 'COORDINATOR'),
+        ('00000000-0000-4000-8000-000000000120'::uuid, 'doitruong6', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000121'::uuid, 'doitruong7', 'VOLUNTEER'),
+        ('00000000-0000-4000-8000-000000000122'::uuid, 'doitruong8', 'VOLUNTEER')
       )
       SELECT
         (SELECT count(*)::int
@@ -187,7 +187,7 @@ try {
                             AND g.scope_type = 'SYSTEM' AND g.campaign_id IS NULL AND g.revoked_at IS NULL) AS users_ready,
         (SELECT count(*)::int FROM role_grant g JOIN app_user u ON u.id = g.user_id
           WHERE u.id = '00000000-0000-4000-8000-000000000118'
-            AND u.username::text = 'coord_seed' AND u.status = 'ACTIVE'
+            AND u.username::text = 'dieuphoi2' AND u.status = 'ACTIVE'
             AND g.role_code = 'COORDINATOR' AND g.scope_type = 'SYSTEM'
             AND g.campaign_id IS NULL
             AND g.revoked_at IS NULL) AS coordinator_campaign_ready
@@ -220,7 +220,7 @@ try {
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-citizen1-demo-response.sql'));
-  process.stdout.write('Ensured citizen1 demo SOS (see TEST_ACCOUNTS.md).\n');
+  process.stdout.write('Ensured nguoidan1 demo SOS (see TEST_ACCOUNTS.md).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-history-response.sql'));

@@ -27,9 +27,9 @@ function record(id, result, expected) {
   const item = { id, status: result.status, code: result.body.code, expected, pass: result.status === expected };
   results.push(item); console.log(JSON.stringify(item));
 }
-const requests = await api('coord1', 'response', 'requests?limit=1');
+const requests = await api('dieuphoi1', 'response', 'requests?limit=1');
 if (!requests.body.items?.[0]) throw new Error('A visible local SOS is required');
-record('G34', await api('coord1', 'response', `requests/${requests.body.items[0].id}/evidence`), 200);
-record('G41', await api('ops_mgr', 'logistics', 'items', { name: '[QA-EVENING] invalid unit ' + randomUUID(),
+record('G34', await api('dieuphoi1', 'response', `requests/${requests.body.items[0].id}/evidence`), 200);
+record('G41', await api('vanhanh1', 'logistics', 'items', { name: '[QA-EVENING] invalid unit ' + randomUUID(),
   unit_code: 'XXX', item_type_code: 'FOOD' }), 400);
 writeFileSync(new URL('../../../test-artifacts/evening-local-probes.json', import.meta.url), JSON.stringify(results, null, 2));

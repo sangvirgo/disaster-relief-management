@@ -93,9 +93,14 @@ describe('MissionsQueriesService can_manage_mission', () => {
     expect(detail).toHaveProperty('reporter_contact_phone', '0912345678');
   });
 
-  it('does not offer leader commands when the team is inactive or coordinator-reported', async () => {
+  it('offers leader commands to the leader account of a coordinator-reported team', async () => {
+    const detail = await build({ memberRole: 'LEADER', rows: [missionRow('b', ledTeamId, 'ACTIVE', 'COORDINATOR')] }).detail('b', request);
+    expect(detail.can_manage_mission).toBe(true);
+  });
+
+  it('does not offer leader commands when the team is inactive', async () => {
     const teams = [{ team_id: ledTeamId, member_role: 'LEADER' }];
-    for (const row of [missionRow('a', ledTeamId, 'INACTIVE'), missionRow('b', ledTeamId, 'ACTIVE', 'COORDINATOR')]) {
+    for (const row of [missionRow('a', ledTeamId, 'INACTIVE')]) {
       const page = await build({ teams, rows: [row] }).mine({}, request) as { items: Array<Record<string, unknown>> };
       const detail = await build({ memberRole: 'LEADER', rows: [row] }).detail(row.id, request);
       expect(page.items[0].can_manage_mission).toBe(false);

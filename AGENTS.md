@@ -32,6 +32,8 @@ Applies to every `COORDINATOR`-reported team (government, military and other out
 
 - `C48_DEMO_KEEP_TEAM_POSITIONS` (default `on` in Compose) keeps every saved team position inside the 30-minute window; set it to `off` outside demonstrations.
 - Routine actions run without a confirmation dialog; keep one only for destructive or hard-to-undo actions.
+- Proxy ("báo hộ") SOS follow the same verification and fast-track flow as self reports (2026-12-10): no second coordinator or independent source is required; quota lanes and activity flags stay as information.
+- Any active team's leader account may accept and report the team's mission, including a `COORDINATOR`-reported team that has one.
 - A dispute recount is final: posted stock is adjusted to it, and the recounter must differ from the person who allowed it.
 
 ## Working conventions

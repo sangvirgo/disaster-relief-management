@@ -262,8 +262,8 @@ UPDATE donation_drive d SET location = w.location, location_note = 'Tại kho ti
  WHERE w.id = d.intake_warehouse_id AND d.location IS NULL AND w.location IS NOT NULL;
 
 -- ---------- donations received by the regional drives (2026-11-28) ----------
--- Each OPEN regional drive (a6cXX) gets three donations that went through the full intake chain (count by ops_seed, independent
--- APPROVE and posting by reviewer1) and one donation still DECLARED, so the drive list shows real progress against its targets.
+-- Each OPEN regional drive (a6cXX) gets three donations that went through the full intake chain (count by vanhanh2, independent
+-- APPROVE and posting by kiemduyet1) and one donation still DECLARED, so the drive list shows real progress against its targets.
 -- Ids: deliveries 000000a7dNNk, receipts 000000a8dNNk, reviews 000000acdNNk (NN = drive number, k = 1..4). Safe to apply more than once.
 DO $$
 DECLARE

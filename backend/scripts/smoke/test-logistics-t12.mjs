@@ -116,11 +116,11 @@ try {
     await checkIdentityDownGuestFlow();
     console.log('PASS Logistics T12 guest declarations and tracking with Identity stopped');
   } else {
-    const coordinator = await loginSeeded('coord1');
-    const manager = await loginSeeded('ops_mgr');
-    const intakeOnly = await loginSeeded('ops_seed');
-    const reviewerActor = await loginSeeded('reviewer1');
-    const donor = await loginSeeded('citizen1');
+    const coordinator = await loginSeeded('dieuphoi1');
+    const manager = await loginSeeded('vanhanh1');
+    const intakeOnly = await loginSeeded('vanhanh2');
+    const reviewerActor = await loginSeeded('kiemduyet1');
+    const donor = await loginSeeded('nguoidan1');
     const suffix = randomBytes(5).toString('hex').toUpperCase();
     const itemType = await call(logisticsUrl, 'item-types', {
       method: 'POST', actor: manager, idempotencyKey: key(), body: { code: `T12_${suffix}`, display_name: 'Thực phẩm kiểm thử T12' },

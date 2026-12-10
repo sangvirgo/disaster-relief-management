@@ -2,14 +2,14 @@
 -- Synthetic records only. Additive and idempotent; runs after the base and expansion seeds.
 -- Team positions expire after 30 minutes: report them again in the Web UI before a dispatch demo.
 
-CREATE TEMP TABLE central_hub (hub int PRIMARY KEY, place text, campaign_id uuid, lon float8, lat float8) ON COMMIT DROP;
+CREATE TEMP TABLE central_hub (hub int PRIMARY KEY, code_prefix text, place text, campaign_id uuid, lon float8, lat float8) ON COMMIT DROP;
 INSERT INTO central_hub VALUES
-  (1, 'Đà Nẵng',    '00000000-0000-4000-8000-0000000000c4', 108.2120, 16.0420),
-  (2, 'Quảng Bình', '00000000-0000-4000-8000-0000000000c9', 106.6080, 17.4680),
-  (3, 'Hà Tĩnh',    '00000000-0000-4000-8000-0000000000ca', 105.9000, 18.3430),
-  (4, 'Quảng Ngãi', '00000000-0000-4000-8000-0000000000cb', 108.7980, 15.1210),
-  (5, 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
-  (6, 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
+  (1, 'DANANG', 'Đà Nẵng',    '00000000-0000-4000-8000-0000000000c4', 108.2120, 16.0420),
+  (2, 'QBNH', 'Quảng Bình', '00000000-0000-4000-8000-0000000000c9', 106.6080, 17.4680),
+  (3, 'HATNH', 'Hà Tĩnh',    '00000000-0000-4000-8000-0000000000ca', 105.9000, 18.3430),
+  (4, 'QNGA', 'Quảng Ngãi', '00000000-0000-4000-8000-0000000000cb', 108.7980, 15.1210),
+  (5, 'QNHN', 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
+  (6, 'HVE', 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
 
 -- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped; 8 is unverified; 19-21 are one incident reported three times.
 CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
@@ -30,7 +30,7 @@ CREATE TEMP TABLE central_sos ON COMMIT DROP AS
 SELECT h.hub, h.place, h.campaign_id, c.*, h.lon + c.dlon AS lon, h.lat + c.dlat AS lat,
        md5('c48-central-request-' || h.hub || '-' || c.slot) AS request_hex,
        md5('c48-central-event-' || h.hub || '-' || c.slot) AS event_hex,
-       'C48TR' || lpad((h.hub * 100 + c.slot)::text, 6, '0') AS tracking_code
+       h.code_prefix || lpad(c.slot::text, 10 - length(h.code_prefix), '0') AS tracking_code
   FROM central_hub h CROSS JOIN central_case c;
 -- Valid RFC version and variant bits, which the API requires of identifiers.
 ALTER TABLE central_sos ADD COLUMN request_id uuid, ADD COLUMN event_id uuid;

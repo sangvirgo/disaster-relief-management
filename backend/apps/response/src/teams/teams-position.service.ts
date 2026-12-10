@@ -66,7 +66,7 @@ export class TeamsPositionService {
         const subForExternal = team.reporting_mode === 'COORDINATOR' && session.grants.some(isSubCoordinatorGrant);
         if (!subForExternal && !hasPermission(session.grants, 'TEAM_POSITION_SET_ANY', { campaignId: null })) throw new AppError('FORBIDDEN', { status: 403 });
       } else {
-        const leaders = team.reporting_mode === 'APP' && team.status === 'ACTIVE'
+        const leaders = team.status === 'ACTIVE'
           ? await manager.query(
             `SELECT 1 FROM team_member
               WHERE team_id=$1 AND user_id=$2 AND member_role='LEADER' AND left_at IS NULL LIMIT 1`,

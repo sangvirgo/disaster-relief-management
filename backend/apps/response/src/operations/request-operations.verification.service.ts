@@ -110,9 +110,6 @@ export class RequestOperationsVerificationService {
         } else if (dto.concurrence_event_id) {
           throw new AppError('VALIDATION_FAILED', { status: 400 });
         }
-        if (row.report_mode === 'PROXY' && !refs.independent && dto.basis !== 'TWO_COORDINATOR_JUDGMENT') {
-          throw new AppError('SECOND_COORDINATOR_REQUIRED', { status: 409 });
-        }
         const approvedFacts = await loadApprovedFacts(manager, row.id);
         const decisionRows = await manager.query(
           `INSERT INTO verification_decision (request_id,outcome,basis,reviewer_user_id,concurring_user_id,reason)

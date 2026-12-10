@@ -20,18 +20,18 @@ SELECT pg_temp.u(v.suffix), v.username, v.display_name,
        now(), :'seed_password_hash', 'ACTIVE', false
 FROM (VALUES
   ('101', 'admin',          'Quản trị hệ thống'),
-  ('102', 'coord1',         'Điều phối viên 1'),
-  ('103', 'coord2',         'Điều phối viên 2'),
-  ('105', 'ops_mgr',        'Quản lý vận hành'),
-  ('108', 'reviewer1',      'Người xác minh 1'),
-  ('109', 'reviewer2',      'Người xác minh 2'),
-  ('10c', 'vol_leader1',    'Đội trưởng tình nguyện 1'),
-  ('10d', 'vol_leader2',    'Đội trưởng tình nguyện 2'),
-  ('10e', 'vol_member1',    'Tình nguyện viên 1'),
-  ('10f', 'citizen1',       'Người dân 1'),
-  ('110', 'citizen2',       'Người dân 2'),
-  ('111', 'coord_extra',    'Điều phối viên phụ bổ sung'),
-  ('125', 'coord3',         'Điều phối viên phụ 3')
+  ('102', 'dieuphoi1',         'Điều phối viên 1'),
+  ('103', 'dieuphoiphu1',         'Điều phối viên 2'),
+  ('105', 'vanhanh1',        'Quản lý vận hành'),
+  ('108', 'kiemduyet1',      'Người xác minh 1'),
+  ('109', 'kiemduyet2',      'Người xác minh 2'),
+  ('10c', 'doitruong1',    'Đội trưởng tình nguyện 1'),
+  ('10d', 'doitruong2',    'Đội trưởng tình nguyện 2'),
+  ('10e', 'thanhvien1',    'Tình nguyện viên 1'),
+  ('10f', 'nguoidan1',       'Người dân 1'),
+  ('110', 'nguoidan2',       'Người dân 2'),
+  ('111', 'dieuphoiphu3',    'Điều phối viên phụ bổ sung'),
+  ('125', 'dieuphoiphu2',         'Điều phối viên phụ 3')
 ) AS v(suffix, username, display_name)
 ON CONFLICT DO NOTHING;
 

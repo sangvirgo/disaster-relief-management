@@ -8,75 +8,75 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 - Đăng nhập bằng **username** (không phải email).
 - Mật khẩu chung: giá trị `SEED_PASSWORD` bạn đặt trong `backend/.env` khi seed (hoặc mật khẩu gõ ở lệnh `reset-demo-data --reset` trên máy chủ). **Không ghi mật khẩu vào repository này** (repository công khai).
 - Tài khoản seed **không** bị bắt đổi mật khẩu lần đầu (`must_change_password = false`).
-- Cập nhật: 2026-12-09 (đã kiểm trên prod), theo bộ seed demo mới (SOS và đội tập trung ở miền Bắc, miền Trung). Muốn dữ liệu khớp thì chạy `reset-demo`.
+- Cập nhật: 2026-12-10 (đổi tên đăng nhập và mã SOS cho dễ nhớ; tên mới **chưa kiểm trên prod**, các bước đã kiểm là của ngày 2026-12-09), theo bộ seed demo mới (SOS và đội tập trung ở miền Bắc, miền Trung). Muốn dữ liệu khớp thì chạy `reset-demo`.
 
 | Role | Username | Tên hiển thị | Scope |
 |---|---|---|---|
 | ADMIN | `admin` | Quản trị hệ thống | SYSTEM |
-| COORDINATOR (chính) | `coord1` | Điều phối viên 1 | SYSTEM |
-| COORDINATOR (phụ) | `coord2` | Điều phối viên 2 | CAMPAIGN, không gắn chiến dịch |
-| COORDINATOR (chính) | `coord_seed` | Điều phối viên bổ sung | SYSTEM |
-| COORDINATOR (phụ) | `coord3` | Điều phối viên phụ 3 | CAMPAIGN, không gắn chiến dịch |
-| COORDINATOR (phụ) | `coord_extra` | Điều phối viên phụ bổ sung | CAMPAIGN, không gắn chiến dịch |
-| OPERATIONS_MANAGER | `ops_mgr` | Quản lý vận hành | SYSTEM |
-| OPERATIONS_MANAGER | `ops_seed` | Quản lý vận hành 2 | SYSTEM |
-| OPERATIONS_MANAGER | `ops_camp1` | Quản lý vận hành chiến dịch TP. Hồ Chí Minh | CAMPAIGN: `c3` (Hỗ trợ khẩn cấp TP. Hồ Chí Minh) |
-| REVIEWER | `reviewer1` | Người xác minh 1 | SYSTEM |
-| REVIEWER | `reviewer2` | Người xác minh 2 | SYSTEM |
-| REVIEWER | `reviewer3` | Người xác minh 3 | SYSTEM |
-| CITIZEN | `citizen1` | Người dân 1 | SYSTEM |
-| CITIZEN | `citizen2` | Người dân 2 | SYSTEM |
-| CITIZEN + REVIEWER | `citizen3` | Người dân 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_leader1` | Đội trưởng tình nguyện 1 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_leader2` | Đội trưởng tình nguyện 2 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_leader3` | Đội trưởng tình nguyện 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_leader4` | Đội trưởng tình nguyện 4 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_leader_seed` | Đội trưởng cứu hộ Bắc | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_climb_north1` | Đội trưởng cứu hộ địa hình Bắc 1 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_climb_north2` | Đội trưởng cứu hộ địa hình Bắc 2 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_climb_north3` | Đội trưởng cứu hộ đa năng Bắc | SYSTEM |
-| VOLUNTEER (đội trưởng) | `vol_hue_leader` | Đội trưởng cứu hộ Huế | SYSTEM |
-| VOLUNTEER (thành viên) | `vol_hue_member` | Tình nguyện viên Huế | SYSTEM |
-| VOLUNTEER (thành viên) | `vol_member1` | Tình nguyện viên 1 | SYSTEM |
-| VOLUNTEER (thành viên) | `vol_member3` | Tình nguyện viên 3 | SYSTEM |
-| VOLUNTEER (thành viên) | `vol_member4` | Tình nguyện viên 4 | SYSTEM |
-| VOLUNTEER (chưa vào đội) | `vol_free1` | Tình nguyện viên chưa vào đội 1 | SYSTEM |
-| VOLUNTEER (chưa vào đội) | `vol_free2` | Tình nguyện viên chưa vào đội 2 | SYSTEM |
+| COORDINATOR (chính) | `dieuphoi1` | Điều phối viên 1 | SYSTEM |
+| COORDINATOR (phụ) | `dieuphoiphu1` | Điều phối viên phụ 1 | CAMPAIGN, không gắn chiến dịch |
+| COORDINATOR (chính) | `dieuphoi2` | Điều phối viên 2 | SYSTEM |
+| COORDINATOR (phụ) | `dieuphoiphu2` | Điều phối viên phụ 2 | CAMPAIGN, không gắn chiến dịch |
+| COORDINATOR (phụ) | `dieuphoiphu3` | Điều phối viên phụ 3 | CAMPAIGN, không gắn chiến dịch |
+| OPERATIONS_MANAGER | `vanhanh1` | Quản lý vận hành | SYSTEM |
+| OPERATIONS_MANAGER | `vanhanh2` | Quản lý vận hành 2 | SYSTEM |
+| OPERATIONS_MANAGER | `vanhanh_hcm` | Quản lý vận hành chiến dịch TP. Hồ Chí Minh | CAMPAIGN: `c3` (Hỗ trợ khẩn cấp TP. Hồ Chí Minh) |
+| REVIEWER | `kiemduyet1` | Người xác minh 1 | SYSTEM |
+| REVIEWER | `kiemduyet2` | Người xác minh 2 | SYSTEM |
+| REVIEWER | `kiemduyet3` | Người xác minh 3 | SYSTEM |
+| CITIZEN | `nguoidan1` | Người dân 1 | SYSTEM |
+| CITIZEN | `nguoidan2` | Người dân 2 | SYSTEM |
+| CITIZEN + REVIEWER | `nguoidan3` | Người dân 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong1` | Đội trưởng 1 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong2` | Đội trưởng 2 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong3` | Đội trưởng 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong4` | Đội trưởng 4 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong5` | Đội trưởng 5 · Cơ động Bắc | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong6` | Đội trưởng 6 · Địa hình Bắc 1 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong7` | Đội trưởng 7 · Địa hình Bắc 2 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong8` | Đội trưởng 8 · Đa năng Bắc | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonghue` | Đội trưởng Huế | SYSTEM |
+| VOLUNTEER (thành viên) | `thanhvienhue` | Thành viên Huế | SYSTEM |
+| VOLUNTEER (thành viên) | `thanhvien1` | Thành viên đội 1 | SYSTEM |
+| VOLUNTEER (thành viên) | `thanhvien3` | Thành viên đội 3 | SYSTEM |
+| VOLUNTEER (thành viên) | `thanhvien4` | Thành viên đội 4 | SYSTEM |
+| VOLUNTEER (chưa vào đội) | `tinhnguyen1` | Tình nguyện viên chưa vào đội 1 | SYSTEM |
+| VOLUNTEER (chưa vào đội) | `tinhnguyen2` | Tình nguyện viên chưa vào đội 2 | SYSTEM |
 
-Đã bỏ khỏi bộ tài khoản demo: `campaign_mgr` (`CAMPAIGN_MANAGER`, chức năng đã gộp vào `COORDINATOR`), `dist1`, `dist2` (`DISTRIBUTION_STAFF`) và `intake1`, `intake2` (`INTAKE_STAFF`); chức năng của các vai trò này đã gộp vào `OPERATIONS_MANAGER` (`ops_mgr`, `ops_seed`).
+Đã bỏ khỏi bộ tài khoản demo: `campaign_mgr` (`CAMPAIGN_MANAGER`, chức năng đã gộp vào `COORDINATOR`), `dist1`, `dist2` (`DISTRIBUTION_STAFF`) và `intake1`, `intake2` (`INTAKE_STAFF`); chức năng của các vai trò này đã gộp vào `OPERATIONS_MANAGER` (`vanhanh1`, `vanhanh2`).
 
-- `citizen3` là CITIZEN kèm REVIEWER: khi làm người duyệt thì phiếu phải do người quyên góp khác tạo. `reviewer2` và `reviewer3` phải khác nhau và chưa từng đếm, duyệt hay ghi sổ phiếu đó.
+- `nguoidan3` là CITIZEN kèm REVIEWER: khi làm người duyệt thì phiếu phải do người quyên góp khác tạo. `kiemduyet2` và `kiemduyet3` phải khác nhau và chưa từng đếm, duyệt hay ghi sổ phiếu đó.
 - Người dân đã đăng nhập gắn SOS chưa có chủ bằng `POST /requests/claim` với mã theo dõi; mã mất thì không có cách tra cứu qua số điện thoại.
 - Đừng reset dữ liệu chỉ để một tài khoản đăng nhập được: kiểm tra mật khẩu `SEED_PASSWORD` trước.
 
 # 2. Chuẩn bị trước giờ demo
 
 1. **Reset dữ liệu sáng ngày demo** (thời gian tiếp nhận của SOS tính từ lúc seed; mỗi mã SOS chỉ dùng được một lần): trên máy chủ `bash backend/scripts/deploy/reset-demo-data --reset`.
-2. Mở sẵn 3 tab đã đăng nhập, mỗi tab một profile trình duyệt: `citizen1`, `coord1`, `vol_leader3` (đăng nhập mất 2–4 giây, nginx giới hạn số lần đăng nhập mỗi phút).
+2. Mở sẵn 3 tab đã đăng nhập, mỗi tab một profile trình duyệt: `nguoidan1`, `dieuphoi1`, `doitruong3` (đăng nhập mất 2–4 giây, nginx giới hạn số lần đăng nhập mỗi phút).
 3. Đăng nhập bằng **tên đăng nhập**, không bấm nút Google (origin `reliva.tansang.dpdns.org` chưa được thêm trong Google Cloud nên nút báo lỗi).
-4. `coord1` → Thông báo → "Đánh dấu tất cả đã đọc" để thông báo cũ không hiện lên giữa buổi.
-5. Dùng **một** tài khoản điều phối (`coord1`) cả buổi, để SOS không bị giữ 15 phút.
+4. `dieuphoi1` → Thông báo → "Đánh dấu tất cả đã đọc" để thông báo cũ không hiện lên giữa buổi.
+5. Dùng **một** tài khoản điều phối (`dieuphoi1`) cả buổi, để SOS không bị giữ 15 phút.
 6. Vị trí đội ngoài tự được giữ tươi khi `C48_DEMO_KEEP_TEAM_POSITIONS=on` (mặc định trong Compose). Nếu báo thiếu vị trí: Đội cứu hộ → cập nhật vị trí.
 7. Cỡ màn hình demo: 1920×1080 (ở 1366×768 bảng "Xử lý SOS" đã được chỉnh khít nhưng chưa chụp lại để xem).
 
-# 3. Mã SOS của `citizen1` và đội dự phòng
+# 3. Mã SOS của `nguoidan1` và đội dự phòng
 
-Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Hai chữ sau `C48` cho biết SOS dùng làm gì**; tất cả SOS này đều của `citizen1` (đăng nhập `citizen1` thấy hết trong "Theo dõi SOS"). Mã phải có ít nhất 10 ký tự trong bộ ký tự hệ thống (không có I, L, O, U).
+Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Phần chữ đầu mã cho biết SOS dùng làm gì**: `GHEP` = gộp tuyến, `TRNG` = trùng, `STEP` = mẫu trạng thái, `APPHN` = đội app Hà Nội, `HSCV` = hồ sơ cũ; `DN`/`DP`/`HN` = Đà Nẵng, dự phòng Đà Nẵng, Hà Nội; tất cả SOS này đều của `nguoidan1` (đăng nhập `nguoidan1` thấy hết trong "Theo dõi SOS"). Mã phải có ít nhất 10 ký tự trong bộ ký tự hệ thống (không có I, L, O, U).
 
 | Mã | Khu vực / chiến dịch | Trạng thái | Dùng để |
 |---|---|---|---|
-| `C48GA00001`–`00004` | Đà Nẵng · Tiếp tế vùng duyên hải Đà Nẵng | Đã xác định ưu tiên (`00001` là P1 duy nhất, `00004` dự phòng thêm) | **Gộp tuyến** nhiều SOS (E) |
-| `C48GB00001`–`00003` | Đà Nẵng, khu Hải Châu (đất liền, có đường) | Đã xác định ưu tiên (P2, P3, P3) | **Dự phòng gộp tuyến** nếu nhóm GA lỗi |
-| `C48GH00001`–`00003` | Hà Nội · Chiến dịch cứu trợ khẩn cấp mùa mưa lũ | Đã xác định ưu tiên (P2, P3, P3) | Gộp tuyến cho **đội dùng app**; chưa chạy thử trọn vẹn |
-| `C48TA00001`–`00003` | Đà Nẵng | Đã tiếp nhận | **Gộp SOS trùng** (D): 3 báo cáo của một sự việc |
-| `C48TB00001`–`00003` | Hà Nội | Đã tiếp nhận | **Dự phòng gộp SOS trùng** |
-| `C48HS00001`–`00012` | Đà Nẵng và Hà Nội | Đã đóng (1–5 ngày trước) | **Lịch sử hoạt động của đội**: 12 SOS đã xong. Có 4 nhiệm vụ thất bại (Xuồng ĐN, Đội dự phòng GA2, Đội dự phòng GA1, Đội cứu hộ đa năng Bắc) và đều được đội khác hoàn thành sau đó. Thành công nhiều nhất: Xuồng ĐN, Quân đội ĐN, Y tế ĐN, Đội xuồng cứu hộ Bắc. Xem ở trang "Đội cứu hộ" và báo cáo |
-| `C48ST00001` … `00008` | Hà Nội / Đà Nẵng | Lần lượt: Đã tiếp nhận, Đang xác minh, Đã xác minh, P2, P3 cần hàng, Hoàn thành, Từ chối, Trùng (gốc `00006`) | Mẫu từng trạng thái; `00004` dùng để giao đội ngoài nhanh (B) |
-| `C48HN00001`, `00002` | Hà Nội | Đã xác định ưu tiên P2 | Giao **đội dùng app** `vol_leader3` (C) |
-| `C48HN00003` | Hà Nội | Đã tiếp nhận | Xác minh và giao đội **ngay trong lúc demo** |
-| `C48TR000119`–`121` | Đà Nẵng (khu khác: số trăm 2 Quảng Bình, 3 Hà Tĩnh, 4 Quảng Ngãi, 5 Quy Nhơn, 6 Huế) | Đã tiếp nhận | Nhóm trùng "kẹt trên mái nhà cạnh chợ" của bộ seed miền Trung |
-| `C48SEED0011` | | Đang xác minh | Đánh dấu trùng với `C48TR000310` (dự phòng D) |
-| `GD7K2M02` (phiếu quyên góp) | | Khiếu nại **Chờ đếm lại** | Dự phòng H: `reviewer3` đếm lại với số bất kỳ |
+| `GHEPDN0001`–`00004` | Đà Nẵng · Tiếp tế vùng duyên hải Đà Nẵng | Đã xác định ưu tiên (`00001` là P1 duy nhất, `00004` dự phòng thêm) | **Gộp tuyến** nhiều SOS (E) |
+| `GHEPDP0001`–`00003` | Đà Nẵng, khu Hải Châu (đất liền, có đường) | Đã xác định ưu tiên (P2, P3, P3) | **Dự phòng gộp tuyến** nếu nhóm `GHEPDN` lỗi |
+| `GHEPHN0001`–`00003` | Hà Nội · Chiến dịch cứu trợ khẩn cấp mùa mưa lũ | Đã xác định ưu tiên (P2, P3, P3) | Gộp tuyến cho **đội dùng app**; chưa chạy thử trọn vẹn |
+| `TRNGDN0001`–`00003` | Đà Nẵng | Đã tiếp nhận | **Gộp SOS trùng** (D): 3 báo cáo của một sự việc |
+| `TRNGHN0001`–`00003` | Hà Nội | Đã tiếp nhận | **Dự phòng gộp SOS trùng** |
+| `HSCV000001`–`00012` | Đà Nẵng và Hà Nội | Đã đóng (1–5 ngày trước) | **Lịch sử hoạt động của đội**: 12 SOS đã xong. Có 4 nhiệm vụ thất bại (Xuồng ĐN, Đội dự phòng GA2, Đội dự phòng GA1, Đội cứu hộ đa năng Bắc) và đều được đội khác hoàn thành sau đó. Thành công nhiều nhất: Xuồng ĐN, Quân đội ĐN, Y tế ĐN, Đội xuồng cứu hộ Bắc. Xem ở trang "Đội cứu hộ" và báo cáo |
+| `STEP000001` … `00008` | Hà Nội / Đà Nẵng | Lần lượt: Đã tiếp nhận, Đang xác minh, Đã xác minh, P2, P3 cần hàng, Hoàn thành, Từ chối, Trùng (gốc `00006`) | Mẫu từng trạng thái; `00004` dùng để giao đội ngoài nhanh (B) |
+| `APPHN00001`, `00002` | Hà Nội | Đã xác định ưu tiên P2 | Giao **đội dùng app** `doitruong3` (C) |
+| `APPHN00003` | Hà Nội | Đã tiếp nhận | Xác minh và giao đội **ngay trong lúc demo** |
+| `DANANG0019`–`0021` | Đà Nẵng (khu khác đổi phần chữ: `QBNH` Quảng Bình, `HATNH` Hà Tĩnh, `QNGA` Quảng Ngãi, `QNHN` Quy Nhơn, `HVE` Huế) | Đã tiếp nhận | Nhóm trùng "kẹt trên mái nhà cạnh chợ" của bộ seed miền Trung |
+| `C48SEED0011` | | Đang xác minh | Đánh dấu trùng với `HATNH00010` (dự phòng D) |
+| `GD7K2M02` (phiếu quyên góp) | | Khiếu nại **Chờ đếm lại** | Dự phòng H: `kiemduyet3` đếm lại với số bất kỳ |
 
 Không seed sẵn "Đã giao nhiệm vụ" / "Đang thực hiện" (cần nhiệm vụ và đội); tạo trực tiếp khi demo chỉ mất vài thao tác.
 
@@ -84,11 +84,11 @@ Không seed sẵn "Đã giao nhiệm vụ" / "Đang thực hiện" (cần nhiệ
 
 | Cụm | Đội dự phòng (đội ngoài) | Đội khác cùng khu vực |
 |---|---|---|
-| `C48GA…` | Đội dự phòng GA1, GA2 | Đà Nẵng chỉ còn 8 đội: Xuồng, Cơ động, Quân đội, Y tế và 4 đội dự phòng (GA1, GA2, GB1, ST1) |
-| `C48GB…` | Đội dự phòng GB1 | như trên |
-| `C48ST00004`, `00005` | Đội dự phòng ST1 | như trên |
-| `C48GH…` | Đội dự phòng GH1, GH2 | Đội dùng app **Đội xuồng cứu hộ Bắc** (`vol_leader3`), Cơ động Bắc, Đa năng Bắc; đội ngoài: Y tế cộng đồng Bắc |
-| `C48HN…`, `C48ST00001` | Đội dự phòng HN1, HN2 | như trên |
+| `GHEPDN…` | Đội dự phòng GA1, GA2 | Đà Nẵng chỉ còn 8 đội: Xuồng, Cơ động, Quân đội, Y tế và 4 đội dự phòng (GA1, GA2, GB1, ST1) |
+| `GHEPDP…` | Đội dự phòng GB1 | như trên |
+| `STEP000004`, `00005` | Đội dự phòng ST1 | như trên |
+| `GHEPHN…` | Đội dự phòng GH1, GH2 | Đội dùng app **Đội xuồng cứu hộ Bắc** (`doitruong3`), Cơ động Bắc, Đa năng Bắc; đội ngoài: Y tế cộng đồng Bắc |
+| `APPHN…`, `STEP000001` | Đội dự phòng HN1, HN2 | như trên |
 
 Đội đang làm nhiệm vụ khác không hiện trong danh sách giao: chọn đội kế tiếp.
 
@@ -98,43 +98,43 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 
 | Phút | Việc | Thao tác | Máy chờ |
 |---|---|---|---|
-| 0–2 | **A. Người dân gửi SOS.** `citizen1` → Gửi yêu cầu SOS → gõ địa chỉ, chọn gợi ý (vị trí xác nhận ngay) → loại sự cố → số người → Gửi. Nói: người dân chỉ cần vài chạm lúc khẩn cấp | khoảng 5 | gửi khoảng 1,3 giây; AI đánh giá xong sau khoảng 8 giây |
-| 2–4 | **B. Điều phối thấy và phân loại.** `coord1` → Chiến dịch và điều phối → Xử lý SOS. Chỉ cột **Nhu cầu** (Cứu hộ / Cứu trợ / Cả hai) và bấm lọc **Cứu hộ**, rồi **Cứu trợ**. Mở `C48ST00004` → tab Điều phối: chỉ cột **Điểm phù hợp** (gần 50, còn sức 30, vị trí mới 20) → "Giao nhiệm vụ" cho đội đề xuất (đội ngoài, giao 1 bấm) | 4–5 | khoảng 2 giây mỗi bước |
-| 4–6 | **C. Đội dùng app + tự đóng SOS.** `C48HN00001` → "Giao nhiệm vụ" cho **Đội xuồng cứu hộ Bắc**. `vol_leader3` (danh sách tự làm mới sau khoảng 6 giây): Tiếp nhận → Bắt đầu di chuyển → Đã tới hiện trường → Xác nhận hoàn thành (ghi chú điền sẵn). `coord1` để hồ sơ mở: SOS **tự đóng sau khoảng 4 giây** | 5 | 1–4 giây mỗi bước |
-| 6–7.5 | **C2. Đội từ chối → giao đội nhì.** `C48HN00002` → giao **Đội xuồng cứu hộ Bắc**. `vol_leader3` → "Từ chối nhiệm vụ" → gõ lý do (bắt buộc, giữ vì là quyết định quan trọng) → Xác nhận. `coord1` thấy dòng "Đội phù hợp nhì: … (điểm)" sau khoảng 2 giây → **"Giao đội nhì"** (1 bấm). Muốn tự động: bật công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" trước khi đội từ chối | 5 | khoảng 2 giây |
-| 7.5–9.5 | **E. Gộp tuyến.** `C48GA00002` → tab Điều phối → mở "Gộp thêm SOS gần đây" → **"Chọn nhanh SOS gần nhất"** (3/5) → **"Chọn đội" ở Đội dự phòng GA2: một bấm là xong**, hệ thống tự tính tuyến (khoảng 6–11 giây, nói trong lúc chờ) rồi tự giao và mở màn theo dõi tuyến → mỗi điểm: Nhận → Đi đến điểm → Đã đến điểm → "Hoàn thành SOS này" (không cần gõ kết quả). Cả 3 SOS **tự đóng** | khoảng 3 + 10 | tính tuyến khoảng 6–11 giây; "Đi đến điểm" khoảng 6 giây |
-| 9.5–10.5 | **D. Gộp SOS trùng.** Mở `C48TA00002` → "Bắt đầu xác minh" → mở "Kiểm tra … yêu cầu có thể trùng" → "Đánh dấu trùng yêu cầu này" (chọn `C48TA00001`) → căn cứ đã điền sẵn → Xác nhận (hộp xác nhận duy nhất, giữ vì khó hoàn tác) | khoảng 5 | khoảng 2 giây mỗi bước |
-| 10.5–11.5 | **F. Lịch sử đội và kho.** Trang "Đội cứu hộ": các nhiệm vụ đã xong của một số đội, có cả nhiệm vụ thất bại do đội khác hoàn thành thay (mã `C48HS…`; hiển thị trên giao diện **chưa kiểm**). `ops_mgr` → Tổng quan: kho có đủ 8 loại hàng, **bộ sơ cứu ở Kho demo Đà Nẵng sắp hết** | 2–3 | tức thì |
-| 11.5–12 | **H. Quyên góp** (tùy chọn, chỉ nói nếu còn thời gian): khai → đếm (`reviewer1`) → duyệt (`citizen3`) → ghi sổ; khiếu nại: `reviewer3` đếm lại phiếu `GD7K2M02` | nhiều | 1–3 giây mỗi bước |
+| 0–2 | **A. Người dân gửi SOS.** `nguoidan1` → Gửi yêu cầu SOS → gõ địa chỉ, chọn gợi ý (vị trí xác nhận ngay) → loại sự cố → số người → Gửi. Nói: người dân chỉ cần vài chạm lúc khẩn cấp | khoảng 5 | gửi khoảng 1,3 giây; AI đánh giá xong sau khoảng 8 giây |
+| 2–4 | **B. Điều phối thấy và phân loại.** `dieuphoi1` → Chiến dịch và điều phối → Xử lý SOS. Chỉ cột **Nhu cầu** (Cứu hộ / Cứu trợ / Cả hai) và bấm lọc **Cứu hộ**, rồi **Cứu trợ**. Mở `STEP000004` → tab Điều phối: chỉ cột **Điểm phù hợp** (gần 50, còn sức 30, vị trí mới 20) → "Giao nhiệm vụ" cho đội đề xuất (đội ngoài, giao 1 bấm) | 4–5 | khoảng 2 giây mỗi bước |
+| 4–6 | **C. Đội dùng app + tự đóng SOS.** `APPHN00001` → "Giao nhiệm vụ" cho **Đội xuồng cứu hộ Bắc**. `doitruong3` (danh sách tự làm mới sau khoảng 6 giây): Tiếp nhận → Bắt đầu di chuyển → Đã tới hiện trường → Xác nhận hoàn thành (ghi chú điền sẵn). `dieuphoi1` để hồ sơ mở: SOS **tự đóng sau khoảng 4 giây** | 5 | 1–4 giây mỗi bước |
+| 6–7.5 | **C2. Đội từ chối → giao đội nhì.** `APPHN00002` → giao **Đội xuồng cứu hộ Bắc**. `doitruong3` → "Từ chối nhiệm vụ" → gõ lý do (bắt buộc, giữ vì là quyết định quan trọng) → Xác nhận. `dieuphoi1` thấy dòng "Đội phù hợp nhì: … (điểm)" sau khoảng 2 giây → **"Giao đội nhì"** (1 bấm). Muốn tự động: bật công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" trước khi đội từ chối | 5 | khoảng 2 giây |
+| 7.5–9.5 | **E. Gộp tuyến.** `GHEPDN0002` → tab Điều phối → mở "Gộp thêm SOS gần đây" → **"Chọn nhanh SOS gần nhất"** (3/5) → **"Chọn đội" ở Đội dự phòng GA2: một bấm là xong**, hệ thống tự tính tuyến (khoảng 6–11 giây, nói trong lúc chờ) rồi tự giao và mở màn theo dõi tuyến → mỗi điểm: Nhận → Đi đến điểm → Đã đến điểm → "Hoàn thành SOS này" (không cần gõ kết quả). Cả 3 SOS **tự đóng** | khoảng 3 + 10 | tính tuyến khoảng 6–11 giây; "Đi đến điểm" khoảng 6 giây |
+| 9.5–10.5 | **D. Gộp SOS trùng.** Mở `TRNGDN0002` → "Bắt đầu xác minh" → mở "Kiểm tra … yêu cầu có thể trùng" → "Đánh dấu trùng yêu cầu này" (chọn `TRNGDN0001`) → căn cứ đã điền sẵn → Xác nhận (hộp xác nhận duy nhất, giữ vì khó hoàn tác) | khoảng 5 | khoảng 2 giây mỗi bước |
+| 10.5–11.5 | **F. Lịch sử đội và kho.** Trang "Đội cứu hộ": các nhiệm vụ đã xong của một số đội, có cả nhiệm vụ thất bại do đội khác hoàn thành thay (mã `HSCV…`; hiển thị trên giao diện **chưa kiểm**). `vanhanh1` → Tổng quan: kho có đủ 8 loại hàng, **bộ sơ cứu ở Kho demo Đà Nẵng sắp hết** | 2–3 | tức thì |
+| 11.5–12 | **H. Quyên góp** (tùy chọn, chỉ nói nếu còn thời gian): khai → đếm (`kiemduyet1`) → duyệt (`nguoidan3`) → ghi sổ; khiếu nại: `kiemduyet3` đếm lại phiếu `GD7K2M02` | nhiều | 1–3 giây mỗi bước |
 
 **Ghi chú nói khi demo:** AI chỉ gợi ý, con người quyết định ưu tiên và giao đội. Điểm phù hợp chỉ để tham khảo. Tự đóng SOS và tự giao đội nhì là tiện ích cho điều phối viên đang mở hồ sơ, không phải hệ thống tự điều động.
 
 **Đã kiểm trên prod trong đợt test:** A, B, C (kể cả tự làm mới danh sách), D (nút "Bắt đầu xác minh" và đánh dấu trùng), E với đội ngoài, F, G, H (khai, đếm, duyệt, ghi sổ, khiếu nại; đếm lại với **số khác** trả 200 và điều chỉnh tồn sau bản sửa), I, J, K (mọi menu và tab ở 1920×1080 và 1366×768).
-**Đã kiểm trên prod ngày 2026-12-09 (sau khi reset-demo):** SOS đơn giao đội app (`C48HN00001`, 1 bấm giao, đội báo xong, SOS tự đóng sau ~4 giây); giao đội ngoài (`C48GA00001`, 4 bước tiến độ, tự đóng ngay); gộp tuyến 3 SOS (`C48GA00002`–`00004`, tính tuyến ~11 giây, ghi 3 điểm, cả 3 SOS tự đóng); gộp trùng (`C48TA00002` → `C48TA00001`, căn cứ điền sẵn); người dân gửi SOS (~1,3 giây). Bảng hàng đợi đã vừa màn 1366px.
+**Đã kiểm trên prod ngày 2026-12-09 (sau khi reset-demo):** SOS đơn giao đội app (`APPHN00001`, 1 bấm giao, đội báo xong, SOS tự đóng sau ~4 giây); giao đội ngoài (`GHEPDN0001`, 4 bước tiến độ, tự đóng ngay); gộp tuyến 3 SOS (`GHEPDN0002`–`00004`, tính tuyến ~11 giây, ghi 3 điểm, cả 3 SOS tự đóng); gộp trùng (`TRNGDN0002` → `TRNGDN0001`, căn cứ điền sẵn); người dân gửi SOS (~1,3 giây). Bảng hàng đợi đã vừa màn 1366px.
 
-**Chưa kiểm:** gộp tuyến cho đội dùng app (`C48GH…`), `coord3` nhận điều phối vào thẳng hàng đợi, trang "Đội cứu hộ" với lịch sử `C48HS…`. Nhóm đã dùng khi thử (`C48GA`, `C48GB00001`, `C48HN00001`, `C48TA00002`) chỉ trở lại sau reset-demo; dùng nhóm dự phòng `C48GB00002`–`00003`, `C48TB`, `C48GH` cho buổi thật.
+**Chưa kiểm:** gộp tuyến cho đội dùng app (`GHEPHN…`), `dieuphoiphu2` nhận điều phối vào thẳng hàng đợi, trang "Đội cứu hộ" với lịch sử `HSCV…`. Nhóm đã dùng khi thử (`GHEPDN`, `GHEPDP0001`, `APPHN00001`, `TRNGDN0002`) chỉ trở lại sau reset-demo; dùng nhóm dự phòng `GHEPDP0002`–`00003`, `TRNGHN`, `GHEPHN` cho buổi thật.
 
 # 5. Phương án dự phòng
 
 | Nếu lỗi ở | Chuyển sang |
 |---|---|
-| Gộp trùng `C48TA…` (không thấy nút, danh sách trống) | `C48TB00001`–`00003`; hoặc `C48SEED0011` (lọc "Đang xác minh", gốc `C48TR000310`); hoặc `C48TR000119`–`121` |
-| Gộp tuyến `C48GA…` (không có đội, tính tuyến lỗi) | `C48GB00001`–`00003`; đội ngoài khác: Xuồng / Cơ động / Quân đội Đà Nẵng, Đội dự phòng GA1–2; hoặc gộp `C48GH…` bằng `vol_leader3` |
+| Gộp trùng `TRNGDN…` (không thấy nút, danh sách trống) | `TRNGHN0001`–`00003`; hoặc `C48SEED0011` (lọc "Đang xác minh", gốc `HATNH00010`); hoặc `DANANG0019`–`0021` |
+| Gộp tuyến `GHEPDN…` (không có đội, tính tuyến lỗi) | `GHEPDP0001`–`00003`; đội ngoài khác: Xuồng / Cơ động / Quân đội Đà Nẵng, Đội dự phòng GA1–2; hoặc gộp `GHEPHN…` bằng `doitruong3` |
 | Tính tuyến thất bại nhiều lần | Giao từng SOS riêng (bỏ "Gộp thêm SOS"). Thông báo "Chưa tính được tuyến nhiệm vụ" chỉ là cảnh báo, không chặn giao |
-| Đội app không nhận được nhiệm vụ | F5 trang `vol_leader3`; đổi `C48HN00002`; hoặc giao **đội ngoài** cho `C48ST00004` |
+| Đội app không nhận được nhiệm vụ | F5 trang `doitruong3`; đổi `APPHN00002`; hoặc giao **đội ngoài** cho `STEP000004` |
 | AI chậm hoặc không có | SOS seed không cần AI; "Xác nhận P… và chọn đội" dùng gợi ý theo quy tắc |
-| Gửi SOS mới lỗi (GPS, địa chỉ) | Dùng `C48HN00003` (đã có sẵn), tiếp từ bước xác minh; hoặc gõ địa chỉ khác |
+| Gửi SOS mới lỗi (GPS, địa chỉ) | Dùng `APPHN00003` (đã có sẵn), tiếp từ bước xác minh; hoặc gõ địa chỉ khác |
 | Đếm lại khiếu nại | Dùng phiếu `GD7K2M02`; hoặc đếm lại cùng số / "Đã giải quyết xong"; hoặc chỉ demo tới "ghi sổ" |
 | Đăng nhập bị giới hạn | Dùng các tab đã đăng nhập sẵn; chờ 1 phút |
-| Đội trưởng không thấy đội | Dùng `vol_leader1` (Đội xuồng cứu hộ 1) hoặc `vol_leader_seed` (Cơ động Bắc) |
+| Đội trưởng không thấy đội | Dùng `doitruong1` (Đội xuồng cứu hộ 1) hoặc `doitruong5` (Cơ động Bắc) |
 
-Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`C48GA00001` là P1; đừng gộp thêm P1).
+Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`GHEPDN0001` là P1; đừng gộp thêm P1).
 
 # 6. Lỗi đã biết và cách né
 
-- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** (cũng xảy ra khi vị trí của ĐỘI cách đường trên 300 m, ví dụ Cơ động Đà Nẵng cũ cách 370 m, đã dời sau reset-demo; tạm thời chọn đội khác) ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `C48GB` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`C48GA`, `C48GH`) hoặc bỏ bớt SOS nằm xa đường.
+- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** (cũng xảy ra khi vị trí của ĐỘI cách đường trên 300 m, ví dụ Cơ động Đà Nẵng cũ cách 370 m, đã dời sau reset-demo; tạm thời chọn đội khác) ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `GHEPDP` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`GHEPDN`, `GHEPHN`) hoặc bỏ bớt SOS nằm xa đường.
 
-- **Hàng trong kho demo:** mỗi kho `Kho demo …` có đủ 8 loại hàng: gạo, mì gói, nước chai, chăn (500 mỗi loại), nước sạch đóng can (300), bộ sơ cứu (80), băng gạc y tế (60), màn chống muỗi (150). Riêng **bộ sơ cứu ở Kho demo Đà Nẵng chỉ còn 12** để cảnh báo sắp hết hàng hiện trên bảng của `ops_mgr`.
+- **Hàng trong kho demo:** mỗi kho `Kho demo …` có đủ 8 loại hàng: gạo, mì gói, nước chai, chăn (500 mỗi loại), nước sạch đóng can (300), bộ sơ cứu (80), băng gạc y tế (60), màn chống muỗi (150). Riêng **bộ sơ cứu ở Kho demo Đà Nẵng chỉ còn 12** để cảnh báo sắp hết hàng hiện trên bảng của `vanhanh1`.
 
 - **Cứu hộ / cứu trợ:** hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ, Cả hai) và ba nút lọc cùng tên. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100, chỉ tham khảo).
 - **Đội từ chối:** hiện dòng "Đội phù hợp nhì: … (điểm)" kèm nút "Giao đội nhì" (1 bấm). Công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" (mặc định tắt, lưu theo trình duyệt) sẽ tự giao khi điều phối viên đang mở hồ sơ SOS. Đã kiểm trên prod ngày 2026-12-09 (đội app từ chối → nút; đội ngoài từ chối với công tắc bật → tự giao đội kế). Lý do từ chối của đội app vẫn bắt buộc gõ.
@@ -143,9 +143,9 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 - Tự đóng SOS chạy trên giao diện điều phối: cần có điều phối viên đang mở hồ sơ SOS (hoặc tab Điều phối) lúc đội hoàn thành; nếu không, mở hồ sơ là tự đóng. Đã đổi nhưng **chưa kiểm trên prod** (cần chờ CI deploy).
 
 - Nút đăng nhập Google báo lỗi (origin chưa được thêm trong Google Cloud). Đăng nhập bằng tên đăng nhập.
-- Nhiệm vụ seed `NV-000000B1` của `vol_leader1` thiếu loại sự cố và vị trí (dữ liệu seed). Dùng `vol_leader3` cho đội dùng app.
+- Nhiệm vụ seed `NV-000000B1` của `doitruong1` thiếu loại sự cố và vị trí (dữ liệu seed). Dùng `doitruong3` cho đội dùng app.
 - Gợi ý AI của một số SOS seed khá chung chung (ví dụ P3 42/100 cho "kẹt trên mái nhà"): đó là nội dung mẫu, không phải AI thật; SOS gửi mới thì AI đánh giá đúng.
-- Thông báo "Chưa tính được tuyến nhiệm vụ" có thể hiện ở `coord1` nếu một lượt tính tuyến từng thất bại; chưa rõ nguyên nhân.
+- Thông báo "Chưa tính được tuyến nhiệm vụ" có thể hiện ở `dieuphoi1` nếu một lượt tính tuyến từng thất bại; chưa rõ nguyên nhân.
 - Console có 401 khi chưa đăng nhập hoặc token hết hạn: bình thường, chỉ thấy trong DevTools.
 - Màn hình thành công của khách chưa có nút "Theo dõi tiến độ" (người dân đã đăng nhập thì có): khách phải lưu mã.
 
@@ -153,15 +153,15 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 
 ### Điều phối viên chính / phụ
 - Cả hai đều là role `COORDINATOR`, không có role riêng (quyết định 26/11/2026).
-- **Chính** = `COORDINATOR` + scope `SYSTEM` (`coord1`, `coord_seed`): thấy toàn bộ SOS, xử lý SOS chưa thuộc chiến dịch hoặc trùng nhiều vùng (tab Phân vùng SOS), gắn chiến dịch, tạm dừng/tiếp tục/kết thúc chiến dịch, xem báo cáo và đội cứu hộ.
-- **Phụ** = `COORDINATOR` + scope `CAMPAIGN` không gắn chiến dịch (`coord2`, `coord3`, `coord_extra`): mở **Bản đồ điểm nóng**, tự chọn chiến dịch đang hoạt động (tối đa 3, phiên hết hạn sau 60 phút không hoạt động), rồi xác minh, đặt ưu tiên, giao đội và theo dõi SOS trong chiến dịch đó. Không thấy SOS chưa thuộc chiến dịch, không tạo hay quản lý chiến dịch, không xem báo cáo/đội, không có quyền Logistics. Chưa chọn chiến dịch thì danh sách SOS rỗng và thao tác trên SOS trả 403.
+- **Chính** = `COORDINATOR` + scope `SYSTEM` (`dieuphoi1`, `dieuphoi2`): thấy toàn bộ SOS, xử lý SOS chưa thuộc chiến dịch hoặc trùng nhiều vùng (tab Phân vùng SOS), gắn chiến dịch, tạm dừng/tiếp tục/kết thúc chiến dịch, xem báo cáo và đội cứu hộ.
+- **Phụ** = `COORDINATOR` + scope `CAMPAIGN` không gắn chiến dịch (`dieuphoiphu1`, `dieuphoiphu2`, `dieuphoiphu3`): mở **Bản đồ điểm nóng**, tự chọn chiến dịch đang hoạt động (tối đa 3, phiên hết hạn sau 60 phút không hoạt động), rồi xác minh, đặt ưu tiên, giao đội và theo dõi SOS trong chiến dịch đó. Không thấy SOS chưa thuộc chiến dịch, không tạo hay quản lý chiến dịch, không xem báo cáo/đội, không có quyền Logistics. Chưa chọn chiến dịch thì danh sách SOS rỗng và thao tác trên SOS trả 403.
 - Lịch sử: phụ chỉ xem lịch sử các chiến dịch mình đã từng điều phối và lịch sử điều phối của mình.
-- Database cũ cần `reset-demo --reset` (hoặc chạy migration + seed) để có `coord3`, `coord_extra`.
+- Database cũ cần `reset-demo --reset` (hoặc chạy migration + seed) để có `dieuphoiphu2`, `dieuphoiphu3`.
 
 ### Quản lý vận hành: scope chiến dịch và scope hệ thống
 - `OPERATIONS_MANAGER` có quyền tiếp nhận hiện vật, chuẩn bị/xuất/ghi nhận bàn giao phân phối, và yêu cầu điều chỉnh tồn kho. Quyền này được cấp theo một trong hai scope:
-  - **CAMPAIGN** (mặc định, mỗi grant gắn một chiến dịch): chỉ thao tác trên đợt quyên góp, chu kỳ cứu trợ và phân phối thuộc đúng chiến dịch đó. `ops_camp1` là tài khoản demo scope chiến dịch (chỉ thấy chiến dịch `c3`).
-  - **SYSTEM** (ngoại lệ, do ADMIN cấp và được ghi audit): áp dụng cho mọi chiến dịch. `ops_mgr` và `ops_seed` dùng scope này (hai tài khoản riêng để tách người điều xuất và người ghi nhận bàn giao).
+  - **CAMPAIGN** (mặc định, mỗi grant gắn một chiến dịch): chỉ thao tác trên đợt quyên góp, chu kỳ cứu trợ và phân phối thuộc đúng chiến dịch đó. `vanhanh_hcm` là tài khoản demo scope chiến dịch (chỉ thấy chiến dịch `c3`).
+  - **SYSTEM** (ngoại lệ, do ADMIN cấp và được ghi audit): áp dụng cho mọi chiến dịch. `vanhanh1` và `vanhanh2` dùng scope này (hai tài khoản riêng để tách người điều xuất và người ghi nhận bàn giao).
 - Quyền danh mục và tài sản (`CATALOG_MANAGE`, `ASSET_MANAGE`: kho, điểm cứu trợ, phương tiện, mặt hàng) chỉ dùng được với scope `SYSTEM`.
 - Phân tách nhiệm vụ: người lập phiếu phân phối không được tự duyệt (`SELF_APPROVAL_FORBIDDEN`); người đã điều xuất một phân phối không được ghi nhận bàn giao của chính phân phối đó (`SELF_HANDOFF_FORBIDDEN`). Kiểm đếm tiếp nhận và duyệt tiếp nhận do hai người khác nhau (`REVIEWER`).
 
@@ -171,15 +171,15 @@ Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response),
 
 | Đội | Đội trưởng | Thành viên | Khu vực |
 |---|---|---|---|
-| Đội xuồng cứu hộ 1 | `vol_leader1` | `vol_member1` | Hà Nội (đang có sẵn một nhiệm vụ) |
-| Đội y tế lưu động | `vol_leader2` | | Hà Nội |
-| Đội xuồng cứu hộ Bắc | `vol_leader3` | `vol_member3` | Hà Nội |
-| Đội cứu hộ cơ động Bắc | `vol_leader_seed` | | Hà Nội |
-| Đội cứu hộ địa hình Bắc 1 | `vol_climb_north1` | | Hà Nội |
-| Đội cứu hộ địa hình Bắc 2 | `vol_climb_north2` | | Hà Nội |
-| Đội cứu hộ đa năng Bắc | `vol_climb_north3` | | Hà Nội |
-| Đội cứu hộ đa năng Huế | `vol_hue_leader` | `vol_hue_member` | Huế |
-| Đội sơ cứu lưu động Nam | `vol_leader4` | `vol_member4` | TP. Hồ Chí Minh |
+| Đội xuồng cứu hộ 1 | `doitruong1` | Đội trưởng 1 | Thành viên đội 1 |
+| Đội y tế lưu động | `doitruong2` | | Hà Nội |
+| Đội xuồng cứu hộ Bắc | `doitruong3` | Đội trưởng 3 | Thành viên đội 3 |
+| Đội cứu hộ cơ động Bắc | `doitruong5` | | Hà Nội |
+| Đội cứu hộ địa hình Bắc 1 | `doitruong6` | | Hà Nội |
+| Đội cứu hộ địa hình Bắc 2 | `doitruong7` | | Hà Nội |
+| Đội cứu hộ đa năng Bắc | `doitruong8` | | Hà Nội |
+| Đội cứu hộ đa năng Huế | `doitruonghue` | Đội trưởng Huế | Huế |
+| Đội sơ cứu lưu động Nam | `doitruong4` | Đội trưởng 4 | Thành viên đội 4 |
 
 ### Đội ngoài hệ thống ở miền Trung (không đăng nhập, điều phối viên ghi tiến độ)
 

@@ -24,8 +24,8 @@ async function login(username) {
 }
 
 try {
-  const coord = await login('coord1');
-  const citizen = await login('citizen1');
+  const coord = await login('dieuphoi1');
+  const citizen = await login('nguoidan1');
   const campaigns = await api('response', 'campaigns?status=ACTIVE&limit=100', coord);
   const campaign = campaigns.items.find((item) => /Hồ Chí Minh/u.test(item.name));
   if (!campaign) throw new Error('No active Hồ Chí Minh campaign in local seed');

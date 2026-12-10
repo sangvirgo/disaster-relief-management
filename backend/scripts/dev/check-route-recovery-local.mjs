@@ -19,7 +19,7 @@ async function call(service, path, body, token, expected = 200, key = randomUUID
 const login = async username => (await call('identity','auth/login',{ username,password:config.SEED_PASSWORD,client_kind:'NATIVE' })).access_token;
 
 
-const coord=await login('coord1');
+const coord=await login('dieuphoi1');
 const mission='f203f79b-100b-4680-892b-2cf260754a29';
 const root=JSON.parse(readFileSync(new URL('../../../test-artifacts/route-recovery-ui.json',import.meta.url))).requests[0].id;
 const request=await call('response','requests/'+root,undefined,coord);
@@ -28,7 +28,7 @@ const supplies=await call('logistics','supply-requests?mission_id='+mission,unde
 
 const receipt=supplies.items.find(s=>s.routed_delivery);assert(receipt);
 if(process.argv.includes('--hand-over') && receipt.status==='READY'){
- await call('logistics','supply-requests/'+receipt.id+'/hand-over',{expected_version:receipt.version,pickup_code:receipt.pickup_code},await login('ops_mgr'));
+ await call('logistics','supply-requests/'+receipt.id+'/hand-over',{expected_version:receipt.version,pickup_code:receipt.pickup_code},await login('vanhanh1'));
  console.log('PASS: failed SOS back in TRIAGED with P1; warehouse handover completed through local API.');
 }else{
  const view=await call('response','missions/'+mission+'/route',undefined,coord);

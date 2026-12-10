@@ -74,9 +74,7 @@ type FastTrack = {
   reason_codes: string[];
 };
 const fastTrackBlockerLabels: Record<string, string> = {
-  PROXY_REPORT: 'SOS báo hộ — cần hai điều phối viên xác minh độc lập',
   REVIEW_LANE: 'Đang nằm trong nhóm cần rà soát (báo lặp hoặc báo hộ)',
-  PROXY_FLAGS: 'Có tín hiệu báo hộ bất thường',
   PENDING_SUPPLEMENT: 'Người báo vừa bổ sung thông tin chưa được đối chiếu',
   POSSIBLE_DUPLICATE: 'Có SOS cùng loại ở gần — cần kiểm tra trùng',
   URGENT_MEDICAL_REVIEW: 'Có dấu hiệu cấp cứu — điều phối viên cần tự đánh giá ngay',
@@ -1547,8 +1545,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </>}
                   {!ft.eligible && <VerifyPriorityAction requestId={detail.id} suggested={aiDone && ai.suggested_priority ? ai.suggested_priority : hasPrioritySuggestion ? ft.suggested_priority : undefined}
                     basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
-                    proxy={detail.report_mode === 'PROXY'} disabled={claimBlockedBy(detail, currentUserId)}
-                    concurrences={detail.timeline.items.filter(event => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId).map(event => ({ id: event.id, label: timeLabel(event.occurred_at) }))}
+                    disabled={claimBlockedBy(detail, currentUserId)}
                     onSuccess={() => { done(); changeTab('dispatch'); }} />}
                 </div>
               </section>
@@ -1627,33 +1624,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <div className="sos-tab-group sos-action-row" hidden={activeTab !== 'overview' || !['VERIFYING', 'VERIFIED'].includes(detail.status)}>
               {detail.status === 'VERIFYING' && (
                 <>
-                  {detail.report_mode === 'PROXY' && detail.timeline.items.some(event => event.event_type === 'VERIFICATION_STARTED' && event.actor_user_id === currentUserId) &&
-                    <p className="notice">{detail.timeline.items.some(event => event.event_type === 'CONCURRENCE' && event.actor_user_id && event.actor_user_id !== currentUserId)
-                      ? 'Đã có đồng xác nhận từ điều phối viên khác. Chọn lần đồng xác nhận trong bước Hoàn tất xác minh yêu cầu báo hộ; hệ thống sẽ kiểm tra lại căn cứ trước khi ghi nhận.'
-                      : 'Bạn đã mở xác minh hồ sơ này. Cần điều phối viên khác đối chiếu và đồng xác nhận trước khi bạn hoàn tất xác minh.'}</p>}
-                  {detail.report_mode === 'PROXY' && detail.timeline.items.some(event => event.event_type === 'CONCURRENCE' && event.actor_user_id === currentUserId) &&
-                    <p className="notice">Bạn đã đồng xác nhận hồ sơ này. Điều phối viên khác sẽ thực hiện bước xác minh cuối. Chỉ ghi lại đồng xác nhận khi cần cập nhật nội dung đã đối chiếu.</p>}
-                  {detail.report_mode === 'PROXY' &&
-                    !detail.timeline.items.some(event => event.event_type === 'VERIFICATION_STARTED' && event.actor_user_id === currentUserId) &&
-                    command({
-                      title: detail.timeline.items.some(event => event.event_type === 'CONCURRENCE' && event.actor_user_id === currentUserId)
-                        ? 'Ghi lại đồng xác nhận' : 'Điều phối viên thứ hai xác nhận',
-                      service: 'response',
-                      path: `/requests/${detail.id}/concur`,
-                      version: detail.version,
-                      fields: [
-                        {
-                          name: 'note',
-                          label: 'Thông tin bạn đã đối chiếu',
-                          type: 'textarea',
-                          required: true,
-                          maxLength: 1000,
-                          initialValue: 'Đã đối chiếu thông tin báo hộ với người báo.',
-                        },
-                      ],
-                    })}
-                  {detail.report_mode !== 'PROXY' &&
-                    command({
+                  {command({
                       title: 'Hoàn tất xác minh SOS',
                       service: 'response',
                       path: `/requests/${detail.id}/verify`,
@@ -1677,42 +1648,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                             .filter((item) => item.state === 'READY')
                             .map((item) => item.id), ...uploadedIds],
                         },
-                      }),
-                    })}
-                  {detail.report_mode === 'PROXY' &&
-                    detail.timeline.items.some((event) => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId) &&
-                    command({
-                      title: 'Hoàn tất xác minh yêu cầu báo hộ',
-                      service: 'response',
-                      path: `/requests/${detail.id}/verify`,
-                      version: detail.version,
-                      fields: [
-                        {
-                          name: 'concurrence_event_id',
-                          label: 'Lần đồng xác nhận',
-                          type: 'select',
-                          searchable: true,
-                          required: true,
-                          options: detail.timeline.items
-                            .filter((event) => event.event_type === 'CONCURRENCE' && event.actor_user_id !== currentUserId)
-                            .map((event) => ({
-                              value: event.id,
-                              label: `${timeLabel(event.occurred_at)} · ${event.id.slice(0, 8)}`,
-                            })),
-                        },
-                        {
-                          name: 'reason',
-                          label: 'Lý do xác minh',
-                          type: 'textarea',
-                          required: true,
-                          maxLength: 1000,
-                          initialValue: 'Hai điều phối viên đã đối chiếu độc lập, thông tin khớp.',
-                        },
-                      ],
-                      build: (values) => ({
-                        basis: 'TWO_COORDINATOR_JUDGMENT',
-                        concurrence_event_id: values.concurrence_event_id,
-                        reason: values.reason,
                       }),
                     })}
                   {duplicateError && (
@@ -1934,7 +1869,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, ((routePick ? routePick.items?.length : candidates?.items.length) || 0) - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < ((routePick ? routePick.items?.length : candidates?.items.length) || 0)} loading={candidateLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />
                   </>}
                   {!detail.active_missions?.items.length &&
-                    <MissionPlanner key={detail.id} anchor={detail} currentUserId={currentUserId}
+                    <MissionPlanner key={detail.id} anchor={detail}
                       candidates={candidates?.items ?? null} onOffered={done} onRouteChange={setRoutePick} forceRoute={routeRequestedFor === detail.id} />}
                   <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition || Boolean(user && isSubCoordinator(user))} onChanged={() => setDetailRevision((value) => value + 1)}
                     sosMissions={detail.active_missions?.items ?? []}

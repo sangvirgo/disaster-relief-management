@@ -52,13 +52,9 @@ export class RequestOperationsFastTrackService {
           `SELECT model,status,request_version,input_hash,risk_score,reason_codes,extracted_json,review_status
              FROM ai_advisory WHERE request_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, [row.id],
         ) as Array<Record<string, unknown>>;
-        const flagRows = await manager.query(
-          `SELECT jsonb_array_length(coalesce(payload->'flags','[]'::jsonb)) AS flags FROM request_event
-            WHERE request_id=$1 AND event_type='PROXY_ACTIVITY_FLAG' ORDER BY occurred_at DESC,id DESC LIMIT 1`, [row.id],
-        ) as Array<{ flags: number }>;
         const assessment = assessFastTrack({
-          status: row.status, reportMode: row.report_mode, reviewLane: row.review_lane,
-          proxyFlagCount: Number(flagRows[0]?.flags ?? 0), peopleAffected: facts.peopleAffected,
+          status: row.status, reviewLane: row.review_lane,
+          peopleAffected: facts.peopleAffected,
           declaredDanger: row.reporter_declared_danger,
           ruleAdvisory: ruleAdvisory(facts),
           aiAdvisory: aiPriorityAdvisory(currentAiAdvisory(aiRows[0], facts, Number(row.work_cycle))),

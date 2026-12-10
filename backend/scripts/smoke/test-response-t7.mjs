@@ -135,8 +135,8 @@ try {
   await responseDb.query("INSERT INTO incident_category (code,display_name) VALUES ('T7_FLOOD','Lũ lụt') ON CONFLICT (code) DO NOTHING");
 
   const reporter = await registerAndLogin('reporter');
-  const coordinator = await registerAndLogin('coord1', 'COORDINATOR');
-  const secondCoordinator = await registerAndLogin('coord2', 'COORDINATOR');
+  const coordinator = await registerAndLogin('dieuphoi1', 'COORDINATOR');
+  const secondCoordinator = await registerAndLogin('dieuphoiphu1', 'COORDINATOR');
   const outOfScopeUser = await registerAndLogin('other');
 
   const self = await createRequest(reporter, 'SELF', selfBody([105.1, 15.1], '+84912345678'));

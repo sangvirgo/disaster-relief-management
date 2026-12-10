@@ -235,7 +235,7 @@ try {
   const fieldRecorder = await cloneAndLogin('field', ['COORDINATOR', 'OPERATIONS_MANAGER'], staff);
   const secondRecorder = await cloneAndLogin('field2', ['OPERATIONS_MANAGER'], staff);
   const returner = await cloneAndLogin('returner', ['OPERATIONS_MANAGER'], staff);
-  const secondReviewer = await cloneAndLogin('reviewer2', ['COORDINATOR', 'REVIEWER'], staff);
+  const secondReviewer = await cloneAndLogin('kiemduyet2', ['COORDINATOR', 'REVIEWER'], staff);
   const reporter = await cloneAndLogin('reporter', [], staff);
 
   const itemType = await command(logisticsUrl, 'item-types', staff, {

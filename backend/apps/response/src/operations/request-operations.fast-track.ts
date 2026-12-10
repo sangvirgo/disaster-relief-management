@@ -8,9 +8,7 @@ import type { AiPriorityAdvisory } from '../ai/ai-priority-advisory';
 
 export type FastTrackBlocker =
   | 'STATE_NOT_FAST_TRACKABLE'
-  | 'PROXY_REPORT'
   | 'REVIEW_LANE'
-  | 'PROXY_FLAGS'
   | 'INSUFFICIENT_DATA'
   | 'URGENT_MEDICAL_REVIEW'
   | 'PENDING_SUPPLEMENT'
@@ -39,9 +37,7 @@ export interface FastTrackAssessment {
 
 export interface FastTrackInput {
   status: string;
-  reportMode: string;
   reviewLane: string;
-  proxyFlagCount: number;
   peopleAffected: number | null;
   declaredDanger?: boolean;
   ruleAdvisory: RuleAdvisory;
@@ -74,9 +70,7 @@ export function ruleAdvisory(facts: RiskFacts): RuleAdvisory {
 export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
   const blockers: FastTrackBlocker[] = [];
   if (!['SUBMITTED', 'VERIFYING'].includes(input.status)) blockers.push('STATE_NOT_FAST_TRACKABLE');
-  if (input.reportMode !== 'SELF') blockers.push('PROXY_REPORT');
   if (input.reviewLane !== 'NORMAL') blockers.push('REVIEW_LANE');
-  if (input.proxyFlagCount > 0) blockers.push('PROXY_FLAGS');
   if (input.pendingSupplement) blockers.push('PENDING_SUPPLEMENT');
   if (input.possibleDuplicate) blockers.push('POSSIBLE_DUPLICATE');
 

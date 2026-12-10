@@ -38,11 +38,11 @@ async function waitRoute(token, missionId) {
 }
 try {
   const admin = await login('admin');
-  const coord = await login('coord1');
-  const citizen = await login('citizen1');
-  const leader = await login('vol_free2');
-  const outsider = await login('citizen2');
-  const operations = await login('ops_mgr');
+  const coord = await login('dieuphoi1');
+  const citizen = await login('nguoidan1');
+  const leader = await login('tinhnguyen2');
+  const outsider = await login('nguoidan2');
+  const operations = await login('vanhanh1');
   const campaigns = await call('response', 'campaigns?status=ACTIVE&limit=100', coord);
   const campaign = campaigns.items.find((item) => /Hồ Chí Minh/u.test(item.name));
   if (!campaign) throw new Error('No active Hồ Chí Minh campaign');

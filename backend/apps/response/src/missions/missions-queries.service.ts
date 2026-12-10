@@ -187,7 +187,7 @@ export class MissionsQueriesService {
     return {
       items: page.map((row) => {
         const isLeader = leaderTeams.has(row.team_id);
-        return missionView(row, isLeader, isLeader && row.team_status === 'ACTIVE' && row.team_reporting_mode === 'APP');
+        return missionView(row, isLeader, isLeader && row.team_status === 'ACTIVE');
       }),
       more,
       ...(next ? { cursor: encodeKeysetCursor([next.cursor_created_at], next.id, filters) } : {}),
@@ -223,7 +223,7 @@ export class MissionsQueriesService {
       ) as Promise<Array<Record<string, unknown>>> : Promise.resolve([]),
     ]);
     return {
-      ...missionView(row, includeContacts, isLeader && row.team_status === 'ACTIVE' && row.team_reporting_mode === 'APP'),
+      ...missionView(row, includeContacts, isLeader && row.team_status === 'ACTIVE'),
       can_record_on_behalf: canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', row),
       team: {
         id: row.team_id, name: row.team_name, reporting_mode: row.team_reporting_mode,

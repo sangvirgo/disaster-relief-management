@@ -25,7 +25,7 @@ async function login(username) {
   return result.access_token;
 }
 
-const coordinator = await login('coord1');
+const coordinator = await login('dieuphoi1');
 const created = existingRequestId ? { id: existingRequestId } : await call(response, 'requests', 'POST', {
   incident_category_code: 'FLOOD',
   description: vulnerable
@@ -35,7 +35,7 @@ const created = existingRequestId ? { id: existingRequestId } : await call(respo
   reporter_declared_danger: true, needs_rescue: true, needs_relief_supplies: true,
   relief_items_text: vulnerable ? 'Cần đồ ăn cho trẻ em và nước uống.' : 'Cần nước uống và chăn.',
   location: { type: 'Point', coordinates: [107.5909, 16.4637], source: 'MANUAL_PIN' },
-}, await login('citizen1'));
+}, await login('nguoidan1'));
 console.log(`SOS_LOCAL id=${created.id} code=${created.tracking_code ?? 'none'}`);
 
 for (let attempt = 0; attempt < 30; attempt++) {

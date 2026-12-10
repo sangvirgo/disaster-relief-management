@@ -339,7 +339,7 @@ test('complete main script chain carries actor tokens, IDs and versions without 
     if (operation === 'getMission') assert.equal(actor, runner.values.get('demoLeaderUsername'));
     if (item !== main.at(-1)) assert.notEqual(runner.next, null, item.name);
   }
-  assert.deepEqual(actors, ['admin', 'citizen1', 'coord1', runner.values.get('demoLeaderUsername'), 'coord1', 'citizen1']);
+  assert.deepEqual(actors, ['admin', 'nguoidan1', 'dieuphoi1', runner.values.get('demoLeaderUsername'), 'dieuphoi1', 'nguoidan1']);
   assert.equal(runner.next, null);
 });
 
@@ -364,8 +364,8 @@ test('leader mission read requires server-derived can_manage_mission', () => {
   }
 });
 test('PROXY captures the actual event_id contract for independent concurrence', () => {
-  assert.equal(JSON.parse(op(folder('PROXY'), 'login').request.body.raw).username, 'citizen3');
-  const runner = sandbox({ activeAccessToken: 'coord2', requestId: 'proxy-a', requestVersion: '4' });
+  assert.equal(JSON.parse(op(folder('PROXY'), 'login').request.body.raw).username, 'nguoidan3');
+  const runner = sandbox({ activeAccessToken: 'dieuphoiphu1', requestId: 'proxy-a', requestVersion: '4' });
   runner.send(op(folder('PROXY'), 'concurRequestVerification'), { id: 'proxy-a', version: 5, event_id: 'concurrence-a' });
   assert.equal(runner.failures.length, 0);
   assert.equal(runner.values.get('concurrenceEventId'), 'concurrence-a');

@@ -619,7 +619,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       [id],
     );
     if (!mission) throw new AppError('NOT_FOUND', { status: 404 });
-    const members = await this.db.query('SELECT member_role FROM team_member WHERE team_id=$1 AND user_id=$2 AND left_at IS NULL', [
+    const members = await this.db.query('SELECT tm.member_role,t.status FROM team_member tm JOIN rescue_team t ON t.id=tm.team_id WHERE tm.team_id=$1 AND tm.user_id=$2 AND tm.left_at IS NULL', [
       mission.team_id,
       session.userId,
     ]);
@@ -643,7 +643,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       route_revision: mission.route_revision,
       status: mission.status,
       version: mission.version,
-      can_manage: members[0]?.member_role === 'LEADER' || canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', mission),
+      can_manage: members[0]?.member_role === 'LEADER' && members[0]?.status === 'ACTIVE' || canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', mission),
       can_cancel: canAccessRequest(session, 'MISSION_ASSIGN', mission),
       can_closeout: canAccessRequest(session, 'REQUEST_RESOLVE', mission),
       on_behalf: members[0]?.member_role !== 'LEADER',
@@ -696,12 +696,12 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         await manager.query('SELECT id FROM assistance_request WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE', [requestIds]);
         await manager.query('SELECT t.id FROM rescue_team t JOIN mission m ON m.team_id=t.id WHERE m.id=$1 FOR SHARE OF t', [id]);
         const members = await manager.query(
-          `SELECT tm.member_role,t.reporting_mode,t.status FROM team_member tm
+          `SELECT tm.member_role,t.status FROM team_member tm
           JOIN rescue_team t ON t.id=tm.team_id JOIN mission m ON m.team_id=t.id
           WHERE m.id=$1 AND tm.user_id=$2 AND tm.left_at IS NULL`,
           [id, session.userId],
         );
-        const leader = members[0]?.member_role === 'LEADER' && members[0]?.reporting_mode === 'APP' && members[0]?.status === 'ACTIVE';
+        const leader = members[0]?.member_role === 'LEADER' && members[0]?.status === 'ACTIVE';
         if (dto.action !== 'CANCEL' && !leader && (!canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', refs[0]) || !dto.recorded_basis || !dto.reported_by?.trim()))
           throw new AppError('FORBIDDEN', { status: 403 });
         const [mission] = await manager.query('SELECT * FROM mission WHERE id=$1 FOR UPDATE', [id]);

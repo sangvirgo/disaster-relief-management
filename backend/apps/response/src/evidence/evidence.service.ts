@@ -436,7 +436,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
         WHERE team_id=$1 AND user_id=$2 AND left_at IS NULL LIMIT 1`,
       [owner.team_id, session.userId],
     ) as Array<{ member_role: 'LEADER' | 'MEMBER' }>;
-    const isLeader = owner.team_reporting_mode === 'APP' && memberRows[0]?.member_role === 'LEADER';
+    const isLeader = memberRows[0]?.member_role === 'LEADER';
     const isScopedCoordinator = canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', owner);
     if (!isLeader && !isScopedCoordinator) throw new AppError('FORBIDDEN', { status: 403 });
     return owner;

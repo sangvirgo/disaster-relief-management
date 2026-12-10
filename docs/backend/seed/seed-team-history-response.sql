@@ -1,42 +1,42 @@
 -- Demo only: finished work history for some teams, so team pages and reports show missions that succeeded and failed.
--- 12 closed SOS (codes C48HS00001-12) owned by citizen1, spread over the last 1-5 days. A failed attempt is followed by a second
+-- 12 closed SOS (codes HSCV000001-12) owned by nguoidan1, spread over the last 1-5 days. A failed attempt is followed by a second
 -- team that completes the SOS, like a real reassignment. Additive and idempotent (skipped when the tracking code already exists).
 -- Teams are found by name, so a leg whose team does not exist is simply skipped.
 
 CREATE TEMP TABLE th_case (code text PRIMARY KEY, hub text, category text, age_h int, people int, note text) ON COMMIT DROP;
 INSERT INTO th_case VALUES
-  ('C48HS00001', 'DN', 'FLOOD',   110, 4, 'Nước ngập nhà, cả gia đình cần xuồng ra điểm an toàn.'),
-  ('C48HS00002', 'DN', 'FLOOD',   100, 3, 'Nước dâng nhanh quanh nhà, cần đưa người già đi sơ tán.'),
-  ('C48HS00003', 'DN', 'FLOOD',    90, 5, 'Hẻm ngập sâu, năm người chưa ra được.'),
-  ('C48HS00004', 'DN', 'MEDICAL',  80, 1, 'Người bị thương do ngã, cần sơ cứu và đưa đến trạm y tế.'),
-  ('C48HS00005', 'DN', 'MEDICAL',  70, 2, 'Hai người sốt cao sau khi lội nước, cần hỗ trợ y tế.'),
-  ('C48HS00006', 'DN', 'TRAPPED',  60, 2, 'Hai người kẹt trong nhà do nước ngập cổng.'),
-  ('C48HS00007', 'DN', 'TRAPPED',  50, 3, 'Ba người kẹt trên gác, nước chưa rút.'),
-  ('C48HS00008', 'DN', 'FLOOD',    40, 4, 'Nước vào nhà ven sông, cần hỗ trợ di dời.'),
-  ('C48HS00009', 'DN', 'FLOOD',    30, 3, 'Nhà bị cô lập bởi nước, cần xuồng.'),
-  ('C48HS00010', 'HN', 'FLOOD',    28, 4, 'Nước tràn vào sân, cần xuồng đưa gia đình ra đường lớn.'),
-  ('C48HS00011', 'HN', 'FLOOD',    20, 3, 'Ngõ ngập, người già khó di chuyển.'),
-  ('C48HS00012', 'HN', 'MEDICAL',  12, 1, 'Người cao tuổi khó thở, cần sơ cứu.');
+  ('HSCV000001', 'DN', 'FLOOD',   110, 4, 'Nước ngập nhà, cả gia đình cần xuồng ra điểm an toàn.'),
+  ('HSCV000002', 'DN', 'FLOOD',   100, 3, 'Nước dâng nhanh quanh nhà, cần đưa người già đi sơ tán.'),
+  ('HSCV000003', 'DN', 'FLOOD',    90, 5, 'Hẻm ngập sâu, năm người chưa ra được.'),
+  ('HSCV000004', 'DN', 'MEDICAL',  80, 1, 'Người bị thương do ngã, cần sơ cứu và đưa đến trạm y tế.'),
+  ('HSCV000005', 'DN', 'MEDICAL',  70, 2, 'Hai người sốt cao sau khi lội nước, cần hỗ trợ y tế.'),
+  ('HSCV000006', 'DN', 'TRAPPED',  60, 2, 'Hai người kẹt trong nhà do nước ngập cổng.'),
+  ('HSCV000007', 'DN', 'TRAPPED',  50, 3, 'Ba người kẹt trên gác, nước chưa rút.'),
+  ('HSCV000008', 'DN', 'FLOOD',    40, 4, 'Nước vào nhà ven sông, cần hỗ trợ di dời.'),
+  ('HSCV000009', 'DN', 'FLOOD',    30, 3, 'Nhà bị cô lập bởi nước, cần xuồng.'),
+  ('HSCV000010', 'HN', 'FLOOD',    28, 4, 'Nước tràn vào sân, cần xuồng đưa gia đình ra đường lớn.'),
+  ('HSCV000011', 'HN', 'FLOOD',    20, 3, 'Ngõ ngập, người già khó di chuyển.'),
+  ('HSCV000012', 'HN', 'MEDICAL',  12, 1, 'Người cao tuổi khó thở, cần sơ cứu.');
 
 -- Each leg is one mission; the last leg of every case completes it.
 CREATE TEMP TABLE th_leg (code text, seq int, team text, outcome text, note text, PRIMARY KEY (code, seq)) ON COMMIT DROP;
 INSERT INTO th_leg VALUES
-  ('C48HS00001', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã đưa cả gia đình ra điểm an toàn bằng xuồng.'),
-  ('C48HS00002', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã sơ tán người già và hai người thân đến nơi cao ráo.'),
-  ('C48HS00003', 1, 'Xuồng Đà Nẵng',    'FAILED',    'Xuồng không tiếp cận được hẻm vì dòng chảy mạnh và dây điện thấp.'),
-  ('C48HS00003', 2, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã đưa năm người ra khỏi hẻm bằng xuồng nhỏ.'),
-  ('C48HS00004', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã sơ cứu tại chỗ và đưa người bị thương đến trạm y tế.'),
-  ('C48HS00005', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã khám, cấp thuốc hạ sốt và hướng dẫn theo dõi.'),
-  ('C48HS00006', 1, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã phá cổng và đưa hai người ra ngoài an toàn.'),
-  ('C48HS00007', 1, 'Đội dự phòng GA2', 'FAILED',    'Không vào được nhà vì nước còn quá sâu, cần phương tiện lớn hơn.'),
-  ('C48HS00007', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã dùng xuồng lớn đưa ba người xuống an toàn.'),
-  ('C48HS00008', 1, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã di dời đồ đạc cần thiết và đưa bốn người sang nhà người thân.'),
-  ('C48HS00009', 1, 'Đội dự phòng GA1', 'FAILED',    'Không liên lạc được với người báo tại hiện trường, đội quay về.'),
-  ('C48HS00009', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã tìm thấy gia đình và đưa ra điểm tập kết.'),
-  ('C48HS00010', 1, 'Đội xuồng cứu hộ Bắc',     'COMPLETED', 'Đã đưa gia đình ra đường lớn bằng xuồng.'),
-  ('C48HS00011', 1, 'Đội cứu hộ đa năng Bắc',   'FAILED',    'Đường vào ngõ bị ngập sâu, đội không tiếp cận được bằng xe.'),
-  ('C48HS00011', 2, 'Đội xuồng cứu hộ Bắc',     'COMPLETED', 'Đã dùng xuồng đưa người già ra khỏi ngõ.'),
-  ('C48HS00012', 1, 'Đội cứu hộ đa năng Bắc',   'COMPLETED', 'Đã sơ cứu, người cao tuổi ổn định và được đưa đến trạm y tế.');
+  ('HSCV000001', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã đưa cả gia đình ra điểm an toàn bằng xuồng.'),
+  ('HSCV000002', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã sơ tán người già và hai người thân đến nơi cao ráo.'),
+  ('HSCV000003', 1, 'Xuồng Đà Nẵng',    'FAILED',    'Xuồng không tiếp cận được hẻm vì dòng chảy mạnh và dây điện thấp.'),
+  ('HSCV000003', 2, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã đưa năm người ra khỏi hẻm bằng xuồng nhỏ.'),
+  ('HSCV000004', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã sơ cứu tại chỗ và đưa người bị thương đến trạm y tế.'),
+  ('HSCV000005', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã khám, cấp thuốc hạ sốt và hướng dẫn theo dõi.'),
+  ('HSCV000006', 1, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã phá cổng và đưa hai người ra ngoài an toàn.'),
+  ('HSCV000007', 1, 'Đội dự phòng GA2', 'FAILED',    'Không vào được nhà vì nước còn quá sâu, cần phương tiện lớn hơn.'),
+  ('HSCV000007', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã dùng xuồng lớn đưa ba người xuống an toàn.'),
+  ('HSCV000008', 1, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã di dời đồ đạc cần thiết và đưa bốn người sang nhà người thân.'),
+  ('HSCV000009', 1, 'Đội dự phòng GA1', 'FAILED',    'Không liên lạc được với người báo tại hiện trường, đội quay về.'),
+  ('HSCV000009', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã tìm thấy gia đình và đưa ra điểm tập kết.'),
+  ('HSCV000010', 1, 'Đội xuồng cứu hộ Bắc',     'COMPLETED', 'Đã đưa gia đình ra đường lớn bằng xuồng.'),
+  ('HSCV000011', 1, 'Đội cứu hộ đa năng Bắc',   'FAILED',    'Đường vào ngõ bị ngập sâu, đội không tiếp cận được bằng xe.'),
+  ('HSCV000011', 2, 'Đội xuồng cứu hộ Bắc',     'COMPLETED', 'Đã dùng xuồng đưa người già ra khỏi ngõ.'),
+  ('HSCV000012', 1, 'Đội cứu hộ đa năng Bắc',   'COMPLETED', 'Đã sơ cứu, người cao tuổi ổn định và được đưa đến trạm y tế.');
 
 CREATE TEMP TABLE th_sos ON COMMIT DROP AS
 SELECT c.*,

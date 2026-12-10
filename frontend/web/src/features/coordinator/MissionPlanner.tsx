@@ -86,7 +86,6 @@ const errors: Record<string, string> = {
 export function MissionPlanner<T extends RouteTeam>({
   anchor,
   candidates,
-  currentUserId,
   onOffered,
   onRouteChange,
   forceRoute = false,
@@ -94,7 +93,6 @@ export function MissionPlanner<T extends RouteTeam>({
   forceRoute?: boolean;
   anchor: Sos;
   candidates: T[] | null;
-  currentUserId: string;
   onOffered: () => void;
   onRouteChange: (route: RoutePick<T> | null) => void;
 }) {
@@ -476,7 +474,6 @@ export function MissionPlanner<T extends RouteTeam>({
       {reviewId && (
         <QuickSosReview
           id={reviewId}
-          userId={currentUserId}
           onClose={() => setReviewId('')}
           onReady={(sos) => {
             setSelected((current) =>
@@ -506,12 +503,10 @@ export function MissionPlanner<T extends RouteTeam>({
 
 function QuickSosReview({
   id,
-  userId,
   onClose,
   onReady,
 }: {
   id: string;
-  userId: string;
   onClose: () => void;
   onReady: (s: Sos) => void;
 }) {
@@ -535,7 +530,6 @@ function QuickSosReview({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [priority, setPriority] = useState('');
   const [reason, setReason] = useState('');
-  const [concurrence, setConcurrence] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const keys = useRef(new Map<string, { body: string; key: string }>());
@@ -596,21 +590,15 @@ function QuickSosReview({
             return api<T>('response', path, { method: 'POST', body, idempotencyKey: key });
           },
           id,
-          detail.report_mode === 'PROXY'
-            ? {
-                basis: 'TWO_COORDINATOR_JUDGMENT',
-                concurrence_event_id: concurrence,
-                reason: reason.trim(),
-              }
-            : {
-                basis: 'EVIDENCE_REVIEWED',
-                reason: reason.trim(),
-                source_refs: {
-                  evidence_ids: detail.evidence.items
-                    .filter((e) => e.state === 'READY')
-                    .map((e) => e.id),
-                },
-              },
+          {
+            basis: 'EVIDENCE_REVIEWED',
+            reason: reason.trim(),
+            source_refs: {
+              evidence_ids: detail.evidence.items
+                .filter((e) => e.state === 'READY')
+                .map((e) => e.id),
+            },
+          },
           { priority, priority_basis: 'COMPLETE', reason: reason.trim() }
         );
       const fresh = await api<Detail>('response', '/requests/' + id);
@@ -622,10 +610,6 @@ function QuickSosReview({
       setBusy(false);
     }
   }
-  const concurrences =
-    detail?.timeline.items.filter(
-      (e) => e.event_type === 'CONCURRENCE' && e.actor_user_id !== userId
-    ) || [];
   return (
     <SosDrawer
       nested
@@ -694,25 +678,6 @@ function QuickSosReview({
                   ))}
                 </Dropdown>
               </label>
-              {detail.report_mode === 'PROXY' &&
-                ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (
-                  <label>
-                    Đồng xác nhận của điều phối viên khác
-                    <Dropdown value={concurrence} onChange={(e) => setConcurrence(e.target.value)}>
-                      <option value="">Chọn đồng xác nhận</option>
-                      {concurrences.map((c, i) => (
-                        <option key={c.id} value={c.id}>
-                          Đồng xác nhận {i + 1}
-                        </option>
-                      ))}
-                    </Dropdown>
-                    {!concurrences.length && (
-                      <small>
-                        Cần điều phối viên khác đồng xác nhận trước. Mở hồ sơ đầy đủ để xử lý.
-                      </small>
-                    )}
-                  </label>
-                )}
               <label>
                 Nội dung đã đối chiếu và lý do chọn ưu tiên
                 <textarea
@@ -730,11 +695,7 @@ function QuickSosReview({
             disabled={
               busy ||
               (detail.status !== 'TRIAGED' &&
-                (!priority ||
-                  !reason.trim() ||
-                  (detail.report_mode === 'PROXY' &&
-                    ['SUBMITTED', 'VERIFYING'].includes(detail.status) &&
-                    !concurrence)))
+                (!priority || !reason.trim()))
             }
             onClick={() => void save()}
           >

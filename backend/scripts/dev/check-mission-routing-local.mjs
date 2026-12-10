@@ -17,7 +17,7 @@ async function call(service, path, body, token, expected = 200, key = randomUUID
   return value;
 }
 const login = async username => (await call('identity','auth/login',{ username,password:config.SEED_PASSWORD,client_kind:'NATIVE' })).access_token;
-const coord = await login('coord1');
+const coord = await login('dieuphoi1');
 if(process.argv.includes('--resume')) {
   const state=JSON.parse(readFileSync(artifact));
   let view=await call('response',`missions/${state.mission_id}/route`,undefined,coord);
@@ -33,7 +33,7 @@ if(process.argv.includes('--resume')) {
         let supplies=await call('logistics','supply-requests?mission_id='+state.mission_id,undefined,coord);
         let receipt=supplies.items.find(s=>s.request_id===target.request_id && ['READY','HANDED_OVER'].includes(s.status));
         if(!receipt) receipt=await call('logistics','supply-requests',{mission_id:state.mission_id,request_id:target.request_id,warehouse_id:view.route.supply_plan.warehouse.id,lines:target.lines},coord,201);
-        if(receipt.status==='READY')await call('logistics','supply-requests/'+receipt.id+'/hand-over',{expected_version:receipt.version,pickup_code:receipt.pickup_code},await login('ops_mgr'));
+        if(receipt.status==='READY')await call('logistics','supply-requests/'+receipt.id+'/hand-over',{expected_version:receipt.version,pickup_code:receipt.pickup_code},await login('vanhanh1'));
       }
       const fulfillment=await call('logistics','requests/'+state.requests[2].id+'/fulfillment',undefined,coord);
       assert(fulfillment.needs.some(n=>Number(n.issued_unsettled)===1 && Number(n.delivered)===0),'Warehouse pickup must not count as delivery');
@@ -52,7 +52,7 @@ if(process.argv.includes('--resume')) {
   process.exit(0);
 }
 if (process.argv.includes('--prepare')) {
-  const citizen = await login('citizen1');
+  const citizen = await login('nguoidan1');
   const campaigns = await call('response','campaigns?status=ACTIVE&limit=100',undefined,coord);
   const campaign = campaigns.items.find(c => /Hồ Chí Minh/i.test(c.name)) || campaigns.items[0];
   assert(campaign,'An active campaign is required');
@@ -111,7 +111,7 @@ if (process.argv.includes('--prepare')) {
           await call('response', 'missions/'+mission.id+'/route-actions',{expected_version:view.version,action:'COMPLETE_STOP',stop_id:stop.id,recorded_basis:'PHONE',reported_by:'Đội diễn tập',note:'Chưa lấy hàng, kiểm tra chặn chuyển điểm.'},coord,409);
           for(const target of view.route.supply_plan.targets) {
             const supply=await call('logistics','supply-requests',{mission_id:mission.id,request_id:target.request_id,warehouse_id:view.route.supply_plan.warehouse.id,lines:target.lines},coord,201);
-            await call('logistics','supply-requests/'+supply.id+'/hand-over',{expected_version:supply.version,pickup_code:supply.pickup_code},await login('ops_mgr'));
+            await call('logistics','supply-requests/'+supply.id+'/hand-over',{expected_version:supply.version,pickup_code:supply.pickup_code},await login('vanhanh1'));
           }
           const fulfillment=await call('logistics', 'requests/'+state.requests[2].id+'/fulfillment',undefined,coord);
           assert.equal(JSON.stringify(fulfillment).includes('"issued_unsettled":"1"'),true,'Pickup must remain unsettled until SOS delivery');

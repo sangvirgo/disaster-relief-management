@@ -20,7 +20,7 @@ const login = async username => (await call('identity','auth/login',{ username,p
 
 
 const missionId='d12df61e-0cc4-436c-9cc5-dadf1a92f862';
-const token=await login('coord1');
+const token=await login('dieuphoi1');
 const d=await call('response','mission-drafts/21992679-02f8-40a5-a43b-4ba8b672b7ab',undefined,token);
 const v=await call('response',`missions/${missionId}/route`,undefined,token);
 assert.equal(d.status,'OFFERED');
@@ -32,13 +32,13 @@ assert.equal(v.route_revision,2);
 assert.equal(v.route.stops.length,1);
 assert(d.route.geometry.coordinates.length>10);
 assert.equal(d.route.stops[0].priority,'P1');
-const leader=await login('vol_leader3');
+const leader=await login('doitruong3');
 const receipts=await call('logistics',`supply-requests?mission_id=${missionId}`,undefined,leader);
 assert.equal(receipts.items.length,2);
 assert(receipts.items.every(s=>s.status==='HANDED_OVER' && s.delivered_at && s.has_shortfall));
 const rice=receipts.items.flatMap(s=>s.lines).filter(l=>l.item_id==='00000000-0000-4000-8000-0000000a1001');
 assert.equal(rice.reduce((n,l)=>n+Number(l.shortfall_quantity),0),122);
-const ops=await login('ops_mgr');
+const ops=await login('vanhanh1');
 const stock=await call('logistics','stock?warehouse_id=00000000-0000-4000-8000-0000000a2010&limit=20',undefined,ops);
 const riceStock=stock.items.find(s=>s.item_id==='00000000-0000-4000-8000-0000000a1001');
 const waterStock=stock.items.find(s=>s.item_id==='00000000-0000-4000-8000-0000000a1003');

@@ -20,4 +20,4 @@ const login = async username => (await call('identity','auth/login',{ username,p
 
 
 
-for(const user of ['vol_leader3','vol_leader4','vol_leader_seed']) {const token=await login(user);const teams=await call('response','teams?limit=10',undefined,token);console.log(user,JSON.stringify(teams));}
+for(const user of ['doitruong3','doitruong4','doitruong5']) {const token=await login(user);const teams=await call('response','teams?limit=10',undefined,token);console.log(user,JSON.stringify(teams));}

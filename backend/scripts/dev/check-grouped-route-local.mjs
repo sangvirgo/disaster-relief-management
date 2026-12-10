@@ -19,9 +19,9 @@ async function call(service, path, token, body, expected = 200, method) {
 }
 const login = async username => (await call('identity', 'auth/login', null,
   { username, password: env.SEED_PASSWORD, client_kind: 'NATIVE' })).access_token;
-const coord = await login('coord1');
-const leader = await login('vol_leader4');
-const operations = await login('ops_mgr');
+const coord = await login('dieuphoi1');
+const leader = await login('doitruong4');
+const operations = await login('vanhanh1');
 const campaignId = '00000000-0000-4000-8000-0000000000c3';
 const teamId = '00000000-0000-4000-8000-0000000000aa';
 const partial = process.argv.includes('--partial');

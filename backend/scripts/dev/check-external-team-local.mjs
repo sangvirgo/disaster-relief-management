@@ -20,9 +20,9 @@ async function call(service, path, token, method = 'GET', body, expected = 200, 
 async function login(username) {
   return (await call('identity', 'auth/login', null, 'POST', { username, password: config.SEED_PASSWORD, client_kind: 'NATIVE' })).access_token;
 }
-const coord = await login('coord1');
-const sub = await login('coord2');
-const citizen = await login('citizen1');
+const coord = await login('dieuphoi1');
+const sub = await login('dieuphoiphu1');
+const citizen = await login('nguoidan1');
 const uiRequest = process.argv.find(arg => arg.startsWith('--ui-request='))?.split('=')[1];
 const uiTeam = process.argv.find(arg => arg.startsWith('--ui-team='))?.split('=')[1];
 if (uiRequest && uiTeam) {
