@@ -116,7 +116,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
       {loading && !data && <Skeleton rows={2} label="Đang tải hàng cứu trợ…" />}
       {error && <p className="notice error" role="alert">{error}</p>}
       {data && open && <OpenRequest request={open} canCancel={canRequest} onChanged={() => setRevision((value) => value + 1)} />}
-      {!open && received && <div className="supply-received" role="status"><strong>✓ Đã nhận hàng cứu trợ</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
+      {!open && received && <div className="supply-received" role="status"><strong>{received.returns?.some(item => item.status === 'CONFIRMED') ? '✓ Kho đã nhận lại hàng chưa giao' : '✓ Đã nhận hàng cứu trợ'}</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
       {data?.can_settle && settlement && <SupplySettlement key={settlement.id} supply={settlement} missionStatus={missionStatus} onChanged={() => {
           announceSupplyUpdate(); setRevision(value => value + 1);
         }} />}
@@ -125,7 +125,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
           <p className="muted">
             {canRequest
               ? received ? 'Cần bổ sung thêm hàng cho nhiệm vụ?' : 'Chưa có yêu cầu hàng cứu trợ.'
-              : received ? (received.delivered_at ? 'Đội đã xác nhận giao hàng cho người cần hỗ trợ.' : 'Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.') : 'Chưa có yêu cầu hàng cứu trợ.'}
+              : received ? (received.returns?.some(item => item.status === 'CONFIRMED') ? 'Kho đã nhận lại hàng chưa giao.' : received.delivered_at ? 'Đội đã xác nhận giao hàng cho người cần hỗ trợ.' : 'Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.') : 'Chưa có yêu cầu hàng cứu trợ.'}
           </p>
           {canRequest && <Button variant={collapseOptionalRequest ? 'secondary' : 'primary'} onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
         </div>

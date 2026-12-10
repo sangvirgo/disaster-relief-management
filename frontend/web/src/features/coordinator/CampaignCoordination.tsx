@@ -58,6 +58,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
   const [refresh, setRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [managementOpen, setManagementOpen] = useState(false);
+  const [createCampaignRequest, setCreateCampaignRequest] = useState(0);
   const [overviewPage, setOverviewPage] = useState(0);
   const [overviewSearch, setOverviewSearch] = useState('');
   const [overviewStatus, setOverviewStatus] = useState('');
@@ -178,6 +179,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
               <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Làm mới</button>
               {!isScopedCoordinator && <button type="button" className="button secondary" aria-expanded={managementOpen} aria-controls="campaign-management-panel"
                 onClick={() => setManagementOpen((value) => !value)}>{managementOpen ? 'Ẩn quản lý' : 'Quản lý chiến dịch'}</button>}
+              {!isScopedCoordinator && <button type="button" className="button primary" onClick={() => { setManagementOpen(true); setCreateCampaignRequest(value => value + 1); }}>Tạo chiến dịch</button>}
             </>} />
 
           {filteredCampaigns.length > 0 ? <div className="campaign-overview__table-scroll" role="region" aria-label="Tình hình các chiến dịch" tabIndex={0}>
@@ -217,7 +219,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
             count={visibleCampaigns.length} noun="chiến dịch" />
 
           {!isScopedCoordinator && <div id="campaign-management-panel" className="campaign-overview__expanded" hidden={!managementOpen}>
-            {managementOpen && <Campaigns canManage canSetup />}
+            {managementOpen && <Campaigns canManage canSetup createRequest={createCampaignRequest} />}
           </div>}
         </section>
       </div>

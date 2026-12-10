@@ -22,7 +22,13 @@
 .sos-weather-forecast > summary { cursor: pointer; color: #285dab; font-weight: 600; }
 .location-idle-status { margin: 6px 0; color: #45617f; font-size: 12px; }
 @media (max-width: 719px) {
-  .sos-form .location-map-wrap { height: 280px; min-height: 280px; }
+  .content--sos .page-header__eyebrow,
+  .content--sos .page-header__copy > p { display: none; }
+  .sos-form .location-map-wrap { width: calc(100% + 36px); margin-inline: -18px; height: 350px; min-height: 350px; }
+  .sos-form .location-map-wrap > .location-map { height: 350px !important; }
+  .sos-form .rain-control,
+  .sos-form .weather-bar,
+  .sos-form .weather-note { display: none; }
   .sos-form .location-weather-overlay { display: none; }
   .sos-form .sos-weather-banner.card { padding: 12px; gap: 8px; }
   .sos-weather-body > strong { font-size: 13px; }

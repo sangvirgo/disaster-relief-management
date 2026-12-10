@@ -465,6 +465,8 @@ export class DonationReceiptsService {
         const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
         const receiptId = receipts[0]?.id;
         if (!receiptId) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        // Disputes on the same receipt must calculate against one committed stock position.
+        await manager.query('SELECT id FROM donation_receipt WHERE id=$1 FOR UPDATE', [receiptId]);
         const revisionRows = await manager.query('SELECT max(revision)::int AS revision FROM receipt_count WHERE receipt_id=$1', [receiptId]) as Array<{ revision: number | null }>;
         const revision = Number(revisionRows[0]?.revision ?? 0);
         if (!revision) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
@@ -504,9 +506,19 @@ export class DonationReceiptsService {
     requestedBy: string; reviewedBy: string;
   }): Promise<{ adjusted: number; manual: number }> {
     const posted = await manager.query(
-      `SELECT b.id AS balance_id,b.item_id,SUM(m.delta_on_hand)::text AS quantity,r.warehouse_id
-         FROM stock_movement m JOIN stock_balance b ON b.id=m.balance_id JOIN donation_receipt r ON r.id=m.receipt_id
-        WHERE m.receipt_id=$1 GROUP BY b.id,b.item_id,r.warehouse_id`,
+      `WITH receipt_movements AS (
+         SELECT balance_id,delta_on_hand FROM stock_movement WHERE receipt_id=$1
+         UNION ALL
+         SELECT m.balance_id,m.delta_on_hand
+           FROM donation_dispute d
+           JOIN stock_adjustment a ON a.reason='Đếm lại theo khiếu nại ' || d.id::text
+           JOIN stock_movement m ON m.adjustment_id=a.id AND m.movement_type='ADJUSTMENT'
+          WHERE d.delivery_id=(SELECT delivery_id FROM donation_receipt WHERE id=$1)
+       )
+       SELECT b.id AS balance_id,b.item_id,SUM(m.delta_on_hand)::text AS quantity,r.warehouse_id
+         FROM receipt_movements m JOIN stock_balance b ON b.id=m.balance_id
+         JOIN donation_receipt r ON r.id=$1
+        GROUP BY b.id,b.item_id,r.warehouse_id`,
       [input.receiptId],
     ) as Array<{ balance_id: string; item_id: string; quantity: string; warehouse_id: string }>;
     const result = { adjusted: 0, manual: 0 };

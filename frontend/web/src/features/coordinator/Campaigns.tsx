@@ -43,14 +43,15 @@ function centerFromValue(value: string | undefined): { lat: number; lng: number 
 // canManage: pause, resume and close a live campaign (coordinators and operations managers).
 const CAMPAIGN_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'] as const;
 
-export function Campaigns({ canManage = false, canSetup = false, canAssignWarehouse, canBrowseWarehouses = false }: {
-  canManage?: boolean; canSetup?: boolean; canAssignWarehouse?: (campaignId: string) => boolean; canBrowseWarehouses?: boolean;
+export function Campaigns({ canManage = false, canSetup = false, canAssignWarehouse, canBrowseWarehouses = false, createRequest = 0 }: {
+  canManage?: boolean; canSetup?: boolean; canAssignWarehouse?: (campaignId: string) => boolean; canBrowseWarehouses?: boolean; createRequest?: number;
 }) {
   const [items, setItems] = useState<Campaign[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [next, setNext] = useState('');
   const [selected, setSelected] = useState<Campaign | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  useEffect(() => { if (createRequest > 0) setShowCreate(true); }, [createRequest]);
   const [detailTab, setDetailTab] = useState('overview');
   const [error, setError] = useState('');
   const [conflictNotice, setConflictNotice] = useState('');
@@ -75,7 +76,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
       .then((value) => {
         if (live) {
           setItems(value.items);
-          setSelected(current => current ? value.items.find(item => item.id === current.id) || (cursor ? current : null) : null);
+          setSelected(current => current ? value.items.find(item => item.id === current.id) || current : null);
           setNext(value.more ? value.cursor || '' : '');
         }
       })
@@ -91,8 +92,12 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
   }, [cursor, revision, statusFilter, search, dateFilter]);
   function done() {
     setCursor('');
-    setDetailTab('overview');
     setRevision((value) => value + 1);
+    if (selected) {
+      void api<Campaign>('response', `/campaigns/${selected.id}`).then(setSelected).catch(() => {
+        setConflictNotice('Chưa tải được trạng thái mới. Hãy bấm Làm mới trước khi tiếp tục.');
+      });
+    }
   }
   function changeStatusFilter(value: string) {
     setStatusFilter(value);
@@ -158,7 +163,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
           service: 'response',
           path: `/campaigns/${id}/${suffix}`,
           version,
-          warning: `Xác nhận ${title.toLocaleLowerCase('vi-VN')}?`,
+          ...(suffix === 'close' ? { warning: `Xác nhận ${title.toLocaleLowerCase('vi-VN')}?` } : {}),
           fields: reason
             ? [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true }]
             : [],

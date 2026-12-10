@@ -121,7 +121,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('create') !== 'drive') return;
-    setPlacing(true);
+    setDialog({ kind: 'new-drive' });
     setPlaceMessage('');
     url.searchParams.delete('create');
     window.history.replaceState(null, '', url);
@@ -325,7 +325,7 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
         <summary>＋ Thêm</summary>
         <div className="warehouse-map-add-menu__items">
           {canManage && <button type="button" aria-label="Thêm kho" onClick={() => { addMenuRef.current?.removeAttribute('open'); setCreatingWarehouse(true); setSearchedPoint(null); setPlacing(false); setSelectedId(null); setHovered(null); setPlaceMessage(''); }}>Kho</button>}
-          {canManageDrives && <button type="button" aria-label="Thêm đợt quyên góp" onClick={() => { addMenuRef.current?.removeAttribute('open'); setPlacing(true); setPlaceMessage(''); }}>Đợt quyên góp</button>}
+          {canManageDrives && <button type="button" aria-label="Thêm đợt quyên góp" onClick={() => { addMenuRef.current?.removeAttribute('open'); setDialog({ kind: 'new-drive' }); setPlaceMessage(''); }}>Đợt quyên góp</button>}
         </div>
       </details>}
     <button type="button" className={`warehouse-map-layer-button${showCampaigns ? ' is-active' : ''}`} aria-label={showCampaigns ? 'Ẩn vùng chiến dịch' : 'Hiện vùng chiến dịch'} title={showCampaigns ? 'Ẩn vùng chiến dịch' : 'Hiện vùng chiến dịch'} aria-pressed={showCampaigns} onClick={() => setShowCampaigns(value => !value)}>

@@ -601,10 +601,10 @@ export function Donations({ user }: { user: Me | null }) {
         {tracking && trackingFor === accountKey && (
           <DetailSurface modal open label="Chi tiết phiếu quyên góp" className="donation-tracking-dialog" onClose={invalidateTracking} canClose={async () => !loading && await canNavigateAway()}>
             <div className="donation-tracking-heading">
-              <div><h2>Chi tiết đóng góp</h2><p>Mã phiếu <strong>{tracking.public_code}</strong></p></div>
+              <div><h2>Chi tiết đóng góp</h2><p>Mã phiếu đọc cho nhân viên kho <strong>{tracking.public_code}</strong></p></div>
               <StatusBadge status={tracking.status} />
             </div>
-            <details className="donation-lookup-details"><summary>Lưu mã tra cứu</summary><DonationLookupCode key={tracking.id} id={tracking.id} /></details>
+            <DonationLookupCode key={tracking.id} id={tracking.id} />
             <h3>Vật phẩm đã khai báo</h3>
             <div className="donation-declaration-table">
               <table>

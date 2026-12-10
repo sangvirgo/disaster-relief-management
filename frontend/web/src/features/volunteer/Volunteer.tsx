@@ -866,7 +866,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
         {actionMessage && <button type="button" className="button" disabled={missionLoading} onClick={() => setRevision(value => value + 1)}>Thử tải lại</button>}
       </section>}
       {(isTeam ? !selectedTeam && !loading : !missionId) && <section className={`card ${isTeam ? 'volunteer-team-list-card' : 'mission-list-panel'}`} ref={missionListRef}>
-        {!(isTeam && noTeam) && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
+        {!noTeam && <ListFilters search={listSearch} onSearch={(value) => { setListSearch(value); setCursor(''); }}
           searchLabel={isTeam ? 'Tìm đội theo tên' : 'Tìm nhiệm vụ theo mã SOS hoặc tên đội'}
           searchPlaceholder={isTeam ? 'Tên đội' : 'Mã SOS hoặc tên đội'} loading={loading}
           {...(!isTeam ? { status: missionFilter === 'all' ? '' : missionFilter,
