@@ -1059,7 +1059,7 @@ export interface paths {
         put?: never;
         /**
          * RequestResolutionController.cancel
-         * @description Route exported from backend/apps/response/src/resolution/request-resolution.controller.ts#RequestResolutionController.cancel. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         * @description Requires REQUEST_CANCEL, a reason and the current version. Before triage, cancellation also requires a reporter outcome from this work cycle and no active mission. The existing cancellation intent finalizes the operation.
          */
         post: operations["responseRequestResolutionCancel"];
         delete?: never;
@@ -1177,7 +1177,7 @@ export interface paths {
         };
         /**
          * TeamsController.list
-         * @description Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.list. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         * @description External teams for an in-scope SOS are ordered by distance before pagination. Teams busy with another SOS are excluded.
          */
         get: operations["responseTeamsList"];
         put?: never;
@@ -2064,6 +2064,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests/{id}/reporter-outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell the coordinator the SOS was sent by mistake or the reporter is safe.
+         * @description Requires a valid tracking code or the live owner session. Records a reporter-visible event and a scoped coordinator notice without changing SOS or mission state. Closing and cancellation require a coordinator decision and all existing stock and mission guards.
+         */
+        post: operations["responseTrackingReportOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2111,18 +2131,21 @@ export interface components {
             /** @default false */
             reporter_declared_danger: boolean;
             location: components["schemas"]["RequestLocation"];
-            relationship: string;
+            /** @description Omit or pass null when unknown. The stored relationship will say it is unknown. */
+            relationship?: string | null;
             beneficiary_contact_phone?: string | null;
             alternate_contact?: {
                 name: string;
                 phone?: string | null;
             } | null;
-            information_source: string;
+            /** @description Omit or pass null when the information source is unknown. */
+            information_source?: string | null;
             /**
              * Format: date-time
+             * @description Omit or pass null when the time is unknown. Supplied timestamps must be in UTC and cannot be in the future.
              * @example 2026-10-11T08:30:00Z
              */
-            last_known_situation_at: string;
+            last_known_situation_at?: string | null;
             /** @enum {string} */
             contactability: "REACHABLE" | "UNREACHABLE" | "UNKNOWN";
             children_count?: number | null;
@@ -2219,6 +2242,12 @@ export interface components {
             can_claim: boolean;
             /** @description Original text preserved before the first description supplement, when available. */
             original_description?: string | null;
+            can_report_outcome: boolean;
+            /** @description The first assigned team with an active accepted mission in the current work cycle. Only returned on authorized SOS tracking. */
+            assigned_team?: {
+                name: string;
+                contact_phone: string | null;
+            };
         };
         ReporterEventPage: {
             items: components["schemas"]["ReporterEvent"][];
@@ -2489,6 +2518,12 @@ export interface components {
             campaign_match_state: "UNMATCHED" | "AUTO_ATTACHED" | "CONFLICT" | "MANUAL";
             campaign_candidate_ids: string[] | null;
             priority_review_required?: boolean;
+            reporter_outcome?: {
+                /** @enum {string} */
+                event_type: "REPORTER_SENT_BY_MISTAKE" | "REPORTER_SAFE";
+                /** Format: date-time */
+                occurred_at: string;
+            };
         } & {
             [key: string]: unknown;
         };
@@ -7152,6 +7187,12 @@ export interface operations {
                 q?: string;
                 /** @description Limit teams in the caller’s existing scope to those with this active member. */
                 member_user_id?: string;
+                /** @description SOS context for required skills and distance. */
+                eligible_for_request_id?: string;
+                /** @description Include teams missing required skills and give their eligibility in the result. */
+                include_ineligible?: "true";
+                /** @description For external SOS dispatch, hide teams known to be more than 10 km away, except teams already assigned to this SOS. */
+                nearby_only?: "true";
                 cursor?: string;
                 limit?: number;
             };
@@ -7185,6 +7226,8 @@ export interface operations {
                             skills: string[];
                             /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                             external_contact_note?: string | null;
+                            /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
+                            contact_phone?: string | null;
                             position: null | {
                                 age_s: number;
                                 accuracy_m: number | null;
@@ -7197,6 +7240,10 @@ export interface operations {
                                 };
                             };
                             version: number;
+                            /** @description Distance to the requested SOS when a team position is available. */
+                            distance_m?: number;
+                            /** @description Whether the team has all skills required for the SOS. */
+                            skill_eligible?: boolean;
                         }[];
                         more?: boolean;
                         cursor?: string;
@@ -7249,6 +7296,7 @@ export interface operations {
                     /** Format: uuid */
                     leader_user_id?: string;
                     external_contact_note?: string;
+                    contact_phone?: string | null;
                     skill_codes: string[];
                 };
             };
@@ -7277,6 +7325,8 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
+                        contact_phone?: string | null;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;
@@ -7355,6 +7405,8 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
+                        contact_phone?: string | null;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;
@@ -7409,6 +7461,7 @@ export interface operations {
                     /** @enum {string} */
                     status?: "ACTIVE" | "INACTIVE";
                     external_contact_note?: string;
+                    contact_phone?: string | null;
                 };
             };
         };
@@ -7436,6 +7489,8 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
+                        contact_phone?: string | null;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;
@@ -10662,6 +10717,105 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseTrackingReportOutcome: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "SENT_BY_MISTAKE" | "SAFE";
+                };
+            };
+        };
+        responses: {
+            /** @description Outcome reported. */
+            201: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlNoStore"];
+                    "Idempotent-Replay": components["headers"]["IdempotentReplay"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "SENT_BY_MISTAKE" | "SAFE";
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

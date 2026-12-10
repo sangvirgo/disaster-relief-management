@@ -43,8 +43,8 @@ interface ProxyFacts {
   beneficiaryContactPhone: string | null;
   alternateContactName: string | null;
   alternateContactPhone: string | null;
-  informationSource: string;
-  lastKnownSituationAt: string;
+  informationSource: string | null;
+  lastKnownSituationAt: string | null;
   contactability: 'REACHABLE' | 'UNREACHABLE' | 'UNKNOWN';
 }
 
@@ -146,15 +146,12 @@ export function validateProxyRequest(dto: CreateProxyRequestDto): void {
   for (const [field, value] of [
     ['relationship', dto.relationship],
     ['information_source', dto.information_source],
-  ] as const) {
-    if (!value || value.trim() === '' || value !== value.normalize('NFC')) throw invalidField(field, 'VALIDATION_FAILED');
-  }
-  for (const [field, value] of [
     ['alternate_contact.name', dto.alternate_contact?.name],
   ] as const) {
     if (value != null && (value.trim() === '' || value !== value.normalize('NFC'))) throw invalidField(field, 'VALIDATION_FAILED');
   }
-  if (!validUtcTimestamp(dto.last_known_situation_at) || new Date(dto.last_known_situation_at).getTime() > Date.now()) {
+  if (dto.last_known_situation_at != null &&
+      (!validUtcTimestamp(dto.last_known_situation_at) || new Date(dto.last_known_situation_at).getTime() > Date.now())) {
     throw invalidField('last_known_situation_at', 'VALIDATION_FAILED');
   }
   if (!['REACHABLE', 'UNREACHABLE', 'UNKNOWN'].includes(dto.contactability)) throw invalidField('contactability', 'VALIDATION_FAILED');
@@ -203,12 +200,12 @@ export class RequestIntakeService {
   ): Promise<{ status: number; value: CreatedRequest; replay: boolean }> {
     validateProxyRequest(dto);
     const proxy: ProxyFacts = {
-      relationship: dto.relationship,
+      relationship: dto.relationship ?? 'Chưa rõ',
       beneficiaryContactPhone: dto.beneficiary_contact_phone == null ? null : normalizeReporterPhone(dto.beneficiary_contact_phone, 'beneficiary_contact_phone'),
       alternateContactName: dto.alternate_contact?.name ?? null,
       alternateContactPhone: dto.alternate_contact?.phone == null ? null : normalizeReporterPhone(dto.alternate_contact.phone, 'alternate_contact.phone'),
-      informationSource: dto.information_source,
-      lastKnownSituationAt: new Date(dto.last_known_situation_at).toISOString(),
+      informationSource: dto.information_source ?? null,
+      lastKnownSituationAt: dto.last_known_situation_at == null ? null : new Date(dto.last_known_situation_at).toISOString(),
       contactability: dto.contactability,
     };
     return this.create(dto, idempotencyKey, reporterUserId, null, remoteIp, proxy);

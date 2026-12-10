@@ -11,6 +11,7 @@ type Tracking = {
   tracking_code: string; status: string; received_at: string; timeline: Event[];
   current_description?: string | null; rejection_reason?: string; duplicate_of_code?: string; rescue_progress?: RescueProgress;
   original_description?: string | null;
+  assigned_team?: { name: string; contact_phone: string | null };
 };
 
 const STEPS: Array<{ title: string; statuses: string[] }> = [
@@ -36,7 +37,7 @@ const NEXT_STEP: Record<string, string> = {
   CANCELLED: 'Yêu cầu đã được hủy.',
 };
 
-export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; onBack?: () => void; onUpdate?: () => void }) {
+export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay lại danh sách' }: { data: Tracking; onBack?: () => void; onUpdate?: () => void; backLabel?: string }) {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [data.tracking_code]);
@@ -56,7 +57,7 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
     catch { setCopied(false); }
   }
   return <section className="card tracking-progress-card tracking-page">
-    {onBack && <BackLink onClick={async () => { if (await canNavigateAway()) onBack(); }}>Quay lại danh sách</BackLink>}
+    {onBack && <BackLink onClick={async () => { if (await canNavigateAway()) onBack(); }}>{backLabel}</BackLink>}
     <header className="tracking-head">
       <div>
         <span className="eyebrow">Mã theo dõi SOS</span>
@@ -80,6 +81,13 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
     {(progress || NEXT_STEP[data.status]) && <div className="tracking-next" role="status">
       <strong>{progress ?? 'Bước tiếp theo'}</strong>
       {nextStep && <p>{nextStep}</p>}
+    </div>}
+    {data.assigned_team && <div className="tracking-next">
+      <strong>Đội đã nhận nhiệm vụ</strong>
+      <p>{data.assigned_team.name}</p>
+      {data.assigned_team.contact_phone
+        ? <a href={`tel:${data.assigned_team.contact_phone}`}>{data.assigned_team.contact_phone}</a>
+        : <p>Đội chưa cung cấp số điện thoại liên hệ.</p>}
     </div>}
     {data.status === 'DUPLICATE' && data.duplicate_of_code && <p className="notice">Yêu cầu này trùng với hồ sơ {data.duplicate_of_code}. Nếu hồ sơ gốc thuộc tài khoản của bạn, hãy quay lại danh sách để xem tiến độ hồ sơ đó.</p>}
     {data.status === 'REJECTED' && data.rejection_reason && <p className="notice">Lý do từ chối: {data.rejection_reason}</p>}

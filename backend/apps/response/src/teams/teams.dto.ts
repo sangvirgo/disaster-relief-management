@@ -5,6 +5,7 @@ import {
 import { SearchTerm } from '@c48/technical/pagination/search';
 
 const skillCodePattern = /^[A-Z0-9_]{2,40}$/u;
+const teamPhonePattern = /^\+?[0-9]{8,15}$/u;
 
 export class TeamPageQueryDto {
   @IsOptional() @IsString() @MaxLength(2_000)
@@ -38,6 +39,10 @@ export class TeamPageQueryDto {
   /** Keep visible teams in the page and explain missing incident skills instead of hiding them. */
   @IsOptional() @IsIn(['true'])
   declare include_ineligible?: 'true';
+
+  /** For external SOS dispatch, omit known distances beyond 10 km except teams already assigned to this SOS. */
+  @IsOptional() @IsIn(['true'])
+  declare nearby_only?: 'true';
 }
 
 export class TeamMembersPageQueryDto {
@@ -71,6 +76,9 @@ export class CreateTeamDto {
   @IsOptional() @IsString() @MaxLength(1_000) @Matches(/\S/u)
   declare external_contact_note?: string;
 
+  @IsOptional() @IsString() @Matches(teamPhonePattern)
+  declare contact_phone?: string | null;
+
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ArrayUnique() @Matches(skillCodePattern, { each: true })
   declare skill_codes?: string[];
 }
@@ -93,6 +101,9 @@ export class UpdateTeamDto {
 
   @IsOptional() @IsString() @MaxLength(1_000) @Matches(/\S/u)
   declare external_contact_note?: string;
+
+  @IsOptional() @IsString() @Matches(teamPhonePattern)
+  declare contact_phone?: string | null;
 }
 
 export class AddTeamMemberDto {

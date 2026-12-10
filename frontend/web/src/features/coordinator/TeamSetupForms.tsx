@@ -116,6 +116,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
   const [leaderId, setLeaderId] = useState('');
   const leaders = useLeaderCandidates(!externalOnly);
   const [contactNote, setContactNote] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -129,6 +130,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     if (!pending.current) pending.current = { key: newCommandKey(), body: {
       name: name.trim().normalize('NFC'),
       team_kind: teamKind, reporting_mode: reportingMode, skill_codes: [...selectedSkills].sort(),
+      ...(contactPhone.trim() ? { contact_phone: contactPhone.trim() } : {}),
       ...(reportingMode === 'APP' ? { leader_user_id: leaderId } : { external_contact_note: contactNote.trim().normalize('NFC') }),
     } };
     setBusy(true);
@@ -141,11 +143,13 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     } finally { setBusy(false); }
   }
   const fieldError = (name: string) => fieldErrors[name]?.join(' ');
+  const phoneError = contactPhone.trim() && !/^\+?[0-9]{8,15}$/.test(contactPhone.trim())
+    ? 'Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.' : fieldError('contact_phone');
   const hasInvalidFields = !name.trim() || name.length > 200
     || (reportingMode === 'APP'
       ? !leaderId
       : !contactNote.trim() || contactNote.length > 1000)
-    || Object.keys(fieldErrors).length > 0;
+    || Boolean(phoneError) || Object.keys(fieldErrors).length > 0;
   return <form className="form-stack command-form" onSubmit={submit}>
     <h3>{externalOnly ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'}</h3>
     {externalOnly && <p>Đội liên lạc qua điện thoại, bộ đàm hoặc trực tiếp. Điều phối viên ghi vị trí và tiến độ thay đội.</p>}
@@ -164,6 +168,11 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
       {fieldError('leader_user_id') && <small className="field-error">{fieldError('leader_user_id')}</small>}
     </label>
       : <label>Đầu mối liên hệ *<textarea required maxLength={1000} value={contactNote} onChange={(e) => { setContactNote(e.target.value); changed(); }} />{fieldError('external_contact_note') && <small className="field-error">{fieldError('external_contact_note')}</small>}</label>}
+    <label>Số điện thoại chia sẻ khi theo dõi SOS
+      <input type="tel" value={contactPhone} aria-invalid={Boolean(phoneError)} onChange={(e) => { setContactPhone(e.target.value); changed(); }} />
+      <small>Người theo dõi SOS thấy số này sau khi đội nhận nhiệm vụ.</small>
+      {phoneError && <small className="field-error" role="alert">{phoneError}</small>}
+    </label>
     <div className="team-create-skills"><h4>Kỹ năng của đội</h4>
       <SkillChoices skills={skills} selected={selectedSkills} onChange={(codes) => { setSelectedSkills(codes); changed(); }} />
     </div>

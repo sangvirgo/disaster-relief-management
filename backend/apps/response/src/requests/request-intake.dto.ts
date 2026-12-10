@@ -66,8 +66,8 @@ export class AlternateContactDto {
 }
 
 export class CreateProxyRequestDto extends CreateSelfRequestDto {
-  @IsString() @MaxLength(100) @Matches(/\S/u)
-  relationship!: string;
+  @IsOptional() @IsString() @MaxLength(100) @Matches(/\S/u)
+  relationship?: string | null;
 
   @IsOptional() @IsString() @MaxLength(32) @Matches(/^[+0-9 ()-]+$/)
   beneficiary_contact_phone?: string | null;
@@ -75,11 +75,11 @@ export class CreateProxyRequestDto extends CreateSelfRequestDto {
   @IsOptional() @IsObject() @ValidateNested() @Type(() => AlternateContactDto)
   alternate_contact?: AlternateContactDto | null;
 
-  @IsString() @MaxLength(500) @Matches(/\S/u)
-  information_source!: string;
+  @IsOptional() @IsString() @MaxLength(500) @Matches(/\S/u)
+  information_source?: string | null;
 
-  @IsDateString({ strict: true, strictSeparator: true }) @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/)
-  last_known_situation_at!: string;
+  @IsOptional() @IsDateString({ strict: true, strictSeparator: true }) @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/)
+  last_known_situation_at?: string | null;
 
   @IsString() @IsIn(['REACHABLE', 'UNREACHABLE', 'UNKNOWN'])
   contactability!: 'REACHABLE' | 'UNREACHABLE' | 'UNKNOWN';

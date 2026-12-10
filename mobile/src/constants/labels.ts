@@ -131,6 +131,14 @@ export const CONTACTABILITY_LABELS = {
 };
 
 export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string }> = {
+  REPORTER_SENT_BY_MISTAKE: {
+    title: 'Đã báo gửi nhầm SOS',
+    desc: 'Điều phối viên sẽ kiểm tra và quyết định cách xử lý hồ sơ.',
+  },
+  REPORTER_SAFE: {
+    title: 'Đã báo tình hình an toàn',
+    desc: 'Điều phối viên sẽ kiểm tra và quyết định cách xử lý hồ sơ.',
+  },
   RECEIVED: {
     title: 'Hệ thống đã tiếp nhận tin báo cứu hộ',
     desc: 'Đã ghi nhận tọa độ GPS và chuyển hồ sơ vào trung tâm điều phối.',

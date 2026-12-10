@@ -153,6 +153,8 @@ export const statusLabels: Record<string, string> = {
   SUPPLEMENT_RECEIVED: 'Đã nhận thông tin bổ sung',
   SUPPLEMENT_REVIEW: 'Đã rà soát thông tin bổ sung',
   REPORTER_SUPPLEMENT: 'Người báo đã bổ sung thông tin',
+  REPORTER_SENT_BY_MISTAKE: 'Người báo cho biết đã gửi nhầm SOS',
+  REPORTER_SAFE: 'Người báo cho biết đã an toàn',
   CONTACT_ATTEMPT_RECORDED: 'Đã ghi nhận lần liên hệ',
   VERIFICATION_STARTED: 'Đã bắt đầu xác minh',
   VERIFICATION_APPROVED: 'Đã xác minh thông tin',

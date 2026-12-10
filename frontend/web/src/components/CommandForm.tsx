@@ -146,7 +146,7 @@ export function CommandForm({
   onStale,
 }: {
   spec: CommandSpec;
-  onSuccess: (result?: unknown) => void;
+  onSuccess: (result: unknown, values: Record<string, string>) => void | Promise<void>;
   onStale?: () => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() => withFieldDefaults(spec.fields,
@@ -281,7 +281,7 @@ export function CommandForm({
       setFiles([]);
       setMessage('');
       if (spec.successMessage !== null) toast.success(spec.successMessage ?? `Đã hoàn tất: ${sentenceLabel(spec.title)}.`);
-      onSuccess(result);
+      await onSuccess(result, values);
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Thao tác chưa được xác nhận.');
       if (cause instanceof ApiError && Object.keys(cause.fieldErrors).length) {

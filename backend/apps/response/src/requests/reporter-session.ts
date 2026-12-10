@@ -109,7 +109,7 @@ export class ReporterSessionService implements OnModuleDestroy {
     return this.serviceTokens.get(audience);
   }
 
-  async requestCoordinatorGrants(campaignId: string | null): Promise<RequestCoordinatorGrant[]> {
+  async requestCoordinatorGrants(campaignId: string | null, queryable: Pick<DataSource, 'query'> | undefined = this.dataSource): Promise<RequestCoordinatorGrant[]> {
     const token = await this.serviceTokens.get();
     let result;
     try {
@@ -137,9 +137,9 @@ export class ReporterSessionService implements OnModuleDestroy {
     const all = items as RequestCoordinatorGrant[];
     const fixed = all.filter((grant) => !(grant.scope_type === 'CAMPAIGN' && grant.campaign_id === null));
     const subUserIds = [...new Set(all.filter((grant) => grant.scope_type === 'CAMPAIGN' && grant.campaign_id === null).map((grant) => grant.user_id))];
-    if (!campaignId || !subUserIds.length || !this.dataSource) return fixed;
+    if (!campaignId || !subUserIds.length || !queryable) return fixed;
     // Identity only knows the floating grant; the campaign a sub-coordinator works on lives in the Response database.
-    const engaged = (await this.dataSource.query(
+    const engaged = (await queryable.query(
       `SELECT DISTINCT user_id FROM campaign_engagement WHERE campaign_id=$1 AND user_id=ANY($2::uuid[]) AND ${activeEngagementSql}`,
       [campaignId, subUserIds],
     ) as Array<{ user_id: string }>).map(({ user_id }) => user_id);

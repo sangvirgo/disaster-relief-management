@@ -34,8 +34,7 @@ export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds,
     finally { setBusy(false); }
   }
   return <>
-    <button type="button" className="button" disabled={disabled} onClick={() => { setPriority(suggested ?? ''); setOpen(true); }}>{suggested ? `Xác nhận ${suggested} và chọn đội` : 'Xác minh và chọn mức ưu tiên'}</button>
-    {suggested && <button type="button" className="button secondary" disabled={disabled} onClick={() => setOpen(true)}>Chọn mức ưu tiên khác</button>}
+    <button type="button" className="button" disabled={disabled} onClick={() => { setPriority(suggested ?? ''); setOpen(true); }}>Xác minh và chọn mức ưu tiên</button>
     <DetailSurface modal open={open} heading="Xác minh và chọn mức ưu tiên" label="Xác minh và chọn mức ưu tiên" scrollBody protectUnsaved canClose={() => !busy} onClose={() => setOpen(false)}>
       <form className="form-stack" onSubmit={submit} data-static-label>
         <p className="muted">Đối chiếu vị trí, tình trạng và ảnh SOS. Hệ thống chỉ ghi nhận mức ưu tiên sau khi xác minh thành công.</p>

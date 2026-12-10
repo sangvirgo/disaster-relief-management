@@ -11,6 +11,8 @@ const text = string();
 const dateTime = string('date-time');
 const id = uuid();
 const version = integer();
+const reporterOutcome = { type: 'string', enum: ['SENT_BY_MISTAKE', 'SAFE'] };
+const teamContactPhone = { anyOf: [{ type: 'string', pattern: '^[+]?[0-9]{8,15}$' }, { type: 'null' }] };
 const quantity = { type: 'string', description: 'Decimal quantity encoded as a string and validated against the unit scale.' };
 const aliasList = { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 60 } };
 const response = (schema, description = 'Documented response shape.', example, headers) => ({
@@ -39,6 +41,7 @@ const teamViewSchema = object({
   busy: { ...boolean(), description: 'Whether the team has an offered or active mission.' },
   skills: array(text),
   external_contact_note: { anyOf: [text, { type: 'null' }], description: 'Contact point of a coordinator-reported team; returned only to coordinators.' },
+  contact_phone: { ...teamContactPhone, description: 'Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance.' },
   position: { anyOf: [
     { type: 'null' },
     object({
@@ -50,7 +53,11 @@ const teamViewSchema = object({
   ] },
   version,
 }, ['id', 'name', 'kind', 'reporting_mode', 'availability', 'status', 'skills', 'position', 'version']);
-const teamPageSchema = object({ items: array(teamViewSchema), more: boolean(), cursor: text });
+const teamListSchema = object({ items: array({ ...teamViewSchema, properties: {
+  ...teamViewSchema.properties,
+  distance_m: { ...integer(), description: 'Distance to the requested SOS when a team position is available.' },
+  skill_eligible: { ...boolean(), description: 'Whether the team has all skills required for the SOS.' },
+} }), more: boolean(), cursor: text });
 const idempotentCommandResponseHeaders = {
   'Cache-Control': { $ref: '#/components/headers/CacheControlNoStore' },
   'Idempotent-Replay': { $ref: '#/components/headers/IdempotentReplay' },
@@ -412,6 +419,16 @@ const responseDetails = {
     }, ['expected_version'])),
     response: response(object({ id, version }, ['id', 'version']), 'Updated SOS request identifier and new version.'),
   },
+  responseTrackingReportOutcome: {
+    summary: 'Tell the coordinator the SOS was sent by mistake or the reporter is safe.',
+    description: 'Requires a valid tracking code or the live owner session. Records a reporter-visible event and a scoped coordinator notice without changing SOS or mission state. Closing and cancellation require a coordinator decision and all existing stock and mission guards.',
+    parameters: [
+      { $ref: '#/components/parameters/RequestId' },
+      { $ref: '#/components/parameters/IdempotencyKey' },
+    ],
+    request: request(object({ outcome: reporterOutcome }, ['outcome'])),
+    response: response(object({ outcome: reporterOutcome }, ['outcome']), 'Outcome reported.', undefined, idempotentCommandResponseHeaders),
+  },
   responseRequestOperationsEvidence: {
     response: response(object({ items: item({ id, state: text, size_bytes: integer(), detected_mime: text, checksum: text, created_at: dateTime }), more: boolean(), cursor: text })),
   },
@@ -543,6 +560,7 @@ const responseDetails = {
     response: response(object({ operation_id: id, state: text })),
   },
   responseRequestResolutionCancel: {
+    description: 'Requires REQUEST_CANCEL, a reason and the current version. Before triage, cancellation also requires a reporter outcome from this work cycle and no active mission. The existing cancellation intent finalizes the operation.',
     request: request(object({ expected_version: version, reason: text }, ['expected_version', 'reason'])),
     response: response(object({ operation_id: id, state: text })),
   },
@@ -566,15 +584,19 @@ const responseDetails = {
     response: response(object({ items: item({ code: text, display_name: text }, ['code', 'display_name']) }, ['items'])),
   },
   responseTeamsList: {
+    description: 'External teams for an in-scope SOS are ordered by distance before pagination. Teams busy with another SOS are excluded.',
     query: [
       ...['availability', 'status', 'reporting_mode', 'q'].map((name) => ({ name, in: 'query', required: false, schema: text })),
       { name: 'member_user_id', in: 'query', required: false, schema: id, description: 'Limit teams in the caller’s existing scope to those with this active member.' },
+      { name: 'eligible_for_request_id', in: 'query', required: false, schema: id, description: 'SOS context for required skills and distance.' },
+      { name: 'include_ineligible', in: 'query', required: false, schema: { ...text, const: 'true' }, description: 'Include teams missing required skills and give their eligibility in the result.' },
+      { name: 'nearby_only', in: 'query', required: false, schema: { ...text, const: 'true' }, description: 'For external SOS dispatch, hide teams known to be more than 10 km away, except teams already assigned to this SOS.' },
     ],
-    response: response(teamPageSchema),
+    response: response(teamListSchema),
   },
   responseTeamsCreate: {
     description: 'TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.',
-    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
+    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, contact_phone: teamContactPhone, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
     response: response(teamViewSchema),
   },
   responseTeamsDetail: {
@@ -582,7 +604,7 @@ const responseDetails = {
   },
   responseTeamsUpdate: {
     description: 'TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.',
-    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 } }, ['expected_version'])),
+    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, contact_phone: teamContactPhone }, ['expected_version'])),
     response: response(teamViewSchema),
   },
   responseTeamsListMembers: {
@@ -1228,6 +1250,7 @@ const routeErrorCodes = {
   listReporterEvents: ['NOT_FOUND'],
   supplementSelfRequest: ['STATE_TRANSITION_INVALID', 'VERSION_CONFLICT'],
   responseTrackingUpdateReport: ['NOT_FOUND', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
+  responseTrackingReportOutcome: ['NOT_FOUND', 'RATE_LIMITED', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'IDENTITY_UNAVAILABLE', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   responseRequestOperationsReviewAiAdvisory: ['REQUEST_CLAIM_REQUIRED', 'NOT_FOUND', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   responseRequestOperationsRetryAiAdvisory: ['NOT_FOUND', 'STATE_TRANSITION_INVALID', 'VERSION_CONFLICT', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   claimSelfRequest: ['ALREADY_CLAIMED', 'SESSION_EXPIRED'],
@@ -1403,6 +1426,9 @@ function routeSecurity(service, routePath, method, operationId) {
       { TrackingSecret: [], TrackingCode: [] },
       ...sessionSecurity(service, false).map((requirement) => ({ ...requirement, TrackingCode: [] })),
     ];
+    if (operationId === 'responseTrackingReportOutcome') return [
+      { TrackingCode: [] }, ...sessionSecurity(service, true),
+    ];
     if (operationId === 'listReporterEvents' || operationId === 'supplementSelfRequest' || operationId === 'responseTrackingUpdateReport' || operationId === 'uploadRequestEvidence') {
       return [
         { TrackingSecret: [], TrackingCode: [] },
@@ -1437,7 +1463,7 @@ function requiresExactSecurity(service, routePath, operationId) {
   if (service === 'response') {
     return routePath.startsWith('/internal/') || routePath === '/public/campaigns' || [
       'createSelfRequest', 'trackSelfRequest', 'listReporterEvents', 'supplementSelfRequest',
-      'responseTrackingUpdateReport', 'uploadRequestEvidence', 'claimSelfRequest',
+      'responseTrackingUpdateReport', 'responseTrackingReportOutcome', 'uploadRequestEvidence', 'claimSelfRequest',
     ].includes(operationId);
   }
   return routePath.startsWith('/internal/') || [
@@ -1635,6 +1661,18 @@ export function applyOpenApiDetails(document, service) {
       const schema = document.components.schemas[name];
       if (schema) schema.properties = { ...schema.properties, ...countFields, ...needsFields };
     }
+    const proxyIntake = document.components.schemas.CreateProxyRequest;
+    if (proxyIntake) {
+      const optionalDetails = {
+        relationship: 'Omit or pass null when unknown. The stored relationship will say it is unknown.',
+        information_source: 'Omit or pass null when the information source is unknown.',
+        last_known_situation_at: 'Omit or pass null when the time is unknown. Supplied timestamps must be in UTC and cannot be in the future.',
+      };
+      proxyIntake.required = proxyIntake.required.filter((field) => !Object.hasOwn(optionalDetails, field));
+      for (const [field, description] of Object.entries(optionalDetails)) {
+        proxyIntake.properties[field] = { ...proxyIntake.properties[field], type: ['string', 'null'], description };
+      }
+    }
     const reporterSupplement = document.components.schemas.RequestSupplement;
     if (reporterSupplement) {
       reporterSupplement.properties = {
@@ -1646,10 +1684,13 @@ export function applyOpenApiDetails(document, service) {
     }
     const reporterTracking = document.components.schemas.ReporterTracking;
     if (reporterTracking) {
-      reporterTracking.required = [...new Set([...(reporterTracking.required ?? []), 'can_claim'])];
+      reporterTracking.required = [...new Set([...(reporterTracking.required ?? []), 'can_claim', 'can_report_outcome'])];
       reporterTracking.properties = {
         ...reporterTracking.properties,
         can_claim: { ...boolean(), description: 'Whether the signed-in caller can claim this SOS with the supplied tracking code. No owner identity is returned.' },
+        can_report_outcome: boolean(),
+        assigned_team: { ...object({ name: text, contact_phone: teamContactPhone }, ['name', 'contact_phone']),
+          description: 'The first assigned team with an active accepted mission in the current work cycle. Only returned on authorized SOS tracking.' },
         original_description: { anyOf: [text, { type: 'null' }], description: 'Original text preserved before the first description supplement, when available.' },
         current_household_reference_note: { anyOf: [text, { type: 'null' }] },
         current_people_affected: { type: ['integer', 'null'], minimum: 1, maximum: 10000 },
@@ -1708,6 +1749,9 @@ export function applyOpenApiDetails(document, service) {
       staffDetail.required = [...new Set([...(staffDetail.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name'])];
       staffDetail.properties = {
         ...staffDetail.properties,
+        reporter_outcome: object({
+          event_type: { type: 'string', enum: ['REPORTER_SENT_BY_MISTAKE', 'REPORTER_SAFE'] }, occurred_at: dateTime,
+        }, ['event_type', 'occurred_at']),
         campaign_id: nullableValue(id),
         campaign_match_state: { type: 'string', enum: ['UNMATCHED', 'AUTO_ATTACHED', 'CONFLICT', 'MANUAL'] },
         campaign_candidate_ids: nullableValue(array(id)),

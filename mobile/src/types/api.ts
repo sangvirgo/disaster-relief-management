@@ -108,9 +108,9 @@ export interface CreateSOSPayload {
 }
 
 export interface CreateProxySOSPayload extends CreateSOSPayload {
-  relationship: string;
-  information_source: string;
-  last_known_situation_at: string;
+  relationship?: string | null;
+  information_source?: string | null;
+  last_known_situation_at?: string | null;
   contactability: 'REACHABLE' | 'UNREACHABLE' | 'UNKNOWN';
   beneficiary_contact_phone?: string;
   alternate_contact?: {
@@ -133,6 +133,8 @@ export interface RequestTimelineEvent {
   public_text_code: string;
 }
 
+export type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
+
 export interface RequestTrackingDetail {
   id: string;
   tracking_code: string;
@@ -146,6 +148,7 @@ export interface RequestTrackingDetail {
   rejection_reason?: string;
   duplicate_of_code?: string;
   can_supplement: boolean;
+  can_report_outcome: boolean;
   can_claim: boolean;
   original_description?: string | null;
   first_verified_description?: string | null;
@@ -153,6 +156,7 @@ export interface RequestTrackingDetail {
     active: number;
     completed: number;
   };
+  assigned_team?: { name: string; contact_phone: string | null };
   current_description?: string | null;
   current_household_reference_note?: string | null;
   current_people_affected?: number | null;

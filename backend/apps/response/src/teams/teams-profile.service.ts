@@ -8,7 +8,7 @@ import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48
 import { hasPermission } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService, ReporterSession } from '../requests/reporter-session';
 import { CreateTeamDto, UpdateTeamDto } from './teams.dto';
-import { teamView, TeamRow, validateExpectedVersion } from './teams.helpers';
+import { canPublishTeamContact, teamView, TeamRow, validateExpectedVersion } from './teams.helpers';
 import { TeamsQueriesService } from './teams-queries.service';
 
 type TeamCommandRequest = Request & { idempotencyKey?: string };
@@ -37,6 +37,7 @@ function auditState(team: TeamRow): Record<string, unknown> {
     version: Number(team.version),
     skills: team.skills ?? [],
     external_contact_note: team.external_contact_note ?? null,
+    contact_phone: team.contact_phone ?? null,
   };
 }
 
@@ -79,9 +80,9 @@ export class TeamsProfileService {
         await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN');
         const inserted = await manager.query(
           `INSERT INTO rescue_team
-             (name,team_kind,reporting_mode,external_contact_note)
-           VALUES ($1,$2,$3,$4) RETURNING id`,
-          [name, dto.team_kind, dto.reporting_mode, dto.external_contact_note ?? null],
+             (name,team_kind,reporting_mode,external_contact_note,contact_phone)
+           VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+          [name, dto.team_kind, dto.reporting_mode, dto.external_contact_note ?? null, dto.contact_phone ?? null],
         ) as Array<{ id: string }>;
         const teamId = inserted[0]?.id;
         if (!teamId) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -95,13 +96,13 @@ export class TeamsProfileService {
         const team = await this.queries.findTeam(manager, teamId);
         if (!team) throw new AppError('INTERNAL_ERROR', { status: 500 });
         await this.audit(manager, session.userId, 'TEAM_CREATED', teamId, null, auditState(team));
-        return { status: 201, value: teamView(team, true, true), resource: { type: 'rescue_team', id: teamId } };
+        return { status: 201, value: teamView(team, true, true, true), resource: { type: 'rescue_team', id: teamId } };
       },
       replay: async (manager, resource) => {
         if (resource?.type !== 'rescue_team') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const team = await this.queries.findTeam(manager, resource.id);
         if (!team) throw new AppError('NOT_FOUND', { status: 404 });
-        return teamView(team, true, true);
+        return teamView(team, true, true, true);
       },
     });
   }
@@ -111,7 +112,8 @@ export class TeamsProfileService {
     const current = await this.queries.findTeam(this.dataSource, teamId);
     if (!current) throw new AppError('NOT_FOUND', { status: 404 });
     await this.assertCanManage(current, session);
-    if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined && dto.status === undefined && dto.external_contact_note === undefined) {
+    if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined && dto.status === undefined &&
+        dto.external_contact_note === undefined && dto.contact_phone === undefined) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
     const name = dto.name === undefined ? undefined : cleanName(dto.name);
@@ -127,6 +129,8 @@ export class TeamsProfileService {
         const row = await this.queries.findTeam(manager, teamId, true);
         if (!row) throw new AppError('NOT_FOUND', { status: 404 });
         await this.assertCanManage(row, session, manager);
+        const canPublishContact = canPublishTeamContact(row, session.grants);
+        if (dto.contact_phone !== undefined && !canPublishContact) throw new AppError('FORBIDDEN', { status: 403 });
         if (name !== undefined) await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN', teamId);
         validateExpectedVersion(Number(row.version), dto.expected_version);
         if ((dto.status !== undefined || dto.external_contact_note !== undefined) &&
@@ -155,24 +159,26 @@ export class TeamsProfileService {
         const [updated] = await manager.query(
           `UPDATE rescue_team
               SET name=COALESCE($3,name),availability=COALESCE($4,availability),
-                  status=COALESCE($5,status),external_contact_note=COALESCE($6,external_contact_note),version=version+1
+                  status=COALESCE($5,status),external_contact_note=COALESCE($6,external_contact_note),
+                  contact_phone=CASE WHEN $7 THEN $8 ELSE contact_phone END,version=version+1
             WHERE id=$1 AND version=$2
             RETURNING id`,
           [teamId, dto.expected_version, name ?? null, dto.availability ?? null, dto.status ?? null,
-            dto.external_contact_note === undefined ? null : dto.external_contact_note.trim()],
+            dto.external_contact_note === undefined ? null : dto.external_contact_note.trim(),
+            dto.contact_phone !== undefined, dto.contact_phone ?? null],
         ) as [Array<{ id: string }>, number];
         if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
         if (skillCodes) await this.replaceSkills(manager, teamId, skillCodes);
         const next = await this.queries.findTeam(manager, teamId);
         if (!next) throw new AppError('INTERNAL_ERROR', { status: 500 });
         await this.audit(manager, session.userId, 'TEAM_UPDATED', teamId, before, auditState(next));
-        return { status: 200, value: teamView(next, true, true), resource: { type: 'rescue_team', id: teamId } };
+        return { status: 200, value: teamView(next, true, true, canPublishContact), resource: { type: 'rescue_team', id: teamId } };
       },
       replay: async (manager, resource) => {
         if (resource?.type !== 'rescue_team') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const team = await this.queries.findTeam(manager, resource.id);
         if (!team) throw new AppError('NOT_FOUND', { status: 404 });
-        return teamView(team, true, true);
+        return teamView(team, true, true, canPublishTeamContact(team, session.grants));
       },
     });
   }
@@ -194,8 +200,7 @@ export class TeamsProfileService {
   }
 
   private async assertCanManage(team: TeamRow, session: ReporterSession, queryable: Pick<DataSource | EntityManager, 'query'> = this.dataSource): Promise<void> {
-    if (hasPermission(session.grants, 'TEAM_MANAGE_ANY', { campaignId: null })) return;
-    if (team.reporting_mode === 'COORDINATOR' && hasPermission(session.grants, 'TEAM_MANAGE_EXTERNAL', { campaignId: null })) return;
+    if (canPublishTeamContact(team, session.grants)) return;
     const leaders = await queryable.query(
       `SELECT 1 FROM team_member WHERE team_id=$1 AND user_id=$2 AND member_role='LEADER' AND left_at IS NULL LIMIT 1`,
       [team.id, session.userId],

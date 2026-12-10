@@ -161,12 +161,13 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const alternateContactNameError = (value: string) => value.length > 200
     ? 'Tên người liên hệ dự phòng không được vượt quá 200 ký tự.'
     : undefined;
-  const situationTimeError = (value: string) => {
+  const situationTimeError = (value: string, asOf?: number) => {
     if (!value.trim()) return undefined;
     const date = new Date(value);
     const isValid = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value) &&
       !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value.slice(0, 19));
-    return isValid ? undefined : 'Thời điểm chưa hợp lệ. Hãy chọn lại ngày và giờ theo định dạng UTC.';
+    if (!isValid) return 'Thời điểm chưa hợp lệ. Hãy chọn lại ngày và giờ theo định dạng UTC.';
+    return asOf !== undefined && date.getTime() > asOf ? 'Thời điểm biết tình hình không được ở trong tương lai.' : undefined;
   };
   const descriptionError = (value: string, addressNote = householdAddressNote) => {
     if (value.length > 2000) return 'Mô tả và ghi chú địa chỉ không được vượt quá 2.000 ký tự.';
@@ -188,7 +189,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         const { payload } = pending;
         setPendingCommand(pending);
         setSelectedCategory(payload.incident_category_code);
-        setRelationship(payload.relationship);
+        setRelationship(payload.relationship ?? '');
         setPeopleAffected(payload.people_affected == null ? '' : String(payload.people_affected));
         setChildrenCount(payload.children_count == null ? '' : String(payload.children_count));
         setElderlyCount(payload.elderly_count == null ? '' : String(payload.elderly_count));
@@ -207,8 +208,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         const addressNoteMatch = savedDescription.match(/^Địa chỉ tham chiếu do người báo cung cấp: ([^\n]*)(?:\n|$)/);
         setHouseholdAddressNote(addressNoteMatch?.[1] || '');
         setDescription(addressNoteMatch ? savedDescription.slice(addressNoteMatch[0].length) : savedDescription);
-        setInformationSource(payload.information_source);
-        setLastKnownSituationAt(payload.last_known_situation_at);
+        setInformationSource(payload.information_source ?? '');
+        setLastKnownSituationAt(payload.last_known_situation_at ?? '');
       })
       .catch(() => mounted && Alert.alert('Không thể khôi phục yêu cầu', 'Không đọc được bản báo hộ đang chờ trên thiết bị.'))
       .finally(() => mounted && setRestoringPending(false));
@@ -230,17 +231,16 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
   const openSituationPicker = () => {
     const selectedDate = lastKnownSituationAt ? new Date(lastKnownSituationAt) : new Date();
-    if (!lastKnownSituationAt.trim()) {
-      setFormErrors((current) => ({ ...current, lastKnownSituationAt: 'Thời điểm gần nhất biết tình hình là bắt buộc.' }));
-    }
     setDraftSituationDate(Number.isNaN(selectedDate.getTime()) ? new Date() : selectedDate);
     setSituationPickerMode('date');
     setIsSituationPickerVisible(true);
   };
 
   const confirmSituationDate = () => {
-    setLastKnownSituationAt(draftSituationDate.toISOString());
-    setFormErrors((current) => ({ ...current, lastKnownSituationAt: undefined }));
+    const value = draftSituationDate.toISOString();
+    const error = situationTimeError(value, Date.now());
+    setLastKnownSituationAt(value);
+    setFormErrors((current) => ({ ...current, lastKnownSituationAt: error }));
     setIsSituationPickerVisible(false);
   };
 
@@ -255,7 +255,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     Boolean(beneficiaryPhoneError(beneficiaryPhone)) || Boolean(alternateContactNameError(alternateContactName)) ||
     Boolean(beneficiaryPhoneError(alternateContactPhone)) || Boolean(situationTimeError(lastKnownSituationAt)) ||
     (!pendingCommand && (
-      !householdLocation || !relationship.trim() || !informationSource.trim() || !lastKnownSituationAt.trim() ||
+      !householdLocation ||
       (alternateContactPhone.trim() && !alternateContactName.trim()) ||
       (!needsRescue && !needsRelief)
     ));
@@ -344,17 +344,12 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     if (!pendingCommand && vulnerableValidationError) errors.vulnerableCounts = vulnerableValidationError;
     if (!pendingCommand && !needsRescue && !needsRelief) errors.needs = 'Chọn cần cứu hộ, cần hàng cứu trợ hoặc cả hai.';
     const normalizedRelationship = relationship.trim().normalize('NFC');
-    if (!pendingCommand && !normalizedRelationship) errors.relationship = 'Vui lòng nhập mối quan hệ với nạn nhân.';
-    else if (!pendingCommand && relationshipError(relationship)) errors.relationship = relationshipError(relationship)!;
+    if (!pendingCommand && relationshipError(relationship)) errors.relationship = relationshipError(relationship)!;
     const normalizedInformationSource = informationSource.trim().normalize('NFC');
-    if (!pendingCommand && !normalizedInformationSource) errors.informationSource = 'Vui lòng ghi rõ nguồn nhận thông tin.';
-    else if (!pendingCommand && informationSourceError(informationSource)) errors.informationSource = informationSourceError(informationSource)!;
+    if (!pendingCommand && informationSourceError(informationSource)) errors.informationSource = informationSourceError(informationSource)!;
     const lastKnownValue = lastKnownSituationAt.trim();
-    if (!pendingCommand && !lastKnownValue) {
-      errors.lastKnownSituationAt = 'Hãy chọn thời điểm gần nhất biết tình hình.';
-    }
-    const lastKnownDate = new Date(lastKnownValue);
-    if (!pendingCommand && situationTimeError(lastKnownValue)) errors.lastKnownSituationAt = situationTimeError(lastKnownValue)!;
+    const lastKnownTimeError = situationTimeError(lastKnownValue, Date.now());
+    if (!pendingCommand && lastKnownTimeError) errors.lastKnownSituationAt = lastKnownTimeError;
     const normalizedPhone = normalizePhone(beneficiaryPhone);
     if (!pendingCommand && beneficiaryPhoneError(beneficiaryPhone)) errors.beneficiaryPhone = beneficiaryPhoneError(beneficiaryPhone)!;
     const normalizedAlternateName = alternateContactName.trim().normalize('NFC');
@@ -390,9 +385,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         needs_relief_supplies: needsRelief,
         relief_items_text: needsRelief ? reliefItemsText.trim() || undefined : undefined,
         location: householdLocation!,
-        relationship: normalizedRelationship,
-        information_source: normalizedInformationSource,
-        last_known_situation_at: lastKnownDate.toISOString(),
+        ...(normalizedRelationship ? { relationship: normalizedRelationship } : {}),
+        ...(normalizedInformationSource ? { information_source: normalizedInformationSource } : {}),
+        ...(lastKnownValue ? { last_known_situation_at: new Date(lastKnownValue).toISOString() } : {}),
         contactability,
         beneficiary_contact_phone: normalizedPhone || undefined,
         ...(normalizedAlternateName ? {
@@ -655,19 +650,12 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
         <View style={styles.inputGroup}>
           <CompactTextInput
-            label="Mối quan hệ với người cần hỗ trợ"
-            required
+            label="Mối quan hệ với người cần hỗ trợ (nếu biết)"
             style={styles.textInput}
             value={relationship}
             onChangeText={(value) => {
               setRelationship(value);
               setFormErrors((current) => ({ ...current, relationship: relationshipError(value) }));
-            }}
-            onBlur={() => {
-              setFormErrors((current) => ({
-                ...current,
-                relationship: !relationship.trim() ? 'Mối quan hệ với nạn nhân là bắt buộc.' : relationshipError(relationship),
-              }));
             }}
             maxLength={101}
             placeholder="Con cái, Cha mẹ, Hàng xóm..."
@@ -678,21 +666,12 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
         <View style={styles.inputGroup}>
           <CompactTextInput
-            label="Nguồn nhận thông tin"
-            required
+            label="Nguồn nhận thông tin (nếu biết)"
             style={styles.textInput}
             value={informationSource}
             onChangeText={(value) => {
               setInformationSource(value);
               setFormErrors((current) => ({ ...current, informationSource: informationSourceError(value) }));
-            }}
-            onBlur={() => {
-              setFormErrors((current) => ({
-                ...current,
-                informationSource: !informationSource.trim()
-                  ? 'Nguồn nhận thông tin là bắt buộc.'
-                  : informationSourceError(informationSource),
-              }));
             }}
             maxLength={501}
             placeholder="Ví dụ: Gọi điện trực tiếp cho người thân lúc 14:30"
@@ -704,21 +683,13 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <View style={styles.inputGroup}>
           {Platform.OS === 'web' ? (
             <CompactTextInput
-              label="Thời điểm gần nhất biết tình hình"
-              required
+              label="Thời điểm gần nhất biết tình hình (nếu biết)"
               style={styles.textInput}
               value={lastKnownSituationAt}
               onChangeText={(value) => {
                 setLastKnownSituationAt(value);
-                setFormErrors((current) => ({ ...current, lastKnownSituationAt: situationTimeError(value) }));
-              }}
-              onBlur={() => {
-                setFormErrors((current) => ({
-                  ...current,
-                  lastKnownSituationAt: !lastKnownSituationAt.trim()
-                    ? 'Thời điểm gần nhất biết tình hình là bắt buộc.'
-                    : situationTimeError(lastKnownSituationAt),
-                }));
+                const error = situationTimeError(value, Date.now());
+                setFormErrors((current) => ({ ...current, lastKnownSituationAt: error }));
               }}
               placeholder="2026-10-25T07:30:00Z"
               placeholderTextColor={THEME.colors.text.muted}
@@ -734,9 +705,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             >
               <CalendarDays size={19} color={THEME.colors.primary.main} />
               <View style={styles.situationDateTextGroup}>
-                <Text style={styles.situationDateLabel}>Thời điểm gần nhất biết tình hình <Text style={styles.requiredMark}>*</Text></Text>
+                <Text style={styles.situationDateLabel}>Thời điểm gần nhất biết tình hình</Text>
                 <Text style={[styles.situationDateValue, !lastKnownSituationAt && styles.situationDatePlaceholder]}>
-                  {lastKnownSituationAt ? formatLocalSituationDate(lastKnownSituationAt) : 'Chạm để chọn ngày và giờ'}
+                  {lastKnownSituationAt ? formatLocalSituationDate(lastKnownSituationAt) : 'Chưa rõ · Chạm để chọn ngày giờ'}
                 </Text>
               </View>
               <Clock size={18} color={THEME.colors.text.muted} />
@@ -744,6 +715,17 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           )}
           {Platform.OS === 'web' ? (
             <Text style={styles.fieldHint}>Nhập thời điểm theo định dạng UTC, kết thúc bằng Z.</Text>
+          ) : null}
+          {Platform.OS !== 'web' && lastKnownSituationAt && !pendingCommand ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setLastKnownSituationAt('');
+                setFormErrors((current) => ({ ...current, lastKnownSituationAt: undefined }));
+              }}
+            >
+              <Text style={styles.fieldHint}>Bỏ thời điểm đã chọn</Text>
+            </TouchableOpacity>
           ) : null}
           <FormFieldError message={formErrors.lastKnownSituationAt} />
         </View>
@@ -1182,9 +1164,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.text.secondary,
     fontSize: 10,
     fontWeight: '700',
-  },
-  requiredMark: {
-    color: THEME.colors.emergency.main,
   },
   situationDateValue: {
     color: THEME.colors.text.primary,

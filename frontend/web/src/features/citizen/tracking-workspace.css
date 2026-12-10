@@ -65,3 +65,7 @@
   .tracking-update-facts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .record-detail-dialog.tracking-update-dialog { padding: 16px; }
 }
+
+.tracking-outcome { margin-block-end: 1rem; }
+.tracking-outcome summary { cursor: pointer; }
+.tracking-outcome__buttons { display: flex; flex-wrap: wrap; gap: .5rem; }

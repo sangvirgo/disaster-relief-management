@@ -409,7 +409,8 @@ export class CampaignCoordinationService {
     if (!primary) return { items };
     const queueRows = rows(await this.dataSource.query(
       `SELECT campaign_match_state,count(*)::int AS total FROM assistance_request
-        WHERE campaign_id IS NULL AND campaign_match_state IN ('UNMATCHED','CONFLICT') GROUP BY campaign_match_state`,
+        WHERE campaign_id IS NULL AND campaign_match_state IN ('UNMATCHED','CONFLICT')
+          AND canonical_request_id IS NULL AND status IN (${OPEN_REQUEST_STATUSES}) GROUP BY campaign_match_state`,
     ) as SqlRows<{ campaign_match_state: string; total: number }>);
     const totals = Object.fromEntries(queueRows.map((item) => [item.campaign_match_state, Number(item.total)]));
     return { items, common_queue: { unmatched: totals.UNMATCHED ?? 0, conflict: totals.CONFLICT ?? 0 } };

@@ -59,6 +59,34 @@ const roleHints: Record<string, string> = {
   REVIEWER: 'Duyệt độc lập biên nhận hàng quyên góp.',
   ADMIN: 'Quản lý người dùng, quyền truy cập và lịch sử thao tác.',
 };
+function roleFields(availableRoles: string[], required: boolean): NonNullable<CommandSpec['fields']> {
+  return [
+    {
+      name: 'role_code', label: 'Vai trò', type: 'select', required,
+      options: availableRoles.map((value) => ({ value, label: label(value) })),
+      emptyLabel: required ? 'Chọn vai trò' : 'Chưa cấp vai trò',
+      hintFor: (values) => roleHints[values.role_code],
+      resetOnChange: ['scope_type'],
+    },
+    {
+      name: 'scope_type', label: 'Phạm vi', type: 'select', required: true,
+      visibleWhen: { field: 'role_code', value: 'COORDINATOR' },
+      defaultFor: () => 'SYSTEM',
+      options: [
+        { value: 'SYSTEM', label: 'Toàn hệ thống (điều phối viên chính)' },
+        { value: SUB_COORDINATOR_SCOPE, label: subCoordinatorLabel },
+      ],
+      hintFor: (values) => values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorHint : undefined,
+    },
+  ];
+}
+function roleGrantBody(values: Record<string, string>) {
+  return {
+    role_code: values.role_code,
+    scope_type: values.role_code === 'COORDINATOR' && values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : 'SYSTEM',
+    reason: values.reason?.trim() || 'Cấp quyền theo thao tác của quản trị viên.',
+  };
+}
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).map(part => part.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean);
   return ((parts.at(-1)?.[0] ?? '') + (parts.length > 1 ? parts[0]![0] : '')).toUpperCase() || '?';
@@ -200,6 +228,7 @@ export function Admin({ page }: { page: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedAudit, setSelectedAudit] = useState<Row | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [grantNotice, setGrantNotice] = useState<{ userId: string; message: string } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [memberTeam, setMemberTeam] = useState<{ status: 'idle' | 'loading' | 'loaded' | 'error'; team: { id: string; name: string; status: string } | null }>({ status: 'idle', team: null });
   const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'grant' | null>(null);
@@ -314,6 +343,7 @@ export function Admin({ page }: { page: string }) {
     };
   }, [detail?.id, page, hasVolunteerGrant, revision]);
   function success() {
+    setGrantNotice(null);
     setShowCreate(false);
     setDetail(null);
     setUserAction(null);
@@ -336,14 +366,37 @@ export function Admin({ page }: { page: string }) {
     title: 'Tạo người dùng',
     service: 'identity',
     path: '/users',
+    successMessage: null,
     fields: [
       { name: 'username', label: 'Tên đăng nhập', required: true, minLength: 3, maxLength: 64,
         pattern: /^[A-Za-z0-9._-]{3,64}$/,
         patternMessage: 'Tên đăng nhập cần 3–64 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.' },
       { name: 'display_name', label: 'Tên hiển thị', required: true },
       { name: 'temporary_password', label: 'Mật khẩu tạm', type: 'password', required: true, minLength: 10 },
+      ...roleFields(roles, false),
     ],
+    build: ({ username, display_name, temporary_password }) => ({ username, display_name, temporary_password }),
   };
+  async function finishUserCreate(result: unknown, values: Record<string, string>) {
+    const created = result as { id: string };
+    let notice = '';
+    if (values.role_code) {
+      try {
+        await api('identity', `/users/${created.id}/grants`, {
+          method: 'POST', body: roleGrantBody(values), idempotencyKey: newCommandKey(),
+        });
+        toast.success('Đã tạo người dùng và cấp vai trò.');
+      } catch (cause) {
+        const detail = cause instanceof Error ? ` ${cause.message}` : '';
+        notice = `Đã tạo người dùng. Chưa xác nhận được việc cấp vai trò ${label(values.role_code)}.${detail} Kiểm tra quyền hiện có trước khi cấp lại.`;
+      }
+    } else {
+      toast.success('Đã tạo người dùng.');
+    }
+    success();
+    setSelected(created.id);
+    if (notice) setGrantNotice({ userId: created.id, message: notice });
+  }
   const createTitle = 'Thêm người dùng';
   useEffect(() => {
     setShowCreate(false);
@@ -498,8 +551,9 @@ export function Admin({ page }: { page: string }) {
             <span className="admin-create-brand-copy"><strong>Reliva</strong><small>QUẢN TRỊ NGƯỜI DÙNG</small></span>
           </div>
         )}
-        {showCreate && page === 'users' && <p className="notice">Để tạo đội trưởng: tạo tài khoản và cấp quyền Tình nguyện viên ở phạm vi hệ thống. Sau đó chọn tài khoản này khi tạo đội cứu hộ.</p>}
+        {showCreate && page === 'users' && <p className="notice">Để tạo đội trưởng, chọn vai trò Tình nguyện viên rồi dùng tài khoản này khi tạo đội cứu hộ.</p>}
 
+        {grantNotice && selected === grantNotice.userId && <p className="notice warning" role="alert">{grantNotice.message}</p>}
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
         {detail && (
           <>
@@ -611,39 +665,11 @@ export function Admin({ page }: { page: string }) {
                       return `Cấp quyền ${label(values.role_code)} · ${scopeName} cho ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
                     },
                     fields: [
-                      {
-                        name: 'role_code',
-                        label: 'Vai trò',
-                        type: 'select',
-                        required: true,
-                        options: roles.filter((value) => !detail.grants?.some((grant) => !grant.revoked_at && grant.role_code === value && grant.scope_type === 'SYSTEM'))
-                          .map((value) => ({ value, label: label(value) })),
-                        emptyLabel: 'Chọn vai trò',
-                        hintFor: (values) => roleHints[values.role_code],
-                        resetOnChange: ['scope_type'],
-                      },
-                      {
-                        name: 'scope_type',
-                        label: 'Phạm vi',
-                        type: 'select',
-                        required: true,
-                        visibleWhen: { field: 'role_code', value: 'COORDINATOR' },
-                        defaultFor: (values) => (values.role_code ? 'SYSTEM' : undefined),
-                        // Only COORDINATOR can choose between primary (SYSTEM) and sub-coordinator (self-chosen campaigns).
-                        // All other roles default to SYSTEM and hide the scope selector.
-                        optionsFor: (values) => values.role_code === 'COORDINATOR'
-                          ? [{ value: 'SYSTEM', label: 'Toàn hệ thống (điều phối viên chính)' }, { value: SUB_COORDINATOR_SCOPE, label: subCoordinatorLabel }]
-                          : [{ value: 'SYSTEM', label: label('SYSTEM') }],
-                        hintFor: (values) => values.scope_type === SUB_COORDINATOR_SCOPE ? subCoordinatorHint : undefined,
-                      },
+                      ...roleFields(roles.filter((value) => !detail.grants?.some((grant) => !grant.revoked_at && grant.role_code === value && grant.scope_type === 'SYSTEM')), true),
                       { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 500,
                         placeholder: 'Ghi thêm thông tin nếu cần' },
                     ],
-                    build: (values) => ({
-                      role_code: values.role_code,
-                      scope_type: values.role_code === 'COORDINATOR' && values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : 'SYSTEM',
-                      reason: values.reason?.trim() || 'Cấp quyền theo thao tác của quản trị viên.',
-                    }),
+                    build: roleGrantBody,
                   }}
                   onSuccess={success}
                 />
@@ -652,11 +678,7 @@ export function Admin({ page }: { page: string }) {
             </div>
           </>
         )}
-        {!selected && page === 'users' && <CommandForm spec={userCreate} onSuccess={(result) => {
-          success();
-          const created = result as { id?: unknown } | undefined;
-          if (typeof created?.id === 'string') setSelected(created.id);
-        }} />}
+        {!selected && page === 'users' && <CommandForm spec={userCreate} onSuccess={finishUserCreate} />}
         {!selected && page === 'grants' && <p>Chọn người dùng để xem và cấp quyền theo phạm vi.</p>}
         {!selected && page === 'audit' && (
           <p>

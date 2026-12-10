@@ -78,9 +78,6 @@ export function SosForm({
   const [beneficiaryPhone, setBeneficiaryPhone] = useState(initialDraft?.beneficiaryPhone ?? '');
   const [alternateName, setAlternateName] = useState(initialDraft?.alternateName ?? '');
   const [alternatePhone, setAlternatePhone] = useState(initialDraft?.alternatePhone ?? '');
-  const [proxyContactsOpen, setProxyContactsOpen] = useState(Boolean(
-    initialDraft?.beneficiaryPhone || initialDraft?.alternateName || initialDraft?.alternatePhone
-  ));
   const [danger, setDanger] = useState(initialDraft?.danger ?? false);
   const [needsRescue, setNeedsRescue] = useState(initialDraft?.needsRescue ?? true);
   const [needsRelief, setNeedsRelief] = useState(initialDraft?.needsRelief ?? false);
@@ -135,7 +132,7 @@ export function SosForm({
     setNeedsRelief(false); setReliefItems(''); setLongitude(''); setLatitude(''); setSource('MANUAL_PIN');
     setMapWeather(null);
     setAccuracy(null); setCaptured(null); setRelationship(''); setInformationSource('');
-    setSituationAt(''); setContactability('UNKNOWN'); setProxyContactsOpen(false);
+    setSituationAt(''); setContactability('UNKNOWN');
     setError(''); setFieldError(null); setTouched({}); setAttempted(false);
     pending.current = null;
   }
@@ -184,13 +181,14 @@ export function SosForm({
     const errors: Record<string, string> = {};
     if (!category) errors.category = 'Loại sự cố là bắt buộc.';
     if (description.trim().length > 2000) errors.description = 'Mô tả tình huống không được vượt quá 2.000 ký tự.';
-    else if (['OTHER', 'UNKNOWN'].includes(category) && description.trim().length < 10)
+    else if (descriptionRequired && description.trim().length < 10)
       errors.description = 'Với loại sự cố “Khác” hoặc “Chưa rõ”, hãy mô tả tình hình (ít nhất 10 ký tự) để đội cứu hộ hiểu cần làm gì.';
     if (needsRelief && reliefItems.trim().length > 500) errors.reliefItems = 'Vật phẩm cần hỗ trợ không được vượt quá 500 ký tự.';
     if (name.length > 200) errors.name = 'Họ tên người báo không được vượt quá 200 ký tự.';
     if (mode === 'SELF' && !user && !phone.trim())
       errors.phone = 'Số điện thoại liên hệ là bắt buộc khi gửi SOS ẩn danh.';
-    for (const [field, value] of [['phone', phone], ['beneficiaryPhone', beneficiaryPhone], ['alternatePhone', alternatePhone]] as const) {
+    const contactPhones = mode === 'PROXY' ? { phone, beneficiaryPhone, alternatePhone } : { phone };
+    for (const [field, value] of Object.entries(contactPhones)) {
       if (!value.trim()) continue;
       const error = value.length > 32 ? 'Số điện thoại không được vượt quá 32 ký tự.' : getPhoneFormatError(value);
       if (error) errors[field] = error;
@@ -211,20 +209,18 @@ export function SosForm({
     if (!needsRescue && !needsRelief) errors.needs = 'Nhu cầu cần hỗ trợ là bắt buộc.';
     if (mode === 'PROXY') {
       if (!user) errors.mode = 'Vui lòng đăng nhập để báo hộ.';
-      if (!relationship.trim()) errors.relationship = 'Quan hệ với gia đình cần hỗ trợ là bắt buộc.';
-      else if (relationship.length > 100) errors.relationship = 'Quan hệ không được vượt quá 100 ký tự.';
-      if (!informationSource.trim()) errors.informationSource = 'Nguồn thông tin là bắt buộc.';
-      else if (informationSource.length > 500) errors.informationSource = 'Nguồn thông tin không được vượt quá 500 ký tự.';
-      if (!situationAt) errors.situationAt = 'Thời điểm biết tình hình là bắt buộc.';
-      else if (!Number.isFinite(new Date(situationAt).getTime()))
+      if (relationship.length > 100) errors.relationship = 'Quan hệ không được vượt quá 100 ký tự.';
+      if (informationSource.length > 500) errors.informationSource = 'Nguồn thông tin không được vượt quá 500 ký tự.';
+      if (situationAt && !Number.isFinite(new Date(situationAt).getTime()))
         errors.situationAt = 'Thời điểm biết tình hình không hợp lệ.';
-      else if (new Date(situationAt).getTime() > Date.now())
+      else if (situationAt && new Date(situationAt).getTime() > Date.now())
         errors.situationAt = 'Thời điểm biết tình hình không được ở trong tương lai.';
       if (alternateName.length > 200) errors.alternateName = 'Tên người liên hệ thay thế không được vượt quá 200 ký tự.';
       if (alternatePhone.trim() && !alternateName.trim()) errors.alternateName = 'Tên người liên hệ thay thế là bắt buộc.';
     }
     return errors;
   }
+  const descriptionRequired = ['OTHER', 'UNKNOWN'].includes(category);
   const clientErrors = getClientErrors();
   const reporterPhoneRequired = mode === 'SELF' && !user;
   /** Counts are whole people: keep exponent, sign and decimal keys out of the number inputs. */
@@ -262,9 +258,9 @@ export function SosForm({
     };
     if (mode === 'PROXY')
       Object.assign(body, {
-        relationship: relationship.trim(),
-        information_source: informationSource.trim(),
-        last_known_situation_at: new Date(situationAt).toISOString(),
+        ...(relationship.trim() ? { relationship: relationship.trim() } : {}),
+        ...(informationSource.trim() ? { information_source: informationSource.trim() } : {}),
+        ...(situationAt ? { last_known_situation_at: new Date(situationAt).toISOString() } : {}),
         contactability,
         ...(beneficiaryPhone.trim() ? { beneficiary_contact_phone: beneficiaryPhone.trim() } : {}),
         ...(alternateName.trim() ? { alternate_contact: {
@@ -279,6 +275,15 @@ export function SosForm({
       path: mode === 'PROXY' ? '/requests/proxy' : '/requests',
     };
   }
+  function focusField(field: string) {
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-sos-field="${field}"]`);
+      const details = target?.closest('details');
+      if (details) details.open = true;
+      target?.scrollIntoView({ block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
@@ -288,9 +293,8 @@ export function SosForm({
     const errors = getClientErrors();
     if (Object.keys(errors).length) {
       const [field, message] = Object.entries(errors)[0];
-      if (['beneficiaryPhone', 'alternateName', 'alternatePhone'].includes(field)) setProxyContactsOpen(true);
       setFieldError({ field, message });
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-sos-field="${field}"]`)?.focus());
+      focusField(field);
       return;
     }
     if (mode === 'SELF' && isRecentSamePlace(user?.id ?? 'guest', Number(longitude), Number(latitude)) &&
@@ -338,13 +342,12 @@ export function SosForm({
       pending.current = null;
     } catch (cause) {
       if (cause instanceof Error && 'field' in cause && typeof cause.field === 'string') {
-        if (['beneficiaryPhone', 'alternateName', 'alternatePhone'].includes(cause.field)) setProxyContactsOpen(true);
         setFieldError({ field: cause.field, message: cause.message });
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-sos-field="${cause.field}"]`)?.focus());
+        focusField(cause.field);
       } else if (cause instanceof ApiError && cause.fieldErrors.reporter_contact_phone?.includes('PHONE_REQUIRED_FOR_GUEST')) {
         const message = 'Số điện thoại liên hệ là bắt buộc khi gửi SOS ẩn danh.';
         setFieldError({ field: 'phone', message });
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-sos-field="phone"]')?.focus());
+        focusField('phone');
       } else {
         setNetworkError(cause instanceof ApiError && cause.code === 'NETWORK_UNAVAILABLE');
         setError(cause instanceof ApiError && cause.code === 'TRACKING_SECRET_INVALID'
@@ -365,9 +368,7 @@ export function SosForm({
   };
   const fieldInvalid = (field: string) =>
     fieldError?.field === field || Boolean(shouldShowClientValidation(attempted, Boolean(touched[field])) && clientErrors[field]);
-  const submitHint = clientErrors.category || fieldError?.field === 'category'
-    ? null
-    : fieldError?.message || Object.values(clientErrors)[0];
+  const submitHint = fieldError?.message || Object.values(clientErrors)[0];
   if (created)
     return (
       <section className="card confirmation sos-confirmation" role="status">
@@ -381,7 +382,7 @@ export function SosForm({
         </p>
         {copyMessage && <p role="status">{copyMessage}</p>}
         {uploadReport && <p role="status" className="notice">{uploadReport}</p>}
-        {user && onTrack && (
+        {onTrack && (
           <button type="button" className="button" onClick={() => onTrack(created.tracking_code)}>
             Theo dõi tiến độ
           </button>
@@ -410,10 +411,10 @@ export function SosForm({
       </div>}
       <div className="sos-layout">
         <div className="sos-col-map">
-          <Card className="sos-location-card" aria-labelledby="sos-location-title">
+          <Card className="sos-location-card" id="sos-location" aria-labelledby="sos-location-title" data-sos-field="location" tabIndex={-1}>
             <h2 id="sos-location-title" className="visually-hidden">Vị trí cần hỗ trợ</h2>
-            <span id="sos-location" data-sos-field="location" tabIndex={-1} />
             {fieldMessage('location')}
+            {mode === 'PROXY' && <p className="sos-field-help">Đặt ghim tại vị trí của gia đình cần hỗ trợ.</p>}
             <LocationPicker
               autoConfirmDelayMs={5000}
               initiallyOpen
@@ -544,79 +545,13 @@ export function SosForm({
               </label>}
               {fieldMessage('needs')}
             </fieldset>
-          </Card>
-          <Card className="sos-step-card" aria-labelledby="sos-detail-title">
-            <h2 id="sos-detail-title" className="visually-hidden">Chi tiết thêm</h2>
-            <div className="sos-people-counts">
-              <label className="sos-people-counts__total">
-                Số người cần hỗ trợ
-                <input
-                  data-sos-field="people"
-                  aria-label="Số người cần hỗ trợ"
-                  aria-invalid={fieldInvalid('people')}
-                  inputMode="numeric"
-                  step="1"
-                  onKeyDown={blockNonInteger}
-                  type="number"
-                  min="1"
-                  max="10000"
-                  placeholder="Từ 1 đến 10.000"
-                  value={people}
-                  onChange={(e) => {
-                    setPeople(e.target.value);
-                    pending.current = null;
-                  }}
-                />
-                {fieldMessage('people')}
-              </label>
-              <div className="sos-demographic-counts">
-                <label>
-                  Trẻ em
-                  <input
-                    data-sos-field="children"
-                    aria-invalid={fieldInvalid('children')}
-                    inputMode="numeric"
-                    step="1"
-                    onKeyDown={blockNonInteger}
-                    type="number"
-                    min="0"
-                    max="10000"
-                    placeholder="Từ 0 đến 10.000"
-                    value={children}
-                    onChange={(e) => {
-                      setChildren(e.target.value);
-                      pending.current = null;
-                    }}
-                  />
-                  {fieldMessage('children')}
-                </label>
-                <label>
-                  Người cao tuổi
-                  <input
-                    data-sos-field="elderly"
-                    aria-invalid={fieldInvalid('elderly')}
-                    inputMode="numeric"
-                    step="1"
-                    onKeyDown={blockNonInteger}
-                    type="number"
-                    min="0"
-                    max="10000"
-                    placeholder="Từ 0 đến 10.000"
-                    value={elderly}
-                    onChange={(e) => {
-                      setElderly(e.target.value);
-                      pending.current = null;
-                    }}
-                  />
-                  {fieldMessage('elderly')}
-                </label>
-              </div>
-            </div>
             <label>
-              Mô tả tình hình
+              <span>Mô tả tình hình {descriptionRequired && <span className="required-mark" aria-hidden="true">*</span>}</span>
               <textarea
                 data-sos-field="description"
                 maxLength={2000}
+                rows={2}
+                required={descriptionRequired}
                 aria-invalid={fieldInvalid('description')}
                 value={description}
                 onChange={(e) => {
@@ -625,32 +560,36 @@ export function SosForm({
                 }}
                 placeholder="Mô tả ngắn tình trạng và điều cần hỗ trợ"
               />
-              <small className={`sos-char-count${description.trim().length > 2000 ? ' is-over' : ''}`} aria-live="polite">{description.trim().length.toLocaleString('vi-VN')}/2.000 ký tự</small>
+              {description && <small className="sos-char-count">{description.trim().length.toLocaleString('vi-VN')}/2.000 ký tự</small>}
               {fieldMessage('description')}
             </label>
-            <label className="sos-upload-field">
-              Ảnh hoặc video hiện trường (không bắt buộc, tối đa 5 tệp)
-              <span className="sos-upload-control">
-                <input type="file" multiple accept="image/jpeg,image/png,video/mp4"
-                  onChange={(e) => {
-                    const incoming = Array.from(e.target.files ?? []);
- const unique = incoming.filter(file => !files.some(old => old.name === file.name && old.size === file.size && old.lastModified === file.lastModified));
- const chosen = [...files, ...unique].slice(0, 5);
-                    const problem = chosen.map(evidenceFileError).find(Boolean) ?? '';
-                    setFileMessage(problem || (files.length + unique.length > 5 ? 'Chỉ nhận tối đa 5 tệp; các tệp thừa đã bị bỏ qua.' : ''));
-                    if (!problem) setFiles(chosen);
-                    e.target.value = '';
-                  }} />
-                <span className="sos-upload-button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>Chọn tệp</span>
-                <span className="sos-upload-status" aria-live="polite">{files.length ? `Đã chọn ${files.length}/5 tệp` : 'Chưa chọn tệp'}</span>
-              </span>
-              {fileMessage && <span className="sos-field-error" role="alert">{fileMessage}</span>}
-            </label>
-            <SelectedFiles files={files} onRemove={(index) => { setFiles((current) => current.filter((_, position) => position !== index)); setFileMessage(''); }} />
           </Card>
           <Card className="sos-step-card" aria-labelledby="sos-contact-title">
             <h2 id="sos-contact-title" className="visually-hidden">Người liên hệ</h2>
-            <div className="form-grid">
+            <label>
+              {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
+              {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
+              <input
+                data-sos-field="phone"
+                aria-invalid={fieldInvalid('phone')}
+                required={reporterPhoneRequired}
+                type="tel"
+                maxLength={33}
+                inputMode="tel"
+                title="Nhập 8–15 chữ số; có thể thêm dấu + ở đầu"
+                placeholder="Ví dụ: 0912345678"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  pending.current = null;
+                }}
+              />
+              {fieldMessage('phone')}
+            </label>
+          </Card>
+          <details className="sos-optional">
+            <summary>Tên, số người và minh chứng <span>Không bắt buộc</span></summary>
+            <div className="sos-optional-content">
               <label>
                 Họ tên người báo
                 <input
@@ -665,50 +604,111 @@ export function SosForm({
                 />
                 {fieldMessage('name')}
               </label>
-              <label>
-                {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
-                {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
-                <input
-                  data-sos-field="phone"
-                  aria-invalid={fieldInvalid('phone')}
-                  required={reporterPhoneRequired}
-                  type="tel"
-                  maxLength={33}
-                  inputMode="tel"
-                  title="Nhập 8–15 chữ số; có thể thêm dấu + ở đầu"
-                  placeholder="Ví dụ: 0912345678"
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    pending.current = null;
-                  }}
-                />
-                {fieldMessage('phone')}
-              </label>
-            </div>
-          </Card>
-          {mode === 'PROXY' && (
-            <Card className="sos-step-card" aria-labelledby="sos-proxy-title">
-              <h2 id="sos-proxy-title" className="visually-hidden">Thông tin báo hộ</h2>
-              <div className="notice warning">
-                Vị trí ở trên phải là vị trí của gia đình cần hỗ trợ, không phải của người báo hộ.
+              <div className="sos-people-counts">
+                <label className="sos-people-counts__total">
+                  Số người cần hỗ trợ
+                  <input
+                    data-sos-field="people"
+                    aria-label="Số người cần hỗ trợ"
+                    aria-invalid={fieldInvalid('people')}
+                    inputMode="numeric"
+                    step="1"
+                    onKeyDown={blockNonInteger}
+                    type="number"
+                    min="1"
+                    max="10000"
+                    placeholder="Từ 1 đến 10.000"
+                    value={people}
+                    onChange={(e) => {
+                      setPeople(e.target.value);
+                      pending.current = null;
+                    }}
+                  />
+                  {fieldMessage('people')}
+                </label>
+                <div className="sos-demographic-counts">
+                  <label>
+                    Trẻ em
+                    <input
+                      data-sos-field="children"
+                      aria-invalid={fieldInvalid('children')}
+                      inputMode="numeric"
+                      step="1"
+                      onKeyDown={blockNonInteger}
+                      type="number"
+                      min="0"
+                      max="10000"
+                      placeholder="Từ 0 đến 10.000"
+                      value={children}
+                      onChange={(e) => {
+                        setChildren(e.target.value);
+                        pending.current = null;
+                      }}
+                    />
+                    {fieldMessage('children')}
+                  </label>
+                  <label>
+                    Người cao tuổi
+                    <input
+                      data-sos-field="elderly"
+                      aria-invalid={fieldInvalid('elderly')}
+                      inputMode="numeric"
+                      step="1"
+                      onKeyDown={blockNonInteger}
+                      type="number"
+                      min="0"
+                      max="10000"
+                      placeholder="Từ 0 đến 10.000"
+                      value={elderly}
+                      onChange={(e) => {
+                        setElderly(e.target.value);
+                        pending.current = null;
+                      }}
+                    />
+                    {fieldMessage('elderly')}
+                  </label>
+                </div>
               </div>
-              <div className="form-grid sos-proxy-required">
+              <label className="sos-upload-field">
+                Ảnh hoặc video hiện trường (không bắt buộc, tối đa 5 tệp)
+                <span className="sos-upload-control">
+                  <input type="file" multiple accept="image/jpeg,image/png,video/mp4"
+                    onChange={(e) => {
+                      const incoming = Array.from(e.target.files ?? []);
+                      const unique = incoming.filter(file => !files.some(old => old.name === file.name && old.size === file.size && old.lastModified === file.lastModified));
+                      const chosen = [...files, ...unique].slice(0, 5);
+                      const problem = chosen.map(evidenceFileError).find(Boolean) ?? '';
+                      setFileMessage(problem || (files.length + unique.length > 5 ? 'Chỉ nhận tối đa 5 tệp; các tệp thừa đã bị bỏ qua.' : ''));
+                      if (!problem) setFiles(chosen);
+                      e.target.value = '';
+                    }} />
+                  <span className="sos-upload-button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>Chọn tệp</span>
+                  <span className="sos-upload-status" aria-live="polite">{files.length ? `Đã chọn ${files.length}/5 tệp` : 'Chưa chọn tệp'}</span>
+                </span>
+                {fileMessage && <span className="sos-field-error" role="alert">{fileMessage}</span>}
+              </label>
+              <SelectedFiles files={files} onRemove={(index) => { setFiles((current) => current.filter((_, position) => position !== index)); setFileMessage(''); }} />
+            </div>
+          </details>
+          {mode === 'PROXY' && (
+            <details className="sos-optional">
+              <summary>Thông tin báo hộ và liên hệ bổ sung <span>Không bắt buộc</span></summary>
+              <div className="form-grid sos-optional-content">
                 <label>
-                  <span>Quan hệ với gia đình cần hỗ trợ <span className="required-mark" aria-hidden="true">*</span></span>
-                  <input required data-sos-field="relationship" maxLength={101} aria-invalid={fieldInvalid('relationship')} value={relationship}
+                  Quan hệ với gia đình cần hỗ trợ
+                  <input data-sos-field="relationship" maxLength={101} aria-invalid={fieldInvalid('relationship')} value={relationship}
                     onChange={(e) => { setRelationship(e.target.value); pending.current = null; }} />
                   {fieldMessage('relationship')}
                 </label>
                 <label>
-                  <span>Nguồn thông tin <span className="required-mark" aria-hidden="true">*</span></span>
-                  <input required data-sos-field="informationSource" maxLength={501} aria-invalid={fieldInvalid('informationSource')} value={informationSource}
+                  Nguồn thông tin
+                  <input data-sos-field="informationSource" maxLength={501} aria-invalid={fieldInvalid('informationSource')} value={informationSource}
                     onChange={(e) => { setInformationSource(e.target.value); pending.current = null; }} />
                   {fieldMessage('informationSource')}
                 </label>
                 <label>
-                  <span>Thời điểm biết tình hình <span className="required-mark" aria-hidden="true">*</span></span>
-                  <input required data-sos-field="situationAt" aria-invalid={fieldInvalid('situationAt')} type="datetime-local" value={situationAt}
+                  Thời điểm biết tình hình
+                  <input data-sos-field="situationAt" aria-invalid={fieldInvalid('situationAt')} type="datetime-local" value={situationAt}
                     onChange={(e) => { setSituationAt(e.target.value); pending.current = null; }} />
                   {fieldMessage('situationAt')}
                 </label>
@@ -720,11 +720,6 @@ export function SosForm({
                     <option value="UNREACHABLE">Không thể liên hệ</option>
                   </Dropdown>
                 </label>
-              </div>
-              <details className="sos-proxy-contacts" open={proxyContactsOpen}
-                onToggle={(event) => setProxyContactsOpen(event.currentTarget.open)}>
-                <summary>Thêm liên hệ của gia đình hoặc người liên hệ thay thế <span>Không bắt buộc</span></summary>
-              <div className="form-grid">
                 <label>
                   Số điện thoại gia đình cần hỗ trợ
                   <input data-sos-field="beneficiaryPhone" aria-invalid={fieldInvalid('beneficiaryPhone')}
@@ -749,9 +744,7 @@ export function SosForm({
                   {fieldMessage('alternatePhone')}
                 </label>
               </div>
-              </details>
-              {fieldMessage('proxy')}
-            </Card>
+            </details>
           )}
           {error && (
             <p role="alert" className="notice error">
@@ -766,26 +759,22 @@ export function SosForm({
         <strong id="sos-error-summary-title">Còn {Object.keys(clientErrors).length} mục cần sửa trước khi gửi</strong>
         <ul>
           {Object.entries(clientErrors).map(([field, message]) => <li key={field}>
-            <button type="button" className="text-button" onClick={() => {
-              if (['beneficiaryPhone', 'alternateName', 'alternatePhone'].includes(field)) setProxyContactsOpen(true);
-              const target = document.querySelector<HTMLElement>(`[data-sos-field="${field}"]`);
-              target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              target?.focus({ preventScroll: true });
-            }}>{message}</button>
+            <button type="button" className="text-button" onClick={() => focusField(field)}>{message}</button>
           </li>)}
         </ul>
       </div>}
-      <div className={`sos-submit-bar${busy || (Object.keys(clientErrors).length === 0 && !fieldError) ? ' is-ready' : ''}`}>
-      {!busy && submitHint && <small className="sos-submit-hint" role="status">{submitHint}</small>}
-      <Button
-        type="submit"
-        variant="emergency"
-        size="lg"
-        disabled={busy || Object.keys(clientErrors).length > 0 || Boolean(fieldError)}
-        loading={busy}
-      >
-        {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
-      </Button>
+      <div className="sos-submit-bar">
+        {!busy && submitHint && <small id="sos-submit-hint" className="sos-submit-hint" role="status">{submitHint}</small>}
+        <Button
+          type="submit"
+          variant="emergency"
+          size="lg"
+          disabled={busy}
+          loading={busy}
+          aria-describedby={submitHint && !busy ? 'sos-submit-hint' : undefined}
+        >
+          {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
+        </Button>
       </div>
     </form>
   );

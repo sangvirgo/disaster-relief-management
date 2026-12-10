@@ -118,7 +118,7 @@ function DonationLookupCode({ id }: { id: string }) {
     }
   }
   return <div className="donation-lookup-code">
-    <strong>Mã tra cứu đóng góp</strong>
+    <strong>Mã để tra cứu tiến độ</strong>
     <div className="donation-lookup-code-row">
       <input aria-label="Mã tra cứu để lưu và sao chép" readOnly value={id} onFocus={event => event.currentTarget.select()} />
       <button type="button" className="button secondary" onClick={() => void copy()}>Sao chép</button>
@@ -231,7 +231,7 @@ export function Donations({ user }: { user: Me | null }) {
       declarationErrors[`quantity:${item.item_id}`] = 'Số lượng phải là số không âm.';
     else if ((value.split('.')[1]?.length || 0) > item.scale)
       declarationErrors[`quantity:${item.item_id}`] = item.scale === 0
-        ? 'Vật phẩm này cần số lượng nguyên, ví dụ 1 hoặc 2.'
+        ? 'Số lượng phải là số nguyên, ví dụ 1 hoặc 2.'
         : `Số lượng chỉ được có tối đa ${item.scale} chữ số thập phân.`;
   }
   const declarationInvalid = Boolean(Object.keys(declarationErrors).length || !hasPositiveQuantity);
@@ -369,7 +369,7 @@ export function Donations({ user }: { user: Me | null }) {
       if (!command) {
         const lines = selected.items
           .filter((item) => quantities[item.item_id] && Number(quantities[item.item_id]) > 0)
-          .map((item) => ({ item_id: item.item_id, declared_quantity: quantities[item.item_id] }));
+          .map((item) => ({ item_id: item.item_id, declared_quantity: quantities[item.item_id].trim() }));
         command = {
           key: newCommandKey(),
           secret: user ? '' : secret32(),
@@ -731,6 +731,7 @@ export function Donations({ user }: { user: Me | null }) {
         <p>
           Mã phiếu đối chiếu tại kho: <strong>{created.public_code}</strong>
         </p>
+        <p className="muted">Đọc mã phiếu ngắn cho nhân viên kho khi bàn giao vật phẩm.</p>
         <DonationLookupCode key={created.id} id={created.id} />
         <p>
           Trạng thái: {label(created.status)}. Vật phẩm chỉ được ghi vào tồn kho sau hai lượt kiểm đếm độc lập của kiểm duyệt viên.
@@ -895,7 +896,7 @@ export function Donations({ user }: { user: Me | null }) {
                   const compatible = quantityFitsScale(item.target_quantity, item.scale) && quantityFitsScale(item.accepted_total, item.scale);
                   const remaining = compatible ? remainingQuantity(item.target_quantity, item.accepted_total) : null;
                   const quantityError = declarationErrors[`quantity:${item.item_id}`];
-                  const showQuantityError = (declarationAttempted || declarationTouched[`quantity:${item.item_id}`]) && quantityError;
+                  const showQuantityError = Boolean(quantityError);
                   return (
                     <div className="donation-declaration-item" key={item.item_id}>
                       <div className="donation-declaration-item-info">
@@ -921,25 +922,26 @@ export function Donations({ user }: { user: Me | null }) {
                       <label className="donation-declaration-quantity">
                         <span>Số lượng mang đến ({itemUnitName(item.item_id, item.unit_name)})</span>
                         <input
-                          type="number"
-                          min="0"
-                          max="10000"
+                          type="text"
+                          inputMode="decimal"
                           disabled={Number(item.accepted_total) >= Number(item.target_quantity)}
-                          step={item.scale ? 1 / 10 ** item.scale : 1}
-                          aria-describedby={compatible && remaining !== null ? `declaration-progress-${item.item_id}` : undefined}
-                          aria-invalid={Boolean((declarationAttempted || declarationTouched[`quantity:${item.item_id}`]) && quantityError)}
+                          aria-describedby={[
+                            compatible && remaining !== null ? `declaration-progress-${item.item_id}` : '',
+                            showQuantityError ? `declaration-quantity-error-${item.item_id}` : '',
+                          ].filter(Boolean).join(' ') || undefined}
+                          aria-invalid={showQuantityError}
                           value={quantities[item.item_id] || ''}
                           onChange={(e) => {
-                            setQuantities({ ...quantities, [item.item_id]: e.target.value });
+                            setQuantities({ ...quantities, [item.item_id]: e.target.value.replace(',', '.') });
                             setDeclarationTouched((current) => ({ ...current, [`quantity:${item.item_id}`]: true }));
                             pending.current = null;
                           }}
                           onBlur={() => setDeclarationTouched((current) => ({ ...current, [`quantity:${item.item_id}`]: true }))}
-                          placeholder="Nhập số lượng"
+                          placeholder={item.scale === 0 ? 'Nhập số nguyên' : 'Nhập số lượng'}
                         />
                       </label>
-                      {showQuantityError && <small className="field-error" role="alert">{quantityError}</small>}
-                      {compatible && remaining !== null && Number(quantities[item.item_id] || 0) > Number(remaining) && <small className="donation-declaration-progress-unavailable" role="status">Số lượng mang đến vượt mức còn cần ({formatQuantity(remaining)} {itemUnitName(item.item_id, item.unit_name)}). Bạn vẫn có thể gửi; kho sẽ kiểm đếm số lượng thực nhận.</small>}
+                      {showQuantityError && <small id={`declaration-quantity-error-${item.item_id}`} className="field-error" role="alert">{quantityError}</small>}
+                      {!showQuantityError && compatible && remaining !== null && Number(quantities[item.item_id] || 0) > Number(remaining) && <small className="donation-declaration-progress-unavailable" role="status">Số lượng mang đến vượt mức còn cần ({formatQuantity(remaining)} {itemUnitName(item.item_id, item.unit_name)}). Bạn vẫn có thể gửi; kho sẽ kiểm đếm số lượng thực nhận.</small>}
                     </div>
                   );
                 })}

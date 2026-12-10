@@ -37,6 +37,7 @@ import {
   RequestReportUpdatePayload,
   RequestSupplementPayload,
   RequestTrackingDetail,
+  ReporterOutcome,
   RequestEvidenceReference,
 } from '../../../types/api';
 import { TIMELINE_EVENT_LABELS } from '../../../constants/labels';
@@ -125,6 +126,10 @@ export const SOSTrackingScreen: React.FC = () => {
 
   const [trackingCode, setTrackingCode] = useState<string>('');
   const [data, setData] = useState<RequestTrackingDetail | null>(null);
+  const [outcomeExpanded, setOutcomeExpanded] = useState(false);
+  const [outcomeBusy, setOutcomeBusy] = useState(false);
+  const [outcomeFeedback, setOutcomeFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const outcomeKeys = useRef<Partial<Record<ReporterOutcome, string>>>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
@@ -669,6 +674,24 @@ export const SOSTrackingScreen: React.FC = () => {
     }
   };
 
+  const reportOutcome = async (outcome: ReporterOutcome) => {
+    if (!data || outcomeBusy) return;
+    setOutcomeBusy(true);
+    setOutcomeFeedback(null);
+    try {
+      const key = outcomeKeys.current[outcome] ??= generateUUID();
+      await ResponseApi.reportOutcome(data.id, data.tracking_code, outcome, key);
+      delete outcomeKeys.current[outcome];
+      setOutcomeExpanded(false);
+      setOutcomeFeedback({ text: 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.', error: false });
+      await fetchTrackingData(data.tracking_code);
+    } catch (error) {
+      setOutcomeFeedback({ text: getApiErrorMessage(error, 'Chưa gửi được thông báo. Hãy thử lại.'), error: true });
+    } finally {
+      setOutcomeBusy(false);
+    }
+  };
+
   const lookupDisabled = loading || trackingCode.length > TRACKING_CODE_MAX_LENGTH || !isValidTrackingCode(trackingCode);
   const renderChoiceSwitch = (
     fieldLabel: string,
@@ -817,6 +840,34 @@ export const SOSTrackingScreen: React.FC = () => {
                 </Text>
               </View>
             )}
+
+            {data.assigned_team && <View style={styles.duplicateBox}>
+              <Text style={styles.duplicateTitle}>Đội đã nhận nhiệm vụ</Text>
+              <Text style={styles.duplicateText}>{data.assigned_team.name}</Text>
+              {data.assigned_team.contact_phone
+                ? <Text style={styles.copyBtnText} accessibilityRole="link" onPress={() => {
+                  void Linking.openURL(`tel:${data.assigned_team?.contact_phone}`).catch(() =>
+                    Alert.alert('Không thể mở ứng dụng gọi điện', 'Bạn có thể gọi theo số hiển thị.'));
+                }}>{data.assigned_team.contact_phone}</Text>
+                : <Text style={styles.duplicateText}>Đội chưa cung cấp số điện thoại liên hệ.</Text>}
+            </View>}
+
+            {data.can_report_outcome && <View style={styles.duplicateBox}>
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: outcomeExpanded }}
+                disabled={outcomeBusy} onPress={() => setOutcomeExpanded(!outcomeExpanded)}>
+                <Text style={styles.copyBtnText}>Báo gửi nhầm hoặc đã an toàn</Text>
+              </TouchableOpacity>
+              {outcomeExpanded && <>
+                <Text style={styles.duplicateText}>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.</Text>
+                <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
+                  onPress={() => void reportOutcome('SENT_BY_MISTAKE')}><Text style={styles.copyBtnText}>Tôi đã gửi nhầm</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
+                  onPress={() => void reportOutcome('SAFE')}><Text style={styles.copyBtnText}>Đã an toàn</Text></TouchableOpacity>
+              </>}
+              {outcomeBusy && <ActivityIndicator />}
+            </View>}
+            {outcomeFeedback?.error && <FormFieldError message={outcomeFeedback.text} />}
+            {outcomeFeedback && !outcomeFeedback.error && <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>{outcomeFeedback.text}</Text>}
 
             {data.current_description && (
               <View style={styles.duplicateBox}>

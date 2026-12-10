@@ -4,6 +4,7 @@ import {
   CreateProxySOSPayload,
   CreateSOSResponse,
   RequestTrackingDetail,
+  ReporterOutcome,
   MyRequestItem,
   Mission,
   MissionDetail,
@@ -67,6 +68,12 @@ export const ResponseApi = {
       headers: { 'X-Tracking-Code': trackingCode },
     });
     return response.data;
+  },
+
+  async reportOutcome(requestId: string, trackingCode: string, outcome: ReporterOutcome, key: string): Promise<void> {
+    await apiClient.post(`/response/requests/${requestId}/reporter-outcome`, { outcome }, {
+      headers: { 'X-Tracking-Code': trackingCode, 'Idempotency-Key': key },
+    });
   },
 
   // Bổ sung thông tin cho yêu cầu cứu hộ đang xử lý

@@ -10,6 +10,7 @@ import { aiPriorityAdvisory, currentAiAdvisory } from '../ai/ai-priority-advisor
 import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory as priorityAdvisory } from './request-operations.fast-track';
 import { hasPendingSupplement } from './request-operations.verification.helpers';
 import { ReporterSessionService } from '../requests/reporter-session';
+import { latestReporterOutcome } from '../requests/reporter-outcome';
 import type { ReporterSession } from '../requests/reporter-session';
 import type { RequestOperationPageDto, RequestQueueQueryDto, RequestQueueSearchDto } from './request-operations.dto';
 import { REQUEST_OPERATIONS_CONFIG } from './request-operations.config';
@@ -166,7 +167,7 @@ export class RequestOperationsQueriesService {
   async detail(requestId: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const row = await this.persistence.staffRequest(this.dataSource, requestId, session, 'REQUEST_DETAIL_READ');
-    const [subjectRows, eventPage, attempts, decisionRows, missionRows, missionHistory, evidenceRows, canonicalRows, duplicateRows, advisoryRows] = await Promise.all([
+    const [subjectRows, eventPage, attempts, decisionRows, missionRows, missionHistory, evidenceRows, canonicalRows, duplicateRows, advisoryRows, reporterOutcome] = await Promise.all([
       this.dataSource.query(
         `SELECT people_affected,children_count,elderly_count,location_source,location_accuracy_m,location_captured_at,
                 ST_X(location::geometry) AS longitude,ST_Y(location::geometry) AS latitude,
@@ -202,6 +203,7 @@ export class RequestOperationsQueriesService {
         `SELECT id,model,status,request_version,input_hash,risk_score,reason_codes,extracted_json,review_status,review_by_user_id,review_at,review_note,error_code,created_at
            FROM ai_advisory WHERE request_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
+      latestReporterOutcome(this.dataSource, row.id, row.work_cycle),
     ]);
     const subject = subjectRows[0];
     if (!subject) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -241,6 +243,7 @@ export class RequestOperationsQueriesService {
       handled_at: claim?.handled_at ? toIso(claim.handled_at) : null,
       handled_by_name: holderName,
       priority_review_required: claim?.priority_review_required === true,
+      ...(reporterOutcome ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),
       id: row.id, tracking_code: row.tracking_code, report_mode: row.report_mode,
       status: row.status, version: Number(row.version), work_cycle: Number(row.work_cycle),
       priority: row.priority, priority_basis: row.priority_basis, review_lane: row.review_lane,

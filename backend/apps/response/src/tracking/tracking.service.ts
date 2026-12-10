@@ -12,14 +12,16 @@ import { ReporterAccessService, ReporterRequestRow, trackingCodeMatches } from '
 import { TrackingReadRateLimiter } from './tracking-read-rate-limiter';
 import { previouslyReportedFacts, unverifiedRequestAssignments, unverifiedSubjectAssignments } from './supplement.update';
 import { invalidField, supplementAllowed, validateSupplement } from './supplement.validation';
-import { MineQueryDto, MineSearchDto, RequestEventsQueryDto, SupplementRequestDto } from './tracking.dto';
+import { MineQueryDto, MineSearchDto, ReportOutcomeDto, RequestEventsQueryDto, SupplementRequestDto } from './tracking.dto';
 import { RequestOperationsService } from '../operations/request-operations.service';
-import { unverifiedStatuses } from '../operations/request-operations.helpers';
+import { grantCovers, terminalStatuses, unverifiedStatuses } from '../operations/request-operations.helpers';
 import { assessmentFields, enqueueAiAdvisory } from '../ai/ai-advisory-input';
 import { assertRequestPermission } from '../requests/request-scope';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
+import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
+const canReportOutcome = (status: string) => !terminalStatuses.has(status) && status !== 'RESOLVING';
 
 export { supplementAllowed };
 
@@ -219,6 +221,63 @@ export class TrackingService {
     });
   }
 
+  async reportOutcome(
+    requestId: string,
+    dto: ReportOutcomeDto,
+    key: string,
+    trackingCode: string | undefined,
+    request: import('express').Request,
+  ): Promise<IdempotentResult<ReportOutcomeDto>> {
+    this.readRateLimiter.assertAllowed(trackingClientIp(request));
+    let session: ReporterSession | null = null;
+    try {
+      session = await this.sessions.optional(request);
+    } catch (error) {
+      if (!trackingCode || !(error instanceof AppError) ||
+          (![401, 503].includes(error.status ?? 0) && error.code !== 'PASSWORD_CHANGE_REQUIRED')) throw error;
+    }
+    const ownerId = session?.userId;
+    await this.access.forRequest(requestId, trackingCode, this.dataSource, false, ownerId);
+    const eventType = reporterOutcomeEvents[dto.outcome];
+    return this.idempotency.execute(this.dataSource, {
+      scopeKey: `response.requests.report-outcome:${requestId}`,
+      command: 'response.requests.report-outcome',
+      key,
+      requestHash: canonicalRequestHash(dto),
+      execute: async (manager) => {
+        const row = await this.access.forRequest(requestId, trackingCode, manager, true, ownerId);
+        if (!canReportOutcome(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        // Repeating the same report must not alert the coordinators again.
+        const previous = await latestReporterOutcome(manager, row.id, row.work_cycle);
+        if (previous?.event_type === eventType) {
+          return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'assistance_request', id: row.id } };
+        }
+        const grants = await this.sessions.requestCoordinatorGrants(row.campaign_id, manager);
+        const recipients = [...new Set(grants.filter((grant) => grantCovers(grant, row)).map((grant) => grant.user_id))];
+        const events = await manager.query(
+          `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, from_status, to_status, payload)
+           VALUES ($1,$2,$4,'REPORTER',$3,$3,jsonb_build_object('work_cycle',$5::int)) RETURNING id`,
+          [row.id, ownerId ?? null, row.status, eventType, row.work_cycle],
+        ) as Array<{ id: string }>;
+        const event = events[0];
+        if (!event) throw new AppError('INTERNAL_ERROR', { status: 500 });
+        if (recipients.length) {
+          await manager.query(
+            `INSERT INTO notice (source_id,source_version,recipient_user_id,notice_type,payload)
+             SELECT $1,1,recipient,'REQUEST_REPORTER_OUTCOME',jsonb_build_object('text_code',$2::text,'request_id',$3::uuid)
+               FROM unnest($4::uuid[]) AS recipients(recipient)`,
+            [event.id, eventType, row.id, recipients],
+          );
+        }
+        return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'request_event', id: event.id } };
+      },
+      replay: async (manager) => {
+        await this.access.forRequest(requestId, trackingCode, manager, false, ownerId);
+        return { outcome: dto.outcome };
+      },
+    });
+  }
+
   async claim(
     dto: { tracking_code: string },
     key: string,
@@ -324,14 +383,27 @@ export class TrackingService {
               (SELECT json_build_object(
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
-               FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress
+               FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress,
+              (SELECT json_build_object('name',t.name,'contact_phone',t.contact_phone)
+                 FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
+                WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
+                  AND m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')
+                  AND m.parent_status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')
+                ORDER BY m.created_at,m.id LIMIT 1) AS assigned_team
          FROM assistance_request r
          LEFT JOIN LATERAL (
            SELECT reason FROM verification_decision WHERE request_id=r.id ORDER BY decided_at DESC,id DESC LIMIT 1
          ) decision ON true
          LEFT JOIN assistance_request canonical ON canonical.id=r.canonical_request_id
         WHERE r.id=$1`, [row.id],
-    ) as Array<{ rejection_reason: string | null; duplicate_of_code: string | null; original_description?: string | null; first_verified_description?: string | null; rescue_progress?: { active: number; completed: number } }>;
+    ) as Array<{
+      rejection_reason: string | null;
+      duplicate_of_code: string | null;
+      original_description?: string | null;
+      first_verified_description?: string | null;
+      rescue_progress?: { active: number; completed: number };
+      assigned_team?: { name: string; contact_phone: string | null } | null;
+    }>;
     // Only the reporter's own files: staff and mission uploads (another uploader) never appear here.
     const evidence = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata
@@ -364,6 +436,7 @@ export class TrackingService {
       } : {}),
       first_verified_description: extra[0]?.first_verified_description ?? null,
       ...(extra[0]?.rescue_progress ? { rescue_progress: extra[0].rescue_progress } : {}),
+      ...(extra[0]?.assigned_team ? { assigned_team: extra[0].assigned_team } : {}),
       priority_visible: false,
       received_at: toIso(row.received_at),
       timeline: timeline.items,
@@ -372,6 +445,7 @@ export class TrackingService {
       ...(row.status === 'REJECTED' && extra[0]?.rejection_reason ? { rejection_reason: extra[0].rejection_reason } : {}),
       ...(row.status === 'DUPLICATE' && extra[0]?.duplicate_of_code ? { duplicate_of_code: extra[0].duplicate_of_code } : {}),
       can_supplement: supplementAllowed(row.status, row.review_lane),
+      can_report_outcome: canReportOutcome(row.status),
       can_claim: canClaim,
       evidence: evidence.map((item) => ({
         id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,

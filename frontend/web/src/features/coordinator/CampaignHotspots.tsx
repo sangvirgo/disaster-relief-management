@@ -1,5 +1,5 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../../api/client';
 import { CampaignAreaMap, type AreaMapCampaign, type AreaMapRequest } from '../../maps/CampaignAreaMap';
 import { Badge } from '../../components/ui/Badge';
@@ -66,13 +66,14 @@ function waitLabel(minutes: number): string {
  * Hotspot view for choosing a campaign: a map tinted by backlog plus the ranked list of ACTIVE campaigns. One click takes
  * a campaign and opens its SOS queue. Ranking is advisory; the coordinator decides which campaign to work.
  */
-export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRequestOpen, onRefresh, refreshKey, showRefresh = true, focusCampaignId }: {
+export function CampaignHotspots({ triage, overview, engagedIds, loading, onEngage, onOpen, onRequestOpen, onRefresh, refreshKey, showRefresh = true, focusCampaignId, limitAction }: {
   triage: HotspotTriage[]; overview: HotspotOverview[]; engagedIds: string[]; loading: boolean;
   onEngage: (campaignId: string) => void; onOpen: (campaignId: string) => void; onRefresh: () => void;
   onRequestOpen?: (campaignId: string, requestId: string) => void;
   refreshKey?: number | string;
   showRefresh?: boolean;
   focusCampaignId?: string | null;
+  limitAction?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -212,7 +213,7 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
 
     <dl className="hotspots__totals" aria-label="Tổng quan các chiến dịch đang hoạt động">
       <div><dt>Chiến dịch hoạt động</dt><dd>{hotspots.length}</dd></div>
-      <div><dt>SOS đang mở</dt><dd>{totals.open}</dd></div>
+      <div><dt>SOS mở trong các chiến dịch hoạt động</dt><dd>{totals.open}</dd></div>
       <div className={totals.p1 ? 'is-alert' : ''}><dt>P1 chưa xử lý</dt><dd>{totals.p1}</dd></div>
       <div className={totals.overdue ? 'is-warn' : ''}><dt>SOS quá hạn</dt><dd>{totals.overdue}</dd></div>
       <div className={totals.unattended ? 'is-alert' : ''}><dt>Chưa có điều phối viên</dt><dd>{totals.unattended}</dd></div>
@@ -225,7 +226,10 @@ export function CampaignHotspots({ triage, overview, engagedIds, loading, onEnga
       </div>
       {action(suggestion, true)}
     </div>}
-    {limitReached && <p className="notice" role="status">Bạn đang điều phối tối đa 3 chiến dịch. Dừng một chiến dịch để nhận thêm.</p>}
+    {limitReached && <div className="notice campaign-engagement-toolbar">
+      <p role="status">Bạn đang điều phối tối đa 3 chiến dịch. Dừng một chiến dịch để nhận thêm.</p>
+      {limitAction}
+    </div>}
 
     <div className="filter-bar hotspots__filters" role="group" aria-label="Lọc chiến dịch">
       <label className="filter-search"><input type="search" aria-label="Tìm chiến dịch" placeholder="Tìm theo tên chiến dịch" value={query} onChange={event => { setQuery(event.target.value); setCursor(''); setSelectedId(null); }} /></label>

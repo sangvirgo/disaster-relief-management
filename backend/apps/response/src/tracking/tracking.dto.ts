@@ -14,6 +14,11 @@ export class ClaimRequestDto {
   tracking_code!: string;
 }
 
+export class ReportOutcomeDto {
+  @IsIn(['SENT_BY_MISTAKE', 'SAFE'])
+  outcome!: 'SENT_BY_MISTAKE' | 'SAFE';
+}
+
 export class MineQueryDto {
   @IsOptional() @IsString() @MaxLength(2_000)
   declare cursor?: string;

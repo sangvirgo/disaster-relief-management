@@ -15,6 +15,7 @@ import { toast } from '../../components/toast';
 import { trackingLocationChanged } from './trackingInput';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
+type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
 type EditableReport = {
   description: string;
@@ -84,11 +85,14 @@ export function TrackingActions({
   const fileError = file ? evidenceFileError(file) : null;
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
   const [message, setMessage] = useState('');
+  const [outcomeMessage, setOutcomeMessage] = useState('');
+  const [sentOutcome, setSentOutcome] = useState<ReporterOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [claimUnavailable, setClaimUnavailable] = useState(false);
   const [supplementTouched, setSupplementTouched] = useState<Record<string, boolean>>({});
   const [supplementAttempted, setSupplementAttempted] = useState(false);
   const supplementKey = useRef<string | null>(null);
+  const outcomeKeys = useRef<Partial<Record<ReporterOutcome, string>>>({});
   const fileKey = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const locationAttempt = useRef(0);
@@ -233,8 +237,38 @@ export function TrackingActions({
       setBusy(false);
     }
   }
+  async function reportOutcome(outcome: ReporterOutcome) {
+    setBusy(true);
+    setOutcomeMessage('');
+    try {
+      outcomeKeys.current[outcome] ||= newCommandKey();
+      await api('response', `/requests/${tracking.id}/reporter-outcome`, {
+        method: 'POST',
+        headers: headers(code),
+        idempotencyKey: outcomeKeys.current[outcome],
+        body: { outcome },
+      });
+      delete outcomeKeys.current[outcome];
+      setSentOutcome(outcome);
+      setOutcomeMessage('Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.');
+      await onUpdated().catch(() => undefined);
+    } catch (cause) {
+      setOutcomeMessage(cause instanceof Error ? cause.message : 'Chưa gửi được thông báo. Hãy thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="card tracking-activity">
+      {tracking.can_report_outcome && <details className="tracking-outcome">
+        <summary>Báo gửi nhầm hoặc đã an toàn</summary>
+        <p>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.</p>
+        <div className="tracking-outcome__buttons">
+          <button type="button" className="button secondary" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy || sentOutcome === 'SENT_BY_MISTAKE'}>Tôi đã gửi nhầm</button>
+          <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy || sentOutcome === 'SAFE'}>Đã an toàn</button>
+        </div>
+      </details>}
+      {outcomeMessage && <p className="notice" role="status">{outcomeMessage}</p>}
       <div className="tracking-activity__toolbar">
         <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
       </div>

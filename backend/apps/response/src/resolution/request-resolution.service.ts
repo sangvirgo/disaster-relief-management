@@ -10,6 +10,7 @@ import { cleanText } from '../operations/request-operations.helpers';
 import { assertResolutionReady, type ResolutionMissionEvidence, type ResolutionNeedEvidence } from './request-resolution.rules';
 import type { ResolveRequestDto } from './request-resolution.dto';
 import { RequestResolutionFinalizer } from './request-resolution-finalizer.service';
+import { latestReporterOutcome } from '../requests/reporter-outcome';
 import { assertRequestPermission, canAccessRequest } from '../requests/request-scope';
 
 type OperationRequest = Request & { idempotencyKey?: string };
@@ -213,7 +214,9 @@ export class RequestResolutionService {
         "SELECT 1 FROM resolution_intent WHERE request_id=$1 AND work_cycle=$2 AND kind='RESOLUTION' AND state='ABORTED' LIMIT 1",
         [requestId, row.work_cycle],
       ) as unknown[];
-      if (aborted.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+      if (aborted.length || await latestReporterOutcome(manager, requestId, row.work_cycle)) {
+        throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+      }
     }
 
     const pendingSupplements = await manager.query(

@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import {
   ClaimRequestDto, MineQueryDto, MineSearchDto, RevokeTrackingSecretDto,
-  RequestEventsQueryDto, SupplementRequestDto,
+  RequestEventsQueryDto, ReportOutcomeDto, SupplementRequestDto,
 } from './tracking.dto';
 import { TrackingService } from './tracking.service';
 import { noStore, requireIdempotencyKey as idempotencyKey, markIdempotentReplay as replayHeader } from '@c48/technical/http/response-headers';
@@ -96,6 +96,23 @@ export class TrackingController {
     noStore(response);
     const result = await this.tracking.supplement(
       id, dto, idempotencyKey(request), headerValue(request.headers['x-tracking-code']), request, 'PUT',
+    );
+    replayHeader(response, result.replay);
+    return result.value;
+  }
+
+  @Post(':id/reporter-outcome')
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async reportOutcome(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Body() dto: ReportOutcomeDto,
+    @Req() request: TrackingRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.tracking.reportOutcome(
+      id, dto, idempotencyKey(request), headerValue(request.headers['x-tracking-code']), request,
     );
     replayHeader(response, result.replay);
     return result.value;

@@ -7,6 +7,7 @@ import { canonicalRequestHash, IdempotencyService, type IdempotentOutcome, type 
 import { cleanText, checkVersion } from '../operations/request-operations.helpers';
 import { ReporterSessionService, type ReporterSession } from '../requests/reporter-session';
 import { RequestResolutionFinalizer } from './request-resolution-finalizer.service';
+import { latestReporterOutcome } from '../requests/reporter-outcome';
 import type { RequestVersionReasonDto } from './request-resolution.dto';
 import { assertRequestPermission } from '../requests/request-scope';
 
@@ -235,7 +236,18 @@ export class RequestResolutionLifecycleService {
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     this.assertPermission(session, row, 'REQUEST_CANCEL');
     checkVersion(Number(row.version), expectedVersion);
-    if (!cancellableStatuses.includes(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+    if (!cancellableStatuses.includes(row.status)) {
+      const reporterOutcome = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(row.status)
+        ? await latestReporterOutcome(manager, requestId, row.work_cycle)
+        : undefined;
+      if (!reporterOutcome) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+      const active = await manager.query(
+        `SELECT 1 FROM mission_request_projection WHERE request_id=$1 AND work_cycle=$2
+          AND parent_status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`,
+        [requestId, row.work_cycle],
+      ) as unknown[];
+      if (active.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+    }
 
     const intents = await manager.query(
       `INSERT INTO resolution_intent

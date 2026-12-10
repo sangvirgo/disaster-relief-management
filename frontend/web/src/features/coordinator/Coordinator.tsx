@@ -33,6 +33,7 @@ import { RequestTimeline } from './RequestTimeline';
 import { supplementChanges } from './supplementChanges';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
+import { reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
 import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from './missionSummary';
 import type { Me } from '../../auth/session';
@@ -121,6 +122,7 @@ type Event = {
   payload?: Record<string, unknown>;
 };
 type Detail = QueueItem & {
+  reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
   priority_review_required?: boolean;
   campaign_match_state?: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids?: string[] | null;
@@ -558,6 +560,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
   const [duplicateError, setDuplicateError] = useState('');
+  const [duplicateOffset, setDuplicateOffset, previousDuplicates, duplicatePage] = useCursorNav<string>('');
   const [reviewLane, setReviewLane] = useState(restoredView.current.reviewLane);
   const [overdue, setOverdue] = useState(restoredView.current.overdue);
   const [unassignedOnly, setUnassignedOnly] = useState(initialUnassignedOnly);
@@ -804,6 +807,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     };
   }, [selected, detail, detailRevision, revision]);
   useEffect(() => {
+    setDuplicateOffset('');
     if (!selected || detail?.status !== 'VERIFYING') {
       setDuplicates([]);
       setDuplicateError('');
@@ -824,7 +828,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return () => {
       live = false;
     };
-  }, [selected, detail?.status, revision]);
+  }, [selected, detail?.status, revision, setDuplicateOffset]);
   const done = useCallback(() => {
     refreshReasonRef.current = 'success';
     setUpdateMessage('Đã lưu thay đổi. Đang tải trạng thái mới từ máy chủ…');
@@ -905,10 +909,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       />
     );
   }
-  function offerTeam(candidate: Candidate, title: string) {
+  function offerTeam(candidate: Candidate) {
     if (!detail) return null;
     return command({
-      title,
+      title: 'Giao nhiệm vụ',
       heading: `Giao nhiệm vụ cho ${candidate.team.name}`,
       hideTitle: true,
       service: 'response',
@@ -972,7 +976,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return (
       <section className="sos-decision__ai" data-state={done ? 'done' : pending ? 'pending' : 'none'} aria-label="Đánh giá của AI">
         <div className="sos-decision__ai-head">
-          <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> Đánh giá của AI</span>
+          <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> {done && ai.suggested_priority ? 'Gợi ý của AI' : 'Đánh giá của AI'}</span>
           {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
           {done && extracted?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
@@ -1009,14 +1013,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       ? 'Yêu cầu AI đánh giá' : 'Gửi lại cho AI đánh giá';
     if (status === 'FAILED' && detail.ai_advisory && !detail.ai_advisory.review_status) {
       return command({
-        title, hideTitle: true, service: 'response',
+        title, hideTitle: true, service: 'response', tone: 'secondary',
         path: `/requests/${detail.id}/ai-advisories/${detail.ai_advisory.id}/retry`,
         version: detail.version,
       });
     }
     if (!detail.ai_advisory || status === 'STALE' || status === 'SKIPPED') {
       return command({
-        title, hideTitle: true, service: 'response',
+        title, hideTitle: true, service: 'response', tone: 'secondary',
         path: `/requests/${detail.id}/ai-advisories`,
         version: detail.version,
       });
@@ -1050,6 +1054,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const pendingSupplements = detail?.timeline.items.filter((event) =>
     event.event_type === 'REPORTER_SUPPLEMENT' && event.payload?.pending_review === true && !reviewedSupplementIds.has(event.id)
   ) ?? [];
+  const reporterOutcome = detail?.reporter_outcome && !['RESOLVED', 'CLOSED', 'REJECTED', 'DUPLICATE', 'CANCELLED'].includes(detail.status)
+    ? detail.reporter_outcome : undefined;
   const pendingOperationId = detail?.status === 'RESOLVING'
     ? operationIdFromTimeline(detail.timeline.items)
     : undefined;
@@ -1137,6 +1143,28 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     path: `/requests/${detail.id}/start-verification`,
     version: detail.version,
   }) : null;
+  const verificationOnly: CommandSpec | null = detail?.status === 'VERIFYING' ? {
+    title: 'Chỉ xác minh SOS',
+    service: 'response',
+    path: `/requests/${detail.id}/verify`,
+    uploadPath: `/requests/${detail.id}/staff-evidence`,
+    version: detail.version,
+    fields: [{
+      name: 'reason',
+      label: hasReadyEvidence ? 'Nội dung đã đối chiếu (vị trí, thông tin, tệp minh chứng)' : 'Nội dung đã đối chiếu (vị trí, thông tin)',
+      type: 'textarea',
+      required: true,
+      maxLength: 1000,
+      initialValue: 'Đã xác nhận vị trí, tình trạng và số người cần hỗ trợ.',
+    }],
+    build: (values, uploadedIds) => ({
+      basis: 'EVIDENCE_REVIEWED',
+      reason: values.reason,
+      source_refs: {
+        evidence_ids: [...(detail.evidence?.items ?? []).filter((item) => item.state === 'READY').map((item) => item.id), ...uploadedIds],
+      },
+    }),
+  } : null;
   return (
     <div className="coordinator-layout coordinator-sos-layout">
       <section className="card">
@@ -1283,6 +1311,17 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
               {!['RESOLVING', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <SosMoreActions key={detail.id} disabled={extraActionBusy || claimBlockedBy(detail, currentUserId)}>
+              {verificationOnly && detail.fast_track && extraAction(verificationOnly)}
+              {detail.status === 'VERIFYING' && extraAction({
+                title: 'Từ chối yêu cầu',
+                successMessage: 'Đã từ chối yêu cầu.',
+                service: 'response',
+                path: `/requests/${detail.id}/reject`,
+                version: detail.version,
+                tone: 'danger',
+                warning: 'Bạn có chắc muốn từ chối yêu cầu này? Lý do sẽ được lưu trong lịch sử.',
+                fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 1000 }],
+              })}
               {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (detail.timeline.items.some(event => event.event_type === 'AUTHORITY_REFERRED')
                 ? <button type="button" role="menuitem" disabled={referralBusy} onClick={referralDone}>{referralBusy ? 'Đang hoàn tất…' : 'Hoàn tất chuyển giao'}</button>
                 :
@@ -1300,9 +1339,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   warning: 'Cơ quan tiếp nhận cần chịu trách nhiệm xử lý toàn bộ, Reliva sẽ không tiếp tục theo dõi tín hiệu này',
                 }, referralDone))}
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && <>
-                  {!routedMissionId && <button type="button" role="menuitem" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
+                  {(!routedMissionId || reporterOutcome) && <button type="button" role="menuitem" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
                   <button type="button" role="menuitem" className="sos-more-actions__danger" onClick={() => setCancelOpen(true)}>Hủy yêu cầu</button>
               </>}
+              {reporterOutcome && ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) && !detail.active_missions?.items.length &&
+                <button type="button" role="menuitem" className="sos-more-actions__danger" onClick={() => setCancelOpen(true)}>Hủy yêu cầu</button>}
               {['RESOLVED', 'CLOSED'].includes(detail.status) && <>
               {detail.status === 'RESOLVED' &&
                 extraAction({
@@ -1407,8 +1448,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             </div>
             <div id="sos-detail-content" role="tabpanel" aria-labelledby={`sos-tab-${activeTab}`} className="sos-detail-content" data-tab={activeTab} tabIndex={0}>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
-            {(detail.declared_danger || detail.proxy_activity_flags.length > 0 || detail.tracking_code.startsWith('C48HM')) && (
+            {(reporterOutcome || detail.declared_danger || detail.proxy_activity_flags.length > 0 || detail.tracking_code.startsWith('C48HM')) && (
               <div className="sos-alerts">
+                {reporterOutcome && <p className="sos-alert sos-alert--warning" role="status">
+                  {label(reporterOutcome.event_type)} lúc {timeLabel(reporterOutcome.occurred_at)}. Hãy kiểm tra tình hình và các nhiệm vụ trước khi kết thúc hoặc hủy SOS.
+                </p>}
                 {detail.declared_danger && <p className="sos-alert sos-alert--danger" role="alert">Người báo cho biết có nguy hiểm tính mạng — kiểm tra ngay.</p>}
                 {detail.proxy_activity_flags.length > 0 && <p className="sos-alert sos-alert--warning">Có tín hiệu báo hộ cần rà soát (không phải kết luận gian lận).</p>}
                 {detail.tracking_code.startsWith('C48HM') && <p className="sos-alert sos-alert--info">SOS mô phỏng để hiển thị bản đồ nhiệt, không phải tín hiệu cứu hộ thực tế.</p>}
@@ -1435,7 +1479,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {detail.subject.elderly_count != null && detail.subject.elderly_count > 0 ? ` · ${detail.subject.elderly_count} người cao tuổi` : ''}
                 </dd></div>
                 <div><dt>Cứu hộ</dt><dd>{rescueNeedLabel(detail.needs_rescue)}</dd></div>
-                <div><dt>Hình thức</dt><dd>{detail.report_mode === 'PROXY' ? 'Báo hộ người ở nơi khác' : 'Tự báo / báo cho gia đình'}</dd></div>
+                <div><dt>Hình thức</dt><dd>{reportModeLabel(detail.report_mode)}</dd></div>
                 <div><dt>Người báo</dt><dd>{detail.reporter.name || 'Chưa có tên'}{detail.reporter.contact_phone ? ` · ${detail.reporter.contact_phone}` : ' · Chưa có số liên hệ'}</dd></div>
                 <div><dt>Khu vực</dt><dd><NearbyAddress coordinates={detail.subject.location?.coordinates} /></dd></div>
                 {detail.report_mode === 'PROXY' && <div><dt>Báo hộ</dt><dd>{detail.subject.reporter_relationship || 'Chưa rõ quan hệ'}{detail.subject.beneficiary_contact_phone ? ` · ${detail.subject.beneficiary_contact_phone}` : ''}</dd></div>}
@@ -1459,6 +1503,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const rule = detail.priority_advisory;
+              const rulePriority = ruleSuggestedPriority(rule?.level);
               const ai = detail.ai_priority_advisory;
               const aiDone = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
               const aiStatus = ai?.status ?? detail.ai_advisory?.status;
@@ -1468,11 +1513,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <section className="sos-decision" data-tone={ft.eligible ? 'ready' : 'review'} aria-label="Quyết định xử lý">
                 <div className="sos-decision__head">
                   <div>
-                    <p className="sos-decision__eyebrow">{hasPrioritySuggestion ? 'Hệ thống gợi ý mức ưu tiên' : 'Chưa đủ căn cứ gợi ý mức ưu tiên'}</p>
+                    <p className="sos-decision__eyebrow">{hasPrioritySuggestion ? 'Mức ưu tiên gợi ý để xử lý' : 'Chưa đủ căn cứ gợi ý mức ưu tiên'}</p>
                     {hasPrioritySuggestion && <p className="sos-decision__priority"><PriorityBadge priority={ft.suggested_priority} /> <span>{priorityMeaning[ft.suggested_priority].split(' · ')[1]}</span></p>}
                   </div>
                   {ft.sources.length > 0 && <p className="sos-decision__basis">
-                    {ft.sources.includes('AI') ? 'Quy tắc nghiệp vụ + AI' : 'Quy tắc nghiệp vụ'}
+                    {ft.sources.includes('AI') ? 'Tổng hợp quy tắc và AI' : 'Quy tắc nghiệp vụ'}
                   </p>}
                 </div>
                 {ft.reason_codes.length > 0 && (
@@ -1485,12 +1530,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {ft.blockers.slice(0, 1).map((code) => <li key={code}>{fastTrackBlockerLabels[code] ?? 'Cần điều phối viên kiểm tra thêm'}</li>)}
                   </ul>
                 )}
-                {rule?.score != null && <p className="sos-decision__meta">
-                  <span title="Điểm từ dấu hiệu trong hồ sơ SOS; không phải độ tin cậy của AI">Điểm quy tắc <b>{rule.score}</b>/100</span>
+                {rulePriority && <p className="sos-decision__meta">
+                  <span>Gợi ý theo quy tắc <b>{rulePriority}</b>{rule?.score != null && <> · Điểm nguy cơ <b>{rule.score}</b>/100</>}</span>
                 </p>}
                 {aiAdviceCard()}
-                {aiDone && ai.suggested_priority && ai.suggested_priority !== ft.suggested_priority && <p className="notice warning" role="status">
-                  Gợi ý đang khác nhau: quy tắc và tổng hợp đề xuất {ft.suggested_priority}, AI đề xuất {ai.suggested_priority}. Đọc lời kể, đặc biệt các câu phủ định như “không bị thương”, trước khi chọn mức ưu tiên. Hệ thống không tự quyết định thay bạn.
+                {rulePriority && aiDone && ai.suggested_priority && ai.suggested_priority !== rulePriority && <p className="notice warning" role="status">
+                  Quy tắc gợi ý {rulePriority}, AI gợi ý {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
                 </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
                   {ft.eligible ? command({
@@ -1504,7 +1549,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    }) : <VerifyPriorityAction requestId={detail.id} suggested={aiDone && ai.suggested_priority ? ai.suggested_priority : hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                    }) : <VerifyPriorityAction requestId={detail.id} suggested={hasPrioritySuggestion ? ft.suggested_priority : undefined}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
                       onSuccess={() => { done(); changeTab('dispatch'); }} />}
@@ -1597,32 +1642,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <div className="sos-tab-group sos-action-row" hidden={activeTab !== 'overview' || !['VERIFYING', 'VERIFIED'].includes(detail.status)}>
               {detail.status === 'VERIFYING' && (
                 <>
-                  {command({
-                      title: 'Hoàn tất xác minh SOS',
-                      service: 'response',
-                      path: `/requests/${detail.id}/verify`,
-                      uploadPath: `/requests/${detail.id}/staff-evidence`,
-                      version: detail.version,
-                      fields: [
-                        {
-                          name: 'reason',
-                          label: hasReadyEvidence ? 'Nội dung đã đối chiếu (vị trí, thông tin, tệp minh chứng)' : 'Nội dung đã đối chiếu (vị trí, thông tin)',
-                          type: 'textarea',
-                          required: true,
-                          maxLength: 1000,
-                          initialValue: 'Đã xác nhận vị trí, tình trạng và số người cần hỗ trợ.',
-                        },
-                      ],
-                      build: (values, uploadedIds) => ({
-                        basis: 'EVIDENCE_REVIEWED',
-                        reason: values.reason,
-                        source_refs: {
-                          evidence_ids: [...(detail.evidence?.items ?? [])
-                            .filter((item) => item.state === 'READY')
-                            .map((item) => item.id), ...uploadedIds],
-                        },
-                      }),
-                    })}
+                  {verificationOnly && !detail.fast_track && command(verificationOnly)}
                   {duplicateError && (
                     <p role="alert" className="notice error">
                       Kiểm tra yêu cầu trùng: {duplicateError}
@@ -1635,49 +1655,41 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         Hai yêu cầu ở gần nhau vẫn có thể thuộc hai hộ khác nhau. Hãy đối chiếu
                         trước khi đánh dấu trùng.
                       </p>
-                      {duplicates.map((candidate) => (
-                        <div className="candidate" key={candidate.id}>
-                          <strong>{candidate.tracking_code || candidate.id}</strong>
-                          <p>
-                            {label(candidate.category)} · {Math.round(candidate.distance_m)} m ·{' '}
-                            {timeLabel(candidate.received_at)}
-                          </p>
-                          <DuplicateComparison id={candidate.id} code={candidate.tracking_code || candidate.id.slice(0, 8)} />
-                          {command({
-                            title: 'Đánh dấu trùng yêu cầu này',
-                            service: 'response',
-                            path: `/requests/${detail.id}/duplicate`,
-                            version: detail.version,
-                            warning: `Xác nhận yêu cầu ${detail.tracking_code} trùng với ${candidate.tracking_code || candidate.id}?`,
-                            fields: [
-                              {
-                                name: 'reason',
-                                label: 'Căn cứ xác nhận trùng',
-                                type: 'textarea',
-                                required: true,
-                                maxLength: 1000,
-                                initialValue: 'Cùng một sự việc: cùng loại sự cố, vị trí gần nhau và nội dung tương tự.',
-                              },
-                            ],
-                            build: (values) => ({
-                              canonical_request_id: candidate.id,
-                              reason: values.reason,
-                            }),
-                          })}
-                        </div>
-                      ))}
+                      <div className="workspace-table-scroll"><ResponsiveTable compact={[0, -1]} className="workspace-table">
+                        <thead><tr><th scope="col">SOS</th><th scope="col">Sự cố</th><th scope="col" className="numeric">Khoảng cách (m)</th><th scope="col">Tiếp nhận</th><th scope="col">Thao tác</th></tr></thead>
+                        <tbody>{duplicates.slice(Number(duplicateOffset), Number(duplicateOffset) + LIST_PAGE_SIZE).map((candidate) => (
+                          <tr key={candidate.id}>
+                            <th scope="row">{candidate.tracking_code || candidate.id}</th>
+                            <td>{label(candidate.category)}</td>
+                            <td className="numeric">{Math.round(candidate.distance_m)}</td>
+                            <td>{timeLabel(candidate.received_at)}</td>
+                            <td><DuplicateComparison id={candidate.id} code={candidate.tracking_code || candidate.id.slice(0, 8)} />
+                              {command({
+                                title: 'Xác nhận đánh dấu trùng',
+                                heading: `Đánh dấu SOS ${detail.tracking_code} trùng với ${candidate.tracking_code || candidate.id}?`,
+                                tone: 'secondary',
+                                service: 'response',
+                                path: `/requests/${detail.id}/duplicate`,
+                                version: detail.version,
+                                fields: [{
+                                  name: 'reason',
+                                  label: 'Căn cứ xác nhận trùng',
+                                  type: 'textarea',
+                                  required: true,
+                                  maxLength: 1000,
+                                  initialValue: 'Cùng một sự việc: cùng loại sự cố, vị trí gần nhau và nội dung tương tự.',
+                                }],
+                                build: (values) => ({ canonical_request_id: candidate.id, reason: values.reason }),
+                              })}
+                            </td>
+                          </tr>
+                        ))}</tbody>
+                      </ResponsiveTable></div>
+                      <ListNav page={duplicatePage} count={Math.min(LIST_PAGE_SIZE, duplicates.length - Number(duplicateOffset))}
+                        hasNext={Number(duplicateOffset) + LIST_PAGE_SIZE < duplicates.length} onPrev={previousDuplicates}
+                        onNext={() => setDuplicateOffset(String(Number(duplicateOffset) + LIST_PAGE_SIZE))} noun="SOS" />
                     </details>
                   )}
-                  {secondaryCommand({
-                    title: 'Từ chối yêu cầu',
-                    successMessage: 'Đã từ chối yêu cầu.',
-                    service: 'response',
-                    path: `/requests/${detail.id}/reject`,
-                    version: detail.version,
-                    warning:
-                      'Bạn có chắc muốn từ chối yêu cầu này? Lý do sẽ được lưu trong lịch sử.',
-                    fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 1000 }],
-                  }, 'danger')}
                 </>
               )}
               {detail.status === 'VERIFIED' && (detail.fast_track?.suggested_priority || detail.ai_priority_advisory?.suggested_priority) && command({
@@ -1721,7 +1733,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
               {nextTeam && <div className="notice warning next-team-banner" role="status">
                 <span>Đội trước đã từ chối hoặc không hoàn thành. Đội phù hợp nhì: <strong>{nextTeam.team.name}</strong> ({nextTeam.fit_score ?? '—'} điểm)</span>
-                {offerTeam(nextTeam, 'Giao đội nhì')}
+                {offerTeam(nextTeam)}
               </div>}
               <label className="auto-reassign-switch">
                 <input type="checkbox" checked={autoReassign} onChange={(event) => {
@@ -1803,8 +1815,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td className="numeric">{candidate.recent_missions_7d}</td>
                       <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
                         aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
-                        {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn đội'}
-                      </button> : offerTeam(candidate, candidate.suggested ? 'Giao nhiệm vụ' : 'Chọn đội này')}
+                        {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn để tính tuyến'}
+                      </button> : offerTeam(candidate)}
                       </td>
                       </tr>
                       {historyExpanded && <tr className="dispatch-history-row"><td colSpan={7}>

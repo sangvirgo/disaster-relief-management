@@ -7,10 +7,14 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { hasPermission, isSubCoordinatorGrant, ROLE_PERMISSIONS, type Grant } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { TeamPageQueryDto } from './teams.dto';
-import { teamView, TeamRow } from './teams.helpers';
+import { canPublishTeamContact, teamView, TeamRow } from './teams.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
+import { requestScopeFilter } from '../requests/request-scope';
 
-const teamSelect = `SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,
+const EXTERNAL_DISPATCH_RADIUS_M = 10_000;
+const UNKNOWN_DISTANCE_SORT = 2_147_483_647;
+
+const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.contact_phone,
                            t.availability,t.status,t.version,t.created_at,
                            COALESCE(s.skills,ARRAY[]::text[]) AS skills,
                            CASE WHEN p.team_id IS NULL THEN NULL ELSE greatest(0,floor(extract(epoch FROM clock_timestamp()-p.captured_at)))::int END AS position_age_s,
@@ -61,7 +65,8 @@ export class TeamsQueriesService {
 
   async list(query: TeamPageQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    const filters = listFilters('response.teams', session.userId, session.grants, query);
+    const externalDispatch = query.reporting_mode === 'COORDINATOR' && Boolean(query.eligible_for_request_id);
+    const filters = listFilters(externalDispatch ? 'response.teams.external-dispatch' : 'response.teams', session.userId, session.grants, query);
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const values: unknown[] = [];
     const conditions = [readScopeSql(session.grants, session.userId, values)];
@@ -96,18 +101,41 @@ export class TeamsQueriesService {
         add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
       }
     }
+    let select = teamSelect();
+    let orderBy = 't.id,t.id';
+    if (externalDispatch) {
+      values.push(query.eligible_for_request_id);
+      const requestParam = values.length;
+      const scope = requestScopeFilter(session.grants, 'REQUEST_DETAIL_READ', values, 'ar');
+      const ownMission = `EXISTS (SELECT 1 FROM mission_request_projection own
+        WHERE own.team_id=t.id AND own.request_id=ar.id AND own.work_cycle=ar.work_cycle
+          AND own.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE'))`;
+      select = `${teamSelect('distance.distance_m,')}
+        JOIN assistance_request ar ON ar.id=$${requestParam}::uuid AND ${scope}
+        LEFT JOIN request_subject subject ON subject.request_id=ar.id
+        CROSS JOIN LATERAL (SELECT ceil(ST_Distance(p.location,subject.location))::int AS distance_m) distance`;
+      conditions.push(`(NOT EXISTS (SELECT 1 FROM mission busy WHERE busy.team_id=t.id
+        AND busy.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')) OR ${ownMission})`);
+      if (query.nearby_only === 'true') {
+        conditions.push(`(distance.distance_m IS NULL OR distance.distance_m <= ${EXTERNAL_DISPATCH_RADIUS_M} OR ${ownMission})`);
+      }
+      const distanceSort = `coalesce(distance.distance_m,${UNKNOWN_DISTANCE_SORT})`;
+      orderBy = `${distanceSort},t.id`;
+    }
     values.push(cursor?.sort[0] ?? null, cursor?.id ?? null);
-    conditions.push(`($${values.length - 1}::uuid IS NULL OR (t.id,t.id)>($${values.length - 1}::uuid,$${values.length}::uuid))`);
+    const sortParam = `$${values.length - 1}::${externalDispatch ? 'int' : 'uuid'}`;
+    const idParam = `$${values.length}::uuid`;
+    conditions.push(`(${sortParam} IS NULL OR (${orderBy})>(${sortParam},${idParam}))`);
     const limit = query.limit ?? 50;
     values.push(limit + 1);
     const rows = await this.dataSource.query(
-      `${teamSelect} WHERE ${conditions.join(' AND ')} ORDER BY t.id,t.id LIMIT $${values.length}`,
+      `${select} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy} LIMIT $${values.length}`,
       values,
-    ) as TeamRow[];
+    ) as Array<TeamRow & { distance_m?: number | null }>;
     const more = rows.length > limit;
     const items = rows.slice(0, limit);
     const next = more ? items.at(-1) : undefined;
-    const distances = query.eligible_for_request_id && items.length
+    const distances = !externalDispatch && query.eligible_for_request_id && items.length
       ? await this.dataSource.query(
         `SELECT p.team_id,round(ST_Distance(p.location,s.location)::numeric)::int AS distance_m
            FROM team_position p CROSS JOIN request_subject s
@@ -129,11 +157,13 @@ export class TeamsQueriesService {
     const skillByTeam = new Map(skillRows.map((row) => [row.id, row.skill_eligible]));
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
-      items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant)),
-        ...(distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
+      items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant),
+        !query.eligible_for_request_id && canPublishTeamContact(row, session.grants)),
+        ...(row.distance_m != null ? { distance_m: row.distance_m }
+          : distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
         ...(skillByTeam.has(row.id) ? { skill_eligible: skillByTeam.get(row.id) } : {}) })),
       more,
-      ...(next ? { cursor: encodeKeysetCursor([next.id], next.id, filters) } : {}),
+      ...(next ? { cursor: encodeKeysetCursor([externalDispatch ? next.distance_m ?? UNKNOWN_DISTANCE_SORT : next.id], next.id, filters) } : {}),
     };
   }
 
@@ -162,12 +192,12 @@ export class TeamsQueriesService {
       if (!members.length) throw new AppError('FORBIDDEN', { status: 403 });
       ownLeader = members[0]?.member_role === 'LEADER';
     }
-    return teamView(row, coordinatorRead || ownLeader, coordinatorRead);
+    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, canPublishTeamContact(row, session.grants));
   }
 
   async findTeam(queryable: Pick<DataSource | EntityManager, 'query'>, teamId: string, lock = false): Promise<TeamRow | undefined> {
     const rows = await queryable.query(
-      `${teamSelect} WHERE t.id=$1${lock ? ' FOR UPDATE OF t' : ''}`,
+      `${teamSelect()} WHERE t.id=$1${lock ? ' FOR UPDATE OF t' : ''}`,
       [teamId],
     ) as TeamRow[];
     return rows[0];

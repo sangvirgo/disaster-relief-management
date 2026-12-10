@@ -918,7 +918,7 @@ function Tracking({
   const lookupError = codeError;
   const lookupInvalid = Boolean(lookupError);
   useEffect(() => {
-    if (!user || !initialCode.trim()) return;
+    if (!initialCode.trim()) return;
     let active = true;
     const version = ++lookupVersion.current;
     const credentials = { code: initialCode.trim().toUpperCase() };
@@ -994,7 +994,7 @@ function Tracking({
 
   return (
     <div className="tracking-layout">
-      {(!user || manualMode) && (
+      {(!initialCode && (!user || manualMode)) && (
         <section className="card tracking-lookup-card">
           {user && (
             <BackLink onClick={() => setManualMode(false)}>Quay lại danh sách</BackLink>
@@ -1034,13 +1034,13 @@ function Tracking({
 
       </section>
       )}
-      {user && initialCode && !data && (
+      {initialCode && !data && (
         <section className="card tracking-progress-card">
-          <BackLink onClick={onBack}>Quay lại danh sách</BackLink>
+          <BackLink onClick={onBack}>{user ? 'Quay lại danh sách' : 'Tra cứu SOS khác'}</BackLink>
           {error ? <p role="alert" className="notice error">{error}</p> : <p role="status">Đang tải tiến độ SOS…</p>}
         </section>
       )}
-      {data && <TrackingProgress data={data} onBack={user && initialCode ? onBack : undefined} onUpdate={data.can_supplement && verified ? () => setUpdatingSos(true) : undefined} />}
+      {data && <TrackingProgress data={data} onBack={initialCode ? onBack : undefined} backLabel={user ? undefined : 'Tra cứu SOS khác'} onUpdate={data.can_supplement && verified ? () => setUpdatingSos(true) : undefined} />}
       {data && verified && (
         <TrackingActions
           key={data.id}

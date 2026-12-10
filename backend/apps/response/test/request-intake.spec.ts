@@ -46,7 +46,7 @@ describe('Response SELF intake validation helpers', () => {
     expect(Object.hasOwn(plainToInstance(RequestLocationDto, { ...location, accuracy_m: null }), 'accuracy_m')).toBe(true);
   });
 
-  it('requires proxy provenance while leaving the affected person accountless and contact optional', async () => {
+  it('allows unknown proxy provenance while validating any supplied details', async () => {
     const value = {
       incident_category_code: 'FLOOD',
       location: { type: 'Point', coordinates: [108, 12], source: 'MANUAL_PIN' },
@@ -59,10 +59,27 @@ describe('Response SELF intake validation helpers', () => {
     expect(await validate(dto)).toHaveLength(0);
     expect(() => validateProxyRequest(dto)).not.toThrow();
 
-    const missing = plainToInstance(CreateProxyRequestDto, { ...value, relationship: undefined, contactability: undefined });
-    const fields = (await validate(missing)).map((error) => error.property);
-    expect(fields).toContain('relationship');
-    expect(fields).toContain('contactability');
+    const minimal = plainToInstance(CreateProxyRequestDto, {
+      incident_category_code: value.incident_category_code,
+      location: value.location,
+      contactability: value.contactability,
+    });
+    expect(await validate(minimal)).toHaveLength(0);
+    expect(() => validateProxyRequest(minimal)).not.toThrow();
+
+    const unknown = plainToInstance(CreateProxyRequestDto, {
+      ...value,
+      relationship: null,
+      information_source: null,
+      last_known_situation_at: null,
+    });
+    expect(await validate(unknown)).toHaveLength(0);
+    expect(() => validateProxyRequest(unknown)).not.toThrow();
+
+    const invalid = plainToInstance(CreateProxyRequestDto, { ...value, relationship: '  ', contactability: undefined });
+    const fields = (await validate(invalid)).map((error) => error.property);
+    expect(fields).toEqual(expect.arrayContaining(['relationship', 'contactability']));
+    expect(() => validateProxyRequest(invalid)).toThrow(AppError);
 
     const timezoneMissing = plainToInstance(CreateProxyRequestDto, {
       ...value,
@@ -77,5 +94,11 @@ describe('Response SELF intake validation helpers', () => {
     });
     expect((await validate(impossibleDate)).map((error) => error.property)).toContain('last_known_situation_at');
     expect(() => validateProxyRequest(impossibleDate)).toThrow(AppError);
+
+    const future = plainToInstance(CreateProxyRequestDto, {
+      ...value,
+      last_known_situation_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    expect(() => validateProxyRequest(future)).toThrow(AppError);
   });
 });

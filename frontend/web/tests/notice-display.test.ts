@@ -12,11 +12,16 @@ test('has Vietnamese titles for notice types emitted by the response API', () =>
   const noticeTypes = [
     'CLAIM_TAKEN_OVER', 'CAMPAIGN_MATCH_CONFLICT', 'DUPLICATE_ORPHANED', 'MISSION_FAILED',
     'MISSION_OFFERED', 'MISSION_OFFER_OVERDUE', 'MISSION_ROUTE_FAILED', 'MISSION_ROUTE_READY',
-    'REQUEST_OVERDUE', 'REQUEST_STATUS_CHANGED',
+    'REQUEST_OVERDUE', 'REQUEST_STATUS_CHANGED', 'REQUEST_REPORTER_OUTCOME',
   ];
   for (const noticeType of noticeTypes) {
     assert.notEqual(noticeTitle(noticeType), 'Có cập nhật mới', `${noticeType} should have Vietnamese copy`);
   }
+});
+
+test('distinguishes safe and mistaken SOS reports in coordinator notices', () => {
+  assert.equal(noticeTitle('REQUEST_REPORTER_OUTCOME', 'REPORTER_SAFE'), 'Người báo cho biết đã an toàn');
+  assert.equal(noticeTitle('REQUEST_REPORTER_OUTCOME', 'REPORTER_SENT_BY_MISTAKE'), 'Người báo cho biết đã gửi nhầm SOS');
 });
 
 test('labels every SOS status code used by status notices', () => {

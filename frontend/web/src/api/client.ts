@@ -39,6 +39,7 @@ const fieldNames: Record<string, string> = {
   public_display_name: 'Hiển thị tên trong danh sách công khai',
   reporter_contact_phone: 'Số điện thoại người gửi',
   beneficiary_contact_phone: 'Số điện thoại người cần hỗ trợ',
+  contact_phone: 'Số điện thoại liên hệ',
   incident_category_code: 'Loại sự cố',
   people_affected: 'Số người cần hỗ trợ',
   location: 'Vị trí cần hỗ trợ',

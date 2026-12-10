@@ -12,6 +12,7 @@ const noticeNames: Record<string, string> = {
   REQUEST_UPDATED: 'Yêu cầu đã cập nhật',
   REQUEST_STATUS_CHANGED: 'Trạng thái SOS đã thay đổi',
   REQUEST_OVERDUE: 'SOS cần được xử lý sớm',
+  REQUEST_REPORTER_OUTCOME: 'Có thông báo mới từ người báo SOS',
   CLAIM_TAKEN_OVER: 'Hồ sơ SOS đã được điều phối viên khác tiếp nhận',
   CAMPAIGN_MATCH_CONFLICT: 'Hồ sơ SOS cần xác nhận chiến dịch phù hợp',
   DUPLICATE_ORPHANED: 'Hồ sơ SOS trùng đã được xử lý riêng',
@@ -21,7 +22,7 @@ const noticeNames: Record<string, string> = {
 };
 
 export function noticeTitle(noticeType: string, textCode?: string): string {
-  if (noticeType === 'REQUEST_STATUS_CHANGED' && textCode) return label(textCode);
+  if ((noticeType === 'REQUEST_STATUS_CHANGED' || noticeType === 'REQUEST_REPORTER_OUTCOME') && textCode) return label(textCode);
   return noticeNames[noticeType] ?? (textCode ? label(textCode) : label(noticeType));
 }
 

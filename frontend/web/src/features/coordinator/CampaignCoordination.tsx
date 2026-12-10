@@ -146,9 +146,9 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
             <span className="campaign-overview__metric-note">đang tiếp nhận và điều phối</span>
           </article>
           <article className="campaign-overview__metric campaign-overview__metric--blue">
-            <span className="campaign-overview__metric-label">SOS đang mở</span>
+            <span className="campaign-overview__metric-label">SOS mở đã gắn chiến dịch</span>
             <strong>{loading && overviewCampaigns.length === 0 ? '—' : openRequestCount}</strong>
-            <span className="campaign-overview__metric-note">trên các chiến dịch</span>
+            <span className="campaign-overview__metric-note">trên các chiến dịch trong phạm vi được cấp quyền</span>
           </article>
           {!isScopedCoordinator && <button type="button" className="campaign-overview__metric campaign-overview__metric--attention"
             aria-label={`Mở tab Bản đồ SOS, ${unassignedRequestCount} SOS cần phân vùng`} onClick={() => { setMapLayer('areas'); setTab('routing'); }}>

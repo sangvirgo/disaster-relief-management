@@ -174,6 +174,15 @@ describe('CampaignCoordinationService triage', () => {
     expect(dataSourceQuery.mock.calls[0]?.[0]).toContain("WHERE c.status='ACTIVE'");
   });
 
+  it('counts only open, canonical reports awaiting an area in the primary overview', async () => {
+    const { service, dataSourceQuery } = fixture([{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }]);
+    (service as unknown as { sessions: { lookupUsers: () => Promise<unknown[]> } }).sessions.lookupUsers = async () => [];
+    await service.overview(request);
+    const sql = dataSourceQuery.mock.calls[1]?.[0];
+    expect(sql).toContain('canonical_request_id IS NULL');
+    expect(sql).toContain("status IN ('SUBMITTED','VERIFYING','VERIFIED','TRIAGED','DISPATCHED','IN_PROGRESS','RESOLVING')");
+  });
+
   it('keeps the unassigned-SOS suggestions for the primary coordinator only', async () => {
     const { service, dataSourceQuery } = fixture([{ role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: null }]);
     await expect(service.commonQueueSuggestions({}, request)).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });

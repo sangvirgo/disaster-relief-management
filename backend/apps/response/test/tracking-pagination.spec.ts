@@ -75,6 +75,25 @@ describe('reporter keyset pagination', () => {
     expect(JSON.stringify(page)).not.toContain('private');
     expect(dataSource.query.mock.calls[0]?.[0]).toContain('m.work_cycle=assistance_request.work_cycle');
   });
+
+  it('returns the active accepted team contact on code-authorized tracking only', async () => {
+    const { service, access, dataSource } = makeService([]);
+    await expect(service.track('WRONG', {} as never)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(dataSource.query).not.toHaveBeenCalled();
+    access.byTrackingCode.mockResolvedValue({
+      id: requestId, tracking_code: '01HJKMNPQR', reporter_user_id: 'caller',
+      status: 'IN_PROGRESS', version: 4, received_at: publicTime,
+    });
+    dataSource.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      assigned_team: { name: 'Đội cứu hộ', contact_phone: '+84912345678' },
+    }]);
+    const view = await service.track('01HJKMNPQR', {} as never);
+    expect(view.assigned_team).toEqual({ name: 'Đội cứu hộ', contact_phone: '+84912345678' });
+    const sql = dataSource.query.mock.calls[2]?.[0];
+    expect(sql).toContain("m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')");
+    expect(sql).toContain('m.work_cycle=r.work_cycle');
+    expect(sql).not.toContain('external_contact_note');
+  });
   it('preserves PostgreSQL microseconds in the personal request cursor', async () => {
     const { service, dataSource } = makeService([
       { id: requestId, tracking_code: '01HJKMNPQR', status: 'SUBMITTED', received_at: new Date(publicTime), cursor_received_at: exactTime },

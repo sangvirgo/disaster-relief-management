@@ -1434,8 +1434,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
                   <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
-                    {activeMission.status !== 'OFFERED' && (
-                      <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />
+                    {activeMission.status !== 'OFFERED' && missionDetail?.id === activeMission.id && missionDetail.team.reporting_mode === 'APP' && (
+                      <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id}
+                        missionStatus={activeMission.status} collapseOptionalRequest={activeMission.mission_kind === 'RESCUE'} />
                     )}
                     {!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
                   </div>

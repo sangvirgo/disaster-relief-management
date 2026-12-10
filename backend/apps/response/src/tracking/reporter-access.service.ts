@@ -65,16 +65,19 @@ export class ReporterAccessService {
     trackingCode: string | undefined,
     queryable: Queryable = this.dataSource,
     lock = false,
-  ): Promise<ReporterRequestRow> {
+    ownerId?: string,
+  ): Promise<ReporterRequestRow & { work_cycle: number }> {
     const rows = await queryable.query(
       `SELECT id, tracking_code, reporter_user_id, status, version, review_lane, received_at,
-              campaign_id, description, reporter_declared_danger,needs_rescue,needs_relief_supplies
+              campaign_id, work_cycle, description, reporter_declared_danger,needs_rescue,needs_relief_supplies
          FROM assistance_request WHERE id = $1${lock ? ' FOR UPDATE' : ''}`,
       [requestId],
-    ) as ReporterRequestRow[];
+    ) as Array<ReporterRequestRow & { work_cycle: number }>;
     const row = rows[0];
     const matchesCode = trackingCodeMatches(row?.tracking_code ?? dummyTrackingCode, trackingCode);
-    if (!row || !matchesCode) throw new AppError('NOT_FOUND', { status: 404 });
+    if (!row || (!matchesCode && (!ownerId || row.reporter_user_id !== ownerId))) {
+      throw new AppError('NOT_FOUND', { status: 404 });
+    }
     return row;
   }
 

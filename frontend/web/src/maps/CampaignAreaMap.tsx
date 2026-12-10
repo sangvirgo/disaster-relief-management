@@ -65,7 +65,7 @@ const SOS_NEAR_CLUSTER_PX = 26;
 
 type SosFilter = 'all' | 'p1' | 'overdue' | 'unassigned';
 const SOS_FILTERS: { key: SosFilter; label: string; match: (request: AreaMapRequest) => boolean }[] = [
-  { key: 'all', label: 'Tất cả', match: () => true },
+  { key: 'all', label: 'SOS có vị trí trên bản đồ', match: () => true },
   { key: 'p1', label: 'Ưu tiên P1', match: (request) => request.priority === 'P1' },
   { key: 'overdue', label: 'Quá hạn', match: (request) => Boolean(request.overdue) },
   { key: 'unassigned', label: 'Chưa có chiến dịch', match: (request) => ['UNMATCHED', 'CONFLICT'].includes(request.campaign_match_state) },

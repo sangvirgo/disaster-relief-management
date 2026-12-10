@@ -242,6 +242,7 @@ export const DonationScreen: React.FC = () => {
   const [pendingDonationCommand, setPendingDonationCommand] = useState<PendingDonationCommand | null>(null);
   const [submissionReceipt, setSubmissionReceipt] = useState<{
     id: string;
+    publicCode: string;
     description: string;
   } | null>(null);
 
@@ -733,6 +734,7 @@ export const DonationScreen: React.FC = () => {
       setDonationPhoto(null);
       setSubmissionReceipt({
         id: res.id,
+        publicCode: res.public_code,
         description: evidenceFailed
           ? 'Tờ khai đã được ghi nhận, nhưng minh chứng chưa tải lên. Bạn có thể bổ sung ảnh hoặc video trong phần tra cứu biên nhận.'
           : 'Thủ kho sẽ kiểm đếm độc lập khi nhận hàng.',
@@ -2101,7 +2103,7 @@ export const DonationScreen: React.FC = () => {
                         onBlur={() => {
                           if (isFulfilled) return;
                           const value = quantities[it.item_id] || '';
-                          const error = quantityError(value);
+                          const error = quantityFieldError(value, it.scale ?? 3);
                           const anyPositive = Object.values(quantities).some(isPositiveQuantity);
                           setDonationFormErrors((current) => ({
                             ...current,
@@ -2459,9 +2461,10 @@ export const DonationScreen: React.FC = () => {
           visible
           title="Đã khai báo bàn giao thành công"
           description={submissionReceipt.description}
-          helperText="Lưu mã định danh bản khai để tra cứu trên thiết bị khác."
+          helperText="Đọc mã phiếu ngắn khi bàn giao tại kho. Lưu mã tra cứu để theo dõi trên thiết bị khác."
           credentials={[
-            { key: 'donation-id', label: 'Mã định danh bản khai', value: submissionReceipt.id },
+            { key: 'donation-code', label: 'Mã phiếu đối chiếu tại kho', value: submissionReceipt.publicCode },
+            { key: 'donation-id', label: 'Mã để tra cứu tiến độ', value: submissionReceipt.id },
           ]}
           onClose={() => setSubmissionReceipt(null)}
           primaryAction={{

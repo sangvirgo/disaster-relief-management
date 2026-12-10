@@ -153,13 +153,15 @@ function WeekSummaryPanel() {
   </Panel>;
 }
 
-function ResponseOverviewPanels({ view, compact = false }: { view: 'overview' | 'report'; compact?: boolean }) {
+function ResponseOverviewPanels({ view, compact = false, systemWide = false }: {
+  view: 'overview' | 'report'; compact?: boolean; systemWide?: boolean;
+}) {
   const snapshot = useSnapshot<ResponseOverview>('response', '/dashboard/overview');
   const { data } = snapshot;
   const missions = sum(data?.missions.active_by_status);
   if (view === 'report') return <><Panel title="Báo cáo ứng cứu" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
     {data && <div className="dash-grid">
-      <Bars title="SOS đang mở theo trạng thái" counts={data.requests.open_by_status} labelFor={requestStatusLabel} />
+      <Bars title={systemWide ? 'SOS mở toàn hệ thống theo trạng thái' : 'SOS mở trong phạm vi được cấp quyền'} counts={data.requests.open_by_status} labelFor={requestStatusLabel} />
       <Bars title="Mức ưu tiên đã quyết định" counts={data.requests.open_by_priority} order={['P1', 'P2', 'P3', 'P4']} />
       <Bars title="Loại sự cố" counts={data.requests.open_by_category} />
       <Bars title="Nhiệm vụ đang hoạt động" counts={data.missions.active_by_status} />
@@ -180,7 +182,8 @@ function ResponseOverviewPanels({ view, compact = false }: { view: 'overview' | 
         { count: data.teams.position_missing_or_stale, tone: 'info', title: 'Đội thiếu vị trí mới', hint: `Không cập nhật vị trí trong ${data.thresholds.team_position_fresh_minutes} phút.`, href: '?workspace=coordinator&page=teams' },
       ]} />}
       <Kpis items={[
-        { title: 'SOS đang mở', value: data.requests.open_total },
+        { title: 'SOS đang mở', value: data.requests.open_total,
+          hint: systemWide ? 'Toàn hệ thống, gồm SOS chưa gắn chiến dịch' : 'Trong phạm vi được cấp quyền' },
         { title: 'Nhận trong 24 giờ', value: data.requests.received_last_24h },
         { title: 'Nhiệm vụ đang chạy', value: missions },
         { title: 'Đội có thể xét giao', value: `${data.teams.dispatch_ready}/${data.teams.total}`, hint: 'Đội báo sẵn sàng, không bận và có vị trí mới; vẫn cần kiểm tra khoảng cách với SOS.' },
@@ -200,7 +203,7 @@ function AdminPanels({ view }: { view: 'overview' | 'report' }) {
         <Bars title="Người dùng đang hoạt động theo vai trò" counts={data.active_users_by_role} labelFor={(code) => roleLabels[code] || label(code)} />
       </div>}
     </Panel>
-    <ResponseOverviewPanels view="report" />
+    <ResponseOverviewPanels view="report" systemWide />
   </>;
   return <>
     <Panel title="Tài khoản và quyền truy cập" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
@@ -217,7 +220,7 @@ function AdminPanels({ view }: { view: 'overview' | 'report' }) {
         <a className="dash-link" href="?workspace=admin&page=audit">Xem lịch sử thao tác ›</a>
       </>}
     </Panel>
-    <ResponseOverviewPanels view="overview" compact />
+    <ResponseOverviewPanels view="overview" compact systemWide />
   </>;
 }
 

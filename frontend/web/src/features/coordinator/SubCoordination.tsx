@@ -4,7 +4,6 @@ import { useUrlView } from '../../app/useUrlView';
 import type { Me } from '../../auth/session';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { confirmAction } from '../../components/confirmAction';
 import { Coordinator } from './Coordinator';
 import { CampaignHotspots, type HotspotOverview, type HotspotTriage } from './CampaignHotspots';
 import { CampaignHistoryTab, type EngagementItem } from './CampaignHistory';
@@ -126,7 +125,7 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
     finally { setLoading(false); }
   }
   async function disengage(campaignId: string) {
-    if (!await confirmAction('Dừng điều phối chiến dịch này? Bạn có thể nhận lại từ màn chọn chiến dịch.')) return;
+    if (loading) return;
     setLoading(true); setError('');
     try {
       await api('response', `/campaigns/${campaignId}/disengage`, { method: 'POST', idempotencyKey: newCommandKey() });
@@ -187,6 +186,13 @@ export function SubCoordination({ user, initialRequestId = '' }: { user: Me; ini
 
     {tab === 'routing' && <CampaignHotspots triage={triage} overview={overview} engagedIds={engagedIds} loading={loading} showRefresh={false} focusCampaignId={focusCampaignId}
       onEngage={(id) => void engage(id)} onOpen={open} refreshKey={refresh} onRefresh={() => setRefresh((value) => value + 1)}
+      limitAction={selected && <div className="campaign-engagement-toolbar__actions">
+        <Dropdown aria-label="Chọn chiến dịch để dừng điều phối" value={selected.campaign_id} disabled={loading}
+          onChange={(event) => selectCampaign(event.target.value)}>
+          {engagements.map((item) => <option key={item.id} value={item.campaign_id}>{item.campaign_name ?? 'Chiến dịch'}</option>)}
+        </Dropdown>
+        <button type="button" className="button secondary" disabled={loading} onClick={() => void disengage(selected.campaign_id)}>Dừng điều phối</button>
+      </div>}
       onRequestOpen={(campaignId, requestId) => { selectCampaign(campaignId); setActiveRequestId(requestId); setTab('workspace'); }} />}
 
     {tab === 'workspace' && (!loaded || !entryScopeResolved ? <p role="status">Đang kiểm tra phạm vi chiến dịch…</p> : selected

@@ -17,7 +17,8 @@ describe('RequestResolutionService', () => {
     { allowed: false, settled: true, pendingSupplement: false, starts: false },
     { allowed: true, settled: false, pendingSupplement: false, starts: false },
     { allowed: true, settled: true, pendingSupplement: true, starts: false },
-  ])('automatically finalizes eligible work without a user session (%j)', async ({ allowed, settled, pendingSupplement, starts, coordinatorId }) => {
+    { allowed: true, settled: true, pendingSupplement: false, reporterOutcome: true, starts: false },
+  ])('automatically finalizes eligible work without a user session (%j)', async ({ allowed, settled, pendingSupplement, reporterOutcome, starts, coordinatorId }) => {
     const row = {
       id: requestId, status: 'TRIAGED', version: 8, work_cycle: 2,
       campaign_id: null, reporter_user_id: userId, logistics_admitted_at: new Date(),
@@ -26,6 +27,7 @@ describe('RequestResolutionService', () => {
     const manager = {
       query: jest.fn(async (sql: string, _params?: unknown[]) => {
         if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [row];
+        if (sql.includes("payload->>'work_cycle'") && reporterOutcome) return [{ event_type: 'REPORTER_SAFE', occurred_at: new Date() }];
         if (sql.includes("payload->>'pending_review'") && pendingSupplement) return [{ id: 'supplement' }];
         if (sql.includes('FROM mission_request_projection m')) return [completedMission];
         if (sql.includes('INSERT INTO resolution_intent')) return [{ id: intentId }];
@@ -45,6 +47,11 @@ describe('RequestResolutionService', () => {
     const service = new RequestResolutionService(dataSource as never, {} as never, sessions as never, logistics as never, finalizer as never);
 
     await expect(service.autoResolve(candidate)).resolves.toBe(starts);
+    if (reporterOutcome) {
+      const statements = manager.query.mock.calls.map(([sql]) => sql);
+      expect(statements[0]).toContain('FOR UPDATE');
+      expect(statements.find((sql) => sql.includes("payload->>'work_cycle'"))).toBeDefined();
+    }
     expect(sessions.require).not.toHaveBeenCalled();
     const event = manager.query.mock.calls.find(([sql]) => sql.includes('RESOLUTION_INTENT_CREATED'));
     if (starts) {

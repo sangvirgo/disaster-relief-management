@@ -9,7 +9,7 @@ import { ReporterSessionService } from '../requests/reporter-session';
 import { MISSIONS_CONFIG } from '../missions/missions.config';
 import type { MissionsConfig } from '../missions/missions.config';
 
-const CLOSED = "('RESOLVED','REJECTED','DUPLICATE','CANCELLED')";
+const CLOSED = "('RESOLVED','CLOSED','REJECTED','DUPLICATE','CANCELLED')";
 const ACTIVE_MISSION = "('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')";
 
 function envMinutes(name: string, fallback: number): number {

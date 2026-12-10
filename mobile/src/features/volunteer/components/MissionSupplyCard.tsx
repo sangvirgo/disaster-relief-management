@@ -72,7 +72,9 @@ function deadlineText(expiresAt: string): string {
  * Relief goods for the mission. The leader asks for goods in one step (list pre-filled from the AI/norm suggestion);
  * the system picks the warehouse and returns a six-digit code to read out to the warehouse staff.
  */
-export function MissionSupplyCard({ missionId, missionStatus }: { missionId: string; missionStatus: string }) {
+export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRequest = false }: {
+  missionId: string; missionStatus: string; collapseOptionalRequest?: boolean;
+}) {
   const [data, setData] = useState<MissionSupply | null>(null);
   const [loading, setLoading] = useState(true);
   const [hidden, setHidden] = useState(false);
@@ -124,6 +126,13 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   const nextCursor = data?.more ? data.cursor : undefined;
   const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
+
+  if (collapseOptionalRequest && canRequest && !open && !last && !composing && !error) {
+    return <TouchableOpacity style={styles.secondaryBtn} accessibilityRole="button" accessibilityState={{ expanded: false }}
+      onPress={() => setComposing(true)}>
+      <Text style={styles.secondaryText}>Yêu cầu hàng cứu trợ</Text>
+    </TouchableOpacity>;
+  }
 
   const headerBadge = open
     ? { label: 'Chờ nhận tại kho', bg: THEME.colors.warning.bg, color: THEME.colors.warning.dark }
@@ -220,13 +229,13 @@ export function MissionSupplyCard({ missionId, missionStatus }: { missionId: str
 
           {canRequest ? (
             <TouchableOpacity
-              style={styles.primaryBtn}
+              style={collapseOptionalRequest ? styles.secondaryBtn : styles.primaryBtn}
               onPress={() => setComposing(true)}
               activeOpacity={0.85}
               accessibilityRole="button"
             >
-              <PackagePlus size={17} color="#FFFFFF" />
-              <Text style={styles.primaryText}>Yêu cầu hàng cứu trợ</Text>
+              <PackagePlus size={17} color={collapseOptionalRequest ? THEME.colors.text.primary : '#FFFFFF'} />
+              <Text style={collapseOptionalRequest ? styles.secondaryText : styles.primaryText}>Yêu cầu hàng cứu trợ</Text>
             </TouchableOpacity>
           ) : null}
         </View>

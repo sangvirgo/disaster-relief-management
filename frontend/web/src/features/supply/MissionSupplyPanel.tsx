@@ -37,16 +37,17 @@ interface DraftLine extends SupplySessionLine {
 const LIVE_MISSION = ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'];
 
 /**
- * Relief goods for one mission, shown to the team (leader and members) and to the coordinator. The leader — or the
- * coordinator for a team without the app — asks for goods in one step: the list is pre-filled from the AI/norm
+ * Relief goods for one app-team mission. The leader or coordinator
+ * asks for goods in one step: the list is pre-filled from the AI/norm
  * suggestion and stays editable. The system picks the warehouse and returns a pickup code to read out at the warehouse.
  */
-export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf = false }: {
+export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf = false, collapseOptionalRequest = false }: {
   missionId: string;
   missionStatus: string;
   userId: string;
   /** True on the coordinator screen: requests are made on behalf of the team. */
   onBehalf?: boolean;
+  collapseOptionalRequest?: boolean;
 }) {
   const headingId = useId();
   const [data, setData] = useState<MissionSupply | null>(null);
@@ -100,6 +101,11 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
     if (open || !LIVE_MISSION.includes(missionStatus)) clearSupplyDraft(userId, missionId);
   }, [open?.id, missionStatus, userId, missionId]);
   if (hidden) return null;
+  if (collapseOptionalRequest && canRequest && !open && !received && !composing && !history.length && !error) {
+    return <Button variant="secondary" size="sm" aria-expanded={false} onClick={() => setComposing(true)}>
+      Yêu cầu hàng cứu trợ
+    </Button>;
+  }
 
   return (
     <section className={`card supply-panel${data && !open && !composing ? ' supply-panel--compact' : ''}`} aria-labelledby={headingId}>
@@ -121,7 +127,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
               ? received ? 'Cần bổ sung thêm hàng cho nhiệm vụ?' : 'Chưa có yêu cầu hàng cứu trợ.'
               : received ? (received.delivered_at ? 'Đội đã xác nhận giao hàng cho người cần hỗ trợ.' : 'Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.') : 'Chưa có yêu cầu hàng cứu trợ.'}
           </p>
-          {canRequest && <Button onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
+          {canRequest && <Button variant={collapseOptionalRequest ? 'secondary' : 'primary'} onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
         </div>
       )}
       {data && !open && composing && canRequest && (

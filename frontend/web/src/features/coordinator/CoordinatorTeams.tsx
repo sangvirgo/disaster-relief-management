@@ -26,7 +26,7 @@ const ignoreManageChange = () => {};
 
 type Team = {
   id: string; name: string; availability: string; status: string; version: number; skills: string[];
-  kind?: string; reporting_mode?: string; external_contact_note?: string | null;
+  kind?: string; reporting_mode?: string; external_contact_note?: string | null; contact_phone?: string | null;
   position: { age_s: number; accuracy_m?: number | null; source?: string; location?: { coordinates: [number, number] } } | null;
 };
 const TEAM_KIND: Record<string, string> = { VOLUNTEER: 'Đội tình nguyện', MILITARY: 'Lực lượng vũ trang', GOVERNMENT: 'Lực lượng chính quyền', OTHER: 'Đơn vị khác' };
@@ -49,6 +49,7 @@ function TeamFacts({ team }: { team: Team }) {
         {team.position?.source && <small>{POSITION_SOURCE[team.position.source] ?? 'Nguồn khác'}{team.position.accuracy_m ? ` · sai số ~${Math.round(team.position.accuracy_m)} m` : ''}</small>}
       </dd></div>
       {team.external_contact_note && <div className="team-facts__wide"><dt>Đầu mối liên lạc</dt><dd>{team.external_contact_note}</dd></div>}
+      {team.contact_phone && <div><dt>Số điện thoại chia sẻ khi theo dõi SOS</dt><dd>{team.contact_phone}</dd></div>}
     </dl>
   </section>;
 }
@@ -162,6 +163,16 @@ export function CoordinatorTeams({ user }: { user: Me }) {
         build: (values) => ({ name: values.name.trim().normalize('NFC'), external_contact_note: values.external_contact_note.trim().normalize('NFC'),
           ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
         }),
+      }} onSuccess={refresh} onStale={refresh} />}
+      {(isAdmin || (external && canManageExternal)) && <CommandForm key={`contact-${selected.id}-${selectedTeamVersion}`} spec={{
+        title: 'Số điện thoại đội cứu hộ', successMessage: 'Đã cập nhật số điện thoại của đội.', service: 'response',
+        path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,
+        fields: [{
+          name: 'contact_phone', label: 'Số điện thoại chia sẻ khi theo dõi SOS', initialValue: selected.contact_phone ?? '',
+          pattern: /^\+?[0-9]{8,15}$/, patternMessage: 'Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.',
+          hintFor: () => 'Người theo dõi SOS thấy số này sau khi đội nhận nhiệm vụ. Để trống để gỡ số đang chia sẻ.',
+        }],
+        build: (values) => ({ contact_phone: values.contact_phone?.trim() || null }),
       }} onSuccess={refresh} onStale={refresh} />}
       {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selectedTeamVersion}`} teamId={selected.id} version={selectedTeamVersion} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
       {external && canReportPosition && selected.status === 'ACTIVE' && <details className="team-member-section"><summary>Báo vị trí đội</summary>

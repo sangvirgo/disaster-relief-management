@@ -565,6 +565,7 @@
 .external-teams__table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; }
 .external-teams__table thead { background: var(--color-surface-subtle); }
 .external-teams__table th, .external-teams__table td { padding: 9px 12px; border-bottom: 1px solid var(--color-surface-border); text-align: left; vertical-align: middle; }
+.external-teams__table .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .external-teams__table thead th { color: var(--color-text-muted); font: 600 var(--text-caption) var(--font-family); white-space: nowrap; }
 .external-teams__table tbody tr:last-child > * { border-bottom: 0; }
 .external-teams__table tbody th { font-weight: 400; }

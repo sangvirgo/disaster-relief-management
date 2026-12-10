@@ -93,6 +93,43 @@ describe('RequestResolutionLifecycleService', () => {
     expect(finalizer.completePending).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { reporterOutcome: true, activeMission: false, allowed: true },
+    { reporterOutcome: false, activeMission: false, allowed: false },
+    { reporterOutcome: true, activeMission: true, allowed: false },
+  ])('requires a reporter outcome and no active route to cancel before triage (%j)', async ({ reporterOutcome, activeMission, allowed }) => {
+    const row = { id: requestId, status: 'VERIFYING', version: 5, work_cycle: 2, campaign_id: null, reporter_user_id: userId };
+    const dataSource = { query: jest.fn(async () => [row]) };
+    const manager = {
+      query: jest.fn(async (sql: string, _params?: unknown[]) => {
+        if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [row];
+        if (sql.includes("payload->>'work_cycle'")) return reporterOutcome ? [{ event_type: 'REPORTER_SAFE' }] : [];
+        if (sql.includes('mission_request_projection')) return activeMission ? [{ parent_status: 'ON_SCENE' }] : [];
+        if (sql.includes('INSERT INTO resolution_intent')) return [{ id: intentId }];
+        if (sql.includes('UPDATE assistance_request')) return [[{ id: requestId, version: 6 }], 1];
+        return [];
+      }),
+    };
+    const idempotency = { execute: async (_source: unknown, command: IdempotentCommand<Record<string, unknown>>) => command.execute(manager as never) };
+    const sessions = { require: async () => ({ userId, grants: [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }] }) };
+    const finalizer = { completePending: jest.fn(async () => true) };
+    const service = new RequestResolutionLifecycleService(dataSource as never, idempotency as never, sessions as never, finalizer as never);
+    const command = service.cancel(requestId, { expected_version: 5, reason: 'Đã liên hệ và xác nhận tình hình' },
+      '80000000-0000-4000-8000-000000000001', { headers: {}, method: 'POST' } as never);
+
+    if (allowed) {
+      await expect(command).resolves.toMatchObject({ value: { operation_id: intentId } });
+      expect(finalizer.completePending).toHaveBeenCalledWith(intentId);
+    } else {
+      await expect(command).rejects.toMatchObject({ code: 'STATE_TRANSITION_INVALID' });
+      expect(finalizer.completePending).not.toHaveBeenCalled();
+    }
+    expect(manager.query.mock.calls.find(([sql]) => sql.includes("payload->>'work_cycle'"))?.[1]).toEqual([
+      requestId, 2, ['REPORTER_SENT_BY_MISTAKE', 'REPORTER_SAFE'],
+    ]);
+    if (reporterOutcome) expect(manager.query.mock.calls.find(([sql]) => sql.includes('mission_request_projection'))?.[0]).toContain("parent_status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')");
+  });
+
   it('lets an abort win the compare-and-set race against an in-flight finalizer', async () => {
     let intentState = 'PENDING';
     let startSeal!: () => void;

@@ -786,7 +786,8 @@ export const MissionDetailScreen: React.FC = () => {
 
       {/* 3b. HÀNG CỨU TRỢ: trưởng đội yêu cầu hàng, nhận mã để lấy hàng tại kho (đội bên ngoài tự lo vật tư) */}
       {mission.status !== 'OFFERED' && mission.team.reporting_mode !== 'COORDINATOR' && (
-        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status} />
+        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status}
+          collapseOptionalRequest={mission.mission_kind === 'RESCUE'} />
       )}
 
       {/* 4. KẾT QUẢ THỰC ĐỊA (KHI ĐÃ HOÀN THÀNH) */}

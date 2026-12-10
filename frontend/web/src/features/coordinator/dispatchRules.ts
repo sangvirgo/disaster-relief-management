@@ -38,25 +38,6 @@ export function canAssignExternalTeam(team: ExternalTeamCandidate, missionAssign
     && team.skill_eligible !== false && fresh && nearby && hasContact;
 }
 
-export function sortExternalTeams<T extends ExternalTeamCandidate>(teams: T[], missionTeamIds: ReadonlySet<string> = new Set()): T[] {
-  const rank = (team: T) => {
-    if (canAssignExternalTeam(team, missionTeamIds.has(team.id))) return 0;
-    const hasContact = team.external_contact_note === undefined || Boolean(team.external_contact_note?.trim());
-    const availableForPosition = !missionTeamIds.has(team.id) && !team.busy && team.status === 'ACTIVE'
-      && team.availability === 'AVAILABLE' && team.skill_eligible !== false && hasContact;
-    const fresh = team.position !== null && team.position.age_s <= EXTERNAL_TEAM_POSITION_FRESH_S;
-    const nearby = typeof team.distance_m === 'number' && team.distance_m <= EXTERNAL_TEAM_ASSIGNMENT_RADIUS_M;
-    if (availableForPosition && (!fresh || !nearby)) return 1;
-    if (team.skill_eligible === false) return 2;
-    return 3;
-  };
-  return teams.map((team, index) => ({ team, index, rank: rank(team) }))
-    .sort((left, right) => left.rank - right.rank
-      || (left.rank === 1 ? (left.team.distance_m ?? Number.POSITIVE_INFINITY) - (right.team.distance_m ?? Number.POSITIVE_INFINITY) : 0)
-      || left.index - right.index)
-    .map(({ team }) => team);
-}
-
 // Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
 const MAX_APPROX_PAIR_M = 2_000 + 160;
 

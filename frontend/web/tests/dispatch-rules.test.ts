@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as dispatchRules from '../src/features/coordinator/dispatchRules.ts';
-const { blockedBySecondP1, tooFarToGroup, usesRoute } = dispatchRules;
+import { blockedBySecondP1, canAssignExternalTeam, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
 
 const delivery = { campaign_id: 'c', needs_rescue: false, needs_relief_supplies: true };
 const rescue = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: false };
@@ -29,30 +28,16 @@ test('blocks a clearly too wide pair', () => {
   assert.equal(tooFarToGroup([at(10.755), at(10.77)], at(10.785)), true);
 });
 
-test('orders external teams by assignability, position distance, then missing skills', () => {
-  const sort = (dispatchRules as typeof dispatchRules & {
-    sortExternalTeams?: (teams: Team[], missionTeamIds?: ReadonlySet<string>) => Team[];
-  }).sortExternalTeams;
-  assert.equal(typeof sort, 'function');
-  if (!sort) return;
-  type Team = {
-    id: string; name: string; version: number; status: 'ACTIVE' | 'INACTIVE';
-    availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'COORDINATOR';
-    busy?: boolean; distance_m?: number; skill_eligible?: boolean;
-    external_contact_note?: string | null; position: { age_s: number } | null;
-  };
-  const makeTeam = (id: string, changes: Partial<Team> = {}): Team => ({
-    id, name: id, version: 1, status: 'ACTIVE', availability: 'AVAILABLE', reporting_mode: 'COORDINATOR',
-    distance_m: 5_000, skill_eligible: true, position: { age_s: 60 }, ...changes,
-  });
-  const teams = [
-    makeTeam('far-position', { distance_m: 300_000, position: { age_s: 60 } }),
-    makeTeam('missing-skill', { distance_m: 1_000, skill_eligible: false }),
-    makeTeam('nearest-needs-position', { distance_m: 7_000, position: { age_s: 2_000 } }),
-    makeTeam('assignable', { distance_m: 4_000 }),
-    makeTeam('unavailable', { availability: 'UNAVAILABLE' }),
-  ];
-  assert.deepEqual(sort(teams).map(team => team.id), [
-    'assignable', 'nearest-needs-position', 'far-position', 'missing-skill', 'unavailable',
-  ]);
+test('external teams exposed by the wider distance filter still need a recent nearby position and contact', () => {
+  const team = {
+    id: 'external', status: 'ACTIVE', availability: 'AVAILABLE', external_contact_note: 'Bộ đàm',
+    distance_m: 10_000, skill_eligible: true, position: { age_s: 1_800 },
+  } as const;
+  assert.equal(canAssignExternalTeam(team), true);
+  assert.equal(canAssignExternalTeam({ ...team, distance_m: 10_001 }), false);
+  assert.equal(canAssignExternalTeam({ ...team, position: { age_s: 1_801 } }), false);
+  assert.equal(canAssignExternalTeam({ ...team, external_contact_note: '' }), false);
+  assert.equal(canAssignExternalTeam({ ...team, busy: true }), false);
+  assert.equal(canAssignExternalTeam({ ...team, skill_eligible: false }), false);
+  assert.equal(canAssignExternalTeam(team, true), false);
 });
