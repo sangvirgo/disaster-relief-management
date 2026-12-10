@@ -151,7 +151,7 @@
   \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8} {\bfseries\fontsize{13}{15}\selectfont
     \makebox[5.2cm][l]{Giáo viên hướng dẫn}: \MakeUppercase{\advisorname}};
   \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8+0.62} {\bfseries\fontsize{13}{15}\selectfont
-    \makebox[5.2cm][l]{Nhóm sinh viên thực hiện}:};
+    \makebox[5.2cm][l]{Nhóm sinh viên thực hiện}: C48};
   \foreach \msv/\hoten [count=\row] in {N22DCCN068/Nguyễn Lưu Tấn Sang,N22DCCN071/Vũ Ngọc Sơn,N22DCCN088/Đỗ Xuân Trí}{
     \node[anchor=base west,inner sep=0] at \cpt{4.27}{#8+0.62+0.69*\row} {\fontsize{13}{15}\selectfont Mã SV: \msv};
     \node[anchor=base west,inner sep=0] at \cpt{11.89}{#8+0.62+0.69*\row} {\fontsize{13}{15}\selectfont Họ và tên: \hoten};
@@ -1598,30 +1598,27 @@ Người quyên góp xem các đợt tiếp nhận đang mở, khoảng cách đ
 Phân hệ cứu trợ hỗ trợ đợt quyên góp, hai lần kiểm đếm độc lập, tồn kho, cấp phát theo nhiệm vụ và trả hàng chưa phân phối. Hệ thống được triển khai trên AWS, sử dụng S3 cho tệp và bản sao lưu; Prometheus, Grafana và Alertmanager phục vụ giám sát.
 
 \section*{Giới hạn còn lại}
-Kết quả triển khai hiện phục vụ trình diễn; việc đánh giá khả năng sử dụng trên nhiều nhóm người dùng, thiết bị và điều kiện mạng còn cần bổ sung. Đồng bộ ngoại tuyến, thông báo đẩy, quản lý phương tiện và điểm cứu trợ chưa được xây dựng.
+Mặc dù hệ thống đã hoàn thiện các luồng nghiệp vụ cốt lõi từ tiếp nhận SOS, điều phối đội ứng cứu đến quản lý kho cứu trợ, sản phẩm vẫn còn một số hạn chế nhất định khi đặt trong bối cảnh vận hành thực tế.
 
-Luồng tải ảnh SOS và diễn tập khôi phục cơ sở dữ liệu từ S3 đã có hồ sơ kiểm chứng trên AWS; luồng tệp phía Logistics và kiểm thử tải k6 lặp lại vẫn cần bổ sung bằng chứng. Trước khi triển khai nghiệp vụ, đơn vị sử dụng cần xác lập mức ưu tiên, phạm vi chia sẻ vị trí và thời hạn lưu trữ theo thẩm quyền.
+Về hạ tầng, toàn bộ các service và cơ sở dữ liệu hiện được triển khai chung trên một máy chủ AWS EC2 bằng Docker Compose. Mô hình này gọn nhẹ cho quá trình phát triển và trình diễn, nhưng chưa có cơ chế dự phòng hay tự động mở rộng khi máy chủ gặp sự cố hoặc khi lượng yêu cầu tăng đột biến trong thời điểm thiên tai. Về phía ứng dụng di động, hệ thống vẫn phụ thuộc vào kết nối mạng ổn định do chưa có cơ chế lưu tạm ngoại tuyến khi mất sóng và chưa tích hợp thông báo đẩy thời gian thực.
+
+Bên cạnh đó, các chức năng mở rộng như quản lý phương tiện vận chuyển và điểm cứu trợ chưa nằm trong phạm vi thực hiện của đồ án. Quá trình kiểm thử chủ yếu được tiến hành trên môi trường giả lập với tập dữ liệu mẫu, chưa có điều kiện đánh giá trải nghiệm thực tế trên diện rộng ở khu vực chịu ảnh hưởng thiên tai. Trước khi đưa vào vận hành chính thức, đơn vị sử dụng cũng cần quy định cụ thể bộ tiêu chí phân loại mức ưu tiên, phạm vi chia sẻ tọa độ và thời hạn lưu trữ dữ liệu cá nhân theo thẩm quyền.
 
 \section*{Kiến nghị}
+Trong các giai đoạn phát triển tiếp theo, hệ thống có thể được mở rộng theo một số hướng công nghệ sau:
 \begin{enumerate}
-  \item Bổ sung khả năng lưu tạm nội dung báo SOS và cập nhật nhiệm vụ trên thiết bị, tự gửi khi kết nối được khôi phục; giao diện cần phân biệt rõ thông tin đang chờ gửi với thông tin đã được tiếp nhận.
-  \item Kết hợp thông báo đẩy với dòng thời gian hiện có để người dân và đội cứu hộ biết khi yêu cầu hoặc nhiệm vụ chuyển trạng thái. Nên cho phép người dùng chọn loại thông báo cần nhận để kiểm soát tần suất nhận tin.
-  \item Tiếp tục cải thiện khả năng sử dụng trên điện thoại: chữ dễ đọc, nút thao tác rõ, biểu mẫu ngắn và có chỉ dẫn khi chọn vị trí trên bản đồ. Kiểm tra giao diện với nhiều kích thước màn hình và trong điều kiện kết nối yếu.
-  \item Nếu mở rộng phạm vi cứu trợ, bổ sung quản lý phương tiện và điểm cứu trợ để theo dõi chặng vận chuyển và nơi bàn giao. Các gợi ý từ AI chỉ nên dùng để hỗ trợ đọc và tổng hợp thông tin; quyết định ứng cứu vẫn thuộc điều phối viên.
+  \item Bổ sung lưu trữ cục bộ (như SQLite) kết hợp đồng bộ nền trên ứng dụng di động để người dân và đội cứu hộ vẫn gửi được yêu cầu SOS hoặc cập nhật tiến độ khi kết nối mạng không ổn định.
+  \item Tích hợp thông báo đẩy (Firebase Cloud Messaging) và kết nối thời gian thực qua WebSocket để cập nhật kịp thời khi yêu cầu SOS đổi trạng thái, có nhiệm vụ mới hoặc cảnh báo thiếu hàng.
+  \item Khi triển khai ở quy mô lớn hơn, tách cơ sở dữ liệu PostgreSQL sang dịch vụ quản trị độc lập và bổ sung bộ nhớ đệm Redis nhằm nâng cao khả năng chịu tải và độ ổn định.
+  \item Tích hợp thêm dữ liệu ngập lụt, thời tiết thời gian thực vào bộ tìm đường OSRM để gợi ý tuyến di chuyển sát thực tế hơn; khi cần mở rộng hậu cần, bổ sung theo dõi phương tiện và điểm cứu trợ qua GPS.
 \end{enumerate}
 
 % Mẫu 10: xếp theo abc tên tác giả; đánh số liên tục qua các nhóm.
 \frontchapter{DANH MỤC TÀI LIỆU THAM KHẢO}
-\noindent\textbf{Tiếng Việt:}
 \begin{reflist}
   \bibitem{law-pctt} Quốc hội (2013), \textit{Luật Phòng, chống thiên tai số 33/2013/QH13}.
   \bibitem{law-pctt-2020} Quốc hội (2020), \textit{Luật sửa đổi, bổ sung một số điều của Luật Phòng, chống thiên tai và Luật Đê điều số 60/2020/QH14}.
   \bibitem{law-pdp} Quốc hội (2025), \textit{Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15}.
-  \setcounter{refsaved}{\value{enumiv}}
-\end{reflist}
-\noindent\textbf{Danh mục các Website tham khảo:}
-\begin{reflist}
-  \setcounter{enumiv}{\value{refsaved}}
   \bibitem{zalo-sos} Báo Nông nghiệp và Môi trường, \textit{Zalo đưa gần 1 tỷ thông báo cảnh báo thiên tai tới người dân}: \url{https://nongnghiepmoitruong.vn/zalo-dua-gan-1-ty-thong-bao-canh-bao-thien-tai-toi-nguoi-dan-d803703.html}
   \bibitem{docker-compose} Docker, \textit{Docker Compose}: \url{https://docs.docker.com/compose/}
   \bibitem{expo-location} Expo, \textit{Location}: \url{https://docs.expo.dev/versions/latest/sdk/location/}
