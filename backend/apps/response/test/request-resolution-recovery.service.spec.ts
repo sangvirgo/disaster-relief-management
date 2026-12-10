@@ -10,7 +10,7 @@ describe('RequestResolutionRecoveryService', () => {
     process.env.SCHEDULER_ENABLED = 'false';
     process.env.RESOLUTION_RECOVERY_ENABLED = 'true';
     try {
-      const service = new RequestResolutionRecoveryService({} as never, {} as never);
+      const service = new RequestResolutionRecoveryService({} as never, {} as never, {} as never);
 
       service.onModuleInit();
 
@@ -33,7 +33,7 @@ describe('RequestResolutionRecoveryService', () => {
     process.env.SCHEDULER_ENABLED = 'true';
     process.env.RESOLUTION_RECOVERY_ENABLED = 'false';
     try {
-      const service = new RequestResolutionRecoveryService({} as never, {} as never);
+      const service = new RequestResolutionRecoveryService({} as never, {} as never, {} as never);
 
       service.onModuleInit();
 
@@ -60,7 +60,7 @@ describe('RequestResolutionRecoveryService', () => {
       completePending: jest.fn(async () => true),
       abortIntent: jest.fn(async () => true),
     };
-    const service = new RequestResolutionRecoveryService(dataSource as never, finalizer as never);
+    const service = new RequestResolutionRecoveryService(dataSource as never, finalizer as never, {} as never);
 
     await service.runOnce();
 
@@ -78,7 +78,7 @@ describe('RequestResolutionRecoveryService', () => {
       query: jest.fn(async (sql: string) => {
         queries.push(sql);
         if (sql.includes('pg_try_advisory_lock')) return [{ locked: true }];
-        if (sql.includes('FROM resolution_intent')) return [
+        if (sql.includes('FROM resolution_intent i')) return [
           { id: '50000000-0000-4000-8000-000000000001', state: 'PENDING', abort_reason: 'x' },
           { id: '50000000-0000-4000-8000-000000000002', state: 'ABORTING', abort_reason: 'Đã hủy' },
         ];
@@ -91,7 +91,7 @@ describe('RequestResolutionRecoveryService', () => {
       completePending: jest.fn(async () => true),
       abortIntent: jest.fn(async () => true),
     };
-    const service = new RequestResolutionRecoveryService(dataSource as never, finalizer as never);
+    const service = new RequestResolutionRecoveryService(dataSource as never, finalizer as never, {} as never);
 
     await service.runOnce();
 
@@ -100,6 +100,30 @@ describe('RequestResolutionRecoveryService', () => {
     expect(queries[0]).toContain('pg_try_advisory_lock');
     expect(queries.at(-1)).toContain('pg_advisory_unlock');
     expect(runner.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks a completed SOS on the next worker scan after a transient failure', async () => {
+    const candidate = { id: '40000000-0000-4000-8000-000000000001', work_cycle: 2, version: 8 };
+    const runner = {
+      connect: jest.fn(async () => undefined),
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('pg_try_advisory_lock')) return [{ locked: true }];
+        if (sql.includes('mission_request_projection')) return [candidate];
+        return [];
+      }),
+      release: jest.fn(async () => undefined),
+    };
+    const dataSource = { createQueryRunner: jest.fn(() => runner) };
+    const resolutions = { autoResolve: jest.fn<() => Promise<boolean>>()
+      .mockRejectedValueOnce(new Error('Logistics unavailable'))
+      .mockResolvedValueOnce(true) };
+    const service = new RequestResolutionRecoveryService(dataSource as never, {} as never, resolutions as never);
+
+    await service.runOnce();
+    await service.runOnce();
+
+    expect(resolutions.autoResolve).toHaveBeenCalledTimes(2);
+    expect(resolutions.autoResolve).toHaveBeenCalledWith(candidate);
   });
 
   it('replays the same seal after a crash between Logistics seal and Response commit', async () => {
@@ -111,7 +135,7 @@ describe('RequestResolutionRecoveryService', () => {
       actor_user_id: actorId, expected_request_version: 9, previous_status: 'TRIAGED', reason: 'Hoàn tất',
       request_status: 'RESOLVING', request_version: 9, logistics_admitted_at: new Date(),
       campaign_id: null,
-      reporter_user_id: null, outcome_basis: 'RESCUE_COMPLETED',
+      reporter_user_id: null, outcome_basis: 'RESCUE_COMPLETED', close_after_resolution: true, automatic: true,
     };
     const manager = {
       query: jest.fn(async (sql: string) => {
@@ -135,7 +159,7 @@ describe('RequestResolutionRecoveryService', () => {
         connect: jest.fn(async () => undefined),
         query: jest.fn(async (sql: string) => {
           if (sql.includes('pg_try_advisory_lock')) return [{ locked: true }];
-          if (sql.includes('FROM resolution_intent')) return [{ id: intentId, state: 'PENDING', abort_reason: 'Hoàn tất' }];
+        if (sql.includes('FROM resolution_intent i')) return [{ id: intentId, state: 'PENDING', abort_reason: 'Hoàn tất' }];
           return [];
         }),
         release: jest.fn(async () => undefined),
@@ -154,7 +178,7 @@ describe('RequestResolutionRecoveryService', () => {
       campaign_id: null,
     }]) };
     const finalizer = new RequestResolutionFinalizer(dataSource as never, logistics as never, sessions as never);
-    const recovery = new RequestResolutionRecoveryService(dataSource as never, finalizer);
+    const recovery = new RequestResolutionRecoveryService(dataSource as never, finalizer, {} as never);
 
     await recovery.runOnce();
     await recovery.runOnce();
@@ -164,5 +188,6 @@ describe('RequestResolutionRecoveryService', () => {
     expect(logistics.seal).toHaveBeenNthCalledWith(1, requestId, 2, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' });
     expect(logistics.seal).toHaveBeenNthCalledWith(2, requestId, 2, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' });
     expect(manager.query.mock.calls.filter(([sql]) => String(sql).includes("UPDATE resolution_intent SET state='COMPLETED'"))).toHaveLength(2);
+    expect(manager.query.mock.calls.filter(([sql]) => String(sql).includes("SET status='CLOSED'"))).toHaveLength(2);
   });
 });

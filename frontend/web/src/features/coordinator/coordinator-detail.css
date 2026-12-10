@@ -50,9 +50,6 @@
 .sos-profile__facts dt { color: var(--color-text-secondary); font: 600 var(--text-caption) var(--font-family); }
 .sos-profile__facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .sos-profile__duplicate, .sos-profile__note { margin: var(--space-4) 0 0; }
-.sos-start-verification { width: min(100%, 240px); align-self: start; }
-.sos-start-verification .command-form { margin: 0; padding: 0; border: 0; }
-.sos-start-verification .command-form > .button { width: fit-content; min-height: 44px; height: 44px; padding: 8px 14px; }
 .sos-command-dialog > .detail-close-button { position: static; display: flex; width: max-content; float: none; margin: 0 0 16px auto; }
 
 /* Campaign picker keeps its header, search and footer visible while only the table scrolls. */
@@ -439,9 +436,6 @@
 .heatmap-map-shell { isolation: isolate; z-index: 0; }
 
 /* SOS detail polish (2026-11-28): start-verification bar, AI resubmit row, compact map attribution. */
-.sos-start-verification { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid var(--color-primary-border, #bfd3f5); border-radius: var(--radius-md); background: var(--color-primary-bg, #eef4ff); }
-.sos-start-verification p { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--color-text-secondary); }
-.sos-start-verification p strong { color: var(--color-text-primary); }
 .sos-decision__actions > .sos-ai-resubmit-row { grid-column: 1 / -1; }
 .sos-ai-resubmit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--color-surface-border); }
 .sos-ai-resubmit-row > .command-form { margin: 0; padding: 0; border: 0; background: transparent; }

@@ -55,6 +55,7 @@ describe('routed supply request membership', () => {
       if(sql.includes('FROM need_norm'))return [];
       if(sql.includes('FROM fulfillment_cycle WHERE request_id=$1'))return [{id:`cycle-${values[0]}`,request_id:values[0],work_cycle:1,campaign_id:'campaign',state:'OPEN'}];
       if(sql.includes('SELECT id FROM supply_request WHERE mission_id=$1'))return [];
+      if(sql.includes('FROM warehouse w'))return [{id:'warehouse',name:'Kho',role:'PRIMARY',item_id:'water',free:'3'}];
       if(sql.includes('INSERT INTO supply_request ('))return [{id:'ticket'}];
       if(sql.includes('INSERT INTO supply_request_line'))createdLines.push(values);
       if(sql.includes('FROM supply_request s JOIN warehouse'))return [requestRow];
@@ -67,7 +68,6 @@ describe('routed supply request membership', () => {
     const missionView={...mission,request_id:'sos-a',team_name:'Đội 1',supply_targets:targets};
     const service=new SupplyRequestsService({} as never,idem as never,sessions as never,{getMission:async()=>missionView} as never,{admit:async(request_id:string)=>({request_id,work_cycle:1,campaign_id:'campaign'})} as never);
     Reflect.set(service,'loadItems',async()=>new Map([['water',{id:'water',status:'ACTIVE',scale:0}]]));
-    Reflect.set(service,'warehouseCandidates',async()=>[{id:'warehouse',name:'Kho',tier:0,free:new Map([['water',3n]])}]);
     Reflect.set(service,'freeCode',async()=> '123456');
     Reflect.set(service,'confirmNeed',async(_m:unknown,cycleId:string)=>`need:${cycleId.split('-')[1]}`);
     Reflect.set(service,'reserve',async(_m:unknown,needId:string)=>`commitment:${needId}`);

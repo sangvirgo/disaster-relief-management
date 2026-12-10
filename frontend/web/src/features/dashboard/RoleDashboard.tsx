@@ -243,20 +243,20 @@ function SupplyStrip({ supply }: { supply: NonNullable<OperationsOverview['suppl
   </section>;
 }
 
-function OperationsPanels({ view, manages, reviews }: { view: 'overview' | 'report'; manages: boolean; reviews: boolean }) {
+function OperationsPanels({ view, manages, managesSystem, reviews }: { view: 'overview' | 'report'; manages: boolean; managesSystem: boolean; reviews: boolean }) {
   const snapshot = useSnapshot<OperationsOverview>('logistics', '/dashboard/operations');
   const { data } = snapshot;
   if (view === 'report') return <>
     <Panel title="Báo cáo vận hành" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
       {data && <div className="dash-grid">
         {data.intake && <Bars title="Hàng quyên góp theo trạng thái" counts={data.intake.deliveries_by_status} href={reviews ? intakeHref('review') : undefined} />}
-        {data.intake && <Bars title="Đợt quyên góp" counts={data.intake.drives_by_status} href={manages ? '?workspace=operations&page=assets' : undefined} />}
-        {data.needs && <Bars title="Nhu cầu vật tư của các chiến dịch" counts={data.needs.by_status} href={manages ? '?workspace=operations&page=supply' : undefined} />}
+        {data.intake && <Bars title="Đợt quyên góp" counts={data.intake.drives_by_status} href={manages ? '?workspace=operations&page=assets&view=drives' : undefined} />}
+        {data.needs && <Bars title="Nhu cầu vật tư của các chiến dịch" counts={data.needs.by_status} href={managesSystem ? '?workspace=operations&page=supply' : undefined} />}
         {data.intake && <Bars title="Kết quả duyệt biên nhận 7 ngày qua" counts={data.intake.reviews_last_7d} />}
       </div>}
-      {manages && data && <a className="dash-link" href="?workspace=operations&page=reports">Báo cáo tồn kho và đối soát ›</a>}
+      {managesSystem && data && <a className="dash-link" href="?workspace=operations&page=reports">Báo cáo tồn kho và đối soát ›</a>}
     </Panel>
-    {manages && <DriveSuggestions />}
+    {managesSystem && <DriveSuggestions />}
   </>;
   return <Panel title="Việc cần xử lý" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
     {data && <>
@@ -271,7 +271,7 @@ function OperationsPanels({ view, manages, reviews }: { view: 'overview' | 'repo
           { count: data.supply.waiting, tone: 'warning' as const, title: 'Đội cứu hộ chờ nhận hàng', hint: 'Soạn sẵn hàng; khi đội đến, nhập mã nhận hàng để giao.', href: manages ? handoverHref() : undefined },
         ] : []),
         ...(data.stock ? [
-          { count: data.stock.out_of_stock_lines, tone: 'danger' as const, title: 'Vật phẩm đã hết hàng tại kho', hint: 'Cân nhắc mở đợt quyên góp hoặc điều chuyển.', href: manages ? '?workspace=operations&page=reports&view=stock-summary' : undefined },
+          { count: data.stock.out_of_stock_lines, tone: 'danger' as const, title: 'Vật phẩm đã hết hàng tại kho', hint: 'Cân nhắc mở đợt quyên góp hoặc điều chuyển.', href: managesSystem ? '?workspace=operations&page=reports&view=stock-summary' : undefined },
           { count: data.stock.pending_adjustments, tone: 'info' as const, title: 'Điều chỉnh tồn kho chờ duyệt', hint: 'Cần người duyệt độc lập.' },
         ] : []),
       ]} />
@@ -304,8 +304,10 @@ function DriveSuggestions() {
   </Panel>;
 }
 
-export function RoleDashboard({ role, manages = false, reviews = false }: { role: 'coordinator' | 'operations' | 'admin'; manages?: boolean; reviews?: boolean }) {
+export function RoleDashboard({ role, manages = false, managesSystem = false, reviews = false }: {
+  role: 'coordinator' | 'operations' | 'admin'; manages?: boolean; managesSystem?: boolean; reviews?: boolean;
+}) {
   return <DashboardTabs>{(view) => role === 'admin' ? <AdminPanels view={view} />
     : role === 'coordinator' ? <ResponseOverviewPanels view={view} />
-      : <OperationsPanels view={view} manages={manages} reviews={reviews} />}</DashboardTabs>;
+      : <OperationsPanels view={view} manages={manages} managesSystem={managesSystem} reviews={reviews} />}</DashboardTabs>;
 }

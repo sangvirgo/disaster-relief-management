@@ -8,6 +8,7 @@ import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { WarehouseMapManager } from './WarehouseMapManager';
 import { roles, type Me } from '../../auth/session';
+import { canManageCampaignOperations, hasSystemOperationsGrant } from '../../auth/operationsScope';
 import { CommandForm, type CommandSpec } from '../../components/CommandForm';
 import { dateLabel, label, timeLabel } from '../../i18n/labels';
 import { formatQuantity } from '../../i18n/quantity';
@@ -191,7 +192,7 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
 
 export function Operations({ page, user }: { page: string; user: Me }) {
   const rights = roles(user);
-  const reviewerOnly = rights.has('REVIEWER') && !rights.has('OPERATIONS_MANAGER');
+  const canBrowseWarehouses = hasSystemOperationsGrant(user.grants);
   const [asset] = useUrlView('view', assetViews, 'warehouses');
   const [reviewTab, setReviewTab] = useUrlView('view', reviewViews, 'all');
   const [report, setReport] = useUrlView('view', reportViews, 'stock-summary');
@@ -262,7 +263,8 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     });
   }, [items, page, references.campaignNames]);
   useEffect(() => {
-    const cached = referenceCache.get(user.id);
+    const cacheKey = `${user.id}:${canBrowseWarehouses}`;
+    const cached = referenceCache.get(cacheKey);
     if (revision === 0 && cached && cached.expiresAt > Date.now()) {
       setReferences(cached.options);
       return;
@@ -276,7 +278,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       ['publicCampaigns', 'response', '/public/campaigns'],
     ] as const;
     void Promise.allSettled(sources.map(([key, service, path]) =>
-      reviewerOnly && key === 'warehouses' ? Promise.resolve([] as Row[]) : fetchAll<Row>(service, path))).then((results) => {
+      !canBrowseWarehouses && key === 'warehouses' ? Promise.resolve([] as Row[]) : fetchAll<Row>(service, path))).then((results) => {
       if (!live) return;
       const options: Record<string, { value: string; label: string }[]> = {};
       results.forEach((result, index) => {
@@ -325,10 +327,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         }
       }
       setReferences(options);
-      referenceCache.set(user.id, { expiresAt: Date.now() + 30_000, options });
+      referenceCache.set(cacheKey, { expiresAt: Date.now() + 30_000, options });
     });
     return () => { live = false; };
-  }, [revision, user.id, reviewerOnly]);
+  }, [revision, user.id, canBrowseWarehouses]);
   const warehouseOptions = [...(references.warehouses || [])];
   useEffect(() => {
     if (!initialReportFilters.current.warehouse && warehouseOptions.length) {
@@ -534,8 +536,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const id = detail?.id;
   const version = number(detail?.version);
   const status = string(detail?.delivery_status || detail?.status);
+  const canManageDrive = canManageCampaignOperations(user.grants, string(detail?.campaign_id) || null);
   const showActionsTab = page === 'drives'
-    ? ['DRAFT', 'OPEN', 'PAUSED'].includes(status) && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'))
+    ? ['DRAFT', 'OPEN', 'PAUSED'].includes(status) && canManageDrive
     : page === 'intake' ? rights.has('REVIEWER')
       : page === 'review' ? rights.has('REVIEWER') : false;
   const inlineActions = page === 'intake' || page === 'review';
@@ -555,7 +558,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     canReview: rights.has('REVIEWER'), hasReview: Boolean(detail?.review), isOwnCount: ownPendingCount,
     isCountAuthor: countedBefore });
   const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && !isDisputeSelected));
-  const canCreatePage = page === 'drives' && (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER'));
+  const canCreatePage = page === 'drives' && canBrowseWarehouses;
   function clearReceiptFilters() {
     const url = new URL(window.location.href);
     url.searchParams.delete('receipt_campaign');
@@ -1187,7 +1190,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               {page === 'drives' &&
                 id &&
                 version != null &&
-                (rights.has('COORDINATOR') || rights.has('OPERATIONS_MANAGER')) &&
+                canManageDrive &&
                 (status === 'DRAFT' ? (
                   command({
                     title: 'Mở đợt quyên góp',

@@ -488,6 +488,39 @@ const responseDetails = {
       needs_relief_supplies: boolean(),
     })),
   },
+  responseMissionsInternal: {
+    query: [
+      { name: 'request_id', in: 'query', required: false, schema: id },
+      { name: 'for_pickup', in: 'query', required: false, schema: boolean() },
+    ],
+    response: response(object({
+      id,
+      status: text,
+      request_id: id,
+      campaign_id: { anyOf: [id, { type: 'null' }] },
+      destination: {
+        anyOf: [object({
+          latitude: { type: 'number', minimum: -90, maximum: 90 },
+          longitude: { type: 'number', minimum: -180, maximum: 180 },
+        }, ['latitude', 'longitude']), { type: 'null' }],
+        description: 'SOS location for a single mission, returned only to Logistics.',
+      },
+      team_id: id,
+      team_name: text,
+      work_cycle: integer(),
+      member_user_ids: array(id),
+      leader_user_ids: array(id),
+      engaged_user_ids: array(id),
+      blocked_pickup_request_ids: array(id),
+      external_team: boolean(),
+      is_routed: boolean(),
+      route_state: text,
+      next_stop_kind: { anyOf: [text, { type: 'null' }] },
+      stop_status: text,
+      route_warehouse_id: id,
+      supply_targets: item({ request_id: id, work_cycle: integer() }, ['request_id', 'work_cycle']),
+    }, ['id', 'status', 'request_id', 'campaign_id', 'team_id', 'team_name', 'work_cycle', 'member_user_ids', 'leader_user_ids'])),
+  },
   responseMissionsReviewFailure: {
     request: request(object({ expected_version: version, disposition: { type: 'string', enum: ['REPLACED', 'NO_FURTHER_ACTION', 'REFERRED'] }, reason: text, replacement_mission_id: id }, ['expected_version', 'disposition', 'reason'])),
     response: response(object({ mission_id: id, mission_version: version, request_version: version, disposition: text, reason: text, replacement_mission_id: id })),
@@ -1067,6 +1100,7 @@ const sharedLogisticsResponses = {
   logisticsNeedsCancel: needValueSchema,
   logisticsFulfillmentCyclesFreeze: object({ intent_id: id, request_id: id, work_cycle: integer(), cycle_state: text }),
   logisticsFulfillmentCyclesSeal: object({ intent_id: id, request_id: id, work_cycle: integer(), cycle_state: text }),
+  logisticsFulfillmentCyclesAutomaticResolutionReadiness: object({ ready: boolean() }, ['ready']),
   logisticsFulfillmentCyclesUnseal: object({ intent_id: id, request_id: id, work_cycle: integer(), cycle_state: text }),
   logisticsStockBalances: page({
     balance_id: id, warehouse_id: id, item_id: id, item_name: text, item_type: text, unit_code: text,
@@ -1114,6 +1148,7 @@ const logisticsQueries = {
   logisticsDonationReceiptsDeliveries: ['drive_id', 'campaign_id', 'warehouse_id', 'status', 'q', 'cursor', 'limit'], logisticsDonationReceiptsDisputes: ['status', 'q', 'cursor', 'limit'],
   logisticsNeedsList: ['request_id', 'work_cycle', 'cursor', 'limit'], logisticsNeedsContributions: ['cursor', 'limit'],
   logisticsNeedsFulfillment: ['work_cycle'], logisticsNeedsInternalFulfillment: ['work_cycle'], logisticsRequestsFulfillment: ['work_cycle'],
+  logisticsFulfillmentCyclesAutomaticResolutionReadiness: ['routed_mission_id'],
   logisticsStockBalances: ['warehouse_id', 'item_id', 'status', 'q', 'cursor', 'limit'],
   logisticsStockMovements: ['cursor', 'limit'], logisticsStockAdjustments: ['status', 'cursor', 'limit'],
   logisticsReportsStockSummary: ['warehouse_id', 'cursor', 'limit'], logisticsReportsFulfillmentSummary: ['campaign_id', 'from', 'to', 'cursor', 'limit'],
@@ -1134,6 +1169,7 @@ const logisticsQueryConstraints = {
 };
 
 const logisticsQuerySchemas = {
+  logisticsFulfillmentCyclesAutomaticResolutionReadiness: { routed_mission_id: id },
   logisticsDrivesPublicList: {
     lat: { type: 'number', minimum: -90, maximum: 90, description: 'Caller latitude; with lng, orders drives nearest first.' },
     lng: { type: 'number', minimum: -180, maximum: 180, description: 'Caller longitude; with lat, orders drives nearest first.' },
@@ -1640,7 +1676,7 @@ export function applyOpenApiDetails(document, service) {
     }
     const queueItem = document.components.schemas.RequestQueueItem;
     if (queueItem) {
-      queueItem.required = [...new Set([...(queueItem.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name'])];
+      queueItem.required = [...new Set([...(queueItem.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name', 'needs_rescue', 'needs_relief_supplies'])];
       queueItem.properties = {
         ...queueItem.properties,
         campaign_id: nullableValue(id),
@@ -1651,6 +1687,8 @@ export function applyOpenApiDetails(document, service) {
         handled_by: nullableValue(id),
         handled_at: nullableValue(dateTime),
         handled_by_name: nullableValue(text),
+        needs_rescue: boolean(),
+        needs_relief_supplies: boolean(),
       };
     }
     const staffDetail = document.components.schemas.StaffRequestDetail;

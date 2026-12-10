@@ -41,9 +41,15 @@ export class MissionsController {
 
   @Get('internal/missions/:id')
   @UseGuards(ResponseServiceTokenGuard)
-  async internal(@Param('id', new ParseUUIDPipe({ version: 'all' })) missionId: string, @Query('request_id', new ParseUUIDPipe({ optional: true })) targetRequestId: string | undefined, @Query('for_pickup') forPickup: string | undefined, @Res({ passthrough: true }) response: Response) {
+  async internal(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) missionId: string,
+    @Query('request_id', new ParseUUIDPipe({ optional: true })) targetRequestId: string | undefined,
+    @Query('for_pickup') forPickup: string | undefined,
+    @Req() request: Request & { serviceCaller?: string },
+    @Res({ passthrough: true }) response: Response,
+  ) {
     noStore(response);
-    return this.queries.internal(missionId, targetRequestId, forPickup === 'true');
+    return this.queries.internal(missionId, targetRequestId, forPickup === 'true', request.serviceCaller === 'logistics');
   }
 
   @Get('missions/mine')

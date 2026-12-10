@@ -43,7 +43,9 @@ function centerFromValue(value: string | undefined): { lat: number; lng: number 
 // canManage: pause, resume and close a live campaign (coordinators and operations managers).
 const CAMPAIGN_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'] as const;
 
-export function Campaigns({ canManage = false, canSetup = false, canAssignWarehouse = false }: { canManage?: boolean; canSetup?: boolean; canAssignWarehouse?: boolean }) {
+export function Campaigns({ canManage = false, canSetup = false, canAssignWarehouse, canBrowseWarehouses = false }: {
+  canManage?: boolean; canSetup?: boolean; canAssignWarehouse?: (campaignId: string) => boolean; canBrowseWarehouses?: boolean;
+}) {
   const [items, setItems] = useState<Campaign[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [next, setNext] = useState('');
@@ -275,7 +277,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
               <div><dt>Tâm vùng</dt><dd>{selected.center ? `${selected.center.lat}, ${selected.center.lng}` : 'Chưa cấu hình vùng tự động gắn'}</dd></div>
               <div><dt>Bán kính tự động gắn</dt><dd>{selected.radius_m ? `${selected.radius_m.toLocaleString('vi-VN')} m` : 'Chưa cấu hình'}</dd></div>
             </dl>
-            <CampaignWarehousePanel campaignId={selected.id} canManage={canAssignWarehouse} />
+            <CampaignWarehousePanel campaignId={selected.id} canManage={canAssignWarehouse?.(selected.id) ?? false} canBrowseWarehouses={canBrowseWarehouses} />
           </div>
           <div hidden={detailTab !== 'actions'}>
             <p>Chọn thao tác phù hợp với trạng thái hiện tại của chiến dịch.</p>

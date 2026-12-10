@@ -10,7 +10,7 @@ import { cleanText } from '../operations/request-operations.helpers';
 import { assertResolutionReady, type ResolutionMissionEvidence, type ResolutionNeedEvidence } from './request-resolution.rules';
 import type { ResolveRequestDto } from './request-resolution.dto';
 import { RequestResolutionFinalizer } from './request-resolution-finalizer.service';
-import { assertRequestPermission } from '../requests/request-scope';
+import { assertRequestPermission, canAccessRequest } from '../requests/request-scope';
 
 type OperationRequest = Request & { idempotencyKey?: string };
 interface RequestRow {
@@ -21,6 +21,12 @@ interface RequestRow {
   campaign_id: string | null;
   reporter_user_id: string | null;
   logistics_admitted_at: Date | string | null;
+}
+export interface AutomaticResolutionCandidate extends RequestRow {
+  coordinator_user_id: string;
+  routed_mission_id: string | null;
+  route_campaign_id: string | null;
+  route_has_supply: boolean;
 }
 interface MissionEvidenceRow {
   mission_kind: string;
@@ -107,6 +113,37 @@ export class RequestResolutionService {
     return result;
   }
 
+  async autoResolve(candidate: AutomaticResolutionCandidate): Promise<boolean> {
+    const { id, version, work_cycle: workCycle, coordinator_user_id: coordinatorId } = candidate;
+    const grants = await this.sessions.requestCoordinatorGrants(candidate.campaign_id);
+    const userIds = new Set([coordinatorId, ...grants.map((grant) => grant.user_id)]);
+    const session = [...userIds].map((userId) => ({ userId, grants: grants.filter((grant) => grant.user_id === userId) }))
+      .find((actor) => canAccessRequest(actor, 'REQUEST_RESOLVE', candidate) && (!candidate.routed_mission_id ||
+        canAccessRequest(actor, 'REQUEST_RESOLVE', { campaign_id: candidate.route_campaign_id })));
+    if (!session) return false;
+
+    const routedSupplyMission = candidate.route_has_supply ? candidate.routed_mission_id : null;
+    if ((candidate.logistics_admitted_at !== null || routedSupplyMission) &&
+        !await this.logistics.automaticResolutionReady(id, Number(workCycle), routedSupplyMission)) return false;
+
+    let outcome: IdempotentOutcome<Record<string, unknown>>;
+    try {
+      // Logistics preflight verifies the rescue basis's stock conditions above. The finalizer seals under the
+      // Logistics cycle lock and verifies them again before committing either reporter-visible transition.
+      outcome = await this.dataSource.transaction((manager) => this.createResolutionIntent(
+        manager, id, Number(version), 'Đội đã báo hoàn thành nhiệm vụ; hệ thống tự động kết thúc xử lý và đóng hồ sơ SOS.',
+        'RESCUE_COMPLETED', [], session, true, true,
+      ));
+    } catch (error) {
+      if (error instanceof AppError && (error.status === 404 || error.status === 409)) return false;
+      throw error;
+    }
+    const operationId = outcome.value.operation_id as string;
+    try { await this.finalizer.completePending(operationId); }
+    catch (error) { this.logDeferred(operationId, error); }
+    return true;
+  }
+
   async operation(operationId: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const rows = await this.dataSource.query(
@@ -154,6 +191,7 @@ export class RequestResolutionService {
     needs: readonly ResolutionNeedEvidence[],
     session: ReporterSession,
     closeAfterResolution = false,
+    automatic = false,
   ): Promise<IdempotentOutcome<Record<string, unknown>>> {
     const rows = await manager.query(
       `SELECT id,status,version,work_cycle,campaign_id,reporter_user_id,logistics_admitted_at
@@ -169,6 +207,14 @@ export class RequestResolutionService {
       if (!referrals.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
     }
     if (Number(row.version) !== expectedVersion) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
+    if (automatic) {
+      // An explicit staff abort keeps this cycle available for a manual decision.
+      const aborted = await manager.query(
+        "SELECT 1 FROM resolution_intent WHERE request_id=$1 AND work_cycle=$2 AND kind='RESOLUTION' AND state='ABORTED' LIMIT 1",
+        [requestId, row.work_cycle],
+      ) as unknown[];
+      if (aborted.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+    }
 
     const pendingSupplements = await manager.query(
       `SELECT 1 FROM request_event supplement
@@ -212,7 +258,10 @@ export class RequestResolutionService {
     await manager.query(
       `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
        VALUES ($1,$2,'RESOLUTION_INTENT_CREATED','STAFF',$3,'RESOLVING',$4,$5::jsonb)`,
-      [requestId, session.userId, row.status, reason, JSON.stringify({ intent_id: intent.id, outcome_basis: basis, ...(closeAfterResolution ? { close_after_resolution: true } : {}) })],
+      [requestId, automatic ? null : session.userId, row.status, reason, JSON.stringify({
+        intent_id: intent.id, outcome_basis: basis, ...(closeAfterResolution ? { close_after_resolution: true } : {}),
+        ...(automatic ? { automatic: true, authorization_grant_user_id: session.userId } : {}),
+      })],
     );
     return {
       status: 202,

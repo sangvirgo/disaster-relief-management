@@ -13,9 +13,9 @@ import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import { ResponseAdmission, ResponseAdmissionClient } from '../needs/response-admission.client';
 import { CancelSupplyRequestDto, CreateSupplyRequestDto, DeliverSupplyRequestDto, HandOverSupplyRequestDto } from './supply-requests.dto';
 import {
-  cancelReadySupply, chooseWarehouse, loadSupplyLines, loadSupplyRequest, lockMissionSupply, needStatus, newPickupCode, requestState,
+  cancelReadySupply, chooseWarehouse, loadSupplyLines, loadSupplyRequest, loadWarehouseCandidates, lockMissionSupply, needStatus, newPickupCode, requestState,
   requireHandover, SUPPLY_MISSION_STATUSES, SUPPLY_REQUEST_EXPIRY_HOURS, supplyActor, SupplyRequestCommand, SupplyRequestRow,
-  teamView, WantedLine, WarehouseCandidate, warehouseQueueView, writeSupplyAudit,
+  teamView, WantedLine, warehouseQueueView, writeSupplyAudit,
 } from './supply-requests.helpers';
 
 interface ItemRow {
@@ -173,7 +173,8 @@ export class SupplyRequestsService {
           if (!facts) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
           await assertNeedQuantityCap(manager, line.item_id, line.quantity, facts);
         }
-        const candidates = await this.warehouseCandidates(manager, mission.campaign_id, itemIds, items);
+        const candidates = await loadWarehouseCandidates(manager, mission.campaign_id,
+          new Map(wanted.map(line => [line.item_id, line.scale])), pickupMission.destination);
         const warehouse = mission.is_routed ? candidates.find(c => c.id === dto.warehouse_id) : chooseWarehouse(candidates, wanted);
         if (!warehouse) throw new AppError('SUPPLY_NO_STOCK', { status: 409 });
 
@@ -365,32 +366,6 @@ export class SupplyRequestsService {
         const row = await loadSupplyRequest(manager, resource!.id);
         return teamView(row, await loadSupplyLines(manager, [row.id]));
       } });
-  }
-
-  private async warehouseCandidates(
-    manager: EntityManager,
-    campaignId: string | null,
-    itemIds: readonly string[],
-    items: ReadonlyMap<string, ItemRow>,
-  ): Promise<WarehouseCandidate[]> {
-    const rows = await manager.query(
-      `SELECT w.id,w.name,cw.role,sb.item_id,(sb.on_hand-sb.reserved)::text AS free
-         FROM warehouse w
-         LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1::uuid
-         JOIN stock_balance sb ON sb.warehouse_id=w.id AND sb.item_id=ANY($2::uuid[]) AND sb.on_hand>sb.reserved
-        WHERE w.status='ACTIVE'
-        ORDER BY w.id,sb.item_id`,
-      [campaignId, itemIds],
-    ) as Array<{ id: string; name: string; role: 'PRIMARY' | 'BACKUP' | null; item_id: string; free: string }>;
-    const byWarehouse = new Map<string, WarehouseCandidate>();
-    for (const row of rows) {
-      const tier = row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2;
-      const candidate = byWarehouse.get(row.id) ?? { id: row.id, name: row.name, tier, free: new Map<string, bigint>() };
-      const item = items.get(row.item_id);
-      if (item) candidate.free.set(row.item_id, quantityUnits(row.free, Number(item.scale)));
-      byWarehouse.set(row.id, candidate);
-    }
-    return [...byWarehouse.values()];
   }
 
   /** A code not used by any open request. The partial unique index is the final guard against a concurrent pick. */

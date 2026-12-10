@@ -1,11 +1,11 @@
 import { randomInt } from 'node:crypto';
 import type { Request } from 'express';
-import type { EntityManager } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { grantPermissions, hasPermission, isSubCoordinatorGrant, type Grant } from '@c48/identity-contracts/permissions';
 import { decimalFromUnits, quantityUnits } from '../common/quantity';
 import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
-import type { ResponseMission } from '../integrations/response/response-mission.client';
+import type { MissionDestination, ResponseMission } from '../integrations/response/response-mission.client';
 import type { SupplyRequestStatus } from './supply-requests.dto';
 
 export type SupplyRequestCommand = Request & { idempotencyKey?: string };
@@ -113,6 +113,51 @@ export interface WarehouseCandidate {
   /** 0 = campaign PRIMARY, 1 = campaign BACKUP, 2 = any other active warehouse. */
   tier: 0 | 1 | 2;
   free: Map<string, bigint>;
+  distance_m?: number | null;
+  service_radius_m?: number | null;
+  location?: MissionDestination | null;
+}
+
+export async function loadWarehouseCandidates(
+  db: DataSource | EntityManager,
+  campaignId: string | null,
+  itemScales: ReadonlyMap<string, number>,
+  destination?: MissionDestination,
+  maxDistanceM?: number,
+): Promise<WarehouseCandidate[]> {
+  if (!itemScales.size) return [];
+  const rows = await db.query(
+    `SELECT w.id,w.name,cw.role,sb.item_id,(sb.on_hand-sb.reserved)::text AS free,w.service_radius_m,
+            ST_Distance(w.location,destination.location) AS distance_m,
+            ST_Y(w.location::geometry) AS latitude,ST_X(w.location::geometry) AS longitude
+       FROM warehouse w
+       CROSS JOIN (SELECT ST_SetSRID(ST_MakePoint($3::float8,$4::float8),4326)::geography AS location) destination
+       LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1::uuid
+       JOIN stock_balance sb ON sb.warehouse_id=w.id AND sb.item_id=ANY($2::uuid[]) AND sb.on_hand>sb.reserved
+      WHERE w.status='ACTIVE' AND ($5::float8 IS NULL OR ST_DWithin(w.location,destination.location,$5::float8))
+      ORDER BY w.id,sb.item_id`,
+    [campaignId, [...itemScales.keys()], destination?.longitude ?? null, destination?.latitude ?? null, maxDistanceM ?? null],
+  ) as Array<{
+    id: string; name: string; role: 'PRIMARY' | 'BACKUP' | null; item_id: string; free: string;
+    service_radius_m: number | null; distance_m: number | null; latitude: number | null; longitude: number | null;
+  }>;
+  const candidates = new Map<string, WarehouseCandidate>();
+  for (const row of rows) {
+    const scale = itemScales.get(row.item_id);
+    if (scale === undefined) continue;
+    const candidate: WarehouseCandidate = candidates.get(row.id) ?? {
+      id: row.id,
+      name: row.name,
+      tier: row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2,
+      free: new Map<string, bigint>(),
+      distance_m: row.distance_m,
+      service_radius_m: row.service_radius_m,
+      location: row.latitude == null || row.longitude == null ? null : { latitude: row.latitude, longitude: row.longitude },
+    };
+    candidate.free.set(row.item_id, quantityUnits(row.free, scale));
+    candidates.set(row.id, candidate);
+  }
+  return [...candidates.values()];
 }
 
 export interface WantedLine {
@@ -133,18 +178,24 @@ export function coverage(candidate: WarehouseCandidate, lines: readonly WantedLi
 }
 
 /**
- * Picks one warehouse so the team makes one trip. Campaign warehouses come first: the best-covering campaign warehouse
- * wins (PRIMARY before BACKUP on a tie). Another active warehouse is used only when no campaign warehouse holds any of
- * the goods. Returns null when no warehouse holds anything requested.
+ * Picks one stocked warehouse. Within service range, prioritize stock coverage. Outside it, prioritize proximity.
+ * With no measured distance, fall back to the campaign warehouse preference.
  */
 export function chooseWarehouse(candidates: readonly WarehouseCandidate[], lines: readonly WantedLine[]): WarehouseCandidate | null {
   const ranked = candidates
-    .map((candidate) => ({ candidate, score: coverage(candidate, lines) }))
+    .map((candidate) => {
+      const { distance_m, service_radius_m } = candidate;
+      const coversDestination = distance_m != null && service_radius_m != null && distance_m <= service_radius_m;
+      return { candidate, score: coverage(candidate, lines), rangeRank: coversDestination ? 0 : distance_m != null ? 1 : 2 };
+    })
     .filter((entry) => entry.score > 0)
     .sort((left, right) => {
-      const leftCampaign = left.candidate.tier < 2 ? 0 : 1;
-      const rightCampaign = right.candidate.tier < 2 ? 0 : 1;
-      return leftCampaign - rightCampaign || right.score - left.score || left.candidate.tier - right.candidate.tier ||
+      const distanceOrder = (left.candidate.distance_m ?? 0) - (right.candidate.distance_m ?? 0);
+      const coverageOrder = right.score - left.score;
+      const campaignOrder = Number(left.candidate.tier === 2) - Number(right.candidate.tier === 2);
+      const orderWithinRange = left.rangeRank === 0 ? coverageOrder || distanceOrder :
+        left.rangeRank === 1 ? distanceOrder || coverageOrder : campaignOrder || coverageOrder;
+      return left.rangeRank - right.rangeRank || orderWithinRange || left.candidate.tier - right.candidate.tier ||
         left.candidate.name.localeCompare(right.candidate.name, 'vi') || left.candidate.id.localeCompare(right.candidate.id);
     });
   return ranked[0]?.candidate ?? null;

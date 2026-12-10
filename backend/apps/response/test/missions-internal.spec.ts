@@ -11,7 +11,7 @@ const leaderId = '00000000-0000-4000-8000-000000000305';
 const memberId = '00000000-0000-4000-8000-000000000306';
 
 function queries(rows: unknown[][]) {
-  const query = jest.fn(async () => rows.shift() ?? []);
+  const query = jest.fn(async (_sql: string) => rows.shift() ?? []);
   const service = new MissionsQueriesService({ query } as never, {} as never, {} as never);
   return { service, query };
 }
@@ -44,6 +44,20 @@ describe('internal mission projection (Logistics read, service token only)', () 
     ]);
 
     expect(await service.internal(missionId)).toMatchObject({ campaign_id: null, member_user_ids: [], leader_user_ids: [] });
+  });
+
+  it('only includes the single mission destination when requested by Logistics', async () => {
+    const row = { id: missionId, request_id: requestId, team_id: teamId, work_cycle: 1,
+      destination_latitude: 21.03, destination_longitude: 105.85 };
+    const { service, query } = queries([[row]]);
+    await expect(service.internal(missionId, undefined, false, true))
+      .resolves.toMatchObject({ destination: { latitude: 21.03, longitude: 105.85 } });
+    expect(query.mock.calls[0]?.[0]).toContain('LEFT JOIN request_subject s ON s.request_id=r.id');
+    await expect(queries([[row]]).service.internal(missionId)).resolves.not.toHaveProperty('destination');
+    await expect(queries([[{ ...row, is_routed: true }]]).service.internal(missionId, undefined, false, true))
+      .resolves.not.toHaveProperty('destination');
+    await expect(queries([[{ ...row, destination_latitude: null }]]).service.internal(missionId, undefined, false, true))
+      .resolves.toMatchObject({ destination: null });
   });
 
   it('answers NOT_FOUND for an unknown mission', async () => {

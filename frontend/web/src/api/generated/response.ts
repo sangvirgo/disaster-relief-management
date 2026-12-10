@@ -2024,6 +2024,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teams/invitations/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TeamsController.acceptInvitation
+         * @description Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.acceptInvitation. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseTeamsAcceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teams/invitations/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TeamsController.declineInvitation
+         * @description Route exported from backend/apps/response/src/teams/teams.controller.ts#TeamsController.declineInvitation. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseTeamsDeclineInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2285,6 +2325,8 @@ export interface components {
             /** @enum {string} */
             campaign_match_state: "UNMATCHED" | "AUTO_ATTACHED" | "CONFLICT" | "MANUAL";
             campaign_candidate_ids: string[] | null;
+            needs_rescue: boolean;
+            needs_relief_supplies: boolean;
         };
         RequestQueuePage: {
             items: components["schemas"]["RequestQueueItem"][];
@@ -9340,7 +9382,10 @@ export interface operations {
     };
     responseMissionsInternal: {
         parameters: {
-            query?: never;
+            query?: {
+                request_id?: string;
+                for_pickup?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -9349,12 +9394,46 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success response; see docs/backend/03-response-api.md for the documented response shape. */
+            /** @description Documented response shape. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        status: string;
+                        /** Format: uuid */
+                        request_id: string;
+                        campaign_id: string | null;
+                        /** @description SOS location for a single mission, returned only to Logistics. */
+                        destination?: {
+                            latitude: number;
+                            longitude: number;
+                        } | null;
+                        /** Format: uuid */
+                        team_id: string;
+                        team_name: string;
+                        work_cycle: number;
+                        member_user_ids: string[];
+                        leader_user_ids: string[];
+                        engaged_user_ids?: string[];
+                        blocked_pickup_request_ids?: string[];
+                        external_team?: boolean;
+                        is_routed?: boolean;
+                        route_state?: string;
+                        next_stop_kind?: string | null;
+                        stop_status?: string;
+                        /** Format: uuid */
+                        route_warehouse_id?: string;
+                        supply_targets?: {
+                            /** Format: uuid */
+                            request_id: string;
+                            work_cycle: number;
+                        }[];
+                    };
+                };
             };
             /** @description Documented error response; clients branch on the stable code. */
             401: {
@@ -10478,6 +10557,82 @@ export interface operations {
                         }[];
                     };
                 };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseTeamsAcceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success response; see docs/backend/03-response-api.md for the documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseTeamsDeclineInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success response; see docs/backend/03-response-api.md for the documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Documented error response; clients branch on the stable code. */
             401: {

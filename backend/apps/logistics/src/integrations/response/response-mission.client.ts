@@ -6,8 +6,14 @@ import type { CircuitBreakerClient } from '@c48/technical/http/service-client';
 
 export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'] as const;
 
+export interface MissionDestination {
+  latitude: number;
+  longitude: number;
+}
+
 /** Allowlisted projection returned by Response GET /internal/missions/:id. No contact data or free text. */
 export interface ResponseMission {
+  destination?: MissionDestination;
   blocked_pickup_request_ids?: string[];
   external_team?: boolean;
   is_routed?: boolean;
@@ -34,6 +40,14 @@ function unavailable(): AppError {
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+function parseDestination(value: unknown): MissionDestination | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { latitude, longitude } = value as Record<string, unknown>;
+  if (typeof latitude !== 'number' || !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      typeof longitude !== 'number' || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return undefined;
+  return { latitude, longitude };
+}
 
 @Injectable()
 export class LogisticsResponseMissionClient {
@@ -70,7 +84,9 @@ export class LogisticsResponseMissionClient {
         !members.every((member) => typeof member === 'string')) throw unavailable();
     const blocked = value.blocked_pickup_request_ids;
     if (forPickup && (!Array.isArray(blocked) || !blocked.every((requestId) => typeof requestId === 'string'))) throw unavailable();
+    const destination = parseDestination(value.destination);
     return {
+      ...(destination ? { destination } : {}),
       ...(Array.isArray(blocked) ? { blocked_pickup_request_ids: blocked as string[] } : {}),
       ...(value.external_team === true ? { external_team: true } : {}),
       ...(value.is_routed === true ? { is_routed: true,

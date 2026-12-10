@@ -11,7 +11,7 @@ const grants = [{
 }] as const;
 
 function makeService() {
-  const dataSource = { query: jest.fn(async () => []) };
+  const dataSource = { query: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]) };
   const sessions = { require: jest.fn(async () => ({ userId, grants })) };
   const service = new RequestOperationsQueriesService(
     dataSource as never, sessions as never, { overdueMinutes: 15 }, {} as never,
@@ -20,6 +20,24 @@ function makeService() {
 }
 
 describe('coordinator queue order', () => {
+  it('returns the need flags for relief-only and combined SOS', async () => {
+    const { service, dataSource } = makeService();
+    dataSource.query.mockResolvedValueOnce([false, true].map(needsRescue => ({
+      id: requestId,
+      status: 'SUBMITTED',
+      review_lane: 'NORMAL',
+      category: 'FLOOD',
+      received_at: '2026-10-28T12:34:56Z',
+      needs_rescue: needsRescue,
+      needs_relief_supplies: true,
+    })));
+
+    await expect(service.queue({}, {} as never)).resolves.toMatchObject({ items: [
+      { needs_rescue: false, needs_relief_supplies: true },
+      { needs_rescue: true, needs_relief_supplies: true },
+    ] });
+  });
+
   it('uses descending keyset pagination so the latest requests appear first', async () => {
     const { service, dataSource } = makeService();
     const filters = {};

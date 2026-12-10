@@ -26,6 +26,7 @@ type IntentSnapshot = {
   logistics_admitted_at: Date | string | null;
   outcome_basis: 'RESCUE_COMPLETED' | 'SUPPLY_ONLY' | 'NO_ACTION_REQUIRED' | null;
   close_after_resolution?: boolean;
+  automatic?: boolean;
 };
 
 type MissionToCancel = { is_routed?: boolean; id: string; team_id: string; status: string; version: number };
@@ -50,6 +51,9 @@ export class RequestResolutionFinalizer {
               (SELECT (e.payload->>'close_after_resolution')::boolean FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS close_after_resolution,
+              (SELECT (e.payload->>'automatic')::boolean FROM request_event e
+                WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
+                  AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS automatic,
               (SELECT e.payload->>'outcome_basis' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS outcome_basis
@@ -139,8 +143,9 @@ export class RequestResolutionFinalizer {
       await manager.query(
         `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
          VALUES ($1,$2,$3,'REPORTER','RESOLVING',$4,$5,$6::jsonb)`,
-        [completed.request_id, completed.actor_user_id, eventType, nextStatus, completed.reason,
-          JSON.stringify({ operation_id: completed.id, ...(intent.outcome_basis ? { outcome_basis: intent.outcome_basis } : {}) })],
+        [completed.request_id, intent.automatic ? null : completed.actor_user_id, eventType, nextStatus, completed.reason,
+          JSON.stringify({ operation_id: completed.id, ...(intent.outcome_basis ? { outcome_basis: intent.outcome_basis } : {}),
+            ...(intent.automatic ? { automatic: true } : {}) })],
       );
       if (result.reporter_user_id) {
         await manager.query(
@@ -155,7 +160,9 @@ export class RequestResolutionFinalizer {
         await manager.query(`UPDATE assistance_request SET status='CLOSED',version=version+1 WHERE id=$1 AND status='RESOLVED'`, [result.id]);
         await manager.query(`INSERT INTO request_event(request_id,actor_user_id,event_type,visibility,from_status,to_status,payload)
           VALUES($1,$2,'REQUEST_CLOSED','REPORTER','RESOLVED','CLOSED',$3::jsonb)`,
-          [result.id,completed.actor_user_id,JSON.stringify({operation_id:intent.id,resulting_version:Number(result.version)+1})]);
+          [result.id,intent.automatic ? null : completed.actor_user_id,JSON.stringify({
+            operation_id:intent.id,resulting_version:Number(result.version)+1,...(intent.automatic ? { automatic: true } : {}),
+          })]);
         if(result.reporter_user_id) await manager.query(`INSERT INTO notice(recipient_user_id,source_id,source_version,notice_type,payload)
           VALUES($1,$2,$3,'REQUEST_STATUS_CHANGED',jsonb_build_object('text_code','REQUEST_CLOSED','request_id',$2::uuid)) ON CONFLICT DO NOTHING`,
           [result.reporter_user_id,result.id,Number(result.version)+1]);

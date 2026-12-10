@@ -1,6 +1,7 @@
 import type { Me } from '../auth/session';
 import { isSubCoordinator, roles } from '../auth/session';
 import { SUB_COORDINATOR_PAGES } from '../auth/subCoordinator';
+import { canOpenOperationsPage, hasSystemOperationsGrant } from '../auth/operationsScope';
 import type { Service } from '../api/client';
 
 export type Workspace = 'citizen' | 'volunteer' | 'coordinator' | 'operations' | 'admin';
@@ -101,13 +102,10 @@ export function allowedPages(workspace: Workspace, user: Me | null): Page[] {
     // A sub-coordinator only chooses campaigns and works their SOS; system dashboards, reports and teams stay primary.
     if (workspace === 'coordinator') return r.has('COORDINATOR') && (!isSubCoordinator(user) || SUB_COORDINATOR_PAGES.includes(page.id));
     if (workspace === 'admin') return r.has('ADMIN');
-    const manages = r.has('OPERATIONS_MANAGER');
-    const reviews = r.has('REVIEWER');
-    // Reviewers retain their dashboard and independent receipt workflow.
-    if (page.id === 'intake') return reviews;
-    if (page.id === 'overview') return manages || reviews;
-    return manages;
+    return canOpenOperationsPage(user?.grants ?? [], page.id);
   }).map((page) => workspace === 'operations' && page.id === 'intake' && r.has('REVIEWER') && !r.has('OPERATIONS_MANAGER')
     ? { ...page, title: 'Duyệt hàng quyên góp' }
+    : workspace === 'operations' && page.id === 'assets' && !hasSystemOperationsGrant(user?.grants ?? [])
+    ? { ...page, title: 'Chiến dịch và đợt quyên góp' }
     : page);
 }

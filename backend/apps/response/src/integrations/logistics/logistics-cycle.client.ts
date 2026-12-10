@@ -71,6 +71,21 @@ export class LogisticsCycleClient implements OnModuleDestroy {
     return this.execute('unseal', requestId, workCycle, command);
   }
 
+  async automaticResolutionReady(requestId: string, workCycle: number, routedMissionId: string | null): Promise<boolean> {
+    if (!uuidPattern.test(requestId) || !Number.isSafeInteger(workCycle) || workCycle < 1 ||
+        (routedMissionId !== null && !uuidPattern.test(routedMissionId))) {
+      throw new AppError('VALIDATION_FAILED', { status: 400 });
+    }
+    const token = await this.sessions.serviceToken('logistics');
+    const query = routedMissionId ? `?routed_mission_id=${encodeURIComponent(routedMissionId)}` : '';
+    const result = await this.client.get<{ ready?: unknown }>(
+      `/api/v1/logistics/internal/requests/${encodeURIComponent(requestId)}/cycles/${workCycle}/automatic-resolution-readiness${query}`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    if (result.status !== 200 || typeof result.body?.ready !== 'boolean') throw this.upstreamError(result.status, result.body);
+    return result.body.ready;
+  }
+
   async fulfillment(requestId: string, workCycle: number, request: Request, campaignId?: string | null): Promise<FulfillmentNeedEvidence[]> {
     if (!uuidPattern.test(requestId) || !Number.isSafeInteger(workCycle) || workCycle < 1 || (campaignId != null && !uuidPattern.test(campaignId))) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });

@@ -5,8 +5,60 @@ import { RequestResolutionService } from '../src/resolution/request-resolution.s
 const requestId = '40000000-0000-4000-8000-000000000001';
 const intentId = '50000000-0000-4000-8000-000000000001';
 const userId = '60000000-0000-4000-8000-000000000001';
+const completedMission = {
+  status: 'COMPLETED', version: 3, mission_kind: 'RESCUE',
+  has_outcome_evidence: true, failure_reviewed: false,
+};
 
 describe('RequestResolutionService', () => {
+  it.each([
+    { allowed: true, settled: true, pendingSupplement: false, starts: true },
+    { allowed: true, settled: true, pendingSupplement: false, starts: true, coordinatorId: 'former-coordinator' },
+    { allowed: false, settled: true, pendingSupplement: false, starts: false },
+    { allowed: true, settled: false, pendingSupplement: false, starts: false },
+    { allowed: true, settled: true, pendingSupplement: true, starts: false },
+  ])('automatically finalizes eligible work without a user session (%j)', async ({ allowed, settled, pendingSupplement, starts, coordinatorId }) => {
+    const row = {
+      id: requestId, status: 'TRIAGED', version: 8, work_cycle: 2,
+      campaign_id: null, reporter_user_id: userId, logistics_admitted_at: new Date(),
+    };
+    const candidate = { ...row, coordinator_user_id: coordinatorId ?? userId, routed_mission_id: null, route_campaign_id: null, route_has_supply: false };
+    const manager = {
+      query: jest.fn(async (sql: string, _params?: unknown[]) => {
+        if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [row];
+        if (sql.includes("payload->>'pending_review'") && pendingSupplement) return [{ id: 'supplement' }];
+        if (sql.includes('FROM mission_request_projection m')) return [completedMission];
+        if (sql.includes('INSERT INTO resolution_intent')) return [{ id: intentId }];
+        if (sql.includes('UPDATE assistance_request')) return [[{ id: requestId, version: 9 }], 1];
+        return [];
+      }),
+    };
+    const dataSource = { transaction: jest.fn(async (execute: (manager: never) => unknown) => execute(manager as never)) };
+    const sessions = {
+      require: jest.fn(),
+      requestCoordinatorGrants: jest.fn(async () => allowed ? [{
+        user_id: userId, role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null,
+      }] : []),
+    };
+    const logistics = { automaticResolutionReady: jest.fn(async () => settled) };
+    const finalizer = { completePending: jest.fn(async () => true) };
+    const service = new RequestResolutionService(dataSource as never, {} as never, sessions as never, logistics as never, finalizer as never);
+
+    await expect(service.autoResolve(candidate)).resolves.toBe(starts);
+    expect(sessions.require).not.toHaveBeenCalled();
+    const event = manager.query.mock.calls.find(([sql]) => sql.includes('RESOLUTION_INTENT_CREATED'));
+    if (starts) {
+      expect(JSON.parse(String(event?.[1]?.[4]))).toMatchObject({
+        automatic: true, close_after_resolution: true, authorization_grant_user_id: userId,
+      });
+      expect(event?.[1]?.[1]).toBeNull();
+      expect(finalizer.completePending).toHaveBeenCalledWith(intentId);
+    } else {
+      expect(event).toBeUndefined();
+      expect(finalizer.completePending).not.toHaveBeenCalled();
+    }
+  });
+
   it.each([
     { name: 'accepts SQL completion evidence', missions: [{ status: 'COMPLETED', version: 3, has_outcome_evidence: true, failure_reviewed: false }], blockedReason: undefined },
     { name: 'accepts a reviewed failure with completed replacement', missions: [

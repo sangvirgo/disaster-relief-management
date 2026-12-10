@@ -36,7 +36,8 @@ import {
 } from './app/catalog';
 import { useUrlView } from './app/useUrlView';
 import { canNavigateAway } from './app/navigationGuard';
-import { assetViews, donationViews, intakeSteps, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
+import { donationViews, intakeSteps, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
+import { canManageCampaignOperations, hasSystemOperationsGrant, operationsAssetViews } from './auth/operationsScope';
 import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
 import { TrackingProgress } from './features/citizen/TrackingProgress';
@@ -111,19 +112,22 @@ function IntakeReview({ user }: { user: Me }) {
 
 /** Warehouses (map, drives) and campaigns share one page; the tab lives in the `view` URL parameter. */
 function AssetsHub({ user }: { user: Me }) {
-  const [view, setView] = useUrlView('view', assetViews, 'warehouses');
+  const views = operationsAssetViews(user.grants);
+  const canBrowseWarehouses = views.includes('warehouses');
+  const [view, setView] = useUrlView('view', views, canBrowseWarehouses ? 'warehouses' : 'drives');
   return (
     <div>
-      <div className="tabs" role="group" aria-label="Kho và chiến dịch">
-        <button type="button" className={view === 'warehouses' ? 'active' : ''} aria-pressed={view === 'warehouses'} onClick={() => setView('warehouses')}>Bản đồ kho</button>
+      <div className="tabs" role="group" aria-label={canBrowseWarehouses ? 'Kho và chiến dịch' : 'Chiến dịch và đợt quyên góp'}>
+        {canBrowseWarehouses && <button type="button" className={view === 'warehouses' ? 'active' : ''} aria-pressed={view === 'warehouses'} onClick={() => setView('warehouses')}>Bản đồ kho</button>}
         <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => setView('drives')}>Đợt quyên góp</button>
         <button type="button" className={view === 'campaigns' ? 'active' : ''} aria-pressed={view === 'campaigns'} onClick={() => setView('campaigns')}>Chiến dịch</button>
       </div>
       {view === 'campaigns'
-        ? <Campaigns key="ops-campaigns" canAssignWarehouse={roles(user).has('OPERATIONS_MANAGER')} />
-        : view === 'drives'
-          ? <Operations key="drives" page="drives" user={user} />
-          : <Operations key="assets" page="assets" user={user} />}
+        ? <Campaigns key="ops-campaigns" canBrowseWarehouses={canBrowseWarehouses}
+            canAssignWarehouse={(campaignId) => canManageCampaignOperations(user.grants, campaignId)} />
+        : view === 'warehouses' && canBrowseWarehouses
+          ? <Operations key="assets" page="assets" user={user} />
+          : <Operations key="drives" page="drives" user={user} />}
     </div>
   );
 }
@@ -1411,8 +1415,10 @@ function permittedRoute(user: Me | null, requested: ReturnType<typeof routeFromU
   }
   // Pages retired on 2026-11-26 (needs, proposals, pickup tickets) and older links land on their new home.
   const legacyOperationsPages: Record<string, string> = { pickup: 'handover', needs: 'supply', proposals: 'supply', items: 'supply', drives: 'assets' };
-  if (requested.workspace === 'operations' && legacyOperationsPages[requested.page]) return { workspace: 'operations' as const, page: legacyOperationsPages[requested.page]! };
-  if (requested.workspace === 'operations' && requested.page === 'campaigns') return { workspace: 'operations' as const, page: 'assets' };
+  if (requested.workspace === 'operations') {
+    const currentPage = requested.page === 'campaigns' ? 'assets' : legacyOperationsPages[requested.page];
+    if (currentPage) requested = { ...requested, page: currentPage };
+  }
   // 2026-11-28: the coordinator's 'Tổng quan và bản đồ' page now lives in the 'Bản đồ SOS' tab (density layer) and the dashboard report.
   if (requested.workspace === 'coordinator' && requested.page === 'reports') return { workspace: 'coordinator' as const, page: 'campaigns' };
   if (requested.page === 'account' && user) return requested;
@@ -1431,7 +1437,7 @@ function normalizeSubview(url: URL, workspace: Workspace, page: string, user: Me
   const allowedViews: readonly string[] = workspace === 'citizen' && page === 'drives' ? donationViews
     : (workspace === 'citizen' || workspace === 'volunteer' || workspace === 'coordinator') && page === 'notices' ? noticeViews
     : workspace === 'volunteer' && page === 'missions' ? missionViews
-    : workspace === 'operations' && page === 'assets' ? assetViews
+    : workspace === 'operations' && page === 'assets' ? operationsAssetViews(user?.grants ?? [])
     : workspace === 'operations' && page === 'reports' ? reportViews
     : (workspace === 'operations' && page === 'overview') || ((workspace === 'coordinator' || workspace === 'admin') && page === 'dashboard') ? ['overview', 'report']
     : workspace === 'operations' && page === 'intake' && roles(user).has('REVIEWER')
@@ -1505,8 +1511,9 @@ function App() {
   const [user, setUser] = useState<Me | null>(null);
   const noticeCount = useUnreadNoticeCount(user ? user.id : null);
   const volunteerMissionCount = useVolunteerMissionCount(user && roles(user).has('VOLUNTEER') ? user.id : null);
+  const managesSystemOperations = hasSystemOperationsGrant(user?.grants ?? []);
   const supplyInbox = useSupplyInbox(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
-  const supplyGapCount = useSupplyGapCount(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
+  const supplyGapCount = useSupplyGapCount(user && managesSystemOperations ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
   );
@@ -2111,14 +2118,14 @@ function App() {
                 ) : (workspace === 'coordinator' || workspace === 'admin') && selected.id === 'dashboard' ? (
                   <RoleDashboard role={workspace} />
                 ) : workspace === 'operations' && selected.id === 'overview' ? (
-                  <RoleDashboard role="operations" manages={roles(user).has('OPERATIONS_MANAGER')} reviews={roles(user).has('REVIEWER')} />
+                  <RoleDashboard role="operations" manages={roles(user).has('OPERATIONS_MANAGER')} managesSystem={managesSystemOperations} reviews={roles(user).has('REVIEWER')} />
                 ) : workspace === 'operations' && selected.id === 'intake' && user ? (
                   <IntakeReview user={user} />
                 ) : workspace === 'operations' && selected.id === 'handover' && user ? (
-                  <SupplyQueuePage userId={user.id} pendingReturns={supplyInbox.pendingReturns} />
+                  <SupplyQueuePage userId={user.id} pendingReturns={supplyInbox.pendingReturns} canBrowseWarehouses={managesSystemOperations} />
                 ) : workspace === 'operations' && selected.id === 'supply' && user ? (
                   <SupplyGapsPage key={`supply:${user.id}`} user={user} />
-                ) : workspace === 'operations' && selected.id === 'assets' && user && new URL(window.location.href).searchParams.get('warehouse_id') ? (
+                ) : workspace === 'operations' && selected.id === 'assets' && user && managesSystemOperations && new URL(window.location.href).searchParams.get('warehouse_id') ? (
                   <WarehouseDetailPage warehouseId={new URL(window.location.href).searchParams.get('warehouse_id')!} warehouseName={new URL(window.location.href).searchParams.get('warehouse_name') || undefined} />
                 ) : workspace === 'operations' && selected.id === 'assets' && user ? (
                   <AssetsHub key="assets-hub" user={user} />

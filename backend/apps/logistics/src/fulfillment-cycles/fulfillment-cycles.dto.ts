@@ -1,4 +1,4 @@
-import { IsIn, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import type { ResolutionOutcomeBasis } from '../integrations/response/response-cycle-intent.client';
 
 const outcomeBases: readonly ResolutionOutcomeBasis[] = ['RESCUE_COMPLETED', 'SUPPLY_ONLY', 'NO_ACTION_REQUIRED'];
@@ -11,4 +11,9 @@ export class CycleIntentDto {
 export class SealCycleDto extends CycleIntentDto {
   @IsIn(outcomeBases)
   outcome_basis!: ResolutionOutcomeBasis;
+}
+
+export class AutomaticResolutionReadinessQuery {
+  @IsOptional() @IsUUID('all')
+  routed_mission_id?: string;
 }

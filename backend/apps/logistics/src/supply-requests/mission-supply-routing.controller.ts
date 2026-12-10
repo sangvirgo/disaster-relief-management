@@ -9,7 +9,7 @@ import {lockCycle,persistEstimateBatch} from '../needs/need-estimate-batch';
 import { AppError } from '@c48/technical/errors/errors';
 import { LogisticsServiceTokenGuard } from '../auth/logistics-service-token.guard';
 import { LogisticsResponseMissionClient } from '../integrations/response/response-mission.client';
-import { chooseWarehouse, lockMissionSupply, type WarehouseCandidate } from './supply-requests.helpers';
+import { chooseWarehouse, loadWarehouseCandidates, lockMissionSupply } from './supply-requests.helpers';
 import { quantityUnits, decimalFromUnits } from '../common/quantity';
 
 class SupplyTargetDto {
@@ -81,39 +81,20 @@ export class MissionSupplyRoutingController {
       }
     }
     if (!targets.length) return { warehouse: null, targets: [] };
-    const stocks = await this.db.query(
-      `SELECT w.id,w.name,ST_Y(w.location::geometry) AS latitude,ST_X(w.location::geometry) AS longitude,
-      cw.role,sb.item_id,(sb.on_hand-sb.reserved)::text AS free FROM warehouse w
-      LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1
-      JOIN stock_balance sb ON sb.warehouse_id=w.id AND sb.item_id=ANY($2::uuid[]) AND sb.on_hand>sb.reserved
-      WHERE w.status='ACTIVE' AND w.location IS NOT NULL
-        AND ST_DWithin(w.location,ST_SetSRID(ST_MakePoint($3,$4),4326)::geography,30000)
-      ORDER BY w.id,sb.item_id`,
-      [dto.campaign_id, [...totals.keys()], dto.longitude, dto.latitude],
-    );
-    const candidates = new Map<string, WarehouseCandidate>();
-    for (const row of stocks) {
-      const c = candidates.get(row.id) || {
-        id: row.id,
-        name: row.name,
-        tier: row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2,
-        free: new Map<string, bigint>(),
-      };
-      c.free.set(row.item_id, quantityUnits(row.free, totals.get(row.item_id)!.scale));
-      candidates.set(row.id, c);
-    }
+    const candidates = await loadWarehouseCandidates(this.db, dto.campaign_id,
+      new Map([...totals].map(([itemId, value]) => [itemId, value.scale])),
+      { latitude: dto.latitude, longitude: dto.longitude }, 30_000);
     const chosen = chooseWarehouse(
-      [...candidates.values()],
+      candidates,
       [...totals].map(([item_id, value]) => ({ item_id, units: value.units })),
     );
-    if (!chosen)
+    if (!chosen?.location)
       throw new AppError('SUPPLY_NO_STOCK', { status: 409 });
-    const location = stocks.find((s: { id: string }) => s.id === chosen.id);
     return {
       warehouse: {
         id: chosen.id,
         name: chosen.name,
-        location: { latitude: Number(location.latitude), longitude: Number(location.longitude) },
+        location: chosen.location,
       },
       targets: targets.map((t) => ({
         ...t,

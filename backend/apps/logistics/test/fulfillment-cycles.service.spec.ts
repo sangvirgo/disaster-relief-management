@@ -101,6 +101,21 @@ function setup(options: {
 }
 
 describe('FulfillmentCyclesService', () => {
+  it.each([
+    { has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: true },
+    { has_reserved: true, has_unsettled_issued: false, route_shortfall: false, ready: false },
+    { has_reserved: false, has_unsettled_issued: true, route_shortfall: false, ready: false },
+    { has_reserved: false, has_unsettled_issued: false, route_shortfall: true, ready: false },
+  ])('reports automatic rescue settlement readiness (%j)', async ({ ready, ...settlement }) => {
+    const dataSource = { query: jest.fn(async (_sql: string, _params: unknown[]) => [{
+      has_open_needs: true, has_delivered: false, ...settlement,
+    }]) };
+    const service = new FulfillmentCyclesService(dataSource as unknown as DataSource, {} as ResponseCycleIntentClient);
+
+    await expect(service.automaticResolutionReadiness(requestId, 3, intentId)).resolves.toEqual({ ready });
+    expect(dataSource.query).toHaveBeenCalledWith(expect.stringContaining('l.requested_quantity>l.reserved_quantity'), [requestId, 3, intentId]);
+  });
+
   it('finishes rescue while preserving unmet aid for operations supply gaps', async () => {
     const { service, sqlCalls } = setup({ settlement: { has_open_needs: true, has_reserved: false, has_delivered: true } });
     await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' })).resolves.toMatchObject({ cycle_state: 'SEALED' });

@@ -43,4 +43,15 @@ describe('LogisticsResponseMissionClient.getMission', () => {
     const { service } = client({ status: 200, body: { ...valid, campaign_id: null } });
     expect(await service.getMission(MISSION)).toMatchObject({ campaign_id: null });
   });
+
+  it('preserves the SOS destination from the internal projection', async () => {
+    const destination = { latitude: 21.03, longitude: 105.85 };
+    await expect(client({ status: 200, body: { ...valid, destination } }).service.getMission(MISSION))
+      .resolves.toMatchObject({ destination });
+  });
+
+  it('handles unusable destination coordinates without passing them on to the database', async () => {
+    const body = { ...valid, destination: { latitude: 105.85, longitude: 21.03 } };
+    await expect(client({ status: 200, body }).service.getMission(MISSION)).resolves.toEqual(valid);
+  });
 });

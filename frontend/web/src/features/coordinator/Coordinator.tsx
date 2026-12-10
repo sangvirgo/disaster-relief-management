@@ -16,6 +16,7 @@ import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
+import type { components } from '../../api/generated/response';
 import { DetailSurface } from '../../components/DetailSurface';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -35,9 +36,7 @@ import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from 
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
-type QueueItem = {
-  needs_rescue?: boolean | null;
-  needs_relief_supplies?: boolean;
+type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' | 'needs_relief_supplies'> & {
   handled_by?: string | null;
   handled_at?: string | null;
   handled_by_name?: string | null;
@@ -1088,24 +1087,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     autoReassignKey.current = key;
     void offerNextTeam(nextTeam, true);
   }, [autoReassign, nextTeam?.team.id, detail?.id, detail?.version]);
-  // When the team has finished and nothing else is open, the SOS closes by itself (a routed mission closes in its own panel).
-  const autoResolveKey = useRef('');
-  useEffect(() => {
-    if (!detail || detail.status !== 'TRIAGED' || !completedInCurrentCycle || routedMissionId) return;
-    if (detail.active_missions?.items.length || suggestedBasis !== 'RESCUE_COMPLETED') return;
-    const failures = detail.mission_history?.items.filter(m => m.status === 'FAILED' && m.work_cycle === detail.work_cycle
-      && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
-    const key = `${detail.id}:${detail.version}`;
-    if (failures.length || autoResolveKey.current === key) return;
-    autoResolveKey.current = key;
-    void api('response', `/requests/${detail.id}/resolve`, {
-      method: 'POST', idempotencyKey: newCommandKey(),
-      body: {
-        expected_version: detail.version, outcome_basis: 'RESCUE_COMPLETED', close_after_resolution: true,
-        resolution_reason: 'Đội cứu hộ đã báo hoàn thành nhiệm vụ; hệ thống tự động kết thúc xử lý và đóng hồ sơ SOS.',
-      },
-    }).then(() => { done(); window.setTimeout(done, 4000); }).catch(() => undefined);
-  }, [detail?.id, detail?.version, detail?.status, completedInCurrentCycle, routedMissionId, suggestedBasis]);
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
   const showTeamCandidates = !latestCompletedMissionId ||
@@ -1151,6 +1132,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     window.history.replaceState(null, '', url);
     requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ block: 'start' }));
   }
+  const startVerification = detail?.status === 'SUBMITTED' ? secondaryCommand({
+    title: 'Bắt đầu xác minh',
+    hideTitle: true,
+    service: 'response',
+    path: `/requests/${detail.id}/start-verification`,
+    version: detail.version,
+  }) : null;
   return (
     <div className="coordinator-layout coordinator-sos-layout">
       <section className="card">
@@ -1467,18 +1455,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               ) : <p>Không có thông tin hồ sơ gốc trong phạm vi truy cập hiện tại.</p>}</div>}
               {detail.subject.household_reference_note && <p className="sos-profile__note"><strong>Ghi chú nhận diện nơi ở:</strong> {detail.subject.household_reference_note}</p>}
             </section>
-            {detail.status === 'SUBMITTED' && (!detail.fast_track || detail.fast_track.blockers.includes('POSSIBLE_DUPLICATE')) && <div className="sos-start-verification">
-              <p><strong>Bước tiếp theo:</strong> {detail.fast_track
-                ? 'nếu nghi trùng với SOS khác, bắt đầu xác minh để đối chiếu và đánh dấu trùng; nếu không, chọn mức ưu tiên ở bên dưới.'
-                : 'bắt đầu xác minh để nhận xử lý SOS này, sau đó liên hệ người báo và đối chiếu thông tin.'}</p>
-              {command({
-                title: 'Bắt đầu xác minh',
-                hideTitle: true,
-                service: 'response',
-                path: `/requests/${detail.id}/start-verification`,
-                version: detail.version,
-              })}
-            </div>}
+            {!detail.fast_track && startVerification}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
@@ -1518,8 +1495,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   Gợi ý đang khác nhau: quy tắc và tổng hợp đề xuất {ft.suggested_priority}, AI đề xuất {ai.suggested_priority}. Đọc lời kể, đặc biệt các câu phủ định như “không bị thương”, trước khi chọn mức ưu tiên. Hệ thống không tự quyết định thay bạn.
                 </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
-                  {ft.eligible && <>
-                    {command({
+                  {ft.eligible ? command({
                       title: `Xác nhận ${ft.suggested_priority} và chọn đội`,
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
@@ -1530,8 +1506,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    })}
-                    {secondaryCommand({
+                    }) : <VerifyPriorityAction requestId={detail.id} suggested={aiDone && ai.suggested_priority ? ai.suggested_priority : hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                      basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
+                      disabled={claimBlockedBy(detail, currentUserId)}
+                      onSuccess={() => { done(); changeTab('dispatch'); }} />}
+                  {startVerification}
+                  {ft.eligible && secondaryCommand({
                       title: 'Chọn mức ưu tiên khác',
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
@@ -1542,11 +1522,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       ],
                       build: (values) => ({ confirmed: true, priority: values.priority, note: values.note }),
                     })}
-                  </>}
-                  {!ft.eligible && <VerifyPriorityAction requestId={detail.id} suggested={aiDone && ai.suggested_priority ? ai.suggested_priority : hasPrioritySuggestion ? ft.suggested_priority : undefined}
-                    basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
-                    disabled={claimBlockedBy(detail, currentUserId)}
-                    onSuccess={() => { done(); changeTab('dispatch'); }} />}
                 </div>
               </section>
               );

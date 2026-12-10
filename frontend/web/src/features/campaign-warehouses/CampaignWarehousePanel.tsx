@@ -23,7 +23,7 @@ type Named = { id?: string; name?: string };
  * Campaign warehouse assignment. Everyone with CAMPAIGN_WAREHOUSE_VIEW sees it read-only.
  * `canManage` (OPERATIONS_MANAGER only) adds the change-primary and re-evaluate actions; the backend enforces them too.
  */
-export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: string; canManage: boolean }) {
+export function CampaignWarehousePanel({ campaignId, canManage, canBrowseWarehouses }: { campaignId: string; canManage: boolean; canBrowseWarehouses: boolean }) {
   const [view, setView] = useState<CampaignWarehouseView | null>(null);
   const [warehouseNames, setWarehouseNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(false);
@@ -44,12 +44,13 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
 
   // Warehouse names are a bounded catalog lookup; the view itself already carries the names of eligible warehouses.
   useEffect(() => {
+    if (!canBrowseWarehouses) return;
     let live = true;
     fetchAll<Named>('logistics', '/warehouses')
       .then((rows) => { if (live) setWarehouseNames(new Map(rows.filter((row) => row.id).map((row) => [row.id!, row.name || '']))); })
       .catch(() => { if (live) setWarehouseNames(new Map()); });
     return () => { live = false; };
-  }, []);
+  }, [canBrowseWarehouses]);
 
   function reload(message: string, tone: 'success' | 'warning' = 'success') {
     setAction(null);
@@ -59,7 +60,7 @@ export function CampaignWarehousePanel({ campaignId, canManage }: { campaignId: 
 
   const nameOf = (warehouseId: string) => {
     const eligible = view?.warehouses.find((row) => row.warehouse_id === warehouseId);
-    return eligible?.name || warehouseNames.get(warehouseId) || `Kho mã …${warehouseId.slice(-8)}`;
+    return eligible?.name || (canBrowseWarehouses ? warehouseNames.get(warehouseId) : '') || `Kho mã …${warehouseId.slice(-8)}`;
   };
   const eligibleRows = view?.warehouses.filter((row) => row.eligible) ?? [];
 

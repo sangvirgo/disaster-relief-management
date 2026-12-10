@@ -26,6 +26,7 @@ function serviceToken(sub: string, aud = 'logistics'): string {
 describe('FulfillmentCyclesController HTTP', () => {
   let app: INestApplication;
   const cycles = {
+    automaticResolutionReadiness: jest.fn(async () => ({ ready: true })),
     freeze: jest.fn(async () => ({ intent_id: intentId, cycle_state: 'FROZEN' })),
     seal: jest.fn(async () => ({ intent_id: intentId, cycle_state: 'SEALED' })),
     unseal: jest.fn(async () => ({ intent_id: intentId, cycle_state: 'OPEN' })),
@@ -45,6 +46,22 @@ describe('FulfillmentCyclesController HTTP', () => {
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     app.useGlobalFilters(new ApiExceptionFilter(loadErrorCatalog(), 'logistics'));
     await app.init();
+  });
+
+  it('returns only automatic-resolution readiness to the authenticated Response service', async () => {
+    const path = `/api/v1/logistics/internal/requests/${requestId}/cycles/3/automatic-resolution-readiness`;
+    await request(app.getHttpServer()).get(path).expect(401);
+    await request(app.getHttpServer()).get(path)
+      .set('Authorization', `Bearer ${serviceToken('identity')}`)
+      .expect(401);
+    await request(app.getHttpServer()).get(path)
+      .set('Authorization', `Bearer ${serviceToken('response')}`)
+      .query({ routed_mission_id: intentId })
+      .expect(200)
+      .expect('cache-control', 'no-store')
+      .expect(({ body }) => expect(body).toEqual({ ready: true }));
+    expect(cycles.automaticResolutionReadiness).toHaveBeenCalledTimes(1);
+    expect(cycles.automaticResolutionReadiness).toHaveBeenCalledWith(requestId, 3, intentId);
   });
 
   afterAll(async () => app.close());

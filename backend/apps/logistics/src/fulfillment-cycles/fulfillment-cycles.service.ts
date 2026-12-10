@@ -38,6 +38,15 @@ interface CycleSettlement {
 
 const outcomeBases = new Set<ResolutionOutcomeBasis>(['RESCUE_COMPLETED', 'SUPPLY_ONLY', 'NO_ACTION_REQUIRED']);
 
+const cycleSettlementColumns = `
+  EXISTS (SELECT 1 FROM relief_need n WHERE n.cycle_id=cycle_row.id AND n.source<>'ESTIMATED' AND n.status IN ('OPEN','PARTIALLY_FULFILLED')) AS has_open_needs,
+  EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
+           WHERE n.cycle_id=cycle_row.id AND cm.quantity-cm.released_quantity-cm.issued_quantity>0) AS has_reserved,
+  EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
+           WHERE n.cycle_id=cycle_row.id AND cm.delivered_quantity>0) AS has_delivered,
+  EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
+           WHERE n.cycle_id=cycle_row.id AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS has_unsettled_issued`;
+
 function invalidTransition(): AppError {
   return new AppError('STATE_TRANSITION_INVALID', { status: 409 });
 }
@@ -68,6 +77,19 @@ export class FulfillmentCyclesService {
 
   unseal(requestId: string, workCycle: number, dto: CycleIntentDto): Promise<Record<string, unknown>> {
     return this.execute('unseal', requestId, workCycle, dto);
+  }
+
+  async automaticResolutionReadiness(requestId: string, workCycle: number, routedMissionId?: string): Promise<{ ready: boolean }> {
+    if (!Number.isSafeInteger(workCycle) || workCycle < 1) throw invalidInput();
+    const [settlement] = await this.dataSource.query(
+      `SELECT ${cycleSettlementColumns},
+              EXISTS (SELECT 1 FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
+                       WHERE s.mission_id=$3::uuid AND l.requested_quantity>l.reserved_quantity) AS route_shortfall
+         FROM (SELECT (SELECT id FROM fulfillment_cycle WHERE request_id=$1 AND work_cycle=$2) AS id) cycle_row`,
+      [requestId, workCycle, routedMissionId ?? null],
+    ) as Array<CycleSettlement & { route_shortfall: boolean }>;
+    if (!settlement) throw new AppError('INTERNAL_ERROR', { status: 500 });
+    return { ready: !settlement.has_reserved && !settlement.has_unsettled_issued && !settlement.route_shortfall };
   }
 
   private async execute(
@@ -245,14 +267,7 @@ export class FulfillmentCyclesService {
 
   private async assertSettled(manager: EntityManager, cycleId: string, basis: ResolutionOutcomeBasis): Promise<void> {
     const rows = await manager.query(
-      `SELECT
-         EXISTS (SELECT 1 FROM relief_need n WHERE n.cycle_id=$1 AND n.source<>'ESTIMATED' AND n.status IN ('OPEN','PARTIALLY_FULFILLED')) AS has_open_needs,
-         EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
-                  WHERE n.cycle_id=$1 AND cm.quantity-cm.released_quantity-cm.issued_quantity>0) AS has_reserved,
-         EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
-                  WHERE n.cycle_id=$1 AND cm.delivered_quantity>0) AS has_delivered,
-         EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
-                  WHERE n.cycle_id=$1 AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS has_unsettled_issued`,
+      `SELECT ${cycleSettlementColumns} FROM (VALUES ($1::uuid)) cycle_row(id)`,
       [cycleId],
     ) as CycleSettlement[];
     const settlement = rows[0];

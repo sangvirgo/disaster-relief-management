@@ -140,6 +140,7 @@ export class RequestOperationsQueriesService {
         handled_by: row.handled_by ?? null, handled_at: row.handled_at ? toIso(row.handled_at) : null,
         handled_by_name: row.handled_by ? holderNames.get(row.handled_by) ?? null : null,
         review_lane: row.review_lane, category: row.category, people_affected: row.people_affected,
+        needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
         received_at: toIso(row.received_at), declared_danger: row.declared_danger,
         priority_advisory: ruleView,
         ai_priority_advisory: aiView,

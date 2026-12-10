@@ -4,6 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const source = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 
+test('every submitted SOS offers manual verification, alongside fast-track when available', () => {
+  const coordinator = source('../src/features/coordinator/Coordinator.tsx');
+  assert.match(coordinator, /const startVerification = detail\?\.status === 'SUBMITTED' \? secondaryCommand\(\{[^}]*title: 'Bắt đầu xác minh',[\s\S]*?\/start-verification/);
+  assert.match(coordinator, /!detail\.fast_track && startVerification/);
+  assert.match(coordinator, /className="sos-decision__actions"[\s\S]*?\/fast-track[\s\S]*?\{startVerification\}/);
+  assert.match(coordinator, /detail\.status === 'VERIFYING'[\s\S]*?title: 'Từ chối yêu cầu',[\s\S]*?\/reject`[\s\S]*?name: 'reason'[^}]*required: true/);
+});
+
 test('verify and campaign attach submit actions do not repeat confirmation after form submission', () => {
   assert.doesNotMatch(source('../src/features/coordinator/VerifyPriorityAction.tsx'), /confirmAction/);
   assert.doesNotMatch(source('../src/features/coordinator/AttachCampaignPopup.tsx'), /confirmAction/);

@@ -42,7 +42,7 @@ type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
  * them here. Staff only see the team name and the goods, hand them over when the team reads out its six-digit code, and
  * may cancel a request they cannot serve. No slips, approvals or reconciliation.
  */
-export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pendingReturns: number }) {
+export function SupplyQueuePage({ userId, pendingReturns, canBrowseWarehouses }: { userId: string; pendingReturns: number; canBrowseWarehouses: boolean }) {
   const filterId = useId();
   const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'all');
   const [search, setSearch] = useState('');
@@ -58,6 +58,7 @@ export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pe
   const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(() => {
+    if (!canBrowseWarehouses) return;
     let live = true;
     void fetchAll<{ id?: string; name?: string; status?: string }>('logistics', '/warehouses')
       .then((items) => {
@@ -65,8 +66,9 @@ export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pe
       })
       .catch(() => { /* The filter is optional; the queue still loads without it. */ });
     return () => { live = false; };
-  }, []);
+  }, [canBrowseWarehouses]);
 
+  const warehouseFilter = canBrowseWarehouses ? warehouseId : '';
   useEffect(() => {
     if (previousStatus.current !== status) {
       previousStatus.current = status;
@@ -80,12 +82,12 @@ export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pe
     setError('');
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (status !== 'all') params.set('status', status);
-    if (warehouseId) params.set('warehouse_id', warehouseId);
+    if (warehouseFilter) params.set('warehouse_id', warehouseFilter);
     if (search) params.set('q', search);
     if (cursor) params.set('cursor', cursor);
     const request = status === 'all'
       ? readCombinedSupplyPage(cursor, LIST_PAGE_SIZE, (groupStatus, groupCursor, limit) => {
-          const groupParams = new URLSearchParams({ status: groupStatus, limit: String(limit), ...(warehouseId ? { warehouse_id: warehouseId } : {}), ...(search ? { q: search } : {}), ...(groupCursor ? { cursor: groupCursor } : {}) });
+          const groupParams = new URLSearchParams({ status: groupStatus, limit: String(limit), ...(warehouseFilter ? { warehouse_id: warehouseFilter } : {}), ...(search ? { q: search } : {}), ...(groupCursor ? { cursor: groupCursor } : {}) });
           return api<QueuePage>('logistics', '/supply-requests/queue?' + groupParams);
         })
       : api<QueuePage>('logistics', '/supply-requests/queue?' + params);
@@ -98,7 +100,7 @@ export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pe
       .catch((cause) => { if (live) setError(cause instanceof Error ? cause.message : 'Không tải được danh sách giao hàng.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [status, warehouseId, search, cursor, revision]);
+  }, [status, warehouseFilter, search, cursor, revision]);
 
   // Teams keep arriving: refresh the waiting list every 30 seconds while nothing is open.
   useEffect(() => {
@@ -130,11 +132,11 @@ export function SupplyQueuePage({ userId, pendingReturns }: { userId: string; pe
           status={status === 'all' ? '' : status} onStatus={value => changeStatus(value || 'all')}
           statuses={STATUS_OPTIONS.filter(option => option.id !== 'all').map(option => [option.id, option.label] as const)} statusLabel="Trạng thái yêu cầu hàng" allLabel="Tất cả trạng thái"
           searchLabel="Tìm yêu cầu theo tên đội hoặc kho" searchPlaceholder="Tên đội hoặc kho" loading={loading}
-          extraActive={Boolean(warehouseId)} onClear={() => { setRows([]); setNext(''); setWarehouseId(''); setCursor(''); }}
+          extraActive={Boolean(warehouseFilter)} onClear={() => { setRows([]); setNext(''); setWarehouseId(''); setCursor(''); }}
           summary={loading && rows.length === 0 ? 'Đang tải…' : <><strong>{rows.length}</strong> yêu cầu trên trang</>}
           actions={<button type="button" className="button secondary refresh-action" aria-label="Làm mới danh sách giao hàng" disabled={loading}
             onClick={() => setRevision((value) => value + 1)}>Làm mới</button>}>
-          {warehouses.length > 1 && (
+          {canBrowseWarehouses && warehouses.length > 1 && (
             <span className="filter-bar__select supply-queue__filter" data-static-label>
               <Dropdown id={filterId} aria-label="Lọc theo kho" value={warehouseId} onChange={(event) => { setRows([]); setNext(''); setLoading(true); setWarehouseId(event.target.value); setCursor(''); }}>
                 <option value="">Tất cả kho</option>

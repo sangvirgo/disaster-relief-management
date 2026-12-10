@@ -91,6 +91,22 @@ describe('supply request warehouse choice', () => {
     expect(chooseWarehouse([outside, candidate('empty', 0, {})], wanted)?.id).toBe('outside');
     expect(chooseWarehouse([candidate('empty', 0, {})], wanted)).toBeNull();
   });
+
+  it('uses a nearby Hanoi warehouse with partial stock when neither warehouse covers the SOS', () => {
+    const anGiang = { ...candidate('an-giang', 0, { rice: 20_000n, water: 40n }), distance_m: 1_600_000, service_radius_m: 40_000 };
+    const hanoi = { ...candidate('hanoi', 2, { water: 10n }), distance_m: 15_000, service_radius_m: 10_000 };
+    expect(chooseWarehouse([anGiang, hanoi], wanted)?.id).toBe('hanoi');
+    expect(chooseWarehouse([anGiang, { ...hanoi, distance_m: null }], wanted)?.id).toBe('an-giang');
+  });
+
+  it('ranks warehouses in range by stock coverage, then distance, then campaign tier', () => {
+    const closest = { ...candidate('closest', 2, { water: 1n }), distance_m: 1_000, service_radius_m: 500 };
+    const primary = { ...candidate('primary', 0, { water: 20n }), distance_m: 3_000, service_radius_m: 4_000 };
+    const backup = { ...candidate('backup', 1, { water: 20n }), distance_m: 2_000, service_radius_m: 4_000 };
+    expect(chooseWarehouse([closest, primary, backup], wanted)?.id).toBe('backup');
+    expect(chooseWarehouse([{ ...closest, service_radius_m: 1_000 }, primary, backup], wanted)?.id).toBe('backup');
+    expect(chooseWarehouse([primary, { ...backup, distance_m: 3_000 }], wanted)?.id).toBe('primary');
+  });
 });
 
 describe('supply request access', () => {

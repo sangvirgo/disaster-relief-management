@@ -11,7 +11,7 @@ import { LogisticsResponseMissionClient, ResponseMission } from '../integrations
 import { MissionSupplyQueryDto, SupplyQueueQueryDto } from './supply-requests.dto';
 import {
   loadSupplyLines, supplyActor, SupplyRequestRow, supplyRequestSelect, teamView, warehouseQueueView,
-  chooseWarehouse, type WarehouseCandidate,
+  chooseWarehouse, loadWarehouseCandidates,
 } from './supply-requests.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 
@@ -107,19 +107,12 @@ export class SupplyRequestsQueriesService {
         basis: row.source === 'ESTIMATED' ? (row.from_text ? 'AI_TEXT' : 'NORM') : 'CONFIRMED',
       }];
     });
-    const stock = lines.length ? await this.dataSource.query(`SELECT w.id,w.name,cw.role,b.item_id,(b.on_hand-b.reserved)::text AS free
-      FROM warehouse w JOIN stock_balance b ON b.warehouse_id=w.id
-      LEFT JOIN campaign_warehouse cw ON cw.warehouse_id=w.id AND cw.campaign_id=$1
-      WHERE w.status='ACTIVE' AND b.on_hand>b.reserved AND b.item_id=ANY($2::uuid[]) ORDER BY w.id,b.item_id`,
-    [mission.campaign_id, lines.map(line => line.item_id)]) as Array<{ id: string; name: string; role: string | null; item_id: string; free: string }> : [];
-    const candidates = new Map<string, WarehouseCandidate>();
-    for (const row of stock) {
-      const scale = Number(rows.find(item => item.item_id === row.item_id)!.unit_scale);
-      const candidate = candidates.get(row.id) ?? { id: row.id, name: row.name, tier: row.role === 'PRIMARY' ? 0 : row.role === 'BACKUP' ? 1 : 2, free: new Map<string, bigint>() };
-      candidate.free.set(row.item_id, quantityUnits(row.free, scale)); candidates.set(row.id, candidate);
-    }
-    const warehouse = chooseWarehouse([...candidates.values()], lines.map(line => ({ item_id: line.item_id,
-      units: quantityUnits(line.quantity, Number(rows.find(item => item.item_id === line.item_id)!.unit_scale)) })));
+    const scales = new Map(rows.map(row => [row.item_id, Number(row.unit_scale)]));
+    const wanted = lines.map(line => ({ item_id: line.item_id, units: quantityUnits(line.quantity, scales.get(line.item_id)!) }));
+    const candidates = await loadWarehouseCandidates(this.dataSource, mission.campaign_id,
+      new Map(wanted.map(line => [line.item_id, scales.get(line.item_id)!])), mission.destination);
+    const warehouse = mission.is_routed ? candidates.find(candidate => candidate.id === mission.route_warehouse_id) :
+      chooseWarehouse(candidates, wanted);
     return { mission_id: mission.id, lines, warehouse_preview: warehouse ? { id: warehouse.id, name: warehouse.name } : null };
   }
 

@@ -1,12 +1,22 @@
-import { Body, Controller, Header, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { LogisticsServiceTokenGuard } from '../auth/logistics-service-token.guard';
-import { CycleIntentDto, SealCycleDto } from './fulfillment-cycles.dto';
+import { AutomaticResolutionReadinessQuery, CycleIntentDto, SealCycleDto } from './fulfillment-cycles.dto';
 import { FulfillmentCyclesService } from './fulfillment-cycles.service';
 
 @Controller('internal/requests/:requestId/cycles/:cycle')
 @UseGuards(LogisticsServiceTokenGuard)
 export class FulfillmentCyclesController {
   constructor(private readonly cycles: FulfillmentCyclesService) {}
+
+  @Get('automatic-resolution-readiness')
+  @Header('Cache-Control', 'no-store')
+  automaticResolutionReadiness(
+    @Param('requestId', new ParseUUIDPipe({ version: 'all' })) requestId: string,
+    @Param('cycle', ParseIntPipe) workCycle: number,
+    @Query() query: AutomaticResolutionReadinessQuery,
+  ): Promise<{ ready: boolean }> {
+    return this.cycles.automaticResolutionReadiness(requestId, workCycle, query.routed_mission_id);
+  }
 
   @Post('freeze')
   @HttpCode(HttpStatus.OK)
