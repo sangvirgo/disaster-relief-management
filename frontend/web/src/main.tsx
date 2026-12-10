@@ -13,6 +13,7 @@ import { ListNav } from './components/ui/Pager';
 import {
   changePassword,
   googleLogin,
+  hasSessionHint,
   login,
   logout,
   me,
@@ -1762,6 +1763,22 @@ function App() {
 
   useEffect(() => {
     const generation = ++sessionGenerationRef.current;
+    const enterGuest = () => {
+      setSessionState('guest');
+      const requested = routeFromUrl();
+      if (requested && (requested.workspace !== 'citizen' || requested.page === 'account')) {
+        pendingRouteRef.current = window.location.href;
+        setShowAuthModal(true);
+      }
+      const route = permittedRoute(null, requested);
+      setWorkspace(route.workspace);
+      setPageId(route.page);
+      writeRoute(route.workspace, route.page, null, 'replace');
+    };
+    if (!hasSessionHint()) {
+      enterGuest();
+      return;
+    }
     me()
       .then((value) => {
         if (generation !== sessionGenerationRef.current) return;
@@ -1772,16 +1789,7 @@ function App() {
       .catch((cause) => {
         if (generation !== sessionGenerationRef.current) return;
         if (cause instanceof ApiError && cause.status === 401) {
-          setSessionState('guest');
-          const requested = routeFromUrl();
-          if (requested && (requested.workspace !== 'citizen' || requested.page === 'account')) {
-            pendingRouteRef.current = window.location.href;
-            setShowAuthModal(true);
-          }
-          const route = permittedRoute(null, requested);
-          setWorkspace(route.workspace);
-          setPageId(route.page);
-          writeRoute(route.workspace, route.page, null, 'replace');
+          enterGuest();
         } else {
           setSessionError(cause instanceof Error ? cause.message : 'Không thể kiểm tra phiên.');
           setSessionState('error');

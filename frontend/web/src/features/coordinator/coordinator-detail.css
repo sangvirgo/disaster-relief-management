@@ -464,8 +464,9 @@
 .sos-decision__ai-weather { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #eef6ff; font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
 .sos-decision__ai-weather strong { color: var(--color-text-primary); }
 .sos-decision .sos-decision__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.sos-decision .sos-decision__actions > :is(.command-form, .secondary-command, .sos-action-entry) { width: auto; }
-.sos-decision .sos-decision__actions .button { min-height: 42px; }
+.sos-decision .sos-decision__actions > :is(.command-form, .secondary-command, .sos-action-entry) { width: auto; display: flex; align-items: center; }
+.sos-decision .sos-decision__actions .command-form { margin: 0; padding: 0; border: 0; background: transparent; }
+.sos-decision .sos-decision__actions .button { min-height: 42px; margin: 0; }
 .sos-decision .sos-decision__actions:empty { display: none; }
 /* Resubmit as a quiet link-style row at the bottom of the AI panel. */
 .sos-decision__ai .sos-ai-resubmit-row { margin: 0; padding-top: 8px; border-top: 1px solid #ece8fb; }

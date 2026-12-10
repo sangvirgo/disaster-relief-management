@@ -244,7 +244,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
       {!loading && !error && !items.length && (
         <EmptyState title="Chưa có đề xuất nào" description={search ? 'Không có đề xuất phù hợp với từ khóa đã nhập.'
-          : status ? `Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”.` : 'Chưa có đề xuất bổ sung vật tư.'} />
+          : status ? `Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”. Nếu Tổng quan báo còn thiếu hàng, hãy bấm “Cập nhật cảnh báo” hoặc chuyển bộ lọc trạng thái.` : 'Chưa có đề xuất bổ sung vật tư. Bấm “Cập nhật cảnh báo” để tính lại theo tồn kho hiện tại.'} />
       )}
       {items.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng đề xuất quyên góp" tabIndex={0}>

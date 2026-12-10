@@ -55,12 +55,18 @@ function setSessionCookies(response: Response, config: IdentityAuthConfig, acces
     httpOnly: true,
     maxAge: Math.max(0, absoluteExpiresAt.getTime() - Date.now()),
   });
+  response.cookie('c48_has_session', '1', {
+    ...sessionCookieOptions,
+    httpOnly: false,
+    maxAge: Math.max(0, absoluteExpiresAt.getTime() - Date.now()),
+  });
   setCsrfCookies(response, config);
 }
 
 function clearSessionCookies(response: Response): void {
   response.clearCookie('c48_access', { ...sessionCookieOptions, path: accessPath, httpOnly: true });
   response.clearCookie('c48_refresh', { ...sessionCookieOptions, httpOnly: true });
+  response.clearCookie('c48_has_session', { ...sessionCookieOptions, httpOnly: false });
   response.clearCookie('c48_pre', { ...csrfCookieOptions, httpOnly: true });
   response.clearCookie('c48_csrf', { ...csrfCookieOptions, httpOnly: false });
 }

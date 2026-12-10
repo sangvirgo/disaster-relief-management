@@ -54,7 +54,7 @@ export const pages: Record<Workspace, Page[]> = {
     { id: 'intake', title: 'Nhập kho quyên góp', icon: 'intake', service: 'logistics', path: '/donation-deliveries' },
     { id: 'assets', title: 'Kho và đợt quyên góp', icon: 'assets', service: 'logistics', path: '/warehouses' },
     { id: 'supply', title: 'Thiếu hàng và danh mục', icon: 'stock', note: 'Cảnh báo thiếu hàng, định mức và danh mục vật phẩm.' },
-    { id: 'reports', title: 'Báo cáo', icon: 'report', service: 'logistics', path: '/reconciliation' },
+    { id: 'reports', title: 'Tồn kho & đối soát', icon: 'report', service: 'logistics', path: '/reconciliation' },
   ],
   admin: [
     { id: 'dashboard', title: 'Bảng điều khiển', icon: 'home' },

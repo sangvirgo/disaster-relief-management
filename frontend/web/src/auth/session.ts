@@ -4,6 +4,9 @@ import { isSubCoordinatorGrants } from './subCoordinator';
 
 export type Grant = IdentityComponents['schemas']['MeGrant'];
 export type Me = IdentityComponents['schemas']['MeResponse'];
+/** Non-sensitive cookie set alongside the httpOnly session so guests skip redundant 401 checks on startup. */
+export const hasSessionHint = (): boolean =>
+  typeof document !== 'undefined' && /(?:^|;\s*)c48_has_session=1(?:;|$)/.test(document.cookie);
 export const me = () => api<Me>('identity', '/me');
 export async function login(username: string, password: string): Promise<Me> {
   await csrf();

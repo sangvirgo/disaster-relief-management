@@ -129,7 +129,7 @@ function PrimaryCampaignCoordination({ user, initialRequestId = '' }: { user: Me
     ...user.grants.filter((grant) => grant.role_code === 'COORDINATOR' && grant.scope_type === 'CAMPAIGN' && grant.campaign_id).map((grant) => grant.campaign_id!),
     ...engagements.map((item) => item.campaign_id),
   ])];
-  const tabs = [['routing', isScopedCoordinator ? 'Bản đồ chiến dịch' : 'Bản đồ SOS'], ['sos', 'Xử lý SOS'], ['campaigns', 'Chiến dịch'], ['workspace', 'Theo dõi chiến dịch'], ['history', 'Lịch sử']];
+  const tabs = [['routing', isScopedCoordinator ? 'Bản đồ chiến dịch' : 'Bản đồ SOS'], ['sos', 'Xử lý SOS'], ['campaigns', 'Danh sách chiến dịch'], ['workspace', 'Đang phụ trách'], ['history', 'Lịch sử']];
   const activeTab = (id: string) => tab === id || (id === 'workspace' && tab === 'choose') || (id === 'history' && tab === 'my-history');
   return <section className="campaign-coordination">
     <div className="tabs" role="tablist" aria-label="Điều phối chiến dịch">
