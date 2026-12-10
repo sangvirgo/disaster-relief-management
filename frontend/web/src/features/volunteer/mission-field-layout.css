@@ -217,3 +217,42 @@
   .volunteer-missions-layout .mission-emergency-view .volunteer-mission-context { padding: 14px; }
   .volunteer-missions-layout .mission-emergency-view .volunteer-mission-progress { padding: 14px; }
 }
+.mission-table-sos-code,
+.mission-table-kind {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+}
+.volunteer-mission-summary__badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.volunteer-mission-overview-grid {
+  margin: 4px 0 8px;
+}
+.volunteer-mission-priority-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.volunteer-mission-description {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e6edf5;
+}
+.volunteer-mission-description > h4 {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+}
+.volunteer-mission-description > p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}

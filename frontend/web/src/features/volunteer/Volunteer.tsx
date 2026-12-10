@@ -1,5 +1,6 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { BackLink } from '../../components/BackLink';
+import { PriorityBadge } from '../../components/PriorityBadge';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { missionCode } from '../coordinator/missionCode';
 import { noticeSubtitle, noticeTitle } from './noticeDisplay';
@@ -45,8 +46,26 @@ function missionDayIso(day: string, after = false): string {
   return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
 }
 
-type Mission = ResponseComponents['schemas']['MissionView'] & { is_routed?: boolean };
-type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & { is_routed?: boolean };
+type PriorityLevel = 'P1' | 'P2' | 'P3' | 'P4';
+const priorityDescriptions: Record<PriorityLevel, string> = {
+  P1: 'Rất khẩn cấp',
+  P2: 'Nguy cơ cao',
+  P3: 'Cần ưu tiên',
+  P4: 'Theo dõi thông thường',
+};
+
+type Mission = ResponseComponents['schemas']['MissionView'] & {
+  is_routed?: boolean;
+  mission_kind?: string | null;
+  priority?: PriorityLevel | null;
+  tracking_code?: string | null;
+};
+type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & {
+  is_routed?: boolean;
+  mission_kind?: string | null;
+  priority?: PriorityLevel | null;
+  tracking_code?: string | null;
+};
 type Team = {
   id: string;
   name: string;
@@ -925,10 +944,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         ) : (
           visibleMissions.length > 0 &&
           <div className="mission-table-scroll">
-            <ResponsiveTable compact={[0, 3, 5]} className="mission-table">
+            <ResponsiveTable compact={[0, 1, 4, 6]} className="mission-table">
               <thead>
                 <tr>
                   <th scope="col">Mã nhiệm vụ</th>
+                  <th scope="col">Mức ưu tiên</th>
                   <th scope="col">Nhiệm vụ</th>
                   <th scope="col">Đội cứu hộ</th>
                   <th scope="col">Trạng thái</th>
@@ -943,9 +963,14 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     key={mission.id}
                     onClick={() => selectMission(mission)}
                   >
-                    <td><code className="mission-table-code" title={mission.id}>{missionCode(mission.id)}</code></td>
+                    <td>
+                      <code className="mission-table-code" title={mission.id}>{missionCode(mission.id)}</code>
+                      {mission.tracking_code && <small className="mission-table-sos-code">SOS: {mission.tracking_code}</small>}
+                    </td>
+                    <td>{mission.priority ? <PriorityBadge priority={mission.priority} /> : <span className="muted">—</span>}</td>
                     <td>
                       <strong>{mission.category ? label(mission.category) : 'Chưa có loại sự cố'}</strong>
+                      {mission.mission_kind && <small className="mission-table-kind">{label(mission.mission_kind)}</small>}
                       {(mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
                     </td>
                     <td><span className="mission-table-team">{mission.team.name}</span></td>
@@ -1133,11 +1158,14 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                 <div className="volunteer-mission-hero">
                   <div className="volunteer-mission-summary">
                     <div className="volunteer-mission-summary__identity">
-                      <small>{missionCode(activeMission.id)} · Giao {timeLabel(activeMission.created_at)}</small>
+                      <small>{missionCode(activeMission.id)}{activeMission.tracking_code ? ` · Mã SOS: ${activeMission.tracking_code}` : ''} · Giao {timeLabel(activeMission.created_at)}</small>
                       <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ ${missionCode(activeMission.id)}`}</h3>
-                      <p>{activeMission.team.name}</p>
+                      <p>{activeMission.team.name}{activeMission.mission_kind ? ` · ${label(activeMission.mission_kind)}` : ''}</p>
                     </div>
-                    <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
+                    <div className="volunteer-mission-summary__badges">
+                      {activeMission.priority && <PriorityBadge priority={activeMission.priority} />}
+                      <span className={`chip mission-status mission-status-${activeMission.status.toLowerCase()}`}>{label(activeMission.status)}</span>
+                    </div>
                   </div>
                   <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
                     reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
@@ -1364,30 +1392,48 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   </section>
                 )}
 
-                {missionDetailTab === 'overview' && (rawMissionDescription || (currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null || currentSituation?.children_count != null || currentSituation?.elderly_count != null || (currentSituation ? currentSituation.declared_danger : activeMission.declared_danger) || situationLocationChanged) && (
+                {missionDetailTab === 'overview' && (
                 <div className="volunteer-mission-tab-content volunteer-mission-main">
                 <div className="volunteer-mission-context">
-                  <div className="mission-brief-heading"><h3>Tình huống cần xử lý</h3>
+                  <div className="mission-brief-heading"><h3>Thông tin nhiệm vụ &amp; tình huống</h3>
                   {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
-                  {((currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null || currentSituation?.children_count != null || currentSituation?.elderly_count != null) && (
-                    <div className="volunteer-mission-facts-inline">
-                      {(currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null && (
-                        <span>Số người cần hỗ trợ: <strong>{currentSituation ? currentSituation.people_affected : activeMission.people_affected}</strong></span>
-                      )}
-                      {currentSituation?.children_count != null && <span>Trẻ em: <strong>{currentSituation.children_count}</strong></span>}
-                      {currentSituation?.elderly_count != null && <span>Người cao tuổi: <strong>{currentSituation.elderly_count}</strong></span>}
+                  <dl className="volunteer-team-facts volunteer-mission-overview-grid">
+                    <div>
+                      <dt>Mức ưu tiên SOS</dt>
+                      <dd className="volunteer-mission-priority-cell">
+                        {activeMission.priority ? (
+                          <><PriorityBadge priority={activeMission.priority} /> <span>{priorityDescriptions[activeMission.priority]}</span></>
+                        ) : 'Chưa xác định'}
+                      </dd>
                     </div>
-                  )}
+                    <div><dt>Mã SOS liên quan</dt><dd>{activeMission.tracking_code ? <code>{activeMission.tracking_code}</code> : 'Chưa có'}</dd></div>
+                    <div><dt>Loại sự cố</dt><dd>{activeMission.category ? label(activeMission.category) : 'Chưa xác định'}</dd></div>
+                    <div><dt>Loại nhiệm vụ</dt><dd>{activeMission.mission_kind ? label(activeMission.mission_kind) : 'Chưa xác định'}</dd></div>
+                    <div><dt>Đội thực hiện</dt><dd>{activeMission.team.name}</dd></div>
+                    <div>
+                      <dt>Số người cần hỗ trợ</dt>
+                      <dd>
+                        {(currentSituation ? currentSituation.people_affected : activeMission.people_affected) != null
+                          ? `${currentSituation ? currentSituation.people_affected : activeMission.people_affected} người`
+                          : 'Chưa ghi nhận'}
+                        {currentSituation?.children_count != null && ` · ${currentSituation.children_count} trẻ em`}
+                        {currentSituation?.elderly_count != null && ` · ${currentSituation.elderly_count} người cao tuổi`}
+                      </dd>
+                    </div>
+                  </dl>
                   {(currentSituation ? currentSituation.declared_danger : activeMission.declared_danger) && (
                     <p className="notice warning volunteer-mission-danger">
                       Người báo cho biết có nguy hiểm tính mạng cần hỗ trợ khẩn cấp.
                     </p>
                   )}
-                  {rawMissionDescription && missionDescription.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
-                    const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
-                    return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
-                  })}
-                  {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
+                  <div className="volunteer-mission-description">
+                    <h4>Mô tả hiện trường</h4>
+                    {missionDescription.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
+                      const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
+                      return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : currentSituation?.changed_since_assignment && !hasUpdateMarker && index === 0 ? <><strong>Cập nhật:</strong> {part}</> : part}</p>;
+                    })}
+                    {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
+                  </div>
                   {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường bên dưới dùng vị trí lúc giao nhiệm vụ.</p>}
                 </div>
                 </div>

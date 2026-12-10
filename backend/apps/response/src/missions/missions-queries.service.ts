@@ -28,6 +28,8 @@ interface MissionRow extends Record<string, unknown> {
   created_at: Date | string;
   cursor_created_at: string;
   campaign_id: string | null;
+  priority?: string | null;
+  tracking_code?: string | null;
   approved_facts: unknown;
   current_approved_facts?: unknown;
   situation_approved_at?: Date | string | null;
@@ -44,6 +46,8 @@ function missionView(row: MissionRow, includeContacts: boolean, canManageMission
     team: { id: row.team_id, name: row.team_name },
     status: row.status,
     mission_kind: row.mission_kind,
+    priority: row.priority ?? null,
+    tracking_code: row.tracking_code ?? null,
     version: Number(row.version),
     work_cycle: Number(row.work_cycle),
     created_at: toIso(row.created_at),
@@ -159,7 +163,7 @@ export class MissionsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,r.priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
@@ -285,7 +289,7 @@ export class MissionsQueriesService {
     const rows = await queryable.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,r.priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed
