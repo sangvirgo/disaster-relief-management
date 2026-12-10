@@ -7,6 +7,7 @@ import { canonicalRequestHash, IdempotencyService, type IdempotentOutcome, type 
 import { LogisticsCycleClient, type FulfillmentNeedEvidence, type ResolutionOutcomeBasis } from '../integrations/logistics/logistics-cycle.client';
 import { ReporterSessionService, type ReporterSession } from '../requests/reporter-session';
 import { cleanText } from '../operations/request-operations.helpers';
+import { automaticCandidatesSql } from './request-resolution.candidates';
 import { assertResolutionReady, type ResolutionMissionEvidence, type ResolutionNeedEvidence } from './request-resolution.rules';
 import type { ResolveRequestDto } from './request-resolution.dto';
 import { RequestResolutionFinalizer } from './request-resolution-finalizer.service';
@@ -112,6 +113,27 @@ export class RequestResolutionService {
       catch (error) { this.logDeferred(operationId, error); }
     }
     return result;
+  }
+
+  /**
+   * Closes one request right after its completing mission or routed SOS stop has committed.
+   * Guards are the same as the recovery scan; a false result means the request is not ready yet.
+   */
+  async autoResolveRequest(requestId: string): Promise<boolean> {
+    const [candidate] = await this.dataSource.query(automaticCandidatesSql, [null, requestId, 1]) as AutomaticResolutionCandidate[];
+    if (!candidate) return false;
+    return this.autoResolve(candidate);
+  }
+
+  /**
+   * Fire-and-forget entry for command handlers that have just committed a completing mission or routed stop.
+   * The mission response does not wait for Logistics; a failure is logged and the recovery scan retries it.
+   */
+  scheduleAutomaticResolution(requestId: string): void {
+    void this.autoResolveRequest(requestId).catch((error: unknown) => {
+      const code = error instanceof AppError ? error.code : 'UNEXPECTED';
+      this.logger.warn(`Automatic resolution deferred (${code}) for request ${requestId}`);
+    });
   }
 
   async autoResolve(candidate: AutomaticResolutionCandidate): Promise<boolean> {

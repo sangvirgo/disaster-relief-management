@@ -256,3 +256,24 @@
   line-height: 1.4;
   font-weight: 400;
 }
+
+/* Phones (375 x 800): keep the map short, put the GPS button where the thumb reaches, and keep submit in reach. */
+@media (max-width: 719px) {
+  .sos-form { gap: var(--space-4); padding-bottom: var(--space-6); }
+  .sos-layout { gap: var(--space-4); }
+  .sos-form div.location-map-wrap > .location-map { height: 200px !important; }
+  .sos-form div.location-map-wrap > .location-locate-button {
+    top: auto; bottom: 12px; left: 12px; padding: 10px 16px; min-height: 44px;
+    background: var(--color-primary, #1d6fd6); color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgb(0 0 0 / .25);
+  }
+  .sos-form div.location-map-wrap > .location-locate-button:hover { background: var(--color-primary-dark, #1659ad); }
+  .sos-form .sos-weather-banner { padding: var(--space-3); }
+  .sos-form .sos-weather-banner .sos-weather-body > p { margin-block: 2px; }
+  .sos-form .sos-submit-bar {
+    position: sticky; bottom: 0; z-index: 20; justify-items: stretch;
+    padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
+    background: var(--color-surface-card, #fff); border-top: 1px solid var(--color-surface-border, #d8dee9);
+    box-shadow: 0 -4px 12px rgb(0 0 0 / .08);
+  }
+  .sos-form .sos-submit-bar .ui-button { width: 100%; }
+}

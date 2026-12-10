@@ -14,13 +14,14 @@ import { latestReporterOutcome } from '../requests/reporter-outcome';
 import type { ReporterSession } from '../requests/reporter-session';
 import type { RequestOperationPageDto, RequestQueueQueryDto, RequestQueueSearchDto } from './request-operations.dto';
 import { REQUEST_OPERATIONS_CONFIG } from './request-operations.config';
-import { asObject, filtersHash, openDangerStatuses, parseBbox, relatedRequestIds, restrictEventPayload, scopeSql, toIso } from './request-operations.helpers';
+import { asObject, filtersHash, isTerminalRequestStatus, openDangerStatuses, parseBbox, relatedRequestIds, restrictEventPayload, scopeSql, toIso } from './request-operations.helpers';
 import type { OperationRequestRow, QueueRow, RequestEventRow, RequestOperationsConfig } from './request-operations.types';
 import { decisionView, eventView } from './request-operations.mapper';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { canAccessRequest } from '../requests/request-scope';
 
 type ScoredQueueRow = QueueRow & {
+  reporter_outcome_json?: { event_type: 'REPORTER_SAFE' | 'REPORTER_SENT_BY_MISTAKE'; occurred_at: Date | string } | null;
   handled_by: string | null;
   handled_at: Date | string | null;
   description: string | null;
@@ -94,6 +95,10 @@ export class RequestOperationsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT r.id,r.tracking_code,r.status,r.priority,r.campaign_id,r.campaign_match_state,r.campaign_candidate_ids,
               r.handled_by,r.handled_at,r.review_lane,r.report_mode,r.incident_category_code AS category,
+              (SELECT jsonb_build_object('event_type',e.event_type,'occurred_at',e.occurred_at) FROM request_event e
+                WHERE e.request_id=r.id AND e.payload->>'work_cycle'=r.work_cycle::text
+                  AND e.event_type IN ('REPORTER_SAFE','REPORTER_SENT_BY_MISTAKE')
+                ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS reporter_outcome_json,
               r.description,r.needs_rescue,r.needs_relief_supplies,r.work_cycle,
               s.people_affected,s.children_count,s.elderly_count,r.received_at,
               to_char(r.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at,
@@ -138,10 +143,12 @@ export class RequestOperationsQueriesService {
         id: row.id, tracking_code: row.tracking_code, status: row.status, priority: row.priority,
         campaign_id: row.campaign_id, campaign_match_state: row.campaign_match_state,
         campaign_candidate_ids: row.campaign_candidate_ids,
-        handled_by: row.handled_by ?? null, handled_at: row.handled_at ? toIso(row.handled_at) : null,
-        handled_by_name: row.handled_by ? holderNames.get(row.handled_by) ?? null : null,
+        handled_by: isTerminalRequestStatus(row.status) ? null : row.handled_by ?? null,
+        handled_at: isTerminalRequestStatus(row.status) || !row.handled_at ? null : toIso(row.handled_at),
+        handled_by_name: row.handled_by && !isTerminalRequestStatus(row.status) ? holderNames.get(row.handled_by) ?? null : null,
         review_lane: row.review_lane, category: row.category, people_affected: row.people_affected,
         needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+        ...(row.reporter_outcome_json ? { reporter_outcome: { event_type: row.reporter_outcome_json.event_type, occurred_at: toIso(row.reporter_outcome_json.occurred_at) } } : {}),
         received_at: toIso(row.received_at), declared_danger: row.declared_danger,
         priority_advisory: ruleView,
         ai_priority_advisory: aiView,
@@ -237,10 +244,11 @@ export class RequestOperationsQueriesService {
               AND p.event_type IN ('REQUEST_TRIAGED','PRIORITY_CHANGED','PRIORITY_REDUCED')), '-infinity'::timestamptz)
       ) AS priority_review_required FROM assistance_request WHERE id=$1`, [row.id],
     ) as Array<{ handled_by: string | null; handled_at: Date | string | null; priority_review_required?: boolean }>;
-    const holderName = claim?.handled_by ? (await this.holderNames([claim.handled_by])).get(claim.handled_by) ?? null : null;
+    const terminal = isTerminalRequestStatus(row.status);
+    const holderName = claim?.handled_by && !terminal ? (await this.holderNames([claim.handled_by])).get(claim.handled_by) ?? null : null;
     return {
-      handled_by: claim?.handled_by ?? null,
-      handled_at: claim?.handled_at ? toIso(claim.handled_at) : null,
+      handled_by: terminal ? null : claim?.handled_by ?? null,
+      handled_at: terminal || !claim?.handled_at ? null : toIso(claim.handled_at),
       handled_by_name: holderName,
       priority_review_required: claim?.priority_review_required === true,
       ...(reporterOutcome ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),

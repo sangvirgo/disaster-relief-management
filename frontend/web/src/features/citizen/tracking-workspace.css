@@ -69,3 +69,4 @@
 .tracking-outcome { margin-block-end: 1rem; }
 .tracking-outcome summary { cursor: pointer; }
 .tracking-outcome__buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tracking-outcome__recorded { margin-block-end: 1rem; }

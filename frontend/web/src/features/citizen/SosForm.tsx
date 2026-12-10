@@ -51,6 +51,9 @@ function isRecentSamePlace(actor: string, longitude: number, latitude: number): 
   } catch { return false; }
 }
 
+/** Shown when the request never reached the server; the same idempotency key is reused on the next press. */
+const OFFLINE_SUBMIT_MESSAGE = 'Chưa gửi được SOS vì mất kết nối. Nội dung đã được giữ lại. Khi có mạng, hãy bấm Gửi lại.';
+
 export function SosForm({
   user,
   onConfirmed,
@@ -94,7 +97,6 @@ export function SosForm({
   const [contactability, setContactability] = useState(initialDraft?.contactability ?? 'UNKNOWN');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [networkError, setNetworkError] = useState(false);
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [attempted, setAttempted] = useState(false);
@@ -156,7 +158,6 @@ export function SosForm({
         setSource('GPS');
         setFieldError(null);
         setError('');
-        setNetworkError(false);
         pending.current = null;
       },
       () => { if (attempt === locationAttempt.current) setError('Không thể lấy vị trí. Hãy chọn vị trí cần hỗ trợ trên bản đồ.'); },
@@ -174,7 +175,6 @@ export function SosForm({
     setCaptured(null);
     setFieldError(null);
     setError('');
-    setNetworkError(false);
     pending.current = null;
   }
   function getClientErrors(): Record<string, string> {
@@ -288,7 +288,6 @@ export function SosForm({
     event.preventDefault();
     setAttempted(true);
     setError('');
-    setNetworkError(false);
     setFieldError(null);
     const errors = getClientErrors();
     if (Object.keys(errors).length) {
@@ -349,8 +348,8 @@ export function SosForm({
         setFieldError({ field: 'phone', message });
         focusField('phone');
       } else {
-        setNetworkError(cause instanceof ApiError && cause.code === 'NETWORK_UNAVAILABLE');
-        setError(cause instanceof ApiError && cause.code === 'TRACKING_SECRET_INVALID'
+        const offline = cause instanceof ApiError && cause.code === 'NETWORK_UNAVAILABLE';
+        setError(offline ? OFFLINE_SUBMIT_MESSAGE : cause instanceof ApiError && cause.code === 'TRACKING_SECRET_INVALID'
           ? user
             ? 'Phiên đăng nhập có thể đã hết hạn. Vui lòng đăng nhập lại rồi gửi yêu cầu.'
             : 'Không thể xác nhận yêu cầu gửi SOS. Vui lòng tải lại trang rồi thử lại.'
@@ -402,7 +401,6 @@ export function SosForm({
       if (field) setTouched((current) => ({ ...current, [field]: true }));
       setFieldError(null);
       setError('');
-      setNetworkError(false);
       pending.current = null;
     }} noValidate>
       {restored && <div className="notice warning" role="status">
@@ -747,11 +745,7 @@ export function SosForm({
             </details>
           )}
           {error && (
-            <p role="alert" className="notice error">
-              {error}{' '}
-              {networkError &&
-                'Bạn có thể thử lại với cùng yêu cầu; ứng dụng giữ khóa gửi lại khi trang còn mở.'}
-            </p>
+            <p role="alert" className="notice error">{error}</p>
           )}
         </div>
       </div>

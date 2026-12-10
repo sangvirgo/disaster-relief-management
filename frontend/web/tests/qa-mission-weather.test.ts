@@ -19,7 +19,9 @@ test('failed optional evidence warns without keeping completion busy', () => {
 test('storm loading uses a bounded signal and displays a Vietnamese unavailable state', () => {
   const layers = source('../src/maps/WeatherLayers.tsx');
   assert.match(layers, /AbortSignal\.any\(\[controller\.signal, AbortSignal\.timeout\(STORM_TIMEOUT_MS\)\]\)/);
-  assert.match(layers, /status\.storm === 'error'[\s\S]*stormUnavailable && 'Chưa tải được dữ liệu bão/);
+  assert.match(layers, /status\[layer\.key\] === 'error'[\s\S]*weather-chip__err/);
+  assert.doesNotMatch(layers, /Chưa tải được dữ liệu bão/);
+  assert.match(layers, /storm: false|stormOnStart = false/);
 });
 
 test('volunteer mission badge checks membership before requesting missions', () => {

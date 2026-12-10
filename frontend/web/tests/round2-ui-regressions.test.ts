@@ -17,7 +17,7 @@ test('every submitted SOS offers manual verification, alongside fast-track when 
   assert.match(coordinator, /const startVerification = detail\?\.status === 'SUBMITTED' \? secondaryCommand\(\{[^}]*title: 'Bắt đầu xác minh',[\s\S]*?\/start-verification/);
   assert.match(coordinator, /!detail\.fast_track && startVerification/);
   assert.match(coordinator, /className="sos-decision__actions"[\s\S]*?\/fast-track[\s\S]*?\{startVerification\}/);
-  assert.match(coordinator, /detail\.status === 'VERIFYING'[\s\S]*?title: 'Từ chối yêu cầu',[\s\S]*?\/reject`[\s\S]*?name: 'reason'[^}]*required: true/);
+  assert.match(coordinator, /\['SUBMITTED', 'VERIFYING'\]\.includes\(detail\.status\)[\s\S]*?title: 'Từ chối yêu cầu',[\s\S]*?\/reject`[\s\S]*?name: 'reason'[^}]*required: true/);
 });
 
 test('verify and campaign attach submit actions do not repeat confirmation after form submission', () => {

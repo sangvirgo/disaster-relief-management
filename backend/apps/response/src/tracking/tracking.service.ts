@@ -248,12 +248,30 @@ export class TrackingService {
         const row = await this.access.forRequest(requestId, trackingCode, manager, true, ownerId);
         if (!canReportOutcome(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         // Repeating the same report must not alert the coordinators again.
+        // One outcome per work cycle: the coordinators act on the first report, so a different one is refused.
         const previous = await latestReporterOutcome(manager, row.id, row.work_cycle);
         if (previous?.event_type === eventType) {
           return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'assistance_request', id: row.id } };
         }
+        if (previous) {
+          throw new AppError('REPORTER_OUTCOME_CONFLICT', {
+            status: 409,
+            userMessage: previous.event_type === 'REPORTER_SAFE'
+              ? 'Bạn đã báo "Đã an toàn" cho hồ sơ này. Không thể đổi sang "Tôi đã gửi nhầm"; điều phối viên sẽ kiểm tra thông tin.'
+              : 'Bạn đã báo "Tôi đã gửi nhầm" cho hồ sơ này. Không thể đổi sang "Đã an toàn"; điều phối viên sẽ kiểm tra thông tin.',
+          });
+        }
         const grants = await this.sessions.requestCoordinatorGrants(row.campaign_id, manager);
         const recipients = [...new Set(grants.filter((grant) => grantCovers(grant, row)).map((grant) => grant.user_id))];
+        // Leaders of APP teams still assigned to this SOS hear the outcome too; COORDINATOR-reported teams are not notified here.
+        const leaders = await manager.query(
+          `SELECT DISTINCT tm.user_id FROM mission_request_projection p
+             JOIN rescue_team t ON t.id=p.team_id AND t.reporting_mode='APP'
+             JOIN team_member tm ON tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL
+            WHERE p.request_id=$1 AND p.work_cycle=$2 AND p.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')`,
+          [row.id, row.work_cycle],
+        ) as Array<{ user_id: string }>;
+        for (const leader of leaders) if (!recipients.includes(leader.user_id)) recipients.push(leader.user_id);
         const events = await manager.query(
           `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, from_status, to_status, payload)
            VALUES ($1,$2,$4,'REPORTER',$3,$3,jsonb_build_object('work_cycle',$5::int)) RETURNING id`,
@@ -372,7 +390,7 @@ export class TrackingService {
     }>;
     const subject = subjectRows[0];
     const extra = await this.dataSource.query(
-      `SELECT decision.reason AS rejection_reason, canonical.tracking_code AS duplicate_of_code,
+      `SELECT r.work_cycle, decision.reason AS rejection_reason, canonical.tracking_code AS duplicate_of_code,
               (SELECT e.payload->'previously_reported'->>'description' FROM request_event e
                WHERE e.request_id=r.id AND e.event_type='REPORTER_SUPPLEMENT'
                  AND e.payload->'reported_facts' ? 'description'
@@ -397,6 +415,7 @@ export class TrackingService {
          LEFT JOIN assistance_request canonical ON canonical.id=r.canonical_request_id
         WHERE r.id=$1`, [row.id],
     ) as Array<{
+      work_cycle: number;
       rejection_reason: string | null;
       duplicate_of_code: string | null;
       original_description?: string | null;
@@ -411,6 +430,7 @@ export class TrackingService {
         ORDER BY created_at DESC,id DESC LIMIT 6`,
       [row.id, row.reporter_user_id ?? null],
     ) as Array<{ id: string; state: string; size_bytes: string | number; detected_mime: string; checksum: string; created_at: Date | string }>;
+    const reporterOutcome = await latestReporterOutcome(this.dataSource, row.id, Number(extra[0]?.work_cycle ?? 1));
     return {
       id: row.id,
       tracking_code: row.tracking_code,
@@ -445,7 +465,9 @@ export class TrackingService {
       ...(row.status === 'REJECTED' && extra[0]?.rejection_reason ? { rejection_reason: extra[0].rejection_reason } : {}),
       ...(row.status === 'DUPLICATE' && extra[0]?.duplicate_of_code ? { duplicate_of_code: extra[0].duplicate_of_code } : {}),
       can_supplement: supplementAllowed(row.status, row.review_lane),
-      can_report_outcome: canReportOutcome(row.status),
+      // The reporter sends one outcome per work cycle; the form shows what was already sent.
+      ...(reporterOutcome ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),
+      can_report_outcome: canReportOutcome(row.status) && !reporterOutcome,
       can_claim: canClaim,
       evidence: evidence.map((item) => ({
         id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,

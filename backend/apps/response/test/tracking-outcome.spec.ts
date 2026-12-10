@@ -10,6 +10,7 @@ const coordinator = '00000000-0000-4000-8000-000000000004';
 const unrelated = '00000000-0000-4000-8000-000000000005';
 const code = '01HJKMNPQR';
 const eventId = '00000000-0000-4000-8000-000000000006';
+const leader = '00000000-0000-4000-8000-000000000007';
 const request = { ip: '203.0.113.70' } as never;
 
 function fixture(status = 'IN_PROGRESS') {
@@ -19,6 +20,7 @@ function fixture(status = 'IN_PROGRESS') {
     if (sql.includes('SELECT event_type,occurred_at')) return [];
     if (sql.includes('INSERT INTO request_event')) return [{ id: eventId }];
     if (sql.includes('INSERT INTO notice')) return [];
+    if (sql.includes('FROM mission_request_projection p')) return [{ user_id: leader }];
     throw new Error(sql);
   });
   const manager = { query };
@@ -49,7 +51,7 @@ it('records that the reporter is safe, preserving an accepted mission and alerti
   expect(event?.[0]).toContain('$3,$3');
   expect(event?.[1]).toEqual([requestId, null, 'IN_PROGRESS', 'REPORTER_SAFE', 2]);
   const notice = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO notice'));
-  expect(notice?.[1]).toEqual(expect.arrayContaining([[coordinator]]));
+  expect(notice?.[1]).toEqual(expect.arrayContaining([[coordinator, leader]]));
   expect(JSON.stringify(notice?.[1])).not.toContain(unrelated);
   expect(JSON.stringify(notice?.[1])).not.toContain(code);
 });
@@ -97,5 +99,19 @@ it('does not alert coordinators again when the same report is repeated', async (
 
   await expect(service.reportOutcome(requestId, { outcome: 'SAFE' }, 'another-key', code, request))
     .resolves.toMatchObject({ value: { outcome: 'SAFE' } });
+  expect(query.mock.calls.some(([sql]) => sql.includes('INSERT'))).toBe(false);
+});
+
+it('refuses a second, different outcome for the same work cycle with a Vietnamese conflict', async () => {
+  const { service, query } = fixture();
+  const answer = query.getMockImplementation()!;
+  query.mockImplementation(async (sql, params) => sql.includes('SELECT event_type,occurred_at')
+    ? [{ event_type: 'REPORTER_SAFE', occurred_at: new Date() }] : answer(sql, params));
+
+  const failure = await service.reportOutcome(requestId, { outcome: 'SENT_BY_MISTAKE' }, 'third-key', code, request)
+    .catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(AppError);
+  expect(failure).toMatchObject({ code: 'REPORTER_OUTCOME_CONFLICT', status: 409 });
+  expect((failure as AppError).userMessage).toContain('Đã an toàn');
   expect(query.mock.calls.some(([sql]) => sql.includes('INSERT'))).toBe(false);
 });

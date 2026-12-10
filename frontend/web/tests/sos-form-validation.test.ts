@@ -31,6 +31,11 @@ test('SOS submission shows the first validation blocker and stays in normal docu
   assert.match(form, /aria-describedby=\{submitHint && !busy \? 'sos-submit-hint' : undefined\}/);
   for (const path of ['../src/features/citizen/sos-page.css', '../src/styles/current-refinement.css']) {
     const css = readFileSync(new URL(path, import.meta.url), 'utf8');
-    assert.doesNotMatch(css, /\.sos-submit-bar[^{}]*\{[^}]*position:\s*(fixed|sticky|absolute)/);
+    assert.doesNotMatch(css, /\.sos-submit-bar[^{}]*\{[^}]*position:\s*(fixed|absolute)/);
   }
+  // Phones only: the submit bar stays reachable while the long form scrolls; desktop keeps normal flow.
+  const sosCss = readFileSync(new URL('../src/features/citizen/sos-page.css', import.meta.url), 'utf8');
+  const phoneBlock = /@media \(max-width: 719px\) \{([\s\S]*)\}\s*$/.exec(sosCss)?.[1] ?? '';
+  assert.match(phoneBlock, /\.sos-form \.sos-submit-bar \{[^}]*position: sticky/);
+  assert.doesNotMatch(sosCss.replace(phoneBlock, ''), /\.sos-submit-bar[^{}]*\{[^}]*position:\s*sticky/);
 });

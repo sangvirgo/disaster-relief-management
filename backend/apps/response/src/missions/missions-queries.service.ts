@@ -13,6 +13,7 @@ import { canAccessRequest } from '../requests/request-scope';
 import { searchPattern } from '@c48/technical/pagination/search';
 import { ENGAGEMENT_TTL_MINUTES } from '../requests/engagement-ttl';
 import { statedSupplyCategories } from '@c48/technical/text/stated-supply-categories';
+import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 
 interface MissionRow extends Record<string, unknown> {
   id: string;
@@ -230,7 +231,7 @@ export class MissionsQueriesService {
     const isLeader = memberRows[0]?.member_role === 'LEADER';
     const includeContacts = staffAllowed || isLeader;
     const canReadRequestEvidence = staffAllowed || (isLeader && session.grants.some(grant => grant.role_code === 'VOLUNTEER'));
-    const [events, evidence, requestEvidence] = await Promise.all([
+    const [events, evidence, requestEvidence, reporterOutcome] = await Promise.all([
       this.dataSource.query(
         `SELECT id,actor_user_id,from_status,to_status,recorded_basis,reported_by,reason,outcome_note,occurred_at,recorded_at
            FROM mission_event WHERE mission_id=$1 ORDER BY occurred_at,id`, [missionId],
@@ -243,6 +244,8 @@ export class MissionsQueriesService {
         `SELECT id,state,size_bytes,detected_mime,checksum,created_at
            FROM evidence_metadata WHERE request_id=$1 AND state='READY' ORDER BY created_at,id`, [row.request_id],
       ) as Promise<Array<Record<string, unknown>>> : Promise.resolve([]),
+      // The reporter's own answer about the SOS (safe or sent by mistake) helps the team decide how to act.
+      latestReporterOutcome(this.dataSource, row.request_id, Number(row.work_cycle)),
     ]);
     return {
       ...missionView(row, includeContacts, isLeader && row.team_status === 'ACTIVE'),
@@ -258,6 +261,8 @@ export class MissionsQueriesService {
         outcome_note: event.outcome_note, occurred_at: toIso(event.occurred_at as Date | string),
         recorded_at: toIso(event.recorded_at as Date | string), recorded_on_behalf: event.recorded_basis !== null,
       })) },
+      ...(reporterOutcome && Object.values(reporterOutcomeEvents).includes(reporterOutcome.event_type)
+        ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),
       ...(canReadRequestEvidence ? { request_evidence: { items: requestEvidence.map(item => ({
         id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
         checksum: item.checksum, created_at: toIso(item.created_at as Date | string),

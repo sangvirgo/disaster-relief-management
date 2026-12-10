@@ -23,7 +23,7 @@ it('checks Logistics under the mission lock and refuses to cancel with a READY s
       grants: [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null }] }), serviceToken: async () => 'token' };
     const idempotency = { execute: async (_source: unknown, input: IdempotentCommand<unknown>) => input.execute({ query } as never) };
     const service = new MissionRoutingService({} as never, sessions as never, idempotency as never,
-      {} as never, {} as never, {} as never, {} as never, {} as never);
+      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     jest.spyOn(service, 'route').mockResolvedValue({ route: { supply_plan: {} } } as never);
     await expect(service.action('mission', { action: 'CANCEL', expected_version: 2, note: 'Dừng nhiệm vụ' },
       'key', {} as never)).rejects.toMatchObject({ code: 'ROUTE_PICKUP_REQUIRED' });

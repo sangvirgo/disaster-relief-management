@@ -14,6 +14,7 @@ import { CreateMissionDto, MissionReasonDto, MissionTransitionDto, MissionVersio
 import { missionProgressStatus, missionTransitionAllowed, MissionStatus } from './missions.helpers';
 import { canAccessRequest } from '../requests/request-scope';
 import { missionSupplyState } from './mission-supply-state';
+import { RequestResolutionService } from '../resolution/request-resolution.service';
 
 type MissionRequest = Request & { idempotencyKey?: string };
 type Queryable = Pick<DataSource | EntityManager, 'query'>;
@@ -82,6 +83,7 @@ export class MissionsCommandsService {
     private readonly sessions: ReporterSessionService,
     private readonly operations: RequestOperationsService,
     private readonly claimGuard: RequestClaimGuard,
+    private readonly resolutions: RequestResolutionService,
   ) {}
 
   async offer(requestId: string, dto: CreateMissionDto, key: string, request: MissionRequest): Promise<IdempotentResult<MissionCommandView>> {
@@ -252,7 +254,7 @@ export class MissionsCommandsService {
     const refs = await this.dataSource.query('SELECT request_id,team_id FROM mission WHERE id=$1', [missionId]) as Array<{ request_id: string; team_id: string }>;
     if (!refs[0]) throw new AppError('NOT_FOUND', { status: 404 });
     const { request_id: requestId, team_id: teamId } = refs[0];
-    return this.idempotency.execute(this.dataSource, {
+    const result = await this.idempotency.execute(this.dataSource, {
       scopeKey: `response.mission:${missionId}:${session.userId}`,
       command: `response.missions.${change.command}`,
       key,
@@ -263,6 +265,9 @@ export class MissionsCommandsService {
         return this.missionValue(manager, requestId, resource.id);
       },
     });
+    // A completed single mission can close its SOS at once once this commit is visible.
+    if (change.target === 'COMPLETED' && !result.replay) this.resolutions.scheduleAutomaticResolution(requestId);
+    return result;
   }
 
   private async changeInTransaction(

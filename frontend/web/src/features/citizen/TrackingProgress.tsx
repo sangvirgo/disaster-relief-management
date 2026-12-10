@@ -11,6 +11,7 @@ type Tracking = {
   tracking_code: string; status: string; received_at: string; timeline: Event[];
   current_description?: string | null; rejection_reason?: string; duplicate_of_code?: string; rescue_progress?: RescueProgress;
   original_description?: string | null;
+  current_needs_relief_supplies?: boolean;
   assigned_team?: { name: string; contact_phone: string | null };
 };
 
@@ -47,7 +48,10 @@ export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay l�
   const progress = rescueProgressMessage(data.status, data.rescue_progress);
   const nextStep = progress ? (data.rescue_progress!.active > 0
     ? 'Làm theo hướng dẫn của đội khi gặp. Nếu tình huống thay đổi, hãy bổ sung thông tin.'
-    : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.') : NEXT_STEP[data.status];
+    : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.')
+    : data.status === 'CLOSED' && data.current_needs_relief_supplies === false
+      ? 'Điều phối viên đã kết thúc xử lý hồ sơ. Nếu vẫn còn nhu cầu hỗ trợ, hãy gửi SOS mới và nêu phần còn thiếu.'
+      : NEXT_STEP[data.status];
   const eventRank: Record<string, number> = { REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3 };
   const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || (eventRank[b.event_type] || 0) - (eventRank[a.event_type] || 0));
   const latest = events[0];

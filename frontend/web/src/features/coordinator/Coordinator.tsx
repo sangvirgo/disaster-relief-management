@@ -40,6 +40,7 @@ import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
 
 type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' | 'needs_relief_supplies'> & {
+  reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
   handled_by?: string | null;
   handled_at?: string | null;
   handled_by_name?: string | null;
@@ -347,6 +348,9 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   const [loadError, setLoadError] = useState('');
   const [loadRevision, setLoadRevision] = useState(0);
   const [progressOpen, setProgressOpen] = useState(false);
+  const [dialogTo, setDialogTo] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState('');
   useEffect(() => {
     let live = true;
     // Keep the mounted form during polling; its version key resets stale drafts.
@@ -374,25 +378,58 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
   const contactNote = mission.team.external_contact_note?.trim();
   const next = { OFFERED: 'ACCEPTED', ACCEPTED: 'EN_ROUTE', EN_ROUTE: 'ON_SCENE', ON_SCENE: 'COMPLETED' }[mission.status];
   if (!next) return cancel;
-  return <><button type="button" className="button secondary" onClick={() => setProgressOpen(true)}>Cập nhật tiến độ</button><DetailSurface modal open={progressOpen} heading="Cập nhật tiến độ qua liên lạc" label="Ghi tiến độ thay đội" className="mission-progress-dialog" protectUnsaved onClose={() => setProgressOpen(false)}>
+  const saved = loadTeamReporter(missionId);
+  // One click per routine milestone: reuse the last reporter and channel; the default note says what happened.
+  const milestoneLabel: Record<string, string> = { ACCEPTED: 'Đội đã nhận', EN_ROUTE: 'Đội đang di chuyển', ON_SCENE: 'Đội đã đến nơi' };
+  const milestoneNote: Record<string, string> = {
+    ACCEPTED: 'Đội đã nhận nhiệm vụ qua liên lạc.', EN_ROUTE: 'Đội đang di chuyển đến hiện trường.', ON_SCENE: 'Đội đã đến hiện trường.',
+  };
+  const quickMilestone = async (to: string) => {
+    setQuickBusy(true);
+    setQuickError('');
+    try {
+      await api('response', `/missions/${missionId}/record-on-behalf`, {
+        method: 'POST',
+        idempotencyKey: newCommandKey(),
+        body: {
+          expected_version: mission.version, to, recorded_basis: saved.basis, reported_by: saved.name || 'Đầu mối của đội',
+          reason: milestoneNote[to] ?? 'Điều phối viên ghi nhận theo thông tin đội báo.', occurred_at: new Date().toISOString(),
+        },
+      });
+      onSuccess();
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') onStale();
+      else setQuickError(cause instanceof Error ? cause.message : 'Chưa ghi nhận được tiến độ. Hãy thử lại.');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+  const openDialog = (to: string) => { setDialogTo(to); setProgressOpen(true); };
+  return <>
+    {quickError && <p className="notice error" role="alert">{quickError}</p>}
+    {next === 'COMPLETED'
+      ? <button type="button" className="button primary" disabled={quickBusy} onClick={() => openDialog('COMPLETED')}>Đội đã hoàn thành…</button>
+      : <button type="button" className="button primary" disabled={quickBusy} onClick={() => void quickMilestone(next)}>{milestoneLabel[next]}</button>}
+    <button type="button" className="button secondary" disabled={quickBusy} onClick={() => openDialog(next)}>Đổi người báo, kênh hoặc báo thất bại</button>
+    <DetailSurface modal open={progressOpen} heading="Cập nhật tiến độ qua liên lạc" label="Ghi tiến độ thay đội" className="mission-progress-dialog" protectUnsaved onClose={() => setProgressOpen(false)}>
     {contactNote && <p className="notice"><strong>Đầu mối liên hệ của đội:</strong> {contactNote}</p>}<CommandForm
-    key={`${missionId}-${mission.version}`}
+    key={`${missionId}-${mission.version}-${dialogTo || next}`}
     spec={{
       title: 'Lưu tiến độ',
       hideTitle: true,
       service: 'response', path: `/missions/${missionId}/record-on-behalf`, version: mission.version,
       fields: [
-        { name: 'to', label: 'Đội báo gì?', type: 'select', required: true, initialValue: next,
+        { name: 'to', label: 'Đội báo gì?', type: 'select', required: true, initialValue: dialogTo || next,
           options: [
             { value: next, label: { ACCEPTED: 'Đội đã nhận', EN_ROUTE: 'Đội đang di chuyển', ON_SCENE: 'Đội đã đến nơi', COMPLETED: 'Đội đã hoàn thành' }[next] || 'Tiến độ tiếp theo' },
             ...(mission.status === 'OFFERED' ? [{ value: 'DECLINED', label: 'Đội từ chối nhiệm vụ' }] : []),
             { value: 'FAILED', label: 'Nhiệm vụ thất bại' },
           ] },
-        { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: loadTeamReporter(missionId).basis,
+        { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: saved.basis,
           options: [{ value: 'RADIO', label: 'Bộ đàm' }, { value: 'PHONE', label: 'Điện thoại' },
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
-        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: loadTeamReporter(missionId).name || 'Đầu mối của đội' },
-        { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 2000 },
+        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: saved.name || 'Đầu mối của đội' },
+        { name: 'reason', label: 'Lý do hoặc ghi chú', type: 'textarea', maxLength: 2000, requiredWhen: { field: 'to', values: ['FAILED'] } },
         { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000, initialValue: 'Đã hoàn thành hỗ trợ tại hiện trường.',
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
       ],
@@ -404,7 +441,8 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
       },
     }}
     onSuccess={() => { setProgressOpen(false); onSuccess(); }} onStale={() => { setProgressOpen(false); onStale(); }}
-  /></DetailSurface>{cancel}</>;
+  /></DetailSurface>{cancel}
+  </>;
 }
 const priorities = ['P1', 'P2', 'P3', 'P4'].map((value) => ({ value, label: value }));
 const stateFilter: Record<string, string> = {
@@ -521,6 +559,9 @@ function advisoryScoreLabel(score: number | null, level: string | null): string 
 
 /** Claim window mirrored from the server (CLAIM_TTL_MINUTES = 15); the server remains the authority. */
 const CLAIM_WINDOW_MS = 15 * 60_000;
+
+/** SOS statuses after which no coordinator holds the claim. */
+const TERMINAL_SOS_STATUSES = ['CLOSED', 'RESOLVED', 'CANCELLED', 'REJECTED', 'DUPLICATE'];
 
 function claimActive(detail: Pick<Detail, 'handled_at'>): boolean {
   return Boolean(detail.handled_at) && Date.now() - Date.parse(detail.handled_at as string) < CLAIM_WINDOW_MS;
@@ -676,12 +717,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const hasActiveMissions = Boolean(detail?.active_missions?.items.length);
   const hasPendingAi = [detail?.ai_advisory?.status, detail?.ai_priority_advisory?.status]
     .some((status) => status === 'QUEUED' || status === 'PROCESSING');
+  // A completed rescue closes on the server right after the team's commit; keep the open detail in step until it does.
+  const awaitingAutoClose = Boolean(detail && (detail.status === 'RESOLVING' || (['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status)
+    && detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED' && mission.work_cycle === detail.work_cycle))));
   useEffect(() => {
     if (!selected) return;
     const refreshActiveMissionDetail = () => {
       if (document.visibilityState === 'visible') setDetailRevision((value) => value + 1);
     };
-    const timer = hasActiveMissions || hasPendingAi ? window.setInterval(refreshActiveMissionDetail, 5000) : null;
+    const timer = hasActiveMissions || hasPendingAi || awaitingAutoClose ? window.setInterval(refreshActiveMissionDetail, 5000) : null;
     window.addEventListener('focus', refreshActiveMissionDetail);
     document.addEventListener('visibilitychange', refreshActiveMissionDetail);
     return () => {
@@ -689,7 +733,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       window.removeEventListener('focus', refreshActiveMissionDetail);
       document.removeEventListener('visibilitychange', refreshActiveMissionDetail);
     };
-  }, [selected, hasActiveMissions, hasPendingAi]);
+  }, [selected, hasActiveMissions, hasPendingAi, awaitingAutoClose]);
+  useEffect(() => {
+    // The server closed this SOS while the close-out form was open: close the form and say why.
+    if (!closeoutOpen || !detail || !['RESOLVING', 'RESOLVED', 'CLOSED'].includes(detail.status)) return;
+    setCloseoutOpen(false);
+    toast.warning('Hệ thống vừa tự động kết thúc xử lý SOS này nên form đã đóng. Hồ sơ đã được cập nhật theo trạng thái mới.');
+  }, [closeoutOpen, detail?.status]);
   const latestCompletedMissionId = detail?.id === selected && ['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status)
     ? detail.mission_history?.items.find((mission) => mission.status === 'COMPLETED' && mission.work_cycle === detail.work_cycle)?.id
     : undefined;
@@ -1234,7 +1284,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {item.campaign_match_state === 'CONFLICT' && <span className="chip chip--review">Trùng nhiều vùng chiến dịch</span>}
                     {item.campaign_match_state === 'UNMATCHED' && <span className="chip chip--outside">Ngoài mọi vùng chiến dịch</span>}
                     {item.campaign_match_state === 'AUTO_ATTACHED' && <span className="chip chip--quiet">Tự động gắn theo vị trí</span>}
-                    {item.handled_by_name && <span className="chip chip--handler">Đang do {item.handled_by_name} xử lý</span>}
+                    {item.handled_by_name && claimActive(item) && !TERMINAL_SOS_STATUSES.includes(item.status) && <span className="chip chip--handler">Đang do {item.handled_by_name} xử lý</span>}
+                    {item.reporter_outcome && <span className="chip chip--review" data-outcome={item.reporter_outcome.event_type}>
+                      {item.reporter_outcome.event_type === 'REPORTER_SAFE' ? 'Người báo: đã an toàn' : 'Người báo: đã gửi nhầm'}
+                    </span>}
                     {['SUBMITTED', 'VERIFYING'].includes(item.status) && item.fast_track && <>
                       {item.fast_track.suggestion_confidence === 'LOW'
                         ? <span className="chip chip--review">Chưa đủ dữ kiện chọn P</span>
@@ -1312,7 +1365,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </button>}
               {!['RESOLVING', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <SosMoreActions key={detail.id} disabled={extraActionBusy || claimBlockedBy(detail, currentUserId)}>
               {verificationOnly && detail.fast_track && extraAction(verificationOnly)}
-              {detail.status === 'VERIFYING' && extraAction({
+              {['SUBMITTED', 'VERIFYING'].includes(detail.status) && extraAction({
                 title: 'Từ chối yêu cầu',
                 successMessage: 'Đã từ chối yêu cầu.',
                 service: 'response',

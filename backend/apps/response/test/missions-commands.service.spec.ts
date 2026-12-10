@@ -39,7 +39,7 @@ interface MissionsCommandsTestSurface {
 function service(): MissionsCommandsTestSurface {
   const sessions = { serviceToken: async () => 'logistics-token' };
   const coordination = { assertCanCoordinate: jest.fn(async () => undefined) };
-  return new MissionsCommandsService({} as never, {} as never, sessions as never, {} as never, coordination as never) as unknown as MissionsCommandsTestSurface;
+  return new MissionsCommandsService({} as never, {} as never, sessions as never, {} as never, coordination as never, {} as never) as unknown as MissionsCommandsTestSurface;
 }
 
 describe('Single-mission transitions while the team holds issued goods', () => {

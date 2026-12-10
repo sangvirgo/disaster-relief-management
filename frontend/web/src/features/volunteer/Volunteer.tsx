@@ -59,12 +59,14 @@ type Mission = ResponseComponents['schemas']['MissionView'] & {
   mission_kind?: string | null;
   priority?: PriorityLevel | null;
   tracking_code?: string | null;
+  reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
 };
 type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & {
   is_routed?: boolean;
   mission_kind?: string | null;
   priority?: PriorityLevel | null;
   tracking_code?: string | null;
+  reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
 };
 type Team = {
   id: string;
@@ -1400,6 +1402,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                       </dd>
                     </div>
                     <div><dt>Mã SOS liên quan</dt><dd>{activeMission.tracking_code ? <code>{activeMission.tracking_code}</code> : 'Chưa có'}</dd></div>
+                    {activeMission.reporter_outcome && <div><dt>Phản hồi của người báo</dt><dd>{label(activeMission.reporter_outcome.event_type)}</dd></div>}
                     <div><dt>Loại sự cố</dt><dd>{activeMission.category ? label(activeMission.category) : 'Chưa xác định'}</dd></div>
                     <div><dt>Loại nhiệm vụ</dt><dd>{activeMission.mission_kind ? label(activeMission.mission_kind) : 'Chưa xác định'}</dd></div>
                     <div><dt>Đội thực hiện</dt><dd>{activeMission.team.name}</dd></div>

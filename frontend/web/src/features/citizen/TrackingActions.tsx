@@ -14,8 +14,11 @@ import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { toast } from '../../components/toast';
 import { trackingLocationChanged } from './trackingInput';
 
-type Tracking = ResponseComponents['schemas']['ReporterTracking'];
+type Tracking = ResponseComponents['schemas']['ReporterTracking'] & {
+  reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
+};
 type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
+const OUTCOME_LABEL: Record<ReporterOutcome, string> = { SAFE: 'Đã an toàn', SENT_BY_MISTAKE: 'Tôi đã gửi nhầm' };
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
 type EditableReport = {
   description: string;
@@ -87,6 +90,10 @@ export function TrackingActions({
   const [message, setMessage] = useState('');
   const [outcomeMessage, setOutcomeMessage] = useState('');
   const [sentOutcome, setSentOutcome] = useState<ReporterOutcome | null>(null);
+  // The server keeps one outcome per work cycle; once one is recorded (here or earlier) the other is not offered.
+  const recordedOutcome: ReporterOutcome | null = sentOutcome
+    ?? (tracking.reporter_outcome?.event_type === 'REPORTER_SAFE' ? 'SAFE'
+      : tracking.reporter_outcome?.event_type === 'REPORTER_SENT_BY_MISTAKE' ? 'SENT_BY_MISTAKE' : null);
   const [busy, setBusy] = useState(false);
   const [claimUnavailable, setClaimUnavailable] = useState(false);
   const [supplementTouched, setSupplementTouched] = useState<Record<string, boolean>>({});
@@ -260,12 +267,15 @@ export function TrackingActions({
   }
   return (
     <section className="card tracking-activity">
-      {tracking.can_report_outcome && <details className="tracking-outcome">
+      {recordedOutcome && <p className="tracking-outcome__recorded" role="status">
+        Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.
+      </p>}
+      {!recordedOutcome && tracking.can_report_outcome && <details className="tracking-outcome">
         <summary>Báo gửi nhầm hoặc đã an toàn</summary>
-        <p>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.</p>
+        <p>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS. Mỗi hồ sơ chỉ ghi nhận một lần.</p>
         <div className="tracking-outcome__buttons">
-          <button type="button" className="button secondary" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy || sentOutcome === 'SENT_BY_MISTAKE'}>Tôi đã gửi nhầm</button>
-          <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy || sentOutcome === 'SAFE'}>Đã an toàn</button>
+          <button type="button" className="button secondary" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy}>Tôi đã gửi nhầm</button>
+          <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy}>Đã an toàn</button>
         </div>
       </details>}
       {outcomeMessage && <p className="notice" role="status">{outcomeMessage}</p>}

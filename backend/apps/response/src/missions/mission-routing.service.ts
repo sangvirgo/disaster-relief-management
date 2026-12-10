@@ -15,6 +15,7 @@ import { scopeSql } from '../operations/request-operations.helpers';
 import { RequestOperationsService } from '../operations/request-operations.service';
 import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { MissionsCommandsService } from './missions-commands.service';
+import { RequestResolutionService } from '../resolution/request-resolution.service';
 import { RoadRouter } from './road-router';
 import { groupDiameterM, optimizeRoute, type RoutePoint } from './route-optimizer';
 import type { DraftPageDto, MissionDraftDto, RouteActionDto } from './mission-routing.dto';
@@ -102,6 +103,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     private readonly commands: MissionsCommandsService,
     private readonly claims: RequestClaimGuard,
     private readonly replanner: MissionRouteReplanner,
+    private readonly resolutions: RequestResolutionService,
   ) {}
 
   onModuleInit() {
@@ -677,7 +679,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   async action(id: string, dto: RouteActionDto, key: string, request: Request) {
     const session = await this.sessions.require(request);
     const authorized = await this.route(id, request);
-    return this.idempotency.execute(this.db, {
+    let completedStopRequestId = null as string | null;
+    const result = await this.idempotency.execute(this.db, {
       scopeKey: `response.route:${id}:${session.userId}`,
       command: 'response.route.action',
       key,
@@ -778,6 +781,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
               throw routingError('ROUTE_DELIVERY_REQUIRED', 'Vui lòng xác nhận giao hàng tại SOS này trước khi hoàn thành điểm.');
             target = dto.action === 'COMPLETE_STOP' ? 'COMPLETED' : 'FAILED';
             if (target === 'FAILED') failedStopRequestId = current.request_id ?? mission.request_id;
+            if (target === 'COMPLETED') completedStopRequestId = current.request_id ?? null;
             const remaining = stops.filter((s) => s.id !== current.id && !['COMPLETED', 'FAILED', 'CANCELLED'].includes(s.status));
             next = remaining.length
               ? 'ACCEPTED'
@@ -877,6 +881,9 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         return { id, status: view.status, version: view.version };
       },
     });
+    // A completed SOS stop closes its request at once, without waiting for the rest of the route.
+    if (completedStopRequestId && !result.replay) this.resolutions.scheduleAutomaticResolution(completedStopRequestId);
+    return result;
   }
 
   private async recompute(manager: EntityManager, requestId: string, missionId: string, actorId: string) {

@@ -12,7 +12,7 @@ describe('mission route overview',()=>{
       if(sql.includes('FROM mission_stop'))return [{id:'a',kind:'SOS',status:'FAILED',location:{latitude:10.7,longitude:106.7}},{id:'b',kind:'SOS',status:'COMPLETED',location:{latitude:10.71,longitude:106.71}}];
       throw new Error('Unexpected query');
     });
-    const service=new MissionRoutingService({query} as never,{require:async()=>({userId:'leader',grants:[]})} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{} as never);
+    const service=new MissionRoutingService({query} as never,{require:async()=>({userId:'leader',grants:[]})} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{} as never, {} as never);
     const result=await service.route('mission',{} as never);
     expect(result.initial_route).toEqual(initial);
     expect(result.route).toEqual(current);

@@ -5,7 +5,7 @@ function candidate(id: string, distance_m: number, recent_missions_24h: number) 
 }
 
 describe('rankTeamCandidates', () => {
-  it.each(['P3', 'P4'])('%s balances workload within the 2 km band', () => {
+  it.each(['P3', 'P4'])('%s suggests the best fit score, which balances distance and workload', () => {
     const result = rankTeamCandidates([
       candidate('near', 1_000, 5),
       candidate('lighter', 1_500, 1),
@@ -17,24 +17,39 @@ describe('rankTeamCandidates', () => {
     ]);
   });
 
-  it('keeps a P1 suggestion at the nearest team despite a heavier workload', () => {
+  it('suggests the highest fit score even when a nearer team is heavily loaded', () => {
     const result = rankTeamCandidates([
       candidate('near', 1_000, 5),
       candidate('lighter', 1_001, 0),
     ], 0);
 
-    expect(result.find(({ suggested }) => suggested)?.id).toBe('near');
-    expect(result.find(({ id }) => id === 'lighter')?.in_band).toBe(false);
+    expect(result.map(({ id, suggested, in_band }) => ({ id, suggested, in_band }))).toEqual([
+      { id: 'lighter', suggested: true, in_band: false },
+      { id: 'near', suggested: false, in_band: true },
+    ]);
+    expect(result[0]!.suggested).toBe(true);
+    expect(fitScore(result[0]!)).toBeGreaterThan(fitScore(result[1]!));
   });
 
-  it('ranks by raw distance when both displayed distances round to the same tenth', () => {
+  it('never suggests a team with a lower displayed fit score than another eligible team', () => {
+    const result = rankTeamCandidates([
+      candidate('overloaded', 467, 3),
+      candidate('idle', 958, 0),
+    ], 500);
+
+    expect(result.map(({ id }) => id)).toEqual(['idle', 'overloaded']);
+    expect(result[0]).toMatchObject({ id: 'idle', suggested: true, in_band: true });
+    expect(fitScore(result[0]!)).toBeGreaterThanOrEqual(fitScore(result[1]!));
+  });
+
+  it('breaks an equal fit score by raw distance when both displayed distances round to the same tenth', () => {
     const nearestDistance = 100.03;
     const fartherDistance = 100.04;
     expect(Math.round(nearestDistance * 10) / 10).toBe(Math.round(fartherDistance * 10) / 10);
 
     const result = rankTeamCandidates([
       candidate('farther', fartherDistance, 0),
-      candidate('nearest', nearestDistance, 5),
+      candidate('nearest', nearestDistance, 0),
     ], 0);
 
     expect(result.map(({ id, in_band, suggested }) => ({ id, in_band, suggested }))).toEqual([
@@ -65,7 +80,7 @@ describe('rankTeamCandidates', () => {
       candidate('outside-a', 5_000, 3),
     ], 0);
 
-    expect(result.map(({ id }) => id)).toEqual(['a', 'b', 'outside-a', 'outside-b']);
+    expect(result.map(({ id }) => id)).toEqual(['a', 'b', 'outside-b', 'outside-a']);
     expect(result.filter(({ suggested }) => suggested)).toHaveLength(1);
   });
 

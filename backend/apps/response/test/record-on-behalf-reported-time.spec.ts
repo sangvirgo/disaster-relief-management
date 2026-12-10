@@ -6,7 +6,7 @@ const mission = { id: '00000000-0000-4000-8000-000000000003', created_at: '2026-
 
 function assertTime(row: { in_future: boolean; too_early: boolean } | undefined, occurredAt = '2026-11-17T02:00:00.000Z') {
   const query = jest.fn(async () => (row ? [row] : []));
-  const subject = new MissionsCommandsService({} as never, {} as never, {} as never, {} as never, {} as never) as unknown as {
+  const subject = new MissionsCommandsService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never) as unknown as {
     assertReportedTimeValid(manager: { query: typeof query }, mission: unknown, occurredAt: string): Promise<void>;
   };
   return { query, run: () => subject.assertReportedTimeValid({ query }, mission, occurredAt) };

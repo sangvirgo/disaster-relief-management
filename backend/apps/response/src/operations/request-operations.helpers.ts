@@ -10,6 +10,13 @@ export const unverifiedStatuses = new Set(['SUBMITTED', 'VERIFYING']);
 
 export const blockedCanonicalStatuses = new Set(['DUPLICATE', 'REJECTED', 'CANCELLED']);
 
+/** Terminal SOS statuses: no coordinator holds the claim any more, so handler fields are not returned. */
+export const terminalRequestStatuses = new Set(['CLOSED', 'RESOLVED', 'CANCELLED', 'REJECTED', 'DUPLICATE']);
+
+export function isTerminalRequestStatus(status: string): boolean {
+  return terminalRequestStatuses.has(status);
+}
+
 export const terminalStatuses = new Set(['REJECTED', 'DUPLICATE', 'RESOLVED', 'CLOSED', 'CANCELLED']);
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

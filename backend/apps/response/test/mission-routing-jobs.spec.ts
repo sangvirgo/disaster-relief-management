@@ -53,6 +53,7 @@ describe('durable route jobs', () => {
       {} as never,
       {} as never,
       {tick:async()=>false} as never,
+      {} as never,
     );
     await service.tick();
     expect(router.route).toHaveBeenCalledTimes(1);
@@ -71,7 +72,7 @@ describe('durable route jobs', () => {
     const db = { query, transaction: async (fn: (m: { query: typeof query }) => Promise<unknown>) => fn({ query }) };
     const router = { matrix: jest.fn(async () => { throw new Error('ROUTE_NOT_FOUND'); }) };
     const service = new MissionRoutingService(db as never, {} as never, {} as never, router as never,
-      {} as never, {} as never, {} as never, { tick: async () => false } as never);
+      {} as never, {} as never, {} as never, { tick: async () => false } as never, {} as never);
     await service.tick();
     expect(calls.some((sql) => sql.includes("$3 IN ('ROUTING_UNAVAILABLE','ROUTE_NOT_FOUND')"))).toBe(true);
     expect(calls.some((sql) => sql.includes('MISSION_ROUTE_FAILED'))).toBe(false);
@@ -99,6 +100,7 @@ describe('durable route jobs', () => {
       {} as never,
       {} as never,
       {tick:async()=>false} as never,
+      {} as never,
     );
     await service.tick();
     expect(calls.some((sql) => sql.includes('MISSION_ROUTE_FAILED'))).toBe(true);

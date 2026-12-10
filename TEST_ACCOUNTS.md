@@ -136,11 +136,15 @@ Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi 
 
 - **Hàng trong kho demo:** mỗi kho `Kho demo …` có đủ 8 loại hàng: gạo, mì gói, nước chai, chăn (500 mỗi loại), nước sạch đóng can (300), bộ sơ cứu (80), băng gạc y tế (60), màn chống muỗi (150). Riêng **bộ sơ cứu ở Kho demo Đà Nẵng chỉ còn 12** để cảnh báo sắp hết hàng hiện trên bảng của `vanhanh1`.
 
-- **Cứu hộ / cứu trợ:** hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ, Cả hai) và ba nút lọc cùng tên. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100, chỉ tham khảo).
+- **Cứu hộ / cứu trợ:** hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ, Cả hai) và ba nút lọc cùng tên. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100). Đội đề xuất luôn là đội có điểm cao nhất, nên dòng đầu tiên là đề xuất; khoảng cách gần chỉ đánh dấu "Trong nhóm gần". *(Chưa kiểm trên prod.)*
 - **Đội từ chối:** hiện dòng "Đội phù hợp nhì: … (điểm)" kèm nút "Giao đội nhì" (1 bấm). Công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" (mặc định tắt, lưu theo trình duyệt) sẽ tự giao khi điều phối viên đang mở hồ sơ SOS. Đã kiểm trên prod ngày 2026-12-09 (đội app từ chối → nút; đội ngoài từ chối với công tắc bật → tự giao đội kế). Lý do từ chối của đội app vẫn bắt buộc gõ.
 
-- Ghi chú đã điền sẵn (sửa được, bấm là chạy): xác minh, đánh dấu trùng, hủy nhiệm vụ, đội ngoài báo hoàn thành, kết thúc SOS, xử lý khiếu nại, đội trưởng báo hoàn thành. Vẫn bắt buộc tự gõ ở các quyết định quan trọng: từ chối SOS, chọn mức ưu tiên khác gợi ý, mở lại SOS, báo thất bại, từ chối nhiệm vụ.
-- Tự đóng SOS chạy trên giao diện điều phối: cần có điều phối viên đang mở hồ sơ SOS (hoặc tab Điều phối) lúc đội hoàn thành; nếu không, mở hồ sơ là tự đóng. Đã đổi nhưng **chưa kiểm trên prod** (cần chờ CI deploy).
+- Ghi chú đã điền sẵn (sửa được, bấm là chạy): xác minh, đánh dấu trùng, hủy nhiệm vụ, đội ngoài báo hoàn thành (kết quả điền sẵn, sửa được), kết thúc SOS, xử lý khiếu nại. **Đội trưởng báo hoàn thành không điền sẵn**: phải tự gõ kết quả. Vẫn bắt buộc tự gõ ở các quyết định quan trọng: từ chối SOS, chọn mức ưu tiên khác gợi ý, chọn đội khác đội đề xuất (kèm "Lý do chọn đội"), mở lại SOS, báo thất bại, từ chối nhiệm vụ. *(Chưa kiểm trên prod.)*
+- **Tự đóng SOS** chạy ngay trên máy chủ khi đội hoàn thành nhiệm vụ, không cần ai mở hồ sơ; quét nền 30 giây chỉ để bù khi lần đầu lỗi. Với SOS gộp tuyến, hồ sơ đóng ngay khi điểm SOS của nó hoàn thành, không chờ cả tuyến. Trên giao diện điều phối, hồ sơ đang mở tự làm mới khoảng 5 giây; nếu SOS bị hệ thống đóng lúc form "Kết thúc xử lý SOS" đang mở, form đóng kèm thông báo. *(Chưa kiểm trên prod, cần chờ CI deploy.)*
+- **Gộp tuyến:** mỗi điểm SOS cần ghi kết quả khi hoàn thành (điểm kho không bắt buộc). Sau mỗi điểm, tuyến còn lại được tính lại; đội chỉ chuyển sang điểm tiếp theo khi tuyến ở trạng thái sẵn sàng. *(Chưa kiểm trên prod.)*
+- **Phản hồi của người báo** ("Đã an toàn" hoặc "Tôi đã gửi nhầm"): mỗi hồ sơ chỉ nhận một phản hồi trong một đợt xử lý. Sau khi đã báo, nút còn lại bị ẩn; gửi loại khác bị từ chối với thông báo tiếng Việt. Đội trưởng đội app đang nhận nhiệm vụ được thông báo, và phản hồi hiện trên trang nhiệm vụ. *(Chưa kiểm trên prod.)*
+- **Số điện thoại đội (demo):** các đội seed được gán số giả dạng 09000xxxxx. Đội app chỉ quản trị viên sửa số; điều phối viên sửa số của đội ngoài hệ thống. *(Chưa kiểm trên prod.)*
+- **Từ chối SOS:** nút "Từ chối yêu cầu" hiện cho hồ sơ mới gửi (Chờ xác minh) và hồ sơ đang xác minh. *(Chưa kiểm trên prod.)*
 
 - Nút đăng nhập Google báo lỗi (origin chưa được thêm trong Google Cloud). Đăng nhập bằng tên đăng nhập.
 - Nhiệm vụ seed `NV-000000B1` của `doitruong1` thiếu loại sự cố và vị trí (dữ liệu seed). Dùng `doitruong3` cho đội dùng app.
@@ -184,3 +188,5 @@ Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response),
 ### Đội ngoài hệ thống ở miền Trung (không đăng nhập, điều phối viên ghi tiến độ)
 
 Mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** có 6 đội, tên là loại đội + khu, ví dụ "Xuồng Đà Nẵng": `Xuồng`, `Cơ động`, `Quân đội`, `Dân quân`, `Y tế`, `Vận tải`. Mọi đội đều có đủ kỹ năng, kể cả `Vận tải`.
+
+**Cập nhật tiến độ bằng một bấm** (điều phối viên, *chưa kiểm trên prod*): mỗi mốc có nút riêng theo thứ tự Đội đã nhận → Đội đang di chuyển → Đội đã đến nơi. Nút dùng lại người báo và kênh lần trước, ghi chú mặc định. Mốc hoàn thành mở form có sẵn kết quả (sửa được). Nút "Đổi người báo, kênh hoặc báo thất bại" mở form đầy đủ; báo thất bại bắt buộc lý do.

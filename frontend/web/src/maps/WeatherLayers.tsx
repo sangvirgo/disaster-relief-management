@@ -195,7 +195,8 @@ function labelIcon(temp: number) {
   });
 }
 
-export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: { map: L.Map | null; rainOnStart?: boolean; stormOnStart?: boolean }) {
+/** Storm tracks come from GDACS, which is often unreachable, so they are opt-in per map. */
+export function WeatherLayers({ map, rainOnStart = true, stormOnStart = false }: { map: L.Map | null; rainOnStart?: boolean; stormOnStart?: boolean }) {
   const [active, setActive] = useState<Record<LayerKey, boolean>>({ rain: rainOnStart, cloud: false, wind: false, temp: false, storm: stormOnStart });
   const [status, setStatus] = useState<Record<LayerKey, Status>>({ rain: 'idle', cloud: 'idle', wind: 'idle', temp: 'idle', storm: 'idle' });
   const [storms, setStorms] = useState<Storm[]>([]);
@@ -344,7 +345,7 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
     if (next[key] && key === 'temp') next.wind = false;
     return next;
   });
-  const stormUnavailable = active.storm && status.storm === 'error';
+  // A failed storm feed only marks its chip (see the "!" badge); it never covers the map.
   const zoomNote = mode && zoomTooFar;
 
   return (
@@ -356,7 +357,7 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
             type="button"
             className={`weather-chip${active[layer.key] ? ' active' : ''}`}
             aria-pressed={active[layer.key]}
-            title={active[layer.key] && status[layer.key] === 'error' ? 'Không tải được dữ liệu' : undefined}
+            title={active[layer.key] && status[layer.key] === 'error' ? `${layer.label}: không tải được dữ liệu. Tắt rồi bật lại để thử lại.` : undefined}
             onClick={() => toggle(layer.key)}
           >
             {layer.label}
@@ -365,10 +366,8 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
           </button>
         ))}
       </div>
-      {(stormUnavailable || zoomNote) && <small className="weather-note" role="status">
-        {stormUnavailable && 'Chưa tải được dữ liệu bão. Tắt rồi bật lại lớp Bão để thử lại.'}
-        {stormUnavailable && zoomNote && ' '}
-        {zoomNote && `Phóng to bản đồ để xem ${mode === 'wind' ? 'gió' : 'nhiệt độ'}.`}
+      {zoomNote && <small className="weather-note" role="status">
+        {`Phóng to bản đồ để xem ${mode === 'wind' ? 'gió' : 'nhiệt độ'}.`}
       </small>}
       <div className="weather-legends">
         {active.rain && status.rain === 'ready' && (

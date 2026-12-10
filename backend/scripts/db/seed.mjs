@@ -227,6 +227,8 @@ try {
   process.stdout.write('Ensured finished mission history for some teams.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-full-skills-response.sql'));
   process.stdout.write('Gave every seeded team every skill.\n');
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-contacts-response.sql'));
+  process.stdout.write('Gave seeded teams demo contact phones where none were set.\n');
 } finally {
   await Promise.all([...clients.values()].map((client) => client.end()));
 }

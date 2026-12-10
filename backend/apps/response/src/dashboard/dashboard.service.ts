@@ -78,13 +78,16 @@ export class DashboardService {
              AND NOT EXISTS (SELECT 1 FROM mission m WHERE m.request_id = o.id AND m.status IN ${ACTIVE_MISSION})) AS awaiting_team_assignment`,
         [...rq.values, verifyOverdue]),
       this.dataSource.query(`
-        SELECT COALESCE(jsonb_object_agg(status, c), '{}') AS active_by_status,
-               COALESCE(SUM(c) FILTER (WHERE status = 'OFFERED' AND overdue), 0)::int AS overdue_offers
-          FROM (SELECT m.status, COUNT(*)::int c,
-                       (m.created_at <= now() - (${offerParam}::int * interval '1 minute')) AS overdue
-                  FROM mission m JOIN assistance_request r ON r.id = m.request_id
-                 WHERE m.status IN ${ACTIVE_MISSION} AND ${mq.where}
-                 GROUP BY m.status, overdue) x`,
+        SELECT
+          (SELECT COALESCE(jsonb_object_agg(status, c), '{}') FROM (
+             SELECT m.status, COUNT(*)::int c
+               FROM mission m JOIN assistance_request r ON r.id = m.request_id
+              WHERE m.status IN ${ACTIVE_MISSION} AND ${mq.where}
+              GROUP BY m.status) x) AS active_by_status,
+          (SELECT COUNT(*)::int
+             FROM mission m JOIN assistance_request r ON r.id = m.request_id
+            WHERE m.status = 'OFFERED' AND m.created_at <= now() - (${offerParam}::int * interval '1 minute')
+              AND ${mq.where}) AS overdue_offers`,
         [...mq.values, offerOverdue]),
       this.dataSource.query(`
         WITH teams AS (
