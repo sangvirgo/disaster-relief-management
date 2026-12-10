@@ -826,6 +826,27 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         const [updated] = returnedRows(
           await manager.query('UPDATE mission SET status=$2,version=version+1 WHERE id=$1 RETURNING id,status,version', [id, next]),
         );
+        if (dto.action === 'ACCEPT') {
+          const acceptRecipients = new Set<string>();
+          const members = await manager.query(
+            `SELECT user_id FROM team_member WHERE team_id=$1 AND left_at IS NULL`,
+            [mission.team_id],
+          ) as Array<{ user_id: string }>;
+          for (const member of members) {
+            if (member.user_id !== session.userId) acceptRecipients.add(member.user_id);
+          }
+          if (mission.coordinator_user_id && mission.coordinator_user_id !== session.userId) {
+            acceptRecipients.add(mission.coordinator_user_id);
+          }
+          for (const recipient of acceptRecipients) {
+            await manager.query(
+              `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
+               VALUES ($1,$2,$3,'MISSION_ACCEPTED',jsonb_build_object('text_code','MISSION_ACCEPTED','mission_id',$2::uuid,'request_id',$4::uuid))
+               ON CONFLICT DO NOTHING`,
+              [recipient, id, Number((updated as { version: number }).version), mission.request_id],
+            );
+          }
+        }
         if (failedStopRequestId && mission.coordinator_user_id) {
           await manager.query(
             `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)

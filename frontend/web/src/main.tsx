@@ -3,6 +3,7 @@ import { ResponsiveTable } from './components/ui/ResponsiveTable';
 import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
+import { useVolunteerMissionCount } from './app/useVolunteerMissionCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -1503,6 +1504,7 @@ function App() {
   }, []);
   const [user, setUser] = useState<Me | null>(null);
   const noticeCount = useUnreadNoticeCount(user ? user.id : null);
+  const volunteerMissionCount = useVolunteerMissionCount(user && roles(user).has('VOLUNTEER') ? user.id : null);
   const supplyInbox = useSupplyInbox(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const supplyGapCount = useSupplyGapCount(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
@@ -1927,6 +1929,7 @@ function App() {
                 {icon(page.icon)}
                 <span>{page.title}</span>
                 {page.id === 'notices' && noticeCount > 0 && <span className="nav-notice-count" aria-label={`${noticeCount} thông báo chưa đọc`}>{noticeCount}</span>}
+                {workspace === 'volunteer' && page.id === 'missions' && volunteerMissionCount > 0 && <span className="nav-notice-count" aria-label={`${volunteerMissionCount} nhiệm vụ đang chờ hoặc đang thực hiện`}>{volunteerMissionCount}</span>}
                 {workspace === 'operations' && page.id === 'handover' && supplyInbox.count > 0 && <span className="nav-notice-count" aria-label={`${supplyInbox.count} yêu cầu giao hoặc hoàn hàng mới chưa xem`}>{supplyInbox.count}</span>}
                 {workspace === 'operations' && page.id === 'supply' && supplyGapCount > 0 && <span className="nav-notice-count" aria-label={`${supplyGapCount} đề xuất thiếu hàng mới chưa xem`}>{supplyGapCount}</span>}
               </button>

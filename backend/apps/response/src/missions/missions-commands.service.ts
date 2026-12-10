@@ -184,10 +184,12 @@ export class MissionsCommandsService {
     ) as unknown[];
     if (busy.length) throw new AppError('TEAM_BUSY', { status: 409 });
 
-    const leaders = await manager.query(
-      `SELECT user_id FROM team_member WHERE team_id=$1 AND member_role='LEADER' AND left_at IS NULL FOR SHARE`, [team.id],
-    ) as Array<{ user_id: string }>;
-    if (team.reporting_mode === 'APP' && !leaders.length) throw new AppError('LEADER_REQUIRED', { status: 409 });
+    const activeMembers = await manager.query(
+      `SELECT user_id, member_role FROM team_member WHERE team_id=$1 AND left_at IS NULL FOR SHARE`, [team.id],
+    ) as Array<{ user_id: string; member_role: 'LEADER' | 'MEMBER' }>;
+    if (team.reporting_mode === 'APP' && !activeMembers.some(({ member_role }) => member_role === 'LEADER')) {
+      throw new AppError('LEADER_REQUIRED', { status: 409 });
+    }
     const overrideReason = cleanText(dto.override_reason);
     if (dto.team_id !== suggestedTeamId && !overrideReason) throw new AppError('OVERRIDE_REASON_REQUIRED', { status: 400 });
 
@@ -222,8 +224,10 @@ export class MissionsCommandsService {
       [requestId, session.userId, row.status, nextRequestStatus, JSON.stringify({ mission_id: mission.id, suggested_team_id: suggestedTeamId })],
     );
 
-    // An outside team with a leader account is told directly; otherwise the coordinator records for it.
-    const recipients = leaders.length ? leaders.map(({ user_id }) => user_id) : [session.userId];
+    // Active team members (including outside teams with accounts) are told directly; otherwise the coordinator records for it.
+    const recipients = activeMembers.length
+      ? [...new Set(activeMembers.map(({ user_id }) => user_id))]
+      : [session.userId];
     for (const recipient of recipients) {
       await manager.query(
         `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
@@ -331,6 +335,27 @@ export class MissionsCommandsService {
       manager, missionId, session.userId, mission.status, change.target, change.recordedBasis ?? null,
       reason, outcomeNote, change.occurredAt ?? null, change.reportedBy ?? null,
     );
+
+    if (change.target === 'ACCEPTED') {
+      const acceptRecipients = new Set<string>();
+      const members = await manager.query(
+        `SELECT user_id FROM team_member WHERE team_id=$1 AND left_at IS NULL`, [teamId],
+      ) as Array<{ user_id: string }>;
+      for (const member of members) {
+        if (member.user_id !== session.userId) acceptRecipients.add(member.user_id);
+      }
+      if (mission.coordinator_user_id && mission.coordinator_user_id !== session.userId) {
+        acceptRecipients.add(mission.coordinator_user_id);
+      }
+      for (const recipient of acceptRecipients) {
+        await manager.query(
+          `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
+           VALUES ($1,$2,$3,'MISSION_ACCEPTED',jsonb_build_object('text_code','MISSION_ACCEPTED','mission_id',$2::uuid,'request_id',$4::uuid))
+           ON CONFLICT DO NOTHING`,
+          [recipient, missionId, Number(mission.version) + 1, requestId],
+        );
+      }
+    }
 
     if (change.target === 'FAILED' && mission.coordinator_user_id) {
       await manager.query(

@@ -5,6 +5,7 @@ import { missionCode } from '../coordinator/missionCode';
 import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
+import { MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -525,6 +526,8 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
   function refreshAll() {
     setRevision((val) => val + 1);
     commandKeyRef.current = null;
+    window.dispatchEvent(new Event(MISSIONS_UPDATED));
+    window.dispatchEvent(new Event(NOTICES_UPDATED));
   }
 
   function clearMissionForm() {
