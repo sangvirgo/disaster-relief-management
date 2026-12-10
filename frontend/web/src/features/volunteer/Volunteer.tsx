@@ -6,7 +6,7 @@ import { missionCode } from '../coordinator/missionCode';
 import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
-import { MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
+import { hasVolunteerTeam, MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -74,6 +74,7 @@ type Team = {
   reporting_mode: string;
   availability: string;
   status: string;
+  busy: boolean;
   skills: string[];
   position: null | {
     age_s: number;
@@ -290,6 +291,8 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
   );
 }
 
+const noTeamMessage = 'Bạn chưa thuộc đội cứu hộ. Hãy liên hệ đội trưởng hoặc điều phối viên và cung cấp tên đăng nhập để được thêm vào đội.';
+
 export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMessage = '', onToggleSharing }: {
   page: string; currentUserId: string; sharingTeamId?: string; sharingMessage?: string;
   onToggleSharing?: (teamId: string) => void;
@@ -340,24 +343,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     setMissionFormAttempted({});
   }, [selectedMission?.id, missionSelectionRevision]);
   const [evidencePending, setEvidencePending] = useState(false);
+  const [evidenceUnsent, setEvidenceUnsent] = useState(false);
 
-  const [teamActivityLoaded, setTeamActivityLoaded] = useState(false);
-  const [noTeam, setNoTeam] = useState(false);
-  const [teamActivityError, setTeamActivityError] = useState('');
-  const [busyTeamIds, setBusyTeamIds] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    if (!isTeam || !items.length) return;
-    setTeamActivityLoaded(false);
-    setTeamActivityError('');
-    let live = true;
-    fetchAll<Mission>('response', '/missions/mine').then((missions) => {
-      if (live) { setTeamActivityLoaded(true); setBusyTeamIds(new Set(missions.filter((mission) => ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status)).map((mission) => mission.team.id))); }
-    }).catch(() => { if (live) {
-      setBusyTeamIds(new Set());
-      setTeamActivityError('Chưa kiểm tra được nhiệm vụ của đội. Bấm Làm mới để thử lại trước khi xác nhận sẵn sàng.');
-    } });
-    return () => { live = false; };
-  }, [isTeam, revision, items.length]);
+  const [noTeam, setNoTeam] = useState<boolean | null>(null);
   // Team management state
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [teamSelectionRevision, setTeamSelectionRevision] = useState(0);
@@ -412,6 +400,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     setProgressNote('');
     setOutcomeNote('');
     setEvidencePending(false);
+    setEvidenceUnsent(false);
   }, [missionId]);
 
   // Load list of missions or teams
@@ -425,12 +414,13 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     if (!isTeam && missionFilter !== 'all') params.set('view', missionFilter);
     if (!isTeam && missionDateFilter.from) params.set('from', missionDayIso(missionDateFilter.from));
     if (!isTeam && missionDateFilter.to) params.set('to', missionDayIso(missionDateFilter.to, true));
+    if (isTeam) params.set('member_user_id', currentUserId);
     if (listSearch) params.set('q', listSearch);
     if (cursor) params.set('cursor', cursor);
     (async () => {
       if (!isTeam) {
-        const teams = await api<{ items: Team[] }>('response', '/teams?limit=1');
-        if (!teams.items.length) { if (live) setNoTeam(true); return { items: [] as Mission[], cursor: '' }; }
+        const hasTeam = await hasVolunteerTeam(currentUserId);
+        if (!live || !hasTeam) { if (live) setNoTeam(true); return { items: [] as Mission[], cursor: '' }; }
         if (live) setNoTeam(false);
       }
       return api<{ items: Mission[] | Team[]; cursor?: string }>('response', `${path}?${params}`);
@@ -454,9 +444,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       .catch((cause) => {
         if (live) {
           const message = cause instanceof Error ? cause.message : 'Không thể tải dữ liệu.';
-          setError(!isTeam && cause instanceof ApiError && cause.code === 'FORBIDDEN'
-            ? 'Bạn chưa thuộc đội cứu hộ. Hãy nhờ quản trị viên tạo đội và chọn bạn làm đội trưởng, hoặc thêm bạn vào đội hiện có.'
-            : message);
+          if (!isTeam && cause instanceof ApiError && cause.code === 'FORBIDDEN') {
+            setNoTeam(true);
+            setItems([]);
+            setNext('');
+          } else setError(message);
         }
       })
       .finally(() => {
@@ -465,11 +457,11 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     return () => {
       live = false;
     };
-  }, [isTeam, cursor, revision, missionFilter, listSearch, missionDateFilter]);
+  }, [isTeam, cursor, revision, missionFilter, listSearch, missionDateFilter, currentUserId]);
 
   // A newly assigned mission appears on its own: quietly re-read the first page while the list is showing.
   useEffect(() => {
-    if (isTeam || missionId || cursor || noTeam) return;
+    if (isTeam || missionId || cursor || noTeam !== false) return;
     let live = true;
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (missionFilter !== 'all') params.set('view', missionFilter);
@@ -478,16 +470,25 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     if (listSearch) params.set('q', listSearch);
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      api<{ items: Mission[]; cursor?: string }>('response', `/missions/mine?${params}`)
+      hasVolunteerTeam(currentUserId).then(hasTeam => {
+        if (!live) return;
+        if (!hasTeam) {
+          setNoTeam(true);
+          setItems([]);
+          setNext('');
+          return;
+        }
+        return api<{ items: Mission[]; cursor?: string }>('response', `/missions/mine?${params}`);
+      })
         .then((value) => {
-          if (!live) return;
+          if (!live || !value) return;
           setItems(value.items.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)));
           setNext(value.cursor || '');
         })
         .catch(() => undefined);
     }, 8000);
     return () => { live = false; window.clearInterval(timer); };
-  }, [isTeam, missionId, cursor, noTeam, missionFilter, listSearch, missionDateFilter]);
+  }, [isTeam, missionId, cursor, noTeam, missionFilter, listSearch, missionDateFilter, currentUserId]);
 
   useEffect(() => {
     if (!isTeam) return;
@@ -528,13 +529,6 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
       live = false;
     };
   }, [isTeam, missionId, revision, missionSelectionRevision]);
-
-  // On scene the next step is almost always "completed": open the report with a ready-to-send note, so finishing takes one tap.
-  useEffect(() => {
-    if (isTeam || missionDetail?.status !== 'ON_SCENE') return;
-    setShowCompleteForm(true);
-    setOutcomeNote((current) => current || 'Đã hỗ trợ xong tại hiện trường.');
-  }, [isTeam, missionDetail?.id, missionDetail?.status]);
 
   useEffect(() => {
     if (isTeam || !selectedMission?.id) return;
@@ -676,6 +670,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         idempotencyKey: commandKeyRef.current,
       });
       toast.success(`Đã cập nhật tiến độ: ${label(to)}.`);
+      if (to === 'COMPLETED' && evidenceUnsent) toast.warning('Có tệp minh chứng chưa được gửi cùng báo cáo hoàn thành.');
       clearMissionForm();
       refreshAll();
     } catch (cause) {
@@ -795,7 +790,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
     setOutcomeNote(draft?.outcome ?? '');
     setProgressNote(draft?.progress ?? '');
     setDeclineReason(draft?.decline ?? '');
-    setShowCompleteForm(draft?.action === 'complete');
+    setShowCompleteForm(draft ? draft.action === 'complete' : activeMission.status === 'ON_SCENE');
     setShowFailForm(draft?.action === 'fail');
     setShowDeclineForm(draft?.action === 'decline');
     setDraftRestored(Boolean(draft));
@@ -895,7 +890,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
         )}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
         {!loading && !items.length && !error && (
-          <div className="empty">{noTeam ? 'Bạn chưa thuộc đội cứu hộ.' : listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
+          <div className="empty">{noTeam ? noTeamMessage : listSearch || (!isTeam && missionFilter !== 'all') ? 'Không có dữ liệu phù hợp với bộ lọc.' : 'Chưa có dữ liệu trong phạm vi của bạn.'}</div>
         )}
         {isTeam ? (
           (items as Team[]).length > 0 &&
@@ -925,9 +920,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                       </button>
                     </td>
                     <td>
-                      <span className={`chip team-availability-status ${team.availability === 'AVAILABLE' && team.status === 'ACTIVE' && teamActivityLoaded && !busyTeamIds.has(team.id) ? 'is-ready' : ''}`}>
+                      <span className={`chip team-availability-status ${team.availability === 'AVAILABLE' && team.status === 'ACTIVE' && !team.busy ? 'is-ready' : ''}`}>
                         <span className="team-availability-dot" aria-hidden="true" />
-                        {team.status !== 'ACTIVE' ? label(team.status) : !teamActivityLoaded ? teamActivityError ? 'Chưa cập nhật được nhiệm vụ' : 'Đang kiểm tra' : busyTeamIds.has(team.id) ? 'Đang có nhiệm vụ' : label(team.availability)}
+                        {team.status !== 'ACTIVE' ? label(team.status) : team.busy ? 'Đang có nhiệm vụ' : label(team.availability)}
                       </span>
                     </td>
                     <td><span className="team-table-position">{team.position ? `Cập nhật ${positionAge(team.position.age_s)} trước · ${label(team.position.source)}` : 'Chưa có dữ liệu tọa độ'}</span></td>
@@ -1011,9 +1006,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                     </div>
                     <div className="volunteer-team-title-row">
                       <h3>{selectedTeam.name}</h3>
-                      <span className={`chip team-availability-status team-header-status ${selectedTeam.availability === 'AVAILABLE' && selectedTeam.status === 'ACTIVE' && teamActivityLoaded && !busyTeamIds.has(selectedTeam.id) ? 'is-ready' : ''}`}>
+                      <span className={`chip team-availability-status team-header-status ${selectedTeam.availability === 'AVAILABLE' && selectedTeam.status === 'ACTIVE' && !selectedTeam.busy ? 'is-ready' : ''}`}>
                           <span className="team-availability-dot" aria-hidden="true" />
-                          {!teamActivityLoaded ? 'Đang kiểm tra' : busyTeamIds.has(selectedTeam.id) ? 'Đang có nhiệm vụ' : label(selectedTeam.availability)}
+                          {selectedTeam.busy ? 'Đang có nhiệm vụ' : label(selectedTeam.availability)}
                       </span>
                       {selectedTeamCanBeManaged && <div className="team-header-actions">
                         <span className="chip team-leader-badge">Bạn đang quản lý đội này</span>
@@ -1050,7 +1045,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   {teamDetailTab === 'overview' && (
                     <div className="volunteer-team-overview">
                       <dl className="volunteer-team-facts">
-                        <div><dt>Tình trạng nhiệm vụ</dt><dd>{!teamActivityLoaded ? 'Chưa cập nhật được nhiệm vụ' : busyTeamIds.has(selectedTeam.id) ? 'Đang có nhiệm vụ' : 'Không có nhiệm vụ đang hoạt động'}</dd></div>
+                        <div><dt>Tình trạng nhiệm vụ</dt><dd>{selectedTeam.busy ? 'Đang có nhiệm vụ' : 'Không có nhiệm vụ đang hoạt động'}</dd></div>
                         <div><dt>Chế độ báo cáo</dt><dd>{label(selectedTeam.reporting_mode)}</dd></div>
                         <div><dt>Trạng thái hồ sơ</dt><dd>{selectedTeam.status === 'ACTIVE' ? 'Đang hoạt động' : label(selectedTeam.status)}</dd></div>
                         <div><dt>Vị trí gần nhất</dt><dd>{selectedTeamAddress}{selectedTeam.position && <small style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Cập nhật {positionAge(selectedTeam.position.age_s)} trước · {label(selectedTeam.position.source)}</small>}</dd></div>
@@ -1085,11 +1080,9 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
                   {teamDetailTab === 'overview' && (
                     <div className="volunteer-team-panel-content">
                       {selectedTeamCanBeManaged && selectedTeam.status === 'ACTIVE' && selectedTeam.availability !== 'AVAILABLE' && (
-                        teamActivityError ? <p className="notice error" role="alert">{teamActivityError}</p>
-                          : !teamActivityLoaded ? <p role="status">Đang kiểm tra nhiệm vụ của đội…</p>
-                            : busyTeamIds.has(selectedTeam.id) ? <p className="notice warning">Đội còn nhiệm vụ đang hoạt động hoặc chờ nhận. Hãy xử lý nhiệm vụ đó trước.</p>
-                              : <button type="button" className="button primary" disabled={busy || teamLoading}
-                                onClick={() => toggleTeamAvailability(selectedTeam)}>Chuyển sang Sẵn sàng</button>
+                        selectedTeam.busy ? <p className="notice warning">Đội còn nhiệm vụ đang hoạt động hoặc chờ nhận. Hãy xử lý nhiệm vụ đó trước.</p>
+                          : <button type="button" className="button primary" disabled={busy || teamLoading}
+                            onClick={() => toggleTeamAvailability(selectedTeam)}>Chuyển sang Sẵn sàng</button>
                       )}
                       {!selectedTeamCanBeManaged && <p className="muted">Chỉ trưởng đội mới có thể thay đổi trạng thái sẵn sàng.</p>}
                     </div>
@@ -1378,7 +1371,7 @@ export function Volunteer({ page, currentUserId, sharingTeamId = '', sharingMess
 
                 {canManageMission && ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) &&
                   <MissionEvidenceUpload key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} disabled={busy}
-                    onBusyChange={setEvidencePending} onSaved={() => setRevision(value => value + 1)} />}
+                    onBusyChange={setEvidencePending} onUnsentChange={setEvidenceUnsent} onSaved={() => setRevision(value => value + 1)} />}
 
                 {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
                 </div>

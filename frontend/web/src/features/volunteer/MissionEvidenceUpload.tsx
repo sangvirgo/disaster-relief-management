@@ -10,8 +10,9 @@ import { evidenceStorageGeneration, loadPendingEvidence, removePendingEvidence, 
 
 
 /** One upload lifecycle for progress and completion: selection starts uploading, retries keep their command key. */
-export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChange, onSaved }: {
-  userId: string; missionId: string; disabled: boolean; onBusyChange: (busy: boolean) => void; onSaved: () => void;
+export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChange, onUnsentChange, onSaved }: {
+  userId: string; missionId: string; disabled: boolean; onBusyChange: (busy: boolean) => void;
+  onUnsentChange: (unsent: boolean) => void; onSaved: () => void;
 }) {
   const id = useId();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -41,8 +42,13 @@ export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChang
   const blocked = entries.some(entry => entry.state !== 'saved');
   useUnsavedWork(entries.some(entry => entry.state !== 'saved' && !entry.persisted), 'Có tệp chưa được giữ trên thiết bị. F5 hoặc rời trang có thể làm mất tệp này. Bạn vẫn muốn rời đi?');
   useEffect(() => {
-    onBusyChange(loading || blocked);
-  }, [blocked, loading, onBusyChange]);
+    onBusyChange(loading || working);
+    return () => onBusyChange(false);
+  }, [working, loading, onBusyChange]);
+  useEffect(() => {
+    onUnsentChange(blocked);
+    return () => onUnsentChange(false);
+  }, [blocked, onUnsentChange]);
 
   async function persist(entry: Entry, previousKey?: string) {
     try {
@@ -132,6 +138,6 @@ export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChang
     <ListNav page={page} count={shown.length} noun="tệp" hasNext={start + LIST_PAGE_SIZE < entries.length} onPrev={prevPage} onNext={() => setCursor(String(start + LIST_PAGE_SIZE))} loading={loading} />
     {entries.filter(row => row.state === 'failed' && !evidenceFileError(row.file)).length > 1 && <button type="button" className="button secondary" disabled={disabled || working} onClick={() => void send(entries.filter(row => row.state === 'failed' && !evidenceFileError(row.file)))}>Thử lại các tệp chưa lưu</button>}
     {blocked && entries.every(row => row.state === 'saved' || row.persisted) && <small className="muted">Tệp chờ được giữ trên thiết bị tối đa 30 phút, xóa khi tải xong hoặc đăng xuất. Có thể F5 rồi mở lại nhiệm vụ.</small>}
-    {blocked && !working && <p className="field-error" role="alert">Có tệp chưa lưu lên máy chủ. Thử lại hoặc bỏ tệp lỗi trước khi cập nhật nhiệm vụ.</p>}
+    {blocked && !working && <p className="field-error" role="alert">Có tệp minh chứng chưa được gửi. Bạn vẫn có thể cập nhật nhiệm vụ.</p>}
   </section>;
 }

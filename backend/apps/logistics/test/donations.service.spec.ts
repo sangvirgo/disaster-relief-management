@@ -27,6 +27,22 @@ function idempotency(manager: { query: jest.Mock }) {
 }
 
 describe('Logistics donor declarations', () => {
+  it('rejects a repeated-digit donor phone before storing a declaration', async () => {
+    const idempotencyService = { execute: jest.fn() };
+    const service = new DonationsService(
+      {} as never, idempotencyService as never, {} as never, config, {} as never,
+    );
+
+    await expect(service.createDelivery(driveId, {
+      donor_name: 'Người quyên góp', donor_phone: '0000000000',
+      lines: [{ item_id: itemId, declared_quantity: '3' }],
+    }, secret, request())).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      fieldErrors: { donor_phone: ['Số điện thoại không được chỉ gồm một chữ số lặp lại.'] },
+    });
+    expect(idempotencyService.execute).not.toHaveBeenCalled();
+  });
+
   it('stores a purpose-bound guest capability and creates only a declaration revision', async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
     const manager = { query: jest.fn(async (sql: string, values: unknown[] = []) => {

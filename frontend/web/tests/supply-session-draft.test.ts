@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSupplyDraft, writeSupplyDraft, clearSupplyDraft, clearAllSupplyDrafts } from '../src/features/supply/supplySessionDraft.ts';
+import { readSupplyDraft, writeSupplyDraft, clearSupplyDraft, clearAllSupplyDrafts, refreshSupplyDraft } from '../src/features/supply/supplySessionDraft.ts';
 const data = new Map<string, string>();
 Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
   getItem: (key: string) => data.get(key) ?? null,
@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value:
 } });
 test('supply drafts survive reload with exact edits and remain private to one actor and mission', () => {
   data.clear();
-  const lines = [{ item_id: 'water', quantity: '19' }, { item_id: 'rice', quantity: '1.25' }];
+  const lines = [{ item_id: 'water', quantity: '19', edited: true }, { item_id: 'rice', quantity: '1.25' }];
   assert.equal(writeSupplyDraft('leader', 'a', lines), true);
   assert.deepEqual(readSupplyDraft('leader', 'a'), lines);
   assert.equal(readSupplyDraft('member', 'a'), null);
@@ -32,4 +32,17 @@ test('expired and duplicate supply drafts cannot become a command; logout keeps 
   data.set('unrelated', 'keep');
   clearAllSupplyDrafts();
   assert.deepEqual([...data.entries()], [['unrelated', 'keep']]);
+});
+test('refreshes automatic and legacy quantities while keeping explicitly edited lines', () => {
+  const draft = [
+    { item_id: 'water', quantity: '12' },
+    { item_id: 'blanket', quantity: '5' },
+    { item_id: 'medical', quantity: '2', edited: true },
+  ];
+  const suggestions = [{ item_id: 'water', quantity: '10' }, { item_id: 'blanket', quantity: '0' }];
+  assert.deepEqual(refreshSupplyDraft(draft, suggestions), [
+    { item_id: 'water', quantity: '10' },
+    { item_id: 'blanket', quantity: '0' },
+    { item_id: 'medical', quantity: '2', edited: true },
+  ]);
 });

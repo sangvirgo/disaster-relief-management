@@ -3,6 +3,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import { LogisticsIdentityService } from '../../auth/logistics-identity.service';
 import { LOGISTICS_RESPONSE_CLIENT } from './response-campaign.client';
 import type { CircuitBreakerClient } from '@c48/technical/http/service-client';
+import type { StatedSupplyCategory } from '@c48/technical/text/stated-supply-categories';
 
 export const MISSION_STATUSES = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'] as const;
 
@@ -22,6 +23,7 @@ export interface ResponseMission {
   route_warehouse_id?: string | undefined;
   stop_status?: string | undefined;
   supply_targets?: { request_id: string; work_cycle: number }[] | undefined;
+  supply_categories?: StatedSupplyCategory[];
   id: string;
   status: (typeof MISSION_STATUSES)[number];
   request_id: string;
@@ -56,11 +58,12 @@ export class LogisticsResponseMissionClient {
     private readonly identity: LogisticsIdentityService,
   ) {}
 
-  async getMission(id: string, targetRequestId?: string, forPickup = false): Promise<ResponseMission> {
+  async getMission(id: string, targetRequestId?: string, forPickup = false, forSupplySuggestion = false): Promise<ResponseMission> {
     if (!uuidPattern.test(id)) throw new AppError('SUPPLY_MISSION_NOT_FOUND', { status: 404 });
     const query = new URLSearchParams();
     if (targetRequestId) query.set('request_id', targetRequestId);
     if (forPickup) query.set('for_pickup', 'true');
+    if (forSupplySuggestion) query.set('for_supply_suggestion', 'true');
     let result;
     try {
       const token = await this.identity.serviceToken('response');
@@ -88,6 +91,9 @@ export class LogisticsResponseMissionClient {
     return {
       ...(destination ? { destination } : {}),
       ...(Array.isArray(blocked) ? { blocked_pickup_request_ids: blocked as string[] } : {}),
+      ...(Array.isArray(value.supply_categories) ? { supply_categories: value.supply_categories.filter(
+        (category): category is StatedSupplyCategory => category === 'WATER' || category === 'FOOD',
+      ) } : {}),
       ...(value.external_team === true ? { external_team: true } : {}),
       ...(value.is_routed === true ? { is_routed: true,
       route_state: typeof value.route_state==='string'?value.route_state:undefined,

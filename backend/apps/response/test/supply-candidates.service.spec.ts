@@ -49,11 +49,11 @@ describe('SupplyCandidatesService', () => {
     expect(query.mock.calls[0]![0]).toContain("supplement.payload->>'pending_review'='true'");
   });
 
-  it('projects only the allow-listed fields and never reads the description or contacts', async () => {
+  it('projects only the allow-listed fields and keeps description and contacts private', async () => {
     const { query, service } = setup([row(idA)]);
     const result = await service.list(undefined, undefined);
     const sql = query.mock.calls[0]![0];
-    expect(sql).not.toMatch(/description|reporter_|location|tracking/u);
+    expect(sql).not.toMatch(/reporter_|location|tracking/u);
     expect(result).toEqual({
       items: [{
         request_id: idA,
@@ -68,6 +68,32 @@ describe('SupplyCandidatesService', () => {
       }],
       more: false,
     });
+  });
+
+  it('derives supply hints without sending the approved description', async () => {
+    const { service } = setup([
+      row(idA, { relief_items_text: null, description: 'Tôi ở nhà của anh An. Nhà đã hết nước và thức ăn.' }),
+      row(idB, { relief_items_text: null, description: 'Nước đang dâng, nhà vẫn còn thức ăn.' }),
+      row(idC, { relief_items_text: null, description: 'Còn nước uống nhưng hết đồ ăn.' }),
+    ]);
+    const result = await service.list(undefined, undefined);
+    expect(result.items).toEqual([
+      expect.objectContaining({ relief_items_text: 'nước uống, thực phẩm' }),
+      expect.objectContaining({ relief_items_text: null }),
+      expect.objectContaining({ relief_items_text: 'thực phẩm' }),
+    ]);
+    expect(JSON.stringify(result)).not.toContain('anh An');
+  });
+
+  it.each([
+    ['Cần nước uống nhưng không cần thức ăn.', 'nước uống'],
+    ['Thiếu thức ăn, nước lũ dâng quanh nhà.', 'thực phẩm'],
+    ['Nước và thức ăn đã hết.', 'nước uống, thực phẩm'],
+    ['Đã hết nước, vẫn còn thức ăn.', 'nước uống'],
+  ])('keeps only goods stated as missing in %s', async (description, supplyText) => {
+    const { service } = setup([row(idA, { relief_items_text: null, description })]);
+    const { items } = await service.list(undefined, undefined);
+    expect(items).toEqual([expect.objectContaining({ relief_items_text: supplyText })]);
   });
 
   it('issues read-only SQL only: no admission, lock, version or audit write', async () => {

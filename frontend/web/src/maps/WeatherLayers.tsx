@@ -31,6 +31,7 @@ const GRID_COLS = 8;
 const GRID_ROWS = 6;
 const MIN_GRID_ZOOM = 4;
 const GRID_TTL_MS = 10 * 60 * 1000;
+const STORM_TIMEOUT_MS = 8_000;
 
 type Storm = {
   id: string;
@@ -180,7 +181,6 @@ async function loadStorms(map: L.Map, signal: AbortSignal): Promise<Storm[]> {
         }),
       }).bindPopup(stormPopup(meta)));
     }
-    group.addTo(map);
     storms.push({ ...meta, layer: group });
   }
   return storms;
@@ -322,10 +322,17 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
   useEffect(() => {
     if (!map || !active.storm) { setStorms([]); return; }
     const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(STORM_TIMEOUT_MS)]);
     let loaded: Storm[] = [];
     setLayerStatus('storm', 'loading');
-    loadStorms(map, controller.signal)
-      .then((rows) => { loaded = rows; setStorms(rows); setLayerStatus('storm', 'ready'); })
+    loadStorms(map, signal)
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        loaded = rows;
+        rows.forEach(storm => storm.layer.addTo(map));
+        setStorms(rows);
+        setLayerStatus('storm', 'ready');
+      })
       .catch(() => { if (!controller.signal.aborted) setLayerStatus('storm', 'error'); });
     return () => { controller.abort(); loaded.forEach((s) => s.layer.remove()); setStorms([]); };
   }, [map, active.storm]);
@@ -337,6 +344,8 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
     if (next[key] && key === 'temp') next.wind = false;
     return next;
   });
+  const stormUnavailable = active.storm && status.storm === 'error';
+  const zoomNote = mode && zoomTooFar;
 
   return (
     <>
@@ -356,7 +365,11 @@ export function WeatherLayers({ map, rainOnStart = true, stormOnStart = true }: 
           </button>
         ))}
       </div>
-      {mode && zoomTooFar && <small className="weather-note" role="status">Phóng to bản đồ để xem {mode === 'wind' ? 'gió' : 'nhiệt độ'}.</small>}
+      {(stormUnavailable || zoomNote) && <small className="weather-note" role="status">
+        {stormUnavailable && 'Chưa tải được dữ liệu bão. Tắt rồi bật lại lớp Bão để thử lại.'}
+        {stormUnavailable && zoomNote && ' '}
+        {zoomNote && `Phóng to bản đồ để xem ${mode === 'wind' ? 'gió' : 'nhiệt độ'}.`}
+      </small>}
       <div className="weather-legends">
         {active.rain && status.rain === 'ready' && (
           <div className="weather-legend" aria-label="Chú giải cường độ mưa">

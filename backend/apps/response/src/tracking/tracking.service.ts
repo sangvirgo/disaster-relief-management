@@ -67,7 +67,16 @@ export class TrackingService {
   ): Promise<Record<string, unknown>> {
     this.readRateLimiter.assertAllowed(trackingClientIp(request));
     const row = await this.access.byTrackingCode(trackingCode);
-    return this.trackingView(row);
+    let canClaim = false;
+    if (row.reporter_user_id === null) {
+      try {
+        canClaim = Boolean(await this.sessions.optional(request));
+      } catch (error) {
+        if (!(error instanceof AppError) ||
+            (error.status !== 401 && error.status !== 503 && error.code !== 'PASSWORD_CHANGE_REQUIRED')) throw error;
+      }
+    }
+    return this.trackingView(row, canClaim);
   }
 
   async events(
@@ -283,7 +292,7 @@ export class TrackingService {
     });
   }
 
-  private async trackingView(row: ReporterRequestRow): Promise<Record<string, unknown>> {
+  private async trackingView(row: ReporterRequestRow, canClaim: boolean): Promise<Record<string, unknown>> {
     const timeline = await this.readEvents(this.dataSource, row.id, undefined, 50);
     const subjectRows = await this.dataSource.query(
       `SELECT people_affected,children_count,elderly_count,household_reference_note,location_source,
@@ -305,6 +314,10 @@ export class TrackingService {
     const subject = subjectRows[0];
     const extra = await this.dataSource.query(
       `SELECT decision.reason AS rejection_reason, canonical.tracking_code AS duplicate_of_code,
+              (SELECT e.payload->'previously_reported'->>'description' FROM request_event e
+               WHERE e.request_id=r.id AND e.event_type='REPORTER_SUPPLEMENT'
+                 AND e.payload->'reported_facts' ? 'description'
+               ORDER BY e.occurred_at,e.id LIMIT 1) AS original_description,
               (SELECT e.payload->'approved_facts'->>'description' FROM request_event e
                WHERE e.request_id=r.id AND e.event_type='REQUEST_VERIFIED'
                ORDER BY e.occurred_at,e.id LIMIT 1) AS first_verified_description,
@@ -318,7 +331,7 @@ export class TrackingService {
          ) decision ON true
          LEFT JOIN assistance_request canonical ON canonical.id=r.canonical_request_id
         WHERE r.id=$1`, [row.id],
-    ) as Array<{ rejection_reason: string | null; duplicate_of_code: string | null; first_verified_description?: string | null; rescue_progress?: { active: number; completed: number } }>;
+    ) as Array<{ rejection_reason: string | null; duplicate_of_code: string | null; original_description?: string | null; first_verified_description?: string | null; rescue_progress?: { active: number; completed: number } }>;
     // Only the reporter's own files: staff and mission uploads (another uploader) never appear here.
     const evidence = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata
@@ -332,6 +345,7 @@ export class TrackingService {
       status: row.status,
       version: Number(row.version),
       current_description: row.description,
+      original_description: extra[0]?.original_description ?? null,
       current_household_reference_note: subject?.household_reference_note ?? null,
       current_people_affected: subject?.people_affected == null ? null : Number(subject.people_affected),
       current_children_count: subject?.children_count == null ? null : Number(subject.children_count),
@@ -358,6 +372,7 @@ export class TrackingService {
       ...(row.status === 'REJECTED' && extra[0]?.rejection_reason ? { rejection_reason: extra[0].rejection_reason } : {}),
       ...(row.status === 'DUPLICATE' && extra[0]?.duplicate_of_code ? { duplicate_of_code: extra[0].duplicate_of_code } : {}),
       can_supplement: supplementAllowed(row.status, row.review_lane),
+      can_claim: canClaim,
       evidence: evidence.map((item) => ({
         id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
         checksum: item.checksum, created_at: toIso(item.created_at),

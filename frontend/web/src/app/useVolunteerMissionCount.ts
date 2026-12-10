@@ -4,6 +4,12 @@ import { api, ApiError } from '../api/client';
 export const MISSIONS_UPDATED = 'c48:missions-updated';
 type MissionPage = { items: { id: string }[]; more?: boolean; cursor?: string };
 
+export async function hasVolunteerTeam(userId: string): Promise<boolean> {
+  const query = new URLSearchParams({ limit: '1', member_user_id: userId });
+  const page = await api<{ items: { id: string }[] }>('response', `/teams?${query}`);
+  return page.items.length > 0;
+}
+
 /** Count pending/active missions for the volunteer's teams without retaining mission payloads. */
 export function useVolunteerMissionCount(userId: string | null) {
   const [value, setValue] = useState<{ userId: string; count: number } | null>(null);
@@ -28,6 +34,11 @@ export function useVolunteerMissionCount(userId: string | null) {
       if (!live || running || document.visibilityState === 'hidden') return;
       running = true;
       try {
+        if (!await hasVolunteerTeam(userId!)) {
+          if (live) setValue({ userId: userId!, count: 0 });
+          return;
+        }
+        if (!live) return;
         const [offered, active] = await Promise.all([countView('new'), countView('active')]);
         if (live) setValue({ userId: userId!, count: offered + active });
       } catch (cause) {

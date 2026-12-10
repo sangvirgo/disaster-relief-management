@@ -9,6 +9,7 @@ import { allowedPages, allowedWorkspaces, workspaceLabels } from '../../app/cata
 import { displayHandle, displayUsername, label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
 import { Dropdown } from '../../components/ui/Dropdown';
+import { normalizeTrackingCode } from './trackingInput';
 
 type OwnedRequest = {
   id: string;
@@ -106,8 +107,8 @@ export function CitizenRequests({
       <form className="account-request-search" onSubmit={submitSearch} role="search">
         <label htmlFor="account-request-search-input">Tìm SOS theo mã SOS</label>
         <div className="account-request-search-row">
-          <input id="account-request-search-input" type="search" value={search} maxLength={10}
-            onChange={(event) => { setSearch(event.target.value.toUpperCase()); setSearchError(''); }} placeholder="Nhập mã SOS" autoComplete="off" aria-invalid={Boolean(searchError)} />
+          <input id="account-request-search-input" type="search" value={search}
+            onChange={(event) => { setSearch(normalizeTrackingCode(event.target.value)); setSearchError(''); }} placeholder="Nhập mã SOS" autoComplete="off" aria-invalid={Boolean(searchError)} />
           <button type="submit" className="button secondary" disabled={loading}>Tìm kiếm</button>
           <span className="filter-bar__select" data-static-label>
             <Dropdown value={statusFilter} aria-label="Lọc theo trạng thái SOS"

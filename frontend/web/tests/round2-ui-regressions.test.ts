@@ -4,6 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const source = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 
+test('registration and password changes require a matching confirmation before submission', () => {
+  const auth = source('../src/main.tsx');
+  assert.match(auth, /mode === 'register' \? \['email', 'display_name', 'username', 'password', 'password_confirm'\]/);
+  assert.match(auth, /\(mode === 'register' \|\| mode === 'reset-confirm'\) && \(\s*<label className="auth-field">\s*<span>Nhập lại mật khẩu/);
+  assert.match(auth, /confirmPasswordError = getPasswordConfirmationError\(newPassword, confirmPassword\)/);
+  assert.match(auth, /hasInvalidFields = Boolean\(oldPasswordError \|\| newPasswordError \|\| confirmPasswordError\)/);
+});
+
 test('every submitted SOS offers manual verification, alongside fast-track when available', () => {
   const coordinator = source('../src/features/coordinator/Coordinator.tsx');
   assert.match(coordinator, /const startVerification = detail\?\.status === 'SUBMITTED' \? secondaryCommand\(\{[^}]*title: 'Bắt đầu xác minh',[\s\S]*?\/start-verification/);

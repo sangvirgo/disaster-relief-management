@@ -12,6 +12,7 @@ import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import type { components as ResponseComponents } from '../../api/generated/response';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { toast } from '../../components/toast';
+import { trackingLocationChanged } from './trackingInput';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'];
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
@@ -77,7 +78,6 @@ export function TrackingActions({
   const [elderly, setElderly] = useState(countInput(baseline.elderly));
   const [danger, setDanger] = useState(baseline.danger);
   const [supplementPoint, setSupplementPoint] = useState<Point | null>(baseline.location);
-  const [locationTouched, setLocationTouched] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsCapturedAt, setGpsCapturedAt] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -85,6 +85,7 @@ export function TrackingActions({
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [claimUnavailable, setClaimUnavailable] = useState(false);
   const [supplementTouched, setSupplementTouched] = useState<Record<string, boolean>>({});
   const [supplementAttempted, setSupplementAttempted] = useState(false);
   const supplementKey = useRef<string | null>(null);
@@ -111,7 +112,8 @@ export function TrackingActions({
   const childrenChanged = countChanged(children, baseline.children);
   const elderlyChanged = countChanged(elderly, baseline.elderly);
   const dangerChanged = danger !== baseline.danger;
-  const hasSupplementChanges = Boolean(descriptionChanged || peopleChanged || childrenChanged || elderlyChanged || dangerChanged || locationTouched);
+  const changedPoint = trackingLocationChanged(supplementPoint, baseline.location) ? supplementPoint : null;
+  const hasSupplementChanges = descriptionChanged || peopleChanged || childrenChanged || elderlyChanged || dangerChanged || Boolean(changedPoint);
   const hasSubmission = hasSupplementChanges || Boolean(file);
   const supplementInvalid = Boolean(descriptionError || peopleError || childrenError || elderlyError || vulnerableTotalError);
   useUnsavedWork(hasSubmission, 'Có thông tin SOS chưa gửi. Rời trang có thể làm mất nội dung này. Bạn vẫn muốn rời đi?');
@@ -136,8 +138,8 @@ export function TrackingActions({
             ...(childrenChanged ? { children_count: nextChildren } : {}),
             ...(elderlyChanged ? { elderly_count: nextElderly } : {}),
             ...(dangerChanged ? { reporter_declared_danger: danger } : {}),
-            ...(locationTouched && supplementPoint ? { location: {
-              type: 'Point', coordinates: [supplementPoint.longitude, supplementPoint.latitude],
+            ...(changedPoint ? { location: {
+              type: 'Point', coordinates: [changedPoint.longitude, changedPoint.latitude],
               source: gpsCapturedAt ? 'GPS' : 'MANUAL_PIN',
               ...(gpsCapturedAt ? { accuracy_m: gpsAccuracy, captured_at: gpsCapturedAt } : {}),
             } } : {}),
@@ -151,9 +153,8 @@ export function TrackingActions({
           children: childrenChanged ? nextChildren : baseline.children,
           elderly: elderlyChanged ? nextElderly : baseline.elderly,
           danger,
-          location: locationTouched && supplementPoint ? supplementPoint : baseline.location,
+          location: changedPoint ?? baseline.location,
         });
-        setLocationTouched(false);
         locationAttempt.current++;
         setGpsAccuracy(null);
         setGpsCapturedAt(null);
@@ -200,7 +201,6 @@ export function TrackingActions({
       ({ coords, timestamp }) => {
         if (attempt !== locationAttempt.current) return;
         setSupplementPoint({ longitude: coords.longitude, latitude: coords.latitude });
-        setLocationTouched(true);
         setGpsAccuracy(coords.accuracy);
         setGpsCapturedAt(new Date(timestamp).toISOString());
         supplementKey.current = null;
@@ -219,9 +219,16 @@ export function TrackingActions({
         body: { tracking_code: code.trim() },
         idempotencyKey: newCommandKey(),
       });
+      setClaimUnavailable(true);
       toast.success('Yêu cầu đã được gắn với tài khoản. Từ lần tra cứu tiếp theo, hãy dùng tài khoản của bạn.');
+      await onUpdated().catch(() => undefined);
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'Chưa gắn được yêu cầu với tài khoản.');
+      if (cause instanceof ApiError && cause.code === 'ALREADY_CLAIMED') {
+        setClaimUnavailable(true);
+        setMessage('Không thể gắn yêu cầu này vào tài khoản.');
+      } else {
+        setMessage(cause instanceof Error ? cause.message : 'Chưa gắn được yêu cầu với tài khoản.');
+      }
     } finally {
       setBusy(false);
     }
@@ -252,7 +259,7 @@ export function TrackingActions({
               }}
               onBlur={() => setSupplementTouched((current) => ({ ...current, description: true }))}
             />
-            <small>Mô tả đã ghi nhận được điền sẵn. Nội dung gửi mới sẽ thay thế mô tả hiện tại; nếu để trống, mô tả cũ được giữ nguyên. Hãy giữ lại các chi tiết còn đúng như người mắc kẹt, người cần dìu và lối tiếp cận.</small>
+            <small>Hãy giữ lại các chi tiết còn đúng khi chỉnh sửa. Điều phối viên có thể đối chiếu cả mô tả trước và nội dung bạn gửi.</small>
             {(supplementAttempted || supplementTouched.description) && descriptionError && <small className="field-error" role="alert">{descriptionError}</small>}
           </label>
           <div className="sos-people-counts">
@@ -333,7 +340,7 @@ export function TrackingActions({
             <span>Có nguy hiểm tính mạng cần báo ngay</span>
           </label>
           <details className="tracking-location-edit" open={locationOpen} onToggle={event => setLocationOpen(event.currentTarget.open)}>
-            <summary>Thay đổi vị trí cần hỗ trợ{supplementPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
+            <summary>Thay đổi vị trí cần hỗ trợ{changedPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
             <p>Chỉ dùng vị trí hiện tại nếu bạn đang ở nơi cần hỗ trợ. Khi báo hộ, chọn vị trí của người cần hỗ trợ trên bản đồ.</p>
             <button type="button" className="button secondary" onClick={locateSupplement}>
               Dùng vị trí hiện tại
@@ -344,7 +351,6 @@ export function TrackingActions({
               onSelect={(point) => {
                 locationAttempt.current++;
                 setSupplementPoint(point ?? baseline.location);
-                setLocationTouched(Boolean(point));
                 setGpsAccuracy(null);
                 setGpsCapturedAt(null);
                 supplementKey.current = null;
@@ -352,7 +358,7 @@ export function TrackingActions({
             />}
             {supplementPoint && (
               <p role="status">
-                {locationTouched ? 'Vị trí mới đã chọn' : 'Vị trí đang ghi nhận'}: {supplementPoint.latitude.toFixed(6)},{' '}
+                {changedPoint ? 'Vị trí mới đã chọn' : 'Vị trí đang ghi nhận'}: {supplementPoint.latitude.toFixed(6)},{' '}
                 {supplementPoint.longitude.toFixed(6)}
               </p>
             )}
@@ -386,7 +392,7 @@ export function TrackingActions({
       )}
       {message && <p className="notice" role="status">{message}</p>}
       </DetailSurface>}
-      {canClaim && (
+      {canClaim && !claimUnavailable && (
         <button className="button secondary" type="button" onClick={claim} disabled={busy}>
           Gắn yêu cầu với tài khoản
         </button>

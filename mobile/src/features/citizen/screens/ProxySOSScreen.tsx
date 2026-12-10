@@ -27,7 +27,7 @@ import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { PendingProxySOSCommand, StorageService } from '../../../utils/secureStore';
 import { THEME } from '../../../constants/theme';
-import { isValidPhone, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosWeatherCard } from '../components/SosWeatherCard';
@@ -156,7 +156,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const beneficiaryPhoneError = (value: string) => {
     if (value.length > 32) return 'Số điện thoại không được vượt quá 32 ký tự.';
     if (!value.trim()) return undefined;
-    return isValidPhone(value) ? undefined : 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
+    return getPhoneFormatError(value);
   };
   const alternateContactNameError = (value: string) => value.length > 200
     ? 'Tên người liên hệ dự phòng không được vượt quá 200 ký tự.'

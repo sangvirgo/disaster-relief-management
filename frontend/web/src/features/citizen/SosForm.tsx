@@ -14,6 +14,7 @@ import { confirmAction } from '../../components/confirmAction';
 import { Card } from '../../components/ui/Card';
 import { clearSosDraft, readSosDraft, writeSosDraft, type SosDraft } from './sosDraft';
 import { shouldShowClientValidation } from './sosFormValidation';
+import { getPhoneFormatError } from './contactPhone';
 
 // Versioned demo catalog: docs/backend/seed/seed-response.sql (2026-10-18).
 // Replace with a public category contract before non-demo deployment.
@@ -191,11 +192,8 @@ export function SosForm({
       errors.phone = 'Số điện thoại liên hệ là bắt buộc khi gửi SOS ẩn danh.';
     for (const [field, value] of [['phone', phone], ['beneficiaryPhone', beneficiaryPhone], ['alternatePhone', alternatePhone]] as const) {
       if (!value.trim()) continue;
-      const normalizedPhone = value.trim().replace(/[ ()-]/g, '');
-      if (value.length > 32)
-        errors[field] = 'Số điện thoại không được vượt quá 32 ký tự.';
-      else if (!/^\+?[0-9]{8,15}$/.test(normalizedPhone))
-        errors[field] = 'Số điện thoại cần có 8–15 chữ số; có thể thêm dấu + ở đầu.';
+      const error = value.length > 32 ? 'Số điện thoại không được vượt quá 32 ký tự.' : getPhoneFormatError(value);
+      if (error) errors[field] = error;
     }
     const lon = Number(longitude), lat = Number(latitude);
     if (!longitude || !latitude) errors.location = 'Đặt ghim trên bản đồ và chờ 5 giây để tự xác nhận vị trí.';

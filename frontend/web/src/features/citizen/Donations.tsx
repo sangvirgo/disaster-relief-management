@@ -26,6 +26,7 @@ import './donation-detail.css';
 import { toast } from '../../components/toast';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { DonationContributions } from './DonationContributions';
+import { getPhoneFormatError, normalizePhone } from './contactPhone';
 
 type DriveItem = {
   item_id: string;
@@ -210,11 +211,10 @@ export function Donations({ user }: { user: Me | null }) {
   const declarationErrors: Record<string, string> = {};
   if (!donorName.trim()) declarationErrors.donorName = 'Họ tên người đóng góp là bắt buộc.';
   else if (donorName.length > 200) declarationErrors.donorName = 'Họ tên không được vượt quá 200 ký tự.';
-  const normalizedDonorPhone = donorPhone.trim().replace(/[ ()-]/g, '');
-  if (!normalizedDonorPhone) declarationErrors.donorPhone = 'Số điện thoại người đóng góp là bắt buộc.';
-  else if (donorPhone.length > 32) declarationErrors.donorPhone = 'Số điện thoại không được vượt quá 32 ký tự.';
-  else if (!/^\+?[0-9]{8,15}$/.test(normalizedDonorPhone))
-    declarationErrors.donorPhone = 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
+  const normalizedDonorPhone = normalizePhone(donorPhone);
+  const donorPhoneError = !normalizedDonorPhone ? 'Số điện thoại người đóng góp là bắt buộc.'
+    : donorPhone.length > 32 ? 'Số điện thoại không được vượt quá 32 ký tự.' : getPhoneFormatError(donorPhone);
+  if (donorPhoneError) declarationErrors.donorPhone = donorPhoneError;
   const hasPositiveQuantity = Boolean(selected?.items.some((item) => Number(quantities[item.item_id]) > 0));
   for (const item of selected?.items || []) {
     const value = (quantities[item.item_id] || '').trim();

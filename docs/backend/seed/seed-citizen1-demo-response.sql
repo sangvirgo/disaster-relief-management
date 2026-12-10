@@ -1,5 +1,5 @@
 -- Demo SOS owned by nguoidan1 for the 12-minute defense, in every state the demo needs. Synthetic records only.
--- Additive and idempotent (rows whose tracking code already exists are skipped). Run after the central demo seed.
+-- Additive and idempotent. Existing requests are preserved, and missing rejection audit records are backfilled. Run after the central demo seed.
 --
 -- The tracking code is the note. Letters say what the SOS is for; read TEST_ACCOUNTS.md (section 3) before the demo.
 --   GHEPDN0001-00004  Da Nang, TRIAGED floods within ~600 m: group A to MERGE into one route (0001 is the only P1, 0004 is a spare)
@@ -120,6 +120,37 @@ SELECT s.verified_id, s.request_id, 'VERIFIED', 'CONTACT_CONFIRMED', '00000000-0
 
 UPDATE assistance_request r SET verification_revision = s.verified_id
   FROM c1_sos s WHERE r.id = s.request_id AND s.status IN ('VERIFIED', 'TRIAGED', 'RESOLVED');
+
+-- Match the deterministic fixture ID even on an additive reseed, without changing request state.
+CREATE TEMP TABLE c1_rejection ON COMMIT DROP AS
+SELECT r.id AS request_id,
+       '00000000-0000-4000-8000-000000000102'::uuid AS reviewer_id,
+       'Báo cáo thử nghiệm, không có sự cố thực tế.'::text AS reason,
+       r.received_at + interval '1 minute' AS decided_at,
+       overlay(overlay(md5('c48-nguoidan1-rejection-decision-' || s.code) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS decision_id,
+       overlay(overlay(md5('c48-nguoidan1-rejection-event-' || s.code) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS event_id
+  FROM c1_case s JOIN assistance_request r
+    ON r.tracking_code = s.code AND r.id =
+      overlay(overlay(md5('c48-nguoidan1-request-' || s.code) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid
+ WHERE s.code = 'STEP000007' AND r.status = 'REJECTED';
+
+INSERT INTO verification_decision (id, request_id, outcome, reviewer_user_id, reason, reason_kind, decided_at)
+SELECT decision_id, request_id, 'REJECTED', reviewer_id, reason, 'CLEARLY_INVALID', decided_at
+  FROM c1_rejection s
+ WHERE NOT EXISTS (SELECT 1 FROM verification_decision d WHERE d.request_id = s.request_id AND d.outcome = 'REJECTED')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility, from_status, to_status, reason, payload, occurred_at)
+SELECT s.event_id, s.request_id, d.reviewer_user_id, 'REQUEST_REJECTED', 'REPORTER', 'SUBMITTED', 'REJECTED', d.reason,
+       jsonb_build_object('public_text_code', 'REQUEST_REJECTED', 'decision_id', d.id, 'reason_kind', d.reason_kind, 'seed_fixture', true),
+       d.decided_at
+  FROM c1_rejection s
+ CROSS JOIN LATERAL (
+   SELECT id, reviewer_user_id, reason, reason_kind, decided_at FROM verification_decision
+    WHERE request_id = s.request_id AND outcome = 'REJECTED' ORDER BY decided_at DESC, id DESC LIMIT 1
+ ) d
+ WHERE NOT EXISTS (SELECT 1 FROM request_event e WHERE e.request_id = s.request_id AND e.event_type = 'REQUEST_REJECTED')
+ON CONFLICT (id) DO NOTHING;
 
 -- ---------- backup external teams around every SOS group (names carry the group code) ----------
 -- Each group has at least two rescue-capable teams within about 1 km, saved just now, so dispatch and routing never run dry

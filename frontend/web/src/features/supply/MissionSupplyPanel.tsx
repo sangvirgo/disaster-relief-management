@@ -12,7 +12,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { timeLabel } from '../../i18n/labels';
 import { quantityInput } from '../../i18n/quantity';
 import { prepareSupplyLines, validSupplyQuantity } from './supplyDraft';
-import { readSupplyDraft, writeSupplyDraft, clearSupplyDraft } from './supplySessionDraft';
+import { readSupplyDraft, writeSupplyDraft, clearSupplyDraft, refreshSupplyDraft, type SupplySessionLine } from './supplySessionDraft';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import {
@@ -28,11 +28,9 @@ interface CatalogItem {
   scale: number;
 }
 
-interface DraftLine {
-  item_id: string;
+interface DraftLine extends SupplySessionLine {
   item_name: string;
   unit_name: string;
-  quantity: string;
   basis?: SuggestionBasis;
 }
 
@@ -156,6 +154,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
 }
 
 function SupplySettlement({ supply, missionStatus, onChanged }: { supply: SupplyTeamRequest; missionStatus: string; onChanged: () => void }) {
+  const deliveryNoteHint = useId();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -175,7 +174,10 @@ function SupplySettlement({ supply, missionStatus, onChanged }: { supply: Supply
   return <div className="form-stack">
     <p>{returnOnly ? `Gửi yêu cầu trả hàng và mang hàng chưa giao về ${supply.warehouse.name} để kho kiểm đếm, xác nhận. SOS chỉ có thể kết thúc sau khi hàng được xử lý.`
       : `Xác nhận đã giao hàng hoặc yêu cầu trả hàng chưa giao về ${supply.warehouse.name}.`}</p>
-    <label>{returnOnly ? 'Lý do trả hàng' : 'Ghi nhận giao hoặc trả hàng'}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} /></label>
+    <label>{returnOnly ? 'Lý do trả hàng (bắt buộc)' : 'Ghi chú giao hoặc trả hàng (bắt buộc)'}
+      <textarea required aria-describedby={deliveryNoteHint} value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} />
+      <small id={deliveryNoteHint}>{returnOnly ? 'Nêu lý do mang hàng về kho.' : 'Ghi rõ hàng đã bàn giao cho ai hoặc lý do trả hàng về kho.'}</small>
+    </label>
     <div className="button-row">
       {!returnOnly && <Button disabled={busy || !reason.trim() || !['ON_SCENE', 'COMPLETED'].includes(missionStatus)} onClick={() => void settle('deliver')}>Xác nhận đã giao hàng</Button>}
       <Button variant={returnOnly ? 'primary' : 'secondary'} disabled={busy || !reason.trim()} onClick={() => void settle('returns')}>Yêu cầu trả hàng về kho</Button>
@@ -270,6 +272,8 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
   const [restored, setRestored] = useState(false);
+  const [refreshedDraft, setRefreshedDraft] = useState(false);
+  const [draftEdited, setDraftEdited] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -298,11 +302,14 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
         setCatalog(catalogItems);
         const draft = readSupplyDraft(userId, missionId);
         if (draft && lookupRevision === 0) {
-          setLines(draft.map(line => {
+          const refreshed = refreshSupplyDraft(draft, suggestion.status === 'fulfilled'
+            ? suggestion.value.lines.map(line => ({ ...line, quantity: quantityInput(line.quantity) })) : []);
+          setLines(refreshed.map(line => {
             const item = catalogItems.find(item => item.id === line.item_id);
             return { ...line, item_name: item?.name ?? 'Vật phẩm không còn trong danh mục', unit_name: item?.unit_name ?? '' };
           }));
           setRestored(true);
+          setRefreshedDraft(refreshed.some((line, index) => line.quantity !== draft[index].quantity));
         }
       }
       else setCatalogFailed(true);
@@ -311,24 +318,26 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
     return () => { live = false; };
   }, [missionId, userId, lookupRevision]);
   useEffect(() => {
-    if (!loading && !catalogFailed) setSaved(writeSupplyDraft(userId, missionId, lines));
-  }, [lines, loading, catalogFailed, userId, missionId]);
+    if (draftEdited && !loading && !catalogFailed) setSaved(writeSupplyDraft(userId, missionId, lines));
+  }, [draftEdited, lines, loading, catalogFailed, userId, missionId]);
 
   const scaleOf = (itemId: string) => catalog.find((item) => item.id === itemId)?.scale ?? -1;
   const quantityError = (line: DraftLine) => scaleOf(line.item_id) < 0 ? 'Chưa tải được đơn vị vật phẩm. Hãy thử tải lại danh mục.'
     : validSupplyQuantity(line.quantity, scaleOf(line.item_id)) ? '' : Number(line.quantity) > 1000 ? 'Mỗi vật phẩm cho một SOS tối đa 1.000 đơn vị.'
-      : scaleOf(line.item_id) === 0 ? 'Nhập số nguyên lớn hơn 0.' : `Nhập số lớn hơn 0, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
+      : scaleOf(line.item_id) === 0 ? 'Nhập số nguyên từ 0 đến 1.000.' : `Nhập số từ 0 đến 1.000, tối đa ${scaleOf(line.item_id)} chữ số thập phân.`;
   const available = catalog.filter((item) => !lines.some((line) => line.item_id === item.id));
 
   function update(index: number, quantity: string) {
-    setLines((current) => current.map((line, at) => (at === index ? { ...line, quantity: quantity.replace(',', '.') } : line)));
+    setLines((current) => current.map((line, at) => (at === index ? { ...line, quantity: quantity.replace(',', '.'), edited: true } : line)));
+    setDraftEdited(true);
     forgetCommandKey(`supply-create:${missionId}`);
   }
 
   function add(itemId: string) {
     const item = catalog.find((candidate) => candidate.id === itemId);
     if (!item) return;
-    setLines((current) => [...current, { item_id: item.id, item_name: item.name, unit_name: item.unit_name, quantity: '1' }]);
+    setLines((current) => [...current, { item_id: item.id, item_name: item.name, unit_name: item.unit_name, quantity: '0', edited: true }]);
+    setDraftEdited(true);
     setAdding('');
     forgetCommandKey(`supply-create:${missionId}`);
   }
@@ -337,7 +346,7 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
     event.preventDefault();
     const prepared = prepareSupplyLines(lines, scaleOf);
     const chosen = prepared.lines;
-    if (!chosen) { setError(lines.length ? 'Kiểm tra các số lượng được đánh dấu bên dưới. Chưa có mặt hàng nào được gửi.' : 'Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.'); return; }
+    if (!chosen) { setError(prepared.invalidItemIds.length ? 'Kiểm tra các số lượng được đánh dấu bên dưới. Chưa có mặt hàng nào được gửi.' : 'Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -359,11 +368,12 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
   if (loading) return <Skeleton rows={3} label="Đang chuẩn bị danh sách gợi ý…" />;
   return (
     <form className="supply-form" onSubmit={submit}>
-      {saved && <p className="supply-open__hint" role="status">{restored ? 'Đã khôi phục bản nháp.' : 'Đã lưu bản nháp trong phiên này.'} Số lượng chưa được gửi tới kho.</p>}
+      {(saved || restored) && <p className="supply-open__hint" role="status">{restored ? 'Đã khôi phục bản nháp.' : 'Đã lưu bản nháp trong phiên này.'} {refreshedDraft && 'Số lượng chưa chỉnh đã được cập nhật theo gợi ý mới. '}Số lượng chưa được gửi tới kho.</p>}
       <p className="muted">
         {restored ? 'Kiểm tra lại số lượng trong bản nháp trước khi gửi.' : lines.some((line) => line.basis)
           ? 'Danh sách được gợi ý sẵn từ thông tin SOS. Hãy kiểm tra và sửa số lượng theo thực tế trước khi gửi.'
           : 'Chưa có gợi ý cho SOS này. Thêm các mặt hàng đội cần mang theo.'}
+        {' Chỉ gửi các mặt hàng có số lượng lớn hơn 0.'}
         {onBehalf && ' Bạn đang gửi yêu cầu thay cho đội.'}
       </p>
       {lines.length > 0 && (
@@ -382,7 +392,11 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
                 </div>
               </label>
               <Button type="button" variant="ghost" size="sm" aria-label={`Xóa ${line.item_name}`}
-                onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>Xóa</Button>
+                onClick={() => {
+                  setLines((current) => current.filter((_, at) => at !== index));
+                  setDraftEdited(true);
+                  forgetCommandKey(`supply-create:${missionId}`);
+                }}>Xóa</Button>
               {quantityError(line) && <small id={`${addId}-${line.item_id}-error`} className="field-error supply-form__line-error">{quantityError(line)}</small>}
             </li>
           ))}
@@ -405,9 +419,9 @@ function RequestForm({ missionId, userId, onBehalf, onCancel, onCreated }: {
       <p className="supply-open__hint">Yêu cầu được gửi tới kho do hệ thống chọn. Nhân viên kho soạn hàng; đội trưởng dùng mã nhận hàng để xác nhận bàn giao tại kho.</p>
       <div className="supply-open__actions">
         <Button type="button" variant="secondary" onClick={onCancel}>Hủy</Button>
-        <Button type="submit" loading={busy} disabled={!lines.length}>Gửi yêu cầu</Button>
+        <Button type="submit" loading={busy} disabled={!lines.some(line => Number(line.quantity) > 0)}>Gửi yêu cầu</Button>
       </div>
-      {!lines.length && <small className="field-error" role="status">Thêm ít nhất một vật phẩm để gửi yêu cầu.</small>}
+      {!lines.some(line => Number(line.quantity) > 0) && <small className="field-error" role="status">Nhập số lượng lớn hơn 0 cho ít nhất một vật phẩm để gửi yêu cầu.</small>}
     </form>
   );
 }

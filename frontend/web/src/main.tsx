@@ -25,6 +25,7 @@ import {
   verifyEmail,
   type Me,
 } from './auth/session';
+import { getPasswordConfirmationError } from './auth/passwordConfirmation';
 import {
   allowedPages,
   allowedWorkspaces,
@@ -41,6 +42,7 @@ import { canManageCampaignOperations, hasSystemOperationsGrant, operationsAssetV
 import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
 import { TrackingProgress } from './features/citizen/TrackingProgress';
+import { normalizeTrackingCode } from './features/citizen/trackingInput';
 import { clearAllSosDrafts } from './features/citizen/sosDraft';
 import { clearAllCountDrafts } from './features/operations/countDraft';
 import { clearAllMissionDrafts } from './features/volunteer/missionDraft';
@@ -237,8 +239,8 @@ function AuthModal({
       else if (password.length < 10) invalid.password = 'Mật khẩu mới cần ít nhất 10 ký tự.';
       else if (password.length > 256) invalid.password = 'Mật khẩu mới không được vượt quá 256 ký tự.';
       else if (commonPasswords.has(password.toLowerCase())) invalid.password = 'Mật khẩu quá phổ biến. Hãy chọn mật khẩu khó đoán hơn.';
-      if (!passwordConfirm) invalid.password_confirm = 'Vui lòng nhập lại mật khẩu mới.';
-      else if (passwordConfirm !== password) invalid.password_confirm = 'Mật khẩu xác nhận chưa khớp.';
+      const confirmationError = getPasswordConfirmationError(password, passwordConfirm);
+      if (confirmationError) invalid.password_confirm = confirmationError;
       return invalid;
     }
     if (mode === 'register') {
@@ -248,6 +250,8 @@ function AuthModal({
         invalid.email = 'Vui lòng nhập địa chỉ email hợp lệ để nhận mã xác thực.';
       if (!displayName.trim()) invalid.display_name = 'Họ và tên là bắt buộc.';
       else if (displayName.length > 200) invalid.display_name = 'Họ và tên không được vượt quá 200 ký tự.';
+      const confirmationError = getPasswordConfirmationError(password, passwordConfirm);
+      if (confirmationError) invalid.password_confirm = confirmationError;
     }
     if (!username.trim()) invalid.username = 'Tên đăng nhập là bắt buộc.';
     else if (username.length > 64) invalid.username = 'Tên đăng nhập không được vượt quá 64 ký tự.';
@@ -267,7 +271,7 @@ function AuthModal({
   const activeAuthFields = mode === 'verify' ? ['otp']
     : mode === 'reset-request' ? ['email']
       : mode === 'reset-confirm' ? ['otp', 'password', 'password_confirm']
-        : mode === 'register' ? ['email', 'display_name', 'username', 'password']
+        : mode === 'register' ? ['email', 'display_name', 'username', 'password', 'password_confirm']
           : ['username', 'password'];
   const hasAuthErrors = activeAuthFields.some((field) => Boolean(authErrors[field] || authValidationErrors[field]));
   function authErrorFor(field: string, value: string) {
@@ -600,7 +604,7 @@ function AuthModal({
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      setAuthErrors((current) => ({ ...current, password: '' }));
+                      setAuthErrors((current) => ({ ...current, password: '', password_confirm: '' }));
                       setAuthTouched((current) => ({ ...current, password: true }));
                     }}
                     onBlur={() => setAuthTouched((current) => ({ ...current, password: true }))}
@@ -614,9 +618,9 @@ function AuthModal({
                 )}
               </label>
             )}
-            {mode === 'reset-confirm' && (
+            {(mode === 'register' || mode === 'reset-confirm') && (
               <label className="auth-field">
-                <span>Nhập lại mật khẩu mới <span className="required-mark" aria-hidden="true">*</span></span>
+                <span>Nhập lại mật khẩu{mode === 'reset-confirm' ? ' mới' : ''} <span className="required-mark" aria-hidden="true">*</span></span>
                 <input
                   required
                   type="password"
@@ -631,7 +635,7 @@ function AuthModal({
                   }}
                   onBlur={() => setAuthTouched((current) => ({ ...current, password_confirm: true }))}
                   autoComplete="new-password"
-                  placeholder="Nhập lại mật khẩu mới"
+                  placeholder="Nhập lại mật khẩu"
                 />
                 {authErrorFor('password_confirm', passwordConfirm) && (
                   <small className="field-error" role="alert">{authErrorFor('password_confirm', passwordConfirm)}</small>
@@ -767,6 +771,7 @@ function PasswordChange({
 }) {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -777,11 +782,12 @@ function PasswordChange({
   const newPasswordError = !newPassword ? 'Mật khẩu mới là bắt buộc.'
     : newPassword.length < 10 ? 'Mật khẩu mới cần ít nhất 10 ký tự.'
       : newPassword.length > 256 ? 'Mật khẩu mới không được vượt quá 256 ký tự.' : '';
-  const hasInvalidFields = Boolean(oldPasswordError || newPasswordError);
+  const confirmPasswordError = getPasswordConfirmationError(newPassword, confirmPassword);
+  const hasInvalidFields = Boolean(oldPasswordError || newPasswordError || confirmPasswordError);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setTouched({ oldPassword: true, newPassword: true });
+    setTouched({ oldPassword: true, newPassword: true, confirmPassword: true });
     if (hasInvalidFields) return;
     setBusy(true);
     setError('');
@@ -847,6 +853,25 @@ function PasswordChange({
           <PasswordVisibilityButton visible={showNewPassword} onToggle={() => setShowNewPassword((value) => !value)} />
           </span>
           {touched.newPassword && newPasswordError && <small className="field-error" role="alert">{newPasswordError}</small>}
+        </label>
+        <label>
+          <span>Nhập lại mật khẩu mới <span className="required-mark" aria-hidden="true">*</span></span>
+          <input
+            type="password"
+            required
+            minLength={10}
+            maxLength={256}
+            aria-invalid={Boolean(touched.confirmPassword && confirmPasswordError)}
+            value={confirmPassword}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              setTouched((current) => ({ ...current, confirmPassword: true }));
+            }}
+            onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))}
+            autoComplete="new-password"
+            placeholder="Nhập lại mật khẩu mới"
+          />
+          {touched.confirmPassword && confirmPasswordError && <small className="field-error" role="alert">{confirmPasswordError}</small>}
         </label>
         {error && (
           <p className="notice error" role="alert">
@@ -984,12 +1009,11 @@ function Tracking({
               name="tracking_code"
               type="text"
               inputMode="text"
-              maxLength={10}
               placeholder="Nhập mã SOS đã nhận"
               aria-invalid={Boolean((lookupAttempted || lookupTouched.code) && lookupError)}
               value={code}
               onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
+                setCode(normalizeTrackingCode(e.target.value));
                 setLookupTouched((current) => ({ ...current, code: true }));
                 invalidateLookup();
               }}
@@ -1024,7 +1048,7 @@ function Tracking({
           updating={updatingSos}
           setUpdating={setUpdatingSos}
           code={verified.code}
-          canClaim={Boolean(user) && !initialCode}
+          canClaim={Boolean(user && data.can_claim)}
           onUpdated={refreshTracking}
         />
       )}

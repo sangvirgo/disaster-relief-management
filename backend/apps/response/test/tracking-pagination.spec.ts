@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { decodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { AppError } from '@c48/technical/errors/errors';
 import { TrackingService } from '../src/tracking/tracking.service';
 
 const requestId = '00000000-0000-4000-8000-000000000001';
@@ -21,10 +22,49 @@ function makeService(rows: unknown[]) {
     service: new TrackingService(dataSource as never, {} as never, access as never, sessions as never, {} as never, {} as never),
     dataSource,
     access,
+    sessions,
   };
 }
 
 describe('reporter keyset pagination', () => {
+  it.each([
+    [null, { userId: 'caller' }, true],
+    ['caller', { userId: 'caller' }, false],
+    ['someone-else', { userId: 'caller' }, false],
+    [null, null, false],
+    [null, new AppError('IDENTITY_UNAVAILABLE', { status: 503 }), false],
+  ])('returns claimability without identifying the current owner (%s)', async (owner, session, canClaim) => {
+    const { service, access, sessions } = makeService([]);
+    access.byTrackingCode.mockResolvedValue({
+      id: requestId, tracking_code: '01HJKMNPQR', reporter_user_id: owner,
+      status: 'SUBMITTED', version: 1, received_at: publicTime,
+    });
+    if (session instanceof AppError) sessions.optional.mockRejectedValue(session);
+    else sessions.optional.mockResolvedValue(session);
+
+    const view = await service.track('01HJKMNPQR', {} as never);
+
+    expect(view.can_claim).toBe(canClaim);
+    expect(view).not.toHaveProperty('reporter_user_id');
+    expect(JSON.stringify(view)).not.toContain('someone-else');
+  });
+
+  it('keeps the original description separate from the latest report', async () => {
+    const { service, access, dataSource } = makeService([]);
+    access.byTrackingCode.mockResolvedValue({
+      id: requestId, tracking_code: '01HJKMNPQR', reporter_user_id: 'caller',
+      status: 'VERIFYING', version: 4, received_at: publicTime, description: 'Nước đã dâng tới tầng hai.',
+    });
+    dataSource.query.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ original_description: 'Gia đình đang ở trên gác.' }]);
+
+    const view = await service.track('01HJKMNPQR', {} as never);
+
+    expect(view.original_description).toBe('Gia đình đang ở trên gác.');
+    expect(view.current_description).toBe('Nước đã dâng tới tầng hai.');
+  });
+
   it('returns current-cycle mission progress separately from request status without staff data', async () => {
     const { service, dataSource } = makeService([{ id: requestId, tracking_code: '01HJKMNPQR', status: 'TRIAGED',
       received_at: publicTime, cursor_received_at: exactTime, rescue_progress: { active: 0, completed: 1 },

@@ -10,6 +10,7 @@ type Event = { event_type: string; public_text_code?: string | null; occurred_at
 type Tracking = {
   tracking_code: string; status: string; received_at: string; timeline: Event[];
   current_description?: string | null; rejection_reason?: string; duplicate_of_code?: string; rescue_progress?: RescueProgress;
+  original_description?: string | null;
 };
 
 const STEPS: Array<{ title: string; statuses: string[] }> = [
@@ -49,6 +50,7 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
   const eventRank: Record<string, number> = { REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3 };
   const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || (eventRank[b.event_type] || 0) - (eventRank[a.event_type] || 0));
   const latest = events[0];
+  const original = data.original_description !== data.current_description ? data.original_description : null;
   async function copy() {
     try { await navigator.clipboard.writeText(data.tracking_code); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
     catch { setCopied(false); }
@@ -83,13 +85,16 @@ export function TrackingProgress({ data, onBack, onUpdate }: { data: Tracking; o
     {data.status === 'REJECTED' && data.rejection_reason && <p className="notice">Lý do từ chối: {data.rejection_reason}</p>}
 
     <div className="tracking-columns">
-      {data.current_description && <div className="tracking-situation">
-        <h3>Tình huống đang ghi nhận</h3>
-        <div id="tracking-current-description" className={expanded ? '' : 'tracking-description-clamp'}>{data.current_description.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
-          const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
-          return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : part}</p>;
-        })}</div>
-        {(data.current_description.length > 100 || /\n/.test(data.current_description)) && <button type="button" className="tracking-text-action" aria-expanded={expanded} aria-controls="tracking-current-description" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn' : 'Xem đầy đủ'}</button>}
+      {(data.current_description || original) && <div className="tracking-situation">
+        {data.current_description && <>
+          <h3>Tình huống đang ghi nhận</h3>
+          <div id="tracking-current-description" className={expanded ? '' : 'tracking-description-clamp'}>{data.current_description.split(/(?=Cập nhật\s*:)/iu).map((part, index) => {
+            const update = part.match(/^(Cập nhật\s*:)([\s\S]*)$/iu);
+            return <p key={index}>{update ? <><strong>Cập nhật:</strong>{update[2]}</> : part}</p>;
+          })}</div>
+          {(data.current_description.length > 100 || /\n/.test(data.current_description)) && <button type="button" className="tracking-text-action" aria-expanded={expanded} aria-controls="tracking-current-description" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn' : 'Xem đầy đủ'}</button>}
+        </>}
+        {original && <details><summary>Mô tả khi gửi SOS</summary><p>{original}</p></details>}
       </div>}
       {latest && <div className="tracking-latest"><h3>Cập nhật mới nhất</h3><strong>{label(latest.public_text_code || latest.event_type)}</strong><time dateTime={latest.occurred_at}>{timeLabel(latest.occurred_at)}</time></div>}
     </div>

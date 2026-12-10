@@ -41,3 +41,12 @@ test('expired and malformed notes cannot be restored into a mission', () => {
   data.set(key, '{broken');
   assert.equal(readMissionDraft('leader', 'a', 'ON_SCENE'), null);
 });
+
+test('the old automatic completion note is not restored as a user draft', () => {
+  data.clear();
+  const oldAutomaticDraft = { ...draft, outcome: 'Đã hỗ trợ xong tại hiện trường.' };
+  data.set('c48:mission-draft:v1:["leader","a"]', JSON.stringify({ savedAt: Date.now(), draft: oldAutomaticDraft }));
+  assert.equal(readMissionDraft('leader', 'a', 'ON_SCENE'), null);
+  writeMissionDraft('leader', 'a', oldAutomaticDraft);
+  assert.deepEqual(readMissionDraft('leader', 'a', 'ON_SCENE'), oldAutomaticDraft);
+});

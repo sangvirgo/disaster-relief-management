@@ -139,6 +139,21 @@ describe('defaultBundleLines', () => {
 });
 
 describe('extractNeedLines fallback chain', () => {
+  it('selects the configured water and food norms when those are the only stated categories', async () => {
+    const outcome = await extractNeedLines({ text: 'Đã hết nước và thức ăn', catalog, norms }, deps());
+    expect(outcome.basis.source).toBe('ALIAS');
+    expect(outcome.lines).toEqual([
+      { category: 'WATER', item_id: waterId },
+      { category: 'FOOD', item_id: riceId },
+    ]);
+  });
+
+  it('does not fall back to a named good the household still has', async () => {
+    const outcome = await extractNeedLines({ text: 'Còn chăn nhưng hết nước và thức ăn', catalog, norms }, deps());
+    expect(outcome.lines.map((line) => line.item_id)).toEqual([waterId, riceId]);
+    expect(outcome.basis.mentioned_items).not.toContainEqual(expect.objectContaining({ item_id: blanketId }));
+  });
+
   it('uses Gemini first when it returns valid catalog ids, recording source GEMINI and the model', async () => {
     const call = jest.fn(async (_prompt: string, _schema: unknown) => ({ item_ids: [noodleId, waterId], unmatched_terms: ['pin'] }));
     const outcome = await extractNeedLines({ text: 'cần thực phẩm ăn liền và đồ giải khát', catalog, norms }, deps({

@@ -29,10 +29,12 @@ import { getApiErrorMessage } from '../../../api/client';
 import { Mission, MissionStatus } from '../../../types/api';
 import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
+import { useAuthStore } from '../../../store/authStore';
 import { AlertTriangle, Users, ChevronRight, Inbox } from 'lucide-react-native';
 
 export const MissionListScreen: React.FC = () => {
   const router = useRouter();
+  const userId = useAuthStore((state) => state.user?.id);
   const params = useLocalSearchParams<{ tab?: string }>();
   const initialTab = params.tab === 'ACTIVE' || params.tab === 'COMPLETED' ? params.tab : 'OFFERED';
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -81,8 +83,7 @@ export const MissionListScreen: React.FC = () => {
     if (append) setLoadingMore(true);
     else if (!retainContent) setLoading(true);
     try {
-      const teamsPage = await ResponseApi.getMyTeams(1);
-      const isTeamMember = teamsPage.items.length > 0;
+      const isTeamMember = Boolean(userId && (await ResponseApi.getMyTeams(userId, 1)).items.length);
       setHasTeam(isTeamMember);
       if (!isTeamMember) {
         setMissions([]);
@@ -117,7 +118,7 @@ export const MissionListScreen: React.FC = () => {
       setRefreshing(false);
       setLoadingMore(false);
     }
-  }, [dateRange, searchTerm, statusFilter, viewForTab]);
+  }, [dateRange, searchTerm, statusFilter, userId, viewForTab]);
 
   const handleLoadMore = useCallback(() => {
     if (!loading && !loadingMore && hasMore && cursor) {
@@ -134,17 +135,28 @@ export const MissionListScreen: React.FC = () => {
       // Tự động làm mới nhẹ trang đầu mỗi 8 giây để nhiệm vụ mới giao xuất hiện ngay (khớp với Web).
       let live = true;
       const timer = setInterval(() => {
-        if (!live || hasAppendedPages.current) return;
-        const { from, to } = dateRangeToApiBounds(dateRange);
-        void ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, undefined, {
-          view: viewForTab,
-          status: statusFilter || undefined,
-          q: searchTerm || undefined,
-          from,
-          to,
-        })
-          .then((page) => {
+        if (!live || !userId || hasAppendedPages.current) return;
+        void ResponseApi.getMyTeams(userId, 1)
+          .then(({ items }) => {
             if (!live || hasAppendedPages.current) return;
+            setHasTeam(items.length > 0);
+            if (!items.length) {
+              setMissions([]);
+              setCursor(undefined);
+              setHasMore(false);
+              return;
+            }
+            const { from, to } = dateRangeToApiBounds(dateRange);
+            return ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, undefined, {
+              view: viewForTab,
+              status: statusFilter || undefined,
+              q: searchTerm || undefined,
+              from,
+              to,
+            });
+          })
+          .then((page) => {
+            if (!live || !page || hasAppendedPages.current) return;
             setMissions(page.items);
             setCursor(page.cursor);
             setHasMore(page.more);
@@ -155,7 +167,7 @@ export const MissionListScreen: React.FC = () => {
         live = false;
         clearInterval(timer);
       };
-    }, [dateRange, fetchMissions, searchTerm, statusFilter, viewForTab]),
+    }, [dateRange, fetchMissions, searchTerm, statusFilter, userId, viewForTab]),
   );
 
   const onRefresh = () => {

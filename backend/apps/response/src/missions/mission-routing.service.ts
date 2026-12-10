@@ -191,7 +191,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     const rows = (await manager.query(
       `SELECT r.id,r.tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
       r.verification_revision,r.needs_rescue,r.needs_relief_supplies,r.incident_category_code AS category,
-      e.payload->'approved_facts' AS facts,
+      e.payload->'approved_facts' AS facts,r.relief_items_text,
       EXISTS(SELECT 1 FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
         AND m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')) AS assigned,
       EXISTS(SELECT 1 FROM request_event u WHERE u.request_id=r.id AND u.event_type='REPORTER_SUPPLEMENT'
@@ -214,7 +214,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       row.people_affected = row.facts.people_affected;
       row.children_count = row.facts.children_count;
       row.elderly_count = row.facts.elderly_count;
-      row.relief_items_text = (row.facts.relief_items_text ?? row.facts.description)?.slice(0,500);
+      row.relief_items_text = (row.facts.relief_items_text?.trim() || row.relief_items_text?.trim() || row.facts.description)?.slice(0, 500);
     }
     if (!rows[0]?.campaign_id)
       throw routingError('ROUTE_CAMPAIGN_REQUIRED', 'SOS chưa thuộc chiến dịch nên chưa tính tuyến được. Hãy giao ngay cho đội.');
@@ -555,7 +555,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           {
             team_id: draft.team_id,
             expected_version: root.version,
-            override_reason: draft.override_reason || 'Điều phối viên chọn đội cho nhiệm vụ nhiều điểm.',
+            ...(draft.override_reason ? { override_reason: draft.override_reason } : {}),
           },
           session,
           draft.team_id,

@@ -5,6 +5,7 @@ import type {
   ExtractionBasis, ExtractionCatalogItem, ExtractionLine, ExtractionNorm, ExtractionOutcome,
 } from './need-extraction.types';
 import type { NeedReasonCode } from '../needs/need-reasons';
+import { statedSupplyCategories } from '@c48/technical/text/stated-supply-categories';
 
 // Maps a citizen's free text to catalog items. AI only chooses catalog ids; it never writes a quantity. The quantity comes
 // from the norm estimator (need-estimate.ts). Pure functions except extractNeedLines, which takes its I/O as arguments.
@@ -14,7 +15,7 @@ export const EXTRACTION_MAX_MATCHED_ITEMS = 20;
 export const EXTRACTION_MAX_UNMATCHED_TERMS = 10;
 export const EXTRACTION_MAX_TERM_LENGTH = 60;
 
-const HAS_OR_DECLINES = /(?<!\p{L})(còn|không cần|chưa cần|không thiếu|đã nhận|đã có|đủ)(?!\p{L})/iu;
+const HAS_OR_DECLINES = /(?<!\p{L})(?:(?<!không )còn|không cần|chưa cần|không thiếu|đã nhận|đã có|đủ)(?!\p{L})/iu;
 
 /** Schema sent to Gemini. item_ids can only be catalog ids (enum); there is no field for a quantity. */
 export function buildExtractionSchema(itemIds: readonly string[]): GeminiJsonSchema {
@@ -182,6 +183,19 @@ function geminiSkipCode(error: unknown): string {
   return 'GEMINI_ERROR';
 }
 
+function mapNamedItems(text: string, catalog: ReadonlyMap<string, ExtractionCatalogItem>, norms: readonly ExtractionNorm[]): MappedItems {
+  const wanted = text.split(/[,.;!?]|\bnhưng\b|tuy nhiên/iu).filter(clause => !HAS_OR_DECLINES.test(clause)).join(' ');
+  const named = mapItemsToLines(aliasItemOrder(wanted, [...catalog.values()]), catalog, norms);
+  for (const category of statedSupplyCategories(text, true)) {
+    const norm = norms.find(entry => entry.category === category);
+    if (!norm?.default_item_id || !catalog.has(norm.default_item_id) ||
+        named.lines.some(line => catalog.get(line.item_id)?.item_type_code === norm.item_type_code)) continue;
+    named.lines.push({ category, item_id: norm.default_item_id });
+    named.mentioned.push({ item_id: norm.default_item_id, category });
+  }
+  return named;
+}
+
 /**
  * Chooses the lines for one SOS. Order: (1) Gemini, if configured, within quota and valid; (2) alias matching on the
  * sanitized text; (3) the default bundle, used when the text is empty or nothing else produced a line.
@@ -202,7 +216,7 @@ export async function extractNeedLines(
   // Explicit catalog names are deterministic and available immediately; AI handles ambiguous prose, including text
   // that names goods the household still has or does not want, which name matching cannot tell apart.
   const ambiguous = deps.gemini !== null && HAS_OR_DECLINES.test(text.normalize('NFC'));
-  const named = mapItemsToLines(aliasItemOrder(text, catalog), catalogById, input.norms);
+  const named = mapNamedItems(text, catalogById, input.norms);
   if (!ambiguous && named.lines.length) return { basis: basis('ALIAS', ['ALIAS_MATCHED'], [], named.mentioned), lines: named.lines };
 
   if (deps.gemini) {
@@ -229,10 +243,8 @@ export async function extractNeedLines(
     }
   }
 
-  const aliasIds = aliasItemOrder(text, catalog);
-  const aliasMapped = mapItemsToLines(aliasIds, catalogById, input.norms);
-  if (aliasMapped.lines.length > 0) {
-    return { basis: basis('ALIAS', ['ALIAS_MATCHED'], [], aliasMapped.mentioned), lines: aliasMapped.lines };
+  if (named.lines.length > 0) {
+    return { basis: basis('ALIAS', ['ALIAS_MATCHED'], [], named.mentioned), lines: named.lines };
   }
   return defaultLines();
 }

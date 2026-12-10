@@ -54,7 +54,7 @@ import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../.
 import { useAuthStore } from '../../../store/authStore';
 import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import { THEME } from '../../../constants/theme';
-import { getTrackingSecretError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, getTrackingSecretError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
 import {
   HeartHandshake,
   Package,
@@ -623,11 +623,12 @@ export const DonationScreen: React.FC = () => {
       }
     }
     const normalizedPhone = normalizePhone(donorPhone);
+    const donorPhoneError = donorPhone.length > 32 ? 'Số điện thoại không được vượt quá 32 ký tự.' : getPhoneFormatError(donorPhone);
     const errors: Record<string, string> = {};
     if (!pendingDonationCommand && !donorName.trim()) errors.donorName = 'Vui lòng nhập họ tên người bàn giao.';
     else if (!pendingDonationCommand && donorName.trim().length > 200) errors.donorName = 'Họ tên không được vượt quá 200 ký tự.';
     if (!pendingDonationCommand && !normalizedPhone) errors.donorPhone = 'Vui lòng nhập số điện thoại người bàn giao.';
-    else if (!pendingDonationCommand && !isValidPhone(donorPhone)) errors.donorPhone = 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
+    else if (!pendingDonationCommand && donorPhoneError) errors.donorPhone = donorPhoneError;
 
     if (!pendingDonationCommand) {
       const selectedDriveProgress = selectedDrive ? driveProgress[selectedDrive.id] : undefined;
@@ -2022,18 +2023,13 @@ export const DonationScreen: React.FC = () => {
                     ...current,
                     donorPhone: value.length > 32
                       ? 'Số điện thoại không được vượt quá 32 ký tự.'
-                      : !normalizePhone(value)
-                        ? undefined
-                        : !isValidPhone(value)
-                          ? 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.'
-                          : undefined,
+                      : normalizePhone(value) ? getPhoneFormatError(value) : undefined,
                   }));
                 }}
                 onBlur={() => {
                   if (donorPhone.length > 32) setDonationFormErrors((current) => ({ ...current, donorPhone: 'Số điện thoại không được vượt quá 32 ký tự.' }));
                   else if (!normalizePhone(donorPhone)) setDonationFormErrors((current) => ({ ...current, donorPhone: 'Số điện thoại là bắt buộc.' }));
-                  else if (!isValidPhone(donorPhone)) setDonationFormErrors((current) => ({ ...current, donorPhone: 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.' }));
-                  else setDonationFormErrors((current) => ({ ...current, donorPhone: undefined }));
+                  else setDonationFormErrors((current) => ({ ...current, donorPhone: getPhoneFormatError(donorPhone) }));
                 }}
                 keyboardType="phone-pad"
                 maxLength={33}

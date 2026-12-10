@@ -523,6 +523,11 @@ test('all controller operations retain source provenance and explicit auth metad
   assert.deepEqual(operationAt(logistics, 'get', '/public/donation-drives').security, []);
   assert.ok(operationAt(response, 'get', '/requests/track').security.some((requirement) =>
     Object.keys(requirement).includes('TrackingSecret') && Object.keys(requirement).includes('TrackingCode')));
+  const reporterTracking = response.components.schemas.ReporterTracking;
+  assert.ok(reporterTracking.required.includes('can_claim'));
+  assert.equal(reporterTracking.properties.can_claim.type, 'boolean');
+  assert.ok(reporterTracking.properties.original_description);
+  assert.equal(reporterTracking.properties.reporter_user_id, undefined);
   assert.ok(operationAt(logistics, 'post', '/public/donation-drives/{id}/deliveries').security.some((requirement) =>
     Object.hasOwn(requirement, 'DonationSecret')));
 });
@@ -1045,9 +1050,11 @@ test('source-defined resolution, team, and asset projections have complete schem
   const teamFields = ['id', 'name', 'kind', 'reporting_mode', 'availability', 'status', 'skills', 'position', 'version'];
   const listOperation = operationAt(response, 'get', '/teams');
   assert.equal(listOperation['x-c48-contract-gap'], undefined);
+  assert.equal(listOperation.parameters.find((parameter) => parameter.name === 'member_user_id').schema.format, 'uuid');
   const listSchema = schema(response, 'get', '/teams');
   assert.ok(listSchema.properties.more);
   assert.ok(listSchema.properties.cursor);
+  assert.equal(listSchema.properties.items.items.properties.busy.type, 'boolean');
   for (const field of teamFields) assert.ok(listSchema.properties.items.items.properties[field], `team list returns ${field}`);
   const teamViewOperations = [
     operationAt(response, 'post', '/teams'),

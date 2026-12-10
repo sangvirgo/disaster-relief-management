@@ -29,7 +29,7 @@ import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { PendingSOSCommand, StorageService } from '../../../utils/secureStore';
 import { THEME } from '../../../constants/theme';
-import { isValidPhone, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
@@ -237,7 +237,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const reporterPhoneError = (value: string) => {
     if (value.length > 32) return 'Số điện thoại không được vượt quá 32 ký tự.';
     if (!value.trim()) return isAuthenticated ? undefined : 'Số điện thoại là bắt buộc khi gửi SOS ẩn danh.';
-    return isValidPhone(value) ? undefined : 'Số điện thoại cần có 8–15 chữ số; có thể bắt đầu bằng dấu +.';
+    return getPhoneFormatError(value);
   };
   const descriptionError = (value: string, note = locationNote) => {
     const combined = [note ? `[Vị trí: ${note}]` : '', value.trim()].filter(Boolean).join(' ');

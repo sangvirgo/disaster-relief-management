@@ -22,6 +22,18 @@ describe('Response SELF intake validation helpers', () => {
     }
   });
 
+  it.each(['0000000000', '+999 999 999'])('rejects a repeated-digit phone (%s) with a Vietnamese field error', (phone) => {
+    expect.assertions(1);
+    try {
+      normalizeReporterPhone(phone, 'alternate_contact.phone');
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fieldErrors: { 'alternate_contact.phone': ['Số điện thoại không được chỉ gồm một chữ số lặp lại.'] },
+      });
+    }
+  });
+
   it('rejects out-of-range coordinates without rounding them into range', () => {
     expect(() => validatePoint([181, 10])).toThrow(AppError);
     expect(() => validatePoint([106.7, 90.1])).toThrow(AppError);

@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { label, timeLabel } from '../../i18n/labels';
+import { supplementChanges } from './supplementChanges';
 
 type MissionContext = {
   team_name: string;
@@ -60,7 +61,8 @@ function formatTimelineEventTitle(event: Event, missionTeamById: Map<string, str
 
 function formatTimelineEventNote(event: Event): string {
   const ctx = event.mission_context;
-  const parts = [event.reason, ctx?.reason, ctx?.outcome_note]
+  const offer = event.event_type === 'MISSION_OFFERED' || event.event_type === 'MISSION_ASSIGNED';
+  const parts = [offer ? undefined : event.reason, offer ? undefined : ctx?.reason, ctx?.outcome_note]
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter((value, index, list) => Boolean(value) && list.indexOf(value) === index);
   if (ctx?.recorded_basis) {
@@ -111,13 +113,20 @@ export function RequestTimeline({ requestId, initial, missions = [] }: { request
       <tbody>{events.map(event => {
         const kind = eventCategory(event.event_type);
         const note = formatTimelineEventNote(event);
+        const changes = event.event_type === 'REPORTER_SUPPLEMENT' ? supplementChanges(event.payload) : [];
         return <tr key={event.id} className={'request-timeline__row request-timeline__row--' + kind.key}>
           <th scope="row"><div className="request-timeline__event">
             <span className="request-timeline__kind">{kind.label}</span>
             <strong>{formatTimelineEventTitle(event, missionTeamById)}</strong>
           </div></th>
           <td className="workspace-table__time"><time dateTime={event.occurred_at}>{timeLabel(event.occurred_at)}</time></td>
-          <td className={note === '—' ? 'request-timeline__note request-timeline__note--empty' : 'request-timeline__note'}>{note}</td>
+          <td className={note === '—' && !changes.length ? 'request-timeline__note request-timeline__note--empty' : 'request-timeline__note'}>
+            {changes.length ? <dl className="fact-list">{changes.map(change => <div key={change.field}>
+              <dt>{change.label}</dt>
+              <dd>{change.previous !== undefined && <div><strong>Trước:</strong> {change.previous}</div>}
+                <div><strong>Người báo gửi:</strong> {change.current}</div></dd>
+            </div>)}</dl> : note}
+          </td>
         </tr>;
       })}</tbody>
     </ResponsiveTable></div>}

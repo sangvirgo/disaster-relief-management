@@ -1,6 +1,14 @@
-export type SupplySessionLine = { item_id: string; quantity: string };
+export type SupplySessionLine = { item_id: string; quantity: string; edited?: boolean };
 const prefix = 'c48:supply-draft:v1:';
 const key = (user: string, mission: string) => prefix + JSON.stringify([user, mission]);
+
+export function refreshSupplyDraft(lines: SupplySessionLine[], suggestions: SupplySessionLine[]): SupplySessionLine[] {
+  const suggestedQuantities = new Map(suggestions.map(line => [line.item_id, line.quantity]));
+  // Older drafts had no edit provenance and included the automatic bundle.
+  return lines.map(line => line.edited === true ? line : {
+    ...line, quantity: suggestedQuantities.get(line.item_id) ?? '0',
+  });
+}
 export function readSupplyDraft(user: string, mission: string): SupplySessionLine[] | null {
   if (!user) return null;
   try {
@@ -18,7 +26,8 @@ export function readSupplyDraft(user: string, mission: string): SupplySessionLin
 export function writeSupplyDraft(user: string, mission: string, lines: SupplySessionLine[]): boolean {
   if (!user) return false;
   try {
-    const value = JSON.stringify({ savedAt: Date.now(), lines: lines.map(({ item_id, quantity }) => ({ item_id, quantity })) });
+    const value = JSON.stringify({ savedAt: Date.now(), lines: lines.map(({ item_id, quantity, edited }) =>
+      ({ item_id, quantity, ...(edited === true ? { edited: true } : {}) })) });
     if (value.length > 32_000 || lines.length > 100 || lines.some(line => line.quantity.length > 100)) return false;
     sessionStorage.setItem(key(user, mission), value);
     return true;

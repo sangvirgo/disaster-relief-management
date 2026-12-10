@@ -30,9 +30,11 @@ async function resolveMobileActor(): Promise<MobileActor> {
 
   // Thành viên đội cứu hộ có thể mang grant CITIZEN kèm quan hệ thành viên đội trong Response.
   // Kiểm tra quyền đội trước khi đưa về giao diện Công dân.
+  if (!auth.user?.id) return 'unsupported';
   try {
-    await ResponseApi.getMyMissions(1);
-    return 'team';
+    const { items } = await ResponseApi.getMyTeams(auth.user.id, 1);
+    if (items.length > 0) return 'team';
+    return auth.isCitizen() ? 'citizen' : 'unsupported';
   } catch (error) {
     if (auth.isCitizen()) return 'citizen';
     if (isApiErrorCode(error, 'FORBIDDEN')) return 'unsupported';

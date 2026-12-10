@@ -12,6 +12,7 @@ import { MISSIONS_CONFIG, MissionsConfig } from './missions.config';
 import { canAccessRequest } from '../requests/request-scope';
 import { searchPattern } from '@c48/technical/pagination/search';
 import { ENGAGEMENT_TTL_MINUTES } from '../requests/engagement-ttl';
+import { statedSupplyCategories } from '@c48/technical/text/stated-supply-categories';
 
 interface MissionRow extends Record<string, unknown> {
   id: string;
@@ -91,7 +92,7 @@ export class MissionsQueriesService {
   /**
    * Service-token-only projection. Logistics receives the single-mission destination for warehouse selection.
    */
-  async internal(missionId: string, targetRequestId?: string, forPickup = false, includeDestination = false): Promise<Record<string, unknown>> {
+  async internal(missionId: string, targetRequestId?: string, forPickup = false, includeDestination = false, forSupplySuggestion = false): Promise<Record<string, unknown>> {
     // A pickup cannot pass this check while a Response transition holds the mission write lock.
     // If pickup passes first, the cancelling command sees the slip as READY or issued in Logistics.
     const rows = await this.dataSource.query(
@@ -127,10 +128,18 @@ export class MissionsQueriesService {
         WHERE ce.campaign_id=$1 AND c.status='ACTIVE' AND ce.ended_at IS NULL
           AND ce.last_active_at > now()-interval '${ENGAGEMENT_TTL_MINUTES} minutes'`, [row.campaign_id],
     ) as Array<{ user_id: string }> : [];
+    const [supplyFacts] = forSupplySuggestion ? await this.dataSource.query(
+      `SELECT r.relief_items_text,e.payload->'approved_facts'->>'description' AS description
+         FROM assistance_request r LEFT JOIN request_event e ON e.id=r.verification_revision AND e.request_id=r.id
+        WHERE r.id=$1 AND r.work_cycle=$2 AND r.needs_relief_supplies`,
+      [row.request_id, row.work_cycle],
+    ) as Array<{ relief_items_text: string | null; description: string | null }> : [];
     return {
       id: row.id,
       ...(engaged.length ? { engaged_user_ids: engaged.map((entry) => entry.user_id) } : {}),
       ...(forPickup ? { blocked_pickup_request_ids: row.blocked_pickup_request_ids } : {}),
+      ...(supplyFacts ? { supply_categories: supplyFacts.relief_items_text?.trim()
+        ? statedSupplyCategories(supplyFacts.relief_items_text, true) : statedSupplyCategories(supplyFacts.description) } : {}),
       ...(includeDestination && !row.is_routed ? {
         destination: row.destination_latitude == null || row.destination_longitude == null ? null :
           { latitude: row.destination_latitude, longitude: row.destination_longitude },

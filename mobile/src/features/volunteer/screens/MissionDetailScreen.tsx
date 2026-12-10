@@ -484,43 +484,38 @@ export const MissionDetailScreen: React.FC = () => {
       setFormErrors((current) => ({ ...current, outcomeNote: 'Báo cáo kết quả không được vượt quá 2.000 ký tự.' }));
       return;
     }
-    setFormErrors((current) => ({ ...current, outcomeNote: undefined }));
+    setFormErrors((current) => ({ ...current, outcomeNote: undefined, evidence: undefined }));
     setActionLoading(true);
+    let uploadWarning = '';
     try {
-      // Upload selected media first so a storage failure does not lose the local file.
       if (completionImage) {
         const mimeType = getSupportedEvidenceMimeType(completionImage);
-        if (!mimeType) {
-          Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ chọn ảnh JPEG, PNG hoặc video MP4.');
-          return;
-        }
-        if (completionImage.fileSize !== undefined && completionImage.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
-          Alert.alert('Tệp quá lớn', mimeType === 'video/mp4'
-            ? 'Video MP4 phải có dung lượng không quá 50 MB.'
-            : 'Ảnh phải có dung lượng không quá 10 MB.');
-          return;
-        }
-        try {
-          if (!evidenceUploadKey.current || evidenceUploadKey.current.uri !== completionImage.uri) {
-            evidenceUploadKey.current = { uri: completionImage.uri, key: generateUUID() };
+        if (!isNetworkAvailable) {
+          uploadWarning = 'Tệp minh chứng chưa được gửi vì thiết bị đang ngoại tuyến.';
+        } else if (!mimeType) {
+          uploadWarning = 'Tệp minh chứng chưa được gửi vì định dạng chưa được hỗ trợ.';
+        } else if (completionImage.fileSize !== undefined && completionImage.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
+          uploadWarning = 'Tệp minh chứng chưa được gửi vì vượt quá giới hạn dung lượng.';
+        } else {
+          try {
+            if (!evidenceUploadKey.current || evidenceUploadKey.current.uri !== completionImage.uri) {
+              evidenceUploadKey.current = { uri: completionImage.uri, key: generateUUID() };
+            }
+            const uploadKey = evidenceUploadKey.current.key;
+            await ResponseApi.uploadMissionEvidence(mission.id, {
+              uri: completionImage.uri,
+              name: completionImage.fileName || `mission-${mission.id}-${Date.now()}${mimeType === 'video/mp4' ? '.mp4' : mimeType === 'image/png' ? '.png' : '.jpg'}`,
+              type: mimeType,
+            }, uploadKey);
+          } catch (uploadError) {
+            if (isApiErrorCode(uploadError, 'STORAGE_UNAVAILABLE')) {
+              // The backend records this attachment as FAILED; retry it with a new key.
+              evidenceUploadKey.current = null;
+            }
+            uploadWarning = `Tệp minh chứng chưa được gửi. ${getApiErrorMessage(uploadError, 'Không thể tải tệp lên.')}`;
           }
-          const uploadKey = evidenceUploadKey.current.key;
-          await ResponseApi.uploadMissionEvidence(mission.id, {
-            uri: completionImage.uri,
-            name: completionImage.fileName || `mission-${mission.id}-${Date.now()}${mimeType === 'video/mp4' ? '.mp4' : mimeType === 'image/png' ? '.png' : '.jpg'}`,
-            type: mimeType,
-          }, uploadKey);
-        } catch (uploadError) {
-          if (isApiErrorCode(uploadError, 'STORAGE_UNAVAILABLE')) {
-            // The backend records this attachment as FAILED; retry it with a new key.
-            evidenceUploadKey.current = null;
-          }
-          Alert.alert(
-            'Chưa tải được bằng chứng',
-            `${getApiErrorMessage(uploadError, 'Không thể tải tệp minh chứng lên.')} Tệp vẫn được giữ. Hãy thử lại hoặc xóa tệp đã chọn để hoàn tất mà không đính kèm.`,
-          );
-          return;
         }
+        if (uploadWarning) setFormErrors((current) => ({ ...current, evidence: uploadWarning }));
       }
 
       const result = await submitMissionProgress(mission.version, 'COMPLETED', undefined, outcome);
@@ -530,13 +525,13 @@ export const MissionDetailScreen: React.FC = () => {
         evidenceUploadKey.current = null;
         Alert.alert(
           'Tiến độ đang chờ gửi',
-          'Báo cáo kết quả được lưu trên thiết bị nhưng máy chủ chưa xác nhận. Hãy thử gửi lại khi có kết nối.',
+          `Báo cáo kết quả được lưu trên thiết bị nhưng máy chủ chưa xác nhận. Hãy thử gửi lại khi có kết nối.${uploadWarning ? `\n\n${uploadWarning}` : ''}`,
         );
         return;
       }
       if (result.status === 'REJECTED') throw result.error;
       if (result.status === 'BUSY') return;
-      Alert.alert('Đã ghi nhận kết quả', 'Đã ghi nhận kết quả hoàn thành nhiệm vụ.');
+      Alert.alert('Đã ghi nhận kết quả', `Đã ghi nhận kết quả hoàn thành nhiệm vụ.${uploadWarning ? `\n\n${uploadWarning}` : ''}`);
       setShowCompleteModal(false);
       setCompletionImage(null);
       evidenceUploadKey.current = null;
@@ -808,7 +803,7 @@ export const MissionDetailScreen: React.FC = () => {
               : undefined;
             const desc = evt.outcome_note
               ? `Kết quả: ${evt.outcome_note}`
-              : evt.reason
+              : evt.to_status !== 'OFFERED' && evt.reason
                 ? `Lý do: ${evt.reason}`
                 : evt.recorded_basis
                   ? `Điều phối viên ghi thay qua ${RECORDED_BASIS_LABELS[evt.recorded_basis] || 'liên lạc khác'}`
@@ -1092,6 +1087,7 @@ export const MissionDetailScreen: React.FC = () => {
               )}
             </View>
 
+            <FormFieldError message={completionImage ? formErrors.evidence : undefined} />
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}

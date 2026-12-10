@@ -66,6 +66,20 @@ describe('internal mission projection (Logistics read, service token only)', () 
     await expect(service.internal(missionId)).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
   });
 
+  it('only gives Logistics the allowlisted shortage categories when explicitly requested', async () => {
+    const row = { id: missionId, request_id: requestId, team_id: teamId, work_cycle: 1 };
+    const createController = () => {
+      const { service } = queries([[row], [], [{ relief_items_text: null, description: 'Nhà anh An đã hết nước và đồ ăn.' }]]);
+      return new MissionsController({} as never, service, {} as never);
+    };
+    const response = { setHeader: jest.fn() } as never;
+    const result = await createController().internal(missionId, undefined, undefined, 'true', { serviceCaller: 'logistics' } as never, response);
+    expect(result).toMatchObject({ supply_categories: ['WATER', 'FOOD'] });
+    expect(JSON.stringify(result)).not.toContain('anh An');
+    await expect(createController().internal(missionId, undefined, undefined, 'true', { serviceCaller: 'identity' } as never, response))
+      .resolves.not.toHaveProperty('supply_categories');
+  });
+
   it('is served only behind the response service token guard', () => {
     const guards = Reflect.getMetadata('__guards__', MissionsController.prototype.internal) as unknown[];
     expect(guards).toEqual([ResponseServiceTokenGuard]);

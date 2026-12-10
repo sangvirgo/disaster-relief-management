@@ -146,6 +146,8 @@ export interface RequestTrackingDetail {
   rejection_reason?: string;
   duplicate_of_code?: string;
   can_supplement: boolean;
+  can_claim: boolean;
+  original_description?: string | null;
   first_verified_description?: string | null;
   rescue_progress?: {
     active: number;

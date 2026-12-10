@@ -368,6 +368,7 @@ function SupplySettlement({
               key.current = generateUUID();
             }}
           />
+          {!returnOnly && <Text style={styles.hintText}>Cần ghi chú người nhận và số lượng hàng đã bàn giao để xác nhận giao hàng.</Text>}
 
           {!returnOnly && !canDeliverNow ? (
             <Text style={styles.hintText}>
@@ -672,6 +673,7 @@ function RequestForm({
   }
 
   const available = catalog.filter((item) => !lines.some((line) => line.item_id === item.id));
+  const selectedCount = lines.filter((line) => Number(line.quantity.replace(',', '.')) > 0).length;
   return (
     <View style={styles.sectionStack}>
       <View style={styles.infoNoteBox}>
@@ -679,6 +681,7 @@ function RequestForm({
           {lines.some((line) => line.basis)
             ? 'Danh sách gợi ý sẵn từ thông tin SOS. Kiểm tra và chỉnh số lượng theo thực tế trước khi gửi.'
             : 'Chưa có gợi ý sẵn cho SOS này. Chọn các mặt hàng đội cần mang theo bên dưới.'}
+          {' Chỉ gửi các mặt hàng có số lượng lớn hơn 0.'}
         </Text>
       </View>
 
@@ -731,7 +734,7 @@ function RequestForm({
             if (item) {
               setLines((current) => [
                 ...current,
-                { item_id: item.id, item_name: item.name, unit_name: item.unit?.display_name ?? '', quantity: '1' },
+                { item_id: item.id, item_name: item.name, unit_name: item.unit?.display_name ?? '', quantity: '0' },
               ]);
             }
             key.current = generateUUID();
@@ -751,15 +754,15 @@ function RequestForm({
           <Text style={styles.secondaryText}>Hủy</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.primaryBtn, { flex: 1.5 }, (busy || !lines.length) && styles.btnDisabled]}
+          style={[styles.primaryBtn, { flex: 1.5 }, (busy || !selectedCount) && styles.btnDisabled]}
           onPress={() => void submit()}
-          disabled={busy || !lines.length}
+          disabled={busy || !selectedCount}
           activeOpacity={0.85}
         >
           {busy ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Text style={styles.primaryText}>Gửi phiếu ({lines.length})</Text>
+            <Text style={styles.primaryText}>Gửi phiếu ({selectedCount})</Text>
           )}
         </TouchableOpacity>
       </View>

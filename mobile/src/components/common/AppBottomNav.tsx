@@ -66,9 +66,9 @@ export const AppBottomNav: React.FC = () => {
       return;
     }
     let active = true;
-    void ResponseApi.getMyMissions(1)
-      .then(() => {
-        if (active) setTeamMemberUserId(user.id);
+    void ResponseApi.getMyTeams(user.id, 1)
+      .then(({ items }) => {
+        if (active) setTeamMemberUserId(items.length > 0 ? user.id : null);
       })
       .catch(() => {
         if (active) setTeamMemberUserId(null);

@@ -36,6 +36,7 @@ const teamViewSchema = object({
   reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] },
   availability: { type: 'string', enum: ['AVAILABLE', 'UNAVAILABLE'] },
   status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+  busy: { ...boolean(), description: 'Whether the team has an offered or active mission.' },
   skills: array(text),
   external_contact_note: { anyOf: [text, { type: 'null' }], description: 'Contact point of a coordinator-reported team; returned only to coordinators.' },
   position: { anyOf: [
@@ -492,6 +493,7 @@ const responseDetails = {
     query: [
       { name: 'request_id', in: 'query', required: false, schema: id },
       { name: 'for_pickup', in: 'query', required: false, schema: boolean() },
+      { name: 'for_supply_suggestion', in: 'query', required: false, schema: boolean() },
     ],
     response: response(object({
       id,
@@ -512,6 +514,10 @@ const responseDetails = {
       leader_user_ids: array(id),
       engaged_user_ids: array(id),
       blocked_pickup_request_ids: array(id),
+      supply_categories: {
+        ...array({ type: 'string', enum: ['WATER', 'FOOD'] }),
+        description: 'Stated supply categories returned only to Logistics for a supply suggestion.',
+      },
       external_team: boolean(),
       is_routed: boolean(),
       route_state: text,
@@ -560,7 +566,10 @@ const responseDetails = {
     response: response(object({ items: item({ code: text, display_name: text }, ['code', 'display_name']) }, ['items'])),
   },
   responseTeamsList: {
-    query: ['availability', 'status', 'reporting_mode', 'q'].map((name) => ({ name, in: 'query', required: false, schema: text })),
+    query: [
+      ...['availability', 'status', 'reporting_mode', 'q'].map((name) => ({ name, in: 'query', required: false, schema: text })),
+      { name: 'member_user_id', in: 'query', required: false, schema: id, description: 'Limit teams in the caller’s existing scope to those with this active member.' },
+    ],
     response: response(teamPageSchema),
   },
   responseTeamsCreate: {
@@ -1637,8 +1646,11 @@ export function applyOpenApiDetails(document, service) {
     }
     const reporterTracking = document.components.schemas.ReporterTracking;
     if (reporterTracking) {
+      reporterTracking.required = [...new Set([...(reporterTracking.required ?? []), 'can_claim'])];
       reporterTracking.properties = {
         ...reporterTracking.properties,
+        can_claim: { ...boolean(), description: 'Whether the signed-in caller can claim this SOS with the supplied tracking code. No owner identity is returned.' },
+        original_description: { anyOf: [text, { type: 'null' }], description: 'Original text preserved before the first description supplement, when available.' },
         current_household_reference_note: { anyOf: [text, { type: 'null' }] },
         current_people_affected: { type: ['integer', 'null'], minimum: 1, maximum: 10000 },
         current_children_count: countFields.children_count,

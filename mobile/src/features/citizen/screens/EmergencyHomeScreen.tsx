@@ -130,9 +130,9 @@ export const EmergencyHomeScreen: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated || isVolunteerOrLeader() || !user?.id) return;
     let isCurrentUser = true;
-    void ResponseApi.getMyMissions(1)
-      .then(() => {
-        if (isCurrentUser) setTeamMembershipUserId(user.id);
+    void ResponseApi.getMyTeams(user.id, 1)
+      .then(({ items }) => {
+        if (isCurrentUser) setTeamMembershipUserId(items.length > 0 ? user.id : null);
       })
       .catch(() => {
         if (isCurrentUser) setTeamMembershipUserId(null);

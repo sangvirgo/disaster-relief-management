@@ -737,7 +737,7 @@ export const SOSTrackingScreen: React.FC = () => {
             placeholderTextColor={THEME.colors.text.muted}
             value={trackingCode}
             onChangeText={(value) => {
-              const normalized = value.toUpperCase();
+              const normalized = value.trim().toUpperCase();
               setTrackingCode(normalized);
               setTrackingCodeError(!normalized.trim() ? undefined : getTrackingCodeError(normalized));
               setErrorMsg(null);
@@ -755,7 +755,6 @@ export const SOSTrackingScreen: React.FC = () => {
             keyboardType="default"
             autoCapitalize="characters"
             autoCorrect={false}
-            maxLength={TRACKING_CODE_MAX_LENGTH + 1}
           />
           <FormFieldError message={trackingCodeError} />
           <FormFieldError message={errorMsg ?? undefined} />
@@ -819,8 +818,23 @@ export const SOSTrackingScreen: React.FC = () => {
               </View>
             )}
 
+            {data.current_description && (
+              <View style={styles.duplicateBox}>
+                <Text style={styles.duplicateTitle}>TÌNH HUỐNG ĐANG GHI NHẬN:</Text>
+                <Text style={styles.duplicateText}>{data.current_description}</Text>
+              </View>
+            )}
+
+            {data.original_description && data.original_description.trim() !== currentDescription && (
+              <View style={styles.duplicateBox}>
+                <Text style={styles.duplicateTitle}>MÔ TẢ KHI GỬI SOS:</Text>
+                <Text style={styles.duplicateText}>{data.original_description}</Text>
+              </View>
+            )}
+
             {data.first_verified_description &&
-            data.first_verified_description.trim() !== (data.current_description ?? '').trim() && (
+            data.first_verified_description.trim() !== currentDescription &&
+            data.first_verified_description.trim() !== data.original_description?.trim() && (
               <View style={styles.duplicateBox}>
                 <Text style={styles.duplicateTitle}>THÔNG TIN ĐÃ XÁC MINH BAN ĐẦU:</Text>
                 <Text style={styles.duplicateText}>{data.first_verified_description}</Text>
@@ -1044,6 +1058,7 @@ export const SOSTrackingScreen: React.FC = () => {
                   maxLength={2001}
                   editable={!isSubmittingSupplement && !pendingSupplementCommand}
                 />
+                <Text style={styles.duplicateText}>Hãy giữ lại các chi tiết còn đúng khi chỉnh sửa. Điều phối viên có thể đối chiếu cả hai nội dung.</Text>
               </View>
 
               <View style={styles.formCard}>

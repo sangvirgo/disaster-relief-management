@@ -193,9 +193,8 @@ export function MissionPlanner<T extends RouteTeam>({
   }, [rankId, refresh]);
   const teams = rankId ? (urgentTeams?.id === rankId ? urgentTeams.items : null) : candidates;
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
-  // A team other than the suggested one needs a reason; a default sentence is used when none is typed, so choosing a team is one tap.
-  const overrideReason = chosenTeam && !chosenTeam.suggested
-    ? reason.trim() || `Điều phối viên chủ động chọn đội ${chosenTeam.team.name} thay cho đội được gợi ý.` : '';
+  const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
+  const overrideReason = requiresOverride ? reason.trim() : '';
   useEffect(() => {
     onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
   }, [routed, teams, teamId, onRouteChange]);
@@ -225,7 +224,7 @@ export function MissionPlanner<T extends RouteTeam>({
     .reduce((group, sos) => group.some((s) => s.id === sos.id) || blockReason(sos, group) ? group : [...group, sos], current);
   const canFill = fillNearest(selected).length > selected.length;
   async function create(openDialog = true) {
-    if (busy) return;
+    if (busy || (requiresOverride && !overrideReason)) return;
     setBusy(true);
     setError('');
     try {
@@ -415,16 +414,16 @@ export function MissionPlanner<T extends RouteTeam>({
               : chosenTeam.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống tự lo vật tư: tuyến đi thẳng tới SOS, không ghé kho.'
               : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
           </p>
-          {chosenTeam && !chosenTeam.suggested && !prepared && (
+          {requiresOverride && !prepared && (
             <label>
               Lý do chọn đội khác
-              <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+              <textarea required value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
           <button
             type="button"
             className="button primary"
-            disabled={busy || !chosenTeam}
+            disabled={busy || !chosenTeam || (!prepared && requiresOverride && !overrideReason)}
             onClick={() => (prepared ? setDraftId(prepared.id) : void create())}
           >
             {busy ? 'Đang tạo…' : !chosenTeam ? 'Xem tuyến (chưa chọn đội)' : prepared?.status === 'READY' ? `Xem tuyến và giao cho ${chosenTeam.team.name}`

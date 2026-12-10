@@ -14,6 +14,7 @@ import {
   chooseWarehouse, loadWarehouseCandidates,
 } from './supply-requests.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
+import type { ExtractionSource } from '../need-extraction/need-extraction.types';
 
 interface SuggestionRow {
   relief_need_id: string;
@@ -23,7 +24,8 @@ interface SuggestionRow {
   unit_name: string;
   unit_scale: number | string;
   source: 'DECLARED' | 'ESTIMATED' | 'CONFIRMED';
-  from_text: boolean;
+  category: string | null;
+  extraction_source: ExtractionSource | null;
   requested_quantity: string;
   delivered: string;
   reserved: string;
@@ -73,16 +75,16 @@ export class SupplyRequestsQueriesService {
   }
 
   /**
-   * Suggested goods for the mission: every live need of the SOS cycle (AI text extraction, norm estimate or a confirmed
-   * line) minus what was already delivered or is still reserved. It is a proposal; the leader edits it before sending.
+   * Start suggested quantities from stated or confirmed needs. Other live needs remain editable at zero.
    */
   async suggestion(query: MissionSupplyQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    const mission = await this.missions.getMission(query.mission_id, query.request_id);
+    const mission = await this.missions.getMission(query.mission_id, query.request_id, false, true);
     this.requireMissionReader(session.grants, session.userId, mission);
     const rows = await this.dataSource.query(
       `SELECT n.id AS relief_need_id,n.item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name,u.scale AS unit_scale,
-              n.source,(n.estimate_basis ? 'extraction') AS from_text,n.requested_quantity::text,
+              n.source,n.estimate_basis->>'category' AS category,n.estimate_basis->'extraction'->>'source' AS extraction_source,
+              n.requested_quantity::text,
               COALESCE(SUM(cm.delivered_quantity),0)::text AS delivered,
               COALESCE(SUM(cm.quantity-cm.released_quantity-cm.issued_quantity),0)::text AS reserved,
               COALESCE(SUM(cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity),0)::text AS unsettled
@@ -94,21 +96,38 @@ export class SupplyRequestsQueriesService {
         ORDER BY i.name,n.item_id`,
       [mission.request_id, mission.work_cycle],
     ) as SuggestionRow[];
+    const statedCategories = new Set<string>(mission.supply_categories);
     const lines = rows.flatMap((row) => {
       const scale = Number(row.unit_scale);
       const open = quantityUnits(row.requested_quantity, scale) - quantityUnits(row.delivered, scale) - quantityUnits(row.reserved, scale) - quantityUnits(row.unsettled, scale);
       if (open <= 0n) return [];
+      const stated = row.extraction_source === 'ALIAS' || (row.extraction_source !== 'GEMINI' &&
+        row.category !== null && statedCategories.has(row.category));
+      const prefill = row.source !== 'ESTIMATED' || stated;
       return [{
         item_id: row.item_id,
         item_name: row.item_name,
         unit_code: row.unit_code,
         unit_name: row.unit_name,
-        quantity: decimalFromUnits(open, scale),
-        basis: row.source === 'ESTIMATED' ? (row.from_text ? 'AI_TEXT' : 'NORM') : 'CONFIRMED',
+        quantity: prefill ? decimalFromUnits(open, scale) : '0',
+        basis: row.source === 'ESTIMATED' ? (row.extraction_source === 'GEMINI' ? 'AI_TEXT' : 'NORM') : 'CONFIRMED',
       }];
     });
     const scales = new Map(rows.map(row => [row.item_id, Number(row.unit_scale)]));
-    const wanted = lines.map(line => ({ item_id: line.item_id, units: quantityUnits(line.quantity, scales.get(line.item_id)!) }));
+    const wanted = lines.filter(line => line.quantity !== '0')
+      .map(line => ({ item_id: line.item_id, units: quantityUnits(line.quantity, scales.get(line.item_id)!) }));
+    // Routed forms edit the API lines directly. The normal default catalog options stay selectable without making
+    // estimated need records for goods the citizen never named.
+    if (mission.is_routed) {
+      const optional = await this.dataSource.query(
+        `SELECT DISTINCT i.id AS item_id,i.name AS item_name,i.unit_code,u.display_name AS unit_name
+           FROM need_norm n JOIN item i ON i.id=n.default_item_id JOIN unit u ON u.code=i.unit_code
+          WHERE n.active AND n.in_default_bundle AND i.status='ACTIVE' AND NOT (i.id=ANY($1::uuid[]))
+          ORDER BY item_name,item_id`,
+        [rows.map(row => row.item_id)],
+      ) as Array<Pick<SuggestionRow, 'item_id' | 'item_name' | 'unit_code' | 'unit_name'>>;
+      lines.push(...optional.map(item => ({ ...item, quantity: '0', basis: 'NORM' })));
+    }
     const candidates = await loadWarehouseCandidates(this.dataSource, mission.campaign_id,
       new Map(wanted.map(line => [line.item_id, scales.get(line.item_id)!])), mission.destination);
     const warehouse = mission.is_routed ? candidates.find(candidate => candidate.id === mission.route_warehouse_id) :

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -30,14 +30,13 @@ import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
-import { getApiErrorMessage } from '../../../api/client';
+import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { MyRequestItem, RequestStatus } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import {
   getTrackingCodeError,
   isValidTrackingCode,
-  TRACKING_CODE_MAX_LENGTH,
 } from '../../../utils/formValidation';
 import { StorageService } from '../../../utils/secureStore';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
@@ -88,7 +87,26 @@ export const MyRequestsScreen: React.FC = () => {
   const [showClaimModal, setShowClaimModal] = useState<boolean>(false);
   const [claimTrackingCode, setClaimTrackingCode] = useState<string>('');
   const [claimErrors, setClaimErrors] = useState<Record<string, string | undefined>>({});
+  const [claimCheck, setClaimCheck] = useState<{ code: string; canClaim: boolean; error?: string } | null>(null);
   const [isClaiming, setIsClaiming] = useState<boolean>(false);
+  const checkedClaim = claimCheck?.code === claimTrackingCode ? claimCheck : null;
+
+  useEffect(() => {
+    if (!showClaimModal || !isValidTrackingCode(claimTrackingCode)) return;
+    let active = true;
+    const timeout = setTimeout(async () => {
+      try {
+        const result = await ResponseApi.trackRequest(claimTrackingCode);
+        if (active) setClaimCheck({ code: claimTrackingCode, canClaim: result.can_claim });
+      } catch (error) {
+        if (active) setClaimCheck({
+          code: claimTrackingCode, canClaim: false,
+          error: getApiErrorMessage(error, 'Không thể kiểm tra mã tra cứu. Vui lòng thử lại.'),
+        });
+      }
+    }, 350);
+    return () => { active = false; clearTimeout(timeout); };
+  }, [claimTrackingCode, showClaimModal]);
 
   const fetchMyRequests = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
     setErrorMsg(null);
@@ -157,15 +175,8 @@ export const MyRequestsScreen: React.FC = () => {
   };
 
   const handleClaim = async () => {
-    const code = claimTrackingCode.trim().toUpperCase();
-
-    const errors: Record<string, string> = {};
-    if (!code) errors.trackingCode = 'Vui lòng nhập mã tra cứu.';
-    else if (!isValidTrackingCode(code)) errors.trackingCode = 'Mã tra cứu phải gồm từ 10 đến 16 ký tự hợp lệ.';
-    setClaimErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      return;
-    }
+    if (!checkedClaim?.canClaim || isClaiming) return;
+    const code = checkedClaim.code;
 
     setIsClaiming(true);
     try {
@@ -184,13 +195,12 @@ export const MyRequestsScreen: React.FC = () => {
       setShowClaimModal(false);
       fetchMyRequests(undefined, false, true);
     } catch (err: any) {
-      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể gắn yêu cầu. Vui lòng kiểm tra lại mã tra cứu.'));
+      if (isApiErrorCode(err, 'ALREADY_CLAIMED')) setClaimCheck({ code, canClaim: false });
+      else Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể gắn yêu cầu. Vui lòng kiểm tra lại mã tra cứu.'));
     } finally {
       setIsClaiming(false);
     }
   };
-
-  const claimDisabled = isClaiming || claimTrackingCode.length > TRACKING_CODE_MAX_LENGTH || !isValidTrackingCode(claimTrackingCode);
 
   const renderItem = ({ item }: { item: MyRequestItem }) => {
     const formattedDate = new Date(item.received_at).toLocaleString('vi-VN', {
@@ -251,6 +261,7 @@ export const MyRequestsScreen: React.FC = () => {
         style={styles.claimButton}
         onPress={() => {
           setClaimErrors({});
+          setClaimCheck(null);
           setShowClaimModal(true);
         }}
         activeOpacity={0.8}
@@ -418,10 +429,12 @@ export const MyRequestsScreen: React.FC = () => {
                 placeholderTextColor={THEME.colors.text.muted}
                 value={claimTrackingCode}
                 onChangeText={(value) => {
-                  setClaimTrackingCode(value.toUpperCase());
+                  const code = value.trim().toUpperCase();
+                  if (code !== claimTrackingCode) setClaimCheck(null);
+                  setClaimTrackingCode(code);
                   setClaimErrors((current) => ({
                     ...current,
-                    trackingCode: getTrackingCodeError(value),
+                    trackingCode: getTrackingCodeError(code),
                   }));
                 }}
                 onBlur={() => {
@@ -433,9 +446,12 @@ export const MyRequestsScreen: React.FC = () => {
                   }));
                 }}
                 autoCapitalize="characters"
-                maxLength={TRACKING_CODE_MAX_LENGTH + 1}
+                editable={!isClaiming}
               />
-              <FormFieldError message={claimErrors.trackingCode} />
+              <FormFieldError message={claimErrors.trackingCode ?? (checkedClaim && !checkedClaim.canClaim
+                ? checkedClaim.error ?? 'Không thể gắn yêu cầu này vào tài khoản.' : undefined)} />
+              {isValidTrackingCode(claimTrackingCode) && !checkedClaim &&
+                <Text accessibilityLiveRegion="polite">Đang kiểm tra mã tra cứu…</Text>}
             </View>
 
             <View style={styles.modalButtonRow}>
@@ -446,17 +462,17 @@ export const MyRequestsScreen: React.FC = () => {
               >
                 <Text style={styles.modalCancelText}>HỦY BỎ</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSubmitButton, claimDisabled && { opacity: 0.6 }]}
+              {checkedClaim?.canClaim && <TouchableOpacity
+                style={[styles.modalSubmitButton, isClaiming && { opacity: 0.6 }]}
                 onPress={handleClaim}
-                disabled={claimDisabled}
+                disabled={isClaiming}
               >
                 {isClaiming ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.modalSubmitText}>LIÊN KẾT NGAY</Text>
                 )}
-              </TouchableOpacity>
+              </TouchableOpacity>}
             </View>
           </View>
           </ScrollView>

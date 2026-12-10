@@ -45,11 +45,13 @@ export class MissionsController {
     @Param('id', new ParseUUIDPipe({ version: 'all' })) missionId: string,
     @Query('request_id', new ParseUUIDPipe({ optional: true })) targetRequestId: string | undefined,
     @Query('for_pickup') forPickup: string | undefined,
+    @Query('for_supply_suggestion') forSupplySuggestion: string | undefined,
     @Req() request: Request & { serviceCaller?: string },
     @Res({ passthrough: true }) response: Response,
   ) {
     noStore(response);
-    return this.queries.internal(missionId, targetRequestId, forPickup === 'true', request.serviceCaller === 'logistics');
+    const logistics = request.serviceCaller === 'logistics';
+    return this.queries.internal(missionId, targetRequestId, forPickup === 'true', logistics, logistics && forSupplySuggestion === 'true');
   }
 
   @Get('missions/mine')

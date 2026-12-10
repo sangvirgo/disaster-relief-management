@@ -15,6 +15,7 @@ import { MAX_DISPUTES_PER_DONATION } from '../receipts/donation-receipts.helpers
 import { assertDriveWindow, assertExpectedVersion, cleanDriveText, generatePublicCode, requireDrivePermission } from './drives.helpers';
 import { DONATION_SECRET_CONFIG, DonationSecretConfig, donationCapabilityHash, verifyDonationCapability } from './donations.helpers';
 import { requireIdempotencyKey as key } from '@c48/technical/http/response-headers';
+import { repeatedDigitPhoneMessage, repeatedDigitPhonePattern } from '@c48/technical/http/contact-phone';
 
 export type DonationCommandRequest = Request & { idempotencyKey?: string };
 
@@ -85,6 +86,9 @@ export class DonationsService {
     const donorName = cleanDriveText(dto.donor_name, true)!;
     const donorPhone = dto.donor_phone;
     if (!/^\+?[0-9]{8,15}$/u.test(donorPhone)) throw new AppError('VALIDATION_FAILED', { status: 400 });
+    if (repeatedDigitPhonePattern.test(donorPhone)) {
+      throw new AppError('VALIDATION_FAILED', { status: 400, fieldErrors: { donor_phone: [repeatedDigitPhoneMessage] } });
+    }
     validateLines(dto.lines);
 
     return this.idempotency.execute(this.dataSource, {

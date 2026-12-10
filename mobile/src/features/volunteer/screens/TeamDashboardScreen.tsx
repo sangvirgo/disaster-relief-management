@@ -128,11 +128,12 @@ export const TeamDashboardScreen: React.FC = () => {
   }, [teamCoordinatesKey, teamLatitude, teamLongitude, teamPositionAreaResult?.coordinatesKey]);
 
   const loadTeamData = useCallback(async () => {
+    if (!user?.id) return;
     setLoading(true);
     setLoadError(null);
     try {
       const [teamsPage, skillsResult] = await Promise.all([
-        ResponseApi.getMyTeams(),
+        ResponseApi.getMyTeams(user.id),
         ResponseApi.getTeamSkills().catch(() => ({ items: [] as TeamSkillOption[] })),
       ]);
       setTeamSkills(skillsResult.items);
@@ -174,7 +175,7 @@ export const TeamDashboardScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   const handleCurrentMemberRole = useCallback((role: TeamMembershipRole) => {
     setMembershipRole(role);

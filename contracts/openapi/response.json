@@ -10253,6 +10253,10 @@
                               "INACTIVE"
                             ]
                           },
+                          "busy": {
+                            "type": "boolean",
+                            "description": "Whether the team has an offered or active mission."
+                          },
                           "skills": {
                             "type": "array",
                             "items": {
@@ -10461,6 +10465,16 @@
             }
           },
           {
+            "name": "member_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Limit teams in the caller’s existing scope to those with this active member."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -10538,6 +10552,10 @@
                         "ACTIVE",
                         "INACTIVE"
                       ]
+                    },
+                    "busy": {
+                      "type": "boolean",
+                      "description": "Whether the team has an offered or active mission."
                     },
                     "skills": {
                       "type": "array",
@@ -10828,6 +10846,10 @@
                         "INACTIVE"
                       ]
                     },
+                    "busy": {
+                      "type": "boolean",
+                      "description": "Whether the team has an offered or active mission."
+                    },
                     "skills": {
                       "type": "array",
                       "items": {
@@ -11041,6 +11063,10 @@
                         "ACTIVE",
                         "INACTIVE"
                       ]
+                    },
+                    "busy": {
+                      "type": "boolean",
+                      "description": "Whether the team has an offered or active mission."
                     },
                     "skills": {
                       "type": "array",
@@ -16498,6 +16524,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "for_supply_suggestion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -16594,6 +16628,17 @@
                         "type": "string",
                         "format": "uuid"
                       }
+                    },
+                    "supply_categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "WATER",
+                          "FOOD"
+                        ]
+                      },
+                      "description": "Stated supply categories returned only to Logistics for a supply suggestion."
                     },
                     "external_team": {
                       "type": "boolean"
@@ -20950,7 +20995,8 @@
           "received_at",
           "timeline",
           "more",
-          "can_supplement"
+          "can_supplement",
+          "can_claim"
         ],
         "properties": {
           "id": {
@@ -21116,6 +21162,21 @@
               "completed"
             ],
             "description": "Current-work-cycle mission counts; does not imply SOS resolution or relief-goods delivery."
+          },
+          "can_claim": {
+            "type": "boolean",
+            "description": "Whether the signed-in caller can claim this SOS with the supplied tracking code. No owner identity is returned."
+          },
+          "original_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original text preserved before the first description supplement, when available."
           }
         },
         "additionalProperties": false

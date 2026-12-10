@@ -11,6 +11,7 @@ import { loadReporterTokenConfig, ReporterTokenConfig } from './reporter-token';
 import { CAMPAIGN_CONFLICT_NOTIFIER, CampaignConflictNotifier } from './campaign-conflict-notifier.token';
 import { applyAutomaticCampaignMatch } from '../operations/request-campaign-attribution';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
+import { repeatedDigitPhoneMessage, repeatedDigitPhonePattern } from '@c48/technical/http/contact-phone';
 
 export const REQUEST_INTAKE_CONFIG = Symbol('REQUEST_INTAKE_CONFIG');
 const trackingAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -103,6 +104,7 @@ export function validatePoint(coordinates: readonly number[]): void {
 export function normalizeReporterPhone(value: string, field = 'reporter_contact_phone'): string {
   const normalized = value.trim().replace(/[ ()-]/g, '');
   if (!/^\+?[0-9]{8,15}$/.test(normalized)) throw invalidField(field, 'PHONE_INVALID');
+  if (repeatedDigitPhonePattern.test(normalized)) throw invalidField(field, repeatedDigitPhoneMessage);
   return normalized;
 }
 

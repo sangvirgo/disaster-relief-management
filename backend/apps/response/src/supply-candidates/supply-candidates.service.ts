@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { statedSupplyText } from '../requests/stated-supply-text';
 
 /** Verified-or-later, non-terminal statuses: the same set admission accepts. */
 export const SUPPLY_CANDIDATE_STATUSES = ['VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'] as const;
@@ -19,13 +20,14 @@ interface SupplyCandidateRow {
   children_count: number | null;
   elderly_count: number | null;
   relief_items_text: string | null;
+  description: string | null;
   verified_at: Date | string | null;
 }
 
 /**
  * Read-only scan for Logistics need extraction. It never sets attribution locks, never bumps the request version and
  * never writes an audit row: the admission route does all of that and must not be used for scanning.
- * Only the projection below leaves Response; the description, contacts and location are not selected.
+ * The approved description can yield conventional supply terms; only those terms may leave Response.
  */
 @Injectable()
 export class SupplyCandidatesService {
@@ -53,9 +55,10 @@ export class SupplyCandidatesService {
     values.push(limit + 1);
     const rows = await this.dataSource.query(
       `SELECT r.id AS request_id,r.work_cycle,r.campaign_id,r.status,
-              s.people_affected,s.children_count,s.elderly_count,r.relief_items_text,
+              s.people_affected,s.children_count,s.elderly_count,r.relief_items_text,approved.payload->'approved_facts'->>'description' AS description,
               (SELECT MAX(e.occurred_at) FROM request_event e WHERE e.request_id=r.id AND e.event_type='REQUEST_VERIFIED') AS verified_at
          FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
+         LEFT JOIN request_event approved ON approved.id=r.verification_revision AND approved.request_id=r.id
         WHERE ${conditions.join(' AND ')}
         ORDER BY r.id ASC LIMIT $${values.length}`,
       values,
@@ -80,7 +83,7 @@ function candidateView(row: SupplyCandidateRow): Record<string, unknown> {
     people_affected: row.people_affected ?? null,
     children_count: row.children_count ?? null,
     elderly_count: row.elderly_count ?? null,
-    relief_items_text: row.relief_items_text ?? null,
+    relief_items_text: statedSupplyText(row.relief_items_text, row.description),
     verified_at: row.verified_at ? new Date(row.verified_at).toISOString() : null,
   };
 }

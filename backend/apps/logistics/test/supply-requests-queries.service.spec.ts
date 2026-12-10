@@ -2,6 +2,44 @@ import { jest } from '@jest/globals';
 import { SupplyRequestsQueriesService } from '../src/supply-requests/supply-requests-queries.service';
 
 describe('SupplyRequestsQueriesService', () => {
+  it('prefills the stated water and food needs and leaves unrelated fallback or AI suggestions at zero', async () => {
+    const row = (category: string, extraction_source: string) => ({
+      item_id: category, item_name: category, unit_code: 'CAI', unit_name: 'cái', unit_scale: 0,
+      category, extraction_source, source: 'ESTIMATED', requested_quantity: '9', delivered: '1', reserved: '2', unsettled: '1',
+    });
+    const query = jest.fn(async (sql: string) => sql.includes('FROM fulfillment_cycle')
+      ? [row('WATER', 'DEFAULT_BUNDLE'), row('FOOD', 'DEFAULT_BUNDLE'), row('MEDICINE', 'DEFAULT_BUNDLE'), row('BLANKET', 'GEMINI')]
+      : []);
+    const service = new SupplyRequestsQueriesService(
+      { query } as never,
+      { require: async () => ({ userId: 'member', grants: [] }) } as never,
+      { getMission: async () => ({
+        id: 'mission', request_id: 'sos', work_cycle: 1, member_user_ids: ['member'], supply_categories: ['WATER', 'FOOD'],
+      }) } as never,
+    );
+    const suggestion = await service.suggestion({ mission_id: 'mission' }, {} as never);
+    expect(suggestion.lines).toEqual([
+      expect.objectContaining({ item_id: 'WATER', quantity: '5', basis: 'NORM' }),
+      expect.objectContaining({ item_id: 'FOOD', quantity: '5', basis: 'NORM' }),
+      expect.objectContaining({ item_id: 'MEDICINE', quantity: '0', basis: 'NORM' }),
+      expect.objectContaining({ item_id: 'BLANKET', quantity: '0', basis: 'AI_TEXT' }),
+    ]);
+  });
+
+  it('makes default catalog items selectable at zero when a route has no estimated line for them', async () => {
+    const query = jest.fn(async (sql: string) => sql.includes('FROM need_norm')
+      ? [{ item_id: 'blanket', item_name: 'Chăn', unit_code: 'CAI', unit_name: 'cái' }]
+      : []);
+    const service = new SupplyRequestsQueriesService(
+      { query } as never,
+      { require: async () => ({ userId: 'member', grants: [] }) } as never,
+      { getMission: async () => ({ id: 'mission', request_id: 'sos', work_cycle: 1, member_user_ids: ['member'], is_routed: true }) } as never,
+    );
+    const suggestion = await service.suggestion({ mission_id: 'mission', request_id: 'sos' }, {} as never);
+    expect(suggestion).toMatchObject({ lines: [{ item_id: 'blanket', quantity: '0' }], warehouse_preview: null });
+    expect(query.mock.calls).toHaveLength(2);
+  });
+
   it('returns a cursor and serves the next warehouse queue page', async () => {
     const firstId = '10000000-0000-4000-8000-000000000001';
     const secondId = '10000000-0000-4000-8000-000000000002';

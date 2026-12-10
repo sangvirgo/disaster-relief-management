@@ -2215,6 +2215,10 @@ export interface components {
                 active: number;
                 completed: number;
             };
+            /** @description Whether the signed-in caller can claim this SOS with the supplied tracking code. No owner identity is returned. */
+            can_claim: boolean;
+            /** @description Original text preserved before the first description supplement, when available. */
+            original_description?: string | null;
         };
         ReporterEventPage: {
             items: components["schemas"]["ReporterEvent"][];
@@ -7146,6 +7150,8 @@ export interface operations {
                 status?: string;
                 reporting_mode?: string;
                 q?: string;
+                /** @description Limit teams in the caller’s existing scope to those with this active member. */
+                member_user_id?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -7174,6 +7180,8 @@ export interface operations {
                             availability: "AVAILABLE" | "UNAVAILABLE";
                             /** @enum {string} */
                             status: "ACTIVE" | "INACTIVE";
+                            /** @description Whether the team has an offered or active mission. */
+                            busy?: boolean;
                             skills: string[];
                             /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                             external_contact_note?: string | null;
@@ -7264,6 +7272,8 @@ export interface operations {
                         availability: "AVAILABLE" | "UNAVAILABLE";
                         /** @enum {string} */
                         status: "ACTIVE" | "INACTIVE";
+                        /** @description Whether the team has an offered or active mission. */
+                        busy?: boolean;
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
@@ -7340,6 +7350,8 @@ export interface operations {
                         availability: "AVAILABLE" | "UNAVAILABLE";
                         /** @enum {string} */
                         status: "ACTIVE" | "INACTIVE";
+                        /** @description Whether the team has an offered or active mission. */
+                        busy?: boolean;
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
@@ -7419,6 +7431,8 @@ export interface operations {
                         availability: "AVAILABLE" | "UNAVAILABLE";
                         /** @enum {string} */
                         status: "ACTIVE" | "INACTIVE";
+                        /** @description Whether the team has an offered or active mission. */
+                        busy?: boolean;
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
@@ -9385,6 +9399,7 @@ export interface operations {
             query?: {
                 request_id?: string;
                 for_pickup?: boolean;
+                for_supply_suggestion?: boolean;
             };
             header?: never;
             path: {
@@ -9420,6 +9435,8 @@ export interface operations {
                         leader_user_ids: string[];
                         engaged_user_ids?: string[];
                         blocked_pickup_request_ids?: string[];
+                        /** @description Stated supply categories returned only to Logistics for a supply suggestion. */
+                        supply_categories?: ("WATER" | "FOOD")[];
                         external_team?: boolean;
                         is_routed?: boolean;
                         route_state?: string;

@@ -1,7 +1,7 @@
 import { canRequestRouteSupply, routeProgress } from './routedMissionState';
 import { AutoEvidenceUpload } from '../../components/AutoEvidenceUpload';
 import type { EvidenceMedia } from '../../components/EvidenceGallery';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
@@ -112,6 +112,7 @@ export function RoutedMissionPanel({
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [note, setNote] = useState('');
+  const deliveryNoteHint = useId();
   const [reporter, setReporter] = useState(() => loadTeamReporter(missionId).name || 'Đầu mối của đội');
   const [basis, setBasis] = useState(() => loadTeamReporter(missionId).basis);
   const [closeoutMessage, setCloseoutMessage] = useState('');
@@ -178,11 +179,12 @@ export function RoutedMissionPanel({
     target: { request_id: string; lines: { item_id: string; quantity: string }[] },
     existing?: Supply
   ) {
-    if (!view || busy || !existing) return;
+    const reason = note.trim();
+    if (!view || busy || !existing || !reason || reason.length > 1000) return;
     setBusy(true);
     setError('');
     const path = `/supply-requests/${existing.id}/deliver`;
-    const body = { expected_version: existing.version, request_id: target.request_id, reason: note.trim() };
+    const body = { expected_version: existing.version, request_id: target.request_id, reason };
     try {
       await api('logistics', path, {
         method: 'POST',
@@ -277,6 +279,8 @@ export function RoutedMissionPanel({
   const atWarehouse = current?.kind === 'WAREHOUSE' && view.status !== 'OFFERED';
   const pickupStep = pickupComplete ? 2 : readySupply ? 1 : 0;
   const awaitingDelivery = supplies.some(s => s.status === 'HANDED_OVER' && s.lines?.some(line => !line.delivered_at));
+  const deliveryNoteRequired = current?.kind === 'SOS' && current.status === 'ON_SCENE' && supplies.some(s =>
+    s.status === 'HANDED_OVER' && s.lines?.some(line => line.request_id === current.request_id && !line.delivered_at));
   const supplyTable = view.route?.supply_plan && (
             <section>
               <h4>Hàng cứu trợ theo từng SOS</h4>
@@ -312,7 +316,8 @@ export function RoutedMissionPanel({
                             busy ||
                             current?.id !== stop?.id ||
                             current?.status !== 'ON_SCENE' ||
-                            !note.trim()
+                            !note.trim() ||
+                            note.trim().length > 1000
                           }
                           onClick={() => void supplyAction(target, receipt)}
                         >
@@ -449,8 +454,10 @@ export function RoutedMissionPanel({
             />
           )}
           {!atWarehouse && <label className="routed-mission-note" data-static-label>
-            <span>Kết quả tại điểm / lý do (không bắt buộc khi hoàn thành)</span>
-            <textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm / lý do (không bắt buộc khi hoàn thành)'}</span>
+            <textarea required={deliveryNoteRequired} aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
+              maxLength={deliveryNoteRequired ? 1000 : 2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            {deliveryNoteRequired && <small id={deliveryNoteHint}>Ghi rõ người nhận và số lượng hàng đã bàn giao tại điểm SOS. Tối đa 1.000 ký tự.</small>}
           </label>}
           {!atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
           <div className="action-grid routed-mission-actions">

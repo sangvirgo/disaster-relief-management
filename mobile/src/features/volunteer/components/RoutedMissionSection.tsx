@@ -422,7 +422,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       setNoteModal({
         mode,
         title: 'Xác nhận giao hàng tại SOS',
-        subtitle: 'Ghi nhận tình trạng bàn giao hàng cứu trợ cho người dân tại điểm này:',
+        subtitle: 'Cần ghi chú người nhận và số lượng hàng đã bàn giao tại điểm SOS.',
         placeholder: 'Ví dụ: Đã bàn giao đủ gạo và nước uống cho hộ dân...',
         submitLabel: 'Xác nhận đã giao hàng',
         supplyReceipt,
@@ -1594,7 +1594,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
           <View style={[styles.modalContent, { maxHeight: '82%', paddingBottom: 18 + insets.bottom }]}>
             <Text style={styles.modalTitle}>Yêu cầu hàng cứu trợ cho tuyến</Text>
             <Text style={styles.modalSubtitle}>
-              Điều chỉnh số lượng thực tế trước khi gửi; kho sẽ giữ phần hàng hiện có.
+              Chỉ gửi vật phẩm có số lượng lớn hơn 0. Kiểm tra số lượng thực tế trước khi gửi, kho sẽ giữ phần hàng hiện có.
             </Text>
 
             {supplyDraftError ? (
@@ -1691,7 +1691,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               <Text style={styles.modalSubtitle}>{noteModal?.subtitle}</Text>
 
               <CompactTextInput
-                label="Kết quả / Lý do"
+                label={noteModal?.mode === 'DELIVER_SUPPLY' ? 'Ghi chú bàn giao' : 'Kết quả / Lý do'}
                 required
                 style={styles.modalInput}
                 placeholder={noteModal?.placeholder}

@@ -309,9 +309,9 @@ export const ResponseApi = {
   // === ĐỘI CỨU HỘ & TỌA ĐỘ GPS (TEAMS) ===
 
   // Lấy thông tin đội của tôi
-  async getMyTeams(limit = 50, cursor?: string): Promise<CollectionPage<RescueTeam>> {
+  async getMyTeams(userId: string, limit = 50, cursor?: string): Promise<CollectionPage<RescueTeam>> {
     const response = await apiClient.get<CollectionPage<RescueTeam>>('/response/teams', {
-      params: { limit, ...(cursor ? { cursor } : {}) },
+      params: { limit, member_user_id: userId, ...(cursor ? { cursor } : {}) },
     });
     return response.data;
   },
