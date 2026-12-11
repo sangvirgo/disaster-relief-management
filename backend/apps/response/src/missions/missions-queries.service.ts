@@ -12,7 +12,7 @@ import { MISSIONS_CONFIG, MissionsConfig } from './missions.config';
 import { canAccessRequest } from '../requests/request-scope';
 import { searchPattern } from '@c48/technical/pagination/search';
 import { ENGAGEMENT_TTL_MINUTES } from '../requests/engagement-ttl';
-import { statedSupplyCategories } from '@c48/technical/text/stated-supply-categories';
+import { statedSupplyCategoriesForRequest } from '@c48/technical/text/stated-supply-categories';
 import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 
 interface MissionRow extends Record<string, unknown> {
@@ -147,8 +147,7 @@ export class MissionsQueriesService {
       id: row.id,
       ...(engaged.length ? { engaged_user_ids: engaged.map((entry) => entry.user_id) } : {}),
       ...(forPickup ? { blocked_pickup_request_ids: row.blocked_pickup_request_ids } : {}),
-      ...(supplyFacts ? { supply_categories: supplyFacts.relief_items_text?.trim()
-        ? statedSupplyCategories(supplyFacts.relief_items_text, true) : statedSupplyCategories(supplyFacts.description) } : {}),
+      ...(supplyFacts ? { supply_categories: statedSupplyCategoriesForRequest(supplyFacts.relief_items_text, supplyFacts.description) } : {}),
       ...(includeDestination && !row.is_routed ? {
         destination: row.destination_latitude == null || row.destination_longitude == null ? null :
           { latitude: row.destination_latitude, longitude: row.destination_longitude },

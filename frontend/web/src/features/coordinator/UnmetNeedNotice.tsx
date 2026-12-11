@@ -3,20 +3,33 @@ import { api } from '../../api/client';
 import { hasBlockingOpenNeed, type PanelNeedLine } from './sosProposalStatus';
 
 /** Tells the coordinator why a finished mission did not close the SOS: recorded goods are still unmet. */
-export function UnmetNeedNotice({ requestId, workCycle }: { requestId: string; workCycle: number }) {
-  const [blocked, setBlocked] = useState(false);
+interface UnmetNeed extends PanelNeedLine {
+  blocks_auto_resolution: boolean;
+  item: { name: string };
+  outstanding: string;
+  unit: { display_name: string };
+}
+
+export function UnmetNeedNotice({ requestId, workCycle, statedCategories = [], onCloseout }: {
+  requestId: string; workCycle: number; statedCategories?: readonly ('WATER' | 'FOOD')[]; onCloseout: () => void;
+}) {
+  const [missing, setMissing] = useState<UnmetNeed | null>(null);
+  const categoryQuery = [...new Set(statedCategories)].sort().join(',');
 
   useEffect(() => {
     let live = true;
-    setBlocked(false);
-    api<{ items: PanelNeedLine[] }>('logistics', `/needs?request_id=${encodeURIComponent(requestId)}&work_cycle=${workCycle}&limit=100`)
-      .then((list) => { if (live) setBlocked(hasBlockingOpenNeed(list.items)); })
+    setMissing(null);
+    const query = new URLSearchParams({ work_cycle: String(workCycle) });
+    if (categoryQuery) query.set('stated_categories', categoryQuery);
+    api<{ needs: UnmetNeed[] }>('logistics', `/requests/${encodeURIComponent(requestId)}/fulfillment?${query}`)
+      .then((list) => { if (live) setMissing(list.needs.find(line => hasBlockingOpenNeed([line])) ?? null); })
       .catch(() => undefined); // The notice is advisory; the SOS stays open either way.
     return () => { live = false; };
-  }, [requestId, workCycle]);
+  }, [requestId, workCycle, categoryQuery]);
 
-  if (!blocked) return null;
+  if (!missing) return null;
   return <p className="notice warning" role="status">
-    Còn nhu cầu đã ghi nhận chưa được đáp ứng nên SOS sẽ không tự đóng. Điều phối viên vẫn có thể bấm “Xác nhận kết quả SOS” để hoàn tất.
+    Còn thiếu {Number(missing.outstanding).toLocaleString('vi-VN')} {missing.unit.display_name} {missing.item.name}. SOS đang chờ điều phối viên xử lý. {' '}
+    <button type="button" className="text-action" onClick={onCloseout}>Xác nhận kết quả SOS</button>
   </p>;
 }

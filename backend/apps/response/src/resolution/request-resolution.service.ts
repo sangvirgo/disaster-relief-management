@@ -13,6 +13,7 @@ import type { ResolveRequestDto } from './request-resolution.dto';
 import { RequestResolutionFinalizer } from './request-resolution-finalizer.service';
 import { latestReporterOutcome } from '../requests/reporter-outcome';
 import { assertRequestPermission, canAccessRequest } from '../requests/request-scope';
+import { statedSupplyCategoriesForRequest } from '@c48/technical/text/stated-supply-categories';
 
 type OperationRequest = Request & { idempotencyKey?: string };
 interface RequestRow {
@@ -29,6 +30,9 @@ export interface AutomaticResolutionCandidate extends RequestRow {
   routed_mission_id: string | null;
   route_campaign_id: string | null;
   route_has_supply: boolean;
+  needs_relief_supplies: boolean;
+  relief_items_text?: string | null;
+  approved_description?: string | null;
 }
 interface MissionEvidenceRow {
   mission_kind: string;
@@ -47,6 +51,8 @@ interface InternalOperation {
   campaign_id: string | null;
   outcome_basis: ResolutionOutcomeBasis | null;
   automatic?: boolean;
+  relief_items_text?: string | null;
+  approved_description?: string | null;
   version: number;
 }
 
@@ -147,8 +153,9 @@ export class RequestResolutionService {
     if (!session) return false;
 
     const routedSupplyMission = candidate.route_has_supply ? candidate.routed_mission_id : null;
-    if ((candidate.logistics_admitted_at !== null || routedSupplyMission) &&
-        !await this.logistics.automaticResolutionReady(id, Number(workCycle), routedSupplyMission)) return false;
+    const statedCategories = statedSupplyCategoriesForRequest(candidate.relief_items_text, candidate.approved_description);
+    if ((candidate.needs_relief_supplies || candidate.logistics_admitted_at !== null || routedSupplyMission) &&
+        !await this.logistics.automaticResolutionReady(id, Number(workCycle), routedSupplyMission, statedCategories)) return false;
 
     let outcome: IdempotentOutcome<Record<string, unknown>>;
     try {
@@ -185,14 +192,16 @@ export class RequestResolutionService {
   async internalOperation(intentId: string): Promise<Record<string, unknown>> {
     const rows = await this.dataSource.query(
       `SELECT i.id,i.kind,i.state,i.request_id,i.work_cycle,i.version,i.actor_user_id,r.status AS request_status,
-              r.campaign_id,
+              r.campaign_id,r.relief_items_text,approved.payload->'approved_facts'->>'description' AS approved_description,
               (SELECT e.payload->>'outcome_basis' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS outcome_basis,
               COALESCE((SELECT e.payload->>'automatic'='true' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1),false) AS automatic
-         FROM resolution_intent i JOIN assistance_request r ON r.id=i.request_id WHERE i.id=$1`, [intentId],
+         FROM resolution_intent i JOIN assistance_request r ON r.id=i.request_id
+         LEFT JOIN request_event approved ON approved.id=r.verification_revision AND approved.request_id=r.id
+        WHERE i.id=$1`, [intentId],
     ) as InternalOperation[];
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
@@ -207,6 +216,7 @@ export class RequestResolutionService {
       campaign_id: row.campaign_id,
       outcome_basis: row.outcome_basis,
       automatic: row.automatic === true,
+      stated_categories: statedSupplyCategoriesForRequest(row.relief_items_text, row.approved_description),
     };
   }
 

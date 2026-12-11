@@ -14,7 +14,12 @@ function setup(options: {
   sameIntent?: { intent_id: string; cycle_id: string; kind: string; state: string } | null;
   liveIntent?: { intent_id: string; kind: string; state: string } | null;
   readySlip?: boolean;
-  settlement?: { has_open_needs: boolean; has_reserved: boolean; has_delivered: boolean; has_unsettled_issued?: boolean };
+  grouped?: boolean;
+  settlement?: {
+    has_open_needs: boolean; has_reserved: boolean; has_delivered: boolean; has_unsettled_issued?: boolean;
+    has_supply_activity?: boolean;
+    open_estimates?: Array<{ category: string | null; extraction_source: string | null }>;
+  };
 } = {}) {
   const order: string[] = [];
   const releases: unknown[][] = [];
@@ -22,6 +27,7 @@ function setup(options: {
   const audits: unknown[][] = [];
   let slipStatus = 'READY';
   const sqlCalls: string[] = [];
+  const commands: Array<{ sql: string; params: unknown[] }> = [];
   const cycle = {
     id: cycleId,
     request_id: requestId,
@@ -42,15 +48,17 @@ function setup(options: {
     campaign_id: null,
     outcome_basis: 'RESCUE_COMPLETED',
     automatic: false,
+    stated_categories: [],
     ...options.intent,
   };
   const manager = {
     query: jest.fn(async (sql: string, params: unknown[] = []) => {
       sqlCalls.push(sql);
+      commands.push({ sql, params });
       if (sql.includes('SELECT s.id FROM supply_request')) return options.readySlip ? [{ id: 'slip' }] : [];
-      if (sql.includes('FROM supply_request s JOIN warehouse')) return [{ id: 'slip', status: slipStatus, version: slipStatus === 'READY' ? 1 : 2 }];
+      if (sql.includes('FROM supply_request s JOIN warehouse')) return [{ id: 'slip', grouped: options.grouped, status: slipStatus, version: slipStatus === 'READY' ? 1 : 2 }];
       if (sql.includes('FROM supply_request_line l JOIN relief_need')) return ['a', 'b'].map(id => ({
-        relief_need_id: id, commitment_id: id, unit_scale: 0,
+        relief_need_id: id, commitment_id: id, unit_scale: 0, request_id: options.grouped && id === 'b' ? 'other' : requestId,
       }));
       if (sql.includes('FROM commitment WHERE id=$1')) return [{ id: params[0], warehouse_id: 'warehouse', item_id: 'water',
         quantity: '4', released_quantity: '1', issued_quantity: '0' }];
@@ -64,6 +72,8 @@ function setup(options: {
       if (sql.includes('SELECT requested_quantity::text,version,status FROM relief_need')) return [{ version: 2, status: 'OPEN' }];
       if (sql.includes('FROM relief_need n') && sql.includes('WHERE n.id=$1') && !sql.includes('FOR UPDATE')) return [{ id: params[0], created_at: new Date() }];
       if (sql.includes('UPDATE relief_need')) restoredNeeds.push(params);
+      if (sql.includes('INSERT INTO supply_request (')) return [{ id: 'cancelled-part' }];
+      if (sql.includes('UPDATE supply_request_target') || sql.includes('UPDATE supply_request_line') || sql.includes('UPDATE supply_request SET version')) return [];
       if (sql.includes('UPDATE supply_request SET')) {
         slipStatus = 'CANCELLED';
         return [];
@@ -98,20 +108,20 @@ function setup(options: {
     dataSource as unknown as DataSource,
     response as unknown as ResponseCycleIntentClient,
   );
-  return { service, dataSource, response, order, sqlCalls, releases, restoredNeeds, audits };
+  return { service, dataSource, response, order, sqlCalls, commands, releases, restoredNeeds, audits };
 }
 
 describe('FulfillmentCyclesService', () => {
   it.each([
-    { source: 'ESTIMATED', has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: true, routedMissionId: undefined },
-    { source: 'CONFIRMED', has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
-    { source: 'CONFIRMED', has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: intentId },
-    { source: 'CONFIRMED', has_open_needs: false, has_reserved: true, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
-    { source: 'CONFIRMED', has_open_needs: false, has_reserved: false, has_unsettled_issued: true, route_shortfall: false, ready: false, routedMissionId: undefined },
-    { source: 'CONFIRMED', has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: true, ready: false, routedMissionId: intentId },
-  ])('reports automatic rescue settlement readiness (%j)', async ({ source: _source, ready, routedMissionId, ...settlement }) => {
+    { has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: true, routedMissionId: undefined },
+    { has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: intentId },
+    { has_open_needs: false, has_reserved: true, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { has_open_needs: false, has_reserved: false, has_unsettled_issued: true, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: true, ready: false, routedMissionId: intentId },
+  ])('reports automatic rescue settlement readiness (%j)', async ({ ready, routedMissionId, ...settlement }) => {
     const dataSource = { query: jest.fn(async (_sql: string, _params: unknown[]) => [{
-      has_delivered: false, ...settlement,
+      has_delivered: false, has_supply_activity: false, open_estimates: [], ...settlement,
     }]) };
     const service = new FulfillmentCyclesService(dataSource as unknown as DataSource, {} as ResponseCycleIntentClient);
 
@@ -162,6 +172,46 @@ describe('FulfillmentCyclesService', () => {
     expect(cycleLock).toBeGreaterThanOrEqual(0);
     expect(intentRead).toBeGreaterThan(cycleLock);
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the pickup code and the second SOS reservation on grouped freeze', async () => {
+    const { service, releases, restoredNeeds, sqlCalls, commands } = setup({ readySlip: true, grouped: true, intent: { kind: 'CANCELLATION' } });
+    await service.freeze(requestId, 3, { intent_id: intentId });
+    expect(releases.map(params => params[2])).toEqual(['a']);
+    expect(restoredNeeds).toEqual([['a', '5', 'ESTIMATED', 'OPEN']]);
+    expect(sqlCalls.some(sql => sql.includes("SET status='CANCELLED'"))).toBe(false);
+    expect(commands.find(({ sql }) => sql.includes('UPDATE supply_request_target SET supply_request_id'))?.params)
+      .toEqual(['slip', 'cancelled-part', requestId, 3]);
+    expect(commands.find(({ sql }) => sql.includes('UPDATE supply_request_line SET supply_request_id'))?.params)
+      .toEqual(['slip', 'cancelled-part', ['a']]);
+    expect(commands.some(({ sql }) => sql.startsWith('UPDATE supply_request SET') && sql.includes('pickup_code'))).toBe(false);
+  });
+
+  it.each([
+    { name: 'external team with no app supply activity', category: 'WATER', extraction_source: 'DEFAULT_BUNDLE', has_supply_activity: false, stated_categories: ['WATER'] as const, ready: true },
+    { name: 'stated water left open after rice delivery in an app supply cycle', category: 'WATER', extraction_source: 'DEFAULT_BUNDLE', has_supply_activity: true, stated_categories: ['WATER'] as const, ready: false },
+    { name: 'unstated blanket forecast after rice delivery', category: 'BLANKET', extraction_source: 'DEFAULT_BUNDLE', has_supply_activity: true, stated_categories: ['WATER', 'FOOD'] as const, ready: true },
+  ])('only blocks the matching prefilled estimate: $name', async ({ category, extraction_source, has_supply_activity, stated_categories, ready }) => {
+    const query = jest.fn(async () => [{
+      has_open_needs: false, has_delivered: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false,
+      has_supply_activity, open_estimates: [{ category, extraction_source, status: 'OPEN' }],
+    }]);
+    const readiness = new FulfillmentCyclesService({ query } as unknown as DataSource, {} as ResponseCycleIntentClient);
+    await expect(readiness.automaticResolutionReadiness(requestId, 3, intentId, stated_categories)).resolves.toEqual({ ready });
+    expect(query).toHaveBeenCalledWith(expect.any(String), [requestId, 3, intentId]);
+  });
+
+  it('rechecks a stated open estimate under the cycle lock but allows an unstated forecast', async () => {
+    const settlement = {
+      has_open_needs: false, has_supply_activity: true,
+      open_estimates: [{ category: 'WATER', extraction_source: 'DEFAULT_BUNDLE', status: 'OPEN' }], has_delivered: true, has_reserved: false,
+    };
+    const { service } = setup({ intent: { automatic: true, stated_categories: ['WATER'] }, settlement });
+    const dto = { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' as const };
+    await expect(service.seal(requestId, 3, dto)).rejects.toMatchObject({ code: 'CYCLE_NOT_SETTLED' });
+    await expect(setup({ intent: { automatic: true, stated_categories: ['WATER'] }, settlement: {
+      ...settlement, open_estimates: [{ category: 'BLANKET', extraction_source: 'DEFAULT_BUNDLE', status: 'OPEN' }],
+    } }).service.seal(requestId, 3, dto)).resolves.toMatchObject({ cycle_state: 'SEALED' });
   });
 
   it('voids a shared READY slip on SOS freeze and releases each unissued reservation', async () => {

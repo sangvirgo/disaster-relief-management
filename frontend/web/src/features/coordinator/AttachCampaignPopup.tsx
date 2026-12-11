@@ -1,15 +1,15 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
-import { useCursorNav } from '../../api/useCursorNav';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { DetailSurface } from '../../components/DetailSurface';
 import { toast } from '../../components/toast';
 import { Pager } from '../../components/ui/Pager';
 import { attachCampaignAndContinue } from './campaignAttachFlow';
+import { campaignCursorForOrigin } from './campaignPickerState';
 
 type CampaignOption = { id: string; name: string; center: { lat: number; lng: number } | null };
 type CampaignPage = { items: CampaignOption[]; more: boolean; cursor?: string };
-const CAMPAIGN_PICKER_PAGE_SIZE = 8;
 
 function distanceKm(location: [number, number] | undefined, center: CampaignOption['center']) {
   if (!location || !center) return null;
@@ -38,23 +38,34 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
   const pendingKey = useRef<string | null>(null);
   const submitMode = useRef<'continue' | 'handover'>('continue');
   const nearbyCampaigns = useMemo(() => campaigns
-    .map((campaign) => ({ campaign, distance: distanceKm(location, campaign.center) }))
-    .sort((left, right) => (left.distance ?? Number.POSITIVE_INFINITY)
-      - (right.distance ?? Number.POSITIVE_INFINITY)), [campaigns, location]);
+    .map((campaign) => ({ campaign, distance: distanceKm(location, campaign.center) })), [campaigns, location]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { setCursor(''); setQuery(search.trim()); }, 250);
     return () => window.clearTimeout(timer);
   }, [search, setCursor]);
 
+  const [lng, lat] = location ?? [];
+  const originKey = lat === undefined || lng === undefined ? '' : `${lat},${lng}`;
+  const previousOrigin = useRef(originKey);
   useEffect(() => {
     if (!open) return;
+    const pageCursor = campaignCursorForOrigin(cursor, previousOrigin.current, originKey);
+    previousOrigin.current = originKey;
+    if (pageCursor !== cursor) {
+      setCursor(pageCursor);
+      return;
+    }
     let live = true;
     setLoading(true);
     setError('');
-    const params = new URLSearchParams({ status: 'ACTIVE', limit: String(CAMPAIGN_PICKER_PAGE_SIZE) });
+    const params = new URLSearchParams({ status: 'ACTIVE', limit: String(LIST_PAGE_SIZE) });
+    if (lat !== undefined && lng !== undefined) {
+      params.set('lat', String(lat));
+      params.set('lng', String(lng));
+    }
     if (query) params.set('q', query);
-    if (cursor) params.set('cursor', cursor);
+    if (pageCursor) params.set('cursor', pageCursor);
     api<CampaignPage>('response', `/campaigns?${params}`)
       .then((result) => {
         if (!live) return;
@@ -66,7 +77,7 @@ export function AttachCampaignPopup({ requestId, version, location, candidateIds
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, query, cursor, revision]);
+  }, [open, query, cursor, revision, lat, lng, originKey, setCursor]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

@@ -11,6 +11,7 @@ import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory as priorityAdvisory
 import { hasPendingSupplement } from './request-operations.verification.helpers';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { latestReporterOutcome } from '../requests/reporter-outcome';
+import { statedSupplyCategoriesForRequest } from '@c48/technical/text/stated-supply-categories';
 import type { ReporterSession } from '../requests/reporter-session';
 import type { RequestOperationPageDto, RequestQueueQueryDto, RequestQueueSearchDto } from './request-operations.dto';
 import { REQUEST_OPERATIONS_CONFIG } from './request-operations.config';
@@ -174,7 +175,7 @@ export class RequestOperationsQueriesService {
   async detail(requestId: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const row = await this.persistence.staffRequest(this.dataSource, requestId, session, 'REQUEST_DETAIL_READ');
-    const [subjectRows, eventPage, attempts, decisionRows, missionRows, missionHistory, evidenceRows, canonicalRows, duplicateRows, advisoryRows, reporterOutcome] = await Promise.all([
+    const [subjectRows, eventPage, attempts, decisionRows, missionRows, missionHistory, evidenceRows, canonicalRows, duplicateRows, advisoryRows, reporterOutcome, supplyFacts] = await Promise.all([
       this.dataSource.query(
         `SELECT people_affected,children_count,elderly_count,location_source,location_accuracy_m,location_captured_at,
                 ST_X(location::geometry) AS longitude,ST_Y(location::geometry) AS latitude,
@@ -213,6 +214,11 @@ export class RequestOperationsQueriesService {
            FROM ai_advisory WHERE request_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       latestReporterOutcome(this.dataSource, row.id, row.work_cycle),
+      this.dataSource.query(
+        `SELECT r.relief_items_text,e.payload->'approved_facts'->>'description' AS description
+           FROM assistance_request r LEFT JOIN request_event e ON e.id=r.verification_revision AND e.request_id=r.id
+          WHERE r.id=$1 AND r.work_cycle=$2 AND r.needs_relief_supplies`, [row.id, row.work_cycle],
+      ) as Promise<Array<{ relief_items_text: string | null; description: string | null }>>,
     ]);
     const subject = subjectRows[0];
     if (!subject) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -262,6 +268,8 @@ export class RequestOperationsQueriesService {
         campaign_candidate_ids: row.campaign_candidate_ids, received_at: toIso(row.received_at),
       declared_danger: row.reporter_declared_danger,
       needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+      supply_categories: supplyFacts[0]
+        ? statedSupplyCategoriesForRequest(supplyFacts[0].relief_items_text, supplyFacts[0].description) : [],
       priority_advisory: requestPriorityAdvisory,
       ai_priority_advisory: aiView,
       fast_track: assessFastTrack({

@@ -39,7 +39,8 @@ INSERT INTO c1_case VALUES
   ('STEP000001', 'HN', 'MEDICAL', 'SUBMITTED', NULL, false, true, false, 1, 0, 1,  0.0090, -0.0050, 5, 'Người cao tuổi khó thở, cần được sơ cứu và đưa đến trạm y tế.'),
   ('STEP000002', 'DN', 'TRAPPED', 'VERIFYING', NULL, false, true, false, 2, 0, 0,  0.0150, -0.0300, 25, 'Hai người kẹt trong nhà do nước ngập cổng.'),
   ('STEP000003', 'DN', 'FLOOD', 'VERIFIED', NULL, false, true, false, 3, 0, 0,  0.0200, -0.0350, 30, 'Nước ngập tầng trệt, ba người ở trên gác.'),
-  ('STEP000004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0100, 0.0450, 22, 'Nước dâng cao quanh nhà, cần xuồng đón gia đình.'),
+  -- STEP000004 and ST1 stay on land near Da Nang Station; the older northern offsets landed in the bay.
+  ('STEP000004', 'DN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0020, 0.0300, 22, 'Nước dâng cao quanh nhà, cần xuồng đón gia đình.'),
   ('STEP000005', 'DN', 'SUPPLY_SHORTAGE', 'TRIAGED', 'P3', false, false, true, 6, 2, 0,  0.0100, 0.0480, 24, 'Nước đã rút nhưng hết gạo và nước uống cho sáu người.'),
   ('STEP000006', 'DN', 'MEDICAL', 'RESOLVED', 'P3', false, true, false, 1, 0, 0,  0.0400, -0.0100, 600, 'Người bị thương nhẹ cần sơ cứu; đội đã đưa đến trạm y tế.'),
   ('STEP000007', 'DN', 'OTHER', 'REJECTED', NULL, false, true, false, 1, 0, 0, 0.0450, -0.0150, 400, 'Nội dung thử nghiệm, không có sự cố.'),
@@ -159,7 +160,7 @@ CREATE TEMP TABLE c1_team (name text PRIMARY KEY, hub text, dlon float8, dlat fl
 INSERT INTO c1_team VALUES
   ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225),
   ('Đội dự phòng GB1', 'DN', -0.0140, -0.0045),
-  ('Đội dự phòng ST1', 'DN', -0.0080,  0.0440),
+  ('Đội dự phòng ST1', 'DN',  0.0000,  0.0290),
   ('Đội dự phòng GH1', 'HN',  0.0030,  0.0050), ('Đội dự phòng GH2', 'HN',  0.0010,  0.0030),
   ('Đội dự phòng HN1', 'HN', -0.0040,  0.0020), ('Đội dự phòng HN2', 'HN',  0.0080,  0.0030);
 

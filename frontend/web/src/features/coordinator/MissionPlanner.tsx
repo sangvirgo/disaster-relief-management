@@ -1,5 +1,5 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
@@ -105,6 +105,7 @@ export function MissionPlanner<T extends RouteTeam>({
   });
   const [selected, setSelected] = useState<Sos[]>([anchor]);
   const [teamId, setTeamId] = useState('');
+  const overrideHintId = useId();
   const [reason, setReason] = useState('');
   const [reviewId, setReviewId] = useState('');
   const [error, setError] = useState('');
@@ -402,15 +403,17 @@ export function MissionPlanner<T extends RouteTeam>({
               : selected.length === 1 ? 'Xem tuyến từ vị trí đội tới SOS trước khi giao nhiệm vụ.'
               : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
           </p>
+          {requiresOverride && !overrideReason && <p id={overrideHintId} className="muted" role="status">Nhập lý do chọn đội khác để tính tuyến.</p>}
           {requiresOverride && (
             <label>
-              Lý do chọn đội khác
-              <textarea required value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+              Lý do chọn đội khác (bắt buộc)
+              <textarea required aria-describedby={!overrideReason ? overrideHintId : undefined} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
           <button
             type="button"
             className="button primary"
+            aria-describedby={requiresOverride && !overrideReason ? overrideHintId : undefined}
             disabled={busy || !chosenTeam || (requiresOverride && !overrideReason)}
             onClick={() => void create()}
           >

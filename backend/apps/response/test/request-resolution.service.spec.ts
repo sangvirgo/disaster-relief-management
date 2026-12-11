@@ -16,14 +16,16 @@ describe('RequestResolutionService', () => {
     { allowed: true, settled: true, pendingSupplement: false, starts: true, coordinatorId: 'former-coordinator' },
     { allowed: false, settled: true, pendingSupplement: false, starts: false },
     { allowed: true, settled: false, pendingSupplement: false, starts: false },
+    { allowed: true, settled: false, pendingSupplement: false, needsReliefSupplies: true, starts: false },
     { allowed: true, settled: true, pendingSupplement: true, starts: false },
     { allowed: true, settled: true, pendingSupplement: false, reporterOutcome: true, starts: false },
-  ])('automatically finalizes eligible work without a user session (%j)', async ({ allowed, settled, pendingSupplement, reporterOutcome, starts, coordinatorId }) => {
+  ])('automatically finalizes eligible work without a user session (%j)', async ({ allowed, settled, pendingSupplement, reporterOutcome, starts, coordinatorId, needsReliefSupplies }) => {
     const row = {
       id: requestId, status: 'TRIAGED', version: 8, work_cycle: 2,
-      campaign_id: null, reporter_user_id: userId, logistics_admitted_at: new Date(),
+      campaign_id: null, reporter_user_id: userId, logistics_admitted_at: needsReliefSupplies ? null : new Date(),
+      relief_items_text: 'Cần nước uống', approved_description: 'Cần gạo',
     };
-    const candidate = { ...row, coordinator_user_id: coordinatorId ?? userId, routed_mission_id: null, route_campaign_id: null, route_has_supply: false };
+    const candidate = { ...row, needs_relief_supplies: !!needsReliefSupplies, coordinator_user_id: coordinatorId ?? userId, routed_mission_id: null, route_campaign_id: null, route_has_supply: false };
     const manager = {
       query: jest.fn(async (sql: string, _params?: unknown[]) => {
         if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [row];
@@ -53,6 +55,7 @@ describe('RequestResolutionService', () => {
       expect(statements.find((sql) => sql.includes("payload->>'work_cycle'"))).toBeDefined();
     }
     expect(sessions.require).not.toHaveBeenCalled();
+    if (allowed) expect(logistics.automaticResolutionReady).toHaveBeenCalledWith(requestId, 2, null, ['WATER']);
     const event = manager.query.mock.calls.find(([sql]) => sql.includes('RESOLUTION_INTENT_CREATED'));
     if (starts) {
       expect(JSON.parse(String(event?.[1]?.[4]))).toMatchObject({
@@ -64,6 +67,20 @@ describe('RequestResolutionService', () => {
       expect(event).toBeUndefined();
       expect(finalizer.completePending).not.toHaveBeenCalled();
     }
+  });
+
+  it('returns the dedicated-field-first stated categories on the internal resolution intent', async () => {
+    const query = jest.fn(async () => [{
+      id: intentId, kind: 'RESOLUTION', state: 'PENDING', request_id: requestId, work_cycle: 2, version: 1,
+      actor_user_id: userId, request_status: 'RESOLVING', campaign_id: null,
+      relief_items_text: 'Cần mì gói và nước uống', approved_description: 'Cần gạo',
+      outcome_basis: 'RESCUE_COMPLETED', automatic: true,
+    }]);
+    const service = new RequestResolutionService({ query } as never, {} as never, {} as never, {} as never, {} as never);
+
+    await expect(service.internalOperation(intentId)).resolves.toMatchObject({ stated_categories: ['FOOD', 'WATER'] });
+    expect(query.mock.calls[0]?.[0]).toContain('r.relief_items_text');
+    expect(query.mock.calls[0]?.[0]).toContain('r.verification_revision');
   });
 
   it.each([

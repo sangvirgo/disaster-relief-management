@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { isSupplyNeedPrefilled } from '@c48/technical/text/supply-need-prefill';
 import { hasPermission } from '@c48/identity-contracts/permissions';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { decimalFromUnits, quantityUnits } from '../common/quantity';
@@ -96,20 +97,19 @@ export class SupplyRequestsQueriesService {
         ORDER BY i.name,n.item_id`,
       [mission.request_id, mission.work_cycle],
     ) as SuggestionRow[];
-    const statedCategories = new Set<string>(mission.supply_categories);
+    const statedCategories = mission.supply_categories ?? [];
     const lines = rows.flatMap((row) => {
       const scale = Number(row.unit_scale);
       const open = quantityUnits(row.requested_quantity, scale) - quantityUnits(row.delivered, scale) - quantityUnits(row.reserved, scale) - quantityUnits(row.unsettled, scale);
       if (open <= 0n) return [];
-      const stated = row.extraction_source === 'ALIAS' || (row.extraction_source !== 'GEMINI' &&
-        row.category !== null && statedCategories.has(row.category));
-      const prefill = row.source !== 'ESTIMATED' || stated;
+      const prefill = isSupplyNeedPrefilled(row.source, row.extraction_source, row.category, statedCategories);
+      const perRequestLimit = 1000n * 10n ** BigInt(scale);
       return [{
         item_id: row.item_id,
         item_name: row.item_name,
         unit_code: row.unit_code,
         unit_name: row.unit_name,
-        quantity: prefill ? decimalFromUnits(open, scale) : '0',
+        quantity: prefill ? decimalFromUnits(open > perRequestLimit ? perRequestLimit : open, scale) : '0',
         basis: row.source === 'ESTIMATED' ? (row.extraction_source === 'GEMINI' ? 'AI_TEXT' : 'NORM') : 'CONFIRMED',
       }];
     });

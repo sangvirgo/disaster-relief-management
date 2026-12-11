@@ -40,6 +40,15 @@ describe('evening findings: quantity and catalog boundaries', () => {
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '12', { ...facts, people_affected: null })).resolves.toBeUndefined();
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '12.001', { ...facts, people_affected: null })).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT' });
   });
+  it('keeps twelve estimated bottles requestable for a four-person household despite the ten-unit floor', async () => {
+    const db = manager('CHAI', 0, false) as never;
+    const household = { ...facts, people_affected: 4 };
+    for (const quantity of ['12', '10', '9', '6', '1']) {
+      await expect(assertNeedQuantityCap(db, 'water', quantity, household, '12')).resolves.toBeUndefined();
+    }
+    await expect(assertNeedQuantityCap(db, 'water', '13', household, '12'))
+      .rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT', details: { limit: '12' } });
+  });
   it('retains the absolute ceiling for large households', async () => {
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '1001', { ...facts, people_affected: 10000 })).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT', details: { limit: '1000.000' } });
   });

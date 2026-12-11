@@ -13,6 +13,14 @@ export class CampaignPageQueryDto {
 }
 
 export class CampaignListQueryDto extends CampaignPageQueryDto {
+  @ValidateIf((q: CampaignListQueryDto) => q.lat !== undefined || q.lng !== undefined)
+  @Type(() => Number) @IsNumber() @Min(-90) @Max(90)
+  declare lat?: number;
+
+  @ValidateIf((q: CampaignListQueryDto) => q.lat !== undefined || q.lng !== undefined)
+  @Type(() => Number) @IsNumber() @Min(-180) @Max(180)
+  declare lng?: number;
+
   @IsOptional() @IsDateString()
   declare from?: string;
 

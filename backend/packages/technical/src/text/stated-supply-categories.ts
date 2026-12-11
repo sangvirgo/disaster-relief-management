@@ -6,10 +6,20 @@ const firstGood = /^(?:nuoc|thuc an|do an|thuc pham|luong thuc|gao|mi (?:goi|tom
 
 export type StatedSupplyCategory = 'WATER' | 'FOOD';
 
+/** Use the dedicated reported-items field when present, otherwise the currently approved description. */
+export function statedSupplyCategoriesForRequest(
+  reliefItemsText: string | null | undefined,
+  approvedDescription: string | null | undefined,
+): StatedSupplyCategory[] {
+  return reliefItemsText?.trim()
+    ? statedSupplyCategories(reliefItemsText, true)
+    : statedSupplyCategories(approvedDescription);
+}
+
 /** Recognize common reported essentials while keeping incidental mentions (such as floodwater) out of the result. */
-export function statedSupplyCategories(value: string | null | undefined, dedicatedField = false): StatedSupplyCategory[] {
+export function statedSupplyTerms(value: string | null | undefined, dedicatedField = false): string[] {
   const text = (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/gu, 'd');
-  const matches = new Set<StatedSupplyCategory>();
+  const matches = new Set<string>();
   for (const clause of text.split(/[.!?;\n]|\b(?:nhung|tuy nhien)\b/u)) {
     const sentence = clause.trim().replace(/\s+/gu, ' ');
     const marker = shortage.exec(sentence);
@@ -21,9 +31,13 @@ export function statedSupplyCategories(value: string | null | undefined, dedicat
     for (const entry of goods.split(/,|\b(?:va|voi|lan)\b/u)) {
       const item = entry.trim();
       if (declined.test(item)) continue;
-      if (water.test(item)) matches.add('WATER');
-      if (food.test(item)) matches.add('FOOD');
+      if (water.test(item)) matches.add('nước uống');
+      if (food.test(item)) matches.add(item.startsWith('mi goi') ? 'mì gói' : item.startsWith('mi tom') ? 'mì tôm' : item.startsWith('gao') ? 'gạo' : 'thực phẩm');
     }
   }
   return [...matches];
+}
+
+export function statedSupplyCategories(value: string | null | undefined, dedicatedField = false): StatedSupplyCategory[] {
+  return [...new Set(statedSupplyTerms(value, dedicatedField).map(term => term === 'nước uống' ? 'WATER' as const : 'FOOD' as const))];
 }

@@ -1,3 +1,4 @@
+import { campaignObjective } from './campaignObjective';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -190,7 +191,7 @@ export function Campaigns({ canManage = false, canSetup = false, canAssignWareho
       const radius = values.radius_m?.trim() ? Number(values.radius_m) : null;
       if (center ? (!radius || !Number.isInteger(radius) || radius < 500 || radius > 300000) : radius !== null)
         throw new Error('Tâm và bán kính phải cùng được nhập; bán kính từ 500 đến 300.000 mét.');
-      return { name: values.name.trim().normalize('NFC'), objective: values.objective.trim() || null,
+      return { name: values.name.trim().normalize('NFC'), objective: campaignObjective(values.objective),
         center, radius_m: radius };
     },
   }} onSuccess={() => done()} onStale={() => done()} /> : null;

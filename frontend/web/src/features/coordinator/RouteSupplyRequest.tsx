@@ -36,12 +36,12 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
   }
   return <section className="route-supply-request">
     {!open && targets.length>0 && <button type="button" className="button primary" onClick={()=>setOpen(true)}>Yêu cầu hàng cho cả nhiệm vụ</button>}
-    {error && <p className="notice error" role="alert">{error}</p>}
     {open && <>
       <h4>Hàng cần mang theo cho tuyến nhiệm vụ</h4>
       <p className="muted">Kiểm tra nhu cầu từng SOS trước khi gửi. Chỉ gửi vật phẩm có số lượng lớn hơn 0, tối đa 1.000 đơn vị mỗi vật phẩm cho một SOS. Kho giữ phần hàng hiện có và ghi nhận phần còn thiếu.</p>
       {loading ? <p role="status">Đang tổng hợp nhu cầu…</p> : <DetailRecordTable recordKey={missionId+'-supply-draft'} compact={[1, 2]} columns={['SOS','Vật phẩm','Số lượng','Đơn vị']} noun="vật phẩm" empty="Chưa có đề xuất hàng. Hãy tải lại sau ít phút." rows={lines.map((l,i)=>({id:l.request_id+':'+l.item_id,cells:[names[l.request_id] || 'SOS',<span>{l.item_name}<small className="route-supply-request__sos">{names[l.request_id] || 'SOS'} · {l.unit_name}</small></span>,<input type="number" min="0" max="1000" step="any" aria-label={`Số lượng ${l.item_name} cho SOS ${names[l.request_id] || ''}`} value={l.quantity} disabled={busy} onChange={e=>setLines(current=>current.map((v,j)=>j===i?{...v,quantity:e.target.value}:v))}/>,l.unit_name]}))}/>}
       {!busy && !loading && (lines.length === 0 || lines.some(l=>!Number.isFinite(Number(l.quantity)) || Number(l.quantity)<0 || Number(l.quantity)>1000)) && <p className="field-error" role="status">{lines.length === 0 ? 'Chưa có vật phẩm để gửi.' : 'Số lượng phải từ 0 đến 1.000 cho mỗi vật phẩm.'}</p>}
+      {error && <p className="notice error" role="alert">{error}</p>}
       <div className="mission-planner__summary-actions"><button type="button" className="button primary" disabled={busy || loading || !lines.length || lines.some(l=>!Number.isFinite(Number(l.quantity)) || Number(l.quantity)<0 || Number(l.quantity)>1000)} onClick={()=>void send()}>{busy?'Đang gửi yêu cầu…':'Gửi yêu cầu hàng cho cả tuyến'}</button><button type="button" className="button secondary" disabled={busy} onClick={()=>setOpen(false)}>Để sau</button></div>
     </>}
   </section>;

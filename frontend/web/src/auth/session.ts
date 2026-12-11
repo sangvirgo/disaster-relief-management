@@ -7,6 +7,16 @@ export type Me = IdentityComponents['schemas']['MeResponse'];
 /** Non-sensitive cookie set alongside the httpOnly session so guests skip redundant 401 checks on startup. */
 export const hasSessionHint = (): boolean =>
   typeof document !== 'undefined' && /(?:^|;\s*)c48_has_session=1(?:;|$)/.test(document.cookie);
+/** Remembers a successful sign-in after the server cookies expire. Contains no account data. */
+export function rememberSignedInSession(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem('c48:had-session', '1');
+    else localStorage.removeItem('c48:had-session');
+  } catch { /* Cookie-backed sessions still work when storage is unavailable. */ }
+}
+export function hadSignedInSession() {
+  try { return localStorage.getItem('c48:had-session') === '1'; } catch { return false; }
+}
 export const me = () => api<Me>('identity', '/me');
 export async function login(username: string, password: string): Promise<Me> {
   await csrf();

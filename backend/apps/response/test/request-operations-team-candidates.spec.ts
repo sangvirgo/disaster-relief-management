@@ -118,3 +118,20 @@ describe('dispatchReference', () => {
     expect(dispatchReference(urgent, [...group, { id: 'p1', priority: 'P1' }]).id).toBe('p1');
   });
 });
+
+it('returns the external team phone separately from the roster leader name and phone for staff dispatch', async () => {
+  const { RequestOperationsTeamCandidatesService } = await import('../src/operations/request-operations.team-candidates.service');
+  const rows = [{ id: 'team', name: 'Đội ngoài', reporting_mode: 'COORDINATOR', distance_m: 900,
+    contact_phone: '0912345678', leader_id: 'leader', leader_phone: '0987654321', recent_missions_24h: 0,
+    recent_missions_7d: 0, recent_history: [], position_age_s: 5, position_source: 'COORDINATOR_REPORTED' }];
+  const data = { query: async () => rows };
+  const sessions = { require: async () => ({}), lookupUsers: async () => [{ id: 'leader', display_name: 'Đội trưởng' }] };
+  const persistence = { staffRequest: async () => ({ id: 'sos', priority: 'P2', needs_rescue: true }) };
+  const service = new RequestOperationsTeamCandidatesService(data as never, sessions as never, persistence as never);
+  const staff = await service.list('sos', {}, {} as never, true);
+  expect(staff.items).toEqual([expect.objectContaining({
+    team: expect.objectContaining({ contact_phone: '0912345678' }), leader_name: 'Đội trưởng', leader_phone: '0987654321',
+  })]);
+  const internal = await service.list('sos', {}, {} as never);
+  expect((internal.items as { team: object }[])[0].team).not.toHaveProperty('contact_phone');
+});

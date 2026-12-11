@@ -1,3 +1,4 @@
+import { commandFailureMessage } from './commandFailureMessage';
 import { MediaPicker } from './ui/MediaPicker';
 import { Dropdown } from './ui/Dropdown';
 import { quantityInput } from '../i18n/quantity';
@@ -23,6 +24,7 @@ export type Field = {
   maxFor?: (values: Record<string, string>) => number | undefined;
   minLength?: number;
   pattern?: RegExp;
+  validate?: (value: string) => boolean;
   patternMessage?: string;
   maxLength?: number;
   integer?: boolean;
@@ -116,7 +118,7 @@ function fieldValidationError(field: Field, value: string, values: Record<string
   if (isRequired(field, values) && !trimmed)
     return `${field.label} là bắt buộc.`;
   if (!trimmed) return undefined;
-  if (field.pattern && !field.pattern.test(trimmed)) return field.patternMessage || `${field.label} chưa hợp lệ.`;
+  if ((field.pattern && !field.pattern.test(trimmed)) || (field.validate && !field.validate(trimmed))) return field.patternMessage || `${field.label} chưa hợp lệ.`;
   if (field.type === 'select' && field.optionsFor && !field.optionsFor(values).some((option) => option.value === trimmed))
     return 'Lựa chọn không còn phù hợp. Hãy chọn lại ' + sentenceLabel(field.label) + '.';
   if (field.type === 'reference' &&
@@ -284,7 +286,7 @@ export function CommandForm({
       if (spec.successMessage !== null) toast.success(spec.successMessage ?? `Đã hoàn tất: ${sentenceLabel(spec.title)}.`);
       await onSuccess(result, values);
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'Thao tác chưa được xác nhận.');
+      setMessage(commandFailureMessage(cause));
       if (cause instanceof ApiError && Object.keys(cause.fieldErrors).length) {
         const errors: Record<string, string> = {};
         for (const field of spec.fields || []) {

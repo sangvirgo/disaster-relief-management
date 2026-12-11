@@ -3,6 +3,24 @@ import { AppError } from '@c48/technical/errors/errors';
 import { LogisticsCycleClient } from '../src/integrations/logistics/logistics-cycle.client';
 
 describe('LogisticsCycleClient', () => {
+  it('passes the Response stated supply categories into automatic readiness', async () => {
+    const service = new LogisticsCycleClient({ baseUrl: 'http://127.0.0.1:1', timeoutMs: 100 }, {
+      serviceToken: jest.fn(async () => 'logistics-service-token'),
+    } as never);
+    const get = jest.fn(async () => ({ status: 200, body: { ready: false } }));
+    (service as unknown as { client: { get: jest.Mock } }).client.get = get;
+
+    await expect(service.automaticResolutionReady(
+      '40000000-0000-4000-8000-000000000001', 3, null, ['WATER', 'FOOD'],
+    )).resolves.toBe(false);
+
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/logistics/internal/requests/40000000-0000-4000-8000-000000000001/cycles/3/automatic-resolution-readiness?stated_categories=WATER%2CFOOD',
+      { headers: { authorization: 'Bearer logistics-service-token' } },
+    );
+    service.onModuleDestroy();
+  });
+
   it('forwards the canonical resolution campaign with the live actor, without changing fulfillment totals', async () => {
     const service = new LogisticsCycleClient({ baseUrl: 'http://127.0.0.1:1', timeoutMs: 100 }, {
       serviceToken: jest.fn(async () => 'service-token'),

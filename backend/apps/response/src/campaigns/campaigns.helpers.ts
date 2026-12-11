@@ -17,6 +17,7 @@ export interface CampaignRow extends Record<string, unknown> {
   center_longitude?: number | string | null;
   radius_m?: number | null;
   cursor_created_at?: string;
+  distance_m?: number;
 }
 
 export function campaignView(row: CampaignRow): Record<string, unknown> {

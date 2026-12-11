@@ -236,3 +236,29 @@ describe('CampaignsService', () => {
     });
   });
 });
+
+it('orders all matching campaigns by SOS distance before limiting each page', async () => {
+  const { service, dataSourceQuery } = fixture([{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }]);
+  dataSourceQuery.mockResolvedValue([]);
+  const query = { status: 'ACTIVE' as const, lat: 10, lng: 106, limit: 10 };
+  await service.list(query, request);
+  const [sql, parameters] = dataSourceQuery.mock.calls[0];
+  expect(sql).toMatch(/ST_Distance[\s\S]+ORDER BY distance_m ASC,id ASC LIMIT/);
+  expect(parameters).toEqual(expect.arrayContaining([106, 10, 11]));
+});
+
+it('continues a distance page at its last distance and ID and binds the cursor to the origin', async () => {
+  const { service, dataSourceQuery } = fixture([{ role_code: 'COORDINATOR', scope_type: 'SYSTEM' }]);
+  const query = { status: 'ACTIVE' as const, lat: 10, lng: 106, limit: 1 };
+  const nearest = { id: campaignId, name: 'Gần nhất', status: 'ACTIVE', version: 1, objective: null,
+    starts_at: null, ends_at: null, created_at: new Date(), distance_m: 1000 };
+  dataSourceQuery.mockResolvedValueOnce([nearest, { ...nearest, id: userId, distance_m: 21000000 }]).mockResolvedValue([]);
+  const first = await service.list(query, request);
+  expect(first.items).toHaveLength(1);
+  expect(first.items[0].id).toBe(campaignId);
+  expect(first.cursor).toBeDefined();
+  await service.list({ ...query, cursor: first.cursor }, request);
+  expect(dataSourceQuery.mock.calls[1][0]).toContain('WHERE (distance_m,id) >');
+  expect(dataSourceQuery.mock.calls[1][1]).toEqual(expect.arrayContaining([1000, campaignId]));
+  await expect(service.list({ ...query, lat: 11, cursor: first.cursor }, request)).rejects.toMatchObject({ code: 'CURSOR_INVALID' });
+});

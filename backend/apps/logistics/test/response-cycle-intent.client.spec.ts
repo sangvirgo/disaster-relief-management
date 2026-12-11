@@ -16,6 +16,7 @@ const intentValue = {
   campaign_id: null,
   outcome_basis: 'RESCUE_COMPLETED',
   automatic: false,
+  stated_categories: ['WATER'],
 };
 
 function setup(result: ServiceResponse = { status: 200, headers: {}, body: intentValue }) {
@@ -61,6 +62,12 @@ describe('ResponseCycleIntentClient', () => {
 
   it('fails closed when the automatic marker is missing or malformed', async () => {
     const { service } = setup({ status: 200, headers: {}, body: { ...intentValue, automatic: 'true' } });
+
+    await expect(service.getIntent(intentId)).rejects.toMatchObject({ code: 'RESPONSE_UNAVAILABLE', status: 503 });
+  });
+
+  it('fails closed when Response omits the stated categories snapshot', async () => {
+    const { service } = setup({ status: 200, headers: {}, body: { ...intentValue, stated_categories: undefined } });
 
     await expect(service.getIntent(intentId)).rejects.toMatchObject({ code: 'RESPONSE_UNAVAILABLE', status: 503 });
   });

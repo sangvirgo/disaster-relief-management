@@ -23,6 +23,9 @@ export class NeedsListQueryDto {
 export class FulfillmentQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1)
   declare work_cycle?: number;
+
+  @IsOptional() @IsString() @Matches(/^(?:WATER|FOOD)(?:,(?:WATER|FOOD))*$/u) @MaxLength(20)
+  declare stated_categories?: string;
 }
 
 export class NeedContributionsQueryDto {

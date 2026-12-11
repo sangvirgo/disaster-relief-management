@@ -18,6 +18,7 @@ export interface ResponseCycleIntent {
   campaign_id: string | null;
   outcome_basis: ResolutionOutcomeBasis | null;
   automatic: boolean;
+  stated_categories: Array<'WATER' | 'FOOD'>;
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -84,6 +85,7 @@ export class ResponseCycleIntentClient implements OnModuleDestroy {
         typeof row.work_cycle !== 'number' || !Number.isSafeInteger(row.work_cycle) || row.work_cycle < 1 ||
         typeof row.request_status !== 'string' ||
         typeof row.automatic !== 'boolean' ||
+        !Array.isArray(row.stated_categories) || !row.stated_categories.every((category) => category === 'WATER' || category === 'FOOD') ||
         !(row.campaign_id === null || (typeof row.campaign_id === 'string' && uuidPattern.test(row.campaign_id))) ||
         !(row.outcome_basis === null || (typeof row.outcome_basis === 'string' && outcomeBases.has(row.outcome_basis as ResolutionOutcomeBasis)))) {
       throw unavailable();

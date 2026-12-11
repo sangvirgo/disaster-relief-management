@@ -1,3 +1,4 @@
+import { normalizeTeamPhone, validTeamPhone } from '../teams/teamPhone';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -130,7 +131,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     if (!pending.current) pending.current = { key: newCommandKey(), body: {
       name: name.trim().normalize('NFC'),
       team_kind: teamKind, reporting_mode: reportingMode, skill_codes: [...selectedSkills].sort(),
-      ...(contactPhone.trim() ? { contact_phone: contactPhone.trim() } : {}),
+      ...(contactPhone.trim() ? { contact_phone: normalizeTeamPhone(contactPhone) } : {}),
       ...(reportingMode === 'APP' ? { leader_user_id: leaderId } : { external_contact_note: contactNote.trim().normalize('NFC') }),
     } };
     setBusy(true);
@@ -143,7 +144,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     } finally { setBusy(false); }
   }
   const fieldError = (name: string) => fieldErrors[name]?.join(' ');
-  const phoneError = contactPhone.trim() && !/^\+?[0-9]{8,15}$/.test(contactPhone.trim())
+  const phoneError = contactPhone.trim() && !validTeamPhone(contactPhone)
     ? 'Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.' : fieldError('contact_phone');
   const hasInvalidFields = !name.trim() || name.length > 200
     || (reportingMode === 'APP'

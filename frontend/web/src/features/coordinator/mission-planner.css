@@ -234,3 +234,10 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .routed-mission-note { display: grid; gap: 8px; min-width: 0; }
 .routed-mission-note > span { font-size: 14px; line-height: 1.5; font-weight: 600; }
 .routed-mission-note > textarea { width: 100%; min-height: 112px; padding: 12px; font: inherit; line-height: 1.5; }
+
+.mission-stop-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}

@@ -286,7 +286,16 @@ const responseDetails = {
       ...campaignSpatialFields,
     })),
   },
+  responseNoticesMarkAllRead: {
+    noBody: true,
+    summary: 'Mark all unread notices for the authenticated recipient as read',
+    response: response(object({ count: { type: 'integer', minimum: 0 } }, ['count'])),
+  },
   listCampaigns: {
+    query: [
+      { name: 'lat', in: 'query', schema: { type: 'number', minimum: -90, maximum: 90 }, description: 'With lng, orders campaigns nearest first, with centerless campaigns last.' },
+      { name: 'lng', in: 'query', schema: { type: 'number', minimum: -180, maximum: 180 }, description: 'Longitude paired with lat for proximity ordering.' },
+    ],
     response: response(page({
       id, name: text, objective: { anyOf: [text, { type: 'null' }] }, status: text, version,
       starts_at: { anyOf: [dateTime, { type: 'null' }] }, ends_at: { anyOf: [dateTime, { type: 'null' }] }, created_at: dateTime,
@@ -1127,7 +1136,7 @@ const sharedLogisticsResponses = {
     ...needSummarySchema.properties, cycle_id: id, request_id: id, work_cycle: integer(), version, created_at: dateTime,
   }),
   logisticsNeedsFulfillment: object({
-    needs: array(object({ ...needSummarySchema.properties, contributions: object({ items: array(contributionSchema), more: boolean() }) })),
+    needs: array(object({ ...needSummarySchema.properties, blocks_auto_resolution: boolean(), contributions: object({ items: array(contributionSchema), more: boolean() }) })),
     cycle_state: text, generated_at: dateTime,
   }),
   logisticsNeedsContributions: page({ id, warehouse_id: id, warehouse_name: text, quantity, reserved_remaining: quantity, issued_unsettled: quantity, delivered: quantity, returned: quantity, created_by_user_id: id, created_at: dateTime }),
@@ -1184,8 +1193,8 @@ const logisticsQueries = {
   logisticsSupplyRequestsReturnQueue: ['warehouse_id', 'cursor', 'limit'],
   logisticsDonationReceiptsDeliveries: ['drive_id', 'campaign_id', 'warehouse_id', 'status', 'q', 'cursor', 'limit'], logisticsDonationReceiptsDisputes: ['status', 'q', 'cursor', 'limit'],
   logisticsNeedsList: ['request_id', 'work_cycle', 'cursor', 'limit'], logisticsNeedsContributions: ['cursor', 'limit'],
-  logisticsNeedsFulfillment: ['work_cycle'], logisticsNeedsInternalFulfillment: ['work_cycle'], logisticsRequestsFulfillment: ['work_cycle'],
-  logisticsFulfillmentCyclesAutomaticResolutionReadiness: ['routed_mission_id'],
+  logisticsNeedsFulfillment: ['work_cycle', 'stated_categories'], logisticsNeedsInternalFulfillment: ['work_cycle'], logisticsRequestsFulfillment: ['work_cycle'],
+  logisticsFulfillmentCyclesAutomaticResolutionReadiness: ['routed_mission_id', 'stated_categories'],
   logisticsStockBalances: ['warehouse_id', 'item_id', 'status', 'q', 'cursor', 'limit'],
   logisticsStockMovements: ['cursor', 'limit'], logisticsStockAdjustments: ['status', 'cursor', 'limit'],
   logisticsReportsStockSummary: ['warehouse_id', 'cursor', 'limit'], logisticsReportsFulfillmentSummary: ['campaign_id', 'from', 'to', 'cursor', 'limit'],
@@ -1206,7 +1215,13 @@ const logisticsQueryConstraints = {
 };
 
 const logisticsQuerySchemas = {
-  logisticsFulfillmentCyclesAutomaticResolutionReadiness: { routed_mission_id: id },
+  logisticsFulfillmentCyclesAutomaticResolutionReadiness: {
+    routed_mission_id: id,
+    stated_categories: { type: 'string', pattern: '^(WATER|FOOD)(,(WATER|FOOD))*$', description: 'Comma-separated categories stated by the reporter.' },
+  },
+  logisticsNeedsFulfillment: {
+    stated_categories: { type: 'string', pattern: '^(WATER|FOOD)(,(WATER|FOOD))*$', description: 'Comma-separated categories stated by the reporter.' },
+  },
   logisticsDrivesPublicList: {
     lat: { type: 'number', minimum: -90, maximum: 90, description: 'Caller latitude; with lng, orders drives nearest first.' },
     lng: { type: 'number', minimum: -180, maximum: 180, description: 'Caller longitude; with lat, orders drives nearest first.' },
@@ -1752,7 +1767,7 @@ export function applyOpenApiDetails(document, service) {
     }
     const staffDetail = document.components.schemas.StaffRequestDetail;
     if (staffDetail) {
-      staffDetail.required = [...new Set([...(staffDetail.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name'])];
+      staffDetail.required = [...new Set([...(staffDetail.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name', 'supply_categories'])];
       staffDetail.properties = {
         ...staffDetail.properties,
         reporter_outcome: object({
@@ -1771,6 +1786,7 @@ export function applyOpenApiDetails(document, service) {
         declared_danger: boolean(),
         needs_rescue: boolean(),
         needs_relief_supplies: boolean(),
+        supply_categories: { type: 'array', items: { type: 'string', enum: ['WATER', 'FOOD'] } },
         priority_advisory: priorityAdvisory,
         ai_priority_advisory: nullableAdvisory(aiPriorityAdvisory),
         mission_history: object({
@@ -1831,6 +1847,8 @@ export function applyOpenApiDetails(document, service) {
         };
       }
     }
+    const candidateTeam = document.components.schemas.CandidateTeam;
+    if (candidateTeam?.properties) candidateTeam.properties.contact_phone = teamContactPhone;
     const candidate = document.components.schemas.TeamCandidate;
     if (candidate?.properties) {
       candidate.properties.leader_name = { anyOf: [text, { type: 'null' }], description: 'Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS.' };

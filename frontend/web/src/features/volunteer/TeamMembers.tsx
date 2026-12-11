@@ -1,3 +1,4 @@
+import { normalizeTeamPhone, validTeamPhone } from '../teams/teamPhone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
@@ -219,7 +220,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
 
   async function transferLeader(member: Member) {
     if (!canTransferLeader || !canManage || member.member_role !== 'MEMBER' || busyId) return;
-    if (leaderPhone.trim() && !/^\+?[0-9]{8,15}$/.test(leaderPhone.trim())) {
+    if (leaderPhone.trim() && !validTeamPhone(leaderPhone)) {
       setError('Số điện thoại đội trưởng mới phải có 8 đến 15 chữ số.');
       return;
     }
@@ -240,7 +241,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
         'response', `/teams/${teamId}/leader`, {
           method: 'POST',
           idempotencyKey: pending.key,
-          body: { user_id: member.user_id, expected_version: currentTeamVersion, ...(leaderPhone.trim() ? { contact_phone: leaderPhone.trim() } : {}) },
+          body: { user_id: member.user_id, expected_version: currentTeamVersion, ...(leaderPhone.trim() ? { contact_phone: normalizeTeamPhone(leaderPhone) } : {}) },
         }
       );
       pendingLeaderTransfer.current = null;

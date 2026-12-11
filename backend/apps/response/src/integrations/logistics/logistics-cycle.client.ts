@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { AppError } from '@c48/technical/errors/errors';
 import { CircuitBreakerClient } from '@c48/technical/http/service-client';
 import { ReporterSessionService } from '../../requests/reporter-session';
+import type { StatedSupplyCategory } from '@c48/technical/text/stated-supply-categories';
 
 export const LOGISTICS_CYCLE_CONFIG = Symbol('LOGISTICS_CYCLE_CONFIG');
 
@@ -71,13 +72,21 @@ export class LogisticsCycleClient implements OnModuleDestroy {
     return this.execute('unseal', requestId, workCycle, command);
   }
 
-  async automaticResolutionReady(requestId: string, workCycle: number, routedMissionId: string | null): Promise<boolean> {
+  async automaticResolutionReady(
+    requestId: string,
+    workCycle: number,
+    routedMissionId: string | null,
+    statedCategories: readonly StatedSupplyCategory[] = [],
+  ): Promise<boolean> {
     if (!uuidPattern.test(requestId) || !Number.isSafeInteger(workCycle) || workCycle < 1 ||
         (routedMissionId !== null && !uuidPattern.test(routedMissionId))) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
     const token = await this.sessions.serviceToken('logistics');
-    const query = routedMissionId ? `?routed_mission_id=${encodeURIComponent(routedMissionId)}` : '';
+    const queryParams = new URLSearchParams();
+    if (routedMissionId) queryParams.set('routed_mission_id', routedMissionId);
+    if (statedCategories.length) queryParams.set('stated_categories', statedCategories.join(','));
+    const query = queryParams.size ? `?${queryParams}` : '';
     const result = await this.client.get<{ ready?: unknown }>(
       `/api/v1/logistics/internal/requests/${encodeURIComponent(requestId)}/cycles/${workCycle}/automatic-resolution-readiness${query}`,
       { headers: { authorization: `Bearer ${token}` } },

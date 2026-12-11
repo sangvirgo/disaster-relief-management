@@ -4,7 +4,8 @@
  * Parameters: $1 keyset cursor (exclusive, null for the first page), $2 exact request id (null for a scan),
  * $3 page size. The same guards serve the post-commit trigger and the recovery scan.
  */
-export const automaticCandidatesSql = `SELECT r.id,r.status,r.version,r.work_cycle,r.campaign_id,r.reporter_user_id,r.logistics_admitted_at,
+export const automaticCandidatesSql = `SELECT r.id,r.status,r.version,r.work_cycle,r.campaign_id,r.reporter_user_id,r.logistics_admitted_at,r.needs_relief_supplies,
+                r.relief_items_text,approved.payload->'approved_facts'->>'description' AS approved_description,
                 completed.coordinator_user_id,
                 CASE WHEN completed.is_routed THEN completed.id END AS routed_mission_id,
                 anchor.campaign_id AS route_campaign_id,
@@ -24,6 +25,7 @@ export const automaticCandidatesSql = `SELECT r.id,r.status,r.version,r.work_cyc
            ) completed ON TRUE
            JOIN mission source ON source.id=completed.id
            JOIN assistance_request anchor ON anchor.id=source.request_id
+           LEFT JOIN request_event approved ON approved.id=r.verification_revision AND approved.request_id=r.id
           WHERE r.status='TRIAGED' AND ($1::uuid IS NULL OR r.id>$1::uuid)
             AND ($2::uuid IS NULL OR r.id=$2::uuid)
             AND NOT EXISTS (

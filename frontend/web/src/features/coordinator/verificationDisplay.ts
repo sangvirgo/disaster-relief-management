@@ -9,3 +9,7 @@ export function reportModeLabel(mode: string): string {
   if (mode === 'PROXY') return 'Báo hộ người thân';
   return 'Chưa rõ hình thức báo';
 }
+
+export function countNeedsReview(reported: number | null | undefined, inferred: unknown): boolean {
+  return typeof inferred === 'number' && inferred !== reported && (reported != null || inferred > 0);
+}

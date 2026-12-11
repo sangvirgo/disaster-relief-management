@@ -93,3 +93,12 @@ describe('NoticesService', () => {
     await expect(service.markRead(noticeId, {} as never)).rejects.toBeInstanceOf(AppError);
   });
 });
+
+it('marks only the signed-in recipient unread notices in one update', async () => {
+  const { service, sessions, dataSource } = makeService([[[{ id: noticeId }, { id: '00000000-0000-4000-8000-000000000003' }], 2]]);
+  const request = {} as never;
+  await expect(service.markAllRead(request)).resolves.toEqual({ count: 2 });
+  expect(sessions.require).toHaveBeenCalledWith(request);
+  expect(dataSource.query).toHaveBeenCalledTimes(1);
+  expect(dataSource.query).toHaveBeenCalledWith(expect.stringMatching(/UPDATE notice SET read_at=.*WHERE recipient_user_id=\$1 AND read_at IS NULL RETURNING id/s), [userId]);
+});

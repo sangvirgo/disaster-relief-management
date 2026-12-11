@@ -5710,6 +5710,7 @@ export interface operations {
         parameters: {
             query?: {
                 work_cycle?: number;
+                stated_categories?: string;
             };
             header?: never;
             path: {
@@ -5754,6 +5755,7 @@ export interface operations {
                             /** @description Decimal quantity encoded as a string and validated against the unit scale. */
                             cancelled_remaining?: string;
                             status?: string;
+                            blocks_auto_resolution?: boolean;
                             contributions?: {
                                 items?: {
                                     /** Format: uuid */
@@ -10053,6 +10055,7 @@ export interface operations {
         parameters: {
             query?: {
                 routed_mission_id?: string;
+                stated_categories?: string;
             };
             header?: never;
             path: {

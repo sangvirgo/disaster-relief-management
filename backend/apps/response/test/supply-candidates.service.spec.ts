@@ -86,6 +86,7 @@ describe('SupplyCandidatesService', () => {
   });
 
   it.each([
+    ['Cần mì gói và nước uống.', 'mì gói, nước uống'],
     ['Cần nước uống nhưng không cần thức ăn.', 'nước uống'],
     ['Thiếu thức ăn, nước lũ dâng quanh nhà.', 'thực phẩm'],
     ['Nước và thức ăn đã hết.', 'nước uống, thực phẩm'],

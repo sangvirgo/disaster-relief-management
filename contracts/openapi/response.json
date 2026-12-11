@@ -6268,6 +6268,28 @@
             "$ref": "#/components/parameters/PageLimit"
           },
           {
+            "name": "lat",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "description": "With lng, orders campaigns nearest first, with centerless campaigns last.",
+            "required": false
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "description": "Longitude paired with lat for proximity ordering.",
+            "required": false
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -20739,6 +20761,101 @@
           }
         }
       }
+    },
+    "/notices/read-all": {
+      "post": {
+        "operationId": "responseNoticesMarkAllRead",
+        "summary": "Mark all unread notices for the authenticated recipient as read",
+        "description": "Route exported from backend/apps/response/src/notices/notices.controller.ts#NoticesController.markAllRead. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/03-response-api.md",
+        "x-c48-controller-source": "backend/apps/response/src/notices/notices.controller.ts#NoticesController.markAllRead",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -22363,7 +22480,8 @@
           "handled_by_name",
           "campaign_id",
           "campaign_match_state",
-          "campaign_candidate_ids"
+          "campaign_candidate_ids",
+          "supply_categories"
         ],
         "properties": {
           "id": {
@@ -23090,6 +23208,16 @@
               "event_type",
               "occurred_at"
             ]
+          },
+          "supply_categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WATER",
+                "FOOD"
+              ]
+            }
           }
         },
         "additionalProperties": true
@@ -23767,6 +23895,17 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[+]?[0-9]{8,15}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false

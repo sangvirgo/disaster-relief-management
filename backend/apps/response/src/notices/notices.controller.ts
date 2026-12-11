@@ -14,6 +14,13 @@ export class NoticesController {
     return this.notices.list(query, request);
   }
 
+  @Post('notices/read-all')
+  @HttpCode(HttpStatus.OK)
+  async markAllRead(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.notices.markAllRead(request);
+  }
+
   @Post('notices/:id/read')
   @HttpCode(HttpStatus.OK)
   async markRead(

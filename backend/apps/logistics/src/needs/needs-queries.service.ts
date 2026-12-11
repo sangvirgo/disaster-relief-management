@@ -11,6 +11,8 @@ import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { decimalFromUnits, quantityUnits } from '../common/quantity';
 import { FulfillmentQueryDto, NeedContributionsQueryDto, NeedsListQueryDto } from './needs.dto';
 import { NeedEstimateBasis, needSourceView, referenceEstimateSql } from './needs.helpers';
+import { blocksAutomaticResolutionForNeed } from '@c48/technical/text/supply-need-prefill';
+import type { StatedSupplyCategory } from '@c48/technical/text/stated-supply-categories';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 // Per-SOS needs are read by coordinators only; operations staff see aggregated reports, never one SOS (2026-11-26).
@@ -275,9 +277,31 @@ export class NeedsQueriesService {
        ORDER BY n.created_at,n.id`,
       [cycle.id],
     ) as NeedQueryRow[];
+    const statedCategories = (query.stated_categories?.split(',') ?? []) as StatedSupplyCategory[];
+    const hasOpenEstimate = needs.some((row) => row.source === 'ESTIMATED' && ['OPEN', 'PARTIALLY_FULFILLED'].includes(row.status));
+    let hasSupplyActivity = false;
+    if (hasOpenEstimate) {
+      const [activity] = await this.dataSource.query(
+        `SELECT (EXISTS (SELECT 1 FROM supply_request s WHERE
+                  (s.request_id=c.request_id AND s.work_cycle=c.work_cycle) OR EXISTS (
+                    SELECT 1 FROM supply_request_target t WHERE t.supply_request_id=s.id
+                      AND t.request_id=c.request_id AND t.work_cycle=c.work_cycle
+                  )) OR EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
+                    WHERE n.cycle_id=c.id)) AS has_supply_activity
+           FROM fulfillment_cycle c WHERE c.id=$1`,
+        [cycle.id],
+      ) as Array<{ has_supply_activity: boolean }>;
+      hasSupplyActivity = activity?.has_supply_activity === true;
+    }
     return {
       needs: needs.map((row) => ({
         ...needTotals(row),
+        blocks_auto_resolution: blocksAutomaticResolutionForNeed({
+          source: row.source, status: row.status,
+          extractionSource: row.estimate_basis?.extraction?.source ?? null,
+          category: row.estimate_basis?.category ?? null,
+          statedCategories, hasSupplyActivity,
+        }),
         contributions: {
           items: rowContributions(row.contributions, Number(row.unit_scale)),
           more: Boolean(row.contributions_more),

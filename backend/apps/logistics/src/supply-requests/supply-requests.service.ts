@@ -26,6 +26,7 @@ interface ItemRow {
 }
 
 interface NeedLockRow {
+  estimated_quantity: string | null;
   id: string;
   item_id: string;
   requested_quantity: string;
@@ -168,11 +169,6 @@ export class SupplyRequestsService {
           return { request_id: line.request_id ?? mission.request_id, item_id: line.item_id, units: quantityUnits(quantity, scale), scale, quantity };
         });
 
-        for (const line of wanted) {
-          const facts = targetAdmissions.get(line.request_id);
-          if (!facts) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
-          await assertNeedQuantityCap(manager, line.item_id, line.quantity, facts);
-        }
         const candidates = await loadWarehouseCandidates(manager, mission.campaign_id,
           new Map(wanted.map(line => [line.item_id, line.scale])), pickupMission.destination);
         const warehouse = mission.is_routed ? candidates.find(c => c.id === dto.warehouse_id) : chooseWarehouse(candidates, wanted);
@@ -391,11 +387,14 @@ export class SupplyRequestsService {
     facts: CapFacts,
   ): Promise<string> {
     const rows = await manager.query(
-      `SELECT id,item_id,requested_quantity::text,status,source,version FROM relief_need
+      `SELECT id,item_id,requested_quantity::text,status,source,version,
+              COALESCE(estimate_basis->>'estimated_quantity',CASE WHEN source='ESTIMATED' THEN original_quantity::text END)
+                AS estimated_quantity FROM relief_need
         WHERE cycle_id=$1 AND item_id=$2 AND status<>'CANCELLED' FOR UPDATE`,
       [cycleId, line.item_id],
     ) as NeedLockRow[];
     const need = rows[0];
+    await assertNeedQuantityCap(manager, line.item_id, line.quantity, facts, need?.estimated_quantity);
     if (!need) {
       const inserted = await manager.query(
         `INSERT INTO relief_need (cycle_id,item_id,original_quantity,requested_quantity,source)
@@ -412,7 +411,7 @@ export class SupplyRequestsService {
     const requested = quantityUnits(need.requested_quantity, line.scale);
     const floor = totals.delivered + totals.reserved + totals.unsettled + line.units;
     const next = requested > floor ? requested : floor;
-    await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts);
+    if (next > requested) await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts, need.estimated_quantity);
     if (next === requested && need.source !== 'ESTIMATED') return need.id;
     const before = await readNeed(manager, need.id);
     await manager.query(

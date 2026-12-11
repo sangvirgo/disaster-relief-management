@@ -14,6 +14,8 @@ import {
   changePassword,
   googleLogin,
   hasSessionHint,
+  hadSignedInSession,
+  rememberSignedInSession,
   login,
   logout,
   me,
@@ -191,11 +193,13 @@ function PasswordVisibilityButton({ visible, onToggle }: { visible: boolean; onT
 }
 
 function AuthModal({
+  expired,
   isOpen,
   onClose,
   onReady,
 }: {
   isOpen: boolean;
+  expired: boolean;
   onClose: () => void;
   onReady: (user: Me) => void;
 }) {
@@ -496,6 +500,7 @@ function AuthModal({
                   ? 'Quên mật khẩu'
                   : 'Đặt lại mật khẩu'}
         </h2>
+        {mode === 'login' && expired && <p className="notice" role="status">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>}
         {(mode === 'reset-request' || mode === 'reset-confirm') && (
           <p className="modal-desc">
             {mode === 'reset-request'
@@ -1592,6 +1597,7 @@ function App() {
     setMenuOpen((open) => !open);
   };
   const [logoutError, setLogoutError] = useState('');
+  const [expiredLogin, setExpiredLogin] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [selectedTrackingCode, setSelectedTrackingCode] = useState('');
@@ -1607,6 +1613,8 @@ function App() {
   }
 
   function resetSession(openLogin = false) {
+    if (!openLogin) rememberSignedInSession(false);
+    setExpiredLogin(openLogin);
     void clearPendingEvidence();
     clearAllCountDrafts();
     clearAllMissionDrafts();
@@ -1638,6 +1646,8 @@ function App() {
   }
 
   function routeAfterLogin(value: Me, preferRoleDefault = false) {
+    rememberSignedInSession(true);
+    setExpiredLogin(false);
     const pendingUrl = pendingRouteRef.current && !preferRoleDefault ? new URL(pendingRouteRef.current) : null;
     const requested = pendingUrl ? routeFromUrl(pendingUrl) : preferRoleDefault ? null : routeFromUrl();
     const route = permittedRoute(value, requested);
@@ -1665,7 +1675,6 @@ function App() {
     const onExpired = () => {
       if (!user) return;
       resetSession(true);
-      setSessionError('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
       notifyOtherTabs('expired');
     };
     window.addEventListener('c48:session-expired', onExpired);
@@ -1686,7 +1695,7 @@ function App() {
     sessionChannelRef.current = channel;
     channel.onmessage = (event: MessageEvent) => {
       if (event.data === 'signed-out' || event.data === 'expired') {
-        resetSession(event.data === 'expired');
+        resetSession(event.data === 'expired' && Boolean(user || hadSignedInSession() || hasSessionHint()));
         return;
       }
       if (event.data !== 'signed-in') return;
@@ -1719,7 +1728,7 @@ function App() {
         });
     };
     return () => { channel.close(); sessionChannelRef.current = null; };
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -1763,12 +1772,16 @@ function App() {
 
   useEffect(() => {
     const generation = ++sessionGenerationRef.current;
-    const enterGuest = () => {
+    const enterGuest = (expired: boolean) => {
+      if (expired) {
+        rememberSignedInSession(true);
+        setExpiredLogin(true);
+      }
       setSessionState('guest');
       const requested = routeFromUrl();
       if (requested && (requested.workspace !== 'citizen' || requested.page === 'account')) {
         pendingRouteRef.current = window.location.href;
-        setShowAuthModal(true);
+        if (!expired) setShowAuthModal(true);
       }
       const route = permittedRoute(null, requested);
       setWorkspace(route.workspace);
@@ -1776,7 +1789,7 @@ function App() {
       writeRoute(route.workspace, route.page, null, 'replace');
     };
     if (!hasSessionHint()) {
-      enterGuest();
+      enterGuest(hadSignedInSession());
       return;
     }
     me()
@@ -1789,7 +1802,7 @@ function App() {
       .catch((cause) => {
         if (generation !== sessionGenerationRef.current) return;
         if (cause instanceof ApiError && cause.status === 401) {
-          enterGuest();
+          enterGuest(true);
         } else {
           setSessionError(cause instanceof Error ? cause.message : 'Không thể kiểm tra phiên.');
           setSessionState('error');
@@ -2081,6 +2094,11 @@ function App() {
               ? (user ? 'Xem danh sách SOS đã gắn với tài khoản và tiến độ xử lý.' : 'Nhập mã theo dõi để xem tiến độ SOS đã gửi.')
               : selected.note} />
 
+          {expiredLogin && !user && <div className="notice warning" role="status">
+            Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.{' '}
+            <button type="button" className="text-action" onClick={() => setShowAuthModal(true)}>Đăng nhập</button>
+          </div>}
+
           {sessionState === 'error' && (
             <div className="card notice error" role="alert">
               {sessionError}
@@ -2184,6 +2202,7 @@ function App() {
       </div>
 
       <AuthModal
+        expired={expiredLogin}
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
         onReady={(loggedInUser) => {

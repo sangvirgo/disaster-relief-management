@@ -26,6 +26,23 @@ describe('SupplyRequestsQueriesService', () => {
     ]);
   });
 
+  it('prefills ALIAS estimates even when their category was not inferred from the request text', async () => {
+    const query = jest.fn(async (sql: string) => sql.includes('FROM fulfillment_cycle')
+      ? [{ item_id: 'WATER', item_name: 'Nước', unit_code: 'CHAI', unit_name: 'chai', unit_scale: 0,
+        category: 'WATER', extraction_source: 'ALIAS', source: 'ESTIMATED', requested_quantity: '3', delivered: '0', reserved: '0', unsettled: '0' }]
+      : []);
+    const service = new SupplyRequestsQueriesService(
+      { query } as never,
+      { require: async () => ({ userId: 'member', grants: [] }) } as never,
+      { getMission: async () => ({
+        id: 'mission', request_id: 'sos', work_cycle: 1, member_user_ids: ['member'], supply_categories: [],
+      }) } as never,
+    );
+
+    await expect(service.suggestion({ mission_id: 'mission' }, {} as never))
+      .resolves.toMatchObject({ lines: [expect.objectContaining({ item_id: 'WATER', quantity: '3' })] });
+  });
+
   it('makes default catalog items selectable at zero when a route has no estimated line for them', async () => {
     const query = jest.fn(async (sql: string) => sql.includes('FROM need_norm')
       ? [{ item_id: 'blanket', item_name: 'Chăn', unit_code: 'CAI', unit_name: 'cái' }]

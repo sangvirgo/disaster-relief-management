@@ -36,3 +36,9 @@ test('external dispatch defaults to the nearby filter with an explicit wider vie
   assert.match(externalTeams, /Hiện cả đội cách SOS hơn 10 km/u);
   assert.match(externalTeams, /<Pager page=\{list\.page\}/u);
 });
+
+import * as state from '../src/features/coordinator/verificationDisplay.ts';
+test('an unknown count and AI zero do not require a count review', () => {
+  assert.equal(state.countNeedsReview(null, 0), false);
+  assert.equal(state.countNeedsReview(2, 3), true);
+});

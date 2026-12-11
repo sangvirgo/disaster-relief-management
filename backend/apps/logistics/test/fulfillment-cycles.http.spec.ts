@@ -56,12 +56,12 @@ describe('FulfillmentCyclesController HTTP', () => {
       .expect(401);
     await request(app.getHttpServer()).get(path)
       .set('Authorization', `Bearer ${serviceToken('response')}`)
-      .query({ routed_mission_id: intentId })
+      .query({ routed_mission_id: intentId, stated_categories: 'WATER,FOOD' })
       .expect(200)
       .expect('cache-control', 'no-store')
       .expect(({ body }) => expect(body).toEqual({ ready: true }));
     expect(cycles.automaticResolutionReadiness).toHaveBeenCalledTimes(1);
-    expect(cycles.automaticResolutionReadiness).toHaveBeenCalledWith(requestId, 3, intentId);
+    expect(cycles.automaticResolutionReadiness).toHaveBeenCalledWith(requestId, 3, intentId, ['WATER', 'FOOD']);
   });
 
   afterAll(async () => app.close());

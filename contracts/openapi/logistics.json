@@ -11173,6 +11173,16 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "stated_categories",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WATER|FOOD)(,(WATER|FOOD))*$",
+              "description": "Comma-separated categories stated by the reporter."
+            }
           }
         ],
         "responses": {
@@ -11248,6 +11258,9 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "blocks_auto_resolution": {
+                            "type": "boolean"
                           },
                           "contributions": {
                             "type": "object",
@@ -23857,6 +23870,16 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "stated_categories",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WATER|FOOD)(,(WATER|FOOD))*$",
+              "description": "Comma-separated categories stated by the reporter."
             }
           }
         ],

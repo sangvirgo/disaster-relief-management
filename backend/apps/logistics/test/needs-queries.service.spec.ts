@@ -67,6 +67,7 @@ describe('NeedsQueriesService', () => {
         original: '10', requested: '10', committed_reserved: '4', issued_unsettled: '2', delivered: '3',
         outstanding: '7', cancelled_remaining: null, status: 'PARTIALLY_FULFILLED',
         source: 'DECLARED', estimate: null, estimate_reference_quantity: null, reason_codes: [],
+        blocks_auto_resolution: true,
         contributions: {
           items: [{
             id: '66666666-6666-4666-8666-666666666666', warehouse_id: '77777777-7777-4777-8777-777777777777',
@@ -85,6 +86,56 @@ describe('NeedsQueriesService', () => {
     const boardSql = query.mock.calls[1]?.[0];
     const boardSelect = String(boardSql).split('FROM relief_need n', 1)[0];
     expect(boardSelect).toContain('contribution.contributions,contribution.contributions_more');
+  });
+
+  it('marks only stated estimated needs as automatic blockers when an app supply cycle exists', async () => {
+    const estimate = (category: string) => ({ category, extraction: { source: 'DEFAULT_BUNDLE' } });
+    const query = jest.fn()
+      .mockResolvedValueOnce([{ id: cycleId, request_id: requestId, work_cycle: 2, campaign_id: null, state: 'OPEN' }])
+      .mockResolvedValueOnce([
+        { id: needId, cycle_id: cycleId, request_id: requestId, work_cycle: 2, campaign_id: null, item_id: 'water',
+          item_name: 'Nước', unit_code: 'BOTTLE', unit_name: 'Chai', unit_scale: 0, original: '12', requested: '12',
+          committed_reserved: '0', issued_unsettled: '0', delivered: '0', cancelled_remaining: null,
+          status: 'OPEN', source: 'ESTIMATED', estimate_basis: estimate('WATER'), reference_estimate_quantity: null,
+          version: 1, created_at: new Date(), cursor_created_at: '2026-12-11T00:00:00.000Z' },
+        { id: '44444444-4444-4444-8444-444444444444', cycle_id: cycleId, request_id: requestId, work_cycle: 2,
+          campaign_id: null, item_id: 'blanket', item_name: 'Chăn', unit_code: 'PCS', unit_name: 'Cái', unit_scale: 0,
+          original: '4', requested: '4', committed_reserved: '0', issued_unsettled: '0', delivered: '0',
+          cancelled_remaining: null, status: 'OPEN', source: 'ESTIMATED', estimate_basis: estimate('BLANKET'),
+          reference_estimate_quantity: null, version: 1, created_at: new Date(), cursor_created_at: '2026-12-11T00:00:01.000Z' },
+      ])
+      .mockResolvedValueOnce([{ has_supply_activity: true }]);
+    const service = new NeedsQueriesService({ query } as unknown as DataSource, {
+      require: jest.fn(async () => ({ userId: needId, identityHeaders: {}, grants: [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null }] })),
+    } as unknown as LogisticsSessionService);
+
+    const result = await service.fulfillment(requestId, { work_cycle: 2, stated_categories: 'WATER' }, {} as Request);
+
+    expect(result).toMatchObject({ needs: [
+      { item: { name: 'Nước' }, blocks_auto_resolution: true },
+      { item: { name: 'Chăn' }, blocks_auto_resolution: false },
+    ] });
+    expect(query.mock.calls[2]?.[0]).toContain('supply_request_target');
+    expect(query.mock.calls[2]?.[0]).toContain('FROM commitment cm');
+  });
+
+  it('does not mark an estimated need as a blocker without app supply activity', async () => {
+    const query = jest.fn()
+      .mockResolvedValueOnce([{ id: cycleId, request_id: requestId, work_cycle: 2, campaign_id: null, state: 'OPEN' }])
+      .mockResolvedValueOnce([{
+        id: needId, cycle_id: cycleId, request_id: requestId, work_cycle: 2, campaign_id: null, item_id: 'water',
+        item_name: 'Nước', unit_code: 'BOTTLE', unit_name: 'Chai', unit_scale: 0, original: '12', requested: '12',
+        committed_reserved: '0', issued_unsettled: '0', delivered: '0', cancelled_remaining: null,
+        status: 'OPEN', source: 'ESTIMATED', estimate_basis: { category: 'WATER', extraction: { source: 'DEFAULT_BUNDLE' } },
+        reference_estimate_quantity: null, version: 1, created_at: new Date(), cursor_created_at: '2026-12-11T00:00:00.000Z',
+      }])
+      .mockResolvedValueOnce([{ has_supply_activity: false }]);
+    const service = new NeedsQueriesService({ query } as unknown as DataSource, {
+      require: jest.fn(async () => ({ userId: needId, identityHeaders: {}, grants: [{ role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null }] })),
+    } as unknown as LogisticsSessionService);
+
+    await expect(service.fulfillment(requestId, { work_cycle: 2, stated_categories: 'WATER' }, {} as Request))
+      .resolves.toMatchObject({ needs: [{ blocks_auto_resolution: false }] });
   });
 
   it('does not query needs when the active actor has no matching scope', async () => {

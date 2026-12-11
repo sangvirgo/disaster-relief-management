@@ -16,6 +16,7 @@ export const SUPPLY_MISSION_STATUSES = ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'] as c
 export const SUPPLY_REQUEST_EXPIRY_HOURS = 6;
 
 export interface SupplyRequestRow {
+  grouped?: boolean;
   routed_delivery?: boolean;
   delivered_at?: Date | string | null;
   id: string;
@@ -60,7 +61,7 @@ export interface SupplyLineRow {
   reserved_quantity: string;
 }
 
-export const supplyRequestSelect = `SELECT s.routed_delivery,s.delivered_at,s.id,s.mission_id,s.request_id,s.work_cycle,s.campaign_id,s.team_id,s.team_name,s.warehouse_id,
+export const supplyRequestSelect = `SELECT s.routed_delivery,s.grouped,s.delivered_at,s.id,s.mission_id,s.request_id,s.work_cycle,s.campaign_id,s.team_id,s.team_name,s.warehouse_id,
     w.name AS warehouse_name,w.address_note AS warehouse_address,
     ST_Y(w.location::geometry)::float8 AS warehouse_lat,ST_X(w.location::geometry)::float8 AS warehouse_lng,
     s.status,s.pickup_code,s.requested_by,s.on_behalf,s.expires_at,s.handed_over_by,s.handed_over_at,
@@ -440,4 +441,51 @@ export async function cancelReadySupply(
   const updated = await loadSupplyRequest(manager, row.id);
   await writeSupplyAudit(manager, actorId, 'SUPPLY_REQUEST_CANCELLED', row.id, requestState(row), requestState(updated), reason);
   return updated;
+}
+
+/** Keep the active code and move only the cancelled target's lines into pickup history. The caller locks the slip. */
+export async function cancelReadySupplyTarget(
+  manager: Pick<EntityManager, 'query'>, row: SupplyRequestRow, actorId: string, requestId: string, workCycle: number,
+): Promise<void> {
+  const reason = 'SOS của phiếu lấy hàng đã bị hủy.';
+  if (!row.grouped) {
+    await cancelReadySupply(manager, row, actorId, reason);
+    return;
+  }
+  const lines = await loadSupplyLines(manager, [row.id]);
+  const cancelled = lines.filter(line => line.request_id === requestId);
+  if (!cancelled.length) return;
+  if (cancelled.length === lines.length) {
+    await cancelReadySupply(manager, row, actorId, reason);
+    return;
+  }
+
+  await releaseSupplyReservations(manager, cancelled, actorId, row.id);
+  await restoreSupplyNeeds(manager, cancelled, actorId, row.id);
+  const [history] = await manager.query(
+    `INSERT INTO supply_request (mission_id,request_id,work_cycle,campaign_id,team_id,team_name,warehouse_id,
+        status,pickup_code,requested_by,on_behalf,expires_at,cancelled_by,cancelled_at,cancel_reason,
+        routed_delivery,grouped,created_at)
+     SELECT mission_id,$2,$3,campaign_id,team_id,team_name,warehouse_id,'CANCELLED',pickup_code,requested_by,
+        on_behalf,expires_at,$4,clock_timestamp(),$5,routed_delivery,grouped,created_at
+       FROM supply_request WHERE id=$1 RETURNING id`,
+    [row.id, requestId, workCycle, actorId, reason],
+  ) as Array<{ id: string }>;
+  if (!history) throw new AppError('INTERNAL_ERROR', { status: 500 });
+  await manager.query(
+    'UPDATE supply_request_line SET supply_request_id=$2 WHERE supply_request_id=$1 AND relief_need_id=ANY($3::uuid[])',
+    [row.id, history.id, cancelled.map(line => line.relief_need_id)],
+  );
+  await manager.query(
+    'UPDATE supply_request_target SET supply_request_id=$2 WHERE supply_request_id=$1 AND request_id=$3 AND work_cycle=$4',
+    [row.id, history.id, requestId, workCycle],
+  );
+  await manager.query(
+    `UPDATE supply_request SET version=version+1,updated_at=clock_timestamp(),
+            (request_id,work_cycle)=(SELECT t.request_id,t.work_cycle FROM supply_request_target t
+               WHERE t.supply_request_id=$1 ORDER BY (t.request_id=supply_request.request_id) DESC,t.request_id LIMIT 1)
+      WHERE id=$1`, [row.id],
+  );
+  await writeSupplyAudit(manager, actorId, 'SUPPLY_TARGET_CANCELLED', row.id, requestState(row),
+    { ...requestState(row), version: Number(row.version) + 1, request_id: requestId, cancelled_supply_id: history.id }, reason);
 }

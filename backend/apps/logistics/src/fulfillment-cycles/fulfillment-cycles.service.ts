@@ -1,5 +1,5 @@
 import { withDatabaseRetry } from '@c48/technical/persistence/postgres-errors';
-import { cancelReadySupply, loadSupplyRequest } from '../supply-requests/supply-requests.helpers';
+import { cancelReadySupplyTarget, loadSupplyRequest } from '../supply-requests/supply-requests.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -8,6 +8,8 @@ import { ResponseCycleIntentClient } from '../integrations/response/response-cyc
 import type { ResolutionOutcomeBasis, ResponseCycleIntent } from '../integrations/response/response-cycle-intent.client';
 import { CycleIntentDto, SealCycleDto } from './fulfillment-cycles.dto';
 import { adoptCycleCampaigns } from './cycle-campaign-adoption';
+import { blocksAutomaticResolutionForNeed } from '@c48/technical/text/supply-need-prefill';
+import type { StatedSupplyCategory } from '@c48/technical/text/stated-supply-categories';
 
 type CycleState = 'OPEN' | 'FROZEN' | 'SEALED';
 type IntentKind = 'RESOLUTION' | 'CANCELLATION';
@@ -31,6 +33,8 @@ interface CycleIntentRow {
 
 interface CycleSettlement {
   has_open_needs: boolean;
+  open_estimates: Array<{ category: string | null; extraction_source: string | null; status: string }>;
+  has_supply_activity: boolean;
   has_reserved: boolean;
   has_delivered: boolean;
   has_unsettled_issued: boolean;
@@ -40,6 +44,18 @@ const outcomeBases = new Set<ResolutionOutcomeBasis>(['RESCUE_COMPLETED', 'SUPPL
 
 const cycleSettlementColumns = `
   EXISTS (SELECT 1 FROM relief_need n WHERE n.cycle_id=cycle_row.id AND n.source<>'ESTIMATED' AND n.status IN ('OPEN','PARTIALLY_FULFILLED')) AS has_open_needs,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'category',n.estimate_basis->>'category',
+    'extraction_source',n.estimate_basis->'extraction'->>'source',
+    'status',n.status
+  )) FROM relief_need n WHERE n.cycle_id=cycle_row.id AND n.source='ESTIMATED'
+       AND n.status IN ('OPEN','PARTIALLY_FULFILLED')),'[]'::jsonb) AS open_estimates,
+  (EXISTS (SELECT 1 FROM supply_request s WHERE
+       (s.request_id=cycle_row.request_id AND s.work_cycle=cycle_row.work_cycle) OR EXISTS (
+         SELECT 1 FROM supply_request_target t WHERE t.supply_request_id=s.id
+           AND t.request_id=cycle_row.request_id AND t.work_cycle=cycle_row.work_cycle
+       )) OR EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
+       WHERE n.cycle_id=cycle_row.id)) AS has_supply_activity,
   EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
            WHERE n.cycle_id=cycle_row.id AND cm.quantity-cm.released_quantity-cm.issued_quantity>0) AS has_reserved,
   EXISTS (SELECT 1 FROM commitment cm JOIN relief_need n ON n.id=cm.relief_need_id
@@ -79,17 +95,29 @@ export class FulfillmentCyclesService {
     return this.execute('unseal', requestId, workCycle, dto);
   }
 
-  async automaticResolutionReadiness(requestId: string, workCycle: number, routedMissionId?: string): Promise<{ ready: boolean }> {
+  async automaticResolutionReadiness(
+    requestId: string,
+    workCycle: number,
+    routedMissionId?: string,
+    statedCategories: readonly StatedSupplyCategory[] = [],
+  ): Promise<{ ready: boolean }> {
     if (!Number.isSafeInteger(workCycle) || workCycle < 1) throw invalidInput();
     const [settlement] = await this.dataSource.query(
       `SELECT ${cycleSettlementColumns},
               EXISTS (SELECT 1 FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
-                       WHERE s.mission_id=$3::uuid AND l.requested_quantity>l.reserved_quantity) AS route_shortfall
-         FROM (SELECT (SELECT id FROM fulfillment_cycle WHERE request_id=$1 AND work_cycle=$2) AS id) cycle_row`,
+                       JOIN relief_need n ON n.id=l.relief_need_id
+                       WHERE n.cycle_id=cycle_row.id AND s.mission_id=$3::uuid AND s.status IN ('READY','HANDED_OVER')
+                         AND l.requested_quantity>l.reserved_quantity) AS route_shortfall
+         FROM (SELECT (SELECT id FROM fulfillment_cycle WHERE request_id=$1 AND work_cycle=$2) AS id,
+                      $1::uuid AS request_id,$2::int AS work_cycle) cycle_row`,
       [requestId, workCycle, routedMissionId ?? null],
     ) as Array<CycleSettlement & { route_shortfall: boolean }>;
     if (!settlement) throw new AppError('INTERNAL_ERROR', { status: 500 });
-    return { ready: !settlement.has_open_needs && !settlement.has_reserved && !settlement.has_unsettled_issued && !settlement.route_shortfall };
+    const hasBlockingEstimate = (settlement.open_estimates ?? []).some((need) => blocksAutomaticResolutionForNeed({
+      source: 'ESTIMATED', status: need.status, extractionSource: need.extraction_source,
+      category: need.category, statedCategories, hasSupplyActivity: settlement.has_supply_activity,
+    }));
+    return { ready: !settlement.has_open_needs && !hasBlockingEstimate && !settlement.has_reserved && !settlement.has_unsettled_issued && !settlement.route_shortfall };
   }
 
   private async execute(
@@ -162,7 +190,7 @@ export class FulfillmentCyclesService {
     if (liveIntent) throw invalidTransition();
     this.assertCycleCanTransition(cycle);
 
-    if (command === 'seal') await this.assertSettled(manager, cycle.id, (dto as SealCycleDto).outcome_basis, intent.automatic);
+    if (command === 'seal') await this.assertSettled(manager, cycle.id, (dto as SealCycleDto).outcome_basis, intent);
     else await this.cancelReadySupplies(manager, intent);
 
     await manager.query(
@@ -186,8 +214,8 @@ export class FulfillmentCyclesService {
        ) ORDER BY s.id FOR UPDATE OF s NOWAIT`, [intent.request_id, intent.work_cycle],
     ) as Array<{ id: string }>;
     for (const slip of slips) {
-      await cancelReadySupply(manager, await loadSupplyRequest(manager, slip.id), intent.actor_user_id,
-        'SOS của phiếu lấy hàng đã bị hủy.');
+      await cancelReadySupplyTarget(manager, await loadSupplyRequest(manager, slip.id), intent.actor_user_id,
+        intent.request_id, intent.work_cycle);
     }
   }
 
@@ -265,9 +293,11 @@ export class FulfillmentCyclesService {
     throw invalidTransition();
   }
 
-  private async assertSettled(manager: EntityManager, cycleId: string, basis: ResolutionOutcomeBasis, automatic: boolean): Promise<void> {
+  private async assertSettled(manager: EntityManager, cycleId: string, basis: ResolutionOutcomeBasis, intent: ResponseCycleIntent): Promise<void> {
     const rows = await manager.query(
-      `SELECT ${cycleSettlementColumns} FROM (VALUES ($1::uuid)) cycle_row(id)`,
+      `SELECT ${cycleSettlementColumns} FROM (
+         SELECT id,request_id,work_cycle FROM fulfillment_cycle WHERE id=$1
+       ) cycle_row`,
       [cycleId],
     ) as CycleSettlement[];
     const settlement = rows[0];
@@ -275,7 +305,11 @@ export class FulfillmentCyclesService {
 
     const reasons: string[] = [];
     // Rescue closure does not erase unmet aid: live needs remain in the operations supply-gap calculation.
-    if (settlement.has_open_needs && (automatic || basis !== 'RESCUE_COMPLETED')) reasons.push('OPEN_NEED');
+    const hasBlockingEstimate = intent.automatic && (settlement.open_estimates ?? []).some((need) => blocksAutomaticResolutionForNeed({
+      source: 'ESTIMATED', status: need.status, extractionSource: need.extraction_source,
+      category: need.category, statedCategories: intent.stated_categories, hasSupplyActivity: settlement.has_supply_activity,
+    }));
+    if ((settlement.has_open_needs && (intent.automatic || basis !== 'RESCUE_COMPLETED')) || hasBlockingEstimate) reasons.push('OPEN_NEED');
     if (settlement.has_reserved) reasons.push('RESERVED_QUANTITY');
     if (settlement.has_unsettled_issued) reasons.push('UNSETTLED_ISSUE');
     if (basis === 'SUPPLY_ONLY' && !settlement.has_delivered) reasons.push('NO_DELIVERED_AID');

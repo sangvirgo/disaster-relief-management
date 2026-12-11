@@ -26,6 +26,7 @@ import { useUrlView } from '../../app/useUrlView';
 import { useUrlRecord } from '../../app/useUrlRecord';
 import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { readMissionDraft, writeMissionDraft, clearMissionDraft } from './missionDraft';
+import { shouldPollMissionDetail } from './missionDetailPolling';
 import { missionViews, noticeViews } from '../../app/routeViews';
 import { TeamMembers } from './TeamMembers';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
@@ -224,19 +225,14 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
   async function markAllRead() {
     setError('');
     setMarkingAll(true);
-    let completed = 0;
     try {
-      const unread = await fetchAll<Notice>('response', '/notices?unread=true');
-      for (const notice of unread) {
-        await api('response', `/notices/${notice.id}/read`, {
-          method: 'POST',
-          idempotencyKey: newCommandKey(),
-        });
-        completed += 1;
-      }
-      if (unread.length) toast.success(`Đã đánh dấu đã đọc ${unread.length} thông báo.`); else toast.info('Không còn thông báo chưa đọc.');
+      const { count } = await api<{ count: number }>('response', '/notices/read-all', {
+        method: 'POST', idempotencyKey: newCommandKey(),
+      });
+      if (count) toast.success(`Đã đánh dấu đã đọc ${count} thông báo.`);
+      else toast.info('Không còn thông báo chưa đọc.');
     } catch (cause) {
-      setError(`${completed ? `Đã xử lý ${completed} thông báo. ` : ''}${cause instanceof Error ? cause.message : 'Chưa thể đánh dấu tất cả đã đọc.'}`);
+      setError(cause instanceof ApiError ? cause.message : 'Chưa thể đánh dấu tất cả đã đọc.');
     } finally {
       window.dispatchEvent(new Event(NOTICES_UPDATED));
       setMarkingAll(false);
@@ -515,21 +511,28 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
     let live = true;
     setMissionLoading(true);
     setActionMessage('');
-    api<MissionDetail>('response', `/missions/${encodeURIComponent(missionId)}`)
-      .then((detail) => {
-        if (live) { setMissionDetail(detail); setSelectedMission(detail); }
-      })
-      .catch((cause) => {
-        if (live)
-          setActionMessage(
-            cause instanceof Error ? cause.message : 'Không thể tải chi tiết nhiệm vụ.'
-          );
-      })
-      .finally(() => {
-        if (live) setMissionLoading(false);
-      });
+    let timer: number | undefined;
+    const reload = async (initial: boolean) => {
+      let keepPolling = true;
+      try {
+        if (!initial && document.hidden) return;
+        const detail = await api<MissionDetail>('response', `/missions/${encodeURIComponent(missionId)}`);
+        if (!live) return;
+        setMissionDetail(detail);
+        setSelectedMission(detail);
+        keepPolling = shouldPollMissionDetail(detail.is_routed, detail.status);
+        if (!initial && !keepPolling) setRevision(value => value + 1);
+      } catch (cause) {
+        if (live && initial) setActionMessage(cause instanceof Error ? cause.message : 'Không thể tải chi tiết nhiệm vụ.');
+      } finally {
+        if (live && initial) setMissionLoading(false);
+        if (live && keepPolling) timer = window.setTimeout(() => void reload(false), 8000);
+      }
+    };
+    void reload(true);
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [isTeam, missionId, revision, missionSelectionRevision]);
 

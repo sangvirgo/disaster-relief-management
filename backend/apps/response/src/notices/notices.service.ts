@@ -99,6 +99,15 @@ export class NoticesService {
     };
   }
 
+  async markAllRead(request: Request): Promise<{ count: number }> {
+    const session = await this.sessions.require(request);
+    const [updated] = await this.dataSource.query(
+      'UPDATE notice SET read_at=statement_timestamp() WHERE recipient_user_id=$1 AND read_at IS NULL RETURNING id',
+      [session.userId],
+    ) as [Array<{ id: string }>, number];
+    return { count: updated.length };
+  }
+
   async markRead(noticeId: string, request: Request): Promise<{ id: string; read_at: string }> {
     const session = await this.sessions.require(request);
     const [rows] = await this.dataSource.query(

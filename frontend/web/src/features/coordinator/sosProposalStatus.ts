@@ -10,10 +10,11 @@ export type ProposalStatusCode = 'AWAITING_VERIFICATION' | 'PENDING_MANAGER' | '
 export interface PanelNeedLine {
   source: string;
   status: string;
+  blocks_auto_resolution?: boolean;
 }
 
 export function hasBlockingOpenNeed(lines: readonly PanelNeedLine[]): boolean {
-  return lines.some((line) => line.source !== 'ESTIMATED' && ['OPEN', 'PARTIALLY_FULFILLED'].includes(line.status));
+  return lines.some((line) => line.blocks_auto_resolution === true);
 }
 
 export function proposalPanelStatus(input: {

@@ -6,7 +6,7 @@ import { estimateNeeds, type NeedEstimateNorm } from './need-estimate';
 export interface CapFacts { people_affected: number | null; children_count: number | null; elderly_count: number | null }
 
 /** Human requests are bounded by the same deterministic norm; AI cannot raise this ceiling. */
-export async function assertNeedQuantityCap(manager: Pick<EntityManager, 'query'>, itemId: string, quantity: string, facts: CapFacts): Promise<void> {
+export async function assertNeedQuantityCap(manager: Pick<EntityManager, 'query'>, itemId: string, quantity: string, facts: CapFacts, savedEstimate?: string | null): Promise<void> {
   const [item] = await manager.query('SELECT i.item_type_code,i.unit_code,u.scale FROM item i JOIN unit u ON u.code=i.unit_code WHERE i.id=$1', [itemId]) as
     Array<{ item_type_code: string; unit_code: string; scale: number }>;
   if (!item) throw new AppError('ITEM_NOT_ACTIVE', { status: 409 });
@@ -24,6 +24,10 @@ export async function assertNeedQuantityCap(manager: Pick<EntityManager, 'query'
       [{ ...norm, people_per_unit: norm.people_per_unit == null ? null : Number(norm.people_per_unit) }],
       [{ id: itemId, item_type_code: item.item_type_code, unit_scale: scale, status: 'ACTIVE' }]).lines[0];
     if (estimate) { const suggested = quantityUnits(estimate.quantity, scale) * 3n; if (suggested > limit) limit = suggested; }
+  }
+  if (savedEstimate) {
+    const estimated = quantityUnits(savedEstimate, scale);
+    if (estimated > limit) limit = estimated;
   }
   const ceiling = 1000n * 10n ** BigInt(scale);
   if (limit > ceiling) limit = ceiling;

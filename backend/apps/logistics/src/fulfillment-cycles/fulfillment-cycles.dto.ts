@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import type { ResolutionOutcomeBasis } from '../integrations/response/response-cycle-intent.client';
 
 const outcomeBases: readonly ResolutionOutcomeBasis[] = ['RESCUE_COMPLETED', 'SUPPLY_ONLY', 'NO_ACTION_REQUIRED'];
@@ -16,4 +16,7 @@ export class SealCycleDto extends CycleIntentDto {
 export class AutomaticResolutionReadinessQuery {
   @IsOptional() @IsUUID('all')
   routed_mission_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(20) @Matches(/^(?:WATER|FOOD)(?:,(?:WATER|FOOD))*$/u)
+  stated_categories?: string;
 }

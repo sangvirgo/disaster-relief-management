@@ -15,7 +15,8 @@ export class FulfillmentCyclesController {
     @Param('cycle', ParseIntPipe) workCycle: number,
     @Query() query: AutomaticResolutionReadinessQuery,
   ): Promise<{ ready: boolean }> {
-    return this.cycles.automaticResolutionReadiness(requestId, workCycle, query.routed_mission_id);
+    return this.cycles.automaticResolutionReadiness(requestId, workCycle, query.routed_mission_id,
+      query.stated_categories?.split(',') as Array<'WATER' | 'FOOD'> | undefined);
   }
 
   @Post('freeze')

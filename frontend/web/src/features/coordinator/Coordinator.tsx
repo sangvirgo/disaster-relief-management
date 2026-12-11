@@ -34,9 +34,10 @@ import { RequestTimeline } from './RequestTimeline';
 import { supplementChanges } from './supplementChanges';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
-import { reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
+import { countNeedsReview, reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
 import { UnmetNeedNotice } from './UnmetNeedNotice';
+import { dispatchLeadContact } from './dispatchLeadContact';
 import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from './missionSummary';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
@@ -136,6 +137,7 @@ type Detail = QueueItem & {
   version: number;
   work_cycle?: number;
   description?: string | null;
+  supply_categories?: Array<'WATER' | 'FOOD'>;
   report_mode: string;
   campaign_id?: string | null;
   needs_rescue: boolean | null;
@@ -213,7 +215,7 @@ type Detail = QueueItem & {
   evidence?: { items: { id: string; state: string; size_bytes: number; detected_mime?: string; created_at: string }[] };
 };
 type Candidate = {
-  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; external_contact_note?: string | null };
+  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; external_contact_note?: string | null; contact_phone?: string | null };
   distance_m: number | null;
   position_age_s: number | null;
   recent_missions_24h: number;
@@ -1101,7 +1103,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const hasReadyEvidence = Boolean(detail?.evidence?.items.some((item) => item.state === 'READY'));
   const aiCountMismatches = detail
     ? (['people_affected', 'children_count', 'elderly_count'] as const).filter(key =>
-      typeof aiFacts?.[key] === 'number' && aiFacts[key] !== detail.subject[key])
+      countNeedsReview(detail.subject[key], aiFacts?.[key]))
     : [];
   const aiNeedsMismatch = Boolean(detail && typeof aiFacts?.needs_rescue === 'boolean' &&
     aiFacts.needs_rescue !== detail.needs_rescue);
@@ -1368,6 +1370,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   ? <PriorityBadge priority={detail.priority as 'P1' | 'P2' | 'P3' | 'P4'} />
                   : <span className="sos-head__nopriority">Chưa chọn ưu tiên</span>}
               </div>
+              {completedInCurrentCycle && !detail.active_missions?.items.length && detail.needs_relief_supplies &&
+                !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
+                  <UnmetNeedNotice requestId={detail.id} workCycle={detail.work_cycle ?? 1}
+                    statedCategories={detail.supply_categories} onCloseout={() => setCloseoutOpen(true)} />
+                )}
               <div className="sos-head__buttons">
               {activeTab !== (detail.status === 'VERIFIED' ? 'overview' : 'dispatch') && !['SUBMITTED', 'VERIFYING', 'RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
                 onClick={() => { const target = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) ? 'overview' : 'dispatch'; changeTab(target); window.requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>
@@ -1402,7 +1409,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   warning: 'Cơ quan tiếp nhận cần chịu trách nhiệm xử lý toàn bộ, Reliva sẽ không tiếp tục theo dõi tín hiệu này',
                 }, referralDone))}
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && <>
-                  {(!routedMissionId || reporterOutcome) && <button type="button" role="menuitem" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
+                  {(!routedMissionId || reporterOutcome || (completedInCurrentCycle && !detail.active_missions?.items.length)) && <button type="button" role="menuitem" onClick={() => setCloseoutOpen(true)}>Kết thúc xử lý SOS</button>}
                   <button type="button" role="menuitem" className="sos-more-actions__danger" onClick={() => setCancelOpen(true)}>Hủy yêu cầu</button>
               </>}
               {reporterOutcome && ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) && !detail.active_missions?.items.length &&
@@ -1463,10 +1470,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     detail.mission_history?.items.find((mission) => mission.id === completionCheck?.missionId)?.mission_kind,
                     detail.needs_relief_supplies,
                   )}</p>
-                )}
-              {completedInCurrentCycle && !detail.active_missions?.items.length && detail.needs_relief_supplies &&
-                !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
-                  <UnmetNeedNotice requestId={detail.id} workCycle={detail.work_cycle ?? 1} />
                 )}
               {activeTab !== 'dispatch' && unreviewedFailures.length > 0 && <p className="notice warning" role="status">
                 Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
@@ -1865,16 +1868,20 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {rankedCandidates.length > 0 && <>
+                  <p className="muted">Đội trong dải ưu tiên xếp trước theo điểm, đội ngoài dải xếp theo khoảng cách; SOS P1 chỉ theo khoảng cách, còn SOS chỉ cần hàng ưu tiên đội có thể nhận hàng từ kho.</p>
                   <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 7]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Đội trưởng</th><th scope="col">Hạng</th><th scope="col" className="numeric" title="Điểm theo khoảng cách và tải nhiệm vụ">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Đội trưởng / đầu mối</th><th scope="col">Hạng</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{rankedCandidates.slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map((candidate, index) => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
+                      const leadContact = dispatchLeadContact(candidate.team.reporting_mode, candidate.leader_name,
+                        candidate.leader_phone, candidate.team.contact_phone);
                       return <Fragment key={candidate.team.id}>
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
                         {candidate.team.reporting_mode === 'COORDINATOR' && <small>Đội ngoài hệ thống</small>}
+                        {candidate.team.reporting_mode !== 'COORDINATOR' && <TeamPhone phone={candidate.team.contact_phone} />}
                         {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
                         {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
@@ -1883,10 +1890,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         </button>}
                       </th>
                       <td className="dispatch-leader">
-                        <span>{candidate.leader_name ?? 'Chưa có thông tin'}</span>
-                        {candidate.leader_phone
-                          ? <a href={`tel:${candidate.leader_phone}`}>{candidate.leader_phone}</a>
-                          : <small>Chưa có số điện thoại</small>}
+                        <span>{leadContact.label}</span>
+                        {leadContact.leaderPhone
+                          ? <a href={`tel:${leadContact.leaderPhone}`}>{leadContact.leaderPhone}</a>
+                          : leadContact.showMissingLeaderPhone && <small>Chưa có số điện thoại</small>}
+                        {leadContact.showTeamPhone && <TeamPhone phone={leadContact.teamPhone} />}
                       </td>
                       <td><span className={`badge ${candidate.suggested ? 'badge--success' : ''}`}>
                         {Number(candidateOffset || 0) + index + 1}

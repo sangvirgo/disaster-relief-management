@@ -76,11 +76,18 @@ export class CampaignsService {
   async list(query: CampaignListQueryDto, request: Request): Promise<CampaignPage> {
     const session = await this.sessions.require(request);
     const pattern = searchPattern(query.q);
-    const filters = { user_id: session.userId, grants: session.grants,
+    const origin = query.lat !== undefined && query.lng !== undefined ? { lat: query.lat, lng: query.lng } : null;
+    const filters = { ...origin, user_id: session.userId, grants: session.grants,
       ...(query.status ? { status: query.status } : {}), ...(pattern ? { q: query.q } : {}),
       ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
-    if (cursor && !validCampaignCursor(cursor.sort, cursor.id)) throw new AppError('CURSOR_INVALID', { status: 400 });
+    if (cursor) {
+      const valid = origin
+        ? cursor.sort.length === 1 && typeof cursor.sort[0] === 'number' && Number.isFinite(cursor.sort[0]) &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor.id)
+        : validCampaignCursor(cursor.sort, cursor.id);
+      if (!valid) throw new AppError('CURSOR_INVALID', { status: 400 });
+    }
     const values: unknown[] = [];
     const conditions = [campaignScopePredicate(session.grants, 'CAMPAIGN_READ', values)];
     if (query.status) conditions.push(`status=$${values.push(query.status)}`);
@@ -89,6 +96,19 @@ export class CampaignsService {
     if (pattern) {
       const parameter = `$${values.push(pattern)}`;
       conditions.push(`(name ILIKE ${parameter} ESCAPE '!' OR objective ILIKE ${parameter} ESCAPE '!' OR id::text ILIKE ${parameter} ESCAPE '!')`);
+    }
+    if (origin) {
+      const longitude = values.push(origin.lng);
+      const latitude = values.push(origin.lat);
+      // All terrestrial distances are below 21,000 km. Centerless campaigns sort last and remain pageable.
+      const distance = `COALESCE(ST_Distance(center,ST_SetSRID(ST_MakePoint($${longitude},$${latitude}),4326)::geography,false),21000000)`;
+      const after = cursor ? `WHERE (distance_m,id) > ($${values.push(cursor.sort[0])}::float8,$${values.push(cursor.id)}::uuid)` : '';
+      return this.page(
+        this.dataSource.query(`SELECT * FROM (SELECT ${campaignColumns},${distance} AS distance_m FROM campaign
+          WHERE ${conditions.join(' AND ')}) ranked ${after} ORDER BY distance_m ASC,id ASC LIMIT $${values.length + 1}`,
+          [...values, (query.limit ?? 50) + 1]) as Promise<CampaignRow[]>,
+        query.limit ?? 50, filters,
+      );
     }
     if (cursor) conditions.push(`(created_at,id) < ($${values.push(cursor.sort[0])}::timestamptz,$${values.push(cursor.id)}::uuid)`);
     const where = conditions.join(' AND ');
@@ -292,7 +312,7 @@ export class CampaignsService {
     return {
       items: items.map(campaignView),
       more,
-      ...(more && last ? { cursor: encodeKeysetCursor([last.cursor_created_at!], last.id, filters) } : {}),
+      ...(more && last ? { cursor: encodeKeysetCursor([last.distance_m ?? last.cursor_created_at!], last.id, filters) } : {}),
     };
   }
 
