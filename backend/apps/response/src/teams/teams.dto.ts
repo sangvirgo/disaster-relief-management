@@ -104,6 +104,9 @@ export class UpdateTeamDto {
 
   @IsOptional() @IsString() @Matches(teamPhonePattern)
   declare contact_phone?: string | null;
+
+  @IsOptional() @IsString() @Matches(teamPhonePattern)
+  declare leader_phone?: string | null;
 }
 
 export class AddTeamMemberDto {

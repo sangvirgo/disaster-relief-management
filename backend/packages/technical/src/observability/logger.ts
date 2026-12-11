@@ -17,6 +17,7 @@ export const LOG_REDACT_PATHS = [
   'q', '*.q', '*.*.q', 'body.q', 'req.body.q',
   'phone', '*.phone', '*.*.phone', 'body.phone', 'req.body.phone',
   'contact_phone', '*.contact_phone', '*.*.contact_phone',
+  'leader_phone', '*.leader_phone', '*.*.leader_phone', 'items[*].leader_phone',
   'reporter_contact_phone', '*.reporter_contact_phone', '*.*.reporter_contact_phone',
   'beneficiary_contact_phone', '*.beneficiary_contact_phone', '*.*.beneficiary_contact_phone',
   'alternate_contact_phone', '*.alternate_contact_phone', '*.*.alternate_contact_phone',

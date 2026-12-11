@@ -42,6 +42,8 @@ const teamViewSchema = object({
   skills: array(text),
   external_contact_note: { anyOf: [text, { type: 'null' }], description: 'Contact point of a coordinator-reported team; returned only to coordinators.' },
   contact_phone: { ...teamContactPhone, description: 'Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance.' },
+  leader_phone: { ...teamContactPhone, description: 'Dispatch phone for the current roster leader, returned on team management views to authorized managers.' },
+  has_leader: { ...boolean(), description: 'Whether the team has a current roster leader.' },
   position: { anyOf: [
     { type: 'null' },
     object({
@@ -373,7 +375,11 @@ const responseDetails = {
   },
   listTeamCandidates: {
     summary: 'Suggest eligible teams using distance bands and recent workload.',
-    description: 'Active-mission teams are excluded. The nearest eligible team defines a priority-dependent safety band; inside that band, the lowest weighted workload over 24 hours and 7 days wins, then distance and team ID break ties. Teams outside the band remain distance-ranked. The response includes each team’s recent mission history; suggestions never assign or dispatch a team.',
+    description: 'P1 ranks eligible teams by distance, then workload. P2–P4 use the fit score within the proximity band and distance outside it. For supplies-only requests, APP teams come first when campaign stock can help. GPS freshness gates eligibility. Cancelled and declined missions do not count against workload. The first item is the suggestion.',
+    parameters: [
+      { name: 'group_ids', in: 'query', required: false, style: 'form', explode: false, schema: { type: 'array', maxItems: 4, uniqueItems: true, items: id },
+        description: 'Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties.' },
+    ],
   },
   responseRequestOperationsReviewAiAdvisory: {
     summary: 'Record a human decision on an AI advisory.',
@@ -604,7 +610,7 @@ const responseDetails = {
   },
   responseTeamsUpdate: {
     description: 'TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.',
-    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, contact_phone: teamContactPhone }, ['expected_version'])),
+    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, contact_phone: teamContactPhone, leader_phone: teamContactPhone }, ['expected_version'])),
     response: response(teamViewSchema),
   },
   responseTeamsListMembers: {
@@ -1825,6 +1831,13 @@ export function applyOpenApiDetails(document, service) {
         };
       }
     }
+    const candidate = document.components.schemas.TeamCandidate;
+    candidate.properties.leader_name = { anyOf: [text, { type: 'null' }], description: 'Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS.' };
+    candidate.properties.leader_phone = { ...teamContactPhone, description: 'Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS.' };
+    candidate.properties.fit_score = { type: 'integer', minimum: 0, maximum: 100 };
+    const parameters = document.components.schemas.TeamCandidateParameters;
+    parameters.properties.reference_request_id = id;
+    parameters.properties.radius_m.maximum = 10_000;
   }
   if (service === 'logistics') {
     document.components.parameters ??= {};

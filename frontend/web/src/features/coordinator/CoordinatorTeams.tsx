@@ -27,6 +27,7 @@ const ignoreManageChange = () => {};
 type Team = {
   id: string; name: string; availability: string; status: string; version: number; skills: string[];
   kind?: string; reporting_mode?: string; external_contact_note?: string | null; contact_phone?: string | null;
+  has_leader?: boolean; leader_phone?: string | null;
   position: { age_s: number; accuracy_m?: number | null; source?: string; location?: { coordinates: [number, number] } } | null;
 };
 const TEAM_KIND: Record<string, string> = { VOLUNTEER: 'Đội tình nguyện', MILITARY: 'Lực lượng vũ trang', GOVERNMENT: 'Lực lượng chính quyền', OTHER: 'Đơn vị khác' };
@@ -173,6 +174,16 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           hintFor: () => 'Người theo dõi SOS thấy số này sau khi đội nhận nhiệm vụ. Để trống để gỡ số đang chia sẻ.',
         }],
         build: (values) => ({ contact_phone: values.contact_phone?.trim() || null }),
+      }} onSuccess={refresh} onStale={refresh} />}
+      {selected.has_leader && (isAdmin || (external && canManageExternal)) && <CommandForm key={`leader-phone-${selected.id}-${selectedTeamVersion}`} spec={{
+        title: 'Số điện thoại đội trưởng', successMessage: 'Đã cập nhật số điện thoại đội trưởng.', service: 'response',
+        path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,
+        fields: [{
+          name: 'leader_phone', label: 'Số điện thoại đội trưởng', initialValue: selected.leader_phone ?? '',
+          pattern: /^\+?[0-9]{8,15}$/, patternMessage: 'Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.',
+          hintFor: () => 'Số này hiển thị cho điều phối viên khi chọn đội. Để trống để gỡ số.',
+        }],
+        build: (values) => ({ leader_phone: values.leader_phone?.trim() || null }),
       }} onSuccess={refresh} onStale={refresh} />}
       {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selectedTeamVersion}`} teamId={selected.id} version={selectedTeamVersion} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
       {external && canReportPosition && selected.status === 'ACTIVE' && <details className="team-member-section"><summary>Báo vị trí đội</summary>

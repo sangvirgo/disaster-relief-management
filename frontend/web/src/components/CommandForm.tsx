@@ -57,6 +57,7 @@ export interface CommandSpec {
   fields?: Field[];
   version?: number;
   warning?: string;
+  staleCodes?: readonly string[];
   confirmOptions?: ConfirmOptions;
   /** Hide the heading when the surrounding UI already names the action. */
   hideTitle?: boolean;
@@ -298,7 +299,8 @@ export function CommandForm({
       }
       if (
         cause instanceof ApiError &&
-        ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_GAP_NOT_OPEN'].includes(cause.code)
+        (['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_GAP_NOT_OPEN'].includes(cause.code) ||
+          spec.staleCodes?.includes(cause.code))
       ) {
         pending.current = null;
         onStale?.();

@@ -64,8 +64,8 @@ export class RequestOperationsService {
     return this.queries.missions(requestId, query, request);
   }
 
-  async teamCandidates(requestId: string, query: TeamCandidatesQueryDto, request: Request): Promise<Record<string, unknown>> {
-    return this.teamCandidatesService.list(requestId, query, request);
+  async teamCandidates(requestId: string, query: TeamCandidatesQueryDto, request: Request, includeLeaders = false): Promise<Record<string, unknown>> {
+    return this.teamCandidatesService.list(requestId, query, request, includeLeaders);
   }
 
   async duplicateCandidates(requestId: string, request: Request): Promise<Record<string, unknown>> {

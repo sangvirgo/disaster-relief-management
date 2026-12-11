@@ -66,6 +66,10 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
   assert.match(invalidRadius.value?.message ?? '', /[\u0102-\u01b0\u1ea0-\u1ef9]/u, 'expected Vietnamese validation copy');
 
   await responseDb.query('INSERT INTO team_skill (team_id,skill_code) VALUES ($1,\'T8_C\') ON CONFLICT DO NOTHING', [appTeam.value.id]);
+  await responseDb.query(
+    "UPDATE team_member SET leader_phone=$2 WHERE team_id=$1 AND member_role='LEADER' AND left_at IS NULL",
+    [appTeam.value.id, '+84912345678'],
+  );
   const staleTeam = await addTeam({
     name: 'vị trí cũ', position: { longitude: 104.5, latitude: 14.5, captured_at: new Date(Date.now() - 31 * 60_000) },
   });
@@ -119,12 +123,13 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
   const candidates = await call(responseUrl, endpoint, { headers: { Authorization: `Bearer ${coordinator.token}` } });
   assert.equal(candidates.status, 200, JSON.stringify(candidates.value));
   assert.equal(candidates.headers.get('cache-control'), 'no-store');
-  assert.equal(JSON.stringify(candidates.value).includes('Liên hệ kiểm thử T8'), false, 'team candidates must not expose coordinator contact PII');
   assert.deepEqual(candidates.value.parameters, {
-    radius_m: 10_000, position_max_age_s: 1_800, priority: null, distance_tolerance_m: 2_000,
+    radius_m: 10_000, position_max_age_s: 1_800, priority: null, reference_request_id: request.value.id, distance_tolerance_m: 2_000,
   });
   const appCandidate = candidates.value.items.find((item) => item.team.id === appTeam.value.id);
   assert.ok(appCandidate, 'eligible fresh APP team is included');
+  assert.ok(appCandidate.leader_name);
+  assert.equal(appCandidate.leader_phone, '+84912345678');
   assert.ok(appCandidate.distance_m > 0 && appCandidate.distance_m < 2_000);
   assert.equal(appCandidate.position_age_s >= 0 && appCandidate.position_age_s <= 1_800, true);
   assert.equal(appCandidate.accuracy_m, null);

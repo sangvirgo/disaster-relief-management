@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareTeamFit, missionSelectionReason } from '../src/features/coordinator/dispatchSelection.ts';
-
-test('orders by displayed score before distance regardless of the suggested badge', () => {
-  const teams = [
-    { id: 'suggested', fit_score: 59, distance_m: 100, suggested: true },
-    { id: 'tie-far', fit_score: 80, distance_m: 900 },
-    { id: 'tie-near', fit_score: 80, distance_m: 500 },
-  ];
-  assert.deepEqual(teams.sort(compareTeamFit).map(team => team.id), ['tie-near', 'tie-far', 'suggested']);
-});
+import { missionSelectionReason } from '../src/features/coordinator/dispatchSelection.ts';
 
 test('keeps a typed choice reason and suppresses the historical generated choices', () => {
   assert.equal(missionSelectionReason('Có xuồng phù hợp với đoạn đường ngập.'), 'Có xuồng phù hợp với đoạn đường ngập.');

@@ -13,6 +13,7 @@ import { ReporterSessionService, type ReporterSession } from '../requests/report
 import { canAccessRequest } from '../requests/request-scope';
 import { scopeSql } from '../operations/request-operations.helpers';
 import { RequestOperationsService } from '../operations/request-operations.service';
+import { dispatchReference } from '../operations/request-operations.team-candidates.helpers';
 import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { MissionsCommandsService } from './missions-commands.service';
 import { RequestResolutionService } from '../resolution/request-resolution.service';
@@ -54,6 +55,7 @@ type Draft = {
   campaign_id: string;
   anchor_request_id: string;
   team_id: string;
+  team_name?: string;
   input: DraftInput;
   status: string;
   version: number;
@@ -82,6 +84,9 @@ const limitM = () => Number(process.env.C48_ROUTING_GROUP_DIAMETER_M || 2000);
 /** A P1 rescue never waits for a warehouse pickup; its unmet goods stay open for a later delivery. */
 const routedSupplyTarget = (r: { priority?: string | null; needs_rescue?: boolean; needs_relief_supplies?: boolean }) =>
   Boolean(r.needs_relief_supplies) && !(r.priority === 'P1' && r.needs_rescue);
+const routeReference = (requests: Snapshot[], anchorId: string) =>
+  dispatchReference(requests.find(row => row.id === anchorId)!, requests).id;
+
 const terminal = ['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'];
 /** TypeORM PostgreSQL UPDATE returns [rows, affected], while INSERT/SELECT return rows. */
 export function returnedRows<T>(result: unknown): T[] {
@@ -231,22 +236,15 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   async create(dto: MissionDraftDto, key: string, request: Request) {
     const session = await this.sessions.require(request);
     if (!dto.request_ids.includes(dto.anchor_request_id)) throw routingError('ROUTE_GROUP_INVALID', 'Nhóm phải bao gồm SOS đang xem.', 400);
-    let candidate: { team: { id: string }; suggested: boolean } | undefined;
-    let candidateError: unknown;
+    let rankId: string | undefined;
+    let suggestedTeamId: string | null = null;
+    let rankingError: unknown;
     try {
-      // The group's most urgent SOS decides how strictly teams are ranked by distance.
-      const [urgent] =
-        dto.request_ids.length > 1
-          ? ((await this.db.query("SELECT id FROM assistance_request WHERE id=ANY($1::uuid[]) AND priority='P1' LIMIT 1", [
-              dto.request_ids,
-            ])) as { id: string }[])
-          : [];
-      const candidates = (await this.operations.teamCandidates(urgent?.id ?? dto.anchor_request_id, {}, request)) as {
-        items: { team: { id: string }; suggested: boolean }[];
-      };
-      candidate = candidates.items.find((c) => c.team.id === dto.team_id);
+      const snapshots = await this.snapshot(dto.request_ids, session);
+      rankId = routeReference(snapshots, dto.anchor_request_id);
+      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, request);
     } catch (cause) {
-      candidateError = cause;
+      rankingError = cause;
     }
     return this.idempotency.execute(this.db, {
       scopeKey: `response.route-draft:${session.userId}`,
@@ -254,10 +252,12 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       key,
       requestHash: canonicalRequestHash(dto),
       execute: async (manager) => {
-        if (candidateError) throw candidateError;
-        if (!candidate) throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
-        if (!candidate.suggested && !dto.override_reason?.trim()) throw new AppError('OVERRIDE_REASON_REQUIRED', { status: 400 });
+        if (rankingError) throw rankingError;
         const snapshots = await this.snapshot(dto.request_ids, session, manager, true);
+        if (routeReference(snapshots, dto.anchor_request_id) !== rankId)
+          throw routingError('ROUTE_STALE', 'Mức ưu tiên của nhóm đã thay đổi. Vui lòng tải lại đội phù hợp.');
+        if (dto.team_id !== suggestedTeamId && !dto.override_reason?.trim())
+          throw new AppError('OVERRIDE_REASON_REQUIRED', { status: 400 });
         const positions = (await manager.query(
           `SELECT ST_Y(location::geometry) AS latitude,ST_X(location::geometry) AS longitude,captured_at
           FROM team_position WHERE team_id=$1 AND captured_at BETWEEN now()-interval '30 minutes' AND now()`,
@@ -283,8 +283,19 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async suggestedTeam(rankId: string, teamId: string, request: Request): Promise<string | null> {
+    const candidates = await this.operations.teamCandidates(rankId, {}, request) as {
+      items: Array<{ team: { id: string }; suggested: boolean }>;
+    };
+    if (!candidates.items.some(({ team }) => team.id === teamId))
+      throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
+    return candidates.items.find(({ suggested }) => suggested)?.team.id ?? null;
+  }
+
   private async loadDraft(id: string, session: ReporterSession, db: Pick<DataSource | EntityManager, 'query'> = this.db, lock = false) {
-    const [row] = (await db.query(`SELECT * FROM mission_draft WHERE id=$1 ${lock ? 'FOR UPDATE' : ''}`, [id])) as Draft[];
+    const [row] = (await db.query(`
+      SELECT d.*, t.name AS team_name FROM mission_draft d JOIN rescue_team t ON t.id=d.team_id
+       WHERE d.id=$1 ${lock ? 'FOR UPDATE OF d' : ''}`, [id])) as Draft[];
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     if (row.owner_user_id !== session.userId || !canAccessRequest(session, 'MISSION_ASSIGN', row))
       throw new AppError('FORBIDDEN', { status: 403 });
@@ -296,6 +307,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       campaign_id: row.campaign_id,
       anchor_request_id: row.anchor_request_id,
       team_id: row.team_id,
+      team_name: row.team_name ?? null,
       status: row.status,
       version: row.version,
       error_code: row.error_code,
@@ -321,8 +333,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     ];
     const scope = scopeSql(session.grants, 'MISSION_ASSIGN', values, 'd');
     const found = (await this.db.query(
-      `SELECT d.*,to_char(d.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp
-      FROM mission_draft d WHERE d.owner_user_id=$1 AND ${scope} AND ($2::uuid IS NULL OR d.anchor_request_id=$2)
+      `SELECT d.*,t.name AS team_name,to_char(d.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp
+      FROM mission_draft d JOIN rescue_team t ON t.id=d.team_id WHERE d.owner_user_id=$1 AND ${scope} AND ($2::uuid IS NULL OR d.anchor_request_id=$2)
       AND ($3::timestamptz IS NULL OR (d.created_at,d.id)<($3::timestamptz,$4::uuid))
       ORDER BY d.created_at DESC,d.id DESC LIMIT $5`,
       values,
@@ -515,6 +527,16 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         stockError = routingError('SUPPLY_PLAN_UNAVAILABLE', 'Chưa kiểm tra được hàng tại kho. Vui lòng thử lại.', 503);
       }
     }
+    const rankId = routeReference(preview.input.requests, preview.anchor_request_id);
+    let suggestedTeamId: string | null = null;
+    let rankingError: unknown;
+    if (preview.status === 'READY') {
+      try {
+        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, request);
+      } catch (cause) {
+        rankingError = cause;
+      }
+    }
     return this.idempotency.execute(this.db, {
       scopeKey: `response.draft:${id}:${session.userId}`,
       command: 'response.draft.offer',
@@ -550,6 +572,9 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             throw routingError('ROUTE_STALE', 'Thông tin SOS đã thay đổi. Vui lòng tính lại tuyến.');
           await this.claims.assertCanCoordinate(manager, row.id, session, 'response.missions.offer');
         }
+        if (routeReference(current, draft.anchor_request_id) !== rankId)
+          throw routingError('ROUTE_STALE', 'Mức ưu tiên của nhóm đã thay đổi. Vui lòng tải lại đội phù hợp.');
+        if (rankingError) throw rankingError;
         const root = current.find((r) => r.id === draft.anchor_request_id)!;
         const result = await this.commands.offerInTransaction(
           manager,
@@ -560,7 +585,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             ...(draft.override_reason ? { override_reason: draft.override_reason } : {}),
           },
           session,
-          draft.team_id,
+          suggestedTeamId,
+          rankId,
         );
         const missionId = result.value.id;
         await manager.query('UPDATE mission SET is_routed=true,route_plan=$2::jsonb WHERE id=$1', [

@@ -15,6 +15,8 @@ const EXTERNAL_DISPATCH_RADIUS_M = 10_000;
 const UNKNOWN_DISTANCE_SORT = 2_147_483_647;
 
 const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.contact_phone,
+                           (SELECT tm.leader_phone FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS leader_phone,
+                           EXISTS(SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS has_leader,
                            t.availability,t.status,t.version,t.created_at,
                            COALESCE(s.skills,ARRAY[]::text[]) AS skills,
                            CASE WHEN p.team_id IS NULL THEN NULL ELSE greatest(0,floor(extract(epoch FROM clock_timestamp()-p.captured_at)))::int END AS position_age_s,
@@ -158,7 +160,8 @@ export class TeamsQueriesService {
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
       items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant),
-        !query.eligible_for_request_id && (canReadAllTeams || canPublishTeamContact(row, session.grants))),
+        !query.eligible_for_request_id && (canReadAllTeams || canPublishTeamContact(row, session.grants)),
+        !query.eligible_for_request_id && canPublishTeamContact(row, session.grants)),
         ...(row.distance_m != null ? { distance_m: row.distance_m }
           : distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
         ...(skillByTeam.has(row.id) ? { skill_eligible: skillByTeam.get(row.id) } : {}) })),
@@ -192,7 +195,8 @@ export class TeamsQueriesService {
       if (!members.length) throw new AppError('FORBIDDEN', { status: 403 });
       ownLeader = members[0]?.member_role === 'LEADER';
     }
-    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, coordinatorRead || canPublishTeamContact(row, session.grants));
+    const canManageContact = canPublishTeamContact(row, session.grants);
+    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, coordinatorRead || canManageContact, canManageContact);
   }
 
   async findTeam(queryable: Pick<DataSource | EntityManager, 'query'>, teamId: string, lock = false): Promise<TeamRow | undefined> {

@@ -1,6 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, Equals, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID,
+  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID,
   Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
 
@@ -21,6 +21,11 @@ export class RequestOperationPageDto {
 export class TeamCandidatesQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1)
   declare radius_m?: number;
+
+  @IsOptional() @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase().split(',') : value)
+  @IsArray() @ArrayMaxSize(4) @ArrayUnique() @IsUUID('all', { each: true })
+  declare group_ids?: string[];
 }
 
 export class RequestQueueQueryDto extends RequestOperationPageDto {

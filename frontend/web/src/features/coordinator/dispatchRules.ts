@@ -8,8 +8,11 @@ export function hasCompletedMissionInCycle(
     (workCycle === undefined || mission.work_cycle === undefined || mission.work_cycle === workCycle));
 }
 
+export const dispatchRefreshCodes = ['TEAM_BUSY', 'TEAM_NOT_ELIGIBLE', 'ROUTE_STALE', 'VERSION_CONFLICT', 'LEADER_REQUIRED',
+  'OVERRIDE_REASON_REQUIRED', 'ROUTE_REQUEST_NOT_READY', 'PENDING_SUPPLEMENT_REVIEW', 'CAMPAIGN_PAUSED'];
+
 /**
- * One SOS and a group follow the same flow: pick a team, compute the route, offer it. A single SOS may still be offered
+ * One SOS and a group follow the same flow: pick a team, preview the route, then offer it. A single SOS may still be offered
  * without a route when routing is not possible. Routes require a campaign.
  */
 export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boolean): boolean {
@@ -20,28 +23,6 @@ export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boo
 /** One mission carries at most one P1 SOS. */
 export function blockedBySecondP1(selected: { priority?: string | null }[], candidate: { priority?: string | null }): boolean {
   return candidate.priority === 'P1' && selected.some((s) => s.priority === 'P1');
-}
-
-type ExternalTeamCandidate = {
-  id: string;
-  status: 'ACTIVE' | 'INACTIVE';
-  availability: 'AVAILABLE' | 'UNAVAILABLE';
-  busy?: boolean;
-  distance_m?: number;
-  skill_eligible?: boolean;
-  external_contact_note?: string | null;
-  position: { age_s: number } | null;
-};
-
-const EXTERNAL_TEAM_POSITION_FRESH_S = 30 * 60;
-const EXTERNAL_TEAM_ASSIGNMENT_RADIUS_M = 10_000;
-
-export function canAssignExternalTeam(team: ExternalTeamCandidate, missionAssigned = false): boolean {
-  const fresh = team.position !== null && team.position.age_s <= EXTERNAL_TEAM_POSITION_FRESH_S;
-  const nearby = typeof team.distance_m === 'number' && team.distance_m <= EXTERNAL_TEAM_ASSIGNMENT_RADIUS_M;
-  const hasContact = team.external_contact_note === undefined || Boolean(team.external_contact_note?.trim());
-  return !missionAssigned && !team.busy && team.status === 'ACTIVE' && team.availability === 'AVAILABLE'
-    && team.skill_eligible !== false && fresh && nearby && hasContact;
 }
 
 // Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.

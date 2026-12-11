@@ -1,6 +1,6 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
-import { useEffect, useRef, useState } from 'react';
-import { api, newCommandKey } from '../../api/client';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, ApiError, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
 import { DetailSurface } from '../../components/DetailSurface';
@@ -18,13 +18,14 @@ import { HeatmapPanel } from './HeatmapPanel';
 import { label, timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
-import { blockedBySecondP1, tooFarToGroup, usesRoute } from './dispatchRules';
+import { blockedBySecondP1, dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
 
 type Sos = {
   id: string;
   tracking_code: string;
   status: string;
   priority?: string | null;
+  version?: number;
   distance_m?: number;
   selectable?: boolean;
   assigned?: boolean;
@@ -37,7 +38,7 @@ type Sos = {
 };
 type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
-export type RoutePick<T> = { items: T[] | null; teamId: string; pick: (teamId: string) => void };
+export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; pick: (teamId: string) => void };
 export type PreparedMission = {
   id: string;
   status: string;
@@ -45,6 +46,7 @@ export type PreparedMission = {
   anchor_request_id: string;
   campaign_id?: string;
   team_id: string;
+  team_name?: string | null;
   mission_id?: string | null;
   error_code?: string | null;
   requests: { id: string; tracking_code: string; priority: string }[];
@@ -88,9 +90,9 @@ export function MissionPlanner<T extends RouteTeam>({
   candidates,
   onOffered,
   onRouteChange,
-  forceRoute = false,
+  onStale,
 }: {
-  forceRoute?: boolean;
+  onStale: () => void;
   anchor: Sos;
   candidates: T[] | null;
   onOffered: () => void;
@@ -110,9 +112,7 @@ export function MissionPlanner<T extends RouteTeam>({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState('');
-  const [draftsFor, setDraftsFor] = useState('');
   const [groupOpen, setGroupOpen] = useState(false);
-  const autoComputed = useRef(new Set<string>());
   const createAttempt = useRef<{ signature: string; key: string } | null>(null);
   const [drafts, setDrafts] = useState<PreparedMission[]>([]);
   const [draftCursor, setDraftCursor, draftPrev, draftPage] = useCursorNav<string>('');
@@ -159,7 +159,6 @@ export function MissionPlanner<T extends RouteTeam>({
             setDrafts(value.items);
             setDraftMore(value.more);
             setDraftNext(value.cursor || '');
-            setDraftsFor(anchor.id);
           }
         })
         .catch(() => undefined);
@@ -172,17 +171,18 @@ export function MissionPlanner<T extends RouteTeam>({
     };
   }, [anchor.id, draftCursor, refresh]);
   const [forceDirect, setForceDirect] = useState(false);
-  const routed = usesRoute(anchor, selected.length, forceDirect) || (forceRoute && Boolean(anchor.campaign_id));
-  // Teams are ranked for the most urgent SOS in the group, matching the server.
-  const urgentId = selected.find((s) => s.priority === 'P1')?.id;
-  const rankId = urgentId && urgentId !== anchor.id ? urgentId : '';
-  const [urgentTeams, setUrgentTeams] = useState<{ id: string; items: T[] } | null>(null);
+  const routed = usesRoute(anchor, selected.length, forceDirect);
+  const groupIds = selected.filter(sos => sos.id !== anchor.id).map(sos => sos.id).sort().join(',');
+  const [groupTeams, setGroupTeams] = useState<{ ids: string; items: T[]; referenceId: string } | null>(null);
   useEffect(() => {
-    if (!rankId) return;
+    setGroupTeams(null);
+    if (!groupIds) return;
     let live = true;
-    api<{ items: T[] }>('response', `/requests/${rankId}/team-candidates`)
+    api<{ items: T[]; parameters: { reference_request_id: string } }>(
+      'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds })}`,
+    )
       .then((value) => {
-        if (live) setUrgentTeams({ id: rankId, items: value.items });
+        if (live) setGroupTeams({ ids: groupIds, items: value.items, referenceId: value.parameters.reference_request_id });
       })
       .catch((cause) => {
         if (live) setError(cause.message);
@@ -190,15 +190,23 @@ export function MissionPlanner<T extends RouteTeam>({
     return () => {
       live = false;
     };
-  }, [rankId, refresh]);
-  const teams = rankId ? (urgentTeams?.id === rankId ? urgentTeams.items : null) : candidates;
+  }, [groupIds, refresh, anchor.id, anchor.version, candidates]);
+  const currentGroupTeams = groupIds && groupTeams?.ids === groupIds ? groupTeams : null;
+  const teams = groupIds ? currentGroupTeams?.items ?? null : candidates;
+  const referenceSos = selected.find(sos => sos.id === currentGroupTeams?.referenceId);
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
   const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
   const overrideReason = requiresOverride ? reason.trim() : '';
-  useEffect(() => {
-    onRouteChange(routed ? { items: teams, teamId, pick: setTeamId } : null);
-  }, [routed, teams, teamId, onRouteChange]);
-  useEffect(() => () => onRouteChange(null), [onRouteChange]);
+  useLayoutEffect(() => {
+    onRouteChange(routed ? {
+      items: teams, groupIds, teamId, pick: (id) => {
+        if (id !== teamId) setReason('');
+        setTeamId(id);
+        document.querySelector('.mission-planner__team')?.scrollIntoView({ block: 'nearest' });
+      },
+    } : null);
+  }, [routed, teams, groupIds, teamId, onRouteChange]);
+  useLayoutEffect(() => () => onRouteChange(null), [onRouteChange]);
   const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
   // Why a SOS cannot join the group; empty when it can (or is already in it).
   const blockReason = (sos: Sos, group: Sos[] = selected) => {
@@ -223,8 +231,8 @@ export function MissionPlanner<T extends RouteTeam>({
     .sort((a, b) => (a.distance_m || 0) - (b.distance_m || 0))
     .reduce((group, sos) => group.some((s) => s.id === sos.id) || blockReason(sos, group) ? group : [...group, sos], current);
   const canFill = fillNearest(selected).length > selected.length;
-  async function create(openDialog = true) {
-    if (busy || (requiresOverride && !overrideReason)) return;
+  async function create() {
+    if (busy || !chosenTeam || (requiresOverride && !overrideReason)) return;
     setBusy(true);
     setError('');
     try {
@@ -247,42 +255,20 @@ export function MissionPlanner<T extends RouteTeam>({
         },
       });
       setRefresh((v) => v + 1);
-      if (openDialog) setDraftId(draft.id);
+      setDraftId(draft.id);
       createAttempt.current = null;
       toast.info('Đang chuẩn bị tuyến. Bạn có thể tiếp tục xử lý hồ sơ khác.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa tạo được nhiệm vụ.');
+      if (dispatchConflict(cause)) {
+        createAttempt.current = null;
+        setRefresh(value => value + 1);
+        onStale();
+      }
     } finally {
       setBusy(false);
     }
   }
-  // A route already prepared for this team and these SOS is reused instead of being computed again.
-  const routeKey = `${teamId}:${selected.map((s) => s.id).sort().join(',')}`;
-  const prepared = drafts.find((d) => ['QUEUED', 'COMPUTING', 'READY'].includes(d.status)
-    && `${d.team_id}:${d.requests.map((r) => r.id).sort().join(',')}` === routeKey);
-  // Picking a team computes its route right away; a non-suggested team still needs its reason first.
-  useEffect(() => {
-    if (!routed || !chosenTeam || draftsFor !== anchor.id || prepared || busy || autoComputed.current.has(routeKey)) return;
-    autoComputed.current.add(routeKey);
-    void create(false);
-  }, [routed, chosenTeam?.team.id, chosenTeam?.suggested, draftsFor, prepared?.id, busy, routeKey]);
-  // Choosing a team is the decision: once its route is ready the mission is offered at once (no review step).
-  const autoOffered = useRef(new Set<string>());
-  useEffect(() => {
-    if (!routed || !prepared || prepared.status !== 'READY' || autoOffered.current.has(prepared.id)) return;
-    autoOffered.current.add(prepared.id);
-    void api<{ id?: string }>('response', `/mission-drafts/${prepared.id}/offer`, {
-      method: 'POST', body: { expected_version: prepared.version }, idempotencyKey: newCommandKey(),
-    }).then((result) => {
-      if (result.id) { const url = new URL(location.href); url.searchParams.set('mission_route', result.id); history.pushState(null, '', url); window.dispatchEvent(new PopStateEvent('popstate')); }
-      toast.success('Đã giao nhiệm vụ cho đội.');
-      setRefresh((v) => v + 1);
-      onOffered();
-    }).catch((cause) => {
-      autoOffered.current.delete(prepared.id);
-      setError(cause instanceof Error ? cause.message : 'Chưa giao được nhiệm vụ.');
-    });
-  }, [routed, prepared?.id, prepared?.status, prepared?.version]);
   useEffect(() => {
     if (teamId) setGroupOpen(false);
   }, [teamId]);
@@ -408,14 +394,15 @@ export function MissionPlanner<T extends RouteTeam>({
       )}
       {routed && (
         <div className="mission-planner__team">
+          {referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
           <p className="muted">
             {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.'
               : !chosenTeam ? 'Chọn đội để tính tuyến.'
               : chosenTeam.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống tự lo vật tư: tuyến đi thẳng tới SOS, không ghé kho.'
-              : selected.length === 1 ? 'Tuyến đi từ vị trí đội tới SOS; tính xong hệ thống giao nhiệm vụ ngay.'
+              : selected.length === 1 ? 'Xem tuyến từ vị trí đội tới SOS trước khi giao nhiệm vụ.'
               : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
           </p>
-          {requiresOverride && !prepared && (
+          {requiresOverride && (
             <label>
               Lý do chọn đội khác
               <textarea required value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
@@ -424,11 +411,10 @@ export function MissionPlanner<T extends RouteTeam>({
           <button
             type="button"
             className="button primary"
-            disabled={busy || !chosenTeam || (!prepared && requiresOverride && !overrideReason)}
-            onClick={() => (prepared ? setDraftId(prepared.id) : void create())}
+            disabled={busy || !chosenTeam || (requiresOverride && !overrideReason)}
+            onClick={() => void create()}
           >
-            {busy ? 'Đang tạo…' : !chosenTeam ? 'Xem tuyến (chưa chọn đội)' : prepared?.status === 'READY' ? `Xem tuyến và giao cho ${chosenTeam.team.name}`
-              : prepared ? 'Đang tính tuyến…' : `Tính tuyến cho ${chosenTeam.team.name}`}
+            {busy ? 'Đang tạo…' : chosenTeam ? `Tính tuyến cho ${chosenTeam.team.name}` : 'Tính tuyến'}
           </button>
         </div>
       )}
@@ -490,6 +476,7 @@ export function MissionPlanner<T extends RouteTeam>({
         <PreparedMissionDialog
           id={draftId}
           onClose={() => setDraftId('')}
+          onStale={() => { setRefresh(value => value + 1); onStale(); }}
           onOffered={() => {
             setDraftId('');
             setRefresh((v) => v + 1);
@@ -730,19 +717,26 @@ function QuickSosReview({
   );
 }
 
+function dispatchConflict(cause: unknown): boolean {
+  return cause instanceof ApiError && dispatchRefreshCodes.includes(cause.code);
+}
+
 export function PreparedMissionDialog({
   id,
   onClose,
   onOffered,
+  onStale,
 }: {
   id: string;
   onClose: () => void;
   onOffered: () => void;
+  onStale?: () => void;
 }) {
   const [draft, setDraft] = useState<PreparedMission | null>(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
   useEffect(() => {
     let live = true;
     const load = () => {
@@ -766,10 +760,12 @@ export function PreparedMissionDialog({
     setBusy(true);
     setError('');
     try {
+      const signature = `${id}:${draft.version}:${kind}`;
+      if (attempt.current?.signature !== signature) attempt.current = { signature, key: newCommandKey() };
       const result=await api<{id?:string}>('response', `/mission-drafts/${id}/${kind}`,  {
         method: 'POST',
         body: { expected_version: draft.version },
-        idempotencyKey: newCommandKey(),
+        idempotencyKey: attempt.current.key,
       });
       if (kind === 'offer') {
         if(result.id){const url=new URL(location.href);url.searchParams.set('mission_route',result.id);history.pushState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));}
@@ -778,6 +774,7 @@ export function PreparedMissionDialog({
       } else setDraft(await api<PreparedMission>('response', '/mission-drafts/' + id));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa thực hiện được thao tác.');
+      if (dispatchConflict(cause)) onStale?.();
     } finally {
       setBusy(false);
     }
@@ -787,7 +784,7 @@ export function PreparedMissionDialog({
       modal
       open
       onClose={onClose}
-      heading="Nhiệm vụ đã chuẩn bị"
+      heading={draft?.team_name ? `Tuyến của ${draft.team_name}` : 'Nhiệm vụ đã chuẩn bị'}
       scrollBody
       className="prepared-mission-dialog"
     >

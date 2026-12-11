@@ -5,6 +5,7 @@ import { reportModeLabel, ruleSuggestedPriority } from '../src/features/coordina
 
 const coordinator = readFileSync(new URL('../src/features/coordinator/Coordinator.tsx', import.meta.url), 'utf8');
 const externalTeams = readFileSync(new URL('../src/features/coordinator/ExternalTeamsPanel.tsx', import.meta.url), 'utf8');
+const planner = readFileSync(new URL('../src/features/coordinator/MissionPlanner.tsx', import.meta.url), 'utf8');
 
 test('shows the form used for each report mode and maps the rules independently of AI', () => {
   assert.equal(reportModeLabel('SELF'), 'Tự báo');
@@ -24,7 +25,9 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
 test('team selection for route preview is distinct from the assignment command', () => {
   assert.match(coordinator, /title: 'Giao nhiệm vụ'/u);
   assert.match(coordinator, /Chọn để tính tuyến/u);
-  assert.doesNotMatch(coordinator, /Chọn đội này/u);
+  assert.doesNotMatch(coordinator, /c48\.autoReassign/u);
+  assert.match(planner, /onClick=\{\(\) => void act\('offer'\)\}/u);
+  assert.doesNotMatch(planner, /autoOffered|\/\$\{prepared\.id\}\/offer/u);
 });
 
 test('external dispatch defaults to the nearby filter with an explicit wider view and shared pager', () => {

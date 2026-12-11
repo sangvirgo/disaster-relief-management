@@ -1,4 +1,4 @@
-import { fitScore, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
+import { dispatchReference, fitScore, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
 
 function candidate(id: string, distance_m: number, recent_missions_24h: number) {
   return { id, distance_m, recent_missions_24h };
@@ -17,18 +17,18 @@ describe('rankTeamCandidates', () => {
     ]);
   });
 
-  it('suggests the highest fit score even when a nearer team is heavily loaded', () => {
+  it('keeps the nearest eligible team first for P1 even with a lower fit score', () => {
     const result = rankTeamCandidates([
       candidate('near', 1_000, 5),
       candidate('lighter', 1_001, 0),
     ], 0);
 
     expect(result.map(({ id, suggested, in_band }) => ({ id, suggested, in_band }))).toEqual([
-      { id: 'lighter', suggested: true, in_band: false },
-      { id: 'near', suggested: false, in_band: true },
+      { id: 'near', suggested: true, in_band: true },
+      { id: 'lighter', suggested: false, in_band: false },
     ]);
     expect(result[0]!.suggested).toBe(true);
-    expect(fitScore(result[0]!)).toBeGreaterThan(fitScore(result[1]!));
+    expect(fitScore(result[0]!)).toBeLessThan(fitScore(result[1]!));
   });
 
   it('never suggests a team with a lower displayed fit score than another eligible team', () => {
@@ -90,17 +90,31 @@ describe('rankTeamCandidates', () => {
 });
 
 describe('fitScore', () => {
-  it('is 100 for a free team on the spot with a fresh position', () => {
-    expect(fitScore({ id: 'a', distance_m: 0, recent_missions_24h: 0, position_age_s: 60 })).toBe(100);
+  it('uses distance and workload within a 0–100 score', () => {
+    const near = fitScore(candidate('near', 500, 0));
+    expect(fitScore(candidate('on-spot', 0, 0))).toBe(100);
+    expect(fitScore(candidate('far', 5000, 0))).toBeLessThan(near);
+    expect(fitScore({ ...candidate('busy', 500, 3), recent_missions_7d: 8 })).toBeLessThan(near);
+    expect(fitScore(candidate('furthest', 1000000, 50))).toBeGreaterThanOrEqual(0);
   });
-  it('falls with distance, recent work and an old position, and stays within 0-100', () => {
-    const near = fitScore({ id: 'a', distance_m: 500, recent_missions_24h: 0, position_age_s: 60 });
-    const far = fitScore({ id: 'b', distance_m: 5_000, recent_missions_24h: 0, position_age_s: 60 });
-    const busy = fitScore({ id: 'c', distance_m: 500, recent_missions_24h: 3, recent_missions_7d: 8, position_age_s: 60 });
-    const stale = fitScore({ id: 'd', distance_m: 500, recent_missions_24h: 0, position_age_s: 1_700 });
-    expect(near).toBeGreaterThan(far);
-    expect(near).toBeGreaterThan(busy);
-    expect(near).toBeGreaterThan(stale);
-    expect(fitScore({ id: 'e', distance_m: 1_000_000, recent_missions_24h: 50, position_age_s: null })).toBeGreaterThanOrEqual(0);
+
+  it('keeps scores and ranks over five repeated reads as valid GPS positions age', () => {
+    const teams = [candidate('nearest', 1000, 0), candidate('second', 1500, 0)];
+    const before = rankTeamCandidates(teams, 0).map(row => [row.id, row.suggested, fitScore(row)]);
+    for (let read = 1; read <= 5; read++) {
+      const older = teams.map(row => ({ ...row, position_age_s: 300 + read * 75 }));
+      expect(rankTeamCandidates(older, 0).map(row => [row.id, row.suggested, fitScore(row)])).toEqual(before);
+    }
+  });
+});
+
+describe('dispatchReference', () => {
+  it('uses the highest priority and prefers the anchor on an equal priority', () => {
+    const anchor = { id: 'anchor', priority: 'P3' };
+    const group = [{ id: 'z', priority: 'P2' }, { id: 'a', priority: 'P2' }];
+    expect(dispatchReference(anchor, group).id).toBe('a');
+    const urgent = { ...anchor, priority: 'P2' };
+    expect(dispatchReference(urgent, group).id).toBe(anchor.id);
+    expect(dispatchReference(urgent, [...group, { id: 'p1', priority: 'P1' }]).id).toBe('p1');
   });
 });

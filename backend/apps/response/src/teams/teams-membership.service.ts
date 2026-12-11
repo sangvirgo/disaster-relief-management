@@ -613,7 +613,13 @@ export class TeamsMembershipService {
           ) as [Array<{ version: number }>, number];
           if (!updated?.[0]) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(lockedTeam.version) } });
           version = Number(updated[0].version);
-          if (dto.contact_phone) await manager.query('UPDATE rescue_team SET contact_phone=$2 WHERE id=$1', [teamId, dto.contact_phone]);
+          if (dto.contact_phone) {
+            await manager.query('UPDATE rescue_team SET contact_phone=$2 WHERE id=$1', [teamId, dto.contact_phone]);
+            await manager.query(
+              "UPDATE team_member SET leader_phone=$3 WHERE team_id=$1 AND user_id=$2 AND member_role='LEADER' AND left_at IS NULL",
+              [teamId, dto.user_id, dto.contact_phone],
+            );
+          }
           await this.audit(manager, session.userId, 'TEAM_LEADER_TRANSFERRED', 'rescue_team', teamId,
             { leader_user_id: oldLeaderId, version: Number(lockedTeam.version) },
             { leader_user_id: dto.user_id, version, idempotency_key: key });

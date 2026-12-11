@@ -485,7 +485,7 @@ export interface paths {
         };
         /**
          * Suggest eligible teams for a request
-         * @description Read-only suggestions scoped by MISSION_ASSIGN. Active-mission teams are omitted. Fresh positions within radius are ranked by priority band, recent workload, distance, and team id; missing, stale, or future positions appear in unknown_position. Exactly one team is suggested when items is nonempty; no team is suggested when items is empty, even if unknown_position contains teams. Exact team coordinates and external contact details are never returned.
+         * @description Read-only ranking scoped by MISSION_ASSIGN. Busy teams are omitted; stale or missing GPS is listed separately. P1 ranks by distance, then workload. P2–P4 use the fit score inside the proximity band and distance outside it. For supplies-only requests with campaign stock, APP teams are preferred. The first ranked row is the single suggestion. Leader contacts are visible only on this scoped dispatch view or to authorized team managers.
          */
         get: operations["listTeamCandidates"];
         put?: never;
@@ -2723,6 +2723,11 @@ export interface components {
                 recorded_basis?: string | null;
                 reported_by?: string | null;
             }[];
+            /** @description Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS. */
+            leader_name?: string | null;
+            /** @description Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS. */
+            leader_phone?: string | null;
+            fit_score?: number;
         };
         UnknownPositionTeamCandidate: {
             team: components["schemas"]["CandidateTeam"];
@@ -2759,6 +2764,8 @@ export interface components {
             priority: "P1" | "P2" | "P3" | "P4" | null;
             /** @enum {integer} */
             distance_tolerance_m: 0 | 500 | 2000;
+            /** Format: uuid */
+            reference_request_id?: string;
         };
         TeamCandidatePage: {
             parameters: components["schemas"]["TeamCandidateParameters"];
@@ -4917,7 +4924,10 @@ export interface operations {
     listTeamCandidates: {
         parameters: {
             query?: {
+                /** @description Requested radius in meters. The effective radius is capped at 10,000 m. */
                 radius_m?: number;
+                /** @description Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties. */
+                group_ids?: string[];
             };
             header?: never;
             path: {
@@ -7229,6 +7239,10 @@ export interface operations {
                             external_contact_note?: string | null;
                             /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                             contact_phone?: string | null;
+                            /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
+                            leader_phone?: string | null;
+                            /** @description Whether the team has a current roster leader. */
+                            has_leader?: boolean;
                             position: null | {
                                 age_s: number;
                                 accuracy_m: number | null;
@@ -7328,6 +7342,10 @@ export interface operations {
                         external_contact_note?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
+                        leader_phone?: string | null;
+                        /** @description Whether the team has a current roster leader. */
+                        has_leader?: boolean;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;
@@ -7408,6 +7426,10 @@ export interface operations {
                         external_contact_note?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
+                        leader_phone?: string | null;
+                        /** @description Whether the team has a current roster leader. */
+                        has_leader?: boolean;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;
@@ -7463,6 +7485,7 @@ export interface operations {
                     status?: "ACTIVE" | "INACTIVE";
                     external_contact_note?: string;
                     contact_phone?: string | null;
+                    leader_phone?: string | null;
                 };
             };
         };
@@ -7492,6 +7515,10 @@ export interface operations {
                         external_contact_note?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
+                        leader_phone?: string | null;
+                        /** @description Whether the team has a current roster leader. */
+                        has_leader?: boolean;
                         position: null | {
                             age_s: number;
                             accuracy_m: number | null;

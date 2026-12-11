@@ -38,6 +38,7 @@ function auditState(team: TeamRow): Record<string, unknown> {
     skills: team.skills ?? [],
     external_contact_note: team.external_contact_note ?? null,
     contact_phone: team.contact_phone ?? null,
+    leader_phone_configured: Boolean(team.leader_phone),
   };
 }
 
@@ -113,7 +114,7 @@ export class TeamsProfileService {
     if (!current) throw new AppError('NOT_FOUND', { status: 404 });
     await this.assertCanManage(current, session);
     if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined && dto.status === undefined &&
-        dto.external_contact_note === undefined && dto.contact_phone === undefined) {
+        dto.external_contact_note === undefined && dto.contact_phone === undefined && dto.leader_phone === undefined) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
     const name = dto.name === undefined ? undefined : cleanName(dto.name);
@@ -130,7 +131,7 @@ export class TeamsProfileService {
         if (!row) throw new AppError('NOT_FOUND', { status: 404 });
         await this.assertCanManage(row, session, manager);
         const canPublishContact = canPublishTeamContact(row, session.grants);
-        if (dto.contact_phone !== undefined && !canPublishContact) throw new AppError('FORBIDDEN', { status: 403 });
+        if ((dto.contact_phone !== undefined || dto.leader_phone !== undefined) && !canPublishContact) throw new AppError('FORBIDDEN', { status: 403 });
         if (name !== undefined) await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN', teamId);
         validateExpectedVersion(Number(row.version), dto.expected_version);
         if ((dto.status !== undefined || dto.external_contact_note !== undefined) &&
@@ -168,6 +169,13 @@ export class TeamsProfileService {
             dto.contact_phone !== undefined, dto.contact_phone ?? null],
         ) as [Array<{ id: string }>, number];
         if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
+        if (dto.leader_phone !== undefined) {
+          const [leaders] = await manager.query(
+            `UPDATE team_member SET leader_phone=$2 WHERE team_id=$1 AND member_role='LEADER' AND left_at IS NULL RETURNING user_id`,
+            [teamId, dto.leader_phone],
+          ) as [Array<{ user_id: string }>, number];
+          if (!leaders.length) throw new AppError('LEADER_REQUIRED', { status: 409 });
+        }
         if (skillCodes) await this.replaceSkills(manager, teamId, skillCodes);
         const next = await this.queries.findTeam(manager, teamId);
         if (!next) throw new AppError('INTERNAL_ERROR', { status: 500 });

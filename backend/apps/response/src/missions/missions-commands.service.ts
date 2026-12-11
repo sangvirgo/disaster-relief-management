@@ -8,6 +8,7 @@ import {
 } from '@c48/technical/idempotency/idempotency';
 import { ReporterSession, ReporterSessionService } from '../requests/reporter-session';
 import { RequestOperationsService } from '../operations/request-operations.service';
+import { hasPendingSupplement } from '../operations/request-operations.verification.helpers';
 import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { cleanText, checkVersion } from '../operations/request-operations.helpers';
 import { CreateMissionDto, MissionReasonDto, MissionTransitionDto, MissionVersionDto, RecordMissionOnBehalfDto } from './missions.dto';
@@ -146,6 +147,7 @@ export class MissionsCommandsService {
 
   async offerInTransaction(
     manager: EntityManager, requestId: string, dto: CreateMissionDto, session: ReporterSession, suggestedTeamId: string | null,
+    distanceRequestId = requestId,
   ): Promise<IdempotentOutcome<MissionCommandView>> {
     await this.claimGuard.assertCanCoordinate(manager, requestId, session, 'response.missions.offer');
     const row = await this.lockRequest(manager, requestId, session, 'MISSION_ASSIGN', true);
@@ -153,6 +155,8 @@ export class MissionsCommandsService {
     if (!['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(row.status) || !row.priority || !row.priority_basis || !row.verification_revision) {
       throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
     }
+
+    if (await hasPendingSupplement(manager, requestId)) throw new AppError('PENDING_SUPPLEMENT_REVIEW', { status: 409 });
 
     const teamRows = await manager.query(
       `SELECT id,reporting_mode,availability,status,external_contact_note
@@ -168,7 +172,7 @@ export class MissionsCommandsService {
         `SELECT p.captured_at >= clock_timestamp() - interval '30 minutes' AND p.captured_at <= clock_timestamp() AS fresh,
                 ST_Distance(p.location,s.location)::float8 AS distance_m
            FROM team_position p CROSS JOIN request_subject s WHERE p.team_id=$1 AND s.request_id=$2`,
-        [team.id, requestId],
+        [team.id, distanceRequestId],
       ) as Array<{ fresh: boolean; distance_m: number }>;
       if (!position[0]?.fresh) throw this.teamNotEligible('POSITION_STALE_OR_MISSING');
       if (Number(position[0].distance_m) > 10_000) throw this.teamNotEligible('TOO_FAR');

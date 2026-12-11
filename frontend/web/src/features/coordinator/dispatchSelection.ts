@@ -1,11 +1,3 @@
-export function compareTeamFit(
-  a: { fit_score?: number; distance_m: number | null },
-  b: { fit_score?: number; distance_m: number | null },
-): number {
-  return (b.fit_score ?? -1) - (a.fit_score ?? -1) ||
-    (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity) || 0;
-}
-
 // Older clients supplied these fixed sentences in the same field as the coordinator's own text.
 export function missionSelectionReason(value?: string | null): string | undefined {
   const reason = value?.trim();

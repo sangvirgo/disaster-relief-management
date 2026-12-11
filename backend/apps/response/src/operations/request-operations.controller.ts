@@ -76,7 +76,7 @@ export class RequestOperationsController {
   @Get('requests/:id/team-candidates')
   async teamCandidates(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Query() query: TeamCandidatesQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
-    return this.operations.teamCandidates(id, query, request);
+    return this.operations.teamCandidates(id, query, request, true);
   }
 
   @Get('requests/:id')

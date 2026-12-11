@@ -13,6 +13,8 @@ export interface TeamRow extends Record<string, unknown> {
   cursor_id?: string;
   external_contact_note?: string | null;
   contact_phone?: string | null;
+  leader_phone?: string | null;
+  has_leader?: boolean;
   skills: string[] | null;
   position_age_s: number | null;
   position_accuracy_m: string | number | null;
@@ -28,7 +30,9 @@ export function canPublishTeamContact(team: Pick<TeamRow, 'reporting_mode'>, gra
 }
 
 /** Internal contact notes and the tracker-facing line have separate access checks. */
-export function teamView(row: TeamRow, includeCoordinates = false, includeContact = false, canPublishContact = false): Record<string, unknown> {
+export function teamView(
+  row: TeamRow, includeCoordinates = false, includeContact = false, includeTeamPhone = false, includeLeaderPhone = includeTeamPhone,
+): Record<string, unknown> {
   const position = row.position_source === null ? null : {
     age_s: Number(row.position_age_s),
     accuracy_m: row.position_accuracy_m === null ? null : Number(row.position_accuracy_m),
@@ -46,7 +50,11 @@ export function teamView(row: TeamRow, includeCoordinates = false, includeContac
     status: row.status,
     skills: row.skills ?? [],
     ...(includeContact && row.reporting_mode === 'COORDINATOR' ? { external_contact_note: row.external_contact_note ?? null } : {}),
-    ...(canPublishContact ? { contact_phone: row.contact_phone ?? null } : {}),
+    ...(includeTeamPhone ? { contact_phone: row.contact_phone ?? null } : {}),
+    ...(includeLeaderPhone ? {
+      leader_phone: row.leader_phone ?? null,
+      has_leader: row.has_leader ?? false,
+    } : {}),
     position,
     version: Number(row.version),
     ...(row.busy === undefined ? {} : { busy: row.busy }),

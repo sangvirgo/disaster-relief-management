@@ -2,14 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
+import { AppError } from '@c48/technical/errors/errors';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { teamView, TeamRow } from '../teams/teams.helpers';
 import { TeamCandidatesQueryDto } from './request-operations.dto';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
-import { fitScore, rankTeamCandidates } from './request-operations.team-candidates.helpers';
+import { dispatchReference, fitScore, rankTeamCandidates } from './request-operations.team-candidates.helpers';
 
 interface TeamCandidateRow extends TeamRow {
   distance_m: number | null;
+  leader_id: string | null;
+  leader_phone: string | null;
   recent_missions_24h: number;
   recent_missions_7d: number;
   recent_history: Array<Record<string, unknown>>;
@@ -23,15 +26,22 @@ export class RequestOperationsTeamCandidatesService {
     private readonly persistence: RequestOperationsPersistenceService,
   ) {}
 
-  async list(requestId: string, query: TeamCandidatesQueryDto, request: Request): Promise<Record<string, unknown>> {
+  async list(requestId: string, query: TeamCandidatesQueryDto, request: Request, includeLeaders = false): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    const source = await this.persistence.staffRequest(this.dataSource, requestId, session, 'MISSION_ASSIGN');
-    const radiusM = query.radius_m ?? 10_000;
+    const anchor = await this.persistence.staffRequest(this.dataSource, requestId, session, 'MISSION_ASSIGN');
+    const group = await Promise.all((query.group_ids ?? []).map(id =>
+      this.persistence.staffRequest(this.dataSource, id, session, 'MISSION_ASSIGN')));
+    if (group.some(row => row.id === anchor.id || !anchor.campaign_id || row.campaign_id !== anchor.campaign_id ||
+        row.incident_category_code !== anchor.incident_category_code))
+      throw new AppError('ROUTE_GROUP_INVALID', { status: 409, userMessage: 'Các SOS phải cùng loại sự cố và cùng chiến dịch.' });
+    const source = dispatchReference(anchor, group);
+    const radiusM = Math.min(query.radius_m ?? 10_000, 10_000);
     const toleranceM = source.priority === 'P1' ? 0 : source.priority === 'P2' ? 500 : 2_000;
     const parameters = {
       radius_m: radiusM,
       position_max_age_s: 1_800,
       priority: source.priority,
+      reference_request_id: source.id,
       distance_tolerance_m: toleranceM,
     };
     const rows = await this.dataSource.query(
@@ -42,7 +52,7 @@ export class RequestOperationsTeamCandidatesService {
           WHERE r.id=$1
        ), eligible AS (
          SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.availability,t.status,
-                t.version,t.created_at,
+                t.version,t.created_at,leader.user_id AS leader_id,leader.leader_phone,
                 COALESCE((SELECT array_agg(ts.skill_code ORDER BY ts.skill_code) FROM team_skill ts WHERE ts.team_id=t.id),ARRAY[]::text[]) AS skills,
                 floor(extract(epoch FROM (q.query_time-p.captured_at)))::int AS position_age_s,
                 p.accuracy_m AS position_accuracy_m,p.source AS position_source,
@@ -52,6 +62,7 @@ export class RequestOperationsTeamCandidatesService {
                      THEN ST_Distance(q.request_location,p.location) END AS distance_m,
                 recent.recent_missions_24h,recent.recent_missions_7d,recent.recent_history
            FROM rescue_team t CROSS JOIN target q
+           LEFT JOIN team_member leader ON leader.team_id=t.id AND leader.member_role='LEADER' AND leader.left_at IS NULL
            LEFT JOIN team_position p ON p.team_id=t.id
            LEFT JOIN LATERAL (
              SELECT count(DISTINCT m.id) FILTER (WHERE m.status NOT IN ('DECLINED','CANCELLED') AND
@@ -79,8 +90,7 @@ export class RequestOperationsTeamCandidatesService {
                WHERE m.team_id=t.id
            ) recent ON true
           WHERE t.status='ACTIVE' AND t.availability='AVAILABLE'
-            AND ((t.reporting_mode='APP' AND EXISTS (
-                    SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL))
+            AND ((t.reporting_mode='APP' AND leader.user_id IS NOT NULL)
               OR (t.reporting_mode='COORDINATOR' AND NULLIF(btrim(t.external_contact_note),'') IS NOT NULL))
             AND NOT EXISTS (SELECT 1 FROM mission active
                              WHERE active.team_id=t.id AND active.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE'))
@@ -90,22 +100,36 @@ export class RequestOperationsTeamCandidatesService {
                                                 WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code))
        )
        SELECT id,name,team_kind,reporting_mode,external_contact_note,availability,status,version,created_at,
-              skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history
+              skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history,leader_id,leader_phone
          FROM eligible
         WHERE position_team_id IS NULL
            OR captured_at < query_time-interval '30 minutes' OR captured_at > query_time
            OR (captured_at >= query_time-interval '30 minutes' AND captured_at <= query_time
                AND ST_DWithin(request_location,position_location,$2::float8))`,
-      [requestId, radiusM],
+      [source.id, radiusM],
     ) as TeamCandidateRow[];
 
-    const items = rankTeamCandidates(rows.filter((row): row is TeamCandidateRow & { distance_m: number } => row.distance_m !== null)
+    const eligibleRows = rows.filter((row) => row.distance_m !== null);
+    const leaderIds = includeLeaders ? [...new Set(eligibleRows.flatMap(row => row.leader_id ? [row.leader_id] : []))] : [];
+    const leaderNames = new Map<string, string>();
+    for (let offset = 0; offset < leaderIds.length; offset += 100) {
+      try {
+        for (const profile of await this.sessions.lookupUsers(leaderIds.slice(offset, offset + 100))) {
+          leaderNames.set(profile.id, profile.display_name);
+        }
+      } catch { /* A profile lookup failure must not block dispatch. */ }
+    }
+    const items = rankTeamCandidates(eligibleRows.filter((row): row is TeamCandidateRow & { distance_m: number } => row.distance_m !== null)
       .map((row) => ({ ...row, distance_m: Number(row.distance_m), recent_missions_24h: Number(row.recent_missions_24h), recent_missions_7d: Number(row.recent_missions_7d) })), toleranceM)
       .map((row) => ({
         team: teamView(row, false, true), distance_m: Number(row.distance_m.toFixed(1)), position_age_s: row.position_age_s,
         accuracy_m: row.position_accuracy_m === null ? null : Number(row.position_accuracy_m),
         recent_missions_24h: row.recent_missions_24h, has_active_work: false, in_band: row.in_band, suggested: row.suggested,
-        fit_score: fitScore({ ...row, position_age_s: row.position_age_s }),
+        fit_score: fitScore(row),
+        ...(includeLeaders ? {
+          leader_name: row.leader_id ? leaderNames.get(row.leader_id) ?? null : null,
+          leader_phone: row.leader_phone,
+        } : {}),
         recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [],
       }));
     const unknownPosition = rows.filter((row) => row.distance_m === null).map((row) => ({
@@ -118,12 +142,12 @@ export class RequestOperationsTeamCandidatesService {
       try {
         const token = await this.sessions.serviceToken('logistics');
         const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
-        const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/requests/${requestId}/stock-available`, {
+        const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/requests/${source.id}/stock-available`, {
           headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000),
         });
         if (response.ok && ((await response.json()) as { available?: boolean }).available) {
-          const app = items.find(item => item.team.reporting_mode === 'APP');
-          for (const item of items) item.suggested = item === app;
+          items.sort((a, b) => Number(b.team.reporting_mode === 'APP') - Number(a.team.reporting_mode === 'APP'));
+          items.forEach((item, index) => { item.suggested = index === 0; });
         }
       } catch { /* Suggestions remain advisory; a stock lookup must not hide eligible teams. */ }
     }
