@@ -30,6 +30,8 @@ const sessionCookieOptions = {
   path: authPath,
 };
 const csrfCookieOptions = { ...sessionCookieOptions, path: accessPath };
+// The Web app reads only this non-credential hint from the page at /.
+const sessionHintCookieOptions = { ...sessionCookieOptions, path: '/', httpOnly: false };
 
 function cachePrivate(response: Response): void {
   response.setHeader('Cache-Control', 'no-store');
@@ -56,8 +58,7 @@ function setSessionCookies(response: Response, config: IdentityAuthConfig, acces
     maxAge: Math.max(0, absoluteExpiresAt.getTime() - Date.now()),
   });
   response.cookie('c48_has_session', '1', {
-    ...sessionCookieOptions,
-    httpOnly: false,
+    ...sessionHintCookieOptions,
     maxAge: Math.max(0, absoluteExpiresAt.getTime() - Date.now()),
   });
   setCsrfCookies(response, config);
@@ -66,6 +67,8 @@ function setSessionCookies(response: Response, config: IdentityAuthConfig, acces
 function clearSessionCookies(response: Response): void {
   response.clearCookie('c48_access', { ...sessionCookieOptions, path: accessPath, httpOnly: true });
   response.clearCookie('c48_refresh', { ...sessionCookieOptions, httpOnly: true });
+  response.clearCookie('c48_has_session', sessionHintCookieOptions);
+  // Also expire the auth-path hint issued by older builds.
   response.clearCookie('c48_has_session', { ...sessionCookieOptions, httpOnly: false });
   response.clearCookie('c48_pre', { ...csrfCookieOptions, httpOnly: true });
   response.clearCookie('c48_csrf', { ...csrfCookieOptions, httpOnly: false });

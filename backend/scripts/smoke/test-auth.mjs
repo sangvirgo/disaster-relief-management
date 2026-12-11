@@ -161,6 +161,9 @@ try {
   assert.deepEqual(Object.keys(webLogin.body).sort(), ['must_change_password', 'session', 'user']);
   assert.ok(!('access_token' in webLogin.body) && !('refresh_token' in webLogin.body));
   assert.notEqual(webLogin.headers.get('x-csrf-token'), csrf.body.csrf_token);
+  const sessionHint = webLogin.setCookies.find((value) => value.startsWith('c48_has_session=1;'));
+  assert.match(sessionHint ?? '', /; Path=\/(?:;|$)/);
+  assert.doesNotMatch(sessionHint, /HttpOnly/i);
   for (const [name, path] of [['c48_access', '/api/v1'], ['c48_refresh', '/api/v1/identity/auth']]) {
     const cookie = webLogin.setCookies.find((value) => value.startsWith(name + '='));
     assert.ok(cookie?.includes('HttpOnly') && cookie.includes('Secure') && cookie.includes('SameSite=Strict') && cookie.includes(`Path=${path}`));
@@ -182,6 +185,7 @@ try {
     headers: { Origin: origin, 'X-CSRF-Token': webLogin.headers.get('x-csrf-token') },
   });
   assert.equal(logout.status, 204);
+  assert.ok(logout.setCookies.some((value) => value.startsWith('c48_has_session=;') && /; Path=\/(?:;|$)/.test(value) && /Expires=Thu, 01 Jan 1970/i.test(value)));
   assert.ok(logout.setCookies.some((value) => value.startsWith('c48_access=') && (/Max-Age=0/i.test(value) || /Expires=Thu, 01 Jan 1970/i.test(value))));
   const loggedOutMe = await call('/me', { headers: { Cookie: `c48_access=${accessTokenFromCookie}` } });
   expectError(loggedOutMe, 401, 'SESSION_EXPIRED');
