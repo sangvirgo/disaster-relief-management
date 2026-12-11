@@ -24,11 +24,14 @@ test('the SOS receipt passes its tracking code to the guest tracking screen', ()
   assert.match(app, /if \(!initialCode\.trim\(\)\) return;[\s\S]*?headers: \{ 'X-Tracking-Code': credentials.code \}/);
 });
 
-test('SOS submission shows the first validation blocker and stays in normal document flow', () => {
+test('SOS phone errors stay with the inputs and the submit bar stays in normal document flow', () => {
   const form = readFileSync(new URL('../src/features/citizen/SosForm.tsx', import.meta.url), 'utf8');
-  assert.match(form, /const submitHint = fieldError\?\.message \|\| Object\.values\(clientErrors\)\[0\]/);
-  assert.match(form, /id="sos-submit-hint"[^>]*>\{submitHint\}/);
-  assert.match(form, /aria-describedby=\{submitHint && !busy \? 'sos-submit-hint' : undefined\}/);
+  for (const field of ['phone', 'beneficiaryPhone', 'alternatePhone']) {
+    assert.ok(form.includes(`{fieldMessage('${field}')}`));
+  }
+  assert.match(form, /Object\.entries\(clientErrors\)\.filter\(\(\[field\]\) =>\s*!\['phone', 'beneficiaryPhone', 'alternatePhone'\]\.includes\(field\)/);
+  assert.match(form, /summaryErrors\.map\(/);
+  assert.doesNotMatch(form, /sos-submit-hint/);
   for (const path of ['../src/features/citizen/sos-page.css', '../src/styles/current-refinement.css']) {
     const css = readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.doesNotMatch(css, /\.sos-submit-bar[^{}]*\{[^}]*position:\s*(fixed|absolute)/);

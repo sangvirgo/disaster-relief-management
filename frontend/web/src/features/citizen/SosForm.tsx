@@ -375,7 +375,8 @@ export function SosForm({
   };
   const fieldInvalid = (field: string) =>
     fieldError?.field === field || Boolean(shouldShowClientValidation(attempted, Boolean(touched[field])) && clientErrors[field]);
-  const submitHint = fieldError?.message || Object.values(clientErrors)[0];
+  const summaryErrors = Object.entries(clientErrors).filter(([field]) =>
+    !['phone', 'beneficiaryPhone', 'alternatePhone'].includes(field));
   if (created)
     return (
       <section className="card confirmation sos-confirmation" role="status">
@@ -758,23 +759,21 @@ export function SosForm({
           )}
         </div>
       </div>
-      {attempted && Object.keys(clientErrors).length > 0 && <div className="sos-error-summary" role="alert" aria-labelledby="sos-error-summary-title">
-        <strong id="sos-error-summary-title">Còn {Object.keys(clientErrors).length} mục cần sửa trước khi gửi</strong>
+      {attempted && summaryErrors.length > 0 && <div className="sos-error-summary" role="alert" aria-labelledby="sos-error-summary-title">
+        <strong id="sos-error-summary-title">Các mục cần kiểm tra</strong>
         <ul>
-          {Object.entries(clientErrors).map(([field, message]) => <li key={field}>
+          {summaryErrors.map(([field, message]) => <li key={field}>
             <button type="button" className="text-button" onClick={() => focusField(field)}>{message}</button>
           </li>)}
         </ul>
       </div>}
       <div className="sos-submit-bar">
-        {!busy && submitHint && <small id="sos-submit-hint" className="sos-submit-hint" role="status">{submitHint}</small>}
         <Button
           type="submit"
           variant="emergency"
           size="lg"
           disabled={busy}
           loading={busy}
-          aria-describedby={submitHint && !busy ? 'sos-submit-hint' : undefined}
         >
           {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
         </Button>

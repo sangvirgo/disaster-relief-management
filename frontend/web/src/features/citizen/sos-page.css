@@ -216,7 +216,6 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 .sos-submit-bar .ui-button { width: min(100%, 440px); }
-.sos-submit-hint { color: var(--color-warning-dark); }
 @media (max-width: 719px) {
   .sos-form .form-grid,
   .sos-form .sos-grid-3 {
