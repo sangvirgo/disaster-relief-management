@@ -70,7 +70,7 @@ export class DashboardService {
           (SELECT COALESCE(jsonb_object_agg(priority, c), '{}') FROM (SELECT priority, COUNT(*)::int c FROM open_requests WHERE priority IS NOT NULL GROUP BY 1) x) AS open_by_priority,
           (SELECT COALESCE(jsonb_object_agg(category, c), '{}') FROM (SELECT category, COUNT(*)::int c FROM open_requests GROUP BY 1) x) AS open_by_category,
           (SELECT COUNT(*)::int FROM scoped WHERE received_at >= now() - interval '24 hours') AS received_24h,
-          (SELECT COUNT(*)::int FROM scoped WHERE status = 'RESOLVED') AS resolved_total,
+          (SELECT COUNT(*)::int FROM scoped WHERE status IN ('RESOLVED','CLOSED')) AS resolved_total,
           (SELECT COUNT(*)::int FROM open_requests WHERE status IN ('SUBMITTED','VERIFYING')
              AND received_at <= now() - (${verifyParam}::int * interval '1 minute')) AS verification_overdue,
           (SELECT COUNT(*)::int FROM open_requests WHERE danger AND status IN ('SUBMITTED','VERIFYING')) AS declared_danger_waiting,
@@ -95,12 +95,14 @@ export class DashboardService {
             FROM rescue_team t WHERE t.status = 'ACTIVE'
         ), scoped AS (SELECT * FROM teams t WHERE ${tq.where})
         SELECT COUNT(*)::int AS total,
-               COUNT(*) FILTER (WHERE availability = 'AVAILABLE')::int AS available,
+               COUNT(*) FILTER (WHERE availability = 'AVAILABLE'
+                 AND NOT EXISTS (SELECT 1 FROM mission m WHERE m.team_id=scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS available,
                COUNT(*) FILTER (WHERE availability = 'AVAILABLE'
                  AND EXISTS (SELECT 1 FROM team_position p WHERE p.team_id=scoped.id
                    AND p.captured_at BETWEEN now()-(${freshParam}::int * interval '1 minute') AND now())
                  AND NOT EXISTS (SELECT 1 FROM mission m WHERE m.team_id=scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS dispatch_ready,
-               COUNT(*) FILTER (WHERE availability <> 'AVAILABLE')::int AS unavailable,
+               COUNT(*) FILTER (WHERE availability <> 'AVAILABLE'
+                 AND NOT EXISTS (SELECT 1 FROM mission m WHERE m.team_id=scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS unavailable,
                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM mission m WHERE m.team_id = scoped.id AND m.status IN ${ACTIVE_MISSION}))::int AS on_mission,
                COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM team_position p WHERE p.team_id = scoped.id
                                                      AND p.captured_at >= now() - (${freshParam}::int * interval '1 minute')))::int AS position_missing_or_stale

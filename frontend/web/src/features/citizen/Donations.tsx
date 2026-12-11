@@ -1,5 +1,5 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
-import { resumeDeclaration, type PendingDeclaration } from './donationSubmission';
+import { clearDonationCapability, readDonationCapability, resumeDeclaration, saveDonationCapability, type PendingDeclaration } from './donationSubmission';
 import { MediaPicker } from '../../components/ui/MediaPicker';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import { evidenceFileError } from '../../i18n/evidence';
@@ -180,6 +180,8 @@ export function Donations({ user }: { user: Me | null }) {
   useUnsavedWork(showDeclaration && (loading || declarationFiles.length > 0), 'Ảnh hoặc video chưa gửi xong. Bạn vẫn muốn rời đi?');
   const [created, setCreated] = useState<Declaration | null>(null);
   const [createdSecret, setCreatedSecret] = useState('');
+  const [createdCapabilitySaved, setCreatedCapabilitySaved] = useState(false);
+  const [createdCapabilityMessage, setCreatedCapabilityMessage] = useState('');
   useEffect(() => { if (created) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' })); }, [created]);
   const [trackId, setTrackId] = useState('');
   const trackIdInput = useRef<HTMLInputElement>(null);
@@ -403,6 +405,8 @@ export function Donations({ user }: { user: Me | null }) {
         },
       });
       setCreated(result);
+      setCreatedCapabilitySaved(false);
+      setCreatedCapabilityMessage('');
       setDeclarationFiles([]);
       setShowDeclaration(false);
       setSelected(null);
@@ -419,7 +423,10 @@ export function Donations({ user }: { user: Me | null }) {
   async function lookupDonation(idValue: string, secretValue: string) {
     const version = ++lookupVersion.current;
     const id = idValue.trim();
-    const secret = secretValue.trim();
+    let secret = secretValue.trim();
+    if (!secret) {
+      try { secret = readDonationCapability(window.localStorage, id) ?? ''; } catch { /* Browser storage may be unavailable. */ }
+    }
     setLoading(true);
     setError('');
     setTracking(null);
@@ -516,6 +523,7 @@ export function Donations({ user }: { user: Me | null }) {
         idempotencyKey: newCommandKey(),
         headers: { 'X-Donation-Secret': verifiedSecret },
       });
+      try { clearDonationCapability(window.localStorage, tracking.id); } catch { /* The server has revoked the capability. */ }
       setVerifiedSecret('');
       toast.success('Bản khai đã được gắn với tài khoản của bạn.');
       rememberDonation(tracking, undefined, Boolean(tracking.receipt));
@@ -733,6 +741,19 @@ export function Donations({ user }: { user: Me | null }) {
         </p>
         <p className="muted">Đọc mã phiếu ngắn cho nhân viên kho khi bàn giao vật phẩm.</p>
         <DonationLookupCode key={created.id} id={created.id} />
+        {!user && createdSecret && <div className="donation-owner-capability">
+          <p className="muted">Lưu quyền quản lý trên thiết bị này để gửi khiếu nại hoặc bổ sung minh chứng sau khi tải lại trang hay đóng rồi mở lại trình duyệt. Chỉ bật trên thiết bị riêng; người dùng chung thiết bị cũng có thể gửi khiếu nại hoặc bổ sung minh chứng.</p>
+          <button type="button" className="button secondary" disabled={createdCapabilitySaved} onClick={() => {
+            try {
+              saveDonationCapability(window.localStorage, created.id, createdSecret);
+              setCreatedCapabilitySaved(true);
+              setCreatedCapabilityMessage('Đã lưu quyền quản lý trên thiết bị này.');
+            } catch {
+              setCreatedCapabilityMessage('Không thể lưu trên trình duyệt này. Hãy thử lại khi trình duyệt cho phép lưu dữ liệu trang.');
+            }
+          }}>{createdCapabilitySaved ? 'Đã lưu trên thiết bị này' : 'Lưu quyền quản lý trên thiết bị này'}</button>
+          {createdCapabilityMessage && <small role="status">{createdCapabilityMessage}</small>}
+        </div>}
         <p>
           Trạng thái: {label(created.status)}. Vật phẩm chỉ được ghi vào tồn kho sau hai lượt kiểm đếm độc lập của kiểm duyệt viên.
         </p>

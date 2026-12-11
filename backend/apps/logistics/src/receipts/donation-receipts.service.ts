@@ -461,7 +461,10 @@ export class DonationReceiptsService {
         await this.assertUnrelatedToDelivery(manager, dispute.delivery_id, session.userId);
         const allowed = await manager.query('SELECT recount_allowed_by_user_id FROM donation_dispute WHERE id=$1', [id]) as Array<{ recount_allowed_by_user_id: string }>;
         const allowedBy = allowed[0]!.recount_allowed_by_user_id;
-        if (allowedBy === session.userId) throw new AppError('DISPUTE_CONFLICT_OF_INTEREST', { status: 403 });
+        if (allowedBy === session.userId) throw new AppError('DISPUTE_CONFLICT_OF_INTEREST', {
+          status: 403,
+          userMessage: 'Bạn đã cho phép kiểm đếm lại nên không thể tự thực hiện lượt đếm này. Vui lòng nhờ một người độc lập khác.',
+        });
         const receipts = await manager.query('SELECT id FROM donation_receipt WHERE delivery_id=$1', [dispute.delivery_id]) as Array<{ id: string }>;
         const receiptId = receipts[0]?.id;
         if (!receiptId) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });

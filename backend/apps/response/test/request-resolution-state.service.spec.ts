@@ -69,6 +69,9 @@ describe('RequestResolutionStateService', () => {
       .resolves.toMatchObject({ value: { status: 'TRIAGED', version: 21, work_cycle: 5 } });
     expect(statements.findIndex((sql) => sql.includes('FROM campaign WHERE id=$1 FOR SHARE')))
       .toBeLessThan(statements.findIndex((sql) => sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')));
+    expect(statements).toEqual(expect.arrayContaining([
+      expect.stringContaining("'REQUEST_REOPENED','REPORTER'"),
+    ]));
     expect(statements).toEqual(expect.arrayContaining([expect.stringContaining('attribution_locked_at=NULL,logistics_admitted_at=NULL,resolution_seal_id=NULL,resolved_at=NULL')]));
   });
 });

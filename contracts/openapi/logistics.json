@@ -602,6 +602,9 @@
                               }
                             ]
                           },
+                          "recount_allowed_by_me": {
+                            "type": "boolean"
+                          },
                           "public_code": {
                             "type": "string"
                           },

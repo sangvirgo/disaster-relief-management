@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resumeDeclaration, type PendingDeclaration } from '../src/features/citizen/donationSubmission.ts';
+import {
+  clearDonationCapability,
+  readDonationCapability,
+  resumeDeclaration,
+  saveDonationCapability,
+  type PendingDeclaration,
+} from '../src/features/citizen/donationSubmission.ts';
 
 const pending = (): PendingDeclaration<{ id: string }> => ({
   key: 'create-key', secret: 'guest-secret', body: { lines: [] }, driveId: 'drive',
@@ -39,4 +45,21 @@ test('failed creation retries the same command and never starts attachment uploa
   assert.equal(uploads, 0); assert.equal(command.result, undefined);
   fail = false; await resumeDeclaration(command, operations);
   assert.deepEqual(keys, ['create-key', 'create-key']); assert.equal(uploads, 2);
+});
+
+test('a guest donation capability can be restored from browser storage and cleared after claim', () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+  };
+  const id = '44444444-4444-4444-8444-444444444444';
+  const secret = 'A'.repeat(43);
+
+  saveDonationCapability(storage, id, secret);
+  assert.equal(readDonationCapability(storage, id), secret);
+
+  clearDonationCapability(storage, id);
+  assert.equal(readDonationCapability(storage, id), null);
 });

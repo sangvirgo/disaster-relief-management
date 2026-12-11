@@ -8,6 +8,7 @@ import { Fragment } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { missionCode } from './missionCode';
 import { compareTeamFit, missionSelectionReason } from './dispatchSelection';
+import { hasCompletedMissionInCycle } from './dispatchRules';
 import { hasCurrentFailureReview } from './missionFailureReview';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
@@ -182,6 +183,7 @@ type Detail = QueueItem & {
       recorded_basis?: string | null;
       reported_by?: string | null;
     }[];
+    has_completed_mission_in_current_cycle?: boolean;
   };
   ai_advisory?: {
     id: string;
@@ -1122,7 +1124,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [autoReassign, setAutoReassign] = useState(() => window.localStorage.getItem('c48.autoReassign') === 'on');
   const failedTeamIds = new Set((detail?.mission_history?.items ?? [])
     .filter((m) => m.work_cycle === detail?.work_cycle && ['DECLINED', 'FAILED'].includes(m.status)).map((m) => m.team_id));
-  const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length && failedTeamIds.size > 0
+  const hasCompletedMissionInCurrentCycle = hasCompletedMissionInCycle(
+    detail?.mission_history?.items ?? [], detail?.work_cycle,
+    detail?.mission_history?.has_completed_mission_in_current_cycle ?? false,
+  );
+  const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length &&
+    !hasCompletedMissionInCurrentCycle && failedTeamIds.size > 0
     ? [...(candidates?.items ?? [])].filter((c) => !failedTeamIds.has(c.team.id))
       .sort(compareTeamFit)[0]
     : undefined;

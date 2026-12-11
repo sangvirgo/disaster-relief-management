@@ -15,6 +15,7 @@ const intentValue = {
   request_status: 'RESOLVING',
   campaign_id: null,
   outcome_basis: 'RESCUE_COMPLETED',
+  automatic: false,
 };
 
 function setup(result: ServiceResponse = { status: 200, headers: {}, body: intentValue }) {
@@ -54,6 +55,12 @@ describe('ResponseCycleIntentClient', () => {
 
   it('requires a recognized outcome basis when Response returns one', async () => {
     const { service } = setup({ status: 200, headers: {}, body: { ...intentValue, outcome_basis: 'OTHER' } });
+
+    await expect(service.getIntent(intentId)).rejects.toMatchObject({ code: 'RESPONSE_UNAVAILABLE', status: 503 });
+  });
+
+  it('fails closed when the automatic marker is missing or malformed', async () => {
+    const { service } = setup({ status: 200, headers: {}, body: { ...intentValue, automatic: 'true' } });
 
     await expect(service.getIntent(intentId)).rejects.toMatchObject({ code: 'RESPONSE_UNAVAILABLE', status: 503 });
   });

@@ -1,6 +1,13 @@
 type Needs = { campaign_id?: string | null; needs_rescue?: boolean | null; needs_relief_supplies?: boolean };
 type Point = { latitude: number; longitude: number };
 
+export function hasCompletedMissionInCycle(
+  missions: { status: string; work_cycle?: number }[], workCycle: number | undefined, serverHasCompletion = false,
+): boolean {
+  return serverHasCompletion || missions.some((mission) => mission.status === 'COMPLETED' &&
+    (workCycle === undefined || mission.work_cycle === undefined || mission.work_cycle === workCycle));
+}
+
 /**
  * One SOS and a group follow the same flow: pick a team, compute the route, offer it. A single SOS may still be offered
  * without a route when routing is not possible. Routes require a campaign.

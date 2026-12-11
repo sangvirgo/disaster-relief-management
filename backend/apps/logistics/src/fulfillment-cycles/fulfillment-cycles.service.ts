@@ -89,7 +89,7 @@ export class FulfillmentCyclesService {
       [requestId, workCycle, routedMissionId ?? null],
     ) as Array<CycleSettlement & { route_shortfall: boolean }>;
     if (!settlement) throw new AppError('INTERNAL_ERROR', { status: 500 });
-    return { ready: !settlement.has_reserved && !settlement.has_unsettled_issued && !settlement.route_shortfall };
+    return { ready: !settlement.has_open_needs && !settlement.has_reserved && !settlement.has_unsettled_issued && !settlement.route_shortfall };
   }
 
   private async execute(
@@ -162,7 +162,7 @@ export class FulfillmentCyclesService {
     if (liveIntent) throw invalidTransition();
     this.assertCycleCanTransition(cycle);
 
-    if (command === 'seal') await this.assertSettled(manager, cycle.id, (dto as SealCycleDto).outcome_basis);
+    if (command === 'seal') await this.assertSettled(manager, cycle.id, (dto as SealCycleDto).outcome_basis, intent.automatic);
     else await this.cancelReadySupplies(manager, intent);
 
     await manager.query(
@@ -265,7 +265,7 @@ export class FulfillmentCyclesService {
     throw invalidTransition();
   }
 
-  private async assertSettled(manager: EntityManager, cycleId: string, basis: ResolutionOutcomeBasis): Promise<void> {
+  private async assertSettled(manager: EntityManager, cycleId: string, basis: ResolutionOutcomeBasis, automatic: boolean): Promise<void> {
     const rows = await manager.query(
       `SELECT ${cycleSettlementColumns} FROM (VALUES ($1::uuid)) cycle_row(id)`,
       [cycleId],
@@ -275,7 +275,7 @@ export class FulfillmentCyclesService {
 
     const reasons: string[] = [];
     // Rescue closure does not erase unmet aid: live needs remain in the operations supply-gap calculation.
-    if (settlement.has_open_needs && basis !== 'RESCUE_COMPLETED') reasons.push('OPEN_NEED');
+    if (settlement.has_open_needs && (automatic || basis !== 'RESCUE_COMPLETED')) reasons.push('OPEN_NEED');
     if (settlement.has_reserved) reasons.push('RESERVED_QUANTITY');
     if (settlement.has_unsettled_issued) reasons.push('UNSETTLED_ISSUE');
     if (basis === 'SUPPLY_ONLY' && !settlement.has_delivered) reasons.push('NO_DELIVERED_AID');

@@ -10,7 +10,7 @@ import {
   normCategoryLabels,
 } from '../../i18n/supplyLabels';
 import { formatQuantity } from '../../i18n/quantity';
-import { proposalPanelStatus } from './sosProposalStatus';
+import { hasBlockingOpenNeed, proposalPanelStatus } from './sosProposalStatus';
 
 interface NeedItem {
   id: string;
@@ -83,6 +83,11 @@ export function SosNeedEstimatePanel({ requestId, workCycle, status, needsRelief
       <p className="sos-need-estimate__status">
         <Badge tone={statusTones[panel.code] ?? 'neutral'}>{panel.label}</Badge>
       </p>
+      {wantsLines && loaded && !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED'].includes(status) && hasBlockingOpenNeed(needs) && (
+        <p className="notice warning" role="status">
+          Còn nhu cầu đã ghi nhận chưa được đáp ứng; SOS sẽ không tự đóng. Điều phối viên vẫn có thể chủ động hoàn tất hồ sơ.
+        </p>
+      )}
       {loadError && <p className="sos-alert sos-alert--danger" role="alert">{loadError}</p>}
       {wantsLines && loaded && lines.length > 0 && (
         <ul className="sos-need-estimate__list" aria-label="Các dòng đề xuất cấp phát">

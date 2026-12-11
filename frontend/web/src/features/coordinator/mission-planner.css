@@ -85,7 +85,8 @@
 .mission-next-stop {padding:16px 18px;border:1px solid #d6e3f5;border-radius:12px;background:#f8fbff;}
 .mission-next-stop__heading {display:flex;align-items:center;justify-content:space-between;gap:16px;}
 .mission-next-stop__heading h4 {margin:5px 0 0;font-size:19px;}
-.mission-next-stop__heading a {flex:none;white-space:nowrap;}
+.mission-next-stop__actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0;}
+.mission-next-stop__actions .button {flex:none;white-space:nowrap;}
 .mission-next-stop__eyebrow {font-size:12px;color:#64748b;}
 .mission-next-stop>p {margin:12px 0 0;line-height:1.5;}
 .mission-next-stop>p.muted {font-size:12px;color:#64748b;}
@@ -103,7 +104,7 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-itinerary .workspace-table :is(th,td):nth-child(4) {width:110px;}
 .mission-itinerary .workspace-table :is(th,td):nth-child(5) {width:178px;}
 .mission-itinerary .workspace-table :is(th,td):last-child {width:auto;white-space:normal;}
-@media(max-width:600px){.mission-next-stop__heading{align-items:flex-start;flex-direction:column;}.mission-next-stop__heading a{align-self:stretch;text-align:center;}}
+@media(max-width:600px){.mission-next-stop__heading{align-items:flex-start;flex-direction:column;}.mission-next-stop__actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr);}.mission-next-stop__actions .button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;}}
 @media(max-width:600px){.mission-progress__heading{align-items:flex-start;flex-direction:column;}.mission-progress__legend{display:grid;grid-template-columns:1fr 1fr;}}
 
 .mission-planner__direct {

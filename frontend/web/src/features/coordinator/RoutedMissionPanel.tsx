@@ -28,7 +28,8 @@ type Stop = {
   priority?: string;
   outcome_note?: string;
   description?: string;
-  people_affected?: number;
+  people_affected?: number | null;
+  reporter_contact_phone?: string | null;
   location: { latitude: number; longitude: number };
 };
 type View = {
@@ -401,15 +402,25 @@ export function RoutedMissionPanel({
             {current.sequence}.{' '}
             {current.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : current.tracking_code}
           </h4></div>
-          <a
-            className="button primary"
-            target="_blank"
-            rel="noopener noreferrer"
-            href={`https://www.google.com/maps/dir/?api=1${(view.team_position ?? view.route?.origin) ? `&origin=${(view.team_position ?? view.route!.origin!).latitude},${(view.team_position ?? view.route!.origin!).longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
-          >
-            Chỉ đường đến đây ↗
-          </a>
+          <div className="mission-next-stop__actions">
+            {current.kind === 'SOS' && current.reporter_contact_phone && (
+              <a className="button primary" href={`tel:${current.reporter_contact_phone}`}>
+                Gọi người báo {current.reporter_contact_phone}
+              </a>
+            )}
+            <a
+              className="button secondary"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={`https://www.google.com/maps/dir/?api=1${(view.team_position ?? view.route?.origin) ? `&origin=${(view.team_position ?? view.route!.origin!).latitude},${(view.team_position ?? view.route!.origin!).longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
+            >
+              Chỉ đường đến đây ↗
+            </a>
           </div>
+          </div>
+          {current.kind === 'SOS' && typeof current.people_affected === 'number' && (
+            <p className="mission-next-stop__people">Số người bị ảnh hưởng: <strong>{current.people_affected}</strong></p>
+          )}
           {current.description && <p>{current.description}</p>}
           <p className="muted">
             Tuyến đường bộ tham khảo, không xác nhận đường đang đi được khi ngập hoặc sạt lở. Đội dùng xuồng cần tự xác định lối tiếp cận an toàn. Thứ tự ghé theo tuyến nhiệm vụ.
@@ -603,7 +614,7 @@ export function RoutedMissionPanel({
       )}
       <div className="mission-itinerary"><h4>Các điểm trong tuyến</h4><DetailRecordTable
         recordKey={missionId}
-        compact={[1, 3, -1]} columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
+        compact={[1, 3, 4, -1]} columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
         noun="điểm"
         empty="Chưa có điểm nhiệm vụ."
         rows={view.stops.map((s) => ({
@@ -613,7 +624,11 @@ export function RoutedMissionPanel({
             s.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : s.tracking_code || 'SOS',
             s.priority || '—',
             <span className="stop-state" data-status={s.status}>{labels[s.status]}</span>,
-            s.kind === 'SOS' && s.request_status ? <StatusBadge status={s.request_status} context="sos" /> : '—',
+            s.kind === 'SOS' ? <div className="mission-stop-contact">
+              {s.request_status && <StatusBadge status={s.request_status} context="sos" />}
+              {typeof s.people_affected === 'number' && <span>{s.people_affected} người cần hỗ trợ</span>}
+              {s.reporter_contact_phone && <a href={`tel:${s.reporter_contact_phone}`}>Gọi người báo</a>}
+            </div> : '—',
             s.outcome_note || '—',
           ],
         }))}

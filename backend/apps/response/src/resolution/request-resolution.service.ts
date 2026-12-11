@@ -46,6 +46,7 @@ interface InternalOperation {
   request_status: string;
   campaign_id: string | null;
   outcome_basis: ResolutionOutcomeBasis | null;
+  automatic?: boolean;
   version: number;
 }
 
@@ -187,7 +188,10 @@ export class RequestResolutionService {
               r.campaign_id,
               (SELECT e.payload->>'outcome_basis' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
-                  AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS outcome_basis
+                  AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS outcome_basis,
+              COALESCE((SELECT e.payload->>'automatic'='true' FROM request_event e
+                WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
+                  AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1),false) AS automatic
          FROM resolution_intent i JOIN assistance_request r ON r.id=i.request_id WHERE i.id=$1`, [intentId],
     ) as InternalOperation[];
     const row = rows[0];
@@ -202,6 +206,7 @@ export class RequestResolutionService {
       request_status: row.request_status,
       campaign_id: row.campaign_id,
       outcome_basis: row.outcome_basis,
+      automatic: row.automatic === true,
     };
   }
 

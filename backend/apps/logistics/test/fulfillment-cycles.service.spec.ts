@@ -41,6 +41,7 @@ function setup(options: {
 
     campaign_id: null,
     outcome_basis: 'RESCUE_COMPLETED',
+    automatic: false,
     ...options.intent,
   };
   const manager = {
@@ -102,18 +103,21 @@ function setup(options: {
 
 describe('FulfillmentCyclesService', () => {
   it.each([
-    { has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: true },
-    { has_reserved: true, has_unsettled_issued: false, route_shortfall: false, ready: false },
-    { has_reserved: false, has_unsettled_issued: true, route_shortfall: false, ready: false },
-    { has_reserved: false, has_unsettled_issued: false, route_shortfall: true, ready: false },
-  ])('reports automatic rescue settlement readiness (%j)', async ({ ready, ...settlement }) => {
+    { source: 'ESTIMATED', has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: true, routedMissionId: undefined },
+    { source: 'CONFIRMED', has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { source: 'CONFIRMED', has_open_needs: true, has_reserved: false, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: intentId },
+    { source: 'CONFIRMED', has_open_needs: false, has_reserved: true, has_unsettled_issued: false, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { source: 'CONFIRMED', has_open_needs: false, has_reserved: false, has_unsettled_issued: true, route_shortfall: false, ready: false, routedMissionId: undefined },
+    { source: 'CONFIRMED', has_open_needs: false, has_reserved: false, has_unsettled_issued: false, route_shortfall: true, ready: false, routedMissionId: intentId },
+  ])('reports automatic rescue settlement readiness (%j)', async ({ source: _source, ready, routedMissionId, ...settlement }) => {
     const dataSource = { query: jest.fn(async (_sql: string, _params: unknown[]) => [{
-      has_open_needs: true, has_delivered: false, ...settlement,
+      has_delivered: false, ...settlement,
     }]) };
     const service = new FulfillmentCyclesService(dataSource as unknown as DataSource, {} as ResponseCycleIntentClient);
 
-    await expect(service.automaticResolutionReadiness(requestId, 3, intentId)).resolves.toEqual({ ready });
-    expect(dataSource.query).toHaveBeenCalledWith(expect.stringContaining('l.requested_quantity>l.reserved_quantity'), [requestId, 3, intentId]);
+    await expect(service.automaticResolutionReadiness(requestId, 3, routedMissionId)).resolves.toEqual({ ready });
+    expect(dataSource.query).toHaveBeenCalledWith(expect.stringContaining('l.requested_quantity>l.reserved_quantity'), [requestId, 3, routedMissionId ?? null]);
+    expect(dataSource.query.mock.calls[0]?.[0]).toContain("n.source<>'ESTIMATED'");
   });
 
   it('finishes rescue while preserving unmet aid for operations supply gaps', async () => {
@@ -121,6 +125,16 @@ describe('FulfillmentCyclesService', () => {
     await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' })).resolves.toMatchObject({ cycle_state: 'SEALED' });
     expect(sqlCalls.some(sql => /(?:UPDATE|DELETE FROM) relief_need/u.test(sql))).toBe(false);
     expect(sqlCalls.find(sql => sql.includes('has_unsettled_issued'))).toContain('cm.returned_quantity');
+  });
+
+  it('blocks automatic rescue closure when an actionable need remains open at the locked seal', async () => {
+    const { service } = setup({
+      intent: { automatic: true },
+      settlement: { has_open_needs: true, has_reserved: false, has_delivered: true },
+    });
+
+    await expect(service.seal(requestId, 3, { intent_id: intentId, outcome_basis: 'RESCUE_COMPLETED' }))
+      .rejects.toMatchObject({ code: 'CYCLE_NOT_SETTLED', details: { reasons: ['OPEN_NEED'] } });
   });
 
   it('keeps the reservation and physical settlement guards for rescue closure', async () => {

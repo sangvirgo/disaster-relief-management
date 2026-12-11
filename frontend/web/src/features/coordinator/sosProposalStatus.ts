@@ -12,6 +12,10 @@ export interface PanelNeedLine {
   status: string;
 }
 
+export function hasBlockingOpenNeed(lines: readonly PanelNeedLine[]): boolean {
+  return lines.some((line) => line.source !== 'ESTIMATED' && ['OPEN', 'PARTIALLY_FULFILLED'].includes(line.status));
+}
+
 export function proposalPanelStatus(input: {
   requestStatus: string;
   needsReliefSupplies: boolean;

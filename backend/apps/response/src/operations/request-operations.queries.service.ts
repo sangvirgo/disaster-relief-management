@@ -193,13 +193,15 @@ export class RequestOperationsQueriesService {
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
         `SELECT m.id,m.status,m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,t.reporting_mode AS team_reporting_mode,m.suggested_team_id,m.override_reason,
+                EXISTS (SELECT 1 FROM mission_request_projection completed
+                         WHERE completed.request_id=$1 AND completed.work_cycle=$2 AND completed.status='COMPLETED') AS has_completed_mission_in_current_cycle,
                 e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,coalesce(m.stop_outcome_note,e.outcome_note) AS last_outcome_note,e.recorded_basis,e.reported_by
            FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
            LEFT JOIN LATERAL (SELECT * FROM (
              SELECT id,to_status,occurred_at,reason,outcome_note,recorded_basis,reported_by FROM mission_event WHERE mission_id=m.id AND NOT m.is_routed
              UNION ALL SELECT id,to_status,occurred_at,note AS reason,note AS outcome_note,recorded_basis,reported_by FROM mission_stop_event WHERE stop_id=m.stop_id
            ) progress ORDER BY occurred_at DESC,id DESC LIMIT 1) e ON true
-          WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id],
+          WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id, row.work_cycle],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
         `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE request_id=$1 AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 6`, [row.id],
@@ -285,7 +287,11 @@ export class RequestOperationsQueriesService {
       contact_attempts: { items: attempts.items, more: attempts.more },
       verification_decision: decisionRows[0] ? decisionView(decisionRows[0]) : null,
       active_missions: { items: missionRows.slice(0, 5).map((mission) => ({ ...mission, created_at: toIso(mission.created_at as Date | string) })), more: missionRows.length > 5 },
-      mission_history: { items: missionHistory.slice(0, 20).map((mission) => ({ ...mission, created_at: toIso(mission.created_at as Date | string), last_occurred_at: mission.last_occurred_at == null ? null : toIso(mission.last_occurred_at as Date | string) })), more: missionHistory.length > 20 },
+      mission_history: {
+        items: missionHistory.slice(0, 20).map((mission) => ({ ...mission, created_at: toIso(mission.created_at as Date | string), last_occurred_at: mission.last_occurred_at == null ? null : toIso(mission.last_occurred_at as Date | string) })),
+        more: missionHistory.length > 20,
+        has_completed_mission_in_current_cycle: missionHistory[0]?.has_completed_mission_in_current_cycle === true,
+      },
       ai_advisory: advisory ? {
         ...advisory, created_at: toIso(advisory.created_at as Date | string),
         review_at: advisory.review_at == null ? null : toIso(advisory.review_at as Date | string),

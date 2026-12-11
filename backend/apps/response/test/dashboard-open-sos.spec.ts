@@ -32,3 +32,32 @@ it('counts active missions once per status and computes overdue offers separatel
   expect(missionSql).toContain('GROUP BY m.status) x');
   expect(overview.missions).toEqual({ active_by_status: { OFFERED: 1, ACCEPTED: 1, EN_ROUTE: 1 }, overdue_offers: 1 });
 });
+
+it('counts CLOSED requests in the resolved SOS total', async () => {
+  const query = jest.fn(async (sql: string) => (sql.includes('AS resolved_total') ? [{ resolved_total: 3 }] : []));
+  const sessions = { require: async () => ({ grants: [{ role_code: 'ADMIN', scope_type: 'SYSTEM' }], userId: 'admin' }) };
+  const service = new DashboardService({ query } as unknown as DataSource, sessions as never, { offerOverdueMinutes: 10 });
+
+  const overview = await service.overview({} as Request) as { requests: { resolved_total: number } };
+
+  const requestSql = query.mock.calls[0]?.[0] ?? '';
+  expect(requestSql).toContain("WHERE status IN ('RESOLVED','CLOSED')");
+  expect(overview.requests.resolved_total).toBe(3);
+});
+
+it('counts availability categories as a partition of active teams', async () => {
+  const query = jest.fn(async (sql: string) => (sql.includes('AS total') ? [{
+    total: 3, available: 1, dispatch_ready: 1, unavailable: 1, on_mission: 1, position_missing_or_stale: 1,
+  }] : []));
+  const sessions = { require: async () => ({ grants: [{ role_code: 'ADMIN', scope_type: 'SYSTEM' }], userId: 'admin' }) };
+  const service = new DashboardService({ query } as unknown as DataSource, sessions as never, { offerOverdueMinutes: 10 });
+
+  const overview = await service.overview({} as Request) as { teams: { total: number; available: number; unavailable: number; on_mission: number } };
+
+  const teamsSql = query.mock.calls.map((call) => call[0] as string).find((sql) => sql.includes('AS total')) ?? '';
+  const normalized = teamsSql.replace(/\s+/gu, ' ');
+  expect(normalized).toContain("COUNT(*) FILTER (WHERE availability = 'AVAILABLE' AND NOT EXISTS (SELECT 1 FROM mission");
+  expect(normalized).toContain("COUNT(*) FILTER (WHERE availability <> 'AVAILABLE' AND NOT EXISTS (SELECT 1 FROM mission");
+  expect(normalized).toContain('COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM mission');
+  expect(overview.teams.available + overview.teams.unavailable + overview.teams.on_mission).toBe(overview.teams.total);
+});

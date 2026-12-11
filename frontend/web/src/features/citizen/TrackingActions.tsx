@@ -13,6 +13,7 @@ import type { components as ResponseComponents } from '../../api/generated/respo
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { toast } from '../../components/toast';
 import { trackingLocationChanged } from './trackingInput';
+import { outcomeMessageForStatus } from './trackingOutcomeMessage';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'] & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
@@ -268,7 +269,7 @@ export function TrackingActions({
   return (
     <section className="card tracking-activity">
       {recordedOutcome && <p className="tracking-outcome__recorded" role="status">
-        Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.
+        Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. {outcomeMessageForStatus(tracking.status)}
       </p>}
       {!recordedOutcome && tracking.can_report_outcome && <details className="tracking-outcome">
         <summary>Báo gửi nhầm hoặc đã an toàn</summary>

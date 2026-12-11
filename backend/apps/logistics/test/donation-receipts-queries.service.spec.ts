@@ -54,3 +54,37 @@ describe('independent receipt count view', () => {
     expect(result.count).toMatchObject({ is_own_count: false, lines: [{ counted_quantity: '2' }] });
   });
 });
+
+describe('donation dispute recount author visibility', () => {
+  it('projects whether the current reviewer allowed the recount without exposing the reviewer id', async () => {
+    const viewerId = 'reviewer-allow';
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM donation_dispute dis')) return [{
+        id: '66666666-6666-4666-8666-666666666666',
+        delivery_id: deliveryId,
+        status: 'RECOUNT_ALLOWED',
+        opened_by_kind: 'DONOR',
+        reason: 'Tôi đề nghị kiểm đếm lại.',
+        resolution_note: 'Cho phép đếm lại một lần.',
+        opened_at: new Date('2026-12-01T00:00:00Z'),
+        resolved_at: null,
+        recount_matched: null,
+        public_code: 'ABCDEFGH',
+        drive_id: '11111111-1111-4111-8111-111111111111',
+        drive_title: 'Đợt thử',
+        recount_allowed_by_me: true,
+        cursor_at: '2026-12-01T00:00:00.000000Z',
+      }];
+      return [];
+    });
+    const sessions = { require: jest.fn(async () => ({ userId: viewerId, grants: [{ role_code: 'REVIEWER', scope_type: 'SYSTEM' }] })) };
+    const service = new DonationReceiptsQueriesService({ query } as never, sessions as never);
+
+    const result = await service.disputes({} as never, {} as never) as { items: Array<Record<string, unknown>> };
+    const disputeQuery = query.mock.calls.find(([sql]) => sql.includes('FROM donation_dispute dis'))?.[0] ?? '';
+
+    expect(disputeQuery).toContain('COALESCE(dis.recount_allowed_by_user_id=$1::uuid,false) AS recount_allowed_by_me');
+    expect(result.items[0]).toMatchObject({ status: 'RECOUNT_ALLOWED', recount_allowed_by_me: true });
+    expect(JSON.stringify(result.items[0])).not.toContain('recount_allowed_by_user_id');
+  });
+});

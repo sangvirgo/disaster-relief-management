@@ -125,7 +125,8 @@ export class DonationReceiptsQueriesService {
     const values: unknown[] = [];
     const conditions = [driveScopeSql(session.grants, values, permissions, 'd')];
     // A reviewer who counted, reviewed or posted this donation (or opened/owns it) never sees its disputes.
-    conditions.push(`NOT ${involvedInDeliverySql('dd.id', `$${values.push(session.userId)}::uuid`)}`);
+    const viewerId = `$${values.push(session.userId)}::uuid`;
+    conditions.push(`NOT ${involvedInDeliverySql('dd.id', viewerId)}`);
     if (query.status) conditions.push(`dis.status=$${values.push(query.status)}`);
     if (query.from) conditions.push(`dis.opened_at >= $${values.push(query.from)}::timestamptz`);
     if (query.to) conditions.push(`dis.opened_at < $${values.push(query.to)}::timestamptz`);
@@ -142,6 +143,7 @@ export class DonationReceiptsQueriesService {
     values.push(limit + 1);
     const rows = await this.dataSource.query(
       `SELECT dis.id,dis.delivery_id,dis.status,dis.opened_by_kind,dis.reason,dis.resolution_note,
+              COALESCE(dis.recount_allowed_by_user_id=${viewerId},false) AS recount_allowed_by_me,
               dis.opened_at,dis.resolved_at,dis.recount_matched,dd.public_code,dd.drive_id,d.title AS drive_title,
               dd.donor_phone,
               to_char(dis.opened_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at

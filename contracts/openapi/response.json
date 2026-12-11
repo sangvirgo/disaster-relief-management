@@ -22607,11 +22607,15 @@
               },
               "more": {
                 "type": "boolean"
+              },
+              "has_completed_mission_in_current_cycle": {
+                "type": "boolean"
               }
             },
             "required": [
               "items",
-              "more"
+              "more",
+              "has_completed_mission_in_current_cycle"
             ]
           },
           "ai_advisory": {

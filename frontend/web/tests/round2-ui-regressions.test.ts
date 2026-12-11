@@ -62,3 +62,53 @@ test('a new SOS drawer command clears the previous status notice', () => {
   assert.match(coordinator, /closest\('button\.button, button\.secondary-action-button'\)\) setUpdateMessage\(''\)/);
   assert.match(coordinator, /onSubmitCapture=\{\(\) => setUpdateMessage\(''\)\}/);
 });
+
+test('routed SOS stops and the next-stop card show only route API data for reporter calls and affected people', () => {
+  const panel = source('../src/features/coordinator/RoutedMissionPanel.tsx');
+  const styles = source('../src/features/coordinator/mission-planner.css');
+  assert.match(panel, /reporter_contact_phone\?: string \| null/);
+  assert.match(panel, /people_affected\?: number \| null/);
+  assert.match(panel, /href=\{`tel:\$\{s\.reporter_contact_phone\}`\}[^>]*>Gọi người báo<\/a>/);
+  assert.match(panel, /s\.reporter_contact_phone && <a href=/);
+  assert.match(panel, /s\.kind === 'SOS'\s*\? <div[\s\S]*?typeof s\.people_affected === 'number'/);
+  assert.ok(panel.includes("current.kind === 'SOS' && current.reporter_contact_phone && ("), 'the current SOS stop condition guards the call link');
+  assert.ok(panel.includes('href={`tel:${current.reporter_contact_phone}`}'), 'the next-stop call link uses the API phone');
+  assert.ok(panel.includes('Gọi người báo {current.reporter_contact_phone}'), 'the next-stop call link shows the phone');
+  assert.ok(panel.includes("current.kind === 'SOS' && typeof current.people_affected === 'number'"), 'the people count is SOS-only and omitted when absent');
+  assert.ok(panel.includes('Số người bị ảnh hưởng: <strong>{current.people_affected}</strong>'));
+  assert.ok(panel.includes('className="mission-next-stop__actions"'));
+  assert.ok(styles.includes('.mission-next-stop__actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr);}'), 'mobile actions use a single column');
+  assert.ok(styles.includes('.mission-next-stop__actions .button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;}'), 'mobile buttons can wrap without overflowing');
+});
+
+test('guest donation capability uses persistent browser storage, warns about shared devices and clears on claim', () => {
+  const donations = source('../src/features/citizen/Donations.tsx');
+  assert.ok(donations.includes('saveDonationCapability(window.localStorage, created.id, createdSecret)'));
+  assert.ok(donations.includes('readDonationCapability(window.localStorage, id)'));
+  assert.ok(donations.includes('clearDonationCapability(window.localStorage, tracking.id)'));
+  assert.ok(!/(?:save|read|clear)DonationCapability\(window\.sessionStorage/.test(donations), 'capabilities must not be stored in sessionStorage');
+  assert.ok(donations.includes('Chỉ bật trên thiết bị riêng; người dùng chung thiết bị cũng có thể gửi khiếu nại hoặc bổ sung minh chứng.'));
+  assert.ok(!donations.includes('trong phiên trình duyệt này'));
+});
+
+test('the second-best dispatch banner is gated by a completed mission in the current cycle', () => {
+  const coordinator = source('../src/features/coordinator/Coordinator.tsx');
+  assert.match(coordinator, /hasCompletedMissionInCycle\(/);
+  assert.match(coordinator, /detail\?\.mission_history\?\.items \?\? \[\], detail\?\.work_cycle/);
+  assert.match(coordinator, /const nextTeam = detail && detail\.status === 'TRIAGED' && !detail\.active_missions\?\.items\.length &&\s*!hasCompletedMissionInCurrentCycle/);
+});
+
+test('volunteer mission status stays on one line inside the compact mobile table', () => {
+  const volunteer = source('../src/features/volunteer/Volunteer.tsx');
+  const styles = source('../src/features/volunteer/volunteer-missions.css');
+  assert.match(volunteer, /className="mission-status-cell"/);
+  assert.match(styles, /\.mission-status-cell[^}]*width:\s*140px/s);
+  assert.match(styles, /\.mission-status[^}]*white-space:\s*nowrap/s);
+  assert.match(styles, /\.mission-status[^}]*overflow-wrap:\s*normal/s);
+});
+
+test('recorded reporter outcomes use final-state wording once the SOS is closed', () => {
+  const actions = source('../src/features/citizen/TrackingActions.tsx');
+  assert.match(actions, /recordedOutcome && <p className="tracking-outcome__recorded" role="status">\s*Bạn đã báo: <strong>\{OUTCOME_LABEL\[recordedOutcome\]\}<\/strong>\. \{outcomeMessageForStatus\(tracking\.status\)\}/);
+  assert.match(actions, /import \{ outcomeMessageForStatus \} from '\.\/trackingOutcomeMessage'/);
+});

@@ -16,6 +16,7 @@ import { itemUnitName } from '../../i18n/units';
 import { ReceiptCountForm } from './ReceiptCountForm';
 import { toast } from '../../components/toast';
 import { receiptReviewState } from './receiptReviewState';
+import { donationDisputeView } from './donationDisputeState';
 import { operationRecordKey } from './recordKey';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Tabs } from '../../components/ui/Tabs';
@@ -536,6 +537,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const id = detail?.id;
   const version = number(detail?.version);
   const status = string(detail?.delivery_status || detail?.status);
+  const disputeView = donationDisputeView({
+    status,
+    canReview: rights.has('REVIEWER'),
+    recountAllowedByCurrentUser: detail?.recount_allowed_by_me === true,
+    resolutionNote: string(detail?.resolution_note),
+  });
   const canManageDrive = canManageCampaignOperations(user.grants, string(detail?.campaign_id) || null);
   const showActionsTab = page === 'drives'
     ? ['DRAFT', 'OPEN', 'PAUSED'].includes(status) && canManageDrive
@@ -845,13 +852,16 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 </div>
               )}
             </dl>
-            {Boolean(detail.resolution_note) && (
-              <section className="dispute-detail__resolution" aria-label="Kết quả xử lý">
-                <span className="dispute-detail__eyebrow">Kết quả đã xử lý</span>
-                <p className="dispute-detail__body">{string(detail.resolution_note)}</p>
+            {Boolean(disputeView.resolutionNote) && (status === 'RESOLVED' || status === 'RECOUNT_ALLOWED') && (
+              <section className="dispute-detail__resolution" aria-label={disputeView.resolutionNoteLabel}>
+                <span className="dispute-detail__eyebrow">{disputeView.resolutionNoteLabel}</span>
+                <p className="dispute-detail__body">{disputeView.resolutionNote}</p>
               </section>
             )}
-            {id && status === 'RECOUNT_ALLOWED' && rights.has('REVIEWER') && (
+            {id && disputeView.showRecountBlockedNotice && (
+              <p className="notice warning" role="status">Bạn đã cho phép kiểm đếm lại nên không thể tự thực hiện lượt đếm này. Vui lòng nhờ một người độc lập khác.</p>
+            )}
+            {id && disputeView.showRecountForm && (
               <section className="dispute-detail__resolve" aria-label="Đếm lại theo khiếu nại">
                 <ReceiptCountForm
                   userId={user.id}
@@ -889,14 +899,14 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                       { value: 'CLOSE', label: 'Đã giải quyết xong' },
                       { value: 'ALLOW_RECOUNT', label: 'Cho phép đếm lại (một lần)' },
                     ] },
-                    { name: 'resolution_note', label: 'Kết quả và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000, initialValue: 'Đã xem xét khiếu nại và xử lý theo kết quả kiểm đếm.' },
+                    { name: 'resolution_note', label: 'Ghi chú và căn cứ xử lý', type: 'textarea', required: true, maxLength: 2000, initialValue: 'Đã xem xét khiếu nại theo hướng xử lý đã chọn.' },
                   ],
                 }} onSuccess={(result) => {
                   const resolved = result && typeof result === 'object' ? result as Row : {};
                   const resolvedAt = string(resolved.resolved_at) || new Date().toISOString();
                   const recountAllowed = string(resolved.status) === 'RECOUNT_ALLOWED';
                   const updated = recountAllowed
-                    ? { ...resolved, status: 'RECOUNT_ALLOWED', resolved_at: null }
+                    ? { ...resolved, status: 'RECOUNT_ALLOWED', resolved_at: null, recount_allowed_by_me: true }
                     : { ...resolved, status: 'RESOLVED', resolved_at: resolvedAt };
                   setDetail(current => current ? { ...current, ...updated } : current);
                   setSelected(current => current ? { ...current, ...updated } : current);

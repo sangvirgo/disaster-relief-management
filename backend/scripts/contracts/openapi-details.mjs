@@ -1110,7 +1110,7 @@ const sharedLogisticsResponses = {
     generated_at: dateTime }),
   logisticsDonationReceiptsDisputes: page({
     id, delivery_id: id, status: text, opened_by_kind: text, reason: text, resolution_note: nullableValue(text),
-    opened_at: dateTime, resolved_at: nullableValue(dateTime), recount_matched: nullableValue(boolean()), public_code: text, drive_id: id, drive_title: text, donor_phone: text,
+    opened_at: dateTime, resolved_at: nullableValue(dateTime), recount_matched: nullableValue(boolean()), recount_allowed_by_me: boolean(), public_code: text, drive_id: id, drive_title: text, donor_phone: text,
   }),
   logisticsDonationReceiptsCreate: receiptViewSchema,
   logisticsDonationReceiptsCount: receiptViewSchema,
@@ -1778,8 +1778,8 @@ export function applyOpenApiDetails(document, service) {
             last_reason: { anyOf: [text, { type: 'null' }] },
             recorded_basis: { anyOf: [text, { type: 'null' }] },
             reported_by: { anyOf: [text, { type: 'null' }] },
-          })), more: boolean(),
-        }, ['items', 'more']),
+          })), more: boolean(), has_completed_mission_in_current_cycle: boolean(),
+        }, ['items', 'more', 'has_completed_mission_in_current_cycle']),
         ai_advisory: { anyOf: [
           { type: 'null' },
           object({

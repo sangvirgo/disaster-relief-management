@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { proposalPanelStatus } from '../src/features/coordinator/sosProposalStatus.ts';
+import { hasBlockingOpenNeed, proposalPanelStatus } from '../src/features/coordinator/sosProposalStatus.ts';
 
 test('an SOS that is not verified yet shows "Chờ xác minh"', () => {
   const status = proposalPanelStatus({ requestStatus: 'VERIFYING', needsReliefSupplies: true, lines: [] });
@@ -32,4 +32,12 @@ test('a verified SOS with no live proposal shows "Chưa có đề xuất"; cance
 test('no relief need, or a closed SOS, shows nothing', () => {
   assert.equal(proposalPanelStatus({ requestStatus: 'VERIFIED', needsReliefSupplies: false, lines: [] }).visible, false);
   assert.equal(proposalPanelStatus({ requestStatus: 'CANCELLED', needsReliefSupplies: true, lines: [] }).visible, false);
+});
+
+test('all open recorded needs that block auto-close explain why an SOS stays open', () => {
+  assert.equal(hasBlockingOpenNeed([{ source: 'ESTIMATED', status: 'OPEN' }]), false);
+  assert.equal(hasBlockingOpenNeed([{ source: 'DECLARED', status: 'OPEN' }]), true);
+  assert.equal(hasBlockingOpenNeed([{ source: 'CONFIRMED', status: 'FULFILLED' }]), false);
+  assert.equal(hasBlockingOpenNeed([{ source: 'CONFIRMED', status: 'CANCELLED' }]), false);
+  assert.equal(hasBlockingOpenNeed([{ source: 'CONFIRMED', status: 'PARTIALLY_FULFILLED' }]), true);
 });

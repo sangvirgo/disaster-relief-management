@@ -133,7 +133,7 @@ export class RequestResolutionStateService {
     if (!result) throw new AppError('VERSION_CONFLICT', { status: 409 });
     await manager.query(
       `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
-       VALUES ($1,$2,'REQUEST_REOPENED','STAFF',$3,$6,$4,$5::jsonb)`,
+       VALUES ($1,$2,'REQUEST_REOPENED','REPORTER',$3,$6,$4,$5::jsonb)`,
       [requestId, session.userId, row.status, cleanText(dto.reason, true), JSON.stringify({
         previous_work_cycle: Number(row.work_cycle), work_cycle: Number(result.work_cycle),
         previous_campaign_id: row.campaign_id, campaign_id: result.campaign_id

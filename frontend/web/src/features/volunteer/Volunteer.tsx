@@ -983,7 +983,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                       {(mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
                     </td>
                     <td><span className="mission-table-team">{mission.team.name}</span></td>
-                    <td><span className={`chip mission-status mission-status-${mission.status.toLowerCase()}`}>{label(mission.status)}</span></td>
+                    <td className="mission-status-cell"><span className={`chip mission-status mission-status-${mission.status.toLowerCase()}`}>{label(mission.status)}</span></td>
                     <td><time className="mission-table-time" dateTime={mission.created_at}>{timeLabel(mission.created_at)}</time></td>
                     <td><button type="button" className="button secondary" aria-label={`Xem nhiệm vụ ${missionCode(mission.id)}`} onClick={event => { event.stopPropagation(); selectMission(mission); }}>Chi tiết</button></td>
                   </tr>
