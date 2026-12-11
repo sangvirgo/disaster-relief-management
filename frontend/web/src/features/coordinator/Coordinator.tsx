@@ -1889,7 +1889,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
-                        <TeamPhone phone={candidate.team.contact_phone} />
+                        {!candidate.leader_phone && <TeamPhone phone={candidate.team.contact_phone} />}
                         {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
                           aria-expanded={historyExpanded} onClick={() => setExpandedCandidateHistory(historyExpanded ? null : candidate.team.id)}>

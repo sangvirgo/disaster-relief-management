@@ -7,14 +7,14 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { hasPermission, isSubCoordinatorGrant, ROLE_PERMISSIONS, type Grant } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { TeamPageQueryDto } from './teams.dto';
-import { canPublishTeamContact, teamView, TeamRow } from './teams.helpers';
+import { canPublishTeamContact, teamView, TeamRow, teamPhoneSql } from './teams.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 import { requestScopeFilter } from '../requests/request-scope';
 
 const EXTERNAL_DISPATCH_RADIUS_M = 10_000;
 const UNKNOWN_DISTANCE_SORT = 2_147_483_647;
 
-const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.contact_phone,
+const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,${teamPhoneSql()} AS contact_phone,
                            (SELECT tm.leader_phone FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS leader_phone,
                            EXISTS(SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS has_leader,
                            t.availability,t.status,t.version,t.created_at,

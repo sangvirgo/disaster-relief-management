@@ -20,6 +20,7 @@ import { assertRequestPermission } from '../requests/request-scope';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
 import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 import { RequestResolutionLifecycleService } from '../resolution/request-resolution-lifecycle.service';
+import { teamPhoneSql } from '../teams/teams.helpers';
 
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
 const canReportOutcome = (status: string) => !terminalStatuses.has(status) && status !== 'RESOLVING';
@@ -425,7 +426,7 @@ export class TrackingService {
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
                FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress,
-              (SELECT json_build_object('name',t.name,'contact_phone',t.contact_phone)
+              (SELECT json_build_object('name',t.name,'contact_phone',${teamPhoneSql()})
                  FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
                 WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
                   AND m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')

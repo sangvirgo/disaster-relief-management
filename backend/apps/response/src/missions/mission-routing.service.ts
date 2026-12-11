@@ -20,6 +20,7 @@ import { RequestResolutionService } from '../resolution/request-resolution.servi
 import { RoadRouter } from './road-router';
 import { groupDiameterM, optimizeRoute, type RoutePoint } from './route-optimizer';
 import type { DraftPageDto, MissionDraftDto, RouteActionDto } from './mission-routing.dto';
+import { teamPhoneSql } from '../teams/teams.helpers';
 
 type Snapshot = RoutePoint & {
   people_affected?: number | undefined;
@@ -735,7 +736,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       [mission.team_id],
     );
     const [team] = await this.db.query(
-      `SELECT t.name,t.contact_phone,leader.user_id AS leader_id,leader.leader_phone
+      `SELECT t.name,${teamPhoneSql()} AS contact_phone,leader.user_id AS leader_id,leader.leader_phone
          FROM rescue_team t LEFT JOIN team_member leader
            ON leader.team_id=t.id AND leader.member_role='LEADER' AND leader.left_at IS NULL
         WHERE t.id=$1`,

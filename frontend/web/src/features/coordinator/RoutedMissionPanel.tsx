@@ -344,7 +344,7 @@ export function RoutedMissionPanel({
       {view.team && <dl className="mission-team-contact">
         <div><dt>Đội cứu hộ</dt><dd>{view.team.name}</dd></div>
         {view.team.leader_name && <div><dt>Đội trưởng</dt><dd>{view.team.leader_name}</dd></div>}
-        {view.team.contact_phone && <div><dt>Số điện thoại đội</dt><dd><a href={`tel:${view.team.contact_phone}`}>{view.team.contact_phone}</a></dd></div>}
+        {view.team.contact_phone && view.team.contact_phone !== view.team.leader_phone && <div><dt>Số điện thoại đội</dt><dd><a href={`tel:${view.team.contact_phone}`}>{view.team.contact_phone}</a></dd></div>}
         {view.team.leader_phone && <div><dt>Số điện thoại đội trưởng</dt><dd><a href={`tel:${view.team.leader_phone}`}>{view.team.leader_phone}</a></dd></div>}
       </dl>}
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}

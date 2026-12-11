@@ -66,3 +66,7 @@ export function validateExpectedVersion(actual: number, expected: number): void 
     throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: actual } });
   }
 }
+
+/** The number to call a team on: the leader's phone for a team with an account in the system, else the team's own. */
+export const teamPhoneSql = (alias = 't') => `CASE WHEN ${alias}.reporting_mode='APP' THEN COALESCE((SELECT lp.leader_phone FROM team_member lp
+  WHERE lp.team_id=${alias}.id AND lp.member_role='LEADER' AND lp.left_at IS NULL),${alias}.contact_phone) ELSE ${alias}.contact_phone END`;

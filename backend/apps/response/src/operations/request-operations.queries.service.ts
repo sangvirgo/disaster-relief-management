@@ -20,6 +20,7 @@ import type { OperationRequestRow, QueueRow, RequestEventRow, RequestOperationsC
 import { decisionView, eventView } from './request-operations.mapper';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { canAccessRequest } from '../requests/request-scope';
+import { teamPhoneSql } from '../teams/teams.helpers';
 
 type ScoredQueueRow = QueueRow & {
   reporter_outcome_json?: { event_type: 'REPORTER_SAFE' | 'REPORTER_SENT_BY_MISTAKE'; occurred_at: Date | string } | null;
@@ -193,7 +194,7 @@ export class RequestOperationsQueriesService {
         `SELECT id,status,mission_kind,created_at,team_id FROM mission_request_projection WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') ORDER BY created_at,id LIMIT 6`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT m.id,m.status,m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,t.contact_phone AS team_contact_phone,t.reporting_mode AS team_reporting_mode,m.suggested_team_id,m.override_reason,
+        `SELECT m.id,m.status,m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,${teamPhoneSql()} AS team_contact_phone,t.reporting_mode AS team_reporting_mode,m.suggested_team_id,m.override_reason,
                 EXISTS (SELECT 1 FROM mission_request_projection completed
                          WHERE completed.request_id=$1 AND completed.work_cycle=$2 AND completed.status='COMPLETED') AS has_completed_mission_in_current_cycle,
                 e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,coalesce(m.stop_outcome_note,e.outcome_note) AS last_outcome_note,e.recorded_basis,e.reported_by

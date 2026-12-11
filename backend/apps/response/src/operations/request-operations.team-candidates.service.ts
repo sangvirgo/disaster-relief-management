@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { ReporterSessionService, type ReporterSession } from '../requests/reporter-session';
-import { teamView, TeamRow } from '../teams/teams.helpers';
+import { teamView, TeamRow, teamPhoneSql } from '../teams/teams.helpers';
 import { TeamCandidatesQueryDto } from './request-operations.dto';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { dispatchReference, fitScore, rankTeamCandidates } from './request-operations.team-candidates.helpers';
@@ -54,7 +54,7 @@ export class RequestOperationsTeamCandidatesService {
            FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
           WHERE r.id=$1
        ), eligible AS (
-         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.contact_phone,t.availability,t.status,
+         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
                 t.version,t.created_at,leader.user_id AS leader_id,leader.leader_phone,
                 COALESCE((SELECT array_agg(ts.skill_code ORDER BY ts.skill_code) FROM team_skill ts WHERE ts.team_id=t.id),ARRAY[]::text[]) AS skills,
                 floor(extract(epoch FROM (q.query_time-p.captured_at)))::int AS position_age_s,

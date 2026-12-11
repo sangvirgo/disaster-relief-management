@@ -166,7 +166,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
         }),
       }} onSuccess={refresh} onStale={refresh} />}
-      {(isAdmin || (external && canManageExternal)) && <CommandForm key={`contact-${selected.id}-${selectedTeamVersion}`} spec={{
+      {(external ? isAdmin || canManageExternal : isAdmin && !selected.leader_phone) && <CommandForm key={`contact-${selected.id}-${selectedTeamVersion}`} spec={{
         title: 'Số điện thoại đội cứu hộ', successMessage: 'Đã cập nhật số điện thoại của đội.', service: 'response',
         path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,
         fields: [{
@@ -182,7 +182,8 @@ export function CoordinatorTeams({ user }: { user: Me }) {
         fields: [{
           name: 'leader_phone', label: 'Số điện thoại đội trưởng', initialValue: selected.leader_phone ?? '',
           validate: validTeamPhone, patternMessage: 'Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.',
-          hintFor: () => 'Số này hiển thị cho điều phối viên khi chọn đội. Để trống để gỡ số.',
+          hintFor: () => external ? 'Số này hiển thị cho điều phối viên khi chọn đội. Để trống để gỡ số.'
+            : 'Đây cũng là số của đội: điều phối viên và người theo dõi SOS nhìn thấy số này.',
         }],
         build: (values) => ({ leader_phone: normalizeTeamPhone(values.leader_phone) || null }),
       }} onSuccess={refresh} onStale={refresh} />}

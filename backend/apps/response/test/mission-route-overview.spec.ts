@@ -7,11 +7,11 @@ describe('mission route overview',()=>{
     const current=revision===1?initial:{...initial,stops:[{id:'b'}]};
     const query=jest.fn(async(sql:string)=>{
       if(sql.includes('SELECT m.*'))return [{id:'mission',team_id:'team',route_revision:revision,route_plan:current,status:'PARTIALLY_COMPLETED'}];
+      if(sql.includes('FROM rescue_team'))return [{name:'Cứu hộ Hà Tĩnh',contact_phone:'0900010000',leader_id:'leader',leader_phone:'0900010001'}];
       if(sql.includes('FROM team_member'))return [{member_role:'LEADER'}];
       if(sql.includes('FROM mission_route_revision'))return [{plan:initial}];
       if(sql.includes('FROM mission_stop'))return [{id:'a',kind:'SOS',status:'FAILED',location:{latitude:10.7,longitude:106.7}},{id:'b',kind:'SOS',status:'COMPLETED',location:{latitude:10.71,longitude:106.71}}];
       if(sql.includes('FROM team_position'))return [{latitude:10.7,longitude:106.7,captured_at:'2026-12-11T00:00:00Z'}];
-      if(sql.includes('FROM rescue_team'))return [{name:'Cứu hộ Hà Tĩnh',contact_phone:'0900010000',leader_id:'leader',leader_phone:'0900010001'}];
       throw new Error('Unexpected query');
     });
     const service=new MissionRoutingService({query} as never,{require:async()=>({userId:'leader',grants:[]}),lookupUsers:async()=>[{display_name:'Đội trưởng Hà Tĩnh'}]} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{} as never, {} as never);
