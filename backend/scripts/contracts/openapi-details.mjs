@@ -1832,12 +1832,16 @@ export function applyOpenApiDetails(document, service) {
       }
     }
     const candidate = document.components.schemas.TeamCandidate;
-    candidate.properties.leader_name = { anyOf: [text, { type: 'null' }], description: 'Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS.' };
-    candidate.properties.leader_phone = { ...teamContactPhone, description: 'Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS.' };
-    candidate.properties.fit_score = { type: 'integer', minimum: 0, maximum: 100 };
+    if (candidate?.properties) {
+      candidate.properties.leader_name = { anyOf: [text, { type: 'null' }], description: 'Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS.' };
+      candidate.properties.leader_phone = { ...teamContactPhone, description: 'Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS.' };
+      candidate.properties.fit_score = { type: 'integer', minimum: 0, maximum: 100 };
+    }
     const parameters = document.components.schemas.TeamCandidateParameters;
-    parameters.properties.reference_request_id = id;
-    parameters.properties.radius_m.maximum = 10_000;
+    if (parameters?.properties) {
+      parameters.properties.reference_request_id = id;
+      if (parameters.properties.radius_m) parameters.properties.radius_m.maximum = 10_000;
+    }
   }
   if (service === 'logistics') {
     document.components.parameters ??= {};
