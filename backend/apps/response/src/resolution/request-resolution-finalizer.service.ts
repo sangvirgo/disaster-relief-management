@@ -52,7 +52,7 @@ export class RequestResolutionFinalizer {
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS close_after_resolution,
               (SELECT (e.payload->>'automatic')::boolean FROM request_event e
-                WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'
+                WHERE e.request_id=i.request_id AND e.event_type IN ('RESOLUTION_INTENT_CREATED','CANCELLATION_INTENT_CREATED')
                   AND e.payload->>'intent_id'=i.id::text ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS automatic,
               (SELECT e.payload->>'outcome_basis' FROM request_event e
                 WHERE e.request_id=i.request_id AND e.event_type='RESOLUTION_INTENT_CREATED'

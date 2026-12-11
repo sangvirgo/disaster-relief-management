@@ -31,7 +31,7 @@ function fixture() {
   const service = new TrackingService({} as never,
     { execute: async (_source: unknown, command: { execute: (manager: unknown) => Promise<unknown> }) => command.execute(manager) } as never,
     { validTrackingSecret: () => true, trackingSecretHash: () => 'hash', forRequest: async () => ({ ...row }) } as never,
-    { optional: async () => null } as never, {} as never, {} as never);
+    { optional: async () => null } as never, {} as never, {} as never, {} as never);
   const update = (fields: Record<string, unknown>) => service.supplement('request', { expected_version: row.version, ...fields } as never, 'key', '01HJKMNPQR', 'secret', {} as never);
   return { manager, row, storedFacts, inserted, update };
 }

@@ -641,7 +641,7 @@ const responseDetails = {
   },
   responseTeamsTransferLeader: {
     parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
-    request: request(object({ user_id: id, expected_version: version }, ['user_id', 'expected_version'])),
+    request: request(object({ user_id: id, expected_version: version, contact_phone: { type: 'string', pattern: '^[+]?[0-9]{8,15}$' } }, ['user_id', 'expected_version'])),
     response: response(object({ team_id: id, leader_user_id: id, version }, ['team_id', 'leader_user_id', 'version'])),
   },
 };

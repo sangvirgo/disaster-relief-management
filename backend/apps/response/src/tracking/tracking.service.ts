@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48/technical/idempotency/idempotency';
@@ -19,6 +19,7 @@ import { assessmentFields, enqueueAiAdvisory } from '../ai/ai-advisory-input';
 import { assertRequestPermission } from '../requests/request-scope';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
 import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
+import { RequestResolutionLifecycleService } from '../resolution/request-resolution-lifecycle.service';
 
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
 const canReportOutcome = (status: string) => !terminalStatuses.has(status) && status !== 'RESOLVING';
@@ -54,6 +55,8 @@ export class TrackingService {
   // Lookups need the unguessable tracking code, so families sharing one IPv4 address get a generous budget.
   private readonly readRateLimiter = new TrackingReadRateLimiter(30, 300);
 
+  private readonly logger = new Logger('TrackingService');
+
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly idempotency: IdempotencyService,
@@ -61,6 +64,7 @@ export class TrackingService {
     private readonly sessions: ReporterSessionService,
     @Inject(REQUEST_INTAKE_CONFIG) private readonly _config: RequestIntakeConfig,
     private readonly operations: RequestOperationsService,
+    private readonly lifecycle: RequestResolutionLifecycleService,
   ) {}
 
   async track(
@@ -252,7 +256,7 @@ export class TrackingService {
     const ownerId = session?.userId;
     await this.access.forRequest(requestId, trackingCode, this.dataSource, false, ownerId);
     const eventType = reporterOutcomeEvents[dto.outcome];
-    return this.idempotency.execute(this.dataSource, {
+    const result = await this.idempotency.execute<ReportOutcomeDto>(this.dataSource, {
       scopeKey: `response.requests.report-outcome:${requestId}`,
       command: 'response.requests.report-outcome',
       key,
@@ -307,6 +311,12 @@ export class TrackingService {
         return { outcome: dto.outcome };
       },
     });
+    // "Đã an toàn" closes the SOS. The report is already saved, so a failure here only leaves it to the coordinators.
+    if (dto.outcome === 'SAFE') {
+      try { await this.lifecycle.cancelForSafeReport(requestId); }
+      catch (error) { this.logger.warn(`Safe report close deferred (${error instanceof AppError ? error.code : 'UNEXPECTED'}) for request ${requestId}`); }
+    }
+    return result;
   }
 
   async claim(

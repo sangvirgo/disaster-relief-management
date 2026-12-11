@@ -22,6 +22,7 @@ type CandidatePage = { items: Candidate[]; cursor?: string; more: boolean };
 export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onCloseAdd, readOnly = false, canTransferLeader = false, teamVersion = 0, onTeamChanged }: { readOnly?: boolean; canTransferLeader?: boolean; teamId: string; teamVersion?: number; onManageChange: (allowed: boolean) => void; addOpen: boolean; onOpenAdd: () => void; onCloseAdd: () => void; onTeamChanged?: (version?: number) => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [leaderPhone, setLeaderPhone] = useState('');
   const [currentTeamVersion, setCurrentTeamVersion] = useState(teamVersion);
   const [memberCursor, setMemberCursor, prevMembers, memberPage] = useCursorNav<string>('');
   const [memberNext, setMemberNext] = useState('');
@@ -218,6 +219,10 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
 
   async function transferLeader(member: Member) {
     if (!canTransferLeader || !canManage || member.member_role !== 'MEMBER' || busyId) return;
+    if (leaderPhone.trim() && !/^\+?[0-9]{8,15}$/.test(leaderPhone.trim())) {
+      setError('Số điện thoại đội trưởng mới phải có 8 đến 15 chữ số.');
+      return;
+    }
     if (!(await confirmAction(`Đặt ${member.display_name} làm trưởng đội? Trưởng đội hiện tại sẽ trở thành thành viên thường; sau đó bạn có thể đưa người đó ra khỏi đội.`))) return;
     if (!Number.isInteger(currentTeamVersion) || currentTeamVersion < 1) {
       setError('Chưa tải được phiên bản đội. Hãy làm mới danh sách đội rồi thử lại.');
@@ -235,10 +240,11 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
         'response', `/teams/${teamId}/leader`, {
           method: 'POST',
           idempotencyKey: pending.key,
-          body: { user_id: member.user_id, expected_version: currentTeamVersion },
+          body: { user_id: member.user_id, expected_version: currentTeamVersion, ...(leaderPhone.trim() ? { contact_phone: leaderPhone.trim() } : {}) },
         }
       );
       pendingLeaderTransfer.current = null;
+      setLeaderPhone('');
       setCurrentTeamVersion(result.version);
       setMemberCursor('');
       setRevision((value) => value + 1);
@@ -276,6 +282,11 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
     {loading && <p role="status">Đang tải thành viên…</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
     {!loading && !error && members.length === 0 && <p className="empty">Đội chưa có thành viên trong danh sách.</p>}
+    {canManage && canTransferLeader && members.some((member) => member.member_role === 'MEMBER') && <label>Số điện thoại đội trưởng mới
+      <input type="tel" value={leaderPhone} onChange={(event) => { setLeaderPhone(event.target.value); pendingLeaderTransfer.current = null; setError(''); }} />
+      <small>Nhập trước khi bấm “Đặt làm trưởng đội”. Số này thay số đang chia sẻ của đội.</small>
+      {!leaderPhone.trim() && <small className="field-error">Chưa nhập số mới: đội vẫn hiển thị số của đội trưởng cũ.</small>}
+    </label>}
     <div className="team-member-list">
       {members.map((member) => <article className="team-member-row" key={member.user_id}>
         <div className="team-member-avatar" aria-hidden="true">{member.display_name.trim().charAt(0).toLocaleUpperCase('vi')}</div>

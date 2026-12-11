@@ -11599,6 +11599,10 @@
                   },
                   "expected_version": {
                     "type": "integer"
+                  },
+                  "contact_phone": {
+                    "type": "string",
+                    "pattern": "^[+]?[0-9]{8,15}$"
                   }
                 },
                 "required": [

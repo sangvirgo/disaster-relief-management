@@ -49,7 +49,7 @@ function TeamFacts({ team }: { team: Team }) {
         {team.position?.source && <small>{POSITION_SOURCE[team.position.source] ?? 'Nguồn khác'}{team.position.accuracy_m ? ` · sai số ~${Math.round(team.position.accuracy_m)} m` : ''}</small>}
       </dd></div>
       {team.external_contact_note && <div className="team-facts__wide"><dt>Đầu mối liên lạc</dt><dd>{team.external_contact_note}</dd></div>}
-      {team.contact_phone && <div><dt>Số điện thoại chia sẻ khi theo dõi SOS</dt><dd>{team.contact_phone}</dd></div>}
+      <div><dt>Số điện thoại đội</dt><dd>{team.contact_phone ? <a href={`tel:${team.contact_phone}`}>{team.contact_phone}</a> : <span className="field-error">Chưa có số điện thoại</span>}</dd></div>
     </dl>
   </section>;
 }

@@ -36,6 +36,7 @@ import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { VerifyPriorityAction } from './VerifyPriorityAction';
 import { reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
+import { UnmetNeedNotice } from './UnmetNeedNotice';
 import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from './missionSummary';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
@@ -173,6 +174,7 @@ type Detail = QueueItem & {
       created_at: string;
       team_id: string;
       team_name: string;
+      team_contact_phone?: string | null;
       team_reporting_mode?: string;
       suggested_team_id?: string | null;
       override_reason?: string | null;
@@ -571,6 +573,11 @@ function claimActive(detail: Pick<Detail, 'handled_at'>): boolean {
 
 function claimBlockedBy(detail: Pick<Detail, 'handled_by' | 'handled_at'>, currentUserId: string): boolean {
   return Boolean(detail.handled_by) && detail.handled_by !== currentUserId && claimActive(detail);
+}
+
+/** The rescue team's line, so a coordinator can call them from the SOS. */
+function TeamPhone({ phone }: { phone?: string | null }) {
+  return <small>{phone ? <a href={`tel:${phone}`}>Gọi đội {phone}</a> : <span className="field-error">Đội chưa có số điện thoại</span>}</small>;
 }
 
 export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnassigned = false,
@@ -1470,6 +1477,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     detail.needs_relief_supplies,
                   )}</p>
                 )}
+              {completedInCurrentCycle && !detail.active_missions?.items.length && detail.needs_relief_supplies &&
+                !['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (
+                  <UnmetNeedNotice requestId={detail.id} workCycle={detail.work_cycle ?? 1} />
+                )}
               {activeTab !== 'dispatch' && unreviewedFailures.length > 0 && <p className="notice warning" role="status">
                 Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
               </p>}
@@ -1984,7 +1995,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <thead><tr><th scope="col">Đội / nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm giao</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>{detail.active_missions.items.slice(Number(activeOffset || 0), Number(activeOffset || 0) + LIST_PAGE_SIZE).map(m => <Fragment key={m.id}>
                     <tr id={`active-mission-${m.id}`}>
-                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>{missionCode(m.id)}</small></th>
+                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>{missionCode(m.id)}</small>
+                        <TeamPhone phone={detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_contact_phone} /></th>
                       <td><StatusBadge status={m.status} /></td><td>{timeLabel(m.created_at)}</td>
                       <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} revision={revision} onSuccess={done} onStale={refreshAfterConflict} /></div></td>
                     </tr>
@@ -2025,6 +2037,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                             <th scope="row">
                               {mission.team_name}
                               <small>{missionCode(mission.id)} · {label(mission.mission_kind)}</small>
+                              <TeamPhone phone={mission.team_contact_phone} />
                             </th>
                             <td>
                               {label(mission.status)}

@@ -12,7 +12,7 @@ function service(evidenceRows: unknown[]) {
     return [];
   });
   const access = { byTrackingCode: jest.fn().mockResolvedValue(row) };
-  const instance = new TrackingService({ query } as never, {} as never, access as never, guestSessions as never, {} as never, {} as never);
+  const instance = new TrackingService({ query } as never, {} as never, access as never, guestSessions as never, {} as never, {} as never, {} as never);
   return { instance, query };
 }
 
@@ -21,7 +21,7 @@ describe('tracking view evidence', () => {
     const query = jest.fn(async (sql: string) => sql.includes('first_verified_description')
       ? [{ first_verified_description: 'Có 12 người cần giúp.', rescue_progress: { active: 0, completed: 1 }, staff_note: 'private' }] : []);
     const access = { byTrackingCode: jest.fn().mockResolvedValue({ ...row, description: 'Có 14 người, đi vào phía sau nhà.' }) };
-    const instance = new TrackingService({ query } as never, {} as never, access as never, guestSessions as never, {} as never, {} as never);
+    const instance = new TrackingService({ query } as never, {} as never, access as never, guestSessions as never, {} as never, {} as never, {} as never);
     const view = await instance.track('01HJKMNPQR', { ip: '203.0.113.92', socket: {} } as never);
     expect(view.current_description).toBe('Có 14 người, đi vào phía sau nhà.');
     expect(view.first_verified_description).toBe('Có 12 người cần giúp.');

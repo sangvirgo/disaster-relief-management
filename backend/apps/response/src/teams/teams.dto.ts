@@ -115,6 +115,10 @@ export class TransferTeamLeaderDto {
   @IsUUID('all')
   user_id!: string;
 
+  /** The new leader's line. Replaces the team's number so callers do not reach the previous leader. */
+  @IsOptional() @IsString() @Matches(teamPhonePattern)
+  declare contact_phone?: string;
+
   @Type(() => Number) @IsInt() @Min(1)
   expected_version!: number;
 }

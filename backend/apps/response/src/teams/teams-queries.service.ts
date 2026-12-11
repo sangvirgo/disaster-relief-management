@@ -158,7 +158,7 @@ export class TeamsQueriesService {
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
       items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant),
-        !query.eligible_for_request_id && canPublishTeamContact(row, session.grants)),
+        !query.eligible_for_request_id && (canReadAllTeams || canPublishTeamContact(row, session.grants))),
         ...(row.distance_m != null ? { distance_m: row.distance_m }
           : distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
         ...(skillByTeam.has(row.id) ? { skill_eligible: skillByTeam.get(row.id) } : {}) })),
@@ -192,7 +192,7 @@ export class TeamsQueriesService {
       if (!members.length) throw new AppError('FORBIDDEN', { status: 403 });
       ownLeader = members[0]?.member_role === 'LEADER';
     }
-    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, canPublishTeamContact(row, session.grants));
+    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, coordinatorRead || canPublishTeamContact(row, session.grants));
   }
 
   async findTeam(queryable: Pick<DataSource | EntityManager, 'query'>, teamId: string, lock = false): Promise<TeamRow | undefined> {

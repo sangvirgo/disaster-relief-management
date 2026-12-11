@@ -19,7 +19,7 @@ function makeService(rows: unknown[]) {
     byTrackingCode: jest.fn().mockRejectedValue({ code: 'NOT_FOUND', status: 404 }),
   };
   return {
-    service: new TrackingService(dataSource as never, {} as never, access as never, sessions as never, {} as never, {} as never),
+    service: new TrackingService(dataSource as never, {} as never, access as never, sessions as never, {} as never, {} as never, {} as never),
     dataSource,
     access,
     sessions,

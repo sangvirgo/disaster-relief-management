@@ -35,8 +35,9 @@ function fixture(status = 'IN_PROGRESS') {
     ]),
   };
   const access = new ReporterAccessService(dataSource as never);
-  const service = new TrackingService(dataSource as never, idempotency as never, access, sessions as never, {} as never, {} as never);
-  return { service, query, sessions };
+  const lifecycle = { cancelForSafeReport: jest.fn(async () => true) };
+  const service = new TrackingService(dataSource as never, idempotency as never, access, sessions as never, {} as never, {} as never, lifecycle as never);
+  return { service, query, sessions, lifecycle };
 }
 
 it('records that the reporter is safe, preserving an accepted mission and alerting only scoped coordinators', async () => {
@@ -114,4 +115,21 @@ it('refuses a second, different outcome for the same work cycle with a Vietnames
   expect(failure).toMatchObject({ code: 'REPORTER_OUTCOME_CONFLICT', status: 409 });
   expect((failure as AppError).userMessage).toContain('Đã an toàn');
   expect(query.mock.calls.some(([sql]) => sql.includes('INSERT'))).toBe(false);
+});
+
+it('closes the SOS when the reporter says they are safe, but not for a mistaken report', async () => {
+  const safe = fixture();
+  await safe.service.reportOutcome(requestId, { outcome: 'SAFE' }, 'test-key', code, request);
+  expect(safe.lifecycle.cancelForSafeReport).toHaveBeenCalledWith(requestId);
+
+  const mistake = fixture();
+  await mistake.service.reportOutcome(requestId, { outcome: 'SENT_BY_MISTAKE' }, 'test-key', code, request);
+  expect(mistake.lifecycle.cancelForSafeReport).not.toHaveBeenCalled();
+});
+
+it('keeps the safe report when closing fails', async () => {
+  const { service, lifecycle } = fixture();
+  lifecycle.cancelForSafeReport.mockRejectedValue(new AppError('IDENTITY_UNAVAILABLE', { status: 503 }));
+  await expect(service.reportOutcome(requestId, { outcome: 'SAFE' }, 'test-key', code, request))
+    .resolves.toMatchObject({ value: { outcome: 'SAFE' } });
 });

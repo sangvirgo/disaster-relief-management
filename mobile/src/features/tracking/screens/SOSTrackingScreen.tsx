@@ -676,6 +676,13 @@ export const SOSTrackingScreen: React.FC = () => {
 
   const reportOutcome = async (outcome: ReporterOutcome) => {
     if (!data || outcomeBusy) return;
+    // "Đã an toàn" closes the SOS at once, so one accidental tap must not stop the rescue.
+    if (outcome === 'SAFE' && !(await new Promise<boolean>((resolve) => Alert.alert(
+      'Xác nhận đã an toàn',
+      'SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.',
+      [{ text: 'Quay lại', style: 'cancel', onPress: () => resolve(false) }, { text: 'Tôi đã an toàn', onPress: () => resolve(true) }],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    )))) return;
     setOutcomeBusy(true);
     setOutcomeFeedback(null);
     try {
@@ -683,7 +690,7 @@ export const SOSTrackingScreen: React.FC = () => {
       await ResponseApi.reportOutcome(data.id, data.tracking_code, outcome, key);
       delete outcomeKeys.current[outcome];
       setOutcomeExpanded(false);
-      setOutcomeFeedback({ text: 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.', error: false });
+      setOutcomeFeedback({ text: outcome === 'SAFE' ? 'Đã ghi nhận bạn an toàn. SOS đang được đóng.' : 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.', error: false });
       await fetchTrackingData(data.tracking_code);
     } catch (error) {
       setOutcomeFeedback({ text: getApiErrorMessage(error, 'Chưa gửi được thông báo. Hãy thử lại.'), error: true });
@@ -858,7 +865,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 <Text style={styles.copyBtnText}>Báo gửi nhầm hoặc đã an toàn</Text>
               </TouchableOpacity>
               {outcomeExpanded && <>
-                <Text style={styles.duplicateText}>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.</Text>
+                <Text style={styles.duplicateText}>“Đã an toàn” sẽ đóng SOS ngay. “Gửi nhầm” sẽ được điều phối viên kiểm tra.</Text>
                 <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
                   onPress={() => void reportOutcome('SENT_BY_MISTAKE')}><Text style={styles.copyBtnText}>Tôi đã gửi nhầm</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}

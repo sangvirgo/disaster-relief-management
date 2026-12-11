@@ -2109,6 +2109,7 @@ export interface operations {
                             opened_at?: string;
                             resolved_at?: string | null;
                             recount_matched?: boolean | null;
+                            recount_allowed_by_me?: boolean;
                             public_code?: string;
                             /** Format: uuid */
                             drive_id?: string;

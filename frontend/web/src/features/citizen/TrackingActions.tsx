@@ -14,6 +14,7 @@ import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { toast } from '../../components/toast';
 import { trackingLocationChanged } from './trackingInput';
 import { outcomeMessageForStatus } from './trackingOutcomeMessage';
+import { confirmAction } from '../../components/confirmAction';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'] & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
@@ -246,6 +247,8 @@ export function TrackingActions({
     }
   }
   async function reportOutcome(outcome: ReporterOutcome) {
+    // "Đã an toàn" closes the SOS at once, so one accidental tap must not stop the rescue.
+    if (outcome === 'SAFE' && !await confirmAction('Xác nhận bạn đã an toàn? SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.')) return;
     setBusy(true);
     setOutcomeMessage('');
     try {
@@ -258,7 +261,9 @@ export function TrackingActions({
       });
       delete outcomeKeys.current[outcome];
       setSentOutcome(outcome);
-      setOutcomeMessage('Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.');
+      setOutcomeMessage(outcome === 'SAFE'
+        ? 'Đã ghi nhận bạn an toàn. SOS đang được đóng.'
+        : 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.');
       await onUpdated().catch(() => undefined);
     } catch (cause) {
       setOutcomeMessage(cause instanceof Error ? cause.message : 'Chưa gửi được thông báo. Hãy thử lại.');
@@ -273,7 +278,7 @@ export function TrackingActions({
       </p>}
       {!recordedOutcome && tracking.can_report_outcome && <details className="tracking-outcome">
         <summary>Báo gửi nhầm hoặc đã an toàn</summary>
-        <p>Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS. Mỗi hồ sơ chỉ ghi nhận một lần.</p>
+        <p>Báo “Đã an toàn” sẽ đóng SOS ngay. Báo “Gửi nhầm” sẽ được điều phối viên kiểm tra. Mỗi hồ sơ chỉ ghi nhận một lần.</p>
         <div className="tracking-outcome__buttons">
           <button type="button" className="button secondary" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy}>Tôi đã gửi nhầm</button>
           <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy}>Đã an toàn</button>

@@ -2468,6 +2468,7 @@ export interface components {
                     reported_by?: string | null;
                 }[];
                 more: boolean;
+                has_completed_mission_in_current_cycle: boolean;
             };
             ai_advisory?: null | {
                 /** Format: uuid */
@@ -7552,6 +7553,7 @@ export interface operations {
                     /** Format: uuid */
                     user_id: string;
                     expected_version: number;
+                    contact_phone?: string;
                 };
             };
         };

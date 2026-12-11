@@ -168,9 +168,10 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
       {fieldError('leader_user_id') && <small className="field-error">{fieldError('leader_user_id')}</small>}
     </label>
       : <label>Đầu mối liên hệ *<textarea required maxLength={1000} value={contactNote} onChange={(e) => { setContactNote(e.target.value); changed(); }} />{fieldError('external_contact_note') && <small className="field-error">{fieldError('external_contact_note')}</small>}</label>}
-    <label>Số điện thoại chia sẻ khi theo dõi SOS
+    <label>{reportingMode === 'APP' ? 'Số điện thoại đội trưởng' : 'Số điện thoại đội'}
       <input type="tel" value={contactPhone} aria-invalid={Boolean(phoneError)} onChange={(e) => { setContactPhone(e.target.value); changed(); }} />
-      <small>Người theo dõi SOS thấy số này sau khi đội nhận nhiệm vụ.</small>
+      <small>Điều phối viên và người theo dõi SOS dùng số này để gọi đội.</small>
+      {!contactPhone.trim() && <small className="field-error">Chưa có số điện thoại: người dân và điều phối viên sẽ không gọi được đội.</small>}
       {phoneError && <small className="field-error" role="alert">{phoneError}</small>}
     </label>
     <div className="team-create-skills"><h4>Kỹ năng của đội</h4>

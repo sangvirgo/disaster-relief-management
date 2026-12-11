@@ -1,3 +1,4 @@
+import { hasPermission } from '@c48/identity-contracts/permissions';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -77,6 +78,38 @@ export class RequestResolutionLifecycleService {
       catch (error) { this.logDeferred(operationId, error); }
     }
     return result;
+  }
+
+  /**
+   * A reporter's "Đã an toàn" closes the SOS at once: the normal cancellation (missions cancelled, held goods released),
+   * recorded under a coordinator who may cancel it. Returns false when there is nothing to close.
+   */
+  async cancelForSafeReport(requestId: string): Promise<boolean> {
+    const [preflight] = await this.dataSource.query(
+      'SELECT campaign_id,handled_by FROM assistance_request WHERE id=$1', [requestId],
+    ) as Array<{ campaign_id: string | null; handled_by: string | null }>;
+    if (!preflight) return false;
+    const grants = (await this.sessions.requestCoordinatorGrants(preflight.campaign_id))
+      .filter((grant) => hasPermission([grant], 'REQUEST_CANCEL', { campaignId: preflight.campaign_id }));
+    const actor = grants.find((grant) => grant.user_id === preflight.handled_by) ?? grants[0];
+    if (!actor) return false;
+    const session = { userId: actor.user_id, grants: grants.filter((grant) => grant.user_id === actor.user_id) } as ReporterSession;
+    const operationId = await this.dataSource.transaction(async (manager) => {
+      const [row] = await manager.query(
+        'SELECT status,version,work_cycle FROM assistance_request WHERE id=$1 FOR UPDATE', [requestId],
+      ) as Array<{ status: string; version: number; work_cycle: number }>;
+      if (!row || ['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(row.status)) return null;
+      const outcome = await latestReporterOutcome(manager, requestId, row.work_cycle);
+      if (outcome?.event_type !== 'REPORTER_SAFE') return null;
+      const created = await this.createCancellationIntent(
+        manager, requestId, Number(row.version), 'Người báo xác nhận đã an toàn.', session, true,
+      );
+      return String(created.value.operation_id);
+    });
+    if (!operationId) return false;
+    try { await this.finalizer.completePending(operationId); }
+    catch (error) { this.logDeferred(operationId, error); }
+    return true;
   }
 
   async abortForRequest(requestId: string, dto: RequestVersionReasonDto, key: string, request: OperationRequest): Promise<IdempotentResult<Record<string, unknown>>> {
@@ -227,6 +260,7 @@ export class RequestResolutionLifecycleService {
 
   private async createCancellationIntent(
     manager: EntityManager, requestId: string, expectedVersion: number, reason: string, session: ReporterSession,
+    automatic = false,
   ): Promise<IdempotentOutcome<Record<string, unknown>>> {
     const rows = await manager.query(
       `SELECT id,status,version,work_cycle,campaign_id,reporter_user_id,logistics_admitted_at
@@ -266,7 +300,7 @@ export class RequestResolutionLifecycleService {
     await manager.query(
       `INSERT INTO request_event (request_id,actor_user_id,event_type,visibility,from_status,to_status,reason,payload)
        VALUES ($1,$2,'CANCELLATION_INTENT_CREATED','STAFF',$3,'RESOLVING',$4,$5::jsonb)`,
-      [requestId, session.userId, row.status, reason, JSON.stringify({ intent_id: intent.id })],
+      [requestId, session.userId, row.status, reason, JSON.stringify({ intent_id: intent.id, ...(automatic ? { automatic: true } : {}) })],
     );
     return { status: 202, value: { operation_id: intent.id, state: 'PENDING' }, resource: { type: 'resolution_intent', id: intent.id } };
   }
