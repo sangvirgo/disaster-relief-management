@@ -11,6 +11,7 @@ import { MissionProgress } from './MissionProgress';
 import { RouteSupplyRequest } from './RouteSupplyRequest';
 import { StatusBadge } from '../../components/StatusBadge';
 import { loadTeamReporter, saveTeamReporter } from './teamReporter';
+import { timeLabel } from '../../i18n/labels';
 import './mission-planner.css';
 
 type Stop = {
@@ -42,6 +43,7 @@ type View = {
   can_closeout: boolean;
   can_manage: boolean;
   on_behalf: boolean;
+  team_position?: { latitude: number; longitude: number; captured_at: string } | null;
   stops: Stop[];
   route: {
     origin?: { latitude: number; longitude: number };
@@ -97,11 +99,9 @@ function SupplyLines({ lines }: { lines: NonNullable<Supply['lines']> }) {
 export function RoutedMissionPanel({
   missionId,
   onChange,
-  compact = false,
 }: {
   missionId: string;
   onChange: () => void;
-  compact?: boolean;
 }) {
   const [view, setView] = useState<View | null>(null);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -146,7 +146,7 @@ export function RoutedMissionPanel({
       live = false;
       clearInterval(timer);
     };
-  }, [missionId, revision, compact]);
+  }, [missionId, revision]);
   const current = view?.stops.find((s) => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(s.status));
   async function act(action: string) {
     if (!view || busy) return;
@@ -242,10 +242,6 @@ export function RoutedMissionPanel({
       setRevision((value) => value + 1); onChange();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa gửi được yêu cầu trả hàng.'); }
     finally { setBusy(false); }
-  }
-  function openRoute() {
-    const url=new URL(location.href);url.searchParams.set('mission_route',missionId);
-    history.replaceState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));
   }
   if (!view) return <p role="status">{loadError || 'Đang tải tuyến nhiệm vụ…'}</p>;
   const terminal = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'DECLINED', 'CANCELLED'].includes(
@@ -351,12 +347,10 @@ export function RoutedMissionPanel({
       {terminal && supplies.some(supply => supply.lines?.some(line => Number(line.shortfall_quantity) > 0)) && <p className="notice warning" role="status">Chuyến giao đã kết thúc nhưng vẫn còn hàng chưa cấp đủ. Xem số lượng còn thiếu trong chi tiết tuyến và bố trí hỗ trợ tiếp.</p>}
       {refusedSupply && !pickupComplete && <p className="notice warning" role="status">Kho chưa giao được hàng: {refusedSupply.cancel_reason}. Có thể gửi lại yêu cầu hoặc ghi lý do và báo không lấy được hàng để tiếp tục cứu hộ. Nhu cầu hàng chưa được đáp ứng vẫn cần xử lý sau.</p>}
 
-      {(compact || (terminal && view.can_closeout && openClosableStops.length > 0)) && <div className="mission-planner__summary-actions">
-        {compact && <button type="button" className="button secondary" onClick={openRoute}>{terminal ? 'Xem tuyến và kết quả từng điểm' : 'Xem tuyến và cập nhật từng điểm'}</button>}
-        {terminal && view.can_closeout && openClosableStops.length > 0 && <button type="button" className="button primary" disabled={busy} onClick={()=>void closeout()}>{busy ? 'Đang kết thúc…' : 'Kết thúc xử lý nhiệm vụ'}</button>}
+      {terminal && view.can_closeout && openClosableStops.length > 0 && <div className="mission-planner__summary-actions">
+        <button type="button" className="button primary" disabled={busy} onClick={()=>void closeout()}>{busy ? 'Đang kết thúc…' : 'Kết thúc xử lý nhiệm vụ'}</button>
       </div>}
       {terminal && progress.failed > 0 && !closeoutDone && <p className="muted">SOS không hoàn thành được trả về hàng đợi ngay khi báo thất bại nếu không còn đội khác đang xử lý.</p>}
-      {!compact && <>
       {!terminal && !routeReady && (
         <div className={view.route_state === 'FAILED' ? 'notice error' : 'notice'} role="status">
           {view.route_state === 'FAILED' ? (
@@ -389,7 +383,10 @@ export function RoutedMissionPanel({
       )}
       {mapRoute && (routeReady || terminal) && (
         <>
-          <MissionRouteMap route={mapRoute} />
+          <MissionRouteMap route={mapRoute} teamPosition={terminal ? null : view.team_position} />
+          {!terminal && <p className="muted">{view.team_position
+            ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
+            : 'Đội chưa gửi vị trí.'}</p>}
           <div className="mission-map-legend">{terminal && <><span>● Hoàn thành</span><span>● Không hoàn thành</span></>}<span>● Chưa xử lý</span>{mapRoute.stops.some(stop => stop.kind === 'WAREHOUSE') && <span>● Kho</span>}</div>
           <p>
             {terminal && view.route_revision>1 ? 'Tuyến được giao ban đầu · ' : ''}
@@ -408,7 +405,7 @@ export function RoutedMissionPanel({
             className="button primary"
             target="_blank"
             rel="noopener noreferrer"
-            href={`https://www.google.com/maps/dir/?api=1${view.route?.origin ? `&origin=${view.route.origin.latitude},${view.route.origin.longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
+            href={`https://www.google.com/maps/dir/?api=1${(view.team_position ?? view.route?.origin) ? `&origin=${(view.team_position ?? view.route!.origin!).latitude},${(view.team_position ?? view.route!.origin!).longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
           >
             Chỉ đường đến đây ↗
           </a>
@@ -622,7 +619,6 @@ export function RoutedMissionPanel({
         }))}
       /></div>
 
-      </>}
     </section>
   );
 }

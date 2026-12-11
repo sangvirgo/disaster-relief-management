@@ -10,12 +10,14 @@ describe('mission route overview',()=>{
       if(sql.includes('FROM team_member'))return [{member_role:'LEADER'}];
       if(sql.includes('FROM mission_route_revision'))return [{plan:initial}];
       if(sql.includes('FROM mission_stop'))return [{id:'a',kind:'SOS',status:'FAILED',location:{latitude:10.7,longitude:106.7}},{id:'b',kind:'SOS',status:'COMPLETED',location:{latitude:10.71,longitude:106.71}}];
+      if(sql.includes('FROM team_position'))return [{latitude:10.7,longitude:106.7,captured_at:'2026-12-11T00:00:00Z'}];
       throw new Error('Unexpected query');
     });
     const service=new MissionRoutingService({query} as never,{require:async()=>({userId:'leader',grants:[]})} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{} as never, {} as never);
     const result=await service.route('mission',{} as never);
     expect(result.initial_route).toEqual(initial);
     expect(result.route).toEqual(current);
+    expect(result.team_position).toMatchObject({latitude:10.7,longitude:106.7});
     expect(result.stops.map(s=>s.status)).toEqual(['FAILED','COMPLETED']);
     expect(query.mock.calls.filter(([sql])=>sql.includes('mission_route_revision'))).toHaveLength(revision===1?0:1);
   });

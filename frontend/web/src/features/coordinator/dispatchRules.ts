@@ -2,13 +2,12 @@ type Needs = { campaign_id?: string | null; needs_rescue?: boolean | null; needs
 type Point = { latitude: number; longitude: number };
 
 /**
- * A rescue goes straight to the team. A route is only computed when there is an order to decide: two or more SOS, or one
- * delivery-only SOS (warehouse, then SOS). Routes require a campaign.
+ * One SOS and a group follow the same flow: pick a team, compute the route, offer it. A single SOS may still be offered
+ * without a route when routing is not possible. Routes require a campaign.
  */
 export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boolean): boolean {
   if (!anchor.campaign_id) return false;
-  if (selectedCount > 1) return true;
-  return !forceDirect && Boolean(anchor.needs_relief_supplies) && anchor.needs_rescue === false;
+  return selectedCount > 1 || !forceDirect;
 }
 
 /** One mission carries at most one P1 SOS. */

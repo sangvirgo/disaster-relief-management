@@ -298,7 +298,7 @@ export function MissionPlanner<T extends RouteTeam>({
           SOS cần hàng cứu trợ. Đội dùng ứng dụng gửi yêu cầu và lấy hàng tại kho sau khi nhận; đội ngoài hệ thống tự lo vật tư.
         </p>
       )}
-      {anchor.needs_relief_supplies && !anchor.needs_rescue && selected.length === 1 && anchor.campaign_id && (
+      {selected.length === 1 && anchor.campaign_id && (
         <label className="mission-planner__direct">
           <input type="checkbox" checked={forceDirect} onChange={(e) => setForceDirect(e.target.checked)} />
           Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
@@ -412,6 +412,7 @@ export function MissionPlanner<T extends RouteTeam>({
             {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.'
               : !chosenTeam ? 'Chọn đội để tính tuyến.'
               : chosenTeam.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống tự lo vật tư: tuyến đi thẳng tới SOS, không ghé kho.'
+              : selected.length === 1 ? 'Tuyến đi từ vị trí đội tới SOS; tính xong hệ thống giao nhiệm vụ ngay.'
               : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
           </p>
           {requiresOverride && !prepared && (

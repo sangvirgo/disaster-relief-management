@@ -293,6 +293,7 @@ export interface MissionRouteView {
   can_closeout: boolean;
   on_behalf: boolean;
   team_id: string;
+  team_position?: { latitude: number; longitude: number; captured_at: string } | null;
   route: MissionRoutePlan | null;
   initial_route?: MissionRoutePlan | null;
   stops: MissionRouteStop[];

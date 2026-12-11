@@ -7,8 +7,9 @@ import { MISSION_STOP_STATUS_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 
 interface MissionRouteMapCardProps {
-  view: MissionRouteView;
+  view: Pick<MissionRouteView, 'stops' | 'route' | 'team_position'>;
   currentStopId?: string | null;
+  title?: string;
 }
 
 function formatDistanceKm(meters?: number): string {
@@ -26,6 +27,7 @@ function formatDurationMin(seconds?: number): string {
 export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   view,
   currentStopId,
+  title = 'Bản đồ tuyến đường SOS',
 }) => {
   const [expanded, setExpanded] = useState(true);
 
@@ -63,6 +65,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
         : stopsPayload.map((s) => [s.lat, s.lng]);
 
     const stopsJson = JSON.stringify(stopsPayload);
+    const teamJson = JSON.stringify(view.team_position ? [view.team_position.latitude, view.team_position.longitude] : null);
     const routeJson = JSON.stringify(routeCoords);
 
     return `<!DOCTYPE html>
@@ -114,6 +117,14 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
         .addTo(map);
     });
 
+    var team = ${teamJson};
+    if (team) {
+      boundsPoints.push(team);
+      L.circleMarker(team, { radius: 9, color: '#fff', weight: 3, fillColor: '#7C3AED', fillOpacity: 1 })
+        .bindTooltip('Đội đang ở đây', { permanent: true, direction: 'right' })
+        .addTo(map);
+    }
+
     if (boundsPoints.length > 1) {
       map.fitBounds(boundsPoints, { padding: [26, 26], maxZoom: 15 });
     } else if (boundsPoints.length === 1) {
@@ -124,7 +135,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   </script>
 </body>
 </html>`;
-  }, [currentStopId, view.route, view.stops]);
+  }, [currentStopId, view.route, view.stops, view.team_position]);
 
   if (!view.stops || view.stops.length === 0) return null;
 
@@ -141,7 +152,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
       >
         <View style={styles.headerLeft}>
           <MapIcon size={16} color={THEME.colors.primary.main} />
-          <Text style={styles.title}>Bản đồ tuyến đường SOS</Text>
+          <Text style={styles.title}>{title}</Text>
           {summaryText ? (
             <View style={styles.metaPill}>
               <Text style={styles.metaPillText}>{summaryText}</Text>

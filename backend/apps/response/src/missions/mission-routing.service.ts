@@ -637,6 +637,12 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       WHERE s.mission_id=$1 ORDER BY s.sequence`,
       [id],
     );
+    // The team's latest reported position, so the map follows the team and not only the planned origin.
+    const [teamPosition] = await this.db.query(
+      `SELECT ST_Y(location::geometry) AS latitude,ST_X(location::geometry) AS longitude,captured_at
+       FROM team_position WHERE team_id=$1`,
+      [mission.team_id],
+    );
     return {
       mission_id: id,
       is_routed: mission.is_routed,
@@ -650,6 +656,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       can_closeout: canAccessRequest(session, 'REQUEST_RESOLVE', mission),
       on_behalf: members[0]?.member_role !== 'LEADER',
       team_id: mission.team_id,
+      team_position: teamPosition ?? null,
       route: mission.route_plan,
       initial_route: initial?.plan ?? mission.route_plan,
       stops: stops.map((s: Record<string, unknown>) => {

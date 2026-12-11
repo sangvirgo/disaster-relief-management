@@ -34,6 +34,7 @@ import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { MissionSupplyCard } from '../components/MissionSupplyCard';
 import { RoutedMissionSection } from '../components/RoutedMissionSection';
+import { MissionRouteMapCard } from '../components/MissionRouteMapCard';
 import {
   generateUUID,
   PendingMissionTransitionCommand,
@@ -637,6 +638,15 @@ export const MissionDetailScreen: React.FC = () => {
       ) : (
         <>
       {pendingTransitionNotice}
+      {mission.location?.coordinates ? (
+        <MissionRouteMapCard
+          title="Bản đồ hiện trường"
+          view={{ route: null, stops: [{
+            id: mission.id, request_id: mission.request_id, sequence: 1, kind: 'SOS', status: 'PENDING',
+            location: { longitude: mission.location.coordinates[0], latitude: mission.location.coordinates[1] },
+          }] }}
+        />
+      ) : null}
       {/* 1. THẺ TỔNG QUAN SỰ CỐ */}
       <View style={styles.card}>
         <View style={styles.headerRow}>

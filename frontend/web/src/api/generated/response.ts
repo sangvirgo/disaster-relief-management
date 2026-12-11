@@ -10327,6 +10327,12 @@ export interface operations {
                         can_manage?: boolean;
                         can_cancel?: boolean;
                         can_closeout?: boolean;
+                        team_position?: {
+                            latitude?: number;
+                            longitude?: number;
+                            /** Format: date-time */
+                            captured_at?: string;
+                        } | null;
                         /** @enum {string} */
                         route_state?: "READY" | "QUEUED" | "COMPUTING" | "FAILED";
                         route_error?: string | null;

@@ -77,7 +77,7 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
   const hasMissions = missionByTeam.size > 0;
   // Collapsed until asked for; route preparation and a mission already held by an external team open it.
   const [expanded, setExpanded] = useState(false);
-  const forced = Boolean(routing) || list.items.some((team) => missionByTeam.has(team.id));
+  const forced = Boolean(routing && onRouteCancel) || list.items.some((team) => missionByTeam.has(team.id));
   const show = expanded || forced;
 
   if (!show) return <div className="external-teams-toggle">

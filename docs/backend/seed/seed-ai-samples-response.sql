@@ -42,8 +42,9 @@ DELETE FROM ai_sample s USING assistance_request r WHERE r.id = s.request_id OR 
 INSERT INTO assistance_request (id, tracking_code, incident_category_code, report_mode, reporter_name, reporter_contact_phone,
   description, status, reporter_declared_danger, needs_rescue, needs_relief_supplies, received_at)
 SELECT request_id, tracking_code, category, 'SELF', 'Người dân mẫu ' || no, '09006' || lpad(no::text, 5, '0'),
-       description, 'SUBMITTED', danger, rescue, goods, now() - make_interval(mins => no)
+       description, 'SUBMITTED', danger, rescue, goods, now() - make_interval(days => 1, mins => no)
   FROM ai_sample;
+-- Dated one day back: these SOS lie outside every campaign and must not sit at the top of the newest-first queue.
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source, contactability)
 SELECT request_id, people, children, elderly, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, 'MANUAL_PIN', 'REACHABLE'
   FROM ai_sample;

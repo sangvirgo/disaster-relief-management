@@ -19224,6 +19224,28 @@
                     "can_closeout": {
                       "type": "boolean"
                     },
+                    "team_position": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "latitude": {
+                              "type": "number"
+                            },
+                            "longitude": {
+                              "type": "number"
+                            },
+                            "captured_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "route_state": {
                       "type": "string",
                       "enum": [

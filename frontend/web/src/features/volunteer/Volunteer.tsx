@@ -18,6 +18,7 @@ import { label, timeLabel } from '../../i18n/labels';
 import { MissionEvidenceUpload } from './MissionEvidenceUpload';
 import type { components as ResponseComponents } from '../../api/generated/response';
 import { googleMapsDirectionsUrl } from '../../maps/googleMaps';
+import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { confirmAction } from '../../components/confirmAction';
 import { Tabs } from '../../components/ui/Tabs';
@@ -1176,6 +1177,10 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
                     reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
                 </div>
+                {directionsUrl && <MissionRouteMap route={{ stops: [{
+                  longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
+                  latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
+                }] }} />}
                 {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {canManageMission && hasMissionDraft && <div className="mission-draft-notice" role="status">
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>

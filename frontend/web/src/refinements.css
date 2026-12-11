@@ -2115,3 +2115,12 @@
 .admin-grant-role__revoke { display: inline-grid; flex: 0 0 auto; place-items: center; min-width: 46px; height: 28px; padding: 0 10px; border: 1px solid #fecaca; border-radius: 7px; background: #fff7f7; color: #b42318; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
 .admin-grant-role__revoke:hover { border-color: #ef4444; background: #fee2e2; }
 .admin-grant-role__revoke:focus-visible { outline: 3px solid #fca5a5; outline-offset: 2px; }
+
+/* SOS queue filters stay on one row on desktop widths; controls shrink instead of wrapping. */
+@media (min-width: 1360px) {
+  .filter-bar.queue-filter-bar--row { flex-wrap: nowrap; gap: 8px; }
+  .queue-filter-bar--row .filter-search { flex: 1 1 200px; min-width: 160px; }
+  .queue-filter-bar--row .filter-bar__select { flex: 0 1 180px; min-width: 0; }
+  .queue-filter-bar--row .filter-chip, .queue-filter-bar--row .filter-bar__clear { flex: 0 0 auto; white-space: nowrap; }
+  .queue-filter-bar--row .filter-bar__summary { display: none; }
+}
