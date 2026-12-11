@@ -35,12 +35,12 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 | VOLUNTEER (đội trưởng) | `doitruong6` | Đội trưởng 6 · Địa hình Bắc 1 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong7` | Đội trưởng 7 · Địa hình Bắc 2 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong8` | Đội trưởng 8 · Đa năng Bắc | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_danang1`, `doitruong_danang2` | Cứu hộ Đà Nẵng, Ứng cứu Đà Nẵng | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_qbnh1`, `doitruong_qbnh2` | Cứu hộ Quảng Bình, Ứng cứu Quảng Bình | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_hatnh1`, `doitruong_hatnh2` | Cứu hộ Hà Tĩnh, Ứng cứu Hà Tĩnh | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_qnga1`, `doitruong_qnga2` | Cứu hộ Quảng Ngãi, Ứng cứu Quảng Ngãi | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_qnhn1`, `doitruong_qnhn2` | Cứu hộ Quy Nhơn, Ứng cứu Quy Nhơn | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruong_hve1`, `doitruong_hve2` | Cứu hộ Huế, Ứng cứu Huế | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongdn1`, `doitruongdn2`, `doitruongdn3` | Đội Đà Nẵng 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqb1`, `doitruongqb2`, `doitruongqb3` | Đội Quảng Bình 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonght1`, `doitruonght2`, `doitruonght3` | Đội Hà Tĩnh 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqng1`, `doitruongqng2`, `doitruongqng3` | Đội Quảng Ngãi 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqnh1`, `doitruongqnh2`, `doitruongqnh3` | Đội Quy Nhơn 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonghue1`, `doitruonghue2`, `doitruonghue3` | Đội Huế 1, 2, 3 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruonghue` | Đội trưởng Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvienhue` | Thành viên Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvien1` | Thành viên đội 1 | SYSTEM |

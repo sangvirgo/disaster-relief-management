@@ -24,8 +24,9 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
 
 test('the route-and-dispatch button submits automatic offering for a selected app team', () => {
   assert.match(coordinator, /Tính tuyến và giao/u);
-  assert.match(coordinator, /value.items.filter.*team.reporting_mode === 'APP'/u);
-  assert.match(planner, /if \(team === recommended\) void create\(team\)/u);
+  assert.match(coordinator, /rankedCandidates = \(dispatchCandidates \?\? \[\]\)\.filter.*team\.reporting_mode === 'APP'/u);
+  assert.match(coordinator, /renderAssign=/u);
+  assert.match(planner, /if \(team\.suggested\) void create\(team\)/u);
   assert.match(planner, /auto_offer: true/u);
   assert.match(planner, /draft.status === 'READY' && !draft.auto_offer/u);
   assert.doesNotMatch(planner, /act\('retry-route'\)/u);

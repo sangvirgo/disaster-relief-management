@@ -840,3 +840,12 @@ dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:h
   .dispatch-table .dispatch-leader a { white-space: normal; overflow-wrap: anywhere; }
   .dispatch-table__action :is(.button, .command-form > .button, .sos-action-entry > .button) { white-space: normal; }
 }
+
+/* Outside teams: a full-width opener, an accented card and a marked row for each team that can be assigned now. */
+.external-teams-toggle__button { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 12px 16px; border: 1px dashed #94a3b8; border-radius: 12px; background: var(--color-surface-subtle); color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.external-teams-toggle__button span { color: var(--color-text-secondary); font-size: 13px; }
+.external-teams-toggle__button:hover, .external-teams-toggle__button:focus-visible { border-color: #2563eb; background: #eff6ff; }
+.external-teams { border-top: 3px solid #2563eb; box-shadow: 0 6px 18px -14px #0f172a66; }
+.external-teams__table tbody tr:hover > * { background: #f8fbff; }
+.external-teams__table tbody tr.is-assignable > th:first-child { box-shadow: inset 3px 0 0 #16a34a; }
+

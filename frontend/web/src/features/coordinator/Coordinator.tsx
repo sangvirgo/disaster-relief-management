@@ -861,10 +861,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setCandidateError('');
     api<Candidates>('response', `/requests/${selected}/team-candidates`)
       .then((value) => {
-        if (live) setCandidates({
-          items: value.items.filter(({ team }) => team.reporting_mode === 'APP'),
-          unknown_position: value.unknown_position.filter(({ team }) => team.reporting_mode === 'APP'),
-        });
+        if (live) setCandidates(value);
       })
       .catch((cause) => {
         if (live)
@@ -995,6 +992,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         ...(!candidate.suggested ? { override_reason: values.override_reason } : {}),
       }),
     });
+  }
+  function assignTeam(candidate: Candidate) {
+    if (!routePick) return offerTeam(candidate);
+    return <button type="button" className="button secondary small" disabled={routePick.busy}
+      aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
+      {routePick.busy && routePick.teamId === candidate.team.id ? 'Đang gửi…' : 'Tính tuyến và giao'}
+    </button>;
   }
   function extraAction(spec: CommandSpec, onSuccess = done) {
     return <button type="button" role="menuitem" onClick={() => {
@@ -1138,10 +1142,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     !['CANCELLED', 'DECLINED'].includes(m.status))?.id;
   const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
   const dispatchCandidates = routePick ? routePick.items : candidates?.items;
+  // The table lists teams with an account in the system; outside teams are assigned from the panel below it.
+  const rankedCandidates = (dispatchCandidates ?? []).filter(({ team }) => team.reporting_mode === 'APP');
   useEffect(() => {
-    if (candidateOffset && dispatchCandidates && Number(candidateOffset) >= dispatchCandidates.length)
+    if (candidateOffset && dispatchCandidates && Number(candidateOffset) >= rankedCandidates.length)
       setCandidateOffset('');
-  }, [candidateOffset, dispatchCandidates, setCandidateOffset]);
+  }, [candidateOffset, dispatchCandidates, rankedCandidates.length, setCandidateOffset]);
   const failedTeamIds = new Set((detail?.mission_history?.items ?? [])
     .filter((m) => m.work_cycle === detail?.work_cycle && ['DECLINED', 'FAILED'].includes(m.status)).map((m) => m.team_id));
   const hasCompletedMissionInCurrentCycle = hasCompletedMissionInCycle(
@@ -1150,11 +1156,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   );
   const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length &&
     !hasCompletedMissionInCurrentCycle && !pendingSupplements.length && failedTeamIds.size > 0
-    ? dispatchCandidates?.find((candidate) => !failedTeamIds.has(candidate.team.id))
+    ? [...rankedCandidates, ...(dispatchCandidates ?? [])].find((candidate) => !failedTeamIds.has(candidate.team.id))
     : undefined;
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
-  const rankedCandidates = dispatchCandidates ?? [];
   const showTeamCandidates = !latestCompletedMissionId ||
     (completionCheck && !completionCheck.error && (!completedInCurrentCycle || showAdditionalDispatch));
   function openRequest(id: string) {
@@ -1855,12 +1860,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </p>
                   )}
                   {!candidates && !candidateError && <p role="status">Đang tải đội phù hợp…</p>}
-                  {candidates?.items.length === 0 && (
+                  {candidates && !candidates.items.some(({ team }) => team.reporting_mode === 'APP') && (
                     <div role="status" className="dispatch-empty">
                       <span className="dispatch-empty__icon" aria-hidden="true">!</span>
                       <div className="dispatch-empty__body">
-                        <strong>Chưa có đội đáp ứng điều kiện điều phối</strong>
-                        {candidates.unknown_position.length > 0
+                        <strong>Chưa có đội trong hệ thống đáp ứng điều kiện điều phối</strong>
+                        {candidates.items.length > 0 && <p>Có đội ngoài hệ thống đủ điều kiện: bấm “Hiện đội ngoài hệ thống” ở bên dưới để giao.</p>}
+                        {candidates.unknown_position.some(({ team }) => team.reporting_mode === 'APP')
                           ? <p>Có đội chưa có vị trí mới. Đề nghị đội trưởng cập nhật vị trí trong ứng dụng.</p>
                           : <ul>
                             <li>Đội đang tạm ngưng hoạt động</li>
@@ -1907,11 +1913,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </td>
                       <td className="numeric">{candidate.recent_missions_24h}</td>
                       <td className="numeric">{candidate.recent_missions_7d}</td>
-                      <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
-                        disabled={routePick.busy} aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
-                        {routePick.busy && routePick.teamId === candidate.team.id ? 'Đang gửi…' : 'Tính tuyến và giao'}
-                      </button> : offerTeam(candidate)}
-                      </td>
+                      <td className="dispatch-table__action">{assignTeam(candidate)}</td>
                       </tr>
                       {historyExpanded && <tr className="dispatch-history-row"><td colSpan={8}>
                         <div className="dispatch-history-row__heading"><strong>Lịch sử nhiệm vụ gần đây</strong><span>{candidate.team.name}</span></div>
@@ -1945,6 +1947,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (detail.status !== 'TRIAGED' || showTeamCandidates) &&
                 <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition || Boolean(user && isSubCoordinator(user))} onChanged={() => setDetailRevision((value) => value + 1)}
                   sosMissions={detail.active_missions?.items ?? []}
+                  renderAssign={detail.status === 'TRIAGED' && !pendingSupplements.length ? (teamId) => {
+                    const candidate = dispatchCandidates?.find((item) => item.team.id === teamId);
+                    return candidate ? assignTeam(candidate) : null;
+                  } : undefined}
                   renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
                     revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
               </div>

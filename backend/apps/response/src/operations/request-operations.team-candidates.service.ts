@@ -141,6 +141,9 @@ export class RequestOperationsTeamCandidatesService {
       recent_missions_24h: Number(row.recent_missions_24h), has_active_work: false, in_band: false, suggested: false,
       recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [],
     }));
+    // The suggestion goes to a team with an account in the system; outside teams are the fallback when none is eligible.
+    const suggestedIndex = Math.max(0, items.findIndex(item => item.team.reporting_mode === 'APP'));
+    items.forEach((item, index) => { item.suggested = index === suggestedIndex; });
     if (!source.needs_rescue && source.needs_relief_supplies && items.some(item => item.team.reporting_mode === 'APP')) {
       try {
         const token = await this.sessions.serviceToken('logistics');

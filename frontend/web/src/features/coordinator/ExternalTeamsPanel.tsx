@@ -30,12 +30,14 @@ function ageText(seconds: number): string {
  * Coordinator-reported teams are listed by distance from the current SOS. Mission controls reuse the dispatch tab's
  * action component so transitions keep their server-side guards.
  */
-export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl }: {
+export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, sosMissions = [], renderMissionControl, renderAssign }: {
   requestId: string;
   canReportPosition: boolean;
   onChanged: () => void;
   sosMissions?: SosMission[];
   renderMissionControl?: (missionId: string, teamId: string, onSuccess: () => void) => ReactNode;
+  /** The assign control of a team that is eligible for this SOS; nothing for the others. */
+  renderAssign?: (teamId: string) => ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('');
@@ -58,14 +60,17 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
   const show = expanded || forced;
 
   if (!show) return <div className="external-teams-toggle">
-    <button type="button" className="button secondary small" aria-expanded={false} onClick={() => setExpanded(true)}>Hiện đội ngoài hệ thống</button>
+    <button type="button" className="external-teams-toggle__button" aria-expanded={false} onClick={() => setExpanded(true)}>
+      <strong>Hiện đội ngoài hệ thống</strong>
+      <span>Quân đội, chính quyền và đội không dùng ứng dụng</span>
+    </button>
   </div>;
 
   return <section className="external-teams" aria-labelledby="external-teams-title">
     <div className="external-teams__head">
       <div>
         <h3 id="external-teams-title">Đội ngoài hệ thống</h3>
-        <p className="muted">Báo vị trí và tiến độ của đội ngoài hệ thống.</p>
+        <p className="muted">Đội không có tài khoản trong hệ thống. Giao nhiệm vụ rồi ghi nhận vị trí và tiến độ giúp đội.</p>
       </div>
       <div className="external-teams__tools">
       {!forced && <button type="button" className="button secondary small" aria-expanded onClick={() => setExpanded(false)}>Ẩn</button>}
@@ -95,8 +100,9 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
           const canReportStatus = Boolean(mission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) && renderMissionControl);
           const nearby = typeof team.distance_m === 'number' && team.distance_m <= 10_000;
           const canSetPosition = canReportPosition && team.status === 'ACTIVE';
+          const assign = mission ? null : renderAssign?.(team.id);
           return [
-            <tr key={team.id}>
+            <tr key={team.id} className={assign ? 'is-assignable' : undefined}>
               <th scope="row"><span className="external-teams__name">{team.name}</span>
                 {team.skill_eligible === false && <small className="external-teams__missing">Thiếu kỹ năng cho loại sự cố này</small>}
                 {team.external_contact_note ? <small>{team.external_contact_note}</small> : team.external_contact_note !== undefined && <small className="external-teams__missing">Chưa khai báo đầu mối liên hệ</small>}</th>
@@ -113,11 +119,12 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
                 : <span className={fresh ? 'external-teams__age' : 'external-teams__age external-teams__age--old'}>{ageText(team.position.age_s)}{fresh ? '' : ' · cũ'}</span>}</td>
               <td className="numeric">{team.distance_m == null ? '—' : <span className={nearby ? undefined : 'external-teams__age--old'}>{(team.distance_m / 1000).toFixed(1)}</span>}</td>
               <td className="external-teams__action-column"><div className="external-teams__actions">
+                {assign}
                 {canReportStatus && <button type="button" className="button small" aria-expanded={statusOpen}
                   onClick={() => setOpen(statusOpen ? null : { teamId: team.id, kind: 'status' })}>Báo tiến độ</button>}
                 {canSetPosition && <button type="button" className="button small secondary" aria-expanded={positionOpen}
                   onClick={() => setOpen(positionOpen ? null : { teamId: team.id, kind: 'position' })}>Báo vị trí</button>}
-                {!canReportStatus && !canSetPosition && <span className="external-teams__no-action" aria-label="Không có thao tác khả dụng">—</span>}
+                {!assign && !canReportStatus && !canSetPosition && <span className="external-teams__no-action" aria-label="Không có thao tác khả dụng">—</span>}
               </div></td>
             </tr>,
             statusOpen && mission && renderMissionControl && <tr key={`${team.id}-status`} className="external-teams__form-row"><td colSpan={hasMissions ? 6 : 5}>

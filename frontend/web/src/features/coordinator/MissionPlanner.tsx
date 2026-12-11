@@ -191,7 +191,7 @@ export function MissionPlanner<T extends RouteTeam>({
       'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds })}`,
     )
       .then((value) => {
-        if (live) setGroupTeams({ ids: groupIds, items: value.items.filter(({ team }) => team.reporting_mode === 'APP'), referenceId: value.parameters.reference_request_id });
+        if (live) setGroupTeams({ ids: groupIds, items: value.items, referenceId: value.parameters.reference_request_id });
       })
       .catch((cause) => {
         if (live) setError(cause.message);
@@ -204,8 +204,7 @@ export function MissionPlanner<T extends RouteTeam>({
   const teams = groupIds ? currentGroupTeams?.items ?? null : candidates;
   const referenceSos = selected.find(sos => sos.id === currentGroupTeams?.referenceId);
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
-  const recommended = teams?.find(team => team.suggested) ?? teams?.[0];
-  const requiresOverride = Boolean(chosenTeam && chosenTeam !== recommended);
+  const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
   const overrideReason = requiresOverride ? reason.trim() : '';
   useLayoutEffect(() => () => onRouteChange(null), [onRouteChange]);
   const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
@@ -279,11 +278,11 @@ export function MissionPlanner<T extends RouteTeam>({
         if (!team || creating.current || draftId) return;
         if (id !== teamId) setReason('');
         setTeamId(id);
-        if (team === recommended) void create(team);
+        if (team.suggested) void create(team);
         else document.querySelector('.mission-planner__team')?.scrollIntoView({ block: 'nearest' });
       },
     } : null);
-  }, [routed, teams, groupIds, teamId, busy, draftId, recommended, selected, anchor.id, onRouteChange]);
+  }, [routed, teams, groupIds, teamId, busy, draftId, selected, anchor.id, onRouteChange]);
   useEffect(() => {
     if (teamId) setGroupOpen(false);
   }, [teamId]);
@@ -410,7 +409,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {routed && (
         <div className="mission-planner__team">
           {referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
-          {teams && !teams.length && <p className="muted">Chưa có đội dùng ứng dụng đủ điều kiện để tính tuyến.</p>}
+          {teams && !teams.length && <p className="muted">Chưa có đội đủ điều kiện để tính tuyến.</p>}
           {requiresOverride && !overrideReason && <p id={overrideHintId} className="muted" role="status">Nhập lý do chọn đội khác để tính tuyến.</p>}
           {requiresOverride && (
             <label>

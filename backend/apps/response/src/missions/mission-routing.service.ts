@@ -242,7 +242,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     try {
       const snapshots = await this.snapshot(dto.request_ids, session);
       rankId = routeReference(snapshots, dto.anchor_request_id);
-      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session, dto.auto_offer);
+      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session);
     } catch (cause) {
       rankingError = cause;
     }
@@ -300,14 +300,13 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession, appOnly = false): Promise<string | null> {
+  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession): Promise<string | null> {
     const candidates = await this.operations.teamCandidatesForSession(rankId, session) as {
-      items: Array<{ team: { id: string; reporting_mode: string }; suggested: boolean }>;
+      items: Array<{ team: { id: string }; suggested: boolean }>;
     };
-    const eligible = appOnly ? candidates.items.filter(({ team }) => team.reporting_mode === 'APP') : candidates.items;
-    if (!eligible.some(({ team }) => team.id === teamId))
+    if (!candidates.items.some(({ team }) => team.id === teamId))
       throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
-    return eligible.find(({ suggested }) => suggested)?.team.id ?? eligible[0]?.team.id ?? null;
+    return candidates.items.find(({ suggested }) => suggested)?.team.id ?? null;
   }
 
   private async loadDraft(id: string, session: ReporterSession, db: Pick<DataSource | EntityManager, 'query'> = this.db, lock = false) {
@@ -590,7 +589,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let rankingError: unknown;
     if (preview.status === 'READY') {
       try {
-        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session, autoOffer);
+        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session);
       } catch (cause) {
         rankingError = cause;
       }
