@@ -1,6 +1,16 @@
 import * as ExpoSecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
+import type {
+  CreateProxySOSPayload,
+  CreateSOSPayload,
+  DonationDeclarationPayload,
+  DonationEvidenceReference,
+  MissionProgressTarget,
+  RequestEvidenceReference,
+  RequestReportUpdatePayload,
+  RequestSupplementPayload,
+} from '../types/api';
 
 const SecureStore = Platform.OS === 'web'
   ? {
@@ -27,16 +37,6 @@ const SecureStore = Platform.OS === 'web'
       },
     }
   : ExpoSecureStore;
-import {
-  CreateProxySOSPayload,
-  CreateSOSPayload,
-  DonationDeclarationPayload,
-  DonationEvidenceReference,
-  MissionProgressTarget,
-  RequestEvidenceReference,
-  RequestReportUpdatePayload,
-  RequestSupplementPayload,
-} from '../types/api';
 
 const KEYS = {
   ACCESS_TOKEN: 'c48_access_token',
@@ -257,6 +257,10 @@ function samePayload(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function pendingActorKey(base: string, actorId: string | null): string {
+  return `${base}_actor_${actorId ?? 'guest'}`;
+}
+
 function pendingMissionTransitionKey(missionId: string): string {
   return `${KEYS.PENDING_MISSION_TRANSITION}_${missionId.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 }
@@ -320,16 +324,23 @@ export const StorageService = {
       : [];
   },
 
-  async savePendingSOS(command: PendingSOSCommand): Promise<void> {
-    await saveSecureJson(KEYS.PENDING_SOS, command);
+  async savePendingSOS(actorId: string | null, command: PendingSOSCommand): Promise<void> {
+    await saveSecureJson(pendingActorKey(KEYS.PENDING_SOS, actorId), command);
   },
 
-  async getPendingSOS(): Promise<PendingSOSCommand | null> {
-    return readSecureJson<PendingSOSCommand>(KEYS.PENDING_SOS);
+  async getPendingSOS(actorId: string | null): Promise<PendingSOSCommand | null> {
+    const pending = await readSecureJson<PendingSOSCommand>(pendingActorKey(KEYS.PENDING_SOS, actorId));
+    if (pending || actorId) return pending;
+    // Only a legacy guest command proves its original scope through its retry secret.
+    const legacy = await readSecureJson<PendingSOSCommand>(KEYS.PENDING_SOS);
+    if (!legacy?.trackingSecret) return null;
+    await this.savePendingSOS(null, legacy);
+    await clearSecureJson(KEYS.PENDING_SOS).catch(() => undefined);
+    return legacy;
   },
 
-  async getOrCreatePendingSOS(payload: CreateSOSPayload, guestCreate: boolean): Promise<PendingSOSCommand> {
-    const existing = await this.getPendingSOS();
+  async getOrCreatePendingSOS(payload: CreateSOSPayload, actorId: string | null): Promise<PendingSOSCommand> {
+    const existing = await this.getPendingSOS(actorId);
     if (existing) {
       if (!samePayload(existing.payload, payload)) {
         throw new Error('PENDING_SOS_MUST_BE_RESUMED');
@@ -338,46 +349,47 @@ export const StorageService = {
     }
     const command = {
       idempotencyKey: generateUUID(),
-      ...(guestCreate ? { trackingSecret: await generateRandomSecret() } : {}),
+      ...(!actorId ? { trackingSecret: await generateRandomSecret() } : {}),
       payload,
     };
-    await this.savePendingSOS(command);
+    await this.savePendingSOS(actorId, command);
     return command;
   },
 
-  async clearPendingSOS(): Promise<void> {
-    await clearSecureJson(KEYS.PENDING_SOS);
+  async clearPendingSOS(actorId: string | null): Promise<void> {
+    await clearSecureJson(pendingActorKey(KEYS.PENDING_SOS, actorId));
   },
 
-  async getPendingProxySOS(): Promise<PendingProxySOSCommand | null> {
-    return readSecureJson<PendingProxySOSCommand>(KEYS.PENDING_PROXY_SOS);
+  async getPendingProxySOS(actorId: string | null): Promise<PendingProxySOSCommand | null> {
+    return actorId ? readSecureJson<PendingProxySOSCommand>(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId)) : null;
   },
 
-  async savePendingProxySOS(command: PendingProxySOSCommand): Promise<void> {
-    await saveSecureJson(KEYS.PENDING_PROXY_SOS, command);
+  async savePendingProxySOS(actorId: string, command: PendingProxySOSCommand): Promise<void> {
+    await saveSecureJson(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId), command);
   },
 
-  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload): Promise<PendingProxySOSCommand> {
-    const existing = await this.getPendingProxySOS();
+  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload, actorId: string): Promise<PendingProxySOSCommand> {
+    const existing = await this.getPendingProxySOS(actorId);
     if (existing) {
       if (!samePayload(existing.payload, payload)) throw new Error('PENDING_PROXY_SOS_MUST_BE_RESUMED');
       return existing;
     }
     const command = { idempotencyKey: generateUUID(), payload };
-    await this.savePendingProxySOS(command);
+    await this.savePendingProxySOS(actorId, command);
     return command;
   },
 
-  async clearPendingProxySOS(): Promise<void> {
-    await clearSecureJson(KEYS.PENDING_PROXY_SOS);
+  async clearPendingProxySOS(actorId: string | null): Promise<void> {
+    if (actorId) await clearSecureJson(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId));
   },
 
   async getOrCreatePendingDonation(
     driveId: string,
     payload: DonationDeclarationPayload,
-    driveTitle: string
+    driveTitle: string,
+    actorId: string | null,
   ): Promise<PendingDonationCommand> {
-    const existing = await this.getPendingDonation();
+    const existing = await this.getPendingDonation(actorId);
     if (existing) {
       if (existing.driveId !== driveId || !samePayload(existing.payload, payload)) {
         throw new Error('PENDING_DONATION_MUST_BE_RESUMED');
@@ -391,7 +403,7 @@ export const StorageService = {
       driveTitle,
       payload,
     };
-    await this.savePendingDonation(command);
+    await this.savePendingDonation(actorId, command);
     return command;
   },
 
@@ -480,16 +492,16 @@ export const StorageService = {
     return found ? SecureStore.getItemAsync(`${KEYS.GUEST_DONATION_SECRETS}_${found.id.replace(/[^a-zA-Z0-9._-]/g, '_')}`) : null;
   },
 
-  async getPendingDonation(): Promise<PendingDonationCommand | null> {
-    return readSecureJson<PendingDonationCommand>(KEYS.PENDING_DONATION);
+  async getPendingDonation(actorId: string | null): Promise<PendingDonationCommand | null> {
+    return readSecureJson<PendingDonationCommand>(pendingActorKey(KEYS.PENDING_DONATION, actorId));
   },
 
-  async savePendingDonation(command: PendingDonationCommand): Promise<void> {
-    await saveSecureJson(KEYS.PENDING_DONATION, command);
+  async savePendingDonation(actorId: string | null, command: PendingDonationCommand): Promise<void> {
+    await saveSecureJson(pendingActorKey(KEYS.PENDING_DONATION, actorId), command);
   },
 
-  async clearPendingDonation(): Promise<void> {
-    await clearSecureJson(KEYS.PENDING_DONATION);
+  async clearPendingDonation(actorId: string | null): Promise<void> {
+    await clearSecureJson(pendingActorKey(KEYS.PENDING_DONATION, actorId));
   },
 
   async getOrCreatePendingSupplement(

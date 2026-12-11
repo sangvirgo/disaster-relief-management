@@ -39,7 +39,7 @@ import {
   XCircle,
 } from 'lucide-react-native';
 import { ResponseApi } from '../../../api/responseApi';
-import { LogisticsApi, SupplyTeamRequest } from '../../../api/logisticsApi';
+import { LogisticsApi, MissionSupply, SupplyTeamRequest } from '../../../api/logisticsApi';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import {
   MissionEvidenceItem,
@@ -165,6 +165,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
   const [view, setView] = useState<MissionRouteView | null>(null);
   const [supplies, setSupplies] = useState<SupplyTeamRequest[]>([]);
+  const [supplyPage, setSupplyPage] = useState<MissionSupply | null>(null);
+  const [olderSupplyCursor, setOlderSupplyCursor] = useState<string | null | undefined>(undefined);
+  const [loadingOlderSupply, setLoadingOlderSupply] = useState(false);
   const [supplyRowLimit, setSupplyRowLimit] = useState(MOBILE_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -207,28 +210,41 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
   const loadRouteSnapshot = useCallback(async () => {
     const next = await ResponseApi.getMissionRoute(missionId);
-    let nextSupplies: SupplyTeamRequest[] | null = null;
+    let supply: MissionSupply | null = null;
     if (next.route?.supply_plan || next.initial_route?.supply_plan) {
       try {
-        const supplyRes = await LogisticsApi.getMissionSupply(missionId);
-        nextSupplies = supplyRes.items || [];
+        supply = await LogisticsApi.getMissionSupply(missionId);
       } catch {
-        // Keep previous supply list on transient failure
+        // Keep the visible history and suspend supply-dependent actions.
       }
     } else {
-      nextSupplies = [];
+      supply = { items: [], can_request: false, can_settle: false };
     }
-    return { next, nextSupplies };
+    return { next, supply };
   }, [missionId]);
+
+  const applySupplyPage = useCallback((page: MissionSupply | null, resetHistory = false) => {
+    setSupplyPage(page);
+    if (!page) return;
+    if (resetHistory) {
+      setOlderSupplyCursor(undefined);
+      setSupplies(page.items);
+      return;
+    }
+    setSupplies(previous => {
+      const freshIds = new Set(page.items.map(receipt => receipt.id));
+      return [...page.items, ...previous.filter(receipt => !freshIds.has(receipt.id))];
+    });
+  }, []);
 
   useEffect(() => {
     let live = true;
     void loadRouteSnapshot()
-      .then(({ next, nextSupplies }) => {
+      .then(({ next, supply }) => {
         if (!live) return;
         setView(next);
         setLoadError('');
-        if (nextSupplies !== null) setSupplies(nextSupplies);
+        applySupplyPage(supply, true);
         if (TERMINAL_MISSION_STATUSES.includes(next.status)) {
           setActiveTab((prev) => (prev === 'action' ? 'itinerary' : prev));
         }
@@ -243,20 +259,21 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     return () => {
       live = false;
     };
-  }, [loadRouteSnapshot, revision, refreshToken]);
+  }, [applySupplyPage, loadRouteSnapshot, revision, refreshToken]);
 
   const isTerminal = view ? TERMINAL_MISSION_STATUSES.includes(view.status) : false;
+  const hasView = view !== null;
 
   useEffect(() => {
-    if (!view || isTerminal) return;
+    if (!hasView || isTerminal) return;
     let live = true;
     const timer = setInterval(() => {
       void loadRouteSnapshot()
-        .then(({ next, nextSupplies }) => {
+        .then(({ next, supply }) => {
           if (!live) return;
           setView(next);
           setLoadError('');
-          if (nextSupplies !== null) setSupplies(nextSupplies);
+          applySupplyPage(supply);
         })
         .catch(() => undefined);
     }, 5000);
@@ -264,7 +281,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       live = false;
       clearInterval(timer);
     };
-  }, [loadRouteSnapshot, isTerminal, view]);
+  }, [applySupplyPage, loadRouteSnapshot, hasView, isTerminal, revision, refreshToken]);
 
   const currentStop: MissionRouteStop | undefined = view?.stops.find(
     (stop) => !DONE_STOP_STATUSES.includes(stop.status),
@@ -564,6 +581,51 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   };
 
   const supplyPlan = view?.route?.supply_plan ?? null;
+  const nextSupplyCursor = olderSupplyCursor === undefined ? supplyPage?.cursor : olderSupplyCursor;
+  const hasOpenPickup = supplies.some(receipt => receipt.status === 'READY');
+  const hasUnsettledPickup = supplies.some(receipt =>
+    receipt.status === 'HANDED_OVER' && receipt.routed_delivery && receipt.lines.some(line => {
+      const requestId = line.request_id ?? receipt.request_id;
+      return Number(line.reserved_quantity) > 0 && !line.delivered_at &&
+        !receipt.returns?.some(entry => entry.request_id === requestId && entry.status === 'CONFIRMED');
+    }),
+  );
+  const plannedTargets = supplyPlan?.targets ?? [];
+  const pickupComplete = plannedTargets.length > 0 && plannedTargets.every(target =>
+    supplies.some(receipt => receipt.status === 'HANDED_OVER' && receipt.routed_delivery &&
+      receiptCoversTarget(receipt, target.request_id)),
+  );
+  const currentTargetId = currentStop?.request_id;
+  const mustDeliverAtCurrentStop = currentStop?.kind === 'SOS' &&
+    plannedTargets.some(target => target.request_id === currentTargetId) &&
+    !view?.stops.some(stop => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED');
+  const currentDeliveryComplete = Boolean(currentTargetId && supplies.some(receipt =>
+    receipt.status === 'HANDED_OVER' && receipt.routed_delivery &&
+    receiptCoversTarget(receipt, currentTargetId) && isTargetDelivered(receipt, currentTargetId),
+  ));
+  const canCompleteStop = currentStop?.kind === 'WAREHOUSE'
+    ? Boolean(supplyPage && pickupComplete)
+    : !mustDeliverAtCurrentStop || Boolean(supplyPage && currentDeliveryComplete);
+  const canSkipWarehouse = Boolean(supplyPage && !nextSupplyCursor && !hasOpenPickup && !hasUnsettledPickup);
+
+  const loadOlderSupply = async () => {
+    if (!nextSupplyCursor || loadingOlderSupply) return;
+    setLoadingOlderSupply(true);
+    try {
+      const page = await LogisticsApi.getMissionSupply(missionId, undefined, nextSupplyCursor);
+      setSupplies(previous => {
+        const existingIds = new Set(previous.map(receipt => receipt.id));
+        return [...previous, ...page.items.filter(receipt => !existingIds.has(receipt.id))];
+      });
+      setOlderSupplyCursor(page.cursor ?? null);
+      setSupplyRowLimit(limit => limit + MOBILE_PAGE_SIZE);
+    } catch (cause) {
+      Alert.alert('Chưa tải được phiếu hàng', getApiErrorMessage(cause, 'Vui lòng thử lại.'));
+    } finally {
+      setLoadingOlderSupply(false);
+    }
+  };
+
   const supplyRows = [...new Set([
     ...(supplyPlan?.targets ?? []).map(target => target.request_id),
     ...supplies.filter(receipt => receipt.status === 'HANDED_OVER').flatMap(receipt =>
@@ -573,8 +635,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     const receipts = supplies.filter(receipt => ['READY', 'HANDED_OVER'].includes(receipt.status) && receiptCoversTarget(receipt, requestId));
     return receipts.length ? receipts.map(receipt => ({ requestId, receipt })) : [{ requestId, receipt: undefined }];
   });
-  const activeGroupedReceipt = supplies.find((s) => ['READY', 'HANDED_OVER'].includes(s.status));
-  const eligibleSupplyTargets = (supplyPlan?.targets ?? []).filter((target) => {
+  const activeGroupedReceipt = supplies.find(s => s.status === 'READY');
+  const eligibleSupplyTargets = plannedTargets.filter((target) => {
+    if (!supplyPage?.can_request || hasOpenPickup || nextSupplyCursor) return false;
     const hasOpenOrDone = supplies.some(
       (s) => ['READY', 'HANDED_OVER'].includes(s.status) && receiptCoversTarget(s, target.request_id),
     );
@@ -586,12 +649,12 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   });
 
   const currentSosUndeliveredReceipt =
-    currentStop?.kind === 'SOS' && currentStop.request_id
+    canManageRoute && supplyPage?.can_settle && mustDeliverAtCurrentStop && currentTargetId
       ? supplies.find(
           (s) =>
-            s.status === 'HANDED_OVER' &&
-            receiptCoversTarget(s, currentStop.request_id!) &&
-            !isTargetDelivered(s, currentStop.request_id!),
+            s.status === 'HANDED_OVER' && s.routed_delivery &&
+            receiptCoversTarget(s, currentTargetId) &&
+            !isTargetDelivered(s, currentTargetId),
         )
       : undefined;
 
@@ -609,7 +672,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     try {
       const groups = await Promise.all(
         eligibleSupplyTargets.map(async (target) => {
-          const lines = await LogisticsApi.getSupplySuggestion(missionId, target.request_id);
+          const { lines } = await LogisticsApi.getSupplySuggestion(missionId, target.request_id);
           return lines.map((line) => ({
             request_id: target.request_id,
             item_id: line.item_id,
@@ -1151,9 +1214,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         style={[
                           styles.primaryActionBtn,
                           { backgroundColor: THEME.colors.success.main },
-                          (busy || uploadBusy) && { opacity: 0.55 },
+                          (busy || uploadBusy || !canCompleteStop) && { opacity: 0.55 },
                         ]}
-                        disabled={busy || uploadBusy}
+                        disabled={busy || uploadBusy || !canCompleteStop}
                         onPress={() => openNoteModal('COMPLETE_STOP')}
                       >
                         <CheckCircle2 size={18} color="#FFFFFF" />
@@ -1164,12 +1227,34 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         </Text>
                       </TouchableOpacity>
                     )}
+                    {currentStop.status === 'ON_SCENE' && !canCompleteStop && (
+                      <Text style={styles.roleNoticeText}>
+                        {!supplyPage
+                          ? 'Đang chờ dữ liệu phiếu hàng. Vui lòng thử lại.'
+                          : currentStop.kind === 'WAREHOUSE'
+                            ? 'Kho cần bàn giao đủ hàng trước khi đội chuyển điểm.'
+                            : 'Xác nhận giao hàng tại SOS này trước khi hoàn thành điểm.'}
+                      </Text>
+                    )}
 
                     {['EN_ROUTE', 'ON_SCENE'].includes(currentStop.status) && (
                       <TouchableOpacity
                         style={styles.subtleDangerBtn}
                         disabled={busy}
-                        onPress={() => openNoteModal('FAIL_STOP')}
+                        onPress={() => {
+                          if (currentStop.kind === 'WAREHOUSE' && !canSkipWarehouse) {
+                            if (!supplyPage) {
+                              Alert.alert('Chưa tải được phiếu hàng', 'Vui lòng thử lại.');
+                            } else {
+                              setActiveTab('supply');
+                              Alert.alert('Chưa thể bỏ qua kho', hasOpenPickup || hasUnsettledPickup
+                                ? 'Hủy phiếu còn mở hoặc xử lý hàng đã nhận trước khi bỏ qua kho.'
+                                : 'Tải tiếp danh sách phiếu hàng để kiểm tra.');
+                            }
+                            return;
+                          }
+                          openNoteModal('FAIL_STOP');
+                        }}
                       >
                         <Text style={styles.subtleDangerText}>
                           {currentStop.kind === 'WAREHOUSE'
@@ -1437,7 +1522,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               const isCurrentTarget = !isTerminal && currentStop?.id === stop?.id;
               const canDeliverHere =
                 canManageRoute &&
+                supplyPage?.can_settle &&
                 receipt?.status === 'HANDED_OVER' &&
+                receipt.routed_delivery &&
                 !targetDelivered &&
                 currentStop?.id === stop?.id &&
                 currentStop?.status === 'ON_SCENE';
@@ -1446,7 +1533,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               const canReturnHere =
                 view.can_manage &&
                 !view.on_behalf &&
+                supplyPage?.can_settle &&
                 receipt?.status === 'HANDED_OVER' &&
+                receipt.routed_delivery &&
                 !targetDelivered &&
                 !returned &&
                 targetLines.some(line => Number(line.reserved_quantity) > 0) &&
@@ -1576,8 +1665,17 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 </View>
               );
             })}
-            {supplyRows.length > supplyRowLimit && <ListPaginationFooter hasMore loadingMore={false}
-              itemCount={supplyRowLimit} noun="phần hàng" onLoadMore={() => setSupplyRowLimit(limit => limit + MOBILE_PAGE_SIZE)} />}
+            {(supplyRows.length > supplyRowLimit || Boolean(nextSupplyCursor)) && (
+              <ListPaginationFooter hasMore loadingMore={loadingOlderSupply}
+                itemCount={Math.min(supplyRows.length, supplyRowLimit)} noun="phần hàng"
+                onLoadMore={() => {
+                  if (supplyRows.length > supplyRowLimit) {
+                    setSupplyRowLimit(limit => limit + MOBILE_PAGE_SIZE);
+                  } else {
+                    void loadOlderSupply();
+                  }
+                }} />
+            )}
           </View>
         </View>
       )}

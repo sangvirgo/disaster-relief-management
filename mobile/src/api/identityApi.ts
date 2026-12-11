@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, clearNativeSession, saveNativeSession } from './client';
 import { NativeLoginResponse, User, RoleGrant } from '../types/api';
 import { generateUUID, StorageService } from '../utils/secureStore';
 
@@ -83,7 +83,7 @@ export const IdentityApi = {
     });
 
     const data = response.data;
-    await StorageService.saveTokens(data.access_token, data.refresh_token);
+    await saveNativeSession(data.access_token, data.refresh_token);
     await StorageService.saveUser(data.user);
 
     return data;
@@ -95,7 +95,7 @@ export const IdentityApi = {
       client_kind: 'NATIVE',
     });
     const data = response.data;
-    await StorageService.saveTokens(data.access_token, data.refresh_token);
+    await saveNativeSession(data.access_token, data.refresh_token);
     await StorageService.saveUser(data.user);
     return data;
   },
@@ -140,7 +140,7 @@ export const IdentityApi = {
     try {
       await apiClient.post('/identity/auth/logout');
     } finally {
-      await StorageService.clearTokens();
+      await clearNativeSession();
     }
   },
 

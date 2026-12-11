@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { User, RoleGrant } from '../types/api';
 import { StorageService } from '../utils/secureStore';
 import { IdentityApi } from '../api/identityApi';
-import { MobileApiError } from '../api/client';
+import { clearNativeSession, MobileApiError, setNativeSessionSuspended, setSessionExpiredHandler } from '../api/client';
 
 interface AuthState {
   user: User | null;
@@ -95,9 +95,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   restoreSession: async () => {
     set({ isLoading: true });
     try {
+      setNativeSessionSuspended(false);
       const token = await StorageService.getAccessToken();
       if (!token) {
-        set({ user: null, isAuthenticated: false, isLoading: false });
+        set({ user: null, grants: [], isAuthenticated: false, isLoading: false });
         return;
       }
       const me = await IdentityApi.getMe();
@@ -109,9 +110,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     } catch (error) {
       const status = error instanceof MobileApiError ? error.status : undefined;
-      const temporaryFailure = status === undefined || status >= 500 || status === 429;
-      if (!temporaryFailure) await StorageService.clearTokens();
-      set({ user: null, isAuthenticated: false, isLoading: false });
+      const temporaryFailure = status === undefined || status >= 500 || status === 429 ||
+        (error instanceof MobileApiError && error.code === 'REFRESH_RACE');
+      if (temporaryFailure) setNativeSessionSuspended(true);
+      else await clearNativeSession().catch(() => setNativeSessionSuspended(true));
+      set({ user: null, grants: [], isAuthenticated: false, isLoading: false });
     }
   },
 
@@ -164,3 +167,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return 'Chưa xác định vai trò';
   },
 }));
+
+setSessionExpiredHandler(() => {
+  useAuthStore.setState({ user: null, grants: [], isAuthenticated: false, isLoading: false });
+});

@@ -129,7 +129,9 @@ export const SOSTrackingScreen: React.FC = () => {
   const [outcomeExpanded, setOutcomeExpanded] = useState(false);
   const [outcomeBusy, setOutcomeBusy] = useState(false);
   const [outcomeFeedback, setOutcomeFeedback] = useState<{ text: string; error: boolean } | null>(null);
-  const outcomeKeys = useRef<Partial<Record<ReporterOutcome, string>>>({});
+  const outcomeKeys = useRef(new Map<string, string>());
+  const outcomeInProgress = useRef(false);
+  const lookup = useRef({ code: '', generation: 0 });
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
@@ -146,7 +148,10 @@ export const SOSTrackingScreen: React.FC = () => {
   const [supplementChildrenCount, setSupplementChildrenCount] = useState('');
   const [supplementElderlyCount, setSupplementElderlyCount] = useState('');
   const [supplementLocation, setSupplementLocation] = useState<GeoLocation | null>(null);
-  const [supplementLocationAddress, setSupplementLocationAddress] = useState<string | null>(null);
+  const [supplementAddress, setSupplementAddress] = useState<{ coordinates: GeoLocation['coordinates']; text: string | null } | null>(null);
+  const supplementLocationAddress = supplementAddress?.coordinates === supplementLocation?.coordinates
+    ? supplementAddress?.text
+    : null;
   const [dangerChoice, setDangerChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
   const [needsRescueChoice, setNeedsRescueChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
   const [needsReliefChoice, setNeedsReliefChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
@@ -268,9 +273,20 @@ export const SOSTrackingScreen: React.FC = () => {
   const fetchTrackingData = useCallback(async (codeInput?: string) => {
     const input = (codeInput ?? trackingCode).trim();
     const normalizedCode = input.toUpperCase();
-    setUploadedEvidence([]);
-    setEventsCursor(undefined);
-    setEventsMore(false);
+    const generation = lookup.current.generation + 1;
+    const changingRequest = lookup.current.code !== normalizedCode;
+    lookup.current = { code: normalizedCode, generation };
+    const isCurrentLookup = () => lookup.current.generation === generation;
+    setLoadingOlderEvents(false);
+    if (changingRequest) {
+      setData(null);
+      setUploadedEvidence([]);
+      setEventsCursor(undefined);
+      setEventsMore(false);
+      setOutcomeFeedback(null);
+      setOutcomeExpanded(false);
+      setEvidenceThumbUrls({});
+    }
     if (!normalizedCode) {
       setLoading(false);
       setData(null);
@@ -287,13 +303,10 @@ export const SOSTrackingScreen: React.FC = () => {
     setErrorMsg(null);
     try {
       const result = await ResponseApi.trackRequest(normalizedCode);
+      if (!isCurrentLookup()) return;
       setTrackingCode(result.tracking_code);
       setTrackingCodeError(undefined);
-      try {
-        await StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code);
-      } catch {
-        // The tracking-code capability remains sufficient if legacy local cleanup fails.
-      }
+      void StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code).catch(() => undefined);
       // The tracking summary returns newest first; render the timeline chronologically.
       setData({ ...result, timeline: [...result.timeline].reverse() });
       setEventsCursor(result.cursor);
@@ -301,6 +314,7 @@ export const SOSTrackingScreen: React.FC = () => {
       const savedEvidence = result?.id
         ? await StorageService.getRequestEvidence(result.id).catch(() => [])
         : [];
+      if (!isCurrentLookup()) return;
       // The server list is authoritative (it survives a reinstall or another device); local entries only fill gaps.
       const serverEvidence = result.evidence ?? [];
       const knownIds = new Set(serverEvidence.map((item) => item.id));
@@ -310,17 +324,20 @@ export const SOSTrackingScreen: React.FC = () => {
       if (result?.id) {
         try {
           const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code);
-          setData((prev) => (prev ? { ...prev, timeline: [...eventsRes.items].reverse() as any } : prev));
+          if (!isCurrentLookup()) return;
+          setData((prev) => prev?.id === result.id ? { ...prev, timeline: [...eventsRes.items].reverse() } : prev);
           setEventsCursor(eventsRes.cursor);
           setEventsMore(eventsRes.more);
         } catch {
           // Nếu không tải được events nâng cao, vẫn dùng timeline mặc định từ result
         }
       }
-    } catch (err: any) {
+    } catch (err) {
+      if (!isCurrentLookup()) return;
+      if (isApiErrorCode(err, 'NOT_FOUND', 'TRACKING_SECRET_INVALID', 'FORBIDDEN')) setData(null);
       setErrorMsg(getApiErrorMessage(err, 'Không thể tải thông tin. Vui lòng kiểm tra lại mã tra cứu.'));
     } finally {
-      setLoading(false);
+      if (isCurrentLookup()) setLoading(false);
     }
   }, [trackingCode]);
 
@@ -344,36 +361,36 @@ export const SOSTrackingScreen: React.FC = () => {
 
   const loadOlderEvents = async () => {
     if (!data?.id || !eventsMore || !eventsCursor || loadingOlderEvents) return;
+    const generation = lookup.current.generation;
     setLoadingOlderEvents(true);
     try {
-      const code = trackingCode.trim().toUpperCase();
-      const page = await ResponseApi.getRequestEvents(data.id, code, eventsCursor);
+      const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor);
+      if (lookup.current.generation !== generation) return;
       const olderEvents = [...page.items].reverse();
-      setData((current) => current
-        ? { ...current, timeline: [...(olderEvents as any[]), ...(current.timeline || [])] }
+      setData((current) => current?.id === data.id
+        ? { ...current, timeline: [...olderEvents, ...current.timeline] }
         : current);
       setEventsCursor(page.cursor);
       setEventsMore(page.more);
     } catch (error) {
-      Alert.alert('Không thể tải lịch sử', getApiErrorMessage(error, 'Không thể tải các cập nhật trước đó. Vui lòng thử lại.'));
+      if (lookup.current.generation === generation)
+        Alert.alert('Không thể tải lịch sử', getApiErrorMessage(error, 'Không thể tải các cập nhật trước đó. Vui lòng thử lại.'));
     } finally {
-      setLoadingOlderEvents(false);
+      if (lookup.current.generation === generation) setLoadingOlderEvents(false);
     }
   };
 
   useEffect(() => {
-    if (!showSupplementModal || !supplementLocation?.coordinates) {
-      setSupplementLocationAddress(null);
-      return;
-    }
-    const [lng, lat] = supplementLocation.coordinates;
+    if (!showSupplementModal || !supplementLocation?.coordinates) return;
+    const coordinates = supplementLocation.coordinates;
+    const [lng, lat] = coordinates;
     let live = true;
     void reverseGeocodeCoordinates(lng, lat)
       .then((address) => {
-        if (live) setSupplementLocationAddress(address);
+        if (live) setSupplementAddress({ coordinates, text: address });
       })
       .catch(() => {
-        if (live) setSupplementLocationAddress(null);
+        if (live) setSupplementAddress({ coordinates, text: null });
       });
     return () => {
       live = false;
@@ -538,14 +555,14 @@ export const SOSTrackingScreen: React.FC = () => {
           await ResponseApi.updateReport(
             data.id,
             pending.payload as RequestReportUpdatePayload,
-            trackingCode,
+            data.tracking_code,
             pending.idempotencyKey
           );
         } else {
           await ResponseApi.supplementRequest(
             data.id,
             pending.payload as RequestSupplementPayload,
-            trackingCode,
+            data.tracking_code,
             pending.idempotencyKey
           );
         }
@@ -581,7 +598,7 @@ export const SOSTrackingScreen: React.FC = () => {
           const evidence = await ResponseApi.uploadEvidence(
             data.id,
             { uri, name: fileName, type },
-            trackingCode,
+            data.tracking_code,
             idempotencyKey
           );
           try {
@@ -606,7 +623,7 @@ export const SOSTrackingScreen: React.FC = () => {
         setSelectedImages((current) => current.filter((asset) => asset.uri !== uri));
       }
 
-      await fetchTrackingData();
+      await fetchTrackingData(data.tracking_code);
       setShowSupplementModal(false);
       const evidenceMessage = images.length > 0
         ? `Đã tải lên ${uploadedCount} tệp bằng chứng hiện trường.`
@@ -629,7 +646,7 @@ export const SOSTrackingScreen: React.FC = () => {
         } catch {
           // The state changes only after local cleanup succeeds.
         }
-        if (isApiErrorCode(err, 'VERSION_CONFLICT')) await fetchTrackingData();
+        if (isApiErrorCode(err, 'VERSION_CONFLICT')) await fetchTrackingData(data.tracking_code);
       }
       const localMessage = err instanceof Error && err.message === 'PENDING_SUPPLEMENT_MUST_BE_RESUMED'
         ? 'Có thông tin cập nhật trước đang chờ xác nhận. Hãy mở lại phần bổ sung và gửi nội dung đã lưu.'
@@ -642,7 +659,7 @@ export const SOSTrackingScreen: React.FC = () => {
             : null;
       const failureMessage = localMessage || serverFieldMessage || getApiErrorMessage(err, 'Không thể gửi bổ sung thông tin.');
       if (updateSent || uploadedCount > 0) {
-        await fetchTrackingData();
+        await fetchTrackingData(data.tracking_code);
         const pendingCount = images.length - uploadedCount;
         const sentMessage = uploadedCount > 0
           ? `Đã tải lên ${uploadedCount}/${images.length} tệp. `
@@ -675,26 +692,34 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   const reportOutcome = async (outcome: ReporterOutcome) => {
-    if (!data || outcomeBusy) return;
-    // "Đã an toàn" closes the SOS at once, so one accidental tap must not stop the rescue.
-    if (outcome === 'SAFE' && !(await new Promise<boolean>((resolve) => Alert.alert(
-      'Xác nhận đã an toàn',
-      'SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.',
-      [{ text: 'Quay lại', style: 'cancel', onPress: () => resolve(false) }, { text: 'Tôi đã an toàn', onPress: () => resolve(true) }],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    )))) return;
+    if (!data?.can_report_outcome || outcomeInProgress.current) return;
+    outcomeInProgress.current = true;
     setOutcomeBusy(true);
     setOutcomeFeedback(null);
+    const command = `${data.id}:${outcome}`;
     try {
-      const key = outcomeKeys.current[outcome] ??= generateUUID();
+      // Confirm before changing a live SOS and prevent a second action while the dialog is open.
+      if (outcome === 'SAFE' && !(await new Promise<boolean>((resolve) => Alert.alert(
+        'Xác nhận đã an toàn',
+        'SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.',
+        [{ text: 'Quay lại', style: 'cancel', onPress: () => resolve(false) }, { text: 'Tôi đã an toàn', onPress: () => resolve(true) }],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      )))) return;
+      if (lookup.current.code !== data.tracking_code) return;
+      const key = outcomeKeys.current.get(command) ?? generateUUID();
+      outcomeKeys.current.set(command, key);
       await ResponseApi.reportOutcome(data.id, data.tracking_code, outcome, key);
-      delete outcomeKeys.current[outcome];
+      outcomeKeys.current.delete(command);
+      if (lookup.current.code !== data.tracking_code) return;
       setOutcomeExpanded(false);
       setOutcomeFeedback({ text: outcome === 'SAFE' ? 'Đã ghi nhận bạn an toàn. SOS đang được đóng.' : 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.', error: false });
       await fetchTrackingData(data.tracking_code);
     } catch (error) {
+      if (lookup.current.code !== data.tracking_code) return;
       setOutcomeFeedback({ text: getApiErrorMessage(error, 'Chưa gửi được thông báo. Hãy thử lại.'), error: true });
+      if (isApiErrorCode(error, 'REPORTER_OUTCOME_CONFLICT')) await fetchTrackingData(data.tracking_code);
     } finally {
+      outcomeInProgress.current = false;
       setOutcomeBusy(false);
     }
   };

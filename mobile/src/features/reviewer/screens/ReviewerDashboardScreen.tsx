@@ -343,6 +343,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
   };
 
   const openRecount = async (item: DonationDisputeItem) => {
+    if (item.status !== 'RECOUNT_ALLOWED' || item.recount_allowed_by_me) return;
     setRecountLoading(true);
     try {
       const [drive, catalog, publicDetail] = await Promise.all([
@@ -437,7 +438,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
   };
 
   const handleRecountSubmit = async (lines: ReceiptCountLinePayload[], note?: string) => {
-    if (!recountingDispute) return;
+    if (!recountingDispute || recountingDispute.recount_allowed_by_me || resolveBusy) return;
     setResolveBusy(true);
     try {
       const result = await LogisticsApi.recountDonationDispute(recountingDispute.id, { lines, ...(note ? { note } : {}) });
@@ -809,7 +810,10 @@ export const ReviewerDashboardScreen: React.FC = () => {
                           <Text style={styles.resolveBtnText}>Xử lý khiếu nại</Text>
                         </TouchableOpacity>
                       )}
-                      {isRecount && (
+                      {isRecount && item.recount_allowed_by_me && (
+                        <Text style={styles.timeText}>Cần người duyệt khác đếm lại.</Text>
+                      )}
+                      {isRecount && !item.recount_allowed_by_me && (
                         <TouchableOpacity
                           style={[styles.resolveBtn, recountLoading && { opacity: 0.6 }]}
                           onPress={() => {

@@ -56,6 +56,10 @@ export interface MissionSupply { items: SupplyTeamRequest[]; can_request: boolea
 export interface SupplySuggestionLine {
   item_id: string; item_name: string; unit_name: string; quantity: string; basis: 'AI_TEXT' | 'NORM' | 'CONFIRMED';
 }
+export interface MissionSupplySuggestion {
+  lines: SupplySuggestionLine[];
+  warehouse_preview: { id: string; name: string } | null;
+}
 export interface CatalogItemOption { id: string; name: string; status: string; unit?: { display_name?: string; scale?: number } }
 
 export interface DonationDisputeResolution {
@@ -77,11 +81,11 @@ export const LogisticsApi = {
     return response.data;
   },
 
-  async getSupplySuggestion(missionId: string, requestId?: string): Promise<SupplySuggestionLine[]> {
+  async getSupplySuggestion(missionId: string, requestId?: string): Promise<MissionSupplySuggestion> {
     const params: Record<string, string> = { mission_id: missionId };
     if (requestId) params.request_id = requestId;
-    const response = await apiClient.get<{ lines: SupplySuggestionLine[] }>('/logistics/supply-requests/suggestion', { params });
-    return response.data.lines;
+    const response = await apiClient.get<MissionSupplySuggestion>('/logistics/supply-requests/suggestion', { params });
+    return response.data;
   },
 
   async getCatalogItems(): Promise<CatalogItemOption[]> {

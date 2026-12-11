@@ -78,7 +78,8 @@ const SELF_SOS_FIELD_ALIASES: Record<string, string> = {
 
 export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const router = useRouter();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const actorId = useAuthStore((state) => state.user?.id ?? null);
+  const isAuthenticated = actorId !== null;
   const {
     location,
     loading: locationLoading,
@@ -251,7 +252,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
   useEffect(() => {
     let mounted = true;
-    StorageService.getPendingSOS()
+    StorageService.getPendingSOS(actorId)
       .then((pending) => {
         if (!mounted || !pending) return;
         setPendingCommand(pending);
@@ -276,7 +277,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       })
       .finally(() => mounted && setRestoringPending(false));
     return () => { mounted = false; };
-  }, [setLocationSnapshot]);
+  }, [actorId, setLocationSnapshot]);
 
   const handleConfirmManualLocation = (
     coords: [number, number],
@@ -315,7 +316,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
           style: 'destructive',
           onPress: async () => {
             try {
-              await StorageService.clearPendingSOS();
+              await StorageService.clearPendingSOS(actorId);
               setPendingCommand(null);
               setSelectedCategory('FLOOD');
               setPeopleAffected('');
@@ -384,11 +385,12 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       };
 
       // Lưu khóa idempotency và bí mật retry chỉ cho khách trước khi gửi để xử lý timeout an toàn.
-      const command = pendingCommand || await StorageService.getOrCreatePendingSOS(payload, !isAuthenticated);
+      const command = pendingCommand || await StorageService.getOrCreatePendingSOS(payload, actorId);
       setPendingCommand(command);
-      const response = await ResponseApi.createSelfSOS(payload, command.trackingSecret, command.idempotencyKey);
+      if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
+      const response = await ResponseApi.createSelfSOS(command.payload, command.trackingSecret, command.idempotencyKey);
 
-      await StorageService.clearPendingSOS();
+      await StorageService.clearPendingSOS(actorId);
       setPendingCommand(null);
 
       // Tải lên các ảnh/video minh chứng đã chọn ngay sau khi tạo yêu cầu thành công.
@@ -437,7 +439,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         Alert.alert('Bản gửi quá dài', 'Không thể lưu an toàn để bảo đảm gửi lại đúng một lần. Hãy rút gọn mô tả rồi thử lại.');
       } else if (isApiErrorCode(error, 'VALIDATION_FAILED')) {
         try {
-          await StorageService.clearPendingSOS();
+          await StorageService.clearPendingSOS(actorId);
           setPendingCommand(null);
           if (!hasServerFieldErrors) {
             Alert.alert(

@@ -48,13 +48,13 @@ import {
   PublicDonationReportSummary,
   PublicDriveContributionsPage,
 } from '../../../types/api';
-import { PendingDonationCommand, StorageService, generateUUID } from '../../../utils/secureStore';
+import { PendingDonationCommand, StorageService } from '../../../utils/secureStore';
 import { MobileApiError, getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useAuthStore } from '../../../store/authStore';
 import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import { THEME } from '../../../constants/theme';
-import { getPhoneFormatError, getTrackingSecretError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
 import {
   HeartHandshake,
   Package,
@@ -64,7 +64,6 @@ import {
   Clock,
   FileCheck,
   AlertCircle,
-  CheckCircle2,
   RefreshCw,
   Copy,
   ImageIcon,
@@ -202,7 +201,8 @@ export const DonationScreen: React.FC = () => {
   const declareModalScrollOffsetRef = useRef(0);
   const { height: keyboardHeight } = useKeyboardAutoScroll(declareModalScrollRef, declareModalScrollOffsetRef, 36);
   const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const actorId = user?.id ?? null;
 
   // Tab: 'DRIVES' (Danh sách đợt quyên góp) | 'TRACKING' (Tra cứu biên nhận)
   const [activeTab, setActiveTab] = useState<'DRIVES' | 'TRACKING'>('DRIVES');
@@ -229,6 +229,7 @@ export const DonationScreen: React.FC = () => {
   const [showMyDonationsFilterSheet, setShowMyDonationsFilterSheet] = useState(false);
   const [refreshingScreen, setRefreshingScreen] = useState(false);
   const hasLoadedOnFocus = useRef(false);
+  const receiptRequest = useRef(0);
 
   // Modal khai báo quyên góp
   const [selectedDrive, setSelectedDrive] = useState<DonationDrive | null>(null);
@@ -376,8 +377,16 @@ export const DonationScreen: React.FC = () => {
   }, [loadDriveProgress]);
 
   const loadRecentReceipts = useCallback(async (nextCursor?: string, append = false) => {
-    const list = await StorageService.getSavedDonationReceipts();
-    if (!append) setRecentReceipts(list);
+    const generation = ++receiptRequest.current;
+    const isCurrentRequest = () => generation === receiptRequest.current;
+    const list = await StorageService.getSavedDonationReceipts().catch(() => []);
+    if (!isCurrentRequest()) return;
+    if (!append) {
+      setRecentReceipts(isAuthenticated && (myDonationsQuery || myDonationsStatus) ? [] : list);
+      setMyDonationsCursor(undefined);
+      setMoreMyDonations(false);
+      setLoadingMoreMyDonations(false);
+    }
     if (isAuthenticated) {
       if (append) setLoadingMoreMyDonations(true);
       try {
@@ -385,6 +394,7 @@ export const DonationScreen: React.FC = () => {
           q: myDonationsQuery || undefined,
           status: myDonationsStatus || undefined,
         });
+        if (!isCurrentRequest()) return;
         setMyDonationsCursor(mine.cursor);
         setMoreMyDonations(mine.more);
         setClaimedDonationIds((prev) => Array.from(new Set([...prev, ...mine.items.map((item) => item.id)])));
@@ -413,7 +423,7 @@ export const DonationScreen: React.FC = () => {
       } catch {
         // Giữ danh sách đã lưu trên thiết bị khi chưa tải được từ máy chủ.
       } finally {
-        setLoadingMoreMyDonations(false);
+        if (isCurrentRequest()) setLoadingMoreMyDonations(false);
       }
       return;
     }
@@ -428,6 +438,7 @@ export const DonationScreen: React.FC = () => {
       if (items.length === 0) return;
 
       const lookup = await LogisticsApi.lookupGuestDonations(items);
+      if (!isCurrentRequest()) return;
       const summaries = new Map(lookup.items.map((item) => [item.id, item]));
       setRecentReceipts((current) => current.map((receipt) => {
         const summary = summaries.get(receipt.id);
@@ -473,9 +484,7 @@ export const DonationScreen: React.FC = () => {
 
     // Load drives (mặc định ưu tiên sắp xếp gần tôi nhất) and restore any pending command.
     void initDrivesWithNearest();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadRecentReceipts();
-    StorageService.getPendingDonation().then(async (pending) => {
+    StorageService.getPendingDonation(actorId).then(async (pending) => {
       if (!pending || !active) return;
       setPendingDonationCommand(pending);
       setDonorName(pending.payload.donor_name);
@@ -494,7 +503,7 @@ export const DonationScreen: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [fetchDrives, loadRecentReceipts]);
+  }, [actorId, fetchDrives]);
 
   const toggleNearby = async () => {
     if (nearbyActive) {
@@ -597,7 +606,7 @@ export const DonationScreen: React.FC = () => {
 
   const handleQuantityChange = (itemId: string, text: string) => {
     if (pendingDonationCommand) {
-      void StorageService.clearPendingDonation().catch(() => undefined);
+      void StorageService.clearPendingDonation(actorId).catch(() => undefined);
       setPendingDonationCommand(null);
     }
     const nextQuantities = { ...quantities, [itemId]: text };
@@ -682,9 +691,11 @@ export const DonationScreen: React.FC = () => {
       const command = pendingDonationCommand || await StorageService.getOrCreatePendingDonation(
         selectedDrive!.id,
         payload,
-        selectedDrive!.title
+        selectedDrive!.title,
+        actorId,
       );
       setPendingDonationCommand(command);
+      if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
       const res = await LogisticsApi.declareDonation(
         command.driveId,
         command.payload,
@@ -724,7 +735,7 @@ export const DonationScreen: React.FC = () => {
         drive_title: command.driveTitle,
         evidence: uploadedEvidence,
       });
-      await StorageService.clearPendingDonation();
+      await StorageService.clearPendingDonation(actorId);
       setPendingDonationCommand(null);
       await loadRecentReceipts();
 
@@ -750,7 +761,7 @@ export const DonationScreen: React.FC = () => {
       if (isDeterministicClientRejection) {
         // The backend rejected the request without committing it, so clear the local retry command
         // to let the user edit quantities and submit a fresh declaration.
-        await StorageService.clearPendingDonation().catch(() => undefined);
+        await StorageService.clearPendingDonation(actorId).catch(() => undefined);
         setPendingDonationCommand(null);
       }
       if (isApiErrorCode(error, 'DRIVE_WINDOW_CLOSED')) {
@@ -1358,11 +1369,8 @@ export const DonationScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (!hasLoadedOnFocus.current) {
-        hasLoadedOnFocus.current = true;
-        return;
-      }
-      void fetchDrives();
+      if (hasLoadedOnFocus.current) void fetchDrives();
+      hasLoadedOnFocus.current = true;
       void loadRecentReceipts();
     }, [fetchDrives, loadRecentReceipts]),
   );

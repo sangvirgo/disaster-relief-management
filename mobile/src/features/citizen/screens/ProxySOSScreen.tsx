@@ -10,7 +10,7 @@ import {
   Modal,
   Platform,
 } from 'react-native';
-import DateTimePicker from '@expo/ui/community/datetime-picker';
+import CommunityDateTimePicker from '@expo/ui/community/datetime-picker';
 import { useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
@@ -88,7 +88,8 @@ const formatLocalSituationDate = (value: string): string => {
 
 export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const router = useRouter();
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const actorId = user?.id ?? null;
 
   const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('FLOOD');
   const [relationship, setRelationship] = useState<string>('');
@@ -99,8 +100,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [needsRescue, setNeedsRescue] = useState(true);
   const [needsRelief, setNeedsRelief] = useState(false);
   const [reliefItemsText, setReliefItemsText] = useState<string>('');
-  const [householdLng, setHouseholdLng] = useState<string>('');
-  const [householdLat, setHouseholdLat] = useState<string>('');
   const [householdLocation, setHouseholdLocation] = useState<GeoLocation | null>(null);
   const [householdAddressNote, setHouseholdAddressNote] = useState<string>('');
   const [informationSource, setInformationSource] = useState<string>('');
@@ -183,7 +182,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
   useEffect(() => {
     let mounted = true;
-    StorageService.getPendingProxySOS()
+    StorageService.getPendingProxySOS(actorId)
       .then((pending) => {
         if (!mounted || !pending) return;
         const { payload } = pending;
@@ -198,8 +197,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         setNeedsRelief(Boolean(payload.needs_relief_supplies));
         setReliefItemsText(payload.relief_items_text || '');
         setHouseholdLocation(payload.location);
-        setHouseholdLng(String(payload.location.coordinates[0]));
-        setHouseholdLat(String(payload.location.coordinates[1]));
         setBeneficiaryPhone(payload.beneficiary_contact_phone || '');
         setAlternateContactName(payload.alternate_contact?.name || '');
         setAlternateContactPhone(payload.alternate_contact?.phone || '');
@@ -214,11 +211,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       .catch(() => mounted && Alert.alert('Không thể khôi phục yêu cầu', 'Không đọc được bản báo hộ đang chờ trên thiết bị.'))
       .finally(() => mounted && setRestoringPending(false));
     return () => { mounted = false; };
-  }, []);
+  }, [actorId]);
 
   const handleConfirmMapLocation = (coords: [number, number], note?: string) => {
-    setHouseholdLng(coords[0].toFixed(6));
-    setHouseholdLat(coords[1].toFixed(6));
     setHouseholdLocation({ type: 'Point', coordinates: coords, source: 'MANUAL_PIN', captured_at: new Date().toISOString() });
     const nextAddressNote = note ?? '';
     setHouseholdAddressNote(nextAddressNote);
@@ -271,7 +266,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           style: 'destructive',
           onPress: async () => {
             try {
-              await StorageService.clearPendingProxySOS();
+              await StorageService.clearPendingProxySOS(actorId);
               setPendingCommand(null);
               setSelectedCategory('FLOOD');
               setRelationship('');
@@ -282,8 +277,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               setNeedsRescue(true);
               setNeedsRelief(false);
               setReliefItemsText('');
-              setHouseholdLng('');
-              setHouseholdLat('');
               setHouseholdLocation(null);
               setHouseholdAddressNote('');
               setInformationSource('');
@@ -330,6 +323,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   }
 
   const handleSubmit = async () => {
+    if (!actorId) return;
     const errors: Record<string, string> = {};
     if (!pendingCommand && !householdLocation) errors.location = 'Hãy ghim và xác nhận vị trí thực tế của hộ gia đình.';
     const headcountText = peopleAffected.trim();
@@ -398,10 +392,11 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         } : {}),
       };
 
-      const command = pendingCommand || await StorageService.getOrCreatePendingProxySOS(payload);
+      const command = pendingCommand || await StorageService.getOrCreatePendingProxySOS(payload, actorId);
       setPendingCommand(command);
+      if (useAuthStore.getState().user?.id !== actorId) return;
       const response = await ResponseApi.createProxySOS(command.payload, command.idempotencyKey);
-      await StorageService.clearPendingProxySOS();
+      await StorageService.clearPendingProxySOS(actorId);
       setPendingCommand(null);
 
       setSubmissionSuccessCode(response.tracking_code);
@@ -418,7 +413,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         Alert.alert('Có yêu cầu đang chờ xác nhận', 'Ứng dụng giữ nguyên nội dung và khóa của lần gửi trước để tránh tạo yêu cầu trùng. Hãy gửi tiếp bản cũ hoặc xóa bản cũ để soạn mới.');
       } else if (isApiErrorCode(error, 'VALIDATION_FAILED')) {
         try {
-          await StorageService.clearPendingProxySOS();
+          await StorageService.clearPendingProxySOS(actorId);
           setPendingCommand(null);
           if (!hasServerFieldErrors) {
             Alert.alert(
@@ -596,7 +591,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             </View>
 
             <View style={styles.situationNativePicker}>
-              <DateTimePicker
+              <CommunityDateTimePicker
                 style={{ width: '100%' }}
                 value={draftSituationDate}
                 mode={situationPickerMode}

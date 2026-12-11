@@ -840,6 +840,7 @@ export interface DonationDisputeItem {
   opened_at: string;
   resolved_at: string | null;
   recount_matched?: boolean | null;
+  recount_allowed_by_me?: boolean;
   public_code: string;
   drive_id: string;
   drive_title: string;

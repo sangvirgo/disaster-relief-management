@@ -293,21 +293,56 @@ export const apiClient: AxiosInstance = create({
   headers: { Accept: 'application/json' },
 });
 
-let isRefreshing = false;
-let failedQueue: {
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}[] = [];
+type NativeRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; sessionEpoch?: number };
 
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach((pending) => {
-    if (error) pending.reject(error);
-    else pending.resolve(token);
+let sessionEpoch = 0;
+let nativeSessionSuspended = false;
+let refreshInFlight: Promise<string> | undefined;
+let onSessionExpired: (() => void) | undefined;
+let sessionWrite: Promise<void> = Promise.resolve();
+
+export function setSessionExpiredHandler(handler: () => void): void {
+  onSessionExpired = handler;
+}
+
+function invalidatePendingRefresh(): number {
+  sessionEpoch += 1;
+  refreshInFlight = undefined;
+  return sessionEpoch;
+}
+
+function assertCurrentSession(epoch: number): void {
+  if (epoch !== sessionEpoch) {
+    throw new MobileApiError('Phiên đăng nhập đã thay đổi. Vui lòng thử lại.', { code: 'SESSION_EXPIRED', status: 401 });
+  }
+}
+
+function writeSession(epoch: number, write: () => Promise<void>): Promise<void> {
+  const next = sessionWrite.then(() => {
+    assertCurrentSession(epoch);
+    return write();
   });
-  failedQueue = [];
-};
+  sessionWrite = next.catch(() => undefined);
+  return next;
+}
 
-async function rotateNativeSession(refreshToken: string): Promise<string> {
+export function saveNativeSession(accessToken: string, refreshToken: string): Promise<void> {
+  nativeSessionSuspended = false;
+  return writeSession(invalidatePendingRefresh(), () => StorageService.saveTokens(accessToken, refreshToken));
+}
+
+export function clearNativeSession(): Promise<void> {
+  nativeSessionSuspended = false;
+  return writeSession(invalidatePendingRefresh(), () => StorageService.clearTokens());
+}
+
+export function setNativeSessionSuspended(suspended: boolean): void {
+  if (nativeSessionSuspended === suspended) return;
+  nativeSessionSuspended = suspended;
+  invalidatePendingRefresh();
+}
+
+async function rotateNativeSession(refreshToken: string, epoch: number): Promise<string> {
   const response = await axios.post(`${API_BASE_URL}/identity/auth/refresh`, {
     refresh_token: refreshToken,
   }, { timeout: 15000, headers: { Accept: 'application/json' } });
@@ -317,7 +352,8 @@ async function rotateNativeSession(refreshToken: string): Promise<string> {
   if (typeof accessToken !== 'string' || typeof nextRefreshToken !== 'string') {
     throw new MobileApiError('Không thể làm mới phiên đăng nhập. Vui lòng thử lại.', { status: 502 });
   }
-  await StorageService.saveTokens(accessToken, nextRefreshToken);
+  await writeSession(epoch, () => StorageService.saveTokens(accessToken, nextRefreshToken));
+  assertCurrentSession(epoch);
   return accessToken;
 }
 
@@ -325,16 +361,51 @@ function isRetryableRefreshFailure(error: MobileApiError): boolean {
   return error.code === 'REFRESH_RACE' || error.status === undefined || error.status >= 500 || error.status === 429;
 }
 
-async function rejectRefreshFailure(error: unknown): Promise<never> {
-  const formattedError = formatApiError(error);
-  processQueue(formattedError);
-  if (!isRetryableRefreshFailure(formattedError)) await StorageService.clearTokens();
-  return Promise.reject(formattedError);
+async function refreshNativeSession(epoch: number): Promise<string> {
+  try {
+    const refreshToken = await StorageService.getRefreshToken();
+    assertCurrentSession(epoch);
+    if (!refreshToken) throw new MobileApiError(codeMessages.SESSION_EXPIRED, { code: 'SESSION_EXPIRED', status: 401 });
+
+    try {
+      return await rotateNativeSession(refreshToken, epoch);
+    } catch (error) {
+      const formatted = formatApiError(error);
+      if (formatted.code !== 'REFRESH_RACE') throw formatted;
+      const latest = await StorageService.getRefreshToken();
+      assertCurrentSession(epoch);
+      if (!latest || latest === refreshToken) throw formatted;
+      return await rotateNativeSession(latest, epoch);
+    }
+  } catch (error) {
+    const formatted = formatApiError(error);
+    if (epoch === sessionEpoch && !isRetryableRefreshFailure(formatted)) {
+      const cleanup = clearNativeSession();
+      onSessionExpired?.();
+      await cleanup.catch(() => undefined);
+    }
+    throw formatted;
+  }
+}
+
+function currentRefresh(epoch: number): Promise<string> {
+  if (refreshInFlight) return refreshInFlight;
+  const attempt = refreshNativeSession(epoch);
+  refreshInFlight = attempt;
+  const clear = () => {
+    if (refreshInFlight === attempt) refreshInFlight = undefined;
+  };
+  void attempt.then(clear, clear);
+  return attempt;
 }
 
 apiClient.interceptors.request.use(
-  async (config: InternalAxiosRequestConfig) => {
-    const token = await StorageService.getAccessToken();
+  async (config: NativeRequestConfig) => {
+    const epoch = config.sessionEpoch ?? sessionEpoch;
+    config.sessionEpoch = epoch;
+    await sessionWrite;
+    const token = nativeSessionSuspended ? null : await StorageService.getAccessToken();
+    assertCurrentSession(epoch);
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -354,11 +425,10 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ApiErrorEnvelope>) => {
-    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const originalRequest = error.config as NativeRequestConfig | undefined;
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/login') ||
       (originalRequest?.url?.includes('/auth/google') && !originalRequest?.url?.includes('/auth/google/link')) ||
-      originalRequest?.url?.includes('/auth/refresh') ||
-      originalRequest?.url?.includes('/auth/logout');
+      originalRequest?.url?.includes('/auth/refresh');
     const expiredSessionCode = error.response?.data?.code === 'SESSION_EXPIRED' ||
       error.response?.data?.code === 'UNAUTHENTICATED';
 
@@ -366,55 +436,23 @@ apiClient.interceptors.response.use(
       return Promise.reject(formatApiError(error));
     }
 
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => failedQueue.push({ resolve, reject }))
-        .then((token) => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return apiClient(originalRequest);
-        })
-        .catch((refreshError) => Promise.reject(refreshError));
-    }
-
+    const epoch = originalRequest.sessionEpoch ?? sessionEpoch;
     originalRequest._retry = true;
-    isRefreshing = true;
-    const refreshToken = await StorageService.getRefreshToken();
-    if (!refreshToken) {
-      processQueue(formatApiError(error));
-      await StorageService.clearTokens();
-      isRefreshing = false;
-      return Promise.reject(formatApiError(error));
-    }
-
     try {
-      let accessToken: string;
-      try {
-        accessToken = await rotateNativeSession(refreshToken);
-      } catch (refreshError) {
-        const formattedError = formatApiError(refreshError);
-        if (formattedError.code !== 'REFRESH_RACE') {
-          return rejectRefreshFailure(formattedError);
-        }
-
-        // Another native request may have rotated this family in a different
-        // runtime. Retry once only when SecureStore now holds a newer token.
-        const latestRefreshToken = await StorageService.getRefreshToken();
-        if (!latestRefreshToken || latestRefreshToken === refreshToken) {
-          return rejectRefreshFailure(formattedError);
-        }
-        try {
-          accessToken = await rotateNativeSession(latestRefreshToken);
-        } catch (latestRefreshError) {
-          return rejectRefreshFailure(latestRefreshError);
-        }
-      }
-
-      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-      processQueue(null, accessToken);
+      assertCurrentSession(epoch);
+      await sessionWrite;
+      if (nativeSessionSuspended) throw formatApiError(error);
+      const currentToken = await StorageService.getAccessToken();
+      assertCurrentSession(epoch);
+      if (!originalRequest.headers.Authorization && !currentToken) throw formatApiError(error);
+      const token = currentToken && originalRequest.headers.Authorization !== `Bearer ${currentToken}`
+        ? currentToken
+        : await currentRefresh(epoch);
+      assertCurrentSession(epoch);
+      originalRequest.headers.Authorization = `Bearer ${token}`;
       return apiClient(originalRequest);
     } catch (refreshError) {
-      return rejectRefreshFailure(refreshError);
-    } finally {
-      isRefreshing = false;
+      return Promise.reject(formatApiError(refreshError));
     }
   }
 );

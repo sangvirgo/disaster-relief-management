@@ -59,6 +59,7 @@ export const TeamDashboardScreen: React.FC = () => {
     isAuthenticated,
   } = useAuthStore();
   const { location, refreshLocation } = useLocation();
+  const userId = user?.id;
 
   const [team, setTeam] = useState<RescueTeamDetail | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -71,6 +72,8 @@ export const TeamDashboardScreen: React.FC = () => {
   const [sharingStatusMessage, setSharingStatusMessage] = useState<string | null>(null);
   const gpsShareTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
+  const [updatingAvailability, setUpdatingAvailability] = useState(false);
+  const updatingAvailabilityRef = useRef(false);
   const [showUserIdModal, setShowUserIdModal] = useState<boolean>(false);
   const [teamSkills, setTeamSkills] = useState<TeamSkillOption[]>([]);
   const [membershipRole, setMembershipRole] = useState<TeamMembershipRole>('UNKNOWN');
@@ -90,8 +93,10 @@ export const TeamDashboardScreen: React.FC = () => {
     : membershipRole;
   const isTeamLeader = teamRole === 'LEADER';
   const teamHasActiveMission = Boolean(team?.busy) || missions.some((mission) =>
-    ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status),
+    mission.team.id === team?.id && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status),
   );
+  const teamHasPendingOffer = missions.some((mission) => mission.team.id === team?.id && mission.status === 'OFFERED');
+  const availabilityBlocked = isAvailable ? teamHasPendingOffer : teamHasActiveMission;
   const teamCoordinates = team?.position?.location?.coordinates;
   const teamLongitude = teamCoordinates?.[0] ?? null;
   const teamLatitude = teamCoordinates?.[1] ?? null;
@@ -128,12 +133,12 @@ export const TeamDashboardScreen: React.FC = () => {
   }, [teamCoordinatesKey, teamLatitude, teamLongitude, teamPositionAreaResult?.coordinatesKey]);
 
   const loadTeamData = useCallback(async () => {
-    if (!user?.id) return;
+    if (!userId) return;
     setLoading(true);
     setLoadError(null);
     try {
       const [teamsPage, skillsResult] = await Promise.all([
-        ResponseApi.getMyTeams(user.id),
+        ResponseApi.getMyTeams(userId),
         ResponseApi.getTeamSkills().catch(() => ({ items: [] as TeamSkillOption[] })),
       ]);
       setTeamSkills(skillsResult.items);
@@ -175,7 +180,7 @@ export const TeamDashboardScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   const handleCurrentMemberRole = useCallback((role: TeamMembershipRole) => {
     setMembershipRole(role);
@@ -222,16 +227,9 @@ export const TeamDashboardScreen: React.FC = () => {
 
   // The team leader updates the team's availability.
   const handleToggleAvailability = async (nextValue: boolean) => {
-    if (!team || !isTeamLeader) return;
-    if (!nextValue && teamHasActiveMission) {
-      Alert.alert(
-        'Đội đang có nhiệm vụ',
-        'Không thể tạm dừng đội khi còn lời mời hoặc nhiệm vụ chưa kết thúc. Hãy cập nhật với Ban điều phối nếu cần thay đổi phân công.',
-      );
-      return;
-    }
-    const prevValue = isAvailable;
-    setIsAvailable(nextValue);
+    if (!team || !isTeamLeader || availabilityBlocked || updatingAvailabilityRef.current) return;
+    updatingAvailabilityRef.current = true;
+    setUpdatingAvailability(true);
     try {
       const updated = await ResponseApi.updateTeamAvailability(
         team.id,
@@ -240,13 +238,13 @@ export const TeamDashboardScreen: React.FC = () => {
       );
       setTeam(updated);
       setIsAvailable(updated.availability === 'AVAILABLE');
-    } catch (err: any) {
-      setIsAvailable(prevValue);
-      if (nextValue && isApiErrorCode(err, 'TEAM_NOT_ELIGIBLE')) {
+    } catch (err) {
+      if (isApiErrorCode(err, 'TEAM_BUSY')) {
         await loadTeamData();
         Alert.alert(
-          'Cần xác nhận trạng thái sẵn sàng',
-          'Đội cần được xác nhận lại trạng thái sẵn sàng sau nhiệm vụ trước. Hãy kiểm tra thông tin đội và xác nhận khi đội thực sự sẵn sàng.'
+          'Đội đang có nhiệm vụ',
+          nextValue ? 'Đội chỉ có thể bật lại trạng thái sẵn sàng khi nhiệm vụ hiện tại kết thúc.'
+            : 'Hãy nhận hoặc từ chối lời mời đang chờ trước khi tạm dừng nhận nhiệm vụ mới.',
         );
       } else if (isApiErrorCode(err, 'VERSION_CONFLICT')) {
         await loadTeamData();
@@ -262,6 +260,9 @@ export const TeamDashboardScreen: React.FC = () => {
           getApiErrorMessage(err, 'Không thể cập nhật trạng thái sẵn sàng của đội.')
         );
       }
+    } finally {
+      updatingAvailabilityRef.current = false;
+      setUpdatingAvailability(false);
     }
   };
 
@@ -761,7 +762,7 @@ export const TeamDashboardScreen: React.FC = () => {
               <Switch
                 value={isAvailable}
                 onValueChange={handleToggleAvailability}
-                disabled={teamHasActiveMission}
+                disabled={availabilityBlocked || updatingAvailability}
                 trackColor={{ false: '#CBD5E1', true: THEME.colors.success.light }}
                 thumbColor={isAvailable ? THEME.colors.success.main : '#FFFFFF'}
               />
@@ -775,9 +776,10 @@ export const TeamDashboardScreen: React.FC = () => {
 
           <Text style={styles.memberNote}>
             {isTeamLeader
-              ? teamHasActiveMission
-                ? 'Đang có lời mời hoặc nhiệm vụ chưa kết thúc; trạng thái đội tạm thời không thể thay đổi.'
-                : 'Đội trưởng có thể thay đổi trạng thái sẵn sàng của đội.'
+              ? availabilityBlocked
+                ? isAvailable ? 'Hãy xử lý lời mời đang chờ trước khi tạm dừng nhận nhiệm vụ mới.'
+                  : 'Chờ nhiệm vụ hiện tại kết thúc để bật lại trạng thái sẵn sàng.'
+                : 'Tạm dừng chỉ ảnh hưởng đến việc nhận nhiệm vụ mới.'
               : 'Chỉ đội trưởng mới có thể thay đổi trạng thái sẵn sàng của đội.'}
           </Text>
         </View>

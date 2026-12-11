@@ -85,12 +85,15 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
   const [historyCursors, setHistoryCursors] = useState<string[]>([]);
   const [settlingId, setSettlingId] = useState('');
   const cursor = historyCursors.at(-1);
-  const load = useCallback(() => setRevision((value) => value + 1), []);
+  const query = JSON.stringify([missionId, missionStatus, revision, cursor]);
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setHistoryCursors([]);
+    setRevision((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let live = true;
-    setLoading(true);
-    setError('');
     LogisticsApi.getMissionSupply(missionId, undefined, cursor)
       .then((value) => {
         if (live) {
@@ -105,12 +108,15 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
         else setError(getApiErrorMessage(cause, 'Không tải được thông tin hàng cứu trợ.'));
       })
       .finally(() => {
-        if (live) setLoading(false);
+        if (live) {
+          setLoadedQuery(query);
+          setLoading(false);
+        }
       });
     return () => {
       live = false;
     };
-  }, [missionId, missionStatus, revision, cursor]);
+  }, [missionId, query, cursor]);
 
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
@@ -122,7 +128,8 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
     received[0] ??
     null;
   const last = settlement ?? data?.items.find((item) => item.status !== 'READY') ?? null;
-  const canRequest = Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
+  const refreshing = loading || loadedQuery !== query;
+  const canRequest = !refreshing && !cursor && Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   const nextCursor = data?.more ? data.cursor : undefined;
   const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
@@ -180,7 +187,7 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
       ) : null}
 
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
-      {data?.can_settle && settlement ? (
+      {!refreshing && data?.can_settle && settlement ? (
         <>
           {returnOnly && received.length > 1 ? (
             <SingleChoicePicker
@@ -252,11 +259,11 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
         />
       ) : null}
       {data?.can_settle && returnOnly && <>
-        {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={loading}
+        {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={refreshing}
           onPress={() => setHistoryCursors(current => current.slice(0, -1))}>
           <Text style={styles.primaryText}>Xem trang phiếu mới hơn</Text>
         </TouchableOpacity>}
-        {nextCursor && <ListPaginationFooter hasMore loadingMore={loading} error={error || null} itemCount={data.items.length}
+        {nextCursor && <ListPaginationFooter hasMore loadingMore={refreshing} error={error || null} itemCount={data.items.length}
           noun="phiếu hàng cũ hơn" onLoadMore={error ? load : () => setHistoryCursors(current => [...current, nextCursor])} />}
       </>}
     </View>
@@ -601,6 +608,8 @@ function RequestForm({
   onCreated: () => void;
 }) {
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [warehousePreview, setWarehousePreview] = useState<string | null>(null);
+  const [suggestionUnavailable, setSuggestionUnavailable] = useState(false);
   const [catalog, setCatalog] = useState<CatalogItemOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -612,7 +621,12 @@ function RequestForm({
     void Promise.allSettled([LogisticsApi.getSupplySuggestion(missionId), LogisticsApi.getCatalogItems()]).then(
       ([suggestion, items]) => {
         if (!live) return;
-        if (suggestion.status === 'fulfilled') setLines(suggestion.value.map((line) => ({ ...line })));
+        if (suggestion.status === 'fulfilled') {
+          setLines(suggestion.value.lines.map((line) => ({ ...line })));
+          setWarehousePreview(suggestion.value.warehouse_preview?.name ?? null);
+        } else {
+          setSuggestionUnavailable(true);
+        }
         if (items.status === 'fulfilled') setCatalog(items.value);
         setLoading(false);
       },
@@ -687,11 +701,15 @@ function RequestForm({
     <View style={styles.sectionStack}>
       <View style={styles.infoNoteBox}>
         <Text style={styles.infoNoteText}>
-          {lines.some((line) => line.basis)
+          {suggestionUnavailable ? 'Chưa tải được gợi ý hàng cứu trợ. Bạn vẫn có thể chọn hàng từ danh mục.'
+            : lines.some((line) => line.basis)
             ? 'Danh sách gợi ý sẵn từ thông tin SOS. Kiểm tra và chỉnh số lượng theo thực tế trước khi gửi.'
             : 'Chưa có gợi ý sẵn cho SOS này. Chọn các mặt hàng đội cần mang theo bên dưới.'}
           {' Chỉ gửi các mặt hàng có số lượng lớn hơn 0.'}
         </Text>
+        {warehousePreview && <Text style={styles.infoNoteText}>
+          Kho dự kiến {warehousePreview}. Kho được xác định theo tồn kho lúc gửi.
+        </Text>}
       </View>
 
       {lines.length > 0 ? (
