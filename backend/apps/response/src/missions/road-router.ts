@@ -4,6 +4,18 @@ import { geodesicM, type RoadMatrix, type RoutePoint } from './route-optimizer';
 // Flooded areas are often a few hundred metres from a drivable road; the last stretch is covered on foot or by boat.
 const MAX_OFF_ROAD_M = 1500;
 
+function checkRoadAccess(points: Pick<RoutePoint, 'latitude' | 'longitude'>[], waypoints: unknown) {
+  const snapped = waypoints as Array<{ location?: number[]; distance: number }>;
+  if (
+    !Array.isArray(snapped) ||
+    snapped.length !== points.length ||
+    snapped.some((point, index) =>
+      !point.location || point.location.length !== 2 || !point.location.every(Number.isFinite) ||
+      !Number.isFinite(point.distance) || point.distance > MAX_OFF_ROAD_M ||
+      geodesicM(points[index]!, { longitude: point.location[0]!, latitude: point.location[1]! }) > MAX_OFF_ROAD_M)
+  ) throw new Error('ROUTE_POINT_UNREACHABLE');
+}
+
 @Injectable()
 export class RoadRouter {
   private tail: Promise<unknown> = Promise.resolve();
@@ -26,19 +38,7 @@ export class RoadRouter {
   async matrix(points: Pick<RoutePoint, 'latitude' | 'longitude'>[]): Promise<RoadMatrix> {
     const coordinates = points.map((p) => `${p.longitude},${p.latitude}`).join(';');
     const data = await this.request(`/table/v1/driving/${coordinates}?annotations=duration,distance`);
-    const snapped = data.sources as Array<{ location: number[]; distance: number }>;
-    if (
-      !Array.isArray(snapped) ||
-      snapped.length !== points.length ||
-      snapped.some(
-        (p, i) =>
-          !p.location ||
-          !Number.isFinite(p.distance) ||
-          p.distance > MAX_OFF_ROAD_M ||
-          geodesicM(points[i]!, { longitude: p.location[0]!, latitude: p.location[1]! }) > MAX_OFF_ROAD_M,
-      )
-    )
-      throw new Error('ROUTE_POINT_UNREACHABLE');
+    checkRoadAccess(points, data.sources);
     const matrix = { durations: data.durations, distances: data.distances } as RoadMatrix;
     for (const table of [matrix.durations, matrix.distances])
       if (
@@ -54,6 +54,7 @@ export class RoadRouter {
   async route(points: Pick<RoutePoint, 'latitude' | 'longitude'>[]) {
     const coordinates = points.map((p) => `${p.longitude},${p.latitude}`).join(';');
     const data = await this.request(`/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=true`);
+    checkRoadAccess(points, data.waypoints);
     const route = (data.routes as Array<Record<string, unknown>>)?.[0];
     if (!route?.geometry || !Number.isFinite(route.distance) || !Number.isFinite(route.duration)) throw new Error('ROUTE_NOT_FOUND');
     return {

@@ -22,12 +22,13 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
   assert.doesNotMatch(duplicateForm, /warning:/u);
 });
 
-test('team selection for route preview is distinct from the assignment command', () => {
-  assert.match(coordinator, /title: 'Giao nhiệm vụ'/u);
-  assert.match(coordinator, /Chọn để tính tuyến/u);
-  assert.doesNotMatch(coordinator, /c48\.autoReassign/u);
-  assert.match(planner, /onClick=\{\(\) => void act\('offer'\)\}/u);
-  assert.doesNotMatch(planner, /autoOffered|\/\$\{prepared\.id\}\/offer/u);
+test('the route-and-dispatch button submits automatic offering for a selected app team', () => {
+  assert.match(coordinator, /Tính tuyến và giao/u);
+  assert.match(coordinator, /value.items.filter.*team.reporting_mode === 'APP'/u);
+  assert.match(planner, /if \(team === recommended\) void create\(team\)/u);
+  assert.match(planner, /auto_offer: true/u);
+  assert.match(planner, /draft.status === 'READY' && !draft.auto_offer/u);
+  assert.doesNotMatch(planner, /act\('retry-route'\)/u);
 });
 
 test('external dispatch defaults to the nearby filter with an explicit wider view and shared pager', () => {

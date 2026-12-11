@@ -5,6 +5,7 @@ describe('durable route jobs', () => {
   const draft = {
     id: 'draft',
     owner_user_id: 'owner',
+    team_id: 'team',
     campaign_id: 'campaign',
     anchor_request_id: 'sos',
     attempts: 1,
@@ -18,7 +19,7 @@ describe('durable route jobs', () => {
     const query = jest.fn(async (sql: string) => {
       calls.push(sql);
       if (sql.includes("status='COMPUTING',claim_token")) return [[draft], 1];
-      if (sql.includes("status='READY'")) return [[{ id: 'draft', version: 2 }], 1];
+      if (sql.includes("SET status='READY'")) return [[{ id: 'draft', version: 2 }], 1];
       return [];
     });
     const db = { query, transaction: async (fn: (m: { query: typeof query }) => Promise<unknown>) => fn({ query }) };
@@ -57,8 +58,9 @@ describe('durable route jobs', () => {
     );
     await service.tick();
     expect(router.route).toHaveBeenCalledTimes(1);
+    expect(router.matrix).not.toHaveBeenCalled();
     expect(calls.some((sql) => sql.includes('MISSION_ROUTE_READY'))).toBe(true);
-    const ready = query.mock.calls.find(([sql]) => sql.includes("status='READY'"));
+    const ready = query.mock.calls.find(([sql]) => sql.includes("SET status='READY'"));
     expect(ready).toBeDefined();
   });
   it('queues a transient NoRoute result for another attempt before notifying the owner', async () => {
@@ -70,7 +72,7 @@ describe('durable route jobs', () => {
       return [];
     });
     const db = { query, transaction: async (fn: (m: { query: typeof query }) => Promise<unknown>) => fn({ query }) };
-    const router = { matrix: jest.fn(async () => { throw new Error('ROUTE_NOT_FOUND'); }) };
+    const router = { route: jest.fn(async () => { throw new Error('ROUTE_NOT_FOUND'); }) };
     const service = new MissionRoutingService(db as never, {} as never, {} as never, router as never,
       {} as never, {} as never, {} as never, { tick: async () => false } as never, {} as never);
     await service.tick();
@@ -87,7 +89,7 @@ describe('durable route jobs', () => {
     });
     const db = { query, transaction: async (fn: (m: { query: typeof query }) => Promise<unknown>) => fn({ query }) };
     const router = {
-      matrix: jest.fn(async () => {
+      route: jest.fn(async () => {
         throw new Error('ROUTE_NOT_FOUND');
       }),
     };
@@ -104,7 +106,31 @@ describe('durable route jobs', () => {
     );
     await service.tick();
     expect(calls.some((sql) => sql.includes('MISSION_ROUTE_FAILED'))).toBe(true);
-    expect(calls.some((sql) => sql.includes("status='READY'"))).toBe(false);
+    expect(calls.some((sql) => sql.includes("SET status='READY'"))).toBe(false);
+  });
+  it('offers a saved automatic draft using the owner’s current grants without recalculating its route', async () => {
+    const saved = { ...draft, version: 2, status: 'READY', input: { ...draft.input, auto_offer: true } };
+    const sessions = { requestCoordinatorGrants: jest.fn(async () => [
+      { user_id: 'other', role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null },
+      { user_id: 'owner', role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: 'campaign' },
+    ]) };
+    const load = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM mission_draft')) return [saved];
+      throw new Error('Unexpected query');
+    });
+    const route = jest.fn();
+    const execute = jest.fn(async () => ({ value: { id: 'mission' }, replay: true }));
+    const service = new MissionRoutingService(
+      { query: load } as never, sessions as never, { execute } as never, { route } as never,
+      { teamCandidatesForSession: jest.fn(async () => ({ items: [{ team: { id: 'team', reporting_mode: 'APP' }, suggested: true }] })) } as never,
+      {} as never, {} as never, {} as never, {} as never,
+    );
+    await service.tick();
+    expect(sessions.requestCoordinatorGrants).toHaveBeenCalledWith('campaign');
+    expect(execute).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      command: 'response.draft.offer', key: 'draft', scopeKey: 'response.draft:draft:owner',
+    }));
+    expect(route).not.toHaveBeenCalled();
   });
   it('normalizes empty and populated SELECT/UPDATE results', () => {
     expect(returnedRows([[{ id: 'a' }], 1])).toEqual([{ id: 'a' }]);

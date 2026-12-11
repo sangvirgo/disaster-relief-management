@@ -2,6 +2,7 @@ import { useSupplyInbox } from './app/useSupplyInbox';
 import { ResponsiveTable } from './components/ui/ResponsiveTable';
 import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
+import { toast } from './components/toast';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import { useVolunteerMissionCount } from './app/useVolunteerMissionCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
@@ -1613,7 +1614,7 @@ function App() {
   }
 
   function resetSession(openLogin = false) {
-    if (!openLogin) rememberSignedInSession(false);
+    rememberSignedInSession(false);
     setExpiredLogin(openLogin);
     void clearPendingEvidence();
     clearAllCountDrafts();
@@ -1773,15 +1774,17 @@ function App() {
   useEffect(() => {
     const generation = ++sessionGenerationRef.current;
     const enterGuest = (expired: boolean) => {
+      const requested = routeFromUrl();
+      const requiresLogin = requested && (requested.workspace !== 'citizen' || requested.page === 'account');
       if (expired) {
-        rememberSignedInSession(true);
-        setExpiredLogin(true);
+        rememberSignedInSession(false);
+        if (requiresLogin) setExpiredLogin(true);
+        else toast.warning('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       }
       setSessionState('guest');
-      const requested = routeFromUrl();
-      if (requested && (requested.workspace !== 'citizen' || requested.page === 'account')) {
+      if (requiresLogin) {
         pendingRouteRef.current = window.location.href;
-        if (!expired) setShowAuthModal(true);
+        setShowAuthModal(true);
       }
       const route = permittedRoute(null, requested);
       setWorkspace(route.workspace);
@@ -2094,11 +2097,6 @@ function App() {
               ? (user ? 'Xem danh sách SOS đã gắn với tài khoản và tiến độ xử lý.' : 'Nhập mã theo dõi để xem tiến độ SOS đã gửi.')
               : selected.note} />
 
-          {expiredLogin && !user && <div className="notice warning" role="status">
-            Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.{' '}
-            <button type="button" className="text-action" onClick={() => setShowAuthModal(true)}>Đăng nhập</button>
-          </div>}
-
           {sessionState === 'error' && (
             <div className="card notice error" role="alert">
               {sessionError}
@@ -2204,7 +2202,7 @@ function App() {
       <AuthModal
         expired={expiredLogin}
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
+        onClose={() => { setShowAuthModal(false); setExpiredLogin(false); }}
         onReady={(loggedInUser) => {
           sessionGenerationRef.current += 1;
           setUser(loggedInUser);

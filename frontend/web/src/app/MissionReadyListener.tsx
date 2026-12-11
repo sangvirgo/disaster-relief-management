@@ -49,12 +49,16 @@ export function MissionReadyListener({ user }: { user: Me | null }) {
           url.searchParams.set('engagement_id', notice.payload.campaign_id);
         url.searchParams.set('sos_id', notice.payload.request_id);
         url.searchParams.set('sos_tab', 'dispatch');
-        url.searchParams.set('mission_draft', notice.payload.draft_id);
+        const missionId = notice.payload.mission_id;
+        url.searchParams.set(missionId ? 'mission_route' : 'mission_draft', missionId || notice.payload.draft_id);
+        if (missionId && !document.querySelector('.prepared-mission-dialog')) {
+          window.dispatchEvent(new Event('c48:mission-offered'));
+        }
         toast.info(notice.payload.message || 'Có cập nhật tuyến nhiệm vụ.', {
           duration: 8000,
           action: {
             label:
-              notice.notice_type === 'MISSION_ROUTE_READY'
+              missionId ? 'Xem nhiệm vụ' : notice.notice_type === 'MISSION_ROUTE_READY'
                 ? 'Mở để giao nhiệm vụ'
                 : 'Mở để kiểm tra',
             href: url.toString(),

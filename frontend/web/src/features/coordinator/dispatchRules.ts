@@ -12,7 +12,7 @@ export const dispatchRefreshCodes = ['TEAM_BUSY', 'TEAM_NOT_ELIGIBLE', 'ROUTE_ST
   'OVERRIDE_REASON_REQUIRED', 'ROUTE_REQUEST_NOT_READY', 'PENDING_SUPPLEMENT_REVIEW', 'CAMPAIGN_PAUSED'];
 
 /**
- * One SOS and a group follow the same flow: pick a team, preview the route, then offer it. A single SOS may still be offered
+ * One SOS and a group follow the same flow: pick a team, calculate the route and offer it. A single SOS may still be offered
  * without a route when routing is not possible. Routes require a campaign.
  */
 export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boolean): boolean {

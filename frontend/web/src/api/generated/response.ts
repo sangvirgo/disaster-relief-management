@@ -1874,7 +1874,7 @@ export interface paths {
         get: operations["responseMissionRoutingList"];
         put?: never;
         /**
-         * Prepare a durable route draft without dispatch
+         * Prepare a durable route draft, optionally offering the mission when ready
          * @description Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.create. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
          */
         post: operations["responseMissionRoutingCreate"];
@@ -9883,6 +9883,8 @@ export interface operations {
                             anchor_request_id?: string;
                             /** Format: uuid */
                             team_id?: string;
+                            team_name?: string | null;
+                            auto_offer?: boolean;
                             /** @enum {string} */
                             status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
                             version: number;
@@ -9989,6 +9991,7 @@ export interface operations {
                     /** Format: uuid */
                     team_id: string;
                     override_reason?: string;
+                    auto_offer?: boolean;
                 };
             };
         };
@@ -10008,6 +10011,8 @@ export interface operations {
                         anchor_request_id?: string;
                         /** Format: uuid */
                         team_id?: string;
+                        team_name?: string | null;
+                        auto_offer?: boolean;
                         /** @enum {string} */
                         status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
                         version: number;
@@ -10112,6 +10117,8 @@ export interface operations {
                         anchor_request_id?: string;
                         /** Format: uuid */
                         team_id?: string;
+                        team_name?: string | null;
+                        auto_offer?: boolean;
                         /** @enum {string} */
                         status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
                         version: number;
@@ -10276,6 +10283,8 @@ export interface operations {
                         anchor_request_id?: string;
                         /** Format: uuid */
                         team_id?: string;
+                        team_name?: string | null;
+                        auto_offer?: boolean;
                         /** @enum {string} */
                         status: "QUEUED" | "COMPUTING" | "READY" | "FAILED" | "OFFERED" | "CANCELLED";
                         version: number;
@@ -10379,6 +10388,12 @@ export interface operations {
                         version: number;
                         /** Format: uuid */
                         team_id?: string;
+                        team?: {
+                            name?: string;
+                            contact_phone?: string | null;
+                            leader_name?: string | null;
+                            leader_phone?: string | null;
+                        } | null;
                         can_manage?: boolean;
                         can_cancel?: boolean;
                         can_closeout?: boolean;

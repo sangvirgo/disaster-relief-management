@@ -38,7 +38,7 @@ type Sos = {
 };
 type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
-export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; pick: (teamId: string) => void };
+export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; busy: boolean; pick: (teamId: string) => void };
 export type PreparedMission = {
   id: string;
   status: string;
@@ -48,6 +48,7 @@ export type PreparedMission = {
   team_id: string;
   team_name?: string | null;
   mission_id?: string | null;
+  auto_offer?: boolean;
   error_code?: string | null;
   requests: { id: string; tracking_code: string; priority: string }[];
   route?: {
@@ -75,6 +76,12 @@ const stateLabel: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 };
 const errors: Record<string, string> = {
+  TEAM_BUSY: 'Đội vừa nhận nhiệm vụ khác. Vui lòng chọn đội còn sẵn sàng.',
+  TEAM_NOT_ELIGIBLE: 'Đội đã chọn không còn đủ điều kiện nhận nhiệm vụ.',
+  ROUTE_STALE: 'Vị trí đội, thông tin SOS hoặc phương án lấy hàng đã thay đổi. Vui lòng kiểm tra hồ sơ.',
+  FORBIDDEN: 'Bạn không còn quyền giao nhiệm vụ cho SOS này.',
+  ROUTE_REQUEST_NOT_READY: 'SOS đã thay đổi hoặc đã có nhiệm vụ. Vui lòng tải lại hồ sơ.',
+  OVERRIDE_REASON_REQUIRED: 'Đề xuất đội đã thay đổi. Vui lòng kiểm tra lại danh sách đội.',
   ROUTE_NOT_FOUND: 'Không tìm được tuyến đường hợp lệ cho nhóm này.',
   ROUTING_UNAVAILABLE: 'Dịch vụ đường đi đang bận. Bạn có thể thử lại.',
   ROUTE_POINT_UNREACHABLE: 'Có vị trí cách đường ô tô quá 1,5 km. Vui lòng kiểm tra điểm tiếp cận.',
@@ -114,6 +121,7 @@ export function MissionPlanner<T extends RouteTeam>({
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState('');
   const [groupOpen, setGroupOpen] = useState(false);
+  const creating = useRef(false);
   const createAttempt = useRef<{ signature: string; key: string } | null>(null);
   const [drafts, setDrafts] = useState<PreparedMission[]>([]);
   const [draftCursor, setDraftCursor, draftPrev, draftPage] = useCursorNav<string>('');
@@ -183,7 +191,7 @@ export function MissionPlanner<T extends RouteTeam>({
       'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds })}`,
     )
       .then((value) => {
-        if (live) setGroupTeams({ ids: groupIds, items: value.items, referenceId: value.parameters.reference_request_id });
+        if (live) setGroupTeams({ ids: groupIds, items: value.items.filter(({ team }) => team.reporting_mode === 'APP'), referenceId: value.parameters.reference_request_id });
       })
       .catch((cause) => {
         if (live) setError(cause.message);
@@ -196,17 +204,9 @@ export function MissionPlanner<T extends RouteTeam>({
   const teams = groupIds ? currentGroupTeams?.items ?? null : candidates;
   const referenceSos = selected.find(sos => sos.id === currentGroupTeams?.referenceId);
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
-  const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
+  const recommended = teams?.find(team => team.suggested) ?? teams?.[0];
+  const requiresOverride = Boolean(chosenTeam && chosenTeam !== recommended);
   const overrideReason = requiresOverride ? reason.trim() : '';
-  useLayoutEffect(() => {
-    onRouteChange(routed ? {
-      items: teams, groupIds, teamId, pick: (id) => {
-        if (id !== teamId) setReason('');
-        setTeamId(id);
-        document.querySelector('.mission-planner__team')?.scrollIntoView({ block: 'nearest' });
-      },
-    } : null);
-  }, [routed, teams, groupIds, teamId, onRouteChange]);
   useLayoutEffect(() => () => onRouteChange(null), [onRouteChange]);
   const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
   // Why a SOS cannot join the group; empty when it can (or is already in it).
@@ -232,16 +232,17 @@ export function MissionPlanner<T extends RouteTeam>({
     .sort((a, b) => (a.distance_m || 0) - (b.distance_m || 0))
     .reduce((group, sos) => group.some((s) => s.id === sos.id) || blockReason(sos, group) ? group : [...group, sos], current);
   const canFill = fillNearest(selected).length > selected.length;
-  async function create() {
-    if (busy || !chosenTeam || (requiresOverride && !overrideReason)) return;
+  async function create(team: T, selectionReason = '') {
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     setError('');
     try {
       const signature = JSON.stringify({
         anchor: anchor.id,
         ids: selected.map((s) => s.id),
-        team: teamId,
-        reason: overrideReason,
+        team: team.team.id,
+        reason: selectionReason,
       });
       if (createAttempt.current?.signature !== signature)
         createAttempt.current = { signature, key: newCommandKey() };
@@ -251,14 +252,14 @@ export function MissionPlanner<T extends RouteTeam>({
         body: {
           anchor_request_id: anchor.id,
           request_ids: selected.map((s) => s.id),
-          team_id: teamId,
-          ...(overrideReason ? { override_reason: overrideReason } : {}),
+          team_id: team.team.id,
+          auto_offer: true,
+          ...(selectionReason ? { override_reason: selectionReason } : {}),
         },
       });
       setRefresh((v) => v + 1);
       setDraftId(draft.id);
       createAttempt.current = null;
-      toast.info('Đang chuẩn bị tuyến. Bạn có thể tiếp tục xử lý hồ sơ khác.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa tạo được nhiệm vụ.');
       if (dispatchConflict(cause)) {
@@ -267,9 +268,22 @@ export function MissionPlanner<T extends RouteTeam>({
         onStale();
       }
     } finally {
+      creating.current = false;
       setBusy(false);
     }
   }
+  useLayoutEffect(() => {
+    onRouteChange(routed ? {
+      items: teams, groupIds, teamId, busy: busy || Boolean(draftId), pick: (id) => {
+        const team = teams?.find(item => item.team.id === id);
+        if (!team || creating.current || draftId) return;
+        if (id !== teamId) setReason('');
+        setTeamId(id);
+        if (team === recommended) void create(team);
+        else document.querySelector('.mission-planner__team')?.scrollIntoView({ block: 'nearest' });
+      },
+    } : null);
+  }, [routed, teams, groupIds, teamId, busy, draftId, recommended, selected, anchor.id, onRouteChange]);
   useEffect(() => {
     if (teamId) setGroupOpen(false);
   }, [teamId]);
@@ -396,13 +410,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {routed && (
         <div className="mission-planner__team">
           {referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
-          <p className="muted">
-            {teams && !teams.length ? 'Chưa có đội đủ điều kiện để tính tuyến.'
-              : !chosenTeam ? 'Chọn đội để tính tuyến.'
-              : chosenTeam.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống tự lo vật tư: tuyến đi thẳng tới SOS, không ghé kho.'
-              : selected.length === 1 ? 'Xem tuyến từ vị trí đội tới SOS trước khi giao nhiệm vụ.'
-              : 'SOS mức P1 được đến trước; các SOS còn lại xếp theo thời gian di chuyển.'}
-          </p>
+          {teams && !teams.length && <p className="muted">Chưa có đội dùng ứng dụng đủ điều kiện để tính tuyến.</p>}
           {requiresOverride && !overrideReason && <p id={overrideHintId} className="muted" role="status">Nhập lý do chọn đội khác để tính tuyến.</p>}
           {requiresOverride && (
             <label>
@@ -410,15 +418,15 @@ export function MissionPlanner<T extends RouteTeam>({
               <textarea required aria-describedby={!overrideReason ? overrideHintId : undefined} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
-          <button
+          {requiresOverride && chosenTeam && <button
             type="button"
             className="button primary"
-            aria-describedby={requiresOverride && !overrideReason ? overrideHintId : undefined}
-            disabled={busy || !chosenTeam || (requiresOverride && !overrideReason)}
-            onClick={() => void create()}
+            aria-describedby={!overrideReason ? overrideHintId : undefined}
+            disabled={busy || Boolean(draftId) || !overrideReason}
+            onClick={() => void create(chosenTeam, overrideReason)}
           >
-            {busy ? 'Đang tạo…' : chosenTeam ? `Tính tuyến cho ${chosenTeam.team.name}` : 'Tính tuyến'}
-          </button>
+            {busy ? 'Đang gửi…' : `Tính tuyến và giao cho ${chosenTeam.team.name}`}
+          </button>}
         </div>
       )}
       {!!drafts.length && (
@@ -740,25 +748,45 @@ export function PreparedMissionDialog({
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const openedMission = useRef('');
   useEffect(() => {
     let live = true;
-    const load = () => {
-      void api<PreparedMission>('response', '/mission-drafts/' + id)
-        .then((d) => {
-          if (live) { setDraft(d); setLoadError(''); }
-        })
-        .catch((e) => {
-          if (live) setLoadError(e.message);
-        });
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        const value = await api<PreparedMission>('response', '/mission-drafts/' + id);
+        if (!live) return;
+        setDraft(value);
+        setLoadError('');
+        if (['QUEUED', 'COMPUTING'].includes(value.status) || value.auto_offer && value.status === 'READY') {
+          timer = setTimeout(load, 1000);
+        }
+      } catch (cause) {
+        if (!live) return;
+        setLoadError(cause instanceof Error ? cause.message : 'Chưa tải được tuyến nhiệm vụ.');
+        if (!(cause instanceof ApiError) || cause.status >= 500) timer = setTimeout(load, 2500);
+      }
     };
-    load();
-    const timer = setInterval(load, 4000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
+    void load();
+    return () => { live = false; clearTimeout(timer); };
   }, [id]);
-  async function act(kind: 'offer' | 'retry-route') {
+  function openMission(missionId: string) {
+    onOffered();
+    const url = new URL(location.href);
+    url.searchParams.delete('mission_draft');
+    url.searchParams.set('mission_route', missionId);
+    history.pushState(null, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+
+  useEffect(() => {
+    if (draft?.auto_offer && draft.status === 'OFFERED' && draft.mission_id && openedMission.current !== draft.mission_id) {
+      openedMission.current = draft.mission_id;
+      openMission(draft.mission_id);
+    }
+  }, [draft]);
+
+  async function act(kind: 'offer') {
     if (!draft || busy) return;
     setBusy(true);
     setError('');
@@ -770,11 +798,9 @@ export function PreparedMissionDialog({
         body: { expected_version: draft.version },
         idempotencyKey: attempt.current.key,
       });
-      if (kind === 'offer') {
-        if(result.id){const url=new URL(location.href);url.searchParams.set('mission_route',result.id);history.pushState(null,'',url);window.dispatchEvent(new PopStateEvent('popstate'));}
-        toast.success('Đã giao nhiệm vụ cho đội.');
-        onOffered();
-      } else setDraft(await api<PreparedMission>('response', '/mission-drafts/' + id));
+      toast.success('Đã giao nhiệm vụ cho đội.');
+      if (result.id) openMission(result.id);
+      else onOffered();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa thực hiện được thao tác.');
       if (dispatchConflict(cause)) onStale?.();
@@ -794,20 +820,22 @@ export function PreparedMissionDialog({
       {draft && (
         <>
           <p role="status">
-            <strong>{stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
+            <strong>{draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
           </p>
           {draft.status === 'FAILED' && (
             <p className="notice warning">
+              {draft.route && 'Đã lưu tuyến đường. '}
               {errors[draft.error_code || ''] ||
                 'Chưa chuẩn bị được tuyến. Vui lòng kiểm tra hồ sơ và thử lại.'}
             </p>
           )}
-          {['QUEUED', 'COMPUTING'].includes(draft.status) && (
-            <p>
-              {draft.error_code === 'ROUTE_NOT_FOUND' || draft.error_code === 'ROUTING_UNAVAILABLE'
-                ? 'Dịch vụ đường đi chưa trả được tuyến. Hệ thống đang tự thử lại; nếu vẫn thất bại, mã lỗi và nút Tính lại tuyến sẽ hiện ở đây.'
-                : 'Bạn có thể đóng cửa sổ và tiếp tục công việc khác. Hệ thống sẽ thông báo khi tuyến sẵn sàng.'}
-            </p>
+          {(['QUEUED', 'COMPUTING'].includes(draft.status) || draft.auto_offer && draft.status === 'READY') && (
+            <div className="route-wait" role="status">
+              <div className="route-wait__eye" aria-hidden="true">
+                <span className="route-wait__iris"><i /><i /><i /></span>
+              </div>
+              <p>{draft.auto_offer ? 'Đang chuẩn bị tuyến và giao nhiệm vụ…' : 'Đang chuẩn bị tuyến nhiệm vụ…'}</p>
+            </div>
           )}
           {draft.route && (
             <>
@@ -824,7 +852,7 @@ export function PreparedMissionDialog({
             </>
           )}
           <div className="prepared-mission-actions">
-          {draft.status === 'READY' && (
+          {draft.status === 'READY' && !draft.auto_offer && (
             <button
               type="button"
               className="button primary"
@@ -834,25 +862,17 @@ export function PreparedMissionDialog({
               {busy ? 'Đang giao…' : 'Giao nhiệm vụ'}
             </button>
           )}
-          {['FAILED', 'READY'].includes(draft.status) && (
-            <button
-              type="button"
-              className="button secondary"
-              disabled={busy}
-              onClick={() => void act('retry-route')}
-            >
-              Tính lại tuyến
-            </button>
-          )}
           </div>
           {draft.status === 'OFFERED' && (
-            <p className="notice">Nhiệm vụ đã được giao. Theo dõi tiến độ trong hồ sơ SOS.</p>
+            <button type="button" className="button secondary" onClick={() => draft.mission_id && openMission(draft.mission_id)}>
+              Xem tiến độ nhiệm vụ
+            </button>
           )}
         </>
       )}
-      {(error || (!draft && loadError)) && (
+      {(error || loadError) && (
         <p role="alert" className="notice error">
-          {error || `${loadError} Hệ thống đang tự tải lại.`}
+          {error || loadError}
         </p>
       )}
     </DetailSurface>

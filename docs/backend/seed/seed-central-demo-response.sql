@@ -96,3 +96,30 @@ SELECT team_id, ST_SetSRID(ST_MakePoint(lon + dlon, lat + dlat), 4326)::geograph
        '00000000-0000-4000-8000-000000000102'
   FROM central_team
 ON CONFLICT (team_id) DO UPDATE SET captured_at = EXCLUDED.captured_at;
+
+-- APP demo teams with their own accounts; external teams keep their existing reporting mode.
+CREATE TEMP TABLE central_app_team ON COMMIT DROP AS
+SELECT h.*, t.*,
+       overlay(overlay(md5('c48-central-app-team-' || code_prefix || '-' || slot) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS team_id,
+       overlay(overlay(md5('c48-central-app-leader-' || code_prefix || '-' || slot) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS leader_id
+  FROM central_hub h CROSS JOIN (VALUES
+    (1, 'Cứu hộ', 0.006, 0.004),
+    (2, 'Ứng cứu', -0.005, -0.003)
+  ) AS t(slot, label, dlon, dlat);
+
+INSERT INTO rescue_team (id, name, team_kind, reporting_mode, availability)
+SELECT team_id, label || ' ' || place, 'VOLUNTEER', 'APP', 'AVAILABLE' FROM central_app_team
+ON CONFLICT DO NOTHING;
+
+INSERT INTO team_member (team_id, user_id, member_role, leader_phone)
+SELECT demo.team_id, demo.leader_id, 'LEADER', '0900098' || lpad((demo.hub * 2 + demo.slot)::text, 3, '0')
+  FROM central_app_team demo JOIN rescue_team t ON t.id=demo.team_id AND t.reporting_mode='APP'
+ WHERE NOT EXISTS (SELECT 1 FROM team_member m WHERE m.team_id=demo.team_id AND m.user_id=demo.leader_id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO team_position (team_id, location, captured_at, source, set_by_user_id)
+SELECT demo.team_id, ST_SetSRID(ST_MakePoint(demo.lon + demo.dlon, demo.lat + demo.dlat), 4326)::geography,
+       now(), 'MANUAL_PIN', demo.leader_id
+  FROM central_app_team demo JOIN team_member m
+    ON m.team_id=demo.team_id AND m.user_id=demo.leader_id AND m.member_role='LEADER' AND m.left_at IS NULL
+ON CONFLICT (team_id) DO NOTHING;

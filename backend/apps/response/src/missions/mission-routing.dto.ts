@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,6 +19,7 @@ export class MissionDraftDto {
   @IsUUID() anchor_request_id!: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @ArrayUnique() @IsUUID('all', { each: true }) request_ids!: string[];
   @IsUUID() team_id!: string;
+  @IsOptional() @IsBoolean() auto_offer?: boolean;
   @IsOptional() @IsString() @MaxLength(1000) override_reason?: string;
 }
 export class DraftPageDto extends MissionPageQueryDto {

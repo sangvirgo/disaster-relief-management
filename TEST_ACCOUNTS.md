@@ -35,6 +35,12 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 | VOLUNTEER (đội trưởng) | `doitruong6` | Đội trưởng 6 · Địa hình Bắc 1 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong7` | Đội trưởng 7 · Địa hình Bắc 2 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong8` | Đội trưởng 8 · Đa năng Bắc | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_danang1`, `doitruong_danang2` | Cứu hộ Đà Nẵng, Ứng cứu Đà Nẵng | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_qbnh1`, `doitruong_qbnh2` | Cứu hộ Quảng Bình, Ứng cứu Quảng Bình | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_hatnh1`, `doitruong_hatnh2` | Cứu hộ Hà Tĩnh, Ứng cứu Hà Tĩnh | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_qnga1`, `doitruong_qnga2` | Cứu hộ Quảng Ngãi, Ứng cứu Quảng Ngãi | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_qnhn1`, `doitruong_qnhn2` | Cứu hộ Quy Nhơn, Ứng cứu Quy Nhơn | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruong_hve1`, `doitruong_hve2` | Cứu hộ Huế, Ứng cứu Huế | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruonghue` | Đội trưởng Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvienhue` | Thành viên Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvien1` | Thành viên đội 1 | SYSTEM |

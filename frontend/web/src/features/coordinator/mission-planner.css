@@ -241,3 +241,65 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
   align-items: center;
   gap: 0.4rem 0.65rem;
 }
+
+.route-wait {
+  display: grid;
+  justify-items: center;
+  padding: 1rem;
+}
+
+.route-wait__eye {
+  display: grid;
+  place-items: center;
+  width: 6.25rem;
+  height: 3.75rem;
+  border: 3px solid #211416;
+  border-radius: 65% 15% 65% 15% / 80% 25% 80% 25%;
+  background: #fff4f4;
+}
+
+.route-wait__iris {
+  position: relative;
+  width: 3.2rem;
+  aspect-ratio: 1;
+  border: 2px solid #211416;
+  border-radius: 50%;
+  background: radial-gradient(circle, #211416 13%, #da2128 15% 39%, #73101d 40% 43%, #da2128 44% 69%, #73101d 100%);
+  animation: route-wait-spin 1.6s linear infinite;
+}
+
+.route-wait__iris i {
+  position: absolute;
+  inset: 8% 42% 8%;
+}
+
+.route-wait__iris i:nth-child(2) { transform: rotate(120deg); }
+.route-wait__iris i:nth-child(3) { transform: rotate(240deg); }
+
+.route-wait__iris i::before {
+  content: '';
+  display: block;
+  width: .55rem;
+  height: .7rem;
+  border-radius: 80% 25% 65% 40%;
+  background: #211416;
+  transform: rotate(-40deg);
+}
+
+@keyframes route-wait-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-wait__iris { animation: none; }
+}
+
+.mission-team-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+  margin: 0;
+}
+
+.mission-team-contact dt { color: var(--color-text-muted); }
+.mission-team-contact dd { margin: .2rem 0 0; font-weight: 600; }

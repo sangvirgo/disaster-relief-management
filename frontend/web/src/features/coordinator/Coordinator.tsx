@@ -861,7 +861,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setCandidateError('');
     api<Candidates>('response', `/requests/${selected}/team-candidates`)
       .then((value) => {
-        if (live) setCandidates(value);
+        if (live) setCandidates({
+          items: value.items.filter(({ team }) => team.reporting_mode === 'APP'),
+          unknown_position: value.unknown_position.filter(({ team }) => team.reporting_mode === 'APP'),
+        });
       })
       .catch((cause) => {
         if (live)
@@ -1818,7 +1821,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {nextTeam && <div className="notice warning next-team-banner" role="status">
                 <span>Đội trước đã từ chối hoặc không hoàn thành. Đội đề xuất tiếp theo: <strong>{nextTeam.team.name}</strong></span>
                 {routePick
-                  ? <button type="button" className="button secondary small" onClick={() => routePick!.pick(nextTeam.team.id)}>Chọn để tính tuyến</button>
+                  ? <button type="button" className="button secondary small" disabled={routePick.busy} onClick={() => routePick.pick(nextTeam.team.id)}>Tính tuyến và giao</button>
                   : offerTeam(nextTeam)}
               </div>}
               {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} onChange={done} />}
@@ -1857,8 +1860,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <span className="dispatch-empty__icon" aria-hidden="true">!</span>
                       <div className="dispatch-empty__body">
                         <strong>Chưa có đội đáp ứng điều kiện điều phối</strong>
-                        {canReportTeamPosition && candidates.unknown_position.some((candidate) => candidate.team.reporting_mode === 'COORDINATOR')
-                          ? <p>Có đội chưa có vị trí mới. Cập nhật trong trang Đội cứu hộ để kiểm tra lại điều kiện giao nhiệm vụ.</p>
+                        {candidates.unknown_position.length > 0
+                          ? <p>Có đội chưa có vị trí mới. Đề nghị đội trưởng cập nhật vị trí trong ứng dụng.</p>
                           : <ul>
                             <li>Đội đang tạm ngưng hoạt động</li>
                             <li>Đội đang làm nhiệm vụ khác</li>
@@ -1870,7 +1873,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {rankedCandidates.length > 0 && <>
                   <p className="muted">Đội trong dải ưu tiên xếp trước theo điểm, đội ngoài dải xếp theo khoảng cách; SOS P1 chỉ theo khoảng cách, còn SOS chỉ cần hàng ưu tiên đội có thể nhận hàng từ kho.</p>
                   <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 7]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Đội trưởng / đầu mối</th><th scope="col">Hạng</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Đội trưởng</th><th scope="col">Hạng</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{rankedCandidates.slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map((candidate, index) => {
                       const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
@@ -1880,9 +1883,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
-                        {candidate.team.reporting_mode === 'COORDINATOR' && <small>Đội ngoài hệ thống</small>}
-                        {candidate.team.reporting_mode !== 'COORDINATOR' && <TeamPhone phone={candidate.team.contact_phone} />}
-                        {candidate.team.external_contact_note && <small>{candidate.team.external_contact_note}</small>}
+                        <TeamPhone phone={candidate.team.contact_phone} />
                         {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
                           aria-expanded={historyExpanded} onClick={() => setExpandedCandidateHistory(historyExpanded ? null : candidate.team.id)}>
@@ -1907,8 +1908,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td className="numeric">{candidate.recent_missions_24h}</td>
                       <td className="numeric">{candidate.recent_missions_7d}</td>
                       <td className="dispatch-table__action">{routePick ? <button type="button" className="button secondary small"
-                        aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
-                        {routePick.teamId === candidate.team.id ? 'Đã chọn' : 'Chọn để tính tuyến'}
+                        disabled={routePick.busy} aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
+                        {routePick.busy && routePick.teamId === candidate.team.id ? 'Đang gửi…' : 'Tính tuyến và giao'}
                       </button> : offerTeam(candidate)}
                       </td>
                       </tr>

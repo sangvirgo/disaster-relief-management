@@ -38,6 +38,7 @@ type View = {
   route_error?: string;
   route_revision: number;
   mission_id: string;
+  team?: { name: string; contact_phone: string | null; leader_name: string | null; leader_phone: string | null } | null;
   status: string;
   version: number;
   can_cancel: boolean;
@@ -340,6 +341,12 @@ export function RoutedMissionPanel({
         </div>
         <span className={`mission-planner__state mission-planner__state--${view.status.toLowerCase()}`}>{labels[view.status]}</span>
       </header>
+      {view.team && <dl className="mission-team-contact">
+        <div><dt>Đội cứu hộ</dt><dd>{view.team.name}</dd></div>
+        {view.team.leader_name && <div><dt>Đội trưởng</dt><dd>{view.team.leader_name}</dd></div>}
+        {view.team.contact_phone && <div><dt>Số điện thoại đội</dt><dd><a href={`tel:${view.team.contact_phone}`}>{view.team.contact_phone}</a></dd></div>}
+        {view.team.leader_phone && <div><dt>Số điện thoại đội trưởng</dt><dd><a href={`tel:${view.team.leader_phone}`}>{view.team.leader_phone}</a></dd></div>}
+      </dl>}
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}
       {terminal && !closeoutDone && closedStops > 0 && <p className="mission-closeout-status" role="status">{partialCloseoutMessage(closedStops, sosStops.length, progress.failed, progress.cancelled)}</p>}
       <MissionProgress stops={view.stops} />

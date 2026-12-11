@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
-import { ReporterSessionService } from '../requests/reporter-session';
+import { ReporterSessionService, type ReporterSession } from '../requests/reporter-session';
 import { teamView, TeamRow } from '../teams/teams.helpers';
 import { TeamCandidatesQueryDto } from './request-operations.dto';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
@@ -27,7 +27,10 @@ export class RequestOperationsTeamCandidatesService {
   ) {}
 
   async list(requestId: string, query: TeamCandidatesQueryDto, request: Request, includeLeaders = false): Promise<Record<string, unknown>> {
-    const session = await this.sessions.require(request);
+    return this.listForSession(requestId, query, await this.sessions.require(request), includeLeaders);
+  }
+
+  async listForSession(requestId: string, query: TeamCandidatesQueryDto, session: ReporterSession, includeLeaders = false): Promise<Record<string, unknown>> {
     const anchor = await this.persistence.staffRequest(this.dataSource, requestId, session, 'MISSION_ASSIGN');
     const group = await Promise.all((query.group_ids ?? []).map(id =>
       this.persistence.staffRequest(this.dataSource, id, session, 'MISSION_ASSIGN')));

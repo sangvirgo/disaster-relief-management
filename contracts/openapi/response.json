@@ -17804,6 +17804,15 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "team_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "auto_offer": {
+                            "type": "boolean"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -18143,7 +18152,7 @@
       },
       "post": {
         "operationId": "responseMissionRoutingCreate",
-        "summary": "Prepare a durable route draft without dispatch",
+        "summary": "Prepare a durable route draft, optionally offering the mission when ready",
         "description": "Route exported from backend/apps/response/src/missions/mission-routing.controller.ts#MissionRoutingController.create. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
         "responses": {
           "202": {
@@ -18168,6 +18177,15 @@
                     "team_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "team_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "auto_offer": {
+                      "type": "boolean"
                     },
                     "status": {
                       "type": "string",
@@ -18483,6 +18501,9 @@
                   },
                   "override_reason": {
                     "type": "string"
+                  },
+                  "auto_offer": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -18534,6 +18555,15 @@
                     "team_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "team_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "auto_offer": {
+                      "type": "boolean"
                     },
                     "status": {
                       "type": "string",
@@ -18987,6 +19017,15 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "team_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "auto_offer": {
+                      "type": "boolean"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -19333,6 +19372,39 @@
                     "team_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "team": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "contact_phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "leader_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "leader_phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "can_manage": {
                       "type": "boolean"

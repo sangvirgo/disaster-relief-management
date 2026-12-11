@@ -86,7 +86,7 @@ test('dispatch keeps the score column and explains its order in one sentence', (
 test('a coordinator can see what unlocks routing for an alternative team', () => {
   const view = source('features/coordinator/MissionPlanner.tsx');
   assert.ok(view.includes('Nhập lý do chọn đội khác để tính tuyến.'));
-  assert.ok(view.includes('aria-describedby={requiresOverride && !overrideReason ? overrideHintId : undefined}'));
+  assert.ok(view.includes('aria-describedby={!overrideReason ? overrideHintId : undefined}'));
 });
 
 test('team phone validation and submission use the same compact number', async () => {
@@ -97,18 +97,17 @@ test('team phone validation and submission use the same compact number', async (
   assert.equal(phone.validTeamPhone?.('0912 x45 678'), false);
 });
 
-test('startup expiry shows a non-blocking notice and active expiry keeps the login modal', () => {
+test('startup expiry has a single notice and active expiry keeps the login modal', () => {
   const view = source('main.tsx');
-  assert.ok(view.includes('hadSignedInSession()'));
-  assert.ok(view.includes("mode === 'login' && expired"));
   const enterGuest = view.slice(view.indexOf('const enterGuest ='), view.indexOf('if (!hasSessionHint())'));
-  assert.ok(enterGuest.includes('setExpiredLogin(true)'));
-  assert.ok(enterGuest.includes('if (!expired) setShowAuthModal(true)'));
-  assert.ok(enterGuest.includes('rememberSignedInSession(true)'));
+  assert.ok(enterGuest.includes('if (requiresLogin) setExpiredLogin(true)'));
+  assert.ok(enterGuest.includes("else toast.warning('Phiên đăng nhập đã hết hạn."));
+  assert.ok(enterGuest.includes('rememberSignedInSession(false)'));
   assert.ok(view.includes('enterGuest(hadSignedInSession())'));
   const resetSession = view.slice(view.indexOf('function resetSession'), view.indexOf('function routeAfterLogin'));
-  assert.ok(resetSession.includes('if (!openLogin) rememberSignedInSession(false)'));
+  assert.ok(resetSession.includes('rememberSignedInSession(false)'));
   assert.ok(resetSession.includes('setShowAuthModal(openLogin)'));
-  assert.ok(view.includes('Phiên đăng nhập đã hết hạn'));
-  assert.ok(view.includes('Đăng nhập'));
+  assert.ok(view.includes("mode === 'login' && expired"));
+  assert.ok(!view.includes('expiredLogin && !user'));
+  assert.ok(view.includes('setShowAuthModal(false); setExpiredLogin(false);'));
 });

@@ -36,7 +36,7 @@ type Snapshot = RoutePoint & {
   needs_rescue: boolean;
   category: string;
 };
-type DraftInput = { requests: Snapshot[]; origin: { latitude: number; longitude: number; captured_at: string }; team_id: string };
+type DraftInput = { requests: Snapshot[]; origin: { latitude: number; longitude: number; captured_at: string }; team_id: string; auto_offer?: boolean };
 type Plan = {
   stops: (RoutePoint & { sequence: number; tracking_code?: string; work_cycle?: number; verification_revision?: string })[];
   provider: string;
@@ -242,7 +242,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     try {
       const snapshots = await this.snapshot(dto.request_ids, session);
       rankId = routeReference(snapshots, dto.anchor_request_id);
-      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, request);
+      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session, dto.auto_offer);
     } catch (cause) {
       rankingError = cause;
     }
@@ -264,7 +264,21 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           [dto.team_id],
         )) as DraftInput['origin'][];
         if (!positions[0]) throw routingError('ROUTE_ORIGIN_REQUIRED', 'Đội cần cập nhật vị trí GPS trước khi tính tuyến.');
-        const input: DraftInput = { requests: snapshots, origin: positions[0], team_id: dto.team_id };
+        if (dto.auto_offer) {
+          const [existing] = await manager.query(
+            `SELECT * FROM mission_draft WHERE owner_user_id=$1 AND anchor_request_id=$2 AND team_id=$3
+               AND input @> '{"auto_offer":true}' AND status IN ('QUEUED','COMPUTING','READY')
+               AND input->'requests' @> $4::jsonb AND jsonb_array_length(input->'requests')=$5
+               ORDER BY created_at DESC LIMIT 1`,
+            [session.userId, dto.anchor_request_id, dto.team_id,
+              JSON.stringify(snapshots.map(({ id, version }) => ({ id, version }))), snapshots.length],
+          ) as Draft[];
+          if (existing) return { status: 202, value: this.draftView(existing), resource: { type: 'mission_draft', id: existing.id } };
+        }
+        const input: DraftInput = {
+          requests: snapshots, origin: positions[0], team_id: dto.team_id,
+          ...(dto.auto_offer ? { auto_offer: true } : {}),
+        };
         const [draft] = (await manager.query(
           `INSERT INTO mission_draft(owner_user_id,campaign_id,anchor_request_id,team_id,input,override_reason)
           VALUES($1,$2,$3,$4,$5::jsonb,$6) RETURNING *`,
@@ -280,16 +294,20 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         return { status: 202, value: this.draftView(draft!), resource: { type: 'mission_draft', id: draft!.id } };
       },
       replay: async (manager, resource) => this.draftView(await this.loadDraft(resource!.id, session, manager)),
+    }).then(result => {
+      if (dto.auto_offer) void this.tick().catch(() => this.logger.warn('MISSION_ROUTE_JOB_FAILED'));
+      return result;
     });
   }
 
-  private async suggestedTeam(rankId: string, teamId: string, request: Request): Promise<string | null> {
-    const candidates = await this.operations.teamCandidates(rankId, {}, request) as {
-      items: Array<{ team: { id: string }; suggested: boolean }>;
+  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession, appOnly = false): Promise<string | null> {
+    const candidates = await this.operations.teamCandidatesForSession(rankId, session) as {
+      items: Array<{ team: { id: string; reporting_mode: string }; suggested: boolean }>;
     };
-    if (!candidates.items.some(({ team }) => team.id === teamId))
+    const eligible = appOnly ? candidates.items.filter(({ team }) => team.reporting_mode === 'APP') : candidates.items;
+    if (!eligible.some(({ team }) => team.id === teamId))
       throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
-    return candidates.items.find(({ suggested }) => suggested)?.team.id ?? null;
+    return eligible.find(({ suggested }) => suggested)?.team.id ?? eligible[0]?.team.id ?? null;
   }
 
   private async loadDraft(id: string, session: ReporterSession, db: Pick<DataSource | EntityManager, 'query'> = this.db, lock = false) {
@@ -308,6 +326,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       anchor_request_id: row.anchor_request_id,
       team_id: row.team_id,
       team_name: row.team_name ?? null,
+      auto_offer: Boolean(row.input.auto_offer),
       status: row.status,
       version: row.version,
       error_code: row.error_code,
@@ -358,7 +377,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       execute: async (manager) => {
         const row = await this.loadDraft(id, session, manager, true);
         if (row.version !== version) throw new AppError('VERSION_CONFLICT', { status: 409 });
-        if (!['FAILED', 'READY'].includes(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        if (row.input.auto_offer || !['FAILED', 'READY'].includes(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const snapshots = await this.snapshot(
           row.input.requests.map((r) => r.id),
           session,
@@ -390,7 +409,14 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let row: Draft | undefined;
     const token = randomUUID();
     try {
-      if (await this.replanner.tick()) return;
+      const [ready] = await this.db.query(
+        `SELECT * FROM mission_draft WHERE status='READY' AND input @> '{"auto_offer":true}'
+           ORDER BY created_at,id LIMIT 1`,
+      ) as Draft[];
+      if (ready) {
+        await this.offerWhenReady(ready);
+        return;
+      }
       [row] = returnedRows<Draft>(
         await this.db.query(
           `UPDATE mission_draft SET status='COMPUTING',claim_token=$1,claimed_at=now(),attempts=attempts+1
@@ -400,7 +426,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           [token],
         ),
       );
-      if (!row) return;
+      if (!row) { await this.replanner.tick(); return; }
       const requests = row.input.requests;
       // External (coordinator-reported) teams bring their own supplies: no warehouse stop and no pickup.
       const [team] = (await this.db.query('SELECT reporting_mode FROM rescue_team WHERE id=$1', [row.team_id])) as { reporting_mode: string }[];
@@ -411,12 +437,13 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         needsPickup: Boolean(supplyPlan?.targets.some((t) => t.request_id === r.id)),
       }));
       if (supplyPlan) points.push({ id: supplyPlan.warehouse.id, kind: 'WAREHOUSE', ...supplyPlan.warehouse.location });
-      const matrix = await this.router.matrix([row.input.origin, ...points]);
-      const optimized = optimizeRoute(points, matrix);
-      const ordered = optimized.order.map((i, index) => ({ ...points[i]!, sequence: index + 1 }));
+      const order = points.length === 1
+        ? [0]
+        : optimizeRoute(points, await this.router.matrix([row.input.origin, ...points])).order;
+      const ordered = order.map((i, index) => ({ ...points[i]!, sequence: index + 1 }));
       const road = await this.router.route([row.input.origin, ...ordered]);
       const plan = { ...road, stops: ordered, calculated_at: new Date().toISOString(), origin: row.input.origin, supply_plan: supplyPlan };
-      await this.db.transaction(async (manager) => {
+      const readyVersion = await this.db.transaction(async (manager) => {
         const updated = returnedRows<{ id: string; version: number }>(
           await manager.query(
             `UPDATE mission_draft SET status='READY',route_plan=$3::jsonb,error_code=NULL,
@@ -424,7 +451,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             [row!.id, token, JSON.stringify(plan)],
           ),
         );
-        if (updated[0])
+        if (updated[0] && !row!.input.auto_offer)
           await manager.query(
             `INSERT INTO notice(recipient_user_id,source_id,source_version,notice_type,payload)
           VALUES($1,$2,$3,'MISSION_ROUTE_READY',$4::jsonb) ON CONFLICT DO NOTHING`,
@@ -441,14 +468,16 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
               }),
             ],
           );
+        return updated[0]?.version;
       });
+      if (row.input.auto_offer && readyVersion) await this.offerWhenReady({ ...row, version: readyVersion });
     } catch (cause) {
       if (row) {
         const code = cause instanceof Error && /^[A-Z_]+$/.test(cause.message) ? cause.message : 'ROUTING_UNAVAILABLE';
         await this.db.transaction(async (manager) => {
           const [failed] = returnedRows<{ status: string; version: number }>(
             await manager.query(
-              `UPDATE mission_draft SET status=CASE WHEN attempts<3 AND $3 IN ('ROUTING_UNAVAILABLE','ROUTE_NOT_FOUND') THEN 'QUEUED' ELSE 'FAILED' END,
+              `UPDATE mission_draft SET status=CASE WHEN NOT (input @> '{"auto_offer":true}') AND attempts<3 AND $3 IN ('ROUTING_UNAVAILABLE','ROUTE_NOT_FOUND') THEN 'QUEUED' ELSE 'FAILED' END,
             retry_at=now()+interval '20 seconds',error_code=$3,version=version+1,updated_at=now()
             WHERE id=$1 AND claim_token=$2 AND status='COMPUTING' RETURNING status,version`,
               [row!.id, token, code],
@@ -466,7 +495,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
                   draft_id: row!.id,
                   request_id: row!.anchor_request_id,
                   campaign_id: row!.campaign_id,
-                  message: 'Chưa tính được tuyến nhiệm vụ. Mở nhiệm vụ đã chuẩn bị để kiểm tra và thử lại.',
+                  message: 'Chưa tính được tuyến nhiệm vụ. Mở hồ sơ để kiểm tra.',
                 }),
               ],
             );
@@ -474,6 +503,32 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       } else throw cause;
     } finally {
       this.working = false;
+    }
+  }
+
+  private async offerWhenReady(draft: Draft) {
+    try {
+      const grants = (await this.sessions.requestCoordinatorGrants(draft.campaign_id))
+        .filter(grant => grant.user_id === draft.owner_user_id);
+      await this.offerForSession(draft.id, draft.version, draft.id, { userId: draft.owner_user_id, grants }, true);
+    } catch (cause) {
+      const code = cause instanceof AppError ? cause.code : 'INTERNAL_ERROR';
+      await this.db.transaction(async manager => {
+        const [failed] = returnedRows<{ version: number }>(await manager.query(
+          `UPDATE mission_draft SET status='FAILED',error_code=$3,version=version+1,updated_at=now()
+             WHERE id=$1 AND version=$2 AND status='READY' RETURNING version`,
+          [draft.id, draft.version, code],
+        ));
+        if (!failed) return;
+        await manager.query(
+          `INSERT INTO notice(recipient_user_id,source_id,source_version,notice_type,payload)
+            VALUES($1,$2,$3,'MISSION_ROUTE_FAILED',$4::jsonb) ON CONFLICT DO NOTHING`,
+          [draft.owner_user_id, draft.id, failed.version, JSON.stringify({
+            draft_id: draft.id, request_id: draft.anchor_request_id, campaign_id: draft.campaign_id,
+            message: 'Đã lưu tuyến đường nhưng chưa giao được nhiệm vụ. Mở hồ sơ để kiểm tra.',
+          })],
+        );
+      });
     }
   }
 
@@ -508,7 +563,10 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   }
 
   async offer(id: string, version: number, key: string, request: Request) {
-    const session = await this.sessions.require(request);
+    return this.offerForSession(id, version, key, await this.sessions.require(request));
+  }
+
+  private async offerForSession(id: string, version: number, key: string, session: ReporterSession, autoOffer = false) {
     const preview = await this.loadDraft(id, session);
     let stockError: unknown;
     if (preview.status === 'READY' && preview.route_plan?.supply_plan) {
@@ -532,7 +590,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let rankingError: unknown;
     if (preview.status === 'READY') {
       try {
-        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, request);
+        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session, autoOffer);
       } catch (cause) {
         rankingError = cause;
       }
@@ -547,7 +605,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         if (stockError) throw stockError;
         const draft = await this.loadDraft(id, session, manager, true);
         if (draft.version !== version) throw new AppError('VERSION_CONFLICT', { status: 409 });
-        if (draft.status !== 'READY' || !draft.route_plan)
+        if (Boolean(draft.input.auto_offer) !== autoOffer || draft.status !== 'READY' || !draft.route_plan)
           throw routingError('ROUTE_NOT_READY', 'Tuyến đường chưa sẵn sàng để giao nhiệm vụ.');
         if (Date.now() - Date.parse(draft.route_plan.calculated_at) > 15 * 60_000)
           throw routingError('ROUTE_STALE', 'Tuyến đã cũ. Vui lòng tính lại trước khi giao.');
@@ -630,6 +688,14 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           id,
           missionId,
         ]);
+        if (autoOffer) await manager.query(
+          `INSERT INTO notice(recipient_user_id,source_id,source_version,notice_type,payload)
+            VALUES($1,$2,$3,'MISSION_ROUTE_READY',$4::jsonb) ON CONFLICT DO NOTHING`,
+          [session.userId, id, draft.version + 1, JSON.stringify({
+            draft_id: id, mission_id: missionId, request_id: root.id, campaign_id: draft.campaign_id,
+            message: 'Đã lưu tuyến và giao nhiệm vụ cho đội cứu hộ.',
+          })],
+        );
         return { status: 201, value: { ...result.value, is_routed: true }, resource: { type: 'mission', id: missionId } };
       },
       replay: async (manager, resource) => {
@@ -669,8 +735,20 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
        FROM team_position WHERE team_id=$1`,
       [mission.team_id],
     );
+    const [team] = await this.db.query(
+      `SELECT t.name,t.contact_phone,leader.user_id AS leader_id,leader.leader_phone
+         FROM rescue_team t LEFT JOIN team_member leader
+           ON leader.team_id=t.id AND leader.member_role='LEADER' AND leader.left_at IS NULL
+        WHERE t.id=$1`,
+      [mission.team_id],
+    );
+    const profiles = team?.leader_id ? await this.sessions.lookupUsers([team.leader_id]).catch(() => []) : [];
     return {
       mission_id: id,
+      team: team ? {
+        name: team.name, contact_phone: team.contact_phone,
+        leader_name: profiles[0]?.display_name ?? null, leader_phone: staff || members[0]?.member_role === 'LEADER' ? team.leader_phone : null,
+      } : null,
       is_routed: mission.is_routed,
       route_state: mission.route_state,
       route_error: mission.route_error,

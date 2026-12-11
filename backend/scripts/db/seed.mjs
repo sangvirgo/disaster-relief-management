@@ -216,6 +216,7 @@ try {
   }
 
   // Dispatch demo data for central Vietnam; additive, so both modes apply it.
+  await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-central-team-leaders-identity.sql'));
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
