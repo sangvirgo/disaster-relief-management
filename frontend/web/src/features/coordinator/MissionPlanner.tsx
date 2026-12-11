@@ -830,8 +830,10 @@ export function PreparedMissionDialog({
           )}
           {(['QUEUED', 'COMPUTING'].includes(draft.status) || draft.auto_offer && draft.status === 'READY') && (
             <div className="route-wait" role="status">
-              <div className="route-wait__eye" aria-hidden="true">
-                <span className="route-wait__iris"><i /><i /><i /></span>
+              <div className="route-wait__eyes" aria-hidden="true">
+                {['left', 'right'].map((side) => <div key={side} className="route-wait__eye">
+                  <span className="route-wait__iris"><i /><i /><i /></span>
+                </div>)}
               </div>
               <p>{draft.auto_offer ? 'Đang chuẩn bị tuyến và giao nhiệm vụ…' : 'Đang chuẩn bị tuyến nhiệm vụ…'}</p>
             </div>

@@ -258,6 +258,16 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
   background: #fff4f4;
 }
 
+.route-wait__eyes {
+  display: flex;
+  gap: 1.75rem;
+}
+
+/* The second eye mirrors the outline of the first; both irises spin the same way. */
+.route-wait__eye:last-child {
+  border-radius: 15% 65% 15% 65% / 25% 80% 25% 80%;
+}
+
 .route-wait__iris {
   position: relative;
   width: 3.2rem;
