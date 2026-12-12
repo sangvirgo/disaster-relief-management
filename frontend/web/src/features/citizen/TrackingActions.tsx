@@ -409,8 +409,14 @@ export function TrackingActions({
               </p>
             )}
           </details>
+          <section className="tracking-evidence-section" aria-label="Ảnh và video hiện trường">
+            <h3>Ảnh và video đã gửi</h3>
+            {evidence.length > 0
+              ? <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} />
+              : <p>Chưa có ảnh hoặc video hiện trường.</p>}
+          </section>
           <div className="tracking-evidence-section">
-            <h3>Ảnh và video hiện trường (nếu có)</h3>
+            <h3>Bổ sung ảnh hoặc video</h3>
             <p>Chỉ điều phối viên và người có quyền theo dõi SOS được xem các tệp này.</p>
             <MediaPicker aria-label="Chọn ảnh hoặc video bổ sung"
                 ref={fileInputRef}

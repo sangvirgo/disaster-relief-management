@@ -120,6 +120,13 @@ test('the SOS receipt waits for evidence uploads before opening tracking', () =>
   assert.match(sos, /disabled=\{busy\} onClick=\{\(\) => onTrack\(created\.tracking_code\)\}/);
 });
 
+test('the SOS update form previews previously sent evidence separately from the new file', () => {
+  const actions = source('../src/features/citizen/TrackingActions.tsx');
+  const form = actions.slice(actions.indexOf('<form className="form-stack tracking-update-form"'));
+  assert.match(form, /Ảnh và video đã gửi[\s\S]*?<EvidenceGallery items=\{evidence\} requestOptions=\{\{ headers: headers\(code\) \}\}/);
+  assert.match(form, /Bổ sung ảnh hoặc video[\s\S]*?<SelectedFiles files=\{file \? \[file\] : \[\]\}/);
+});
+
 test('an active mission shows delivery at the SOS even when the team can still request more goods', () => {
   const panel = source('../src/features/supply/MissionSupplyPanel.tsx');
   assert.match(panel, /!open && received && \(\s*<div className="supply-received"[\s\S]*?received\.delivered_at\s*\? '✓ Đội đã xác nhận giao hàng cho người cần hỗ trợ'/);
