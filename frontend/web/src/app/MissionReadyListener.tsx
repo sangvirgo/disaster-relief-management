@@ -2,6 +2,7 @@ import {RoutedMissionPanel} from '../features/coordinator/RoutedMissionPanel';
 import {DetailSurface} from '../components/DetailSurface';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { isSessionRouteDraft } from './routeDraftSession';
 import { toast } from '../components/toast';
 import { isSubCoordinator, roles, type Me } from '../auth/session';
 import { PreparedMissionDialog } from '../features/coordinator/MissionPlanner';
@@ -29,7 +30,7 @@ export function MissionReadyListener({ user }: { user: Me | null }) {
       for (const notice of response.items) {
         if (
           !['MISSION_ROUTE_READY', 'MISSION_ROUTE_FAILED'].includes(notice.notice_type) ||
-          shown.has(notice.id)
+          shown.has(notice.id) || !isSessionRouteDraft(notice.payload.draft_id)
         )
           continue;
         const key = `c48:route-notice:${user.id}:${notice.id}`;

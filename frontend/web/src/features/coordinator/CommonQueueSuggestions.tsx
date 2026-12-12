@@ -100,7 +100,9 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
   const [filter, setFilter] = useState<MatchFilter>('');
   const [search, setSearch] = useState('');
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
+  const [clusterCursor, setClusterCursor, previousClusters, clusterPage] = useCursorNav<string>('');
   const [choice, setChoice] = useState<Record<string, string>>({});
+  useEffect(() => { setClusterCursor(''); }, [revision, filter, search, setClusterCursor]);
   const [mapFocus, setMapFocus] = useState<{ id: string; nonce: number } | null>(null);
   const [conflictFocus, setConflictFocus] = useState<string[] | null>(null);
   const [areaAnimation, setAreaAnimation] = useState<(AreaAnimation & { attachedCount?: number }) | null>(null);
@@ -458,17 +460,16 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
       {data && data.clusters.length > 0 && (
         <details className="sos-fold">
           <summary>Cụm SOS gần nhau ({data.clusters.length}) — gợi ý tạo chiến dịch</summary>
-          <ul className="sos-rows">
-            {data.clusters.map((cluster) => (
-              <li key={cluster.id}>
-                <span><strong>{cluster.count} SOS</strong> gần nhau · ưu tiên cao nhất {cluster.highest_priority ?? 'chưa rõ'} · vùng gợi ý {km(cluster.suggested_radius_m)} km</span>
-                <button type="button" className="button secondary" disabled={busy}
-                  onClick={() => startCreateAt(`Cụm SOS ${stamp()}`, cluster.center, cluster.suggested_radius_m)}>
-                  Tạo chiến dịch cho cụm
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="workspace-table-scroll"><ResponsiveTable className="workspace-table" compact={[0, -1]}>
+            <thead><tr><th scope="col">Cụm</th><th scope="col">SOS</th><th scope="col">Ưu tiên cao nhất</th><th scope="col">Bán kính</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody>{data.clusters.slice(Number(clusterCursor || 0), Number(clusterCursor || 0) + LIST_PAGE_SIZE).map((cluster, index) => <tr key={cluster.id}>
+              <th scope="row">{Number(clusterCursor || 0) + index + 1}</th><td>{cluster.count}</td><td>{cluster.highest_priority ?? 'Chưa rõ'}</td><td>{km(cluster.suggested_radius_m)} km</td>
+              <td><button type="button" className="button secondary" disabled={busy} onClick={() => startCreateAt(`Cụm SOS ${stamp()}`, cluster.center, cluster.suggested_radius_m)}>Tạo chiến dịch cho cụm</button></td>
+            </tr>)}</tbody>
+          </ResponsiveTable></div>
+          <Pager page={clusterPage} hasNext={Number(clusterCursor || 0) + LIST_PAGE_SIZE < data.clusters.length} loading={loading || busy}
+            onPrev={previousClusters} onNext={() => setClusterCursor(String(Number(clusterCursor || 0) + LIST_PAGE_SIZE))}
+            count={data.clusters.slice(Number(clusterCursor || 0), Number(clusterCursor || 0) + LIST_PAGE_SIZE).length} noun="cụm SOS" />
         </details>
       )}
 
@@ -485,14 +486,15 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             ))}
           </div>
         </ListFilters>
-        {data && (data.supply_need_total ?? 0) > 0 && (
-          <p className="notice" role="status">
-            {data.supply_need_total} SOS cần hàng chưa thuộc chiến dịch. Hãy gắn các SOS này vào chiến dịch để hàng cứu trợ được tính vào kho.
+        {data && ((data.supply_need_total ?? 0) > 0 || conflictsOnPage.length > 0) && <div className="notice" role="status">
+          <p>Gắn SOS vào chiến dịch theo gợi ý bên dưới.
+            {(data.supply_need_total ?? 0) > 0 && <> Có {data.supply_need_total} SOS cần hàng.</>}
+            {conflictsOnPage.length > 0 && <> Có {conflictsOnPage.length} SOS trùng vùng trên trang này.</>}
           </p>
-        )}
-        {conflictsOnPage.length > 1 && <div className="conflict-bulk" role="group" aria-label="Xử lý nhanh SOS trùng vùng">
-          <span><strong>{conflictsOnPage.length} SOS trùng vùng</strong> trên trang này. Gợi ý: gắn mỗi SOS vào chiến dịch có tâm gần nhất.</span>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Xem và gắn theo gợi ý</button>
+          {conflictsOnPage.length > 1 && <details><summary>Gắn nhanh SOS trùng vùng</summary>
+            <p>Mỗi SOS sẽ được gắn vào chiến dịch có tâm gần nhất trong các vùng trùng.</p>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Gắn {conflictsOnPage.length} SOS theo gợi ý</button>
+          </details>}
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
         {requests.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table suggestion-table">
@@ -510,7 +512,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
           };
           const options = [...attachTargets].sort((a, b) =>
             Number(candidates.has(b.id)) - Number(candidates.has(a.id)) || distance(a.id) - distance(b.id));
-          const savedTarget = choice[item.id] ?? (candidates.size ? options[0]?.id : '') ?? '';
+          const savedTarget = choice[item.id] ?? options[0]?.id ?? '';
           const visibleOptions = options;
           const selectedTarget = visibleOptions.some((target) => target.id === savedTarget) ? savedTarget : '';
           return <tr className={highlight === item.id ? 'is-highlighted' : ''} key={item.id} id={`sos-suggestion-${item.id}`}>
@@ -532,14 +534,19 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
                 </tr>; })}</tbody></ResponsiveTable></div>
               </details>}
             </td>
-            <td className="suggestion-table__actions"><div className="suggestion-table__attach">
-              <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({...current,[item.id]:event.target.value}))}>
-                <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
-              </Dropdown><button type="button" className="button primary" disabled={busy || !selectedTarget} onClick={() => void attach(item,selectedTarget)}>Gắn</button>
-            </div><div className="suggestion-table__alternatives">
-              <button type="button" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`,item.location)}>＋ Tạo chiến dịch tại đây</button>
-              {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} title={`Mở rộng ${nearest.name} đến ${km(nearest.suggested_radius_m)} km`} onClick={() => void expandArea(nearestCampaign,nearest.suggested_radius_m)}>⤢ Mở rộng vùng gần nhất đến {km(nearest.suggested_radius_m)} km</button>}
-            </div></td>
+            <td className="suggestion-table__actions">
+              {selectedTarget && <button type="button" className="button primary" disabled={busy} onClick={() => void attach(item, selectedTarget)}>Gắn vào {targetName(selectedTarget)}</button>}
+              {!selectedTarget && <span className="muted">Chưa có chiến dịch để gắn.</span>}
+              <details className="suggestion-table__alternatives"><summary>Khác</summary>
+                <label>Chọn chiến dịch khác
+                  <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({ ...current, [item.id]: event.target.value }))}>
+                    <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
+                  </Dropdown>
+                </label>
+                <button type="button" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`, item.location)}>Tạo chiến dịch tại đây</button>
+                {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} onClick={() => void expandArea(nearestCampaign, nearest.suggested_radius_m)}>Mở rộng vùng {nearest.name} đến {km(nearest.suggested_radius_m)} km</button>}
+              </details>
+            </td>
           </tr>;
         })}</tbody></ResponsiveTable></div>}
         <Pager page={pageIndex} hasNext={Boolean(data?.more)} loading={loading || busy} onPrev={prevPage}

@@ -113,3 +113,12 @@ dialog.record-detail-dialog.detail-surface--contained > .detail-surface-header {
   .emergency-bar .emergency-bar__group { padding: 6px 12px; gap: 6px; }
   .emergency-bar .emergency-bar__group > strong { font-size: 11px; }
 }
+
+/* Keep secondary SOS choices folded and large enough to use comfortably. */
+details.suggestion-table__alternatives { display: block; }
+.suggestion-table__alternatives > summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.suggestion-table__alternatives[open] > label { display: block; margin-bottom: 8px; }
+.suggestion-table__alternatives button { display: block; min-height: 44px; padding: 8px 0; font-size: 14px; text-align: left; }
+.dispatch-selection-row .form-stack { max-width: 640px; margin: 8px 0; }
+.donation-nearest > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.volunteer-notices > .notice-mark-all { margin-bottom: 12px; min-height: 44px; }

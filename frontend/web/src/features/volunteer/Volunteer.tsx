@@ -7,7 +7,7 @@ import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { hasVolunteerTeam, MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -119,12 +119,13 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [next, setNext] = useState('');
   const [error, setError] = useState('');
-  const [filter, setFilter] = useUrlView('view', noticeViews, 'all');
+  const [filter, setFilter] = useUrlView('view', noticeViews, 'unread');
   const [noticeSearch, setNoticeSearch] = useState('');
   const activeFilter = useRef(filter);
   activeFilter.current = filter;
   const [revision, setRevision] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const pendingReads = useRef(new Set<string>());
   const [readingIds, setReadingIds] = useState<string[]>([]);
   const [invitationBusyId, setInvitationBusyId] = useState('');
@@ -140,10 +141,11 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
     if (noticeSearch) params.set('q', noticeSearch);
     const path = `/notices${params.size ? `?${params}` : ''}`;
 
-    api<{ items: Notice[]; cursor?: string }>('response', path)
+    api<{ items: Notice[]; cursor?: string; unread_count: number }>('response', path)
       .then((value) => {
         if (live) {
-          setItems([...value.items].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id)));
+          setUnreadCount(value.unread_count);
+          setItems([...value.items].sort((a, b) => Number(Boolean(a.read_at)) - Number(Boolean(b.read_at)) || Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id)));
           setNext(value.cursor || '');
         }
       })
@@ -169,9 +171,11 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
         idempotencyKey: newCommandKey(),
       });
       window.dispatchEvent(new Event(NOTICES_UPDATED));
+      setUnreadCount(count => Math.max(0, count - 1));
       setItems(current => activeFilter.current === 'unread'
         ? current.filter(item => item.id !== result.id)
-        : current.map(item => item.id === result.id ? { ...item, read_at: result.read_at } : item));
+        : current.map(item => item.id === result.id ? { ...item, read_at: result.read_at } : item)
+          .sort((a, b) => Number(Boolean(a.read_at)) - Number(Boolean(b.read_at)) || Date.parse(b.created_at) - Date.parse(a.created_at)));
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể đánh dấu đã đọc.');
@@ -198,6 +202,7 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
       });
       const nextStatus = action === 'accept' ? 'ACCEPTED' : 'DECLINED';
       const nowIso = new Date().toISOString();
+      if (!item.read_at) setUnreadCount(count => Math.max(0, count - 1));
       setItems((current) =>
         activeFilter.current === 'unread'
           ? current.filter((entry) => entry.id !== item.id)
@@ -205,7 +210,7 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
               entry.id === item.id
                 ? { ...entry, read_at: entry.read_at || nowIso, payload: { ...entry.payload, status: nextStatus } }
                 : entry,
-            ),
+            ).sort((a, b) => Number(Boolean(a.read_at)) - Number(Boolean(b.read_at)) || Date.parse(b.created_at) - Date.parse(a.created_at)),
       );
       window.dispatchEvent(new Event(NOTICES_UPDATED));
       if (action === 'accept') {
@@ -222,6 +227,16 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
     }
   }
 
+  function noticeDestination(item: Notice): { label: string; open: () => void } | null {
+    if (onOpenMission && typeof item.payload.mission_id === 'string') return { label: 'Xem nhiệm vụ', open: () => onOpenMission(item.payload.mission_id as string) };
+    if (typeof item.payload.draft_id === 'string') return { label: 'Mở nhiệm vụ đã chuẩn bị', open: () => {
+      const url = new URL(location.href); url.searchParams.set('mission_draft', String(item.payload.draft_id)); location.assign(url.toString());
+    } };
+    if (onOpenRequest && typeof item.payload.request_id === 'string') return { label: 'Mở hồ sơ SOS', open: () => onOpenRequest(item.payload.request_id as string) };
+    if (onTrackCode && typeof item.payload.tracking_code === 'string') return { label: 'Xem tiến độ SOS', open: () => onTrackCode(item.payload.tracking_code as string) };
+    return null;
+  }
+
   async function markAllRead() {
     setError('');
     setMarkingAll(true);
@@ -229,6 +244,7 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
       const { count } = await api<{ count: number }>('response', '/notices/read-all', {
         method: 'POST', idempotencyKey: newCommandKey(),
       });
+      setUnreadCount(0);
       if (count) toast.success(`Đã đánh dấu đã đọc ${count} thông báo.`);
       else toast.info('Không còn thông báo chưa đọc.');
     } catch (cause) {
@@ -243,13 +259,14 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
 
   return (
     <section className="card volunteer-notices">
+      {unreadCount > 0 && <button type="button" className="button primary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
+        {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
+      </button>}
+      <Tabs items={[{ id: 'unread', label: 'Chưa đọc' }, { id: 'read', label: 'Đã đọc' }, { id: 'all', label: 'Tất cả' }]}
+        value={filter} onChange={value => { setFilter(value as typeof filter); setCursor(''); }} ariaLabel="Trạng thái đọc" idBase="notice-read" />
       <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
-        searchPlaceholder="Mã SOS liên quan" status={filter === 'all' ? '' : filter} statusLabel="Trạng thái đọc"
-        allLabel="Tất cả thông báo" statuses={[['unread', 'Chưa đọc'], ['read', 'Đã đọc']]} onStatus={(value) => { setFilter(value === 'unread' ? 'unread' : value === 'read' ? 'read' : 'all'); setCursor(''); }}
-        loading={loading || markingAll || readingIds.length > 0}
-        actions={<button type="button" className="button secondary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
-          {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
-        </button>} />
+        searchPlaceholder="Mã SOS liên quan" loading={loading || markingAll || readingIds.length > 0} />
+      <div role="tabpanel" id="notice-read-tabpanel" aria-labelledby={`notice-read-tab-${filter}`}>
       {error && (
         <p role="alert" className="notice error">
           {error}
@@ -261,7 +278,11 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
       )}
       {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, 3]} className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
-        <tbody>{items.map(item => <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
+        <tbody>{items.map((item, index) => {
+          const destination = noticeDestination(item);
+          return <Fragment key={item.id}>
+          {filter === 'all' && (index === 0 || Boolean(items[index - 1].read_at) !== Boolean(item.read_at)) && <tr><th colSpan={4} scope="colgroup">{item.read_at ? 'Đã đọc trên trang này' : 'Chưa đọc trên trang này'}</th></tr>}
+          <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
           <th scope="row">{noticeTitle(item.notice_type, typeof item.payload.text_code === 'string' ? item.payload.text_code : undefined)}
             <small>{noticeSubtitle(item.payload, missionCode)}</small></th>
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
@@ -277,15 +298,13 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
                 </button>
               </div>
             )}
-            {typeof item.payload.draft_id === 'string' && <button type="button" className="button secondary" onClick={() => void openNotice(item, () => { const url = new URL(location.href); url.searchParams.set('mission_draft', String(item.payload.draft_id)); location.assign(url.toString()); })}>Mở nhiệm vụ đã chuẩn bị</button>}
-            {onOpenRequest && typeof item.payload.request_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenRequest(item.payload.request_id as string))}>Mở hồ sơ SOS</button>}
-            {onTrackCode && typeof item.payload.tracking_code === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onTrackCode(item.payload.tracking_code as string))}>Xem tiến độ SOS</button>}
-            {onOpenMission && typeof item.payload.mission_id === 'string' && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, () => onOpenMission(item.payload.mission_id as string))}>Xem nhiệm vụ</button>}
-            {!item.read_at && item.notice_type !== 'TEAM_INVITATION' && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
+            {destination && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, destination.open)}>{destination.label}</button>}
+            {!destination && !item.read_at && item.notice_type !== 'TEAM_INVITATION' && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
           </div></td>
-        </tr>)}</tbody>
+        </tr></Fragment>; })}</tbody>
       </ResponsiveTable></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading || markingAll || readingIds.length > 0} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="thông báo" />
+      </div>
     </section>
   );
 }

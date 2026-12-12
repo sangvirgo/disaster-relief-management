@@ -44,7 +44,7 @@ type Dialog = { mode: 'handover' | 'cancel'; row: SupplyQueueRow } | null;
  */
 export function SupplyQueuePage({ userId, pendingReturns, canBrowseWarehouses }: { userId: string; pendingReturns: number; canBrowseWarehouses: boolean }) {
   const filterId = useId();
-  const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'all');
+  const [status, setStatus] = useUrlView('status', STATUS_VALUES, 'READY');
   const [search, setSearch] = useState('');
   const previousStatus = useRef(status);
   const [warehouseId, setWarehouseId] = useState('');

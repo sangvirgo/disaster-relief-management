@@ -136,6 +136,7 @@ const DONATION_STATUSES = [
 export function Donations({ user }: { user: Me | null }) {
   const [view, setView] = useUrlView('view', donationViews, 'drives');
   const [showDeclaration, setShowDeclaration] = useState(false);
+  const [showNearbyMap, setShowNearbyMap] = useState(false);
   const [closingDeclaration, setClosingDeclaration] = useState(false);
   async function closeDeclaration() {
     if (loading) return;
@@ -780,14 +781,8 @@ export function Donations({ user }: { user: Me | null }) {
     );
   const driveActions = (drive: Drive) => (
     <div className="donation-drive-actions">
-      <button type="button" className="button secondary" aria-expanded={selected?.id === drive.id}
-        aria-label={selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}
-        onClick={() => selected?.id === drive.id ? setSelected(null) : choose(drive.id)}>
-        <span className="donation-drive-action__full" aria-hidden="true">{selected?.id === drive.id ? 'Ẩn vật phẩm' : 'Xem vật phẩm'}</span>
-        <span className="donation-drive-action__compact" aria-hidden="true">{selected?.id === drive.id ? 'Ẩn' : 'Xem'}</span>
-      </button>
-      <button type="button" className="button" aria-label="Ủng hộ vật phẩm" disabled={Boolean(driveUnavailable(drive))} onClick={() => choose(drive.id, true)}>
-        <span className="donation-drive-action__full" aria-hidden="true">Ủng hộ vật phẩm</span>
+      <button type="button" className="button primary" aria-label="Ủng hộ" disabled={Boolean(driveUnavailable(drive))} onClick={() => choose(drive.id, true)}>
+        <span className="donation-drive-action__full" aria-hidden="true">Ủng hộ</span>
         <span className="donation-drive-action__compact" aria-hidden="true">Ủng hộ</span>
       </button>
     </div>
@@ -797,18 +792,21 @@ export function Donations({ user }: { user: Me | null }) {
     <div className="donation-layout">
       <section className="card">
         <h2>Các đợt quyên góp</h2>
-        <div className="donation-nearest">
+        <details className="donation-nearest" onToggle={event => {
+          setShowNearbyMap(event.currentTarget.open);
+          if (event.currentTarget.open && !position && !locating) void locateMe();
+        }}><summary>Tìm đợt gần tôi</summary>
           {position
             ? <button type="button" className="button secondary" onClick={() => setPosition(null)}>Bỏ sắp xếp theo vị trí</button>
-            : <button type="button" className="button secondary" disabled={locating} onClick={locateMe}>{locating ? 'Đang lấy vị trí…' : 'Tìm đợt gần tôi'}</button>}
+            : <button type="button" className="button secondary" disabled={locating} onClick={locateMe}>{locating ? 'Đang lấy vị trí…' : 'Dùng vị trí của tôi'}</button>}
           {locationError && <p className="notice warning" role="alert">{locationError}</p>}
           {position && nearest && <p className="notice" role="status">
             Đợt gần bạn nhất: <strong>{nearest.title}</strong> · {nearest.intake_location?.warehouse_name} · cách khoảng {distanceLabel(nearest.distance_m!)}.{' '}
             <button type="button" className="button" onClick={() => choose(nearest.id, true)}>Khai báo cho đợt này</button>
           </p>}
-          {mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
+          {showNearbyMap && mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
           {position && !drivePages.loading && drives.length > 0 && !nearest && <p className="muted">Các kho nhận hàng chưa công khai vị trí nên chưa tính được khoảng cách. Vui lòng chọn đợt trong danh sách.</p>}
-        </div>
+        </details>
         {(loading || drivePages.loading) && <p role="status">Đang tải…</p>}
         {(error || drivePages.error) && (
           <p className="notice error" role="alert">
@@ -821,7 +819,7 @@ export function Donations({ user }: { user: Me | null }) {
         {drives.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, -1]} className="workspace-table donation-drives-table">
           <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Tiến độ</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{drives.map(drive => <tr key={drive.id}>
-            <th scope="row">{drive.title}<small className="workspace-table__excerpt">{drive.description}</small></th>
+            <th scope="row"><button type="button" className="suggestion-code-link" aria-label={`Xem vật phẩm của ${drive.title}`} onClick={() => void choose(drive.id)}>{drive.title}</button><small className="workspace-table__excerpt">{drive.description}</small></th>
             <td>{drive.intake_location?.warehouse_name || 'Chưa có điểm nhận'}{typeof drive.distance_m === 'number' && <small>Cách {distanceLabel(drive.distance_m)}</small>}</td>
             <td className="donation-drive-progress-cell"><DriveProgress drive={drive} /></td>
             <td className="workspace-table__time">{drive.closes_at ? new Date(drive.closes_at).toLocaleString('vi-VN') : 'Chưa ấn định'}{driveUnavailable(drive) && <small className="field-error">{driveUnavailable(drive)}</small>}</td>

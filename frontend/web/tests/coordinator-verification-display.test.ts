@@ -22,10 +22,10 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
   assert.doesNotMatch(duplicateForm, /warning:/u);
 });
 
-test('the route-and-dispatch button submits automatic offering for a selected app team', () => {
+test('the route-and-dispatch button submits automatic offering for either team reporting mode', () => {
   assert.match(coordinator, /Tính tuyến và giao/u);
-  assert.match(coordinator, /rankedCandidates = \(dispatchCandidates \?\? \[\]\)\.filter.*team\.reporting_mode === 'APP'/u);
-  assert.match(coordinator, /renderAssign=/u);
+  assert.match(coordinator, /rankedCandidates = dispatchCandidates \?\? \[\]/u);
+  assert.doesNotMatch(externalTeams, /Hiện đội ngoài hệ thống/u);
   assert.match(planner, /if \(team\.suggested\) void create\(team\)/u);
   assert.match(planner, /auto_offer: true/u);
   assert.match(planner, /draft.status === 'READY' && !draft.auto_offer/u);

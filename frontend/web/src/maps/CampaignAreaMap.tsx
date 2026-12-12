@@ -596,6 +596,7 @@ export function CampaignAreaMap({
         </div>}
       </div>
       {showLegend && campaigns.length > 0 && (
+        <details className="sos-fold"><summary>Chú giải chiến dịch ({campaigns.length})</summary>
         <ol className="campaign-area-legend" aria-label="Chú giải vùng chiến dịch">
           {campaigns.map((campaign, index) => (
             <li key={campaign.id}>
@@ -610,6 +611,7 @@ export function CampaignAreaMap({
             </li>
           ))}
         </ol>
+        </details>
       )}
     </>
   );

@@ -20,6 +20,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, ApiError, newCommandKey } from '../../api/client';
 import type { components } from '../../api/generated/response';
 import { DetailSurface } from '../../components/DetailSurface';
+import { CoordinatorTeamPositionForm } from './CoordinatorTeamPositionForm';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CommandForm, type CommandSpec } from '../../components/CommandForm';
@@ -602,6 +603,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [selected, setSelected] = useState<string | null>(() => initialRequestId || sosRoute(page).id);
   const [activeTab, setActiveTab] = useState<SosTab>(() => sosRoute(page).tab);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [positionTeam, setPositionTeam] = useState<{ id: string; name: string } | null>(null);
+  const [directTeamId, setDirectTeamId] = useState('');
+  useEffect(() => setDirectTeamId(''), [selected, detail?.version]);
+  useEffect(() => setPositionTeam(null), [selected]);
   const [candidateOffset, setCandidateOffset, previousCandidates, candidatePage] = useCursorNav<string>('');
   const [activeOffset, setActiveOffset, previousActive, activePage] = useCursorNav<string>('');
   const [expandedCandidateHistory, setExpandedCandidateHistory] = useState<string | null>(null);
@@ -974,15 +979,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       />
     );
   }
-  function offerTeam(candidate: Candidate) {
-    if (!detail) return null;
-    return command({
+  function teamOfferSpec(candidate: Candidate): CommandSpec {
+    return {
       title: 'Giao nhiệm vụ',
       heading: `Giao nhiệm vụ cho ${candidate.team.name}`,
       hideTitle: true,
       service: 'response',
-      path: `/requests/${detail.id}/missions`,
-      version: detail.version,
+      path: `/requests/${detail!.id}/missions`,
+      version: detail!.version,
       staleCodes: dispatchRefreshCodes,
       ...(!candidate.suggested ? {
         fields: [{ name: 'override_reason', label: 'Lý do chọn đội', type: 'textarea', required: true, maxLength: 2000 }],
@@ -991,13 +995,19 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         team_id: candidate.team.id,
         ...(!candidate.suggested ? { override_reason: values.override_reason } : {}),
       }),
-    });
+    };
+  }
+  function offerTeam(candidate: Candidate) {
+    if (!detail) return null;
+    if (!candidate.suggested) return <button type="button" className="button secondary small" aria-expanded={directTeamId === candidate.team.id}
+      onClick={() => setDirectTeamId(current => current === candidate.team.id ? '' : candidate.team.id)}>Giao nhiệm vụ</button>;
+    return command(teamOfferSpec(candidate));
   }
   function assignTeam(candidate: Candidate) {
     if (!routePick) return offerTeam(candidate);
     return <button type="button" className="button secondary small" disabled={routePick.busy}
       aria-pressed={routePick.teamId === candidate.team.id} onClick={() => routePick.pick(candidate.team.id)}>
-      {routePick.busy && routePick.teamId === candidate.team.id ? 'Đang gửi…' : 'Tính tuyến và giao'}
+      {routePick.busy && routePick.teamId === candidate.team.id ? 'Đang gửi…' : routePick.groupIds ? 'Tính tuyến và giao' : 'Giao nhiệm vụ'}
     </button>;
   }
   function extraAction(spec: CommandSpec, onSuccess = done) {
@@ -1142,8 +1152,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     !['CANCELLED', 'DECLINED'].includes(m.status))?.id;
   const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
   const dispatchCandidates = routePick ? routePick.items : candidates?.items;
-  // The table lists teams with an account in the system; outside teams are assigned from the panel below it.
-  const rankedCandidates = (dispatchCandidates ?? []).filter(({ team }) => team.reporting_mode === 'APP');
+  const rankedCandidates = dispatchCandidates ?? [];
   useEffect(() => {
     if (candidateOffset && dispatchCandidates && Number(candidateOffset) >= rankedCandidates.length)
       setCandidateOffset('');
@@ -1483,6 +1492,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 Có {unreviewedFailures.length} nhiệm vụ thất bại cần rà soát trước khi kết thúc SOS. Mở tab “Điều phối”, chọn “Rà soát thất bại” trong lịch sử nhiệm vụ.
               </p>}
             </header>
+            {positionTeam && <DetailSurface modal open scrollBody heading={`Báo vị trí ${positionTeam.name}`} label={`Báo vị trí đội ${positionTeam.name}`} onClose={() => setPositionTeam(null)}>
+              <CoordinatorTeamPositionForm teamId={positionTeam.id} teamName={positionTeam.name} onSuccess={() => {
+                setPositionTeam(null); toast.success('Đã cập nhật vị trí đội.'); setDetailRevision(value => value + 1);
+              }} />
+            </DetailSurface>}
             <DetailSurface modal open={Boolean(extraCommand)} label={extraCommand?.spec.title} heading={extraCommand?.spec.title} scrollBody onClose={() => setExtraCommand(null)}>
               {extraCommand && <CommandForm key={extraCommand.spec.path + detail.version} spec={{ ...extraCommand.spec, hideTitle: true }} onSuccess={() => { const finish = extraCommand.onSuccess; setExtraCommand(null); finish(); }} onStale={() => { setExtraCommand(null); refreshAfterConflict(); }} />}
             </DetailSurface>
@@ -1627,7 +1641,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    }) : <VerifyPriorityAction requestId={detail.id} suggested={hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={hasPrioritySuggestion ? ft.suggested_priority : undefined}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
                       onSuccess={() => { done(); changeTab('dispatch'); }} />}
@@ -1776,7 +1790,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 build: () => ({ priority: detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority,
                   priority_basis: detail.fast_track?.suggested_priority_basis ?? 'COMPLETE',
                   reason: 'Điều phối viên đã xem thông tin SOS đã xác minh và xác nhận mức ưu tiên được gợi ý.' }),
-              })}
+              }, () => { done(); changeTab('dispatch'); })}
               {detail.status === 'VERIFIED' &&
                 secondaryCommand({
                   title: 'Chọn mức ưu tiên khác',
@@ -1826,7 +1840,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {nextTeam && <div className="notice warning next-team-banner" role="status">
                 <span>Đội trước đã từ chối hoặc không hoàn thành. Đội đề xuất tiếp theo: <strong>{nextTeam.team.name}</strong></span>
                 {routePick
-                  ? <button type="button" className="button secondary small" disabled={routePick.busy} onClick={() => routePick.pick(nextTeam.team.id)}>Tính tuyến và giao</button>
+                  ? <button type="button" className="button secondary small" disabled={routePick.busy} onClick={() => routePick.pick(nextTeam.team.id)}>{routePick.groupIds ? 'Tính tuyến và giao' : 'Giao nhiệm vụ'}</button>
                   : offerTeam(nextTeam)}
               </div>}
               {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} onChange={done} />}
@@ -1860,12 +1874,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </p>
                   )}
                   {!candidates && !candidateError && <p role="status">Đang tải đội phù hợp…</p>}
-                  {candidates && !candidates.items.some(({ team }) => team.reporting_mode === 'APP') && (
+                  {candidates && candidates.items.length === 0 && (
                     <div role="status" className="dispatch-empty">
                       <span className="dispatch-empty__icon" aria-hidden="true">!</span>
                       <div className="dispatch-empty__body">
-                        <strong>Chưa có đội trong hệ thống đáp ứng điều kiện điều phối</strong>
-                        {candidates.items.length > 0 && <p>Có đội ngoài hệ thống đủ điều kiện: bấm “Hiện đội ngoài hệ thống” ở bên dưới để giao.</p>}
+                        <strong>Chưa có đội đáp ứng điều kiện điều phối</strong>
                         {candidates.unknown_position.some(({ team }) => team.reporting_mode === 'APP')
                           ? <p>Có đội chưa có vị trí mới. Đề nghị đội trưởng cập nhật vị trí trong ứng dụng.</p>
                           : <ul>
@@ -1877,7 +1890,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </div>
                   )}
                   {rankedCandidates.length > 0 && <>
-                  <p className="muted">Đội trong dải ưu tiên xếp trước theo điểm, đội ngoài dải xếp theo khoảng cách; SOS P1 chỉ theo khoảng cách, còn SOS chỉ cần hàng ưu tiên đội có thể nhận hàng từ kho.</p>
+                  <p className="muted">Chọn “Giao nhiệm vụ” cho một SOS, hoặc “Tính tuyến và giao” khi gộp nhiều SOS. Hệ thống tự tính tuyến nếu cần.</p>
                   <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 7]} className="workspace-table dispatch-table">
                     <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Đội trưởng</th><th scope="col">Hạng</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{rankedCandidates.slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE).map((candidate, index) => {
@@ -1889,6 +1902,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
+                        <small>{candidate.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống · tự lo vật tư' : 'Đội dùng ứng dụng'}</small>
                         {!candidate.leader_phone && <TeamPhone phone={candidate.team.contact_phone} />}
                         {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
@@ -1909,12 +1923,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td className="numeric"><strong className={`fit-score ${(candidate.fit_score ?? 0) >= 70 ? 'fit-score--high' : (candidate.fit_score ?? 0) >= 45 ? 'fit-score--mid' : 'fit-score--low'}`}>{candidate.fit_score ?? '—'}</strong></td>
                       <td className="numeric">
                         <div>{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</div>
-                        <small>{candidate.position_age_s === null ? 'Chưa có GPS' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</small>
+                        <small>{candidate.position_age_s === null ? 'Chưa có vị trí' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</small>
                       </td>
                       <td className="numeric">{candidate.recent_missions_24h}</td>
                       <td className="numeric">{candidate.recent_missions_7d}</td>
-                      <td className="dispatch-table__action">{assignTeam(candidate)}</td>
+                      <td className="dispatch-table__action"><div className="workspace-table__actions">{assignTeam(candidate)}{candidate.team.reporting_mode === 'COORDINATOR' && (canReportTeamPosition || Boolean(user && isSubCoordinator(user))) && <button type="button" className="button secondary small" onClick={() => setPositionTeam({ id: candidate.team.id, name: candidate.team.name })}>Báo vị trí</button>}</div></td>
                       </tr>
+                      {((routePick?.teamId === candidate.team.id) || (!routePick && directTeamId === candidate.team.id)) && <tr className="dispatch-selection-row"><td colSpan={8}>
+                        {routePick ? routePick.selection(candidate.team.id) : <CommandForm spec={teamOfferSpec(candidate)} onSuccess={done} onStale={refreshAfterConflict} />}
+                      </td></tr>}
                       {historyExpanded && <tr className="dispatch-history-row"><td colSpan={8}>
                         <div className="dispatch-history-row__heading"><strong>Lịch sử nhiệm vụ gần đây</strong><span>{candidate.team.name}</span></div>
                         <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1]} className="dispatch-history-table">
@@ -1945,12 +1962,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 </section>
               )}
               {['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status) && (detail.status !== 'TRIAGED' || showTeamCandidates) &&
-                <ExternalTeamsPanel requestId={detail.id} canReportPosition={canReportTeamPosition || Boolean(user && isSubCoordinator(user))} onChanged={() => setDetailRevision((value) => value + 1)}
+                <ExternalTeamsPanel excludeTeamIds={detail.status === 'TRIAGED' && !pendingSupplements.length ? rankedCandidates.map(candidate => candidate.team.id) : []} requestId={detail.id} canReportPosition={canReportTeamPosition || Boolean(user && isSubCoordinator(user))} onChanged={() => setDetailRevision((value) => value + 1)}
                   sosMissions={detail.active_missions?.items ?? []}
-                  renderAssign={detail.status === 'TRIAGED' && !pendingSupplements.length ? (teamId) => {
-                    const candidate = dispatchCandidates?.find((item) => item.team.id === teamId);
-                    return candidate ? assignTeam(candidate) : null;
-                  } : undefined}
                   renderMissionControl={(missionId, teamId, onSuccess) => <CoordinatorMissionControl missionId={missionId} teamId={teamId}
                     revision={revision} onSuccess={onSuccess} onStale={refreshAfterConflict} />} />}
               </div>

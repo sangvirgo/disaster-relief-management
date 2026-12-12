@@ -75,18 +75,18 @@ test('the warehouse pickup hint uses the actual action for a pending or en-route
   assert.equal(model.routeTravelAction?.('ON_SCENE', 2), undefined);
 });
 
-test('dispatch keeps the score column and explains its order in one sentence', () => {
+test('dispatch keeps the score column and explains the primary action', () => {
   const view = source('features/coordinator/Coordinator.tsx');
   assert.ok(view.includes('candidate.fit_score'));
-  assert.ok(view.includes('Đội trong dải ưu tiên xếp trước theo điểm, đội ngoài dải xếp theo khoảng cách; SOS P1 chỉ theo khoảng cách'));
-  assert.ok(view.includes('SOS chỉ cần hàng ưu tiên đội có thể nhận hàng từ kho.'));
+  assert.ok(view.includes('Hệ thống tự tính tuyến nếu cần.'));
   assert.ok(source('styles/current-refinement.css').includes('.fit-score--high'));
 });
 
 test('a coordinator can see what unlocks routing for an alternative team', () => {
   const view = source('features/coordinator/MissionPlanner.tsx');
-  assert.ok(view.includes('Nhập lý do chọn đội khác để tính tuyến.'));
-  assert.ok(view.includes('aria-describedby={!overrideReason ? overrideHintId : undefined}'));
+  assert.ok(view.includes('Lý do chọn đội (bắt buộc)'));
+  assert.ok(view.includes('!overrideReason'));
+  assert.ok(source('features/coordinator/Coordinator.tsx').includes('routePick.selection(candidate.team.id)'));
 });
 
 test('team phone validation and submission use the same compact number', async () => {

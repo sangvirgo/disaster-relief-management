@@ -130,13 +130,16 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       <p className="team-list-intro muted"><span><strong>{teams.length}</strong> đội trên trang</span> Hệ thống xét trạng thái sẵn sàng, kỹ năng, khoảng cách và độ mới của GPS khi đề xuất đội xử lý SOS.</p>
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
-      {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 2, 3]} className="team-table">
-        <thead><tr><th scope="col">Tên đội</th><th scope="col">Kỹ năng</th><th scope="col">Tình trạng · vị trí</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
+      {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 1, 3, 5]} className="team-table">
+        <thead><tr><th scope="col">Tên đội</th><th scope="col">Tình trạng</th><th scope="col">Vị trí</th><th scope="col">Số điện thoại</th><th scope="col">Kỹ năng</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
           <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
-          <td><div className="team-skill-tags">{team.skills.length ? team.skills.map(code => <span className="chip" key={code}>{skills.find(item => item.code === code)?.display_name || label(code)}</span>) : 'Chưa gắn kỹ năng'}</div></td>
-          <td><span className={`team-status-dot${team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? ' is-inactive' : ''}`} />{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}
-            <small>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</small></td>
+          <td><span className={`team-status-dot${team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? ' is-inactive' : ''}`} />{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}</td>
+          <td>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</td>
+          <td>{(team.contact_phone || team.leader_phone) ? <a href={`tel:${team.contact_phone || team.leader_phone}`}>{team.contact_phone || team.leader_phone}</a> : 'Chưa có số'}</td>
+          <td><div className="team-skill-tags">{skills.length > 0 && skills.every(skill => team.skills.includes(skill.code))
+            ? 'Đủ kỹ năng'
+            : skills.length > 0 ? skills.filter(skill => !team.skills.includes(skill.code)).map(skill => <span className="chip" key={skill.code}>Thiếu {skill.display_name || label(skill.code)}</span>) : 'Chưa tải được kỹ năng'}</div></td>
           <td><Button type="button" variant="secondary" aria-label={`Xem chi tiết ${team.name}`} onClick={() => setSelectedId(team.id)}>Chi tiết</Button></td>
         </tr>)}</tbody>
       </ResponsiveTable></div><Pager page={teamPages.page} hasNext={teamPages.hasNext} loading={teamPages.loading} onPrev={teamPages.prev} onNext={teamPages.next} count={teams.length} noun="đội" /></>}

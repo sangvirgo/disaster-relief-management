@@ -43,8 +43,8 @@
 .team-table thead { background: var(--color-surface-subtle); }
 .team-table tbody tr:last-child > * { border-bottom: 0; }
 .team-table th:first-child { width: 25%; }
-.team-table td:nth-child(2) { width: 18%; }
-.team-table td:nth-child(3) { width: 31%; }
+.team-table td:nth-child(2) { width: 15%; }
+.team-table td:nth-child(3) { width: 18%; }
 .team-table-row { cursor: pointer; }
 .team-table-row:hover, .team-table-row:focus-visible { background: var(--color-primary-bg); outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .team-table-row td small { display: block; margin-top: .35rem; color: var(--color-text-secondary); }

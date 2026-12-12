@@ -1,5 +1,5 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
@@ -9,6 +9,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { Badge } from '../../components/ui/Badge';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { Dropdown } from '../../components/ui/Dropdown';
+import { rememberRouteDraft } from '../../app/routeDraftSession';
 import { toast } from '../../components/toast';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { verifyAndPrioritize } from './verificationPriority';
@@ -38,7 +39,7 @@ type Sos = {
 };
 type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
-export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; busy: boolean; pick: (teamId: string) => void };
+export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; busy: boolean; pick: (teamId: string) => void; selection: (teamId: string) => ReactNode };
 export type PreparedMission = {
   id: string;
   status: string;
@@ -112,7 +113,6 @@ export function MissionPlanner<T extends RouteTeam>({
   });
   const [selected, setSelected] = useState<Sos[]>([anchor]);
   const [teamId, setTeamId] = useState('');
-  const overrideHintId = useId();
   const [reason, setReason] = useState('');
   const [reviewId, setReviewId] = useState('');
   const [error, setError] = useState('');
@@ -206,10 +206,6 @@ export function MissionPlanner<T extends RouteTeam>({
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
   const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
   const overrideReason = requiresOverride ? reason.trim() : '';
-  const teamPanel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (requiresOverride) teamPanel.current?.scrollIntoView({ block: 'nearest' });
-  }, [requiresOverride, teamId]);
   useLayoutEffect(() => () => onRouteChange(null), [onRouteChange]);
   const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
   // Why a SOS cannot join the group; empty when it can (or is already in it).
@@ -261,6 +257,7 @@ export function MissionPlanner<T extends RouteTeam>({
         },
       });
       setRefresh((v) => v + 1);
+      rememberRouteDraft(draft.id);
       setDraftId(draft.id);
       createAttempt.current = null;
     } catch (cause) {
@@ -277,7 +274,15 @@ export function MissionPlanner<T extends RouteTeam>({
   }
   useLayoutEffect(() => {
     onRouteChange(routed ? {
-      items: teams, groupIds, teamId, busy: busy || Boolean(draftId), pick: (id) => {
+      items: teams, groupIds, teamId, busy: busy || Boolean(draftId),
+      selection: (id) => id === teamId && requiresOverride && chosenTeam ? <div className="form-stack">
+        <label>Lý do chọn đội (bắt buộc)
+          <textarea required autoFocus value={reason} maxLength={1000} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <button type="button" className="button primary" disabled={busy || Boolean(draftId) || !overrideReason}
+          onClick={() => void create(chosenTeam, overrideReason)}>{busy ? 'Đang gửi…' : groupIds ? 'Tính tuyến và giao' : 'Giao nhiệm vụ'}</button>
+      </div> : null,
+      pick: (id) => {
         const team = teams?.find(item => item.team.id === id);
         if (!team || creating.current || draftId) return;
         if (id !== teamId) setReason('');
@@ -285,7 +290,7 @@ export function MissionPlanner<T extends RouteTeam>({
         if (team.suggested) void create(team);
       },
     } : null);
-  }, [routed, teams, groupIds, teamId, busy, draftId, selected, anchor.id, onRouteChange]);
+  }, [routed, teams, groupIds, teamId, busy, draftId, selected, anchor.id, onRouteChange, reason]);
   useEffect(() => {
     if (teamId) setGroupOpen(false);
   }, [teamId]);
@@ -308,8 +313,7 @@ export function MissionPlanner<T extends RouteTeam>({
         </label>
       )}
       {!anchor.campaign_id ? (
-        // The campaign banner above already says this SOS has no campaign; only a paused campaign needs a note here.
-        nearby.grouping_reason === 'CAMPAIGN_PAUSED' && <p className="muted">Chiến dịch trong khu vực đang tạm dừng nên chưa thể gộp SOS.</p>
+        <p className="muted">Gắn SOS vào chiến dịch để gộp.</p>
       ) : (
         <details className="mission-planner__group" open={groupOpen} onToggle={(e) => setGroupOpen(e.currentTarget.open)}>
           <summary>
@@ -409,28 +413,7 @@ export function MissionPlanner<T extends RouteTeam>({
       />
         </details>
       )}
-      {routed && (referenceSos || teams?.length === 0 || requiresOverride) && (
-        <div className="mission-planner__team" ref={teamPanel}>
-          {referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
-          {teams && !teams.length && <p className="muted">Chưa có đội đủ điều kiện để tính tuyến.</p>}
-          {requiresOverride && !overrideReason && <p id={overrideHintId} className="muted" role="status">Nhập lý do chọn đội khác để tính tuyến.</p>}
-          {requiresOverride && (
-            <label>
-              Lý do chọn đội khác (bắt buộc)
-              <textarea required aria-describedby={!overrideReason ? overrideHintId : undefined} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
-            </label>
-          )}
-          {requiresOverride && chosenTeam && <button
-            type="button"
-            className="button primary"
-            aria-describedby={!overrideReason ? overrideHintId : undefined}
-            disabled={busy || Boolean(draftId) || !overrideReason}
-            onClick={() => void create(chosenTeam, overrideReason)}
-          >
-            {busy ? 'Đang gửi…' : `Tính tuyến và giao cho ${chosenTeam.team.name}`}
-          </button>}
-        </div>
-      )}
+      {routed && referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
       {!!drafts.length && (
         <section>
           <h3>Nhiệm vụ đã chuẩn bị</h3>
