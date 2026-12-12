@@ -1,7 +1,15 @@
-.selected-files { display: grid; gap: var(--space-2); padding: 0; margin: var(--space-2) 0 0; list-style: none; }
-.selected-files li { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-surface-border); border-radius: var(--radius-sm); background: var(--color-surface-subtle); }
-.selected-files li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-body) var(--font-family); }
-.selected-files__preview { position: relative; flex: none; min-width: 32px; min-height: 32px; }
+.selected-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  list-style: none;
+}
+.selected-files > li { max-width: 112px; }
+.selected-files__name { display: block; margin-top: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-body) var(--font-family); }
+.selected-files__preview { position: relative; min-width: 32px; min-height: 32px; }
 .selected-files__preview img.local-media-preview { width: auto; height: auto; max-width: 112px; max-height: 84px; }
 .selected-files__remove {
   position: absolute;

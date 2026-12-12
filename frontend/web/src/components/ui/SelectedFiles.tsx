@@ -9,7 +9,8 @@ export function SelectedFiles({ files, onRemove }: { files: File[]; onRemove: (i
         <LocalMediaPreview file={file} />
         <button type="button" className="selected-files__remove" onClick={() => onRemove(index)} aria-label={`Bỏ tệp ${file.name}`}>×</button>
       </div>
-      <span title={file.name}>{file.name}</span>
+      {file.type !== 'image/jpeg' && file.type !== 'image/png' &&
+        <span className="selected-files__name" title={file.name}>{file.name}</span>}
     </li>)}
   </ul>;
 }
