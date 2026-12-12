@@ -1,3 +1,5 @@
+export type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
+
 const FINAL_STATE_MESSAGES: Record<string, string> = {
   RESOLVED: 'SOS đã được giải quyết.',
   CLOSED: 'Điều phối viên đã kết thúc xử lý hồ sơ.',
@@ -6,9 +8,8 @@ const FINAL_STATE_MESSAGES: Record<string, string> = {
   DUPLICATE: 'Yêu cầu SOS đã được xác định là trùng lặp.',
 };
 
-export function outcomeMessageForStatus(status: string): string {
-  return (
-    FINAL_STATE_MESSAGES[status] ??
-    'Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.'
-  );
+export function outcomeMessageForStatus(status: string, outcome: ReporterOutcome): string {
+  return FINAL_STATE_MESSAGES[status] ?? (outcome === 'SAFE'
+    ? 'Đang xử lý việc hủy SOS.'
+    : 'Điều phối viên sẽ kiểm tra trước khi kết thúc hồ sơ hoặc hủy SOS.');
 }

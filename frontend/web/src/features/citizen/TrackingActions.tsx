@@ -13,13 +13,12 @@ import type { components as ResponseComponents } from '../../api/generated/respo
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
 import { toast } from '../../components/toast';
 import { trackingLocationChanged } from './trackingInput';
-import { outcomeMessageForStatus } from './trackingOutcomeMessage';
+import { outcomeMessageForStatus, type ReporterOutcome } from './trackingOutcomeMessage';
 import { confirmAction } from '../../components/confirmAction';
 
 type Tracking = ResponseComponents['schemas']['ReporterTracking'] & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
 };
-type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
 const OUTCOME_LABEL: Record<ReporterOutcome, string> = { SAFE: 'Đã an toàn', SENT_BY_MISTAKE: 'Tôi đã gửi nhầm' };
 type Evidence = { id: string; state: string; size_bytes: number; created_at: string; detected_mime?: string };
 type EditableReport = {
@@ -90,7 +89,7 @@ export function TrackingActions({
   const fileError = file ? evidenceFileError(file) : null;
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
   const [message, setMessage] = useState('');
-  const [outcomeMessage, setOutcomeMessage] = useState('');
+  const [outcomeError, setOutcomeError] = useState('');
   const [sentOutcome, setSentOutcome] = useState<ReporterOutcome | null>(null);
   // The server keeps one outcome per work cycle; once one is recorded (here or earlier) the other is not offered.
   const recordedOutcome: ReporterOutcome | null = sentOutcome
@@ -250,7 +249,7 @@ export function TrackingActions({
     // "Đã an toàn" closes the SOS at once, so one accidental tap must not stop the rescue.
     if (outcome === 'SAFE' && !await confirmAction('Xác nhận bạn đã an toàn? SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.')) return;
     setBusy(true);
-    setOutcomeMessage('');
+    setOutcomeError('');
     try {
       outcomeKeys.current[outcome] ||= newCommandKey();
       await api('response', `/requests/${tracking.id}/reporter-outcome`, {
@@ -261,12 +260,9 @@ export function TrackingActions({
       });
       delete outcomeKeys.current[outcome];
       setSentOutcome(outcome);
-      setOutcomeMessage(outcome === 'SAFE'
-        ? 'Đã ghi nhận bạn an toàn. SOS đang được đóng.'
-        : 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.');
       await onUpdated().catch(() => undefined);
     } catch (cause) {
-      setOutcomeMessage(cause instanceof Error ? cause.message : 'Chưa gửi được thông báo. Hãy thử lại.');
+      setOutcomeError(cause instanceof Error ? cause.message : 'Chưa gửi được thông báo. Hãy thử lại.');
     } finally {
       setBusy(false);
     }
@@ -274,7 +270,7 @@ export function TrackingActions({
   return (
     <section className="card tracking-activity">
       {recordedOutcome && <p className="tracking-outcome__recorded" role="status">
-        Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. {outcomeMessageForStatus(tracking.status)}
+        Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. {outcomeMessageForStatus(tracking.status, recordedOutcome)}
       </p>}
       {!recordedOutcome && tracking.can_report_outcome && <details className="tracking-outcome">
         <summary>Báo gửi nhầm hoặc đã an toàn</summary>
@@ -284,7 +280,7 @@ export function TrackingActions({
           <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy}>Đã an toàn</button>
         </div>
       </details>}
-      {outcomeMessage && <p className="notice" role="status">{outcomeMessage}</p>}
+      {outcomeError && !recordedOutcome && <p className="notice error" role="alert">{outcomeError}</p>}
       <div className="tracking-activity__toolbar">
         <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
       </div>

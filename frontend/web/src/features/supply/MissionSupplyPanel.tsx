@@ -92,6 +92,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const history = (data?.items ?? []).filter((item) => item !== open);
   const received = history.find(item => item.status === 'HANDED_OVER');
+  const returnedToWarehouse = received?.returns?.some(item => item.status === 'CONFIRMED');
   const visibleHistory = history;
   const returnable = history.filter(item => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at);
   const settlement = returnable.find(item => item.id === settlingId)
@@ -116,17 +117,26 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
       {loading && !data && <Skeleton rows={2} label="Đang tải hàng cứu trợ…" />}
       {error && <p className="notice error" role="alert">{error}</p>}
       {data && open && <OpenRequest request={open} canCancel={canRequest} onChanged={() => setRevision((value) => value + 1)} />}
-      {!open && received && <div className="supply-received" role="status"><strong>{received.returns?.some(item => item.status === 'CONFIRMED') ? '✓ Kho đã nhận lại hàng chưa giao' : '✓ Đã nhận hàng cứu trợ'}</strong><span>{received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span><small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small></div>}
+      {!open && received && (
+        <div className="supply-received" role="status">
+          <strong>{returnedToWarehouse ? '✓ Kho đã nhận lại hàng chưa giao' : received.delivered_at
+            ? '✓ Đội đã xác nhận giao hàng cho người cần hỗ trợ'
+            : '✓ Đã nhận hàng cứu trợ'}</strong>
+          <span>Nhận tại {received.warehouse.name} · {timeLabel(received.handed_over_at || received.created_at)}</span>
+          {received.delivered_at && <span>Giao tại điểm SOS · {timeLabel(received.delivered_at)}</span>}
+          <small>{received.lines.map(line => `${line.item_name}: ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join('; ')}</small>
+        </div>
+      )}
       {data?.can_settle && settlement && <SupplySettlement key={settlement.id} supply={settlement} missionStatus={missionStatus} onChanged={() => {
           announceSupplyUpdate(); setRevision(value => value + 1);
         }} />}
       {data && !open && !composing && (
         <div className="supply-panel__empty">
-          <p className="muted">
-            {canRequest
-              ? received ? 'Cần bổ sung thêm hàng cho nhiệm vụ?' : 'Chưa có yêu cầu hàng cứu trợ.'
-              : received ? (received.returns?.some(item => item.status === 'CONFIRMED') ? 'Kho đã nhận lại hàng chưa giao.' : received.delivered_at ? 'Đội đã xác nhận giao hàng cho người cần hỗ trợ.' : 'Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.') : 'Chưa có yêu cầu hàng cứu trợ.'}
-          </p>
+          {canRequest && received && <p className="muted">Cần bổ sung thêm hàng cho nhiệm vụ?</p>}
+          {!received && <p className="muted">Chưa có yêu cầu hàng cứu trợ.</p>}
+          {!canRequest && received && !returnedToWarehouse && !received.delivered_at && (
+            <p className="muted">Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.</p>
+          )}
           {canRequest && <Button variant={collapseOptionalRequest ? 'secondary' : 'primary'} onClick={() => setComposing(true)}>{received ? 'Yêu cầu thêm hàng' : 'Yêu cầu hàng cứu trợ'}</Button>}
         </div>
       )}
@@ -143,7 +153,10 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
             <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, -1]} className="workspace-table"><thead><tr><th>Kho</th><th>Trạng thái</th><th>Hàng</th><th>Thời điểm</th><th>Thao tác</th></tr></thead><tbody>
               {visibleHistory.map((item) => (
                 <tr key={item.id}><td>{item.warehouse.name}</td>
-                  <td><Badge tone={supplyStatusTones[item.status]}>{supplyStatusLabels[item.status]}</Badge></td>
+                  <td>
+                    <Badge tone={supplyStatusTones[item.status]}>{supplyStatusLabels[item.status]}</Badge>
+                    {item.delivered_at && <div className="muted">Đội đã giao tại điểm SOS · {timeLabel(item.delivered_at)}</div>}
+                  </td>
                   <td>{item.lines.map((line) => `${line.item_name} ${quantityText(line.reserved_quantity, line.unit_name, line.item_id)}`).join(', ')}</td>
                   <td>{timeLabel(item.handed_over_at || item.cancelled_at || item.created_at)}</td>
                   <td>{data?.can_settle && item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at ? <Button variant="secondary" onClick={() => setSettlingId(item.id)}>Xử lý hàng</Button> : item.cancel_reason || '—'}</td>

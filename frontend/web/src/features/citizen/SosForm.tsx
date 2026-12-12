@@ -389,13 +389,14 @@ export function SosForm({
           hoặc 115.
         </p>
         {copyMessage && <p role="status">{copyMessage}</p>}
+        {busy && files.length > 0 && <p role="status" className="notice">SOS đã được tiếp nhận. Đang tải tệp minh chứng…</p>}
         {uploadReport && <p role="status" className="notice">{uploadReport}</p>}
         {onTrack && (
-          <button type="button" className="button" onClick={() => onTrack(created.tracking_code)}>
+          <button type="button" className="button" disabled={busy} onClick={() => onTrack(created.tracking_code)}>
             Theo dõi tiến độ
           </button>
         )}
-        <button type="button" className="button secondary" onClick={() => {
+        <button type="button" className="button secondary" disabled={busy} onClick={() => {
           discardDraft(); setCreated(null); setUploadReport(''); setCopyMessage('');
         }}>Gửi SOS khác</button>
       </section>

@@ -109,6 +109,19 @@ test('volunteer mission status stays on one line inside the compact mobile table
 
 test('recorded reporter outcomes use final-state wording once the SOS is closed', () => {
   const actions = source('../src/features/citizen/TrackingActions.tsx');
-  assert.match(actions, /recordedOutcome && <p className="tracking-outcome__recorded" role="status">\s*Bạn đã báo: <strong>\{OUTCOME_LABEL\[recordedOutcome\]\}<\/strong>\. \{outcomeMessageForStatus\(tracking\.status\)\}/);
-  assert.match(actions, /import \{ outcomeMessageForStatus \} from '\.\/trackingOutcomeMessage'/);
+  assert.match(actions, /recordedOutcome && <p className="tracking-outcome__recorded" role="status">\s*Bạn đã báo: <strong>\{OUTCOME_LABEL\[recordedOutcome\]\}<\/strong>\. \{outcomeMessageForStatus\(tracking\.status, recordedOutcome\)\}/);
+  assert.match(actions, /outcomeError && !recordedOutcome/);
+  assert.doesNotMatch(actions, /setOutcomeError\(outcome ===/);
+});
+
+test('the SOS receipt waits for evidence uploads before opening tracking', () => {
+  const sos = source('../src/features/citizen/SosForm.tsx');
+  assert.match(sos, /busy && files\.length > 0 && <p[^>]*>[^<]*Đang tải tệp minh chứng/);
+  assert.match(sos, /disabled=\{busy\} onClick=\{\(\) => onTrack\(created\.tracking_code\)\}/);
+});
+
+test('an active mission shows delivery at the SOS even when the team can still request more goods', () => {
+  const panel = source('../src/features/supply/MissionSupplyPanel.tsx');
+  assert.match(panel, /!open && received && \(\s*<div className="supply-received"[\s\S]*?received\.delivered_at\s*\? '✓ Đội đã xác nhận giao hàng cho người cần hỗ trợ'/);
+  assert.match(panel, /item\.delivered_at && <div[^>]*>Đội đã giao tại điểm SOS/);
 });
