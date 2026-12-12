@@ -36,3 +36,32 @@ describe('assigned leader SOS media downloads', () => {
     expect(storage.signedGetUrl).not.toHaveBeenCalled(); expect(query).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('reporter mission evidence downloads', () => {
+  const stopRequestId = '00000000-0000-4000-8000-000000000004';
+  const trackingCode = '01HJKMNPQR';
+
+  it.each([requestId, stopRequestId])('signs only against the SOS that owns the evidence (%s)', async reporterRequestId => {
+    const query = jest.fn(async (_sql: string) => [{
+      id: evidenceId, request_id: null, mission_id: 'mission', reporter_request_id: reporterRequestId,
+      object_key: 'private-mission-photo', state: 'READY', campaign_id: null, team_id: 'team',
+    }]);
+    const access = { forRequest: jest.fn(async (id: string, code: string) => {
+      if (id !== reporterRequestId || code !== trackingCode) throw new AppError('NOT_FOUND', { status: 404 });
+    }) };
+    const sessions = { optional: jest.fn(async () => null) };
+    const storage = { signedGetUrl: jest.fn(async () => 'https://storage.example/signed-photo') };
+    const service = new EvidenceService({ query } as never, {} as never, access as never, sessions as never, {} as never, storage as never, { signedUrlTtlSeconds: 60 } as never);
+
+    await expect(service.download(evidenceId, trackingCode, {} as Request)).resolves.toMatchObject({ expires_in: 60 });
+    expect(access.forRequest).toHaveBeenCalledWith(reporterRequestId, trackingCode);
+    expect(sessions.optional).not.toHaveBeenCalled();
+    expect(query.mock.calls[0]?.[0]).toContain("WHEN ms.kind='SOS' THEN ms.request_id");
+    expect(query.mock.calls[0]?.[0]).toContain('WHEN NOT m.is_routed AND e.mission_stop_id IS NULL THEN m.request_id');
+    expect(query.mock.calls[0]?.[0]).toContain("e.state='READY'");
+
+    storage.signedGetUrl.mockClear();
+    await expect(service.download(evidenceId, '01HJKMNPQS', {} as Request)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(storage.signedGetUrl).not.toHaveBeenCalled();
+  });
+});

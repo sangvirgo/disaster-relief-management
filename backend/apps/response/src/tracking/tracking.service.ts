@@ -25,6 +25,22 @@ import { teamPhoneSql } from '../teams/teams.helpers';
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
 const canReportOutcome = (status: string) => !terminalStatuses.has(status) && status !== 'RESOLVING';
 
+interface TrackingEvidenceRow {
+  id: string;
+  state: string;
+  size_bytes: string | number;
+  detected_mime: string;
+  checksum: string;
+  created_at: Date | string;
+}
+
+function trackingEvidence(item: TrackingEvidenceRow) {
+  return {
+    id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
+    checksum: item.checksum, created_at: toIso(item.created_at),
+  };
+}
+
 export { supplementAllowed };
 
 export interface ReporterEventView {
@@ -453,13 +469,22 @@ export class TrackingService {
       rescue_progress?: { active: number; completed: number };
       assigned_team?: { name: string; contact_phone: string | null } | null;
     }>;
-    // Only the reporter's own files: staff and mission uploads (another uploader) never appear here.
+    // Request attachments retain the reporter-only projection.
     const evidence = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata
         WHERE request_id=$1 AND state='READY' AND (uploader_user_id IS NULL OR uploader_user_id IS NOT DISTINCT FROM $2)
         ORDER BY created_at DESC,id DESC LIMIT 6`,
       [row.id, row.reporter_user_id ?? null],
-    ) as Array<{ id: string; state: string; size_bytes: string | number; detected_mime: string; checksum: string; created_at: Date | string }>;
+    ) as TrackingEvidenceRow[];
+    const missionEvidence = await this.dataSource.query(
+      `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata
+        WHERE state='READY' AND (
+          mission_stop_id IN (SELECT id FROM mission_stop WHERE request_id=$1 AND kind='SOS')
+          OR (mission_stop_id IS NULL AND mission_id IN (SELECT id FROM mission WHERE request_id=$1 AND NOT is_routed))
+        )
+        ORDER BY created_at DESC,id DESC LIMIT 6`,
+      [row.id],
+    ) as TrackingEvidenceRow[];
     const reporterOutcome = await latestReporterOutcome(this.dataSource, row.id, Number(extra[0]?.work_cycle ?? 1));
     return {
       id: row.id,
@@ -499,10 +524,8 @@ export class TrackingService {
       ...(reporterOutcome ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),
       can_report_outcome: canReportOutcome(row.status) && !reporterOutcome,
       can_claim: canClaim,
-      evidence: evidence.map((item) => ({
-        id: item.id, state: item.state, size_bytes: Number(item.size_bytes), detected_mime: item.detected_mime,
-        checksum: item.checksum, created_at: toIso(item.created_at),
-      })),
+      evidence: evidence.map(trackingEvidence),
+      mission_evidence: missionEvidence.map(trackingEvidence),
     };
   }
 

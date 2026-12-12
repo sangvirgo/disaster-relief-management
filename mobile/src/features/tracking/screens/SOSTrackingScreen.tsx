@@ -160,6 +160,9 @@ export const SOSTrackingScreen: React.FC = () => {
   const [selectedImages, setSelectedImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [isSubmittingSupplement, setIsSubmittingSupplement] = useState<boolean>(false);
   const [uploadedEvidence, setUploadedEvidence] = useState<RequestEvidenceReference[]>([]);
+  const missionEvidence = data?.mission_evidence ?? [];
+  const trackingEvidence = [...missionEvidence, ...uploadedEvidence];
+  const evidenceCount = trackingEvidence.length + selectedImages.length;
   const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
   const [openingEvidenceId, setOpeningEvidenceId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -195,7 +198,7 @@ export const SOSTrackingScreen: React.FC = () => {
 
   const addSelectedEvidence = (assets: ImagePicker.ImagePickerAsset[]) => {
     const existingUris = new Set(selectedImages.map((asset) => asset.uri));
-    const availableSlots = Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - uploadedEvidence.length - selectedImages.length);
+    const availableSlots = Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - evidenceCount);
     const acceptedAssets: ImagePicker.ImagePickerAsset[] = [];
     let unsupportedCount = 0;
     let oversizedCount = 0;
@@ -238,7 +241,7 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   const pickImage = async () => {
-    const availableSlots = Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - uploadedEvidence.length - selectedImages.length);
+    const availableSlots = Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - evidenceCount);
     if (availableSlots <= 0) {
       Alert.alert('Đã đủ số tệp', `Mỗi hồ sơ chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp.`);
       return;
@@ -1012,17 +1015,17 @@ export const SOSTrackingScreen: React.FC = () => {
             )}
           </View>
 
-          {/* ẢNH HIỆN TRƯỜNG ĐÃ ĐÍNH KÈM */}
-          {uploadedEvidence.length > 0 && (
+          {trackingEvidence.length > 0 && (
             <View style={styles.uploadedImagesCard}>
               <View style={styles.uploadedImagesHeader}>
                 <ImageIcon size={18} color={THEME.colors.primary.main} />
-                <Text style={styles.uploadedImagesTitle}>BẰNG CHỨNG ĐÃ TẢI LÊN ({uploadedEvidence.length})</Text>
+                <Text style={styles.uploadedImagesTitle}>ẢNH VÀ VIDEO ({trackingEvidence.length})</Text>
               </View>
               <View style={styles.uploadedImagesList}>
-                {uploadedEvidence.map((evidence) => {
+                {trackingEvidence.map((evidence, index) => {
                   const isVideo = evidence.detected_mime === 'video/mp4';
                   const isOpening = openingEvidenceId === evidence.id;
+                  const source = index < missionEvidence.length ? 'minh chứng nhiệm vụ' : 'hiện trường do người báo gửi';
                   return (
                     <TouchableOpacity
                       key={evidence.id}
@@ -1031,7 +1034,7 @@ export const SOSTrackingScreen: React.FC = () => {
                       disabled={openingEvidenceId !== null}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={`Mở ${isVideo ? 'video' : 'ảnh'} bằng chứng đã tải lên`}
+                      accessibilityLabel={`Mở ${isVideo ? 'video' : 'ảnh'} ${source}`}
                     >
                       {isOpening ? (
                         <ActivityIndicator size="small" color={THEME.colors.primary.main} />
@@ -1042,7 +1045,7 @@ export const SOSTrackingScreen: React.FC = () => {
                       )}
                       <View style={styles.uploadedEvidenceTextBlock}>
                         <Text style={styles.uploadedEvidenceTitle}>
-                          {isVideo ? 'Video MP4 hiện trường' : 'Ảnh hiện trường'}
+                          {isVideo ? 'Video' : 'Ảnh'} {source}
                         </Text>
                         <Text style={styles.uploadedEvidenceMeta}>
                           {new Date(evidence.created_at).toLocaleString('vi-VN')} · {(evidence.size_bytes / (1024 * 1024)).toFixed(1)} MB
@@ -1285,7 +1288,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     <Text style={styles.supplementCardTitle}>ẢNH/VIDEO HIỆN TRƯỜNG</Text>
                   </View>
                   <Text style={styles.evidenceLimit}>
-                    {uploadedEvidence.length + selectedImages.length}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp
+                    {evidenceCount}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp
                   </Text>
                 </View>
 
@@ -1293,22 +1296,22 @@ export const SOSTrackingScreen: React.FC = () => {
                   onCapturePhoto={handleCapturedPhoto}
                   onPickLibrary={pickImage}
                   label={
-                    uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST
+                    evidenceCount >= MAX_EVIDENCE_FILES_PER_REQUEST
                       ? `Đã đủ tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp đính kèm`
                       : 'Thêm ảnh / video hiện trường'
                   }
                   subLabel={
-                    uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST
+                    evidenceCount >= MAX_EVIDENCE_FILES_PER_REQUEST
                       ? 'Hồ sơ đã đạt giới hạn tệp minh chứng'
-                      : `Còn thêm được ${Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - uploadedEvidence.length - selectedImages.length)} tệp · Mở máy ảnh hoặc thư viện`
+                      : `Còn thêm được ${Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - evidenceCount)} tệp · Mở máy ảnh hoặc thư viện`
                   }
-                  disabled={isSubmittingSupplement || uploadedEvidence.length + selectedImages.length >= MAX_EVIDENCE_FILES_PER_REQUEST}
+                  disabled={isSubmittingSupplement || evidenceCount >= MAX_EVIDENCE_FILES_PER_REQUEST}
                 />
 
                 {(uploadedEvidence.length > 0 || selectedImages.length > 0) && (
                   <>
                     <Text style={styles.selectedEvidenceCount}>
-                      Tổng {uploadedEvidence.length + selectedImages.length}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp của hồ sơ
+                      Tổng {evidenceCount}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp của hồ sơ
                     </Text>
                     <ScrollView
                       horizontal

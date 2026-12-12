@@ -168,6 +168,7 @@ export interface RequestTrackingDetail {
   current_location?: GeoLocation;
   /** The reporter's own READY files, newest first (at most 6). */
   evidence?: RequestEvidenceReference[];
+  mission_evidence?: RequestEvidenceReference[];
 }
 
 interface ReporterUpdateFields {

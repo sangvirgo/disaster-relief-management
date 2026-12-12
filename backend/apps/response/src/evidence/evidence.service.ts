@@ -243,15 +243,22 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
       const id = evidenceId;
       objectKey = evidenceKey(owner.requestId, id, owner.missionId);
       try {
-        await this.storage.putObject(objectKey, staged.path, staged.size, staged.mime, staged.checksum);
-        const [rows] = await this.dataSource.query(
-          `UPDATE evidence_metadata SET state='READY',size_bytes=$2,detected_mime=$3,checksum=$4
-            WHERE id=$1 AND state='PENDING'
-            RETURNING id,request_id,mission_id,object_key,state,declared_bytes,size_bytes,detected_mime,checksum,created_at`,
-          [id, staged.size, staged.mime, staged.checksum],
-        ) as [EvidenceRow[], number];
-        if (!rows[0]) throw storageUnavailable();
-        return { status: 201, value: view(rows[0]), replay: false };
+        const { path, size, mime, checksum } = staged;
+        await this.storage.putObject(objectKey, path, size, mime, checksum);
+        const ready = await this.dataSource.transaction(async (manager) => {
+          const [rows] = await manager.query(
+            `UPDATE evidence_metadata SET state='READY',size_bytes=$2,detected_mime=$3,checksum=$4
+              WHERE id=$1 AND state='PENDING'
+              RETURNING id,request_id,mission_id,object_key,state,declared_bytes,size_bytes,detected_mime,checksum,created_at`,
+            [id, size, mime, checksum],
+          ) as [EvidenceRow[], number];
+          if (!rows[0]) throw storageUnavailable();
+          if (owner.missionId) {
+            await manager.query("SELECT pg_notify('reliva_tracking', $1)", [`request:${owner.requestId}`]);
+          }
+          return view(rows[0]);
+        });
+        return { status: 201, value: ready, replay: false };
       } catch {
         await this.markFailed(id, scopeKey, idempotencyKey);
         await this.cleanupFailedObject(id, objectKey, 'upload');
@@ -269,7 +276,11 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
   async download(evidenceId: string, trackingCode: string | undefined, request: Request): Promise<{ url: string; expires_in: number }> {
     const rows = await this.dataSource.query(
       `SELECT e.id,e.request_id,e.mission_id,e.object_key,e.state,
-              r.tracking_code,r.reporter_user_id,r.campaign_id,m.team_id
+              coalesce(e.request_id, CASE
+                WHEN ms.kind='SOS' THEN ms.request_id
+                WHEN NOT m.is_routed AND e.mission_stop_id IS NULL THEN m.request_id
+              END) AS reporter_request_id,
+              r.reporter_user_id,r.campaign_id,m.team_id
          FROM evidence_metadata e
          LEFT JOIN mission m ON m.id=e.mission_id
          LEFT JOIN mission_stop ms ON ms.id=e.mission_stop_id
@@ -277,15 +288,15 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
         WHERE e.id=$1 AND e.state='READY'`, [evidenceId],
     ) as Array<{
       id: string; request_id: string | null; mission_id: string | null; object_key: string; state: string;
-      tracking_code: string; reporter_user_id: string | null;
+      reporter_request_id: string | null; reporter_user_id: string | null;
       campaign_id: string | null; team_id: string | null;
     }>;
     const evidence = rows[0];
     if (!evidence) throw new AppError('NOT_FOUND', { status: 404 });
     let reporterCodeValid = false;
-    if (evidence.request_id && trackingCode) {
+    if (evidence.reporter_request_id && trackingCode) {
       try {
-        await this.access.forRequest(evidence.request_id, trackingCode);
+        await this.access.forRequest(evidence.reporter_request_id, trackingCode);
         reporterCodeValid = true;
       } catch (error) {
         if (!(error instanceof AppError) || error.code !== 'NOT_FOUND') throw error;
@@ -293,7 +304,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
     }
     const session = reporterCodeValid ? null : await this.sessions.optional(request);
     const staffAllowed = session && canAccessRequest(session, 'REQUEST_DETAIL_READ', evidence);
-    if (evidence.mission_id) {
+    if (evidence.mission_id && !reporterCodeValid) {
       if (!session) throw new AppError('UNAUTHENTICATED', { status: 401 });
       const memberRows = evidence.team_id
         ? await this.dataSource.query(
@@ -303,7 +314,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
         : [];
       const coordinatorAllowed = canAccessRequest(session, 'MISSION_RECORD_ON_BEHALF', evidence);
       if (!memberRows.length && !staffAllowed && !coordinatorAllowed) throw new AppError('FORBIDDEN', { status: 403 });
-    } else {
+    } else if (!evidence.mission_id) {
       if (!evidence.request_id) throw new AppError('INTERNAL_ERROR', { status: 500 });
       if (!staffAllowed && !reporterCodeValid) {
         const leaderRows = session?.grants.some(grant => grant.role_code === 'VOLUNTEER')

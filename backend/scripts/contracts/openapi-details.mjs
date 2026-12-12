@@ -1722,6 +1722,10 @@ export function applyOpenApiDetails(document, service) {
         current_needs_rescue: boolean(),
         current_needs_relief_supplies: boolean(),
         current_location: { $ref: '#/components/schemas/RequestLocation' },
+        mission_evidence: {
+          type: 'array', maxItems: 6, items: { $ref: '#/components/schemas/Evidence' },
+          description: 'Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code.',
+        },
       };
     }
     const nullableAdvisory = (schema) => ({ anyOf: [schema, { type: 'null' }] });

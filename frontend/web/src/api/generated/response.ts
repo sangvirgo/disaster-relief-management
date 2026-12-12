@@ -2288,6 +2288,8 @@ export interface components {
                 name: string;
                 contact_phone: string | null;
             };
+            /** @description Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code. */
+            mission_evidence?: components["schemas"]["Evidence"][];
         };
         ReporterEventPage: {
             items: components["schemas"]["ReporterEvent"][];

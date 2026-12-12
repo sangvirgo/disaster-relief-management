@@ -21965,6 +21965,14 @@
               "contact_phone"
             ],
             "description": "The first assigned team with an active accepted mission in the current work cycle. Only returned on authorized SOS tracking."
+          },
+          "mission_evidence": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "description": "Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code."
           }
         },
         "additionalProperties": false

@@ -90,6 +90,8 @@ export function TrackingActions({
   const [file, setFile] = useState<File | null>(null);
   const fileError = file ? evidenceFileError(file) : null;
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
+  const missionEvidence = tracking.mission_evidence ?? [];
+  const mediaCount = evidence.length + missionEvidence.length;
   const [message, setMessage] = useState('');
   const [outcomeError, setOutcomeError] = useState('');
   const [sentOutcome, setSentOutcome] = useState<ReporterOutcome | null>(null);
@@ -300,11 +302,20 @@ export function TrackingActions({
     <TrackingProgress data={tracking} onBack={onBack} backLabel={backLabel} actions={actions} feedback={feedback} />
     <section className="card tracking-activity">
       <div className="tracking-activity__toolbar">
-        <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
+        <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${mediaCount})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
       </div>
       <div role="tabpanel" id="tracking-activity-tabpanel" aria-labelledby={`tracking-activity-tab-${activity}`}>
         {activity === 'history' && <TrackingTimeline requestId={tracking.id} code={code} initial={tracking.timeline} olderCursor={tracking.cursor} />}
-        {activity === 'media' && (evidence.length ? <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} /> : <div className="tracking-media-empty"><p>Chưa có ảnh hoặc video hiện trường.</p>{tracking.can_supplement && <button type="button" className="button secondary" onClick={() => setUpdating(true)}>Bổ sung ảnh hoặc video</button>}</div>)}
+        {activity === 'media' && (mediaCount ? <>
+          {missionEvidence.length > 0 && <section>
+            <h3>Minh chứng nhiệm vụ</h3>
+            <EvidenceGallery items={missionEvidence} requestOptions={{ headers: headers(code) }} />
+          </section>}
+          {evidence.length > 0 && <section>
+            <h3>Ảnh và video do người báo gửi</h3>
+            <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} />
+          </section>}
+        </> : <div className="tracking-media-empty"><p>Chưa có ảnh hoặc video hiện trường.</p>{tracking.can_supplement && <button type="button" className="button secondary" onClick={() => setUpdating(true)}>Bổ sung ảnh hoặc video</button>}</div>)}
       </div>
       {updating && <DetailSurface modal open heading="Cập nhật tình hình" label="Bổ sung thông tin SOS" className="tracking-update-dialog" canClose={() => !busy} onClose={() => setUpdating(false)}>
       {tracking.can_supplement ? (

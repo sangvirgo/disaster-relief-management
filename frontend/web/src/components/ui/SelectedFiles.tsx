@@ -5,9 +5,11 @@ export function SelectedFiles({ files, onRemove }: { files: File[]; onRemove: (i
   if (!files.length) return <small className="selected-files__empty">Chưa chọn tệp</small>;
   return <ul className="selected-files" aria-label="Tệp đã chọn">
     {files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}>
-      <LocalMediaPreview file={file} />
+      <div className="selected-files__preview">
+        <LocalMediaPreview file={file} />
+        <button type="button" className="selected-files__remove" onClick={() => onRemove(index)} aria-label={`Bỏ tệp ${file.name}`}>×</button>
+      </div>
       <span title={file.name}>{file.name}</span>
-      <button type="button" onClick={() => onRemove(index)} aria-label={`Bỏ tệp ${file.name}`}>Bỏ tệp</button>
     </li>)}
   </ul>;
 }

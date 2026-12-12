@@ -94,6 +94,29 @@ describe('reporter keyset pagination', () => {
     expect(sql).toContain('m.work_cycle=r.work_cycle');
     expect(sql).not.toContain('external_contact_note');
   });
+  it('projects only READY mission media linked to the tracked SOS', async () => {
+    const { service, access, dataSource } = makeService([]);
+    access.byTrackingCode.mockResolvedValue({
+      id: requestId, tracking_code: '01HJKMNPQR', reporter_user_id: null,
+      status: 'RESOLVED', version: 4, received_at: publicTime,
+    });
+    const missionMedia = { id: 'mission-photo', state: 'READY', size_bytes: '256', detected_mime: 'image/jpeg',
+      checksum: 'checksum', created_at: exactTime, object_key: 'private-path', uploader_user_id: 'private-user' };
+    dataSource.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]).mockResolvedValueOnce([missionMedia]);
+
+    const view = await service.track('01HJKMNPQR', {} as never);
+
+    expect(view.evidence).toEqual([]);
+    expect(view.mission_evidence).toEqual([{ id: 'mission-photo', state: 'READY', size_bytes: 256,
+      detected_mime: 'image/jpeg', checksum: 'checksum', created_at: publicTime }]);
+    const [sql, parameters] = dataSource.query.mock.calls[4] as unknown as [string, string[]];
+    expect(sql).toContain("WHERE state='READY'");
+    expect(sql).toContain("FROM mission_stop WHERE request_id=$1 AND kind='SOS'");
+    expect(sql).toContain('FROM mission WHERE request_id=$1 AND NOT is_routed');
+    expect(parameters).toEqual([requestId]);
+  });
+
   it('preserves PostgreSQL microseconds in the personal request cursor', async () => {
     const { service, dataSource } = makeService([
       { id: requestId, tracking_code: '01HJKMNPQR', status: 'SUBMITTED', received_at: new Date(publicTime), cursor_received_at: exactTime },
