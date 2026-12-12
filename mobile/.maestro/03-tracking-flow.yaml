@@ -1,0 +1,19 @@
+url: http://localhost:8081/tracking
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Tra cứu yêu cầu cứu trợ"
+    timeout: 30000
+# Kiểm tra validation mã tra cứu quá ngắn
+- tapOn: "Mã tra cứu.*"
+- inputText: "ABC12"
+- assertVisible: "Mã tra cứu phải có ít nhất 10 ký tự."
+# Nhập mã đúng định dạng (10 ký tự Crockford) nhưng không tồn tại để kiểm tra phản hồi tiếng Việt từ backend thật
+- eraseText: 10
+- inputText: "0000000000"
+- tapOn:
+    text: "Tra cứu"
+    index: 0
+- extendedWaitUntil:
+    visible: ".*Không tìm thấy.*"
+    timeout: 15000

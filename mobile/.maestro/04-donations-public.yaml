@@ -1,0 +1,20 @@
+url: http://localhost:8081/donations
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Đợt quyên góp"
+    timeout: 30000
+# Chờ danh sách đợt quyên góp tải từ backend thật (reliva.tansang.dpdns.org)
+- extendedWaitUntil:
+    visible: "Tra cứu biên nhận"
+    timeout: 15000
+# Chuyển sang tab Tra cứu biên nhận
+- tapOn: "Tra cứu biên nhận"
+- extendedWaitUntil:
+    visible: "Tra cứu"
+    timeout: 10000
+# Quay lại tab Đợt quyên góp
+- tapOn: "Đợt quyên góp"
+- extendedWaitUntil:
+    visible: "Đợt quyên góp"
+    timeout: 10000

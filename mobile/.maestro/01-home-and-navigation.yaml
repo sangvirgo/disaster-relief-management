@@ -1,0 +1,33 @@
+url: http://localhost:8081
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "GỬI YÊU CẦU CỨU NẠN"
+    timeout: 30000
+- assertVisible: "Trang chủ"
+- assertVisible: "Tra cứu"
+- assertVisible: "Quyên góp"
+- assertVisible: "Tra cứu tiến độ"
+# Mở modal Đường dây nóng khẩn cấp từ header
+- tapOn: "112"
+- extendedWaitUntil:
+    visible: "113"
+    timeout: 5000
+- assertVisible: "114"
+- assertVisible: "115"
+- tapOn: "Đóng"
+# Chuyển sang tab Tra cứu
+- tapOn: "Tra cứu"
+- extendedWaitUntil:
+    visible: "Tra cứu yêu cầu cứu trợ"
+    timeout: 10000
+# Chuyển sang tab Quyên góp
+- tapOn: "Quyên góp"
+- extendedWaitUntil:
+    visible: "Đợt quyên góp"
+    timeout: 10000
+# Quay lại Trang chủ
+- tapOn: "Trang chủ"
+- extendedWaitUntil:
+    visible: "GỬI YÊU CẦU CỨU NẠN"
+    timeout: 10000

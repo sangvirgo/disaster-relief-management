@@ -1,0 +1,28 @@
+url: http://localhost:8081/create-sos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Gửi Yêu Cầu Cứu Nạn"
+    timeout: 30000
+- assertVisible: "Cứu nạn bản thân"
+- assertVisible: "Báo hộ người thân"
+# Kiểm tra danh mục sự cố mặc định (cuộn xuống nếu thẻ thời tiết hiện ở trên) và đảm bảo SUPPLY_SHORTAGE đã được bỏ khỏi dropdown
+- scrollUntilVisible:
+    element: "Ngập lụt"
+    direction: DOWN
+    timeout: 15000
+- assertNotVisible: "Thiếu lương thực, nhu yếu phẩm"
+# Chuyển sang tab Báo hộ người thân (khách chưa đăng nhập sẽ thấy yêu cầu đăng nhập)
+- scrollUntilVisible:
+    element: "Báo hộ người thân"
+    direction: UP
+    timeout: 10000
+- tapOn: "Báo hộ người thân"
+- extendedWaitUntil:
+    visible: "Đăng Nhập Hoặc Đăng Ký Ngay"
+    timeout: 10000
+# Chuyển lại tab Cứu nạn bản thân
+- tapOn: "Cứu nạn bản thân"
+- extendedWaitUntil:
+    visible: "Cứu nạn bản thân"
+    timeout: 10000

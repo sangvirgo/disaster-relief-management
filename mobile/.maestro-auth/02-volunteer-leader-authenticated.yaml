@@ -1,0 +1,32 @@
+url: http://localhost:8081/login
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Đăng Nhập Hệ Thống"
+    timeout: 30000
+- tapOn: "Tên đăng nhập.*"
+- inputText: "${TEST_USERNAME}"
+- tapOn: "Mật khẩu.*"
+- inputText: "${TEST_PASSWORD}"
+- tapOn: "ĐĂNG NHẬP NGAY"
+# Sau khi đăng nhập Đội cứu hộ sẽ tự động chuyển vào Dashboard Đội (/team)
+- extendedWaitUntil:
+    visible: "Đội cứu hộ"
+    timeout: 20000
+- assertVisible: "Nhiệm vụ"
+- assertVisible: "Thông báo"
+# Chuyển sang tab Nhiệm vụ (/missions)
+- tapOn: "Nhiệm vụ"
+- extendedWaitUntil:
+    visible: ".*Nhiệm.*"
+    timeout: 15000
+# Chuyển sang tab Thông báo (/notices)
+- tapOn: "Thông báo"
+- extendedWaitUntil:
+    visible: ".*Thông.*"
+    timeout: 15000
+# Quay lại tab Đội cứu hộ (/team)
+- tapOn: "Đội cứu hộ"
+- extendedWaitUntil:
+    visible: "Đội cứu hộ"
+    timeout: 10000

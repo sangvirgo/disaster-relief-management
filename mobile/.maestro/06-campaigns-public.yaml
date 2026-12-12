@@ -1,0 +1,6 @@
+url: http://localhost:8081/campaigns
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Chiến Dịch Cứu Trợ"
+    timeout: 30000

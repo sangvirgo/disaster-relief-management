@@ -1,5 +1,6 @@
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
@@ -144,6 +145,7 @@ interface RoutedMissionSectionProps {
   declaredDanger?: boolean;
   requestEvidence?: MissionEvidenceItem[];
   refreshToken: number;
+  selfSupplied: boolean;
   onChanged: () => void;
   onViewEvidence: (evidenceId: string, mimeType: string) => void;
 }
@@ -156,6 +158,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   declaredDanger = false,
   requestEvidence = [],
   refreshToken,
+  selfSupplied,
   onChanged,
   onViewEvidence,
 }) => {
@@ -189,6 +192,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     danger?: boolean;
     supplyReceipt?: SupplyTeamRequest;
     targetRequestId?: string;
+    stopId?: string;
   } | null>(null);
   const [noteValue, setNoteValue] = useState('');
   const [noteError, setNoteError] = useState<string | undefined>();
@@ -201,6 +205,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const [supplyToast, setSupplyToast] = useState('');
 
   const commandKeys = useRef(new Map<string, string>());
+  const snapshotGeneration = useRef(0);
   const getCommandKey = (signature: string) => {
     if (!commandKeys.current.has(signature)) {
       commandKeys.current.set(signature, generateUUID());
@@ -209,9 +214,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   };
 
   const loadRouteSnapshot = useCallback(async () => {
+    const generation = ++snapshotGeneration.current;
     const next = await ResponseApi.getMissionRoute(missionId);
     let supply: MissionSupply | null = null;
-    if (next.route?.supply_plan || next.initial_route?.supply_plan) {
+    if (!selfSupplied && (next.route?.supply_plan || next.initial_route?.supply_plan)) {
       try {
         supply = await LogisticsApi.getMissionSupply(missionId);
       } catch {
@@ -220,8 +226,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     } else {
       supply = { items: [], can_request: false, can_settle: false };
     }
-    return { next, supply };
-  }, [missionId]);
+    return { next, supply, generation };
+  }, [missionId, selfSupplied]);
 
   const applySupplyPage = useCallback((page: MissionSupply | null, resetHistory = false) => {
     setSupplyPage(page);
@@ -240,8 +246,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   useEffect(() => {
     let live = true;
     void loadRouteSnapshot()
-      .then(({ next, supply }) => {
-        if (!live) return;
+      .then(({ next, supply, generation }) => {
+        if (!live || generation !== snapshotGeneration.current) return;
         setView(next);
         setLoadError('');
         applySupplyPage(supply, true);
@@ -262,26 +268,37 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   }, [applySupplyPage, loadRouteSnapshot, revision, refreshToken]);
 
   const isTerminal = view ? TERMINAL_MISSION_STATUSES.includes(view.status) : false;
-  const hasView = view !== null;
+  const shouldPollRoute = view !== null && (!isTerminal || supplies.some((receipt) =>
+    receipt.returns?.some((entry) => entry.status === 'REQUESTED'),
+  ));
 
-  useEffect(() => {
-    if (!hasView || isTerminal) return;
+  useFocusEffect(useCallback(() => {
+    if (!shouldPollRoute) return;
     let live = true;
-    const timer = setInterval(() => {
-      void loadRouteSnapshot()
-        .then(({ next, supply }) => {
-          if (!live) return;
-          setView(next);
-          setLoadError('');
-          applySupplyPage(supply);
-        })
-        .catch(() => undefined);
+    let inFlight = false;
+    const timer = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const { next, supply, generation } = await loadRouteSnapshot();
+        if (!live || generation !== snapshotGeneration.current) return;
+        setView(next);
+        setLoadError('');
+        applySupplyPage(supply);
+      } catch (cause) {
+        if (live && isApiErrorCode(cause, 'FORBIDDEN', 'NOT_FOUND')) {
+          setView(null);
+          setLoadError(getApiErrorMessage(cause, 'Không thể tải tuyến nhiệm vụ.'));
+        }
+      } finally {
+        inFlight = false;
+      }
     }, 5000);
     return () => {
       live = false;
       clearInterval(timer);
     };
-  }, [applySupplyPage, loadRouteSnapshot, hasView, isTerminal, revision, refreshToken]);
+  }, [applySupplyPage, loadRouteSnapshot, shouldPollRoute]));
 
   const currentStop: MissionRouteStop | undefined = view?.stops.find(
     (stop) => !DONE_STOP_STATUSES.includes(stop.status),
@@ -412,6 +429,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       const isWarehouse = currentStop?.kind === 'WAREHOUSE';
       setNoteModal({
         mode,
+        stopId: currentStop?.id,
         title: isWarehouse ? 'Bỏ qua điểm lấy hàng tại kho' : 'Báo không hoàn thành SOS',
         subtitle: isWarehouse
           ? 'Ghi rõ lý do không thể lấy hàng tại kho (nếu có phiếu đang mở, hãy hủy phiếu trước). Hệ thống sẽ tính lại tuyến cho các điểm còn lại:'
@@ -426,6 +444,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       const isWarehouse = currentStop?.kind === 'WAREHOUSE';
       setNoteModal({
         mode,
+        stopId: currentStop?.id,
         title: isWarehouse ? 'Xác nhận đã nhận hàng tại kho' : 'Hoàn thành điểm SOS',
         subtitle: isWarehouse
           ? 'Ghi chú ngắn về hàng đã nhận tại kho (không bắt buộc):'
@@ -480,6 +499,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
   const handleNoteModalSubmit = async () => {
     if (!noteModal || busy) return;
+    if (noteModal.stopId && noteModal.stopId !== currentStop?.id) {
+      setNoteError('Điểm đang xử lý đã thay đổi. Hãy đóng biểu mẫu và kiểm tra tuyến mới.');
+      return;
+    }
     const text = noteValue.trim();
     const allowEmptyNote = noteModal.mode === 'COMPLETE_STOP';
     if (!text && !allowEmptyNote) {
@@ -580,7 +603,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     }
   };
 
-  const supplyPlan = view?.route?.supply_plan ?? null;
+  const supplyPlan = selfSupplied ? null : view?.route?.supply_plan ?? null;
   const nextSupplyCursor = olderSupplyCursor === undefined ? supplyPage?.cursor : olderSupplyCursor;
   const hasOpenPickup = supplies.some(receipt => receipt.status === 'READY');
   const hasUnsettledPickup = supplies.some(receipt =>

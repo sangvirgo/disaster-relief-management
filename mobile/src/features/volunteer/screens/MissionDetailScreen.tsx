@@ -15,7 +15,7 @@ import {
   RefreshControl,
   ScrollView,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import * as ImagePicker from 'expo-image-picker';
@@ -28,7 +28,7 @@ import { TimelineStep } from '../../../components/common/TimelineStep';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode, MobileApiError } from '../../../api/client';
 import { MissionDetail, MissionProgressTarget, MissionStatus } from '../../../types/api';
-import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, RECORDED_BASIS_LABELS } from '../../../constants/labels';
+import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, RECORDED_BASIS_LABELS, TIMELINE_EVENT_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
@@ -67,6 +67,8 @@ type MissionTransitionResult =
   | { status: 'BUSY' }
   | { status: 'REJECTED'; error: unknown };
 
+const ACTIVE_MISSION_STATUSES: MissionStatus[] = ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'];
+
 export const MissionDetailScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -80,6 +82,9 @@ export const MissionDetailScreen: React.FC = () => {
 
   const [mission, setMission] = useState<MissionDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const detailRequest = useRef(0);
+  const detailLoading = useRef(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [routeRefreshToken, setRouteRefreshToken] = useState<number>(0);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
@@ -179,28 +184,48 @@ export const MissionDetailScreen: React.FC = () => {
     setCompletionImage(asset);
   };
 
-  const fetchDetail = useCallback(async () => {
-    if (!missionId) return;
-    setLoading(true);
+  const fetchDetail = useCallback(async (background = false) => {
+    if (!missionId || !currentUserId || (background && detailLoading.current)) return;
+    const generation = ++detailRequest.current;
+    detailLoading.current = true;
     try {
       const data = await ResponseApi.getMissionDetail(missionId);
-      if (!data.can_manage_mission) {
+      if (generation !== detailRequest.current) return;
+      if (!data.can_manage_mission || !ACTIVE_MISSION_STATUSES.includes(data.status)) {
         setShowCompleteModal(false);
         setShowDeclineModal(false);
       }
       setMission(data);
-    } catch (e: any) {
-      Alert.alert('Lỗi', getApiErrorMessage(e, 'Không thể tải chi tiết nhiệm vụ.'));
+      setDetailError(null);
+    } catch (error) {
+      if (generation !== detailRequest.current) return;
+      const lostAccess = error instanceof MobileApiError && [401, 403, 404].includes(error.status ?? 0);
+      if (lostAccess) setMission(null);
+      if (!background || lostAccess) {
+        setDetailError(getApiErrorMessage(error, 'Không thể tải chi tiết nhiệm vụ.'));
+      }
     } finally {
-      setLoading(false);
+      if (generation === detailRequest.current) {
+        detailLoading.current = false;
+        setLoading(false);
+      }
     }
-  }, [missionId]);
+  }, [currentUserId, missionId]);
 
-  useEffect(() => {
-    // Fetch the route's initial mission snapshot.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchDetail();
-  }, [fetchDetail]);
+  useFocusEffect(useCallback(() => {
+    void fetchDetail();
+    return () => {
+      detailRequest.current += 1;
+      detailLoading.current = false;
+    };
+  }, [fetchDetail]));
+
+  const shouldPollDetail = Boolean(mission && !mission.is_routed && ACTIVE_MISSION_STATUSES.includes(mission.status));
+  useFocusEffect(useCallback(() => {
+    if (!shouldPollDetail || !isNetworkAvailable) return;
+    const timer = setInterval(() => { void fetchDetail(true); }, 8000);
+    return () => clearInterval(timer);
+  }, [fetchDetail, isNetworkAvailable, shouldPollDetail]));
 
   useEffect(() => {
     let isCurrentScreen = true;
@@ -398,6 +423,7 @@ export const MissionDetailScreen: React.FC = () => {
       fetchDetail();
     } catch (e: any) {
       Alert.alert('Lỗi tiếp nhận', getApiErrorMessage(e, 'Không thể tiếp nhận nhiệm vụ.'));
+      if (isApiErrorCode(e, 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID')) await fetchDetail();
     } finally {
       setActionLoading(false);
     }
@@ -440,6 +466,7 @@ export const MissionDetailScreen: React.FC = () => {
       setShowDeclineModal(false);
       goBackOrHome(router);
     } catch (e: any) {
+      if (isApiErrorCode(e, 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID')) await fetchDetail();
       const fieldErrors = getApiFieldErrors(e, { reason: 'declineReason', note: 'declineReason' });
       if (fieldErrors.declineReason) {
         setFormErrors((current) => ({ ...current, ...fieldErrors }));
@@ -452,25 +479,17 @@ export const MissionDetailScreen: React.FC = () => {
   };
 
   // Xử lý Chuyển trạng thái tiến độ (EN_ROUTE, ON_SCENE)
-  const handleTransition = async (toStatus: MissionProgressTarget, promptTitle: string) => {
+  const handleTransition = async (toStatus: MissionProgressTarget) => {
     if (!mission?.can_manage_mission) return;
-    Alert.alert('Xác nhận cập nhật', `Đồng chí xác nhận chuyển trạng thái sang: "${promptTitle}"?`, [
-      { text: 'Hủy' },
-      {
-        text: 'Xác nhận',
-        onPress: async () => {
-          const result = await submitMissionProgress(mission.version, toStatus);
-          if (result.status === 'QUEUED') {
-            Alert.alert(
-              'Tiến độ đang chờ gửi',
-              'Thao tác được lưu trên thiết bị nhưng máy chủ chưa xác nhận. Hãy thử gửi lại khi có kết nối.',
-            );
-          } else if (result.status === 'REJECTED') {
-            Alert.alert('Lỗi cập nhật', getApiErrorMessage(result.error, 'Không thể cập nhật trạng thái.'));
-          }
-        },
-      },
-    ]);
+    const result = await submitMissionProgress(mission.version, toStatus);
+    if (result.status === 'QUEUED') {
+      Alert.alert(
+        'Tiến độ đang chờ gửi',
+        'Thao tác được lưu trên thiết bị nhưng máy chủ chưa xác nhận. Hãy thử gửi lại khi có kết nối.',
+      );
+    } else if (result.status === 'REJECTED') {
+      Alert.alert('Lỗi cập nhật', getApiErrorMessage(result.error, 'Không thể cập nhật trạng thái.'));
+    }
   };
 
   // Ghi nhận kết quả hoàn thành nhiệm vụ (kèm ảnh bằng chứng nếu có)
@@ -559,7 +578,7 @@ export const MissionDetailScreen: React.FC = () => {
   const completeSubmitDisabled = actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition) || !outcomeNote.trim() || outcomeNote.length > 2000;
   const declineSubmitDisabled = actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition) || !declineReason.trim() || declineReason.length > 2000;
 
-  if (loading) {
+  if (loading && missionId && currentUserId) {
     return (
       <ScreenContainer title="Chi Tiết Nhiệm Vụ" onBack={() => goBackOrHome(router)}>
         <View style={styles.centerBox}>
@@ -570,11 +589,16 @@ export const MissionDetailScreen: React.FC = () => {
     );
   }
 
-  if (!mission) {
+  if (!currentUserId || !mission || mission.id !== missionId) {
     return (
       <ScreenContainer title="Chi Tiết Nhiệm Vụ" onBack={() => goBackOrHome(router)}>
         {pendingTransitionNotice}
-        <Text style={styles.errorText}>Không tìm thấy thông tin nhiệm vụ này.</Text>
+        <Text style={styles.errorText}>{currentUserId
+          ? detailError ?? 'Không tìm thấy thông tin nhiệm vụ này.'
+          : 'Hãy đăng nhập để xem chi tiết nhiệm vụ.'}</Text>
+        {currentUserId && detailError && <TouchableOpacity accessibilityRole="button" onPress={() => void fetchDetail()}>
+          <Text style={styles.loadingText}>Thử tải lại</Text>
+        </TouchableOpacity>}
       </ScreenContainer>
     );
   }
@@ -623,6 +647,7 @@ export const MissionDetailScreen: React.FC = () => {
         />
       }
     >
+      {detailError && <Text style={styles.errorText} accessibilityLiveRegion="polite">{detailError}</Text>}
       {mission.is_routed ? (
         <RoutedMissionSection
           missionId={mission.id}
@@ -632,6 +657,7 @@ export const MissionDetailScreen: React.FC = () => {
           declaredDanger={mission.declared_danger}
           requestEvidence={requestEvidence}
           refreshToken={routeRefreshToken}
+          selfSupplied={mission.team.reporting_mode === 'COORDINATOR'}
           onChanged={() => { void fetchDetail(); }}
           onViewEvidence={handleViewEvidence}
         />
@@ -668,6 +694,12 @@ export const MissionDetailScreen: React.FC = () => {
             <AlertTriangle size={18} color={THEME.colors.emergency.main} />
             <Text style={styles.dangerAlertText}>NGUY CƠ ĐE DỌA TÍNH MẠNG TỨC THỜI!</Text>
           </View>
+        )}
+
+        {mission.reporter_outcome && (
+          <Text style={styles.situationUpdateText} accessibilityLiveRegion="polite">
+            {TIMELINE_EVENT_LABELS[mission.reporter_outcome.event_type].title}
+          </Text>
         )}
 
         <Text style={styles.descText}>
@@ -796,7 +828,7 @@ export const MissionDetailScreen: React.FC = () => {
 
       {/* 3b. HÀNG CỨU TRỢ: trưởng đội yêu cầu hàng, nhận mã để lấy hàng tại kho (đội bên ngoài tự lo vật tư) */}
       {mission.status !== 'OFFERED' && mission.team.reporting_mode !== 'COORDINATOR' && (
-        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status}
+        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status} refreshToken={routeRefreshToken}
           collapseOptionalRequest={mission.mission_kind === 'RESCUE'} />
       )}
 
@@ -932,7 +964,7 @@ export const MissionDetailScreen: React.FC = () => {
             <View>
               <TouchableOpacity
                 style={styles.primaryActionBtn}
-                onPress={() => handleTransition('EN_ROUTE', 'Đang trên đường di chuyển')}
+                onPress={() => void handleTransition('EN_ROUTE')}
                 disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <Truck size={20} color="#FFFFFF" />
@@ -956,7 +988,7 @@ export const MissionDetailScreen: React.FC = () => {
             <View>
               <TouchableOpacity
                 style={[styles.primaryActionBtn, { backgroundColor: '#7C3AED' }]}
-                onPress={() => handleTransition('ON_SCENE', 'Đã tiếp cận điểm nhiệm vụ')}
+                onPress={() => void handleTransition('ON_SCENE')}
                 disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <Flag size={20} color="#FFFFFF" />

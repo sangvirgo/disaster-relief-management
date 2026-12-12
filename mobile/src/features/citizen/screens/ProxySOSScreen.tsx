@@ -10,6 +10,7 @@ import {
   Modal,
   Platform,
 } from 'react-native';
+import type * as ImagePicker from 'expo-image-picker';
 import CommunityDateTimePicker from '@expo/ui/community/datetime-picker';
 import { useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
@@ -30,6 +31,7 @@ import { THEME } from '../../../constants/theme';
 import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
+import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
 import { SosWeatherCard } from '../components/SosWeatherCard';
 import {
   Users,
@@ -69,6 +71,8 @@ const PROXY_SOS_FIELD_ALIASES: Record<string, string> = {
   relationship: 'relationship',
   information_source: 'informationSource',
   last_known_situation_at: 'lastKnownSituationAt',
+  reporter_name: 'reporterName',
+  reporter_contact_phone: 'reporterPhone',
   beneficiary_contact_phone: 'beneficiaryPhone',
   'alternate_contact.name': 'alternateContactName',
   'alternate_contact.phone': 'alternateContactPhone',
@@ -107,6 +111,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [isSituationPickerVisible, setIsSituationPickerVisible] = useState<boolean>(false);
   const [situationPickerMode, setSituationPickerMode] = useState<SituationPickerMode>('date');
   const [draftSituationDate, setDraftSituationDate] = useState<Date>(new Date());
+  const [reporterName, setReporterName] = useState('');
+  const [reporterPhone, setReporterPhone] = useState('');
   const [beneficiaryPhone, setBeneficiaryPhone] = useState<string>('');
   const [alternateContactName, setAlternateContactName] = useState<string>('');
   const [alternateContactPhone, setAlternateContactPhone] = useState<string>('');
@@ -117,7 +123,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [isMapModalVisible, setIsMapModalVisible] = useState<boolean>(false);
   const [pendingCommand, setPendingCommand] = useState<PendingProxySOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
-  const [submissionSuccessCode, setSubmissionSuccessCode] = useState<string | null>(null);
+  const [submissionSuccess, setSubmissionSuccess] = useState<{ trackingCode: string; evidenceWarning: string } | null>(null);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
   const relationshipError = (value: string) => value.length > 100
     ? 'Mối quan hệ không được vượt quá 100 ký tự.'
@@ -152,7 +160,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     }
     return undefined;
   };
-  const beneficiaryPhoneError = (value: string) => {
+  const optionalPhoneError = (value: string) => {
     if (value.length > 32) return 'Số điện thoại không được vượt quá 32 ký tự.';
     if (!value.trim()) return undefined;
     return getPhoneFormatError(value);
@@ -197,6 +205,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         setNeedsRelief(Boolean(payload.needs_relief_supplies));
         setReliefItemsText(payload.relief_items_text || '');
         setHouseholdLocation(payload.location);
+        setReporterName(payload.reporter_name ?? '');
+        setReporterPhone(payload.reporter_contact_phone ?? '');
         setBeneficiaryPhone(payload.beneficiary_contact_phone || '');
         setAlternateContactName(payload.alternate_contact?.name || '');
         setAlternateContactPhone(payload.alternate_contact?.phone || '');
@@ -247,8 +257,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     Boolean(relationshipError(relationship)) || Boolean(informationSourceError(informationSource)) ||
     Boolean(headcountError(peopleAffected)) || Boolean(vulnerableCountsError(childrenCount, elderlyCount, peopleAffected)) ||
     Boolean(needsRelief && reliefItemsError(reliefItemsText)) ||
-    Boolean(beneficiaryPhoneError(beneficiaryPhone)) || Boolean(alternateContactNameError(alternateContactName)) ||
-    Boolean(beneficiaryPhoneError(alternateContactPhone)) || Boolean(situationTimeError(lastKnownSituationAt)) ||
+    Boolean(optionalPhoneError(reporterPhone)) || Boolean(optionalPhoneError(beneficiaryPhone)) ||
+    Boolean(alternateContactNameError(alternateContactName)) ||
+    Boolean(optionalPhoneError(alternateContactPhone)) || Boolean(situationTimeError(lastKnownSituationAt)) ||
     (!pendingCommand && (
       !householdLocation ||
       (alternateContactPhone.trim() && !alternateContactName.trim()) ||
@@ -281,6 +292,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               setHouseholdAddressNote('');
               setInformationSource('');
               setLastKnownSituationAt('');
+              setReporterName('');
+              setReporterPhone('');
               setBeneficiaryPhone('');
               setAlternateContactName('');
               setAlternateContactPhone('');
@@ -344,8 +357,10 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     const lastKnownValue = lastKnownSituationAt.trim();
     const lastKnownTimeError = situationTimeError(lastKnownValue, Date.now());
     if (!pendingCommand && lastKnownTimeError) errors.lastKnownSituationAt = lastKnownTimeError;
+    const reporterPhoneError = optionalPhoneError(reporterPhone);
+    if (!pendingCommand && reporterPhoneError) errors.reporterPhone = reporterPhoneError;
     const normalizedPhone = normalizePhone(beneficiaryPhone);
-    if (!pendingCommand && beneficiaryPhoneError(beneficiaryPhone)) errors.beneficiaryPhone = beneficiaryPhoneError(beneficiaryPhone)!;
+    if (!pendingCommand && optionalPhoneError(beneficiaryPhone)) errors.beneficiaryPhone = optionalPhoneError(beneficiaryPhone)!;
     const normalizedAlternateName = alternateContactName.trim().normalize('NFC');
     const normalizedAlternatePhone = normalizePhone(alternateContactPhone);
     if (!pendingCommand && alternateContactNameError(alternateContactName)) {
@@ -353,8 +368,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     } else if (!pendingCommand && alternateContactPhone.trim() && !normalizedAlternateName) {
       errors.alternateContactName = 'Hãy nhập tên người liên hệ dự phòng khi có số điện thoại.';
     }
-    if (!pendingCommand && beneficiaryPhoneError(alternateContactPhone)) {
-      errors.alternateContactPhone = beneficiaryPhoneError(alternateContactPhone)!;
+    if (!pendingCommand && optionalPhoneError(alternateContactPhone)) {
+      errors.alternateContactPhone = optionalPhoneError(alternateContactPhone)!;
     }
     if (!pendingCommand && descriptionError(description)) errors.description = descriptionError(description)!;
     if (!pendingCommand && needsRelief && reliefItemsError(reliefItemsText)) {
@@ -383,6 +398,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         ...(normalizedInformationSource ? { information_source: normalizedInformationSource } : {}),
         ...(lastKnownValue ? { last_known_situation_at: new Date(lastKnownValue).toISOString() } : {}),
         contactability,
+        reporter_name: reporterName.trim().normalize('NFC') || undefined,
+        reporter_contact_phone: normalizePhone(reporterPhone) || undefined,
         beneficiary_contact_phone: normalizedPhone || undefined,
         ...(normalizedAlternateName ? {
           alternate_contact: {
@@ -396,10 +413,13 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       setPendingCommand(command);
       if (useAuthStore.getState().user?.id !== actorId) return;
       const response = await ResponseApi.createProxySOS(command.payload, command.idempotencyKey);
-      await StorageService.clearPendingProxySOS(actorId);
+      await StorageService.clearPendingProxySOS(actorId).catch(() => undefined);
       setPendingCommand(null);
 
-      setSubmissionSuccessCode(response.tracking_code);
+      setUploadingEvidence(selectedEvidence.length > 0);
+      const evidenceWarning = await uploadSosEvidence(response, selectedEvidence);
+      setSelectedEvidence([]);
+      setSubmissionSuccess({ trackingCode: response.tracking_code, evidenceWarning });
     } catch (error: any) {
       const serverFieldErrors = getApiFieldErrors(error, PROXY_SOS_FIELD_ALIASES);
       const hasServerFieldErrors = Object.keys(serverFieldErrors).length > 0;
@@ -429,6 +449,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       }
     } finally {
       setIsSubmitting(false);
+      setUploadingEvidence(false);
     }
   };
 
@@ -840,6 +861,35 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
         <View style={styles.inputGroup}>
           <CompactTextInput
+            label="Tên người báo hộ"
+            style={styles.textInput}
+            value={reporterName}
+            onChangeText={(value) => {
+              setReporterName(value);
+              setFormErrors((current) => ({ ...current, reporterName: undefined }));
+            }}
+            maxLength={200}
+            editable={!pendingCommand && !restoringPending}
+          />
+          <FormFieldError message={formErrors.reporterName} />
+          <CompactTextInput
+            label="Số điện thoại của người báo hộ"
+            style={styles.textInput}
+            value={reporterPhone}
+            onChangeText={(value) => {
+              setReporterPhone(value);
+              setFormErrors((current) => ({ ...current, reporterPhone: optionalPhoneError(value) }));
+            }}
+            keyboardType="phone-pad"
+            maxLength={33}
+            editable={!pendingCommand && !restoringPending}
+          />
+          <FormFieldError message={formErrors.reporterPhone} />
+          <Text style={styles.fieldHint}>Điều phối viên có thể gọi số này để xác minh thông tin.</Text>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <CompactTextInput
             label="Số điện thoại của người thân"
             style={styles.textInput}
             placeholder="09xx xxx xxx"
@@ -847,7 +897,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             value={beneficiaryPhone}
             onChangeText={(value) => {
               setBeneficiaryPhone(value);
-              setFormErrors((current) => ({ ...current, beneficiaryPhone: beneficiaryPhoneError(value) }));
+              setFormErrors((current) => ({ ...current, beneficiaryPhone: optionalPhoneError(value) }));
             }}
             keyboardType="phone-pad"
             maxLength={33}
@@ -885,7 +935,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               setAlternateContactPhone(value);
               setFormErrors((current) => ({
                 ...current,
-                alternateContactPhone: beneficiaryPhoneError(value),
+                alternateContactPhone: optionalPhoneError(value),
                 alternateContactName: value.trim() && !alternateContactName.trim()
                   ? 'Hãy nhập tên người liên hệ dự phòng khi có số điện thoại.'
                   : alternateContactNameError(alternateContactName),
@@ -940,6 +990,10 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
       </View>
 
+      <SosEvidenceField selectedEvidence={selectedEvidence} setSelectedEvidence={setSelectedEvidence} disabled={isSubmitting} />
+
+      {uploadingEvidence && <Text accessibilityLiveRegion="polite" style={styles.inputLabel}>SOS đã được tiếp nhận. Đang tải tệp minh chứng…</Text>}
+
       {/* NÚT BẤM GỬI */}
       <TouchableOpacity
         style={[styles.submitButton, submitDisabled && styles.submitButtonDisabled]}
@@ -957,21 +1011,21 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         )}
       </TouchableOpacity>
 
-      {submissionSuccessCode ? (
+      {submissionSuccess ? (
         <CopyableInfoModal
           visible
           title="Đã ghi nhận yêu cầu cứu trợ"
           description="Máy chủ đã ghi nhận báo hộ. Điều phối viên sẽ xác minh thông tin trước khi có quyết định điều phối."
-          helperText="Lưu hoặc sao chép mã tra cứu để xem tiến độ của yêu cầu này."
+          helperText={submissionSuccess.evidenceWarning || 'Lưu hoặc sao chép mã tra cứu để xem tiến độ của yêu cầu này.'}
           credentials={[
-            { key: 'tracking-code', label: 'Mã tra cứu yêu cầu', value: submissionSuccessCode },
+            { key: 'tracking-code', label: 'Mã tra cứu yêu cầu', value: submissionSuccess.trackingCode },
           ]}
-          onClose={() => setSubmissionSuccessCode(null)}
+          onClose={() => setSubmissionSuccess(null)}
           primaryAction={{
             label: 'Xem tiến độ cứu hộ',
             onPress: () => {
-              const trackingCode = submissionSuccessCode;
-              setSubmissionSuccessCode(null);
+              const trackingCode = submissionSuccess.trackingCode;
+              setSubmissionSuccess(null);
               queueTrackingCodeForNavigation(trackingCode);
               router.replace('/tracking');
             },

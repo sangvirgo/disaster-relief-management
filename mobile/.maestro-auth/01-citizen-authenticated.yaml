@@ -1,0 +1,31 @@
+url: http://localhost:8081/login
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Đăng Nhập Hệ Thống"
+    timeout: 30000
+- tapOn: "Tên đăng nhập.*"
+- inputText: "${TEST_USERNAME}"
+- tapOn: "Mật khẩu.*"
+- inputText: "${TEST_PASSWORD}"
+- tapOn: "ĐĂNG NHẬP NGAY"
+# Sau khi đăng nhập Công dân sẽ về Trang chủ có mục "Yêu cầu cứu trợ của tôi"
+- extendedWaitUntil:
+    visible: "Yêu cầu cứu trợ của tôi"
+    timeout: 20000
+# Mở màn hình Yêu cầu cứu trợ của tôi (/my-requests)
+- tapOn: "Yêu cầu cứu trợ của tôi"
+- extendedWaitUntil:
+    visible: "Yêu Cầu Cứu Trợ Của Tôi"
+    timeout: 15000
+# Quay lại Trang chủ và mở Gửi SOS -> tab Báo hộ người thân (đã đăng nhập nên không bị chặn)
+- tapOn: "Trang chủ"
+- extendedWaitUntil:
+    visible: "GỬI YÊU CẦU CỨU NẠN"
+    timeout: 10000
+- tapOn: "GỬI YÊU CẦU CỨU NẠN"
+- extendedWaitUntil:
+    visible: "Báo hộ người thân"
+    timeout: 10000
+- tapOn: "Báo hộ người thân"
+- assertNotVisible: "Đăng Nhập Hoặc Đăng Ký Ngay"

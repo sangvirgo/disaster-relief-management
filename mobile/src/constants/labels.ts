@@ -137,7 +137,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
   },
   REPORTER_SAFE: {
     title: 'Đã báo tình hình an toàn',
-    desc: 'Điều phối viên sẽ kiểm tra và quyết định cách xử lý hồ sơ.',
+    desc: 'Người báo xác nhận đã an toàn. Xem trạng thái hiện tại của hồ sơ để biết kết quả xử lý.',
   },
   RECEIVED: {
     title: 'Hệ thống đã tiếp nhận tin báo cứu hộ',
@@ -285,6 +285,16 @@ export function formatNoticeDisplay(notice: any): {
   const shortId = requestId ? String(requestId).slice(0, 8).toUpperCase() : '';
 
   const NOTICES_MAP: Record<string, { title: string; message: string; isUrgent?: boolean }> = {
+    REPORTER_SAFE: {
+      title: 'Người báo xác nhận đã an toàn',
+      message: 'Hãy kiểm tra trạng thái nhiệm vụ trước khi tiếp tục di chuyển.',
+      isUrgent: true,
+    },
+    REPORTER_SENT_BY_MISTAKE: {
+      title: 'Người báo cho biết đã gửi nhầm SOS',
+      message: 'Điều phối viên sẽ kiểm tra và xử lý hồ sơ. Hãy theo dõi trạng thái nhiệm vụ.',
+      isUrgent: true,
+    },
     REQUEST_SUBMITTED: {
       title: 'Đã Tiếp Nhận Hồ Sơ Cứu Hộ',
       message: 'Hệ thống đã tiếp nhận yêu cầu cứu trợ của bạn và chuyển đến trung tâm điều phối.',

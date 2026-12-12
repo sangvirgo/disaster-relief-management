@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -72,8 +73,8 @@ function deadlineText(expiresAt: string): string {
  * Relief goods for the mission. The leader asks for goods in one step (list pre-filled from the AI/norm suggestion);
  * the system picks the warehouse and returns a six-digit code to read out to the warehouse staff.
  */
-export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRequest = false }: {
-  missionId: string; missionStatus: string; collapseOptionalRequest?: boolean;
+export function MissionSupplyCard({ missionId, missionStatus, refreshToken, collapseOptionalRequest = false }: {
+  missionId: string; missionStatus: string; refreshToken: number; collapseOptionalRequest?: boolean;
 }) {
   const [data, setData] = useState<MissionSupply | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,42 +86,54 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
   const [historyCursors, setHistoryCursors] = useState<string[]>([]);
   const [settlingId, setSettlingId] = useState('');
   const cursor = historyCursors.at(-1);
-  const query = JSON.stringify([missionId, missionStatus, revision, cursor]);
+  const query = JSON.stringify([missionId, missionStatus, refreshToken, revision, cursor]);
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const load = useCallback(() => {
     setHistoryCursors([]);
     setRevision((value) => value + 1);
   }, []);
 
-  useEffect(() => {
+  const needsWarehouseUpdate = Boolean(data?.items.some((item) =>
+    item.status === 'READY' || item.returns?.some((entry) => entry.status === 'REQUESTED'),
+  ));
+
+  useFocusEffect(useCallback(() => {
     let live = true;
-    LogisticsApi.getMissionSupply(missionId, undefined, cursor)
-      .then((value) => {
-        if (live) {
-          setData(value);
-          setHidden(false);
-          setError('');
-        }
-      })
-      .catch((cause: unknown) => {
+    let inFlight = false;
+    const fetchSupply = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const value = await LogisticsApi.getMissionSupply(missionId, undefined, cursor);
+        if (!live) return;
+        setData(value);
+        setHidden(false);
+        setError('');
+      } catch (cause) {
         if (!live) return;
         if (isApiErrorCode(cause, 'FORBIDDEN')) setHidden(true);
         else setError(getApiErrorMessage(cause, 'Không tải được thông tin hàng cứu trợ.'));
-      })
-      .finally(() => {
+      } finally {
+        inFlight = false;
         if (live) {
           setLoadedQuery(query);
           setLoading(false);
         }
-      });
+      }
+    };
+    void fetchSupply();
+    const timer = needsWarehouseUpdate && !hidden ? setInterval(() => void fetchSupply(), 8000) : undefined;
     return () => {
       live = false;
+      clearInterval(timer);
     };
-  }, [missionId, query, cursor]);
+  }, [missionId, query, cursor, needsWarehouseUpdate, hidden]));
 
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
-  const received = data?.items.filter((item) => item.status === 'HANDED_OVER' && item.routed_delivery && !item.delivered_at) ?? [];
+  const received = data?.items.filter((item) => item.status === 'HANDED_OVER' && item.routed_delivery &&
+    !item.delivered_at && item.lines.some((line) => Number(line.reserved_quantity) > 0) &&
+    !item.returns?.some((entry) => entry.status === 'CONFIRMED')) ?? [];
   const settlement =
     received.find((item) => item.id === settlingId) ??
     received.find((item) => !item.returns?.length) ??
@@ -133,6 +146,7 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   const nextCursor = data?.more ? data.cursor : undefined;
   const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
+  const isReturned = Boolean(last?.returns?.some((entry) => entry.status === 'CONFIRMED'));
 
   if (collapseOptionalRequest && canRequest && !open && !last && !composing && !error) {
     return <TouchableOpacity style={styles.secondaryBtn} accessibilityRole="button" accessibilityState={{ expanded: false }}
@@ -149,7 +163,9 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
         : { label: 'Đã nhận · Chờ giao', bg: THEME.colors.primary.bg, color: THEME.colors.primary.dark }
       : isDelivered
         ? { label: 'Đã giao hàng', bg: THEME.colors.success.bg, color: THEME.colors.success.dark }
-        : last
+        : isReturned
+          ? { label: 'Kho đã nhận lại hàng', bg: THEME.colors.success.bg, color: THEME.colors.success.dark }
+          : last
           ? { label: STATUS_LABELS[last.status], bg: THEME.colors.surface.background, color: THEME.colors.text.secondary }
           : null;
 
@@ -189,7 +205,7 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
       {open ? <OpenRequest request={open} canCancel={canRequest} onChanged={load} /> : null}
       {!refreshing && data?.can_settle && settlement ? (
         <>
-          {returnOnly && received.length > 1 ? (
+          {received.length > 1 ? (
             <SingleChoicePicker
               label="Phiếu hàng cần xử lý"
               value={settlement.id}
@@ -206,14 +222,16 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
 
       {data && !open && !(data.can_settle && settlement) && (!composing || !canRequest) ? (
         <View style={styles.sectionStack}>
-          {isDelivered && last ? (
+          {(isDelivered || isReturned) && last ? (
             <View style={styles.deliveredBanner}>
               <CheckCircle2 size={18} color={THEME.colors.success.main} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.deliveredTitle}>Đã bàn giao hàng cứu trợ</Text>
+                <Text style={styles.deliveredTitle}>
+                  {isReturned ? 'Kho đã xác nhận nhận lại hàng' : 'Đội đã xác nhận giao tại điểm SOS'}
+                </Text>
                 <Text style={styles.deliveredSub}>
-                  Nguồn kho: {last.warehouse.name}
-                  {last.lines.length > 0 ? ` · ${last.lines.length} mặt hàng` : ''}
+                  Nhận tại {last.warehouse.name}
+                  {last.delivered_at ? ` · Giao lúc ${new Date(last.delivered_at).toLocaleString('vi-VN')}` : ''}
                 </Text>
               </View>
             </View>
@@ -225,7 +243,7 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
             </Text>
           )}
 
-          {last && !isDelivered ? (
+          {last && !isDelivered && !isReturned ? (
             <View style={styles.lastSummaryRow}>
               <Text style={styles.lastSummaryLabel}>Phiếu gần nhất</Text>
               <Text style={styles.lastSummaryValue} numberOfLines={1}>
@@ -258,7 +276,7 @@ export function MissionSupplyCard({ missionId, missionStatus, collapseOptionalRe
           }}
         />
       ) : null}
-      {data?.can_settle && returnOnly && <>
+      {data && <>
         {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={refreshing}
           onPress={() => setHistoryCursors(current => current.slice(0, -1))}>
           <Text style={styles.primaryText}>Xem trang phiếu mới hơn</Text>
@@ -282,26 +300,32 @@ function SupplySettlement({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const key = useRef(generateUUID());
+  const command = useRef<{ signature: string; key: string } | null>(null);
   const returned = request.returns?.find((entry) => entry.request_id === request.request_id);
   const canDeliverNow = ['ON_SCENE', 'COMPLETED'].includes(missionStatus);
   const hasNote = Boolean(reason.trim());
 
   async function settle(action: 'deliver' | 'returns') {
-    if (!request.request_id || !reason.trim()) return;
+    if (busy || !request.request_id || !reason.trim()) return;
+    const payload = { expected_version: request.version, request_id: request.request_id, reason: reason.trim() };
+    const signature = JSON.stringify([action, payload]);
+    if (command.current?.signature !== signature) {
+      command.current = { signature, key: generateUUID() };
+    }
     setBusy(true);
     setError('');
     try {
       await LogisticsApi.settleSupplyRequest(
         request.id,
         action,
-        { expected_version: request.version, request_id: request.request_id, reason: reason.trim() },
-        key.current,
+        payload,
+        command.current.key,
       );
-      key.current = generateUUID();
+      command.current = null;
       onChanged();
     } catch (cause) {
       setError(getApiErrorMessage(cause, 'Chưa ghi nhận được kết quả xử lý hàng.'));
+      if (isApiErrorCode(cause, 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID')) onChanged();
     } finally {
       setBusy(false);
     }
@@ -379,10 +403,7 @@ function SupplySettlement({
             }
             value={reason}
             maxLength={1000}
-            onChangeText={(value) => {
-              setReason(value);
-              key.current = generateUUID();
-            }}
+            onChangeText={setReason}
           />
           {!returnOnly && <Text style={styles.hintText}>Cần ghi chú người nhận và số lượng hàng đã bàn giao để xác nhận giao hàng.</Text>}
 

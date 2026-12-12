@@ -39,6 +39,9 @@ export const NoticesScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const refreshMe = useAuthStore((s) => s.refreshMe);
   const [invitationBusy, setInvitationBusy] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [revision, setRevision] = useState(0);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,7 +52,8 @@ export const NoticesScreen: React.FC = () => {
   const [searchInput, setSearchInput] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
-  const hasLoadedOnce = useRef(false);
+  const lastLoadedRevision = useRef<number | null>(null);
+  const requestGeneration = useRef(0);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -57,6 +61,7 @@ export const NoticesScreen: React.FC = () => {
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   const fetchNotices = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
+    const generation = ++requestGeneration.current;
     setErrorMessage(null);
     setLoadMoreError(null);
     if (append) setLoadingMore(true);
@@ -74,28 +79,33 @@ export const NoticesScreen: React.FC = () => {
         nextCursor,
         searchTerm || undefined,
       );
+      if (generation !== requestGeneration.current) return;
       setNotices((current) => append
         ? [...current, ...res.items.filter((item) => !current.some((existing) => existing.id === item.id))]
         : res.items || []);
       setCursor(res.cursor);
       setHasMore(res.more);
+      setUnreadCount(res.unread_count ?? 0);
     } catch (error) {
+      if (generation !== requestGeneration.current) return;
       const message = getApiErrorMessage(error, 'Không thể tải danh sách thông báo. Vui lòng thử lại.');
       if (append) setLoadMoreError(message);
       else setErrorMessage(message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      if (generation === requestGeneration.current) {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
   }, [filterUnread, searchTerm]);
 
   useFocusEffect(
     useCallback(() => {
-      const retain = hasLoadedOnce.current;
-      hasLoadedOnce.current = true;
+      const retain = lastLoadedRevision.current === revision;
+      lastLoadedRevision.current = revision;
       void fetchNotices(undefined, false, retain);
-    }, [fetchNotices]),
+    }, [fetchNotices, revision]),
   );
 
   const onRefresh = () => {
@@ -104,8 +114,22 @@ export const NoticesScreen: React.FC = () => {
   };
 
   const loadMoreNotices = () => {
-    if (!loadingMore && hasMore && cursor) {
+    if (!loading && !refreshing && !loadingMore && !markingAllRead && hasMore && cursor) {
       void fetchNotices(cursor, true);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (markingAllRead || unreadCount === 0) return;
+    setMarkingAllRead(true);
+    try {
+      await ResponseApi.markAllNoticesRead();
+      setUnreadCount(0);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(error, 'Vui lòng thử lại.'));
+    } finally {
+      setMarkingAllRead(false);
     }
   };
 
@@ -160,8 +184,9 @@ export const NoticesScreen: React.FC = () => {
           : prev.map((item) => item.id === notice.id
             ? { ...item, read_at: readAt }
             : item));
-      } catch (e) {
-        console.warn('Lỗi đánh dấu đã đọc thông báo:', e);
+        setUnreadCount((count) => Math.max(0, count - 1));
+      } catch (error) {
+        Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(error, 'Vui lòng thử lại.'));
       }
     }
   };
@@ -221,6 +246,21 @@ export const NoticesScreen: React.FC = () => {
           setDateRange(EMPTY_DATE_RANGE);
         }}
       />
+
+      {unreadCount > 0 && (
+        <View style={styles.loadMoreContainer}>
+          <TouchableOpacity
+            style={styles.loadMoreButton}
+            accessibilityRole="button"
+            disabled={markingAllRead}
+            onPress={() => void handleMarkAllRead()}
+          >
+            <Text style={styles.loadMoreText}>
+              {markingAllRead ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* DANH SÁCH THÔNG BÁO */}
       {loading ? (

@@ -1,5 +1,8 @@
 export type SupportedEvidenceMimeType = 'image/jpeg' | 'image/png' | 'video/mp4';
 
+export const MAX_SOS_EVIDENCE_FILES = 5;
+export const MAX_SOS_EVIDENCE_BYTES = 100 * 1024 * 1024;
+
 export interface EvidenceAssetInfo {
   uri: string;
   fileName?: string | null;

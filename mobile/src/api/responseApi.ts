@@ -409,6 +409,11 @@ export const ResponseApi = {
     return response.data;
   },
 
+  async markAllNoticesRead(): Promise<{ count: number }> {
+    const response = await apiClient.post<{ count: number }>('/response/notices/read-all');
+    return response.data;
+  },
+
   // Lấy danh sách chiến dịch cứu trợ mở công khai (GET /response/public/campaigns)
   async getPublicCampaigns(limit = 50, cursor?: string): Promise<CollectionPage<PublicCampaign>> {
     const params: Record<string, any> = { limit };

@@ -1,0 +1,27 @@
+url: http://localhost:8081/login
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Đăng Nhập Hệ Thống"
+    timeout: 30000
+# Kiểm tra copy mới đã đồng bộ đầy đủ 3 vai trò mobile
+- assertVisible: "Đăng nhập với tài khoản công dân, thành viên đội cứu hộ hoặc người duyệt quyên góp."
+# Kiểm tra chuyển sang luồng Quên mật khẩu
+- tapOn: "Quên mật khẩu?"
+- extendedWaitUntil:
+    visible: "GỬI MÃ XÁC NHẬN"
+    timeout: 5000
+- tapOn: "Quay lại đăng nhập"
+- extendedWaitUntil:
+    visible: "ĐĂNG NHẬP NGAY"
+    timeout: 5000
+# Chuyển sang màn hình Đăng ký công dân
+- tapOn: "Đăng ký tài khoản Công dân ngay"
+- extendedWaitUntil:
+    visible: "TÀI KHOẢN CÔNG DÂN"
+    timeout: 10000
+# Kiểm tra validation email trên màn hình Đăng ký
+- tapOn: "Email nhận mã xác minh.*"
+- inputText: "khongphaiemail"
+- tapOn: "Họ và tên / Tên hiển thị.*"
+- assertVisible: "Email chưa đúng định dạng."

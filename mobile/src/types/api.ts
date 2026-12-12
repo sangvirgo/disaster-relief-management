@@ -134,6 +134,7 @@ export interface RequestTimelineEvent {
 }
 
 export type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
+export type ReporterOutcomeEvent = 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE';
 
 export interface RequestTrackingDetail {
   id: string;
@@ -149,6 +150,7 @@ export interface RequestTrackingDetail {
   duplicate_of_code?: string;
   can_supplement: boolean;
   can_report_outcome: boolean;
+  reporter_outcome?: { event_type: ReporterOutcomeEvent; occurred_at: string };
   can_claim: boolean;
   original_description?: string | null;
   first_verified_description?: string | null;
@@ -392,6 +394,7 @@ export interface Mission {
 export interface MissionDetail extends Mission {
   timeline: MissionTimelinePage;
   evidence: MissionEvidencePage;
+  reporter_outcome?: { event_type: ReporterOutcomeEvent; occurred_at: string };
   /** SOS scene media attached by the reporter; returned for staff and volunteer team leaders. */
   request_evidence?: MissionEvidencePage;
 }

@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { trackingOutcomeMessage } from '../src/features/tracking/trackingOutcomeMessage.ts';
+
+test('an acknowledged safe report reflects the current SOS status', () => {
+  assert.equal(
+    trackingOutcomeMessage('CANCELLED', 'SAFE'),
+    'Bạn đã báo: Đã an toàn. SOS đã được hủy.',
+  );
+  assert.match(trackingOutcomeMessage('IN_PROGRESS', 'SAFE'), /Đang xử lý việc hủy SOS/);
+  assert.match(trackingOutcomeMessage('IN_PROGRESS', 'SENT_BY_MISTAKE'), /Điều phối viên sẽ kiểm tra/);
+  assert.match(trackingOutcomeMessage('CLOSED', 'SENT_BY_MISTAKE'), /Hồ sơ SOS đã kết thúc/);
+});
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

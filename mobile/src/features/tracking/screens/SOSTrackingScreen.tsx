@@ -47,8 +47,10 @@ import {
   isValidTrackingCode,
   TRACKING_CODE_MAX_LENGTH,
 } from '../../../utils/formValidation';
-import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
+import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType, MAX_SOS_EVIDENCE_BYTES, MAX_SOS_EVIDENCE_FILES as MAX_EVIDENCE_FILES_PER_REQUEST } from '../../../utils/evidence';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
+import { trackingOutcomeMessage } from '../trackingOutcomeMessage';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import {
   RefreshCw,
   Copy,
@@ -63,7 +65,6 @@ import {
   AlertTriangle,
 } from 'lucide-react-native';
 
-const MAX_EVIDENCE_FILES_PER_REQUEST = 5;
 type OptionalBooleanChoice = 'UNCHANGED' | 'YES' | 'NO';
 
 const REPORTER_UPDATE_FIELD_ALIASES: Record<string, string> = {
@@ -128,7 +129,8 @@ export const SOSTrackingScreen: React.FC = () => {
   const [data, setData] = useState<RequestTrackingDetail | null>(null);
   const [outcomeExpanded, setOutcomeExpanded] = useState(false);
   const [outcomeBusy, setOutcomeBusy] = useState(false);
-  const [outcomeFeedback, setOutcomeFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const [outcomeError, setOutcomeError] = useState<string | null>(null);
+  const [sentOutcome, setSentOutcome] = useState<ReporterOutcome | null>(null);
   const outcomeKeys = useRef(new Map<string, string>());
   const outcomeInProgress = useRef(false);
   const lookup = useRef({ code: '', generation: 0 });
@@ -138,6 +140,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const [eventsCursor, setEventsCursor] = useState<string | undefined>();
   const [eventsMore, setEventsMore] = useState(false);
   const [loadingOlderEvents, setLoadingOlderEvents] = useState(false);
+  const [olderEventsError, setOlderEventsError] = useState<string | null>(null);
 
   // State cho Modal bổ sung thông tin
   const [showSupplementModal, setShowSupplementModal] = useState<boolean>(false);
@@ -203,6 +206,9 @@ export const SOSTrackingScreen: React.FC = () => {
     let unsupportedCount = 0;
     let oversizedCount = 0;
     let limitExceeded = false;
+    let byteLimitExceeded = false;
+    let totalBytes = trackingEvidence.reduce((sum, item) => sum + item.size_bytes, 0) +
+      selectedImages.reduce((sum, asset) => sum + (asset.fileSize ?? 0), 0);
 
     for (const asset of assets) {
       if (existingUris.has(asset.uri) || acceptedAssets.some((item) => item.uri === asset.uri)) continue;
@@ -219,6 +225,12 @@ export const SOSTrackingScreen: React.FC = () => {
         limitExceeded = true;
         continue;
       }
+      const bytes = asset.fileSize ?? 0;
+      if (totalBytes + bytes > MAX_SOS_EVIDENCE_BYTES) {
+        byteLimitExceeded = true;
+        continue;
+      }
+      totalBytes += bytes;
       acceptedAssets.push(asset);
     }
 
@@ -235,6 +247,7 @@ export const SOSTrackingScreen: React.FC = () => {
     if (unsupportedCount > 0) warnings.push(`${unsupportedCount} tệp không đúng định dạng JPEG, PNG hoặc MP4.`);
     if (oversizedCount > 0) warnings.push(`${oversizedCount} tệp vượt giới hạn dung lượng.`);
     if (limitExceeded) warnings.push(`Mỗi hồ sơ chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp.`);
+    if (byteLimitExceeded) warnings.push('Tổng dung lượng minh chứng của một SOS không được vượt quá 100 MB.');
     if (warnings.length > 0) {
       Alert.alert('Một số tệp chưa được thêm', warnings.join('\n'));
     }
@@ -281,12 +294,14 @@ export const SOSTrackingScreen: React.FC = () => {
     lookup.current = { code: normalizedCode, generation };
     const isCurrentLookup = () => lookup.current.generation === generation;
     setLoadingOlderEvents(false);
+    setOlderEventsError(null);
     if (changingRequest) {
       setData(null);
       setUploadedEvidence([]);
       setEventsCursor(undefined);
       setEventsMore(false);
-      setOutcomeFeedback(null);
+      setOutcomeError(null);
+      setSentOutcome(null);
       setOutcomeExpanded(false);
       setEvidenceThumbUrls({});
     }
@@ -312,21 +327,17 @@ export const SOSTrackingScreen: React.FC = () => {
       void StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code).catch(() => undefined);
       // The tracking summary returns newest first; render the timeline chronologically.
       setData({ ...result, timeline: [...result.timeline].reverse() });
+      setSentOutcome(null);
       setEventsCursor(result.cursor);
       setEventsMore(Boolean(result.more));
-      const savedEvidence = result?.id
-        ? await StorageService.getRequestEvidence(result.id).catch(() => [])
-        : [];
+      const evidence = result.evidence ?? await StorageService.getRequestEvidence(result.id).catch(() => []);
       if (!isCurrentLookup()) return;
-      // The server list is authoritative (it survives a reinstall or another device); local entries only fill gaps.
-      const serverEvidence = result.evidence ?? [];
-      const knownIds = new Set(serverEvidence.map((item) => item.id));
-      setUploadedEvidence([...serverEvidence, ...savedEvidence.filter((item) => !knownIds.has(item.id))]);
+      setUploadedEvidence(evidence);
 
       // Tải danh sách sự kiện chi tiết từ API chuyên biệt GET /requests/:id/events
       if (result?.id) {
         try {
-          const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code);
+          const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code, undefined, MOBILE_PAGE_SIZE);
           if (!isCurrentLookup()) return;
           setData((prev) => prev?.id === result.id ? { ...prev, timeline: [...eventsRes.items].reverse() } : prev);
           setEventsCursor(eventsRes.cursor);
@@ -366,8 +377,9 @@ export const SOSTrackingScreen: React.FC = () => {
     if (!data?.id || !eventsMore || !eventsCursor || loadingOlderEvents) return;
     const generation = lookup.current.generation;
     setLoadingOlderEvents(true);
+    setOlderEventsError(null);
     try {
-      const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor);
+      const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor, MOBILE_PAGE_SIZE);
       if (lookup.current.generation !== generation) return;
       const olderEvents = [...page.items].reverse();
       setData((current) => current?.id === data.id
@@ -376,8 +388,9 @@ export const SOSTrackingScreen: React.FC = () => {
       setEventsCursor(page.cursor);
       setEventsMore(page.more);
     } catch (error) {
-      if (lookup.current.generation === generation)
-        Alert.alert('Không thể tải lịch sử', getApiErrorMessage(error, 'Không thể tải các cập nhật trước đó. Vui lòng thử lại.'));
+      if (lookup.current.generation === generation) {
+        setOlderEventsError(getApiErrorMessage(error, 'Không thể tải các cập nhật trước đó. Vui lòng thử lại.'));
+      }
     } finally {
       if (lookup.current.generation === generation) setLoadingOlderEvents(false);
     }
@@ -694,11 +707,15 @@ export const SOSTrackingScreen: React.FC = () => {
     }
   };
 
+  const recordedOutcome = data?.reporter_outcome
+    ? data.reporter_outcome.event_type === 'REPORTER_SAFE' ? 'SAFE' : 'SENT_BY_MISTAKE'
+    : sentOutcome;
+
   const reportOutcome = async (outcome: ReporterOutcome) => {
-    if (!data?.can_report_outcome || outcomeInProgress.current) return;
+    if (!data?.can_report_outcome || recordedOutcome || outcomeInProgress.current) return;
     outcomeInProgress.current = true;
     setOutcomeBusy(true);
-    setOutcomeFeedback(null);
+    setOutcomeError(null);
     const command = `${data.id}:${outcome}`;
     try {
       // Confirm before changing a live SOS and prevent a second action while the dialog is open.
@@ -715,12 +732,14 @@ export const SOSTrackingScreen: React.FC = () => {
       outcomeKeys.current.delete(command);
       if (lookup.current.code !== data.tracking_code) return;
       setOutcomeExpanded(false);
-      setOutcomeFeedback({ text: outcome === 'SAFE' ? 'Đã ghi nhận bạn an toàn. SOS đang được đóng.' : 'Đã báo cho điều phối viên. Hồ sơ vẫn chờ điều phối viên kiểm tra và xử lý.', error: false });
+      setSentOutcome(outcome);
       await fetchTrackingData(data.tracking_code);
     } catch (error) {
       if (lookup.current.code !== data.tracking_code) return;
-      setOutcomeFeedback({ text: getApiErrorMessage(error, 'Chưa gửi được thông báo. Hãy thử lại.'), error: true });
-      if (isApiErrorCode(error, 'REPORTER_OUTCOME_CONFLICT')) await fetchTrackingData(data.tracking_code);
+      setOutcomeError(getApiErrorMessage(error, 'Chưa gửi được thông báo. Hãy thử lại.'));
+      if (isApiErrorCode(error, 'REPORTER_OUTCOME_CONFLICT', 'STATE_TRANSITION_INVALID')) {
+        await fetchTrackingData(data.tracking_code);
+      }
     } finally {
       outcomeInProgress.current = false;
       setOutcomeBusy(false);
@@ -887,7 +906,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 : <Text style={styles.duplicateText}>Đội chưa cung cấp số điện thoại liên hệ.</Text>}
             </View>}
 
-            {data.can_report_outcome && <View style={styles.duplicateBox}>
+            {data.can_report_outcome && !recordedOutcome && <View style={styles.duplicateBox}>
               <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: outcomeExpanded }}
                 disabled={outcomeBusy} onPress={() => setOutcomeExpanded(!outcomeExpanded)}>
                 <Text style={styles.copyBtnText}>Báo gửi nhầm hoặc đã an toàn</Text>
@@ -901,8 +920,9 @@ export const SOSTrackingScreen: React.FC = () => {
               </>}
               {outcomeBusy && <ActivityIndicator />}
             </View>}
-            {outcomeFeedback?.error && <FormFieldError message={outcomeFeedback.text} />}
-            {outcomeFeedback && !outcomeFeedback.error && <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>{outcomeFeedback.text}</Text>}
+            {recordedOutcome
+              ? <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>{trackingOutcomeMessage(data.status, recordedOutcome)}</Text>
+              : <FormFieldError message={outcomeError ?? undefined} />}
 
             {data.current_description && (
               <View style={styles.duplicateBox}>
@@ -949,16 +969,14 @@ export const SOSTrackingScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>TIẾN TRÌNH ĐIỀU PHỐI & CỨU HỘ</Text>
 
             {eventsMore && (
-              <TouchableOpacity
-                style={styles.olderEventsButton}
-                onPress={loadOlderEvents}
-                disabled={loadingOlderEvents}
-                activeOpacity={0.8}
-              >
-                {loadingOlderEvents
-                  ? <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                  : <Text style={styles.olderEventsButtonText}>Xem các cập nhật trước đó</Text>}
-              </TouchableOpacity>
+              <ListPaginationFooter
+                hasMore
+                loadingMore={loadingOlderEvents}
+                error={olderEventsError}
+                itemCount={data.timeline.length}
+                noun="cập nhật trước đó"
+                onLoadMore={() => void loadOlderEvents()}
+              />
             )}
 
             {data.timeline && data.timeline.length > 0 ? (
@@ -1640,23 +1658,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.surface.border,
     ...THEME.shadows.sm,
-  },
-  olderEventsButton: {
-    alignSelf: 'flex-start',
-    minHeight: 38,
-    paddingHorizontal: 12,
-    marginBottom: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    backgroundColor: THEME.colors.surface.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  olderEventsButtonText: {
-    color: THEME.colors.primary.main,
-    fontSize: THEME.typography.fontSizes.xs + 1,
-    fontWeight: '700',
   },
   sectionTitle: {
     fontSize: THEME.typography.fontSizes.xs,

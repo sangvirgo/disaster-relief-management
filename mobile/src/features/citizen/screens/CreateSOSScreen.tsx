@@ -7,11 +7,8 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
-  Image,
-  Platform,
-  ScrollView,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import type * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/authStore';
 import { goBackOrHome } from '../../../navigation/back';
@@ -33,9 +30,8 @@ import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidati
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
-import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
+import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
 import { SosWeatherCard } from '../components/SosWeatherCard';
-import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import {
   MapPin,
   AlertTriangle,
@@ -46,12 +42,7 @@ import {
   Compass,
   Trash2,
   AlertCircle,
-  ImageIcon,
-  Video,
-  X,
 } from 'lucide-react-native';
-
-const MAX_EVIDENCE_FILES = 5;
 
 const INCIDENT_CATEGORY_CODES: IncidentCategoryCode[] = [
   'FLOOD', 'TRAPPED', 'LANDSLIDE', 'STORM', 'MEDICAL', 'FIRE', 'OTHER',
@@ -112,7 +103,9 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
   const [submissionSuccess, setSubmissionSuccess] = useState<{
     trackingCode: string;
+    evidenceWarning: string;
   } | null>(null);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
   const longitude = location?.coordinates[0] ?? null;
@@ -149,64 +142,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const locationArea = locationAreaResult?.coordinatesKey === coordinatesKey
     ? locationAreaResult.address
     : null;
-
-  const addSelectedEvidence = (assets: ImagePicker.ImagePickerAsset[]) => {
-    const remaining = Math.max(0, MAX_EVIDENCE_FILES - selectedEvidence.length);
-    if (remaining <= 0) {
-      Alert.alert('Đã đủ số tệp', `Mỗi yêu cầu chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES} ảnh/video.`);
-      return;
-    }
-    const valid: ImagePicker.ImagePickerAsset[] = [];
-    for (const asset of assets.slice(0, remaining)) {
-      const mimeType = getSupportedEvidenceMimeType(asset);
-      if (!mimeType) {
-        Alert.alert('Định dạng chưa hỗ trợ', 'Chỉ hỗ trợ ảnh JPEG, PNG hoặc video MP4.');
-        continue;
-      }
-      if (asset.fileSize !== undefined && asset.fileSize > getEvidenceSizeLimitBytes(mimeType)) {
-        Alert.alert(
-          'Tệp quá lớn',
-          mimeType === 'video/mp4'
-            ? 'Video MP4 phải có dung lượng không quá 50 MB.'
-            : 'Ảnh phải có dung lượng không quá 10 MB.',
-        );
-        continue;
-      }
-      valid.push(asset);
-    }
-    if (valid.length > 0) {
-      setSelectedEvidence((prev) => [...prev, ...valid].slice(0, MAX_EVIDENCE_FILES));
-    }
-  };
-
-  const pickEvidenceFromLibrary = async () => {
-    const remaining = Math.max(0, MAX_EVIDENCE_FILES - selectedEvidence.length);
-    if (remaining <= 0) {
-      Alert.alert('Đã đủ số tệp', `Mỗi yêu cầu chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES} ảnh/video.`);
-      return;
-    }
-    try {
-      if (Platform.OS === 'ios') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) {
-          Alert.alert('Cần quyền thư viện', 'Hãy cho phép truy cập thư viện để chọn ảnh hoặc video.');
-          return;
-        }
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images', 'videos'],
-        allowsMultipleSelection: true,
-        selectionLimit: remaining,
-        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-        quality: 0.8,
-      });
-      if (!result.canceled && result.assets.length > 0) {
-        addSelectedEvidence(result.assets);
-      }
-    } catch {
-      Alert.alert('Thông báo', 'Không thể mở thư viện ảnh và video.');
-    }
-  };
 
   const headcountError = (value: string) => {
     if (value.length > 5) return 'Số người cần cứu nạn không được vượt quá 5 ký tự.';
@@ -390,42 +325,13 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
       const response = await ResponseApi.createSelfSOS(command.payload, command.trackingSecret, command.idempotencyKey);
 
-      await StorageService.clearPendingSOS(actorId);
+      await StorageService.clearPendingSOS(actorId).catch(() => undefined);
       setPendingCommand(null);
 
-      // Tải lên các ảnh/video minh chứng đã chọn ngay sau khi tạo yêu cầu thành công.
-      if (selectedEvidence.length > 0 && response.id) {
-        let failedCount = 0;
-        for (const asset of selectedEvidence) {
-          const mimeType = getSupportedEvidenceMimeType(asset);
-          if (!mimeType) continue;
-          const fallbackExt = mimeType === 'video/mp4' ? '.mp4' : mimeType === 'image/png' ? '.png' : '.jpg';
-          try {
-            await ResponseApi.uploadEvidence(
-              response.id,
-              {
-                uri: asset.uri,
-                name: asset.fileName || `sos-evidence-${Date.now()}${fallbackExt}`,
-                type: mimeType,
-              },
-              response.tracking_code,
-            );
-          } catch {
-            failedCount += 1;
-          }
-        }
-        setSelectedEvidence([]);
-        if (failedCount > 0) {
-          Alert.alert(
-            'Đã gửi yêu cầu cứu nạn',
-            `Yêu cầu đã được tiếp nhận nhưng ${failedCount} tệp minh chứng chưa tải lên được. Bạn có thể bổ sung thêm trong mục Tra cứu tiến độ.`,
-          );
-        }
-      }
-
-      setSubmissionSuccess({
-        trackingCode: response.tracking_code,
-      });
+      setUploadingEvidence(selectedEvidence.length > 0);
+      const evidenceWarning = await uploadSosEvidence(response, selectedEvidence);
+      setSelectedEvidence([]);
+      setSubmissionSuccess({ trackingCode: response.tracking_code, evidenceWarning });
     } catch (error: any) {
       const serverFieldErrors = getApiFieldErrors(error, SELF_SOS_FIELD_ALIASES);
       const hasServerFieldErrors = Object.keys(serverFieldErrors).length > 0;
@@ -455,6 +361,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       }
     } finally {
       setIsSubmitting(false);
+      setUploadingEvidence(false);
     }
   };
 
@@ -823,56 +730,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       </View>
 
       {/* 5. ẢNH / VIDEO MINH CHỨNG HIỆN TRƯỜNG (TÙY CHỌN) */}
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <ImageIcon size={18} color={THEME.colors.primary.main} />
-          <Text style={styles.cardTitle}>ẢNH / VIDEO HIỆN TRƯỜNG (TÙY CHỌN)</Text>
-          <Text style={styles.evidenceLimitText}>
-            {selectedEvidence.length}/{MAX_EVIDENCE_FILES}
-          </Text>
-        </View>
-
-        <MediaPickerButton
-          onCapturePhoto={(asset) => addSelectedEvidence([asset])}
-          onPickLibrary={pickEvidenceFromLibrary}
-          label="Thêm ảnh / video hiện trường"
-          subLabel="Chụp trực tiếp hoặc chọn từ thư viện"
-          disabled={isSubmitting || selectedEvidence.length >= MAX_EVIDENCE_FILES}
-        />
-
-        {selectedEvidence.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.evidencePreviewRow}
-          >
-            {selectedEvidence.map((asset, index) => {
-              const isVideo = getSupportedEvidenceMimeType(asset) === 'video/mp4';
-              return (
-                <View key={`${asset.uri}-${index}`} style={styles.evidenceThumbBox}>
-                  {isVideo ? (
-                    <View style={styles.evidenceVideoThumb}>
-                      <Video size={22} color="#FFFFFF" />
-                      <Text style={styles.evidenceVideoLabel}>Video</Text>
-                    </View>
-                  ) : (
-                    <Image source={{ uri: asset.uri }} style={styles.evidenceThumbImg} resizeMode="cover" />
-                  )}
-                  <TouchableOpacity
-                    style={styles.evidenceRemoveBtn}
-                    onPress={() => {
-                      setSelectedEvidence((prev) => prev.filter((_, idx) => idx !== index));
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <X size={13} color="#FFFFFF" />
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </ScrollView>
-        ) : null}
-      </View>
+      <SosEvidenceField selectedEvidence={selectedEvidence} setSelectedEvidence={setSelectedEvidence} disabled={isSubmitting} />
 
       </View>
 
@@ -893,12 +751,14 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         )}
       </TouchableOpacity>
 
+      {uploadingEvidence && <Text accessibilityLiveRegion="polite" style={styles.inputLabel}>SOS đã được tiếp nhận. Đang tải tệp minh chứng…</Text>}
+
       {submissionSuccess ? (
         <CopyableInfoModal
           visible
           title="Đã gửi yêu cầu cứu nạn"
           description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
-          helperText="Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này."
+          helperText={submissionSuccess.evidenceWarning || 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.'}
           credentials={[
             { key: 'tracking-code', label: 'Mã tra cứu', value: submissionSuccess.trackingCode },
           ]}
@@ -944,53 +804,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 10,
-  },
-  evidenceLimitText: {
-    marginLeft: 'auto',
-    fontSize: 12,
-    fontWeight: '700',
-    color: THEME.colors.text.muted,
-  },
-  evidencePreviewRow: {
-    paddingTop: 12,
-    gap: 10,
-  },
-  evidenceThumbBox: {
-    width: 78,
-    height: 78,
-    borderRadius: 12,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: THEME.colors.surface.background,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-  },
-  evidenceThumbImg: {
-    width: '100%',
-    height: '100%',
-  },
-  evidenceVideoThumb: {
-    flex: 1,
-    backgroundColor: '#0F172A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  evidenceVideoLabel: {
-    color: '#FFFFFF',
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  evidenceRemoveBtn: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   cardTitle: {
     fontSize: THEME.typography.fontSizes.xs,
