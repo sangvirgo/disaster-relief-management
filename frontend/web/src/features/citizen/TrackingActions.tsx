@@ -6,6 +6,7 @@ import { Tabs } from '../../components/ui/Tabs';
 import { MediaPicker } from '../../components/ui/MediaPicker';
 import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { TrackingTimeline } from './TrackingTimeline';
+import { TrackingProgress } from './TrackingProgress';
 import './tracking-workspace.css';
 import { evidenceFileError } from '../../i18n/evidence';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
@@ -61,19 +62,20 @@ const headers = (code: string) => ({
 
 export function TrackingActions({
   tracking,
-  updating,
-  setUpdating,
+  onBack,
+  backLabel,
   code,
   canClaim,
   onUpdated,
 }: {
   tracking: Tracking;
-  updating: boolean;
-  setUpdating: (value: boolean) => void;
+  onBack?: () => void;
+  backLabel?: string;
   code: string;
   canClaim: boolean;
   onUpdated: () => Promise<void>;
 }) {
+  const [updating, setUpdating] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [activity, setActivity] = useState('history');
   const [baseline, setBaseline] = useState(() => editableReport(tracking));
@@ -187,7 +189,7 @@ export function TrackingActions({
           return;
         }
       }
-      toast.success(hasSupplementChanges ? 'Thông tin bổ sung đã được máy chủ tiếp nhận.' : 'Ảnh hoặc video hiện trường đã được máy chủ tiếp nhận.');
+      toast.success(hasSupplementChanges ? 'Đã gửi cập nhật để điều phối viên xem xét.' : 'Đã gửi ảnh hoặc video hiện trường.');
       try {
         await onUpdated();
       } catch {
@@ -267,20 +269,36 @@ export function TrackingActions({
       setBusy(false);
     }
   }
-  return (
-    <section className="card tracking-activity">
+  const canReport = !recordedOutcome && tracking.can_report_outcome;
+  const actions = (tracking.can_supplement || canReport) && (
+    <div className="tracking-head__actions">
+      {tracking.can_supplement && (
+        <button type="button" className="button tracking-quick-update" disabled={busy} onClick={() => setUpdating(true)}>
+          Cập nhật tình hình
+        </button>
+      )}
+      {canReport && <>
+        <button type="button" className="button secondary tracking-mistake" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy}>
+          Tôi đã gửi nhầm
+        </button>
+        <button type="button" className="button tracking-safe" onClick={() => void reportOutcome('SAFE')} disabled={busy}>
+          Đã an toàn
+        </button>
+      </>}
+    </div>
+  );
+  const feedback = (
+    <>
       {recordedOutcome && <p className="tracking-outcome__recorded" role="status">
         Bạn đã báo: <strong>{OUTCOME_LABEL[recordedOutcome]}</strong>. {outcomeMessageForStatus(tracking.status, recordedOutcome)}
       </p>}
-      {!recordedOutcome && tracking.can_report_outcome && <details className="tracking-outcome">
-        <summary>Báo gửi nhầm hoặc đã an toàn</summary>
-        <p>Báo “Đã an toàn” sẽ đóng SOS ngay. Báo “Gửi nhầm” sẽ được điều phối viên kiểm tra. Mỗi hồ sơ chỉ ghi nhận một lần.</p>
-        <div className="tracking-outcome__buttons">
-          <button type="button" className="button secondary" onClick={() => void reportOutcome('SENT_BY_MISTAKE')} disabled={busy}>Tôi đã gửi nhầm</button>
-          <button type="button" className="button secondary" onClick={() => void reportOutcome('SAFE')} disabled={busy}>Đã an toàn</button>
-        </div>
-      </details>}
       {outcomeError && !recordedOutcome && <p className="notice error" role="alert">{outcomeError}</p>}
+    </>
+  );
+  return (
+    <>
+    <TrackingProgress data={tracking} onBack={onBack} backLabel={backLabel} actions={actions} feedback={feedback} />
+    <section className="card tracking-activity">
       <div className="tracking-activity__toolbar">
         <Tabs items={[{ id: 'history', label: 'Lịch sử xử lý' }, { id: 'media', label: `Ảnh và video (${evidence.length})` }]} value={activity} onChange={setActivity} ariaLabel="Thông tin theo dõi SOS" idBase="tracking-activity" />
       </div>
@@ -288,13 +306,15 @@ export function TrackingActions({
         {activity === 'history' && <TrackingTimeline requestId={tracking.id} code={code} initial={tracking.timeline} olderCursor={tracking.cursor} />}
         {activity === 'media' && (evidence.length ? <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} /> : <div className="tracking-media-empty"><p>Chưa có ảnh hoặc video hiện trường.</p>{tracking.can_supplement && <button type="button" className="button secondary" onClick={() => setUpdating(true)}>Bổ sung ảnh hoặc video</button>}</div>)}
       </div>
-      {updating && <DetailSurface modal open heading="Cập nhật tình hình SOS" label="Bổ sung thông tin SOS" className="tracking-update-dialog" canClose={() => !busy} onClose={() => setUpdating(false)}>
+      {updating && <DetailSurface modal open heading="Cập nhật tình hình" label="Bổ sung thông tin SOS" className="tracking-update-dialog" canClose={() => !busy} onClose={() => setUpdating(false)}>
       {tracking.can_supplement ? (
-        <form className="form-stack tracking-update-form" onSubmit={supplement} noValidate><fieldset disabled={busy}>
-          <p className="muted">Chỉnh sửa thông tin đang ghi nhận. Điều phối viên sẽ rà soát các thay đổi.</p>
+        <form className="form-stack tracking-update-form" onSubmit={supplement} noValidate>
+          <div className="tracking-update-fields">
+          <fieldset disabled={busy}>
           <label>
-            Mô tả tình hình cập nhật
-            <textarea rows={4}
+            Tình hình hiện tại
+            <textarea rows={3} aria-label="Tình hình hiện tại"
+              placeholder="Mô tả những thay đổi tại nơi cần hỗ trợ"
               maxLength={2001}
               aria-invalid={Boolean((supplementAttempted || supplementTouched.description) && descriptionError)}
               value={description}
@@ -305,7 +325,6 @@ export function TrackingActions({
               }}
               onBlur={() => setSupplementTouched((current) => ({ ...current, description: true }))}
             />
-            <small>Hãy giữ lại các chi tiết còn đúng khi chỉnh sửa. Điều phối viên có thể đối chiếu cả mô tả trước và nội dung bạn gửi.</small>
             {(supplementAttempted || supplementTouched.description) && descriptionError && <small className="field-error" role="alert">{descriptionError}</small>}
           </label>
           <div className="sos-people-counts">
@@ -351,7 +370,7 @@ export function TrackingActions({
                 {(supplementAttempted || supplementTouched.children) && childrenError && <small className="field-error" role="alert">{childrenError}</small>}
               </label>
               <label>
-                Số người cao tuổi
+                Người cao tuổi
                 <input
                   type="number"
                   inputMode="numeric"
@@ -371,7 +390,7 @@ export function TrackingActions({
                 {(supplementAttempted || supplementTouched.elderly) && elderlyError && <small className="field-error" role="alert">{elderlyError}</small>}
               </label>
             </div>
-            <small>Số liệu hiện tại đã điền sẵn. Sửa số cần cập nhật; xóa ô để đánh dấu chưa rõ.</small>
+            <small>Xóa số trong ô nếu chưa rõ số lượng.</small>
             {(supplementAttempted || vulnerableTotalError) && vulnerableTotalError && <small className="field-error" role="alert">{vulnerableTotalError}</small>}
           </div>
           <label className="tracking-danger-toggle">
@@ -383,7 +402,7 @@ export function TrackingActions({
                 supplementKey.current = null;
               }}
             />
-            <span>Có nguy hiểm tính mạng cần báo ngay</span>
+            <span>Có nguy hiểm đến tính mạng</span>
           </label>
           <details className="tracking-location-edit" open={locationOpen} onToggle={event => setLocationOpen(event.currentTarget.open)}>
             <summary>Thay đổi vị trí cần hỗ trợ{changedPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
@@ -402,12 +421,6 @@ export function TrackingActions({
                 supplementKey.current = null;
               }}
             />}
-            {supplementPoint && (
-              <p role="status">
-                {changedPoint ? 'Vị trí mới đã chọn' : 'Vị trí đang ghi nhận'}: {supplementPoint.latitude.toFixed(6)},{' '}
-                {supplementPoint.longitude.toFixed(6)}
-              </p>
-            )}
           </details>
           <section className="tracking-evidence-section" aria-label="Ảnh và video hiện trường">
             <h3>Ảnh và video đã gửi</h3>
@@ -417,7 +430,6 @@ export function TrackingActions({
           </section>
           <div className="tracking-evidence-section">
             <h3>Bổ sung ảnh hoặc video</h3>
-            <p>Chỉ điều phối viên và người có quyền theo dõi SOS được xem các tệp này.</p>
             <MediaPicker aria-label="Chọn ảnh hoặc video bổ sung"
                 ref={fileInputRef}
                 accept="image/jpeg,image/png,video/mp4"
@@ -430,14 +442,18 @@ export function TrackingActions({
                 }}
               />
             <SelectedFiles files={file ? [file] : []} onRemove={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; fileKey.current = null; }} />
+            <p>Chỉ điều phối viên và người có quyền theo dõi SOS được xem tệp.</p>
             {fileError && <small className="field-error" id="sos-evidence-file-error" role="alert">{fileError}</small>}
           </div>
-          </fieldset><div className="tracking-update-footer"><button
-            className="button"
-            disabled={busy || !hasSubmission || supplementInvalid || Boolean(fileError)}
-          >
-            {busy ? 'Đang gửi…' : 'Gửi thông tin bổ sung'}
-          </button><button type="button" className="button secondary" disabled={busy} onClick={() => setUpdating(false)}>Để sau</button></div>
+          </fieldset>
+          </div>
+          <div className="tracking-update-footer">
+            {!hasSubmission && !busy && <small>Chưa có thay đổi để gửi.</small>}
+            <button className="button" disabled={busy || !hasSubmission || supplementInvalid || Boolean(fileError)}>
+              {busy ? 'Đang gửi…' : 'Gửi thông tin bổ sung'}
+            </button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => setUpdating(false)}>Để sau</button>
+          </div>
         </form>
       ) : (
         <p>Yêu cầu ở trạng thái hiện tại không nhận thông tin bổ sung.</p>
@@ -455,5 +471,6 @@ export function TrackingActions({
         </p>
       )}
     </section>
+    </>
   );
 }

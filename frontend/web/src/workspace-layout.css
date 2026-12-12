@@ -40,7 +40,6 @@
 .donation-history-layout > .card { margin: 0; }
 .donation-drive-dialog { max-width: 850px; }
 .tracking-update-form label > small.field-error { color: #b42318; }
-.tracking-quick-update { display: inline-flex; justify-content: center; min-height: 44px; align-self: flex-start; }
 .prepared-mission-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .prepared-mission-actions .button { min-height: 44px; }
 .campaign-area-map__tools .campaign-tools__panel { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; }
@@ -98,7 +97,6 @@ dialog.record-detail-dialog.detail-surface--contained > .detail-surface-header {
   .content--tracking .tracking-page { gap: 12px; padding: 16px; }
   .tracking-page .tracking-head { gap: 6px; }
   .tracking-page .tracking-head__code { font-size: 18px; }
-  .tracking-page .tracking-quick-update { display: inline-flex; justify-content: center; margin: 0; min-height: 42px; }
   .tracking-page .tracking-steps { margin: 2px 0; }
   .tracking-page .tracking-next { padding: 10px 12px; }
   .tracking-page .tracking-next p { font-size: 13px; }
@@ -107,10 +105,10 @@ dialog.record-detail-dialog.detail-surface--contained > .detail-surface-header {
 .emergency-bar { position: static; box-shadow: none; }
 .emergency-bar .emergency-bar__track { width: 100%; animation: none !important; transform: none !important; }
 .emergency-bar .emergency-bar__group { min-width: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 8px 12px; padding: 7px 24px; }
-.emergency-bar .emergency-bar__group[aria-hidden='true'] { display: none; }
+.emergency-bar .emergency-bar__group > strong { flex: 1; white-space: normal; }
 .emergency-bar .emergency-icon { width: 18px; height: 18px; font-size: 12px; }
 .emergency-bar .emergency-links { margin-left: auto; }
-.emergency-bar .emergency-links a { padding: 3px 9px; font-size: 12px; }
+.emergency-bar .emergency-links a { padding: 6px 14px; font-size: 14px; }
 @media (max-width: 640px) {
   .emergency-bar .emergency-bar__group { padding: 6px 12px; gap: 6px; }
   .emergency-bar .emergency-bar__group > strong { font-size: 11px; }

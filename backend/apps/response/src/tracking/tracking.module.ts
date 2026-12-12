@@ -5,6 +5,7 @@ import { RequestResolutionModule } from '../resolution/request-resolution.module
 import { ReporterAccessService } from './reporter-access.service';
 import { TrackingController } from './tracking.controller';
 import { TrackingService } from './tracking.service';
+import { TrackingStream } from './tracking-stream';
 
 @Module({
   imports: [RequestIntakeModule, RequestOperationsModule, RequestResolutionModule],
@@ -12,6 +13,7 @@ import { TrackingService } from './tracking.service';
   providers: [
     ReporterAccessService,
     TrackingService,
+    TrackingStream,
   ],
   exports: [ReporterAccessService, TrackingService],
 })

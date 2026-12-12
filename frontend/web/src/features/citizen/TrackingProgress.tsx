@@ -1,5 +1,5 @@
 import { BackLink } from '../../components/BackLink';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
 import { requestStatusTone } from './CitizenAccount';
@@ -38,7 +38,13 @@ const NEXT_STEP: Record<string, string> = {
   CANCELLED: 'Yêu cầu đã được hủy.',
 };
 
-export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay lại danh sách' }: { data: Tracking; onBack?: () => void; onUpdate?: () => void; backLabel?: string }) {
+export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 'Quay lại danh sách' }: {
+  data: Tracking;
+  onBack?: () => void;
+  backLabel?: string;
+  actions: ReactNode;
+  feedback: ReactNode;
+}) {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [data.tracking_code]);
@@ -52,7 +58,10 @@ export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay l�
     : data.status === 'CLOSED' && data.current_needs_relief_supplies === false
       ? 'Điều phối viên đã kết thúc xử lý hồ sơ. Nếu vẫn còn nhu cầu hỗ trợ, hãy gửi SOS mới và nêu phần còn thiếu.'
       : NEXT_STEP[data.status];
-  const eventRank: Record<string, number> = { REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3 };
+  const eventRank: Record<string, number> = {
+    REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3,
+    REQUEST_RESOLVED: 4, REQUEST_CLOSED: 5,
+  };
   const events = [...data.timeline].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || (eventRank[b.event_type] || 0) - (eventRank[a.event_type] || 0));
   const latest = events[0];
   const original = data.original_description !== data.current_description ? data.original_description : null;
@@ -63,7 +72,7 @@ export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay l�
   return <section className="card tracking-progress-card tracking-page">
     {onBack && <BackLink onClick={async () => { if (await canNavigateAway()) onBack(); }}>{backLabel}</BackLink>}
     <header className="tracking-head">
-      <div>
+      <div className="tracking-head__identity">
         <span className="eyebrow">Mã theo dõi SOS</span>
         <h2 className="tracking-head__code">{data.tracking_code}
           <button type="button" className="tracking-copy" onClick={() => void copy()} aria-label="Sao chép mã theo dõi">{copied ? 'Đã sao chép' : 'Sao chép'}</button>
@@ -71,9 +80,10 @@ export function TrackingProgress({ data, onBack, onUpdate, backLabel = 'Quay l�
         <p className="muted">Tiếp nhận lúc {timeLabel(data.received_at)}</p>
       </div>
       <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{requestStatusLabel(data.status)}</span>
+      {actions}
     </header>
 
-    {onUpdate && <button type="button" className="button tracking-quick-update" onClick={onUpdate}>Cập nhật tình hình</button>}
+    {feedback}
     {!stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
       {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
         aria-current={index === visibleCurrent ? 'step' : undefined}>

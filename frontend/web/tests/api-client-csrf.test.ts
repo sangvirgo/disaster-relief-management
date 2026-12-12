@@ -8,6 +8,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status, headers: { 'Content-Type': 'application/json' },
 });
 
+test('a gateway failure fetching CSRF does not report an expired token', async () => {
+  invalidateCsrf();
+  globalThis.fetch = async () => new Response('Bad Gateway', { status: 502 });
+  await assert.rejects(api('response', '/requests', { method: 'POST' }),
+    (error: unknown) => error instanceof ApiError && error.status === 502 &&
+      error.message === 'Dịch vụ tài khoản tạm thời không khả dụng. Vui lòng thử lại.');
+});
+
 test('renews a rejected CSRF token once while retaining the command and idempotency key', async () => {
   invalidateCsrf();
   let tokens = 0;

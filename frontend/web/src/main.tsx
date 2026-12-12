@@ -1,4 +1,5 @@
 import { useSupplyInbox } from './app/useSupplyInbox';
+import { watchTracking } from './features/citizen/watchTracking';
 import { ResponsiveTable } from './components/ui/ResponsiveTable';
 import { BackLink } from './components/BackLink';
 import { MissionReadyListener } from './app/MissionReadyListener';
@@ -45,7 +46,6 @@ import { donationViews, intakeSteps, missionViews, noticeViews, reportViews, rev
 import { canManageCampaignOperations, hasSystemOperationsGrant, operationsAssetViews } from './auth/operationsScope';
 import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
-import { TrackingProgress } from './features/citizen/TrackingProgress';
 import { normalizeTrackingCode } from './features/citizen/trackingInput';
 import { clearAllSosDrafts } from './features/citizen/sosDraft';
 import { clearAllCountDrafts } from './features/operations/countDraft';
@@ -910,8 +910,6 @@ function Tracking({
 }) {
   const [code, setCode] = useState(initialCode);
   const [data, setData] = useState<ResponseComponents['schemas']['ReporterTracking'] | null>(null);
-  const [updatingSos, setUpdatingSos] = useState(false);
-  useEffect(() => setUpdatingSos(false), [data?.id]);
   const [verified, setVerified] = useState<{ code: string } | null>(null);
   const lookupVersion = useRef(0);
   const [error, setError] = useState('');
@@ -947,6 +945,20 @@ function Tracking({
       });
     return () => { active = false; };
   }, [initialCode, user?.id]);
+  useEffect(() => {
+    if (!verified || busy || !data) return;
+    const version = lookupVersion.current;
+    return watchTracking(
+      () => api<ResponseComponents['schemas']['ReporterTracking']>('response', '/requests/track', {
+        headers: { 'X-Tracking-Code': verified.code },
+      }),
+      result => {
+        if (version !== lookupVersion.current) return;
+        setData(current => current?.id === result.id && current.version <= result.version ? result : current);
+      },
+      verified.code,
+    );
+  }, [verified, busy, data?.id]);
   async function refreshTracking(credentials = verified) {
     if (!credentials) return;
     const version = lookupVersion.current;
@@ -1010,7 +1022,7 @@ function Tracking({
           <p>Nhập mã SOS được cấp khi gửi yêu cầu để xem tiến độ.</p>
           <form onSubmit={lookup} className="form-stack" noValidate>
           <label>
-            <span>Mã SOS <span className="required-mark" aria-hidden="true">*</span></span>
+            <span>Mã SOS</span>
             <input
               required
               name="tracking_code"
@@ -1047,13 +1059,12 @@ function Tracking({
           {error ? <p role="alert" className="notice error">{error}</p> : <p role="status">Đang tải tiến độ SOS…</p>}
         </section>
       )}
-      {data && <TrackingProgress data={data} onBack={initialCode ? onBack : undefined} backLabel={user ? undefined : 'Tra cứu SOS khác'} onUpdate={data.can_supplement && verified ? () => setUpdatingSos(true) : undefined} />}
       {data && verified && (
         <TrackingActions
           key={data.id}
           tracking={data}
-          updating={updatingSos}
-          setUpdating={setUpdatingSos}
+          onBack={initialCode ? onBack : undefined}
+          backLabel={user ? undefined : 'Tra cứu SOS khác'}
           code={verified.code}
           canClaim={Boolean(user && data.can_claim)}
           onUpdated={refreshTracking}
@@ -2067,20 +2078,9 @@ function App() {
               <div className="emergency-bar__track" id="emergency-banner-track">
                 <div className="emergency-bar__group">
                   <span className="emergency-icon" aria-hidden="true">!</span>
-                  <strong>Khẩn cấp? Gọi ngay</strong>
+                  <strong>Tổng đài khẩn cấp quốc gia</strong>
                   <div className="emergency-links">
-                    <a href="tel:113">113 <span>Công an</span></a>
-                    <a href="tel:114">114 <span>Cứu hỏa</span></a>
-                    <a href="tel:115">115 <span>Cấp cứu</span></a>
-                  </div>
-                </div>
-                <div className="emergency-bar__group" aria-hidden="true">
-                  <span className="emergency-icon" aria-hidden="true">!</span>
-                  <strong>Khẩn cấp? Gọi ngay</strong>
-                  <div className="emergency-links">
-                    <a href="tel:113" tabIndex={-1}>113 <span>Công an</span></a>
-                    <a href="tel:114" tabIndex={-1}>114 <span>Cứu hỏa</span></a>
-                    <a href="tel:115" tabIndex={-1}>115 <span>Cấp cứu</span></a>
+                    <a href="tel:112">Gọi 112</a>
                   </div>
                 </div>
               </div>

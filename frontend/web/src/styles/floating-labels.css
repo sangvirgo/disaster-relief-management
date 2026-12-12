@@ -130,3 +130,4 @@
 }
 
 .floating-field--required::before { content: attr(data-floating-label) " *"; }
+.tracking-lookup-card .floating-field--required::before { content: attr(data-floating-label); }

@@ -152,7 +152,7 @@ async function fetchCsrf(): Promise<void> {
   }
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as ErrorEnvelope;
-    throw serverError('identity', response.status, payload, messages.CSRF_INVALID);
+    throw serverError('identity', response.status, payload, messages.IDENTITY_UNAVAILABLE);
   }
   const body = (await response.json()) as { csrf_token: string };
   csrfToken = body.csrf_token;

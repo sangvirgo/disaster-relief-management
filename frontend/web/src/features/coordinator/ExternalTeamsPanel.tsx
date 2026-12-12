@@ -61,9 +61,9 @@ export function ExternalTeamsPanel({ requestId, canReportPosition, onChanged, so
 
   if (!show) return <div className="external-teams-toggle">
     <button type="button" className="external-teams-toggle__button" aria-expanded={false} onClick={() => setExpanded(true)}>
-      <strong>Hiện đội ngoài hệ thống</strong>
-      <span>Quân đội, chính quyền và đội không dùng ứng dụng</span>
+      Hiện đội ngoài hệ thống
     </button>
+    <span>Quân đội, chính quyền và đội không dùng ứng dụng</span>
   </div>;
 
   return <section className="external-teams" aria-labelledby="external-teams-title">

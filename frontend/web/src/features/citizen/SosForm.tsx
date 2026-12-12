@@ -375,30 +375,32 @@ export function SosForm({
   };
   const fieldInvalid = (field: string) =>
     fieldError?.field === field || Boolean(shouldShowClientValidation(attempted, Boolean(touched[field])) && clientErrors[field]);
-  const summaryErrors = Object.entries(clientErrors).filter(([field]) =>
-    !['phone', 'beneficiaryPhone', 'alternatePhone'].includes(field));
   if (created)
     return (
       <section className="card confirmation sos-confirmation" role="status">
-        <div className="sos-confirmation-heading"><span className="sos-confirmation-icon" aria-hidden="true">✓</span><div><span className="eyebrow">Đã gửi thành công</span><h2>Yêu cầu đã được tiếp nhận</h2></div></div>
+        <div className="sos-confirmation-heading">
+          <span className="sos-confirmation-icon" aria-hidden="true">✓</span>
+          <h2>Yêu cầu đã được tiếp nhận</h2>
+        </div>
         <div className="sos-tracking-receipt"><div><span>Mã theo dõi</span><strong>{created.tracking_code}</strong></div><button type="button" className="button secondary" onClick={() => copyReceipt(created.tracking_code)}>Sao chép mã</button></div>
         <p className="sos-confirmation-meta"><span>Trạng thái: <strong>{requestStatusLabel(created.status)}</strong></span><span>Tiếp nhận lúc {timeLabel(created.received_at)}</span></p>
         {created.repeat_sos_warning && <p className="notice warning">Số điện thoại này vừa gửi một SOS gần vị trí trên. Nếu cùng tình huống, hãy cập nhật yêu cầu đã gửi để tránh trùng lặp.</p>}
         <p>
-          Điều phối viên sẽ xác minh và quyết định ưu tiên. Nếu đang nguy hiểm, hãy gọi 113, 114
-          hoặc 115.
+          Lưu mã để theo dõi và cập nhật tình hình. Nếu đang gặp nguy hiểm, hãy <a href="tel:112">gọi 112</a>.
         </p>
         {copyMessage && <p role="status">{copyMessage}</p>}
         {busy && files.length > 0 && <p role="status" className="notice">SOS đã được tiếp nhận. Đang tải tệp minh chứng…</p>}
         {uploadReport && <p role="status" className="notice">{uploadReport}</p>}
-        {onTrack && (
-          <button type="button" className="button" disabled={busy} onClick={() => onTrack(created.tracking_code)}>
-            Theo dõi tiến độ
-          </button>
-        )}
-        <button type="button" className="button secondary" disabled={busy} onClick={() => {
-          discardDraft(); setCreated(null); setUploadReport(''); setCopyMessage('');
-        }}>Gửi SOS khác</button>
+        <div className="sos-confirmation-actions">
+          {onTrack && (
+            <button type="button" className="button" disabled={busy} onClick={() => onTrack(created.tracking_code)}>
+              Theo dõi tiến độ
+            </button>
+          )}
+          <button type="button" className="button secondary" disabled={busy} onClick={() => {
+            discardDraft(); setCreated(null); setUploadReport(''); setCopyMessage('');
+          }}>Gửi SOS khác</button>
+        </div>
       </section>
     );
   return (
@@ -575,7 +577,7 @@ export function SosForm({
           </Card>
           <Card className="sos-step-card" aria-labelledby="sos-contact-title">
             <h2 id="sos-contact-title" className="visually-hidden">Người liên hệ</h2>
-            <label>
+            <label key={mode}>
               {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
               {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
               <input
@@ -702,35 +704,35 @@ export function SosForm({
           {mode === 'PROXY' && (
             <details className="sos-optional">
               <summary>Thông tin báo hộ và liên hệ bổ sung <span>Không bắt buộc</span></summary>
-              <div className="form-grid sos-optional-content">
+              <div className="sos-optional-content sos-proxy-fields" data-static-label>
                 <label>
-                  Quan hệ với gia đình cần hỗ trợ
+                  <span>Quan hệ với người cần giúp</span>
                   <input data-sos-field="relationship" maxLength={101} aria-invalid={fieldInvalid('relationship')} value={relationship}
                     onChange={(e) => { setRelationship(e.target.value); pending.current = null; }} />
                   {fieldMessage('relationship')}
                 </label>
                 <label>
-                  Nguồn thông tin
+                  <span>Nguồn thông tin</span>
                   <input data-sos-field="informationSource" maxLength={501} aria-invalid={fieldInvalid('informationSource')} value={informationSource}
                     onChange={(e) => { setInformationSource(e.target.value); pending.current = null; }} />
                   {fieldMessage('informationSource')}
                 </label>
                 <label>
-                  Thời điểm biết tình hình
+                  <span>Thời điểm biết tình hình</span>
                   <input data-sos-field="situationAt" aria-invalid={fieldInvalid('situationAt')} type="datetime-local" value={situationAt}
                     onChange={(e) => { setSituationAt(e.target.value); pending.current = null; }} />
                   {fieldMessage('situationAt')}
                 </label>
                 <label>
-                  Khả năng liên hệ
-                  <Dropdown value={contactability} onChange={(e) => { setContactability(e.target.value); pending.current = null; }}>
+                  <span>Khả năng liên hệ</span>
+                  <Dropdown aria-label="Khả năng liên hệ" value={contactability} onChange={(e) => { setContactability(e.target.value); pending.current = null; }}>
                     <option value="UNKNOWN">Chưa rõ</option>
                     <option value="REACHABLE">Có thể liên hệ</option>
                     <option value="UNREACHABLE">Không thể liên hệ</option>
                   </Dropdown>
                 </label>
-                <label>
-                  Số điện thoại gia đình cần hỗ trợ
+                <label className="sos-proxy-family">
+                  <span>Số điện thoại gia đình cần hỗ trợ</span>
                   <input data-sos-field="beneficiaryPhone" aria-invalid={fieldInvalid('beneficiaryPhone')}
                     type="tel" inputMode="tel" maxLength={33} value={beneficiaryPhone}
                     onChange={(e) => { setBeneficiaryPhone(e.target.value); pending.current = null; }}
@@ -738,14 +740,14 @@ export function SosForm({
                   {fieldMessage('beneficiaryPhone')}
                 </label>
                 <label>
-                  <span>Tên người liên hệ thay thế{Boolean(alternatePhone.trim()) && <> <span className="required-mark" aria-hidden="true">*</span></>}</span>
+                  <span>Người liên hệ thay thế{Boolean(alternatePhone.trim()) && <> <span className="required-mark" aria-hidden="true">*</span></>}</span>
                   <input data-sos-field="alternateName" aria-invalid={fieldInvalid('alternateName')}
                     maxLength={201} value={alternateName}
                     onChange={(e) => { setAlternateName(e.target.value); pending.current = null; }} />
                   {fieldMessage('alternateName')}
                 </label>
                 <label>
-                  Số điện thoại người liên hệ thay thế
+                  <span>Số điện thoại thay thế</span>
                   <input data-sos-field="alternatePhone" aria-invalid={fieldInvalid('alternatePhone')}
                     type="tel" inputMode="tel" maxLength={33} value={alternatePhone}
                     onChange={(e) => { setAlternatePhone(e.target.value); pending.current = null; }}
@@ -760,20 +762,12 @@ export function SosForm({
           )}
         </div>
       </div>
-      {attempted && summaryErrors.length > 0 && <div className="sos-error-summary" role="alert" aria-labelledby="sos-error-summary-title">
-        <strong id="sos-error-summary-title">Các mục cần kiểm tra</strong>
-        <ul>
-          {summaryErrors.map(([field, message]) => <li key={field}>
-            <button type="button" className="text-button" onClick={() => focusField(field)}>{message}</button>
-          </li>)}
-        </ul>
-      </div>}
       <div className="sos-submit-bar">
         <Button
           type="submit"
           variant="emergency"
           size="lg"
-          disabled={busy}
+          disabled={busy || Object.keys(clientErrors).length > 0}
           loading={busy}
         >
           {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}

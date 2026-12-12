@@ -8,6 +8,7 @@ import {
   RequestEventsQueryDto, ReportOutcomeDto, SupplementRequestDto,
 } from './tracking.dto';
 import { TrackingService } from './tracking.service';
+import { TrackingStream } from './tracking-stream';
 import { noStore, requireIdempotencyKey as idempotencyKey, markIdempotentReplay as replayHeader } from '@c48/technical/http/response-headers';
 
 type TrackingRequest = Request & { idempotencyKey?: string };
@@ -18,7 +19,13 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 
 @Controller('requests')
 export class TrackingController {
-  constructor(private readonly tracking: TrackingService) {}
+  constructor(private readonly tracking: TrackingService, private readonly stream: TrackingStream) {}
+
+  @Get('track/updates')
+  async updates(@Req() request: Request, @Res() response: Response) {
+    const channel = await this.tracking.updateChannel(headerValue(request.headers['x-tracking-code']), request);
+    await this.stream.subscribe(channel, response);
+  }
 
   @Get('track')
   async track(@Req() request: Request, @Res({ passthrough: true }) response: Response) {

@@ -10,6 +10,7 @@ import { displayHandle, displayUsername, label, requestStatusLabel, timeLabel } 
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { normalizeTrackingCode } from './trackingInput';
+import { watchTracking } from './watchTracking';
 
 type OwnedRequest = {
   id: string;
@@ -62,26 +63,33 @@ export function CitizenRequests({
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
     if (statusFilter) params.set('status', statusFilter);
-    const request = searchTerm
+    const read = () => searchTerm
       ? api<OwnedPage>('response', '/requests/mine/search', {
         method: 'POST',
         body: { ...Object.fromEntries(params.entries()), q: searchTerm },
       })
       : api<OwnedPage>('response', `/requests/mine?${params}`);
-    request
+    const apply = (result: OwnedPage) => {
+      setItems(result.items);
+      setNext(result.more ? result.cursor || '' : '');
+      setError('');
+    };
+    let stopWatching: (() => void) | undefined;
+    read()
       .then((result) => {
         if (!active) return;
-        setItems(result.items);
-        setNext(result.more ? result.cursor || '' : '');
+        apply(result);
       })
       .catch((cause) => {
         if (active)
           setError(cause instanceof Error ? cause.message : 'Không thể tải yêu cầu của bạn.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!active) return;
+        setLoading(false);
+        stopWatching = watchTracking(read, apply);
       });
-    return () => { active = false; };
+    return () => { active = false; stopWatching?.(); };
   }, [cursor, revision, searchTerm, statusFilter, user.id]);
 
   function refresh() {

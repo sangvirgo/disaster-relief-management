@@ -3,7 +3,7 @@ import { AutoEvidenceUpload } from '../../components/AutoEvidenceUpload';
 import type { EvidenceMedia } from '../../components/EvidenceGallery';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
-import { MissionRouteMap } from '../../maps/MissionRouteMap';
+import { MissionRouteLegend, MissionRouteMap } from '../../maps/MissionRouteMap';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { confirmAction } from '../../components/confirmAction';
@@ -260,6 +260,13 @@ export function RoutedMissionPanel({
   const overviewRoute = view.initial_route || view.route;
   // While the mission runs only the remaining route is drawn; a finished mission shows everything it covered.
   const displayedRoute = terminal ? overviewRoute : view.route;
+  const routeDistance = displayedRoute && (routeReady || terminal) && (
+    <strong className="mission-route-distance">
+      {terminal && view.route_revision > 1 ? 'Tuyến ban đầu · ' : ''}
+      {(displayedRoute.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km
+      {' · '}khoảng {Math.ceil(displayedRoute.duration_s / 60)} phút
+    </strong>
+  );
   const mapRoute = displayedRoute && {...displayedRoute, stops: (terminal ? view.stops : view.stops.filter(s=>!['COMPLETED','FAILED','CANCELLED'].includes(s.status))).map(s=>({...s.location,sequence:s.sequence,kind:s.kind,status:s.status,current:!terminal && s.id===current?.id}))};
   const closeoutDone = terminal && sosStops.length > 0 && closedStops === sosStops.length;
   const readySupply = supplies.find(s => s.status === 'READY');
@@ -335,21 +342,22 @@ export function RoutedMissionPanel({
   return (
     <section className="mission-planner mission-route-panel" aria-label="Tuyến và tiến độ từng SOS">
       <header className="mission-planner__head">
-        <div>
-          <span className="mission-planner__kind">{view.stops.filter(s=>s.kind==='SOS').length > 1 ? `Nhiệm vụ gộp ${view.stops.filter(s=>s.kind==='SOS').length} SOS` : 'Nhiệm vụ một SOS'}</span>
-          <h3>Tuyến nhiệm vụ</h3>
-        </div>
+        <h3>{view.team?.name || 'Tuyến nhiệm vụ'}</h3>
+        {sosStops.length > 1 && <span>{progress.completed}/{sosStops.length} SOS hoàn thành</span>}
+        {view.team?.leader_name && <span>Đội trưởng: {view.team.leader_name}</span>}
         <span className={`mission-planner__state mission-planner__state--${view.status.toLowerCase()}`}>{labels[view.status]}</span>
       </header>
-      {view.team && <dl className="mission-team-contact">
-        <div><dt>Đội cứu hộ</dt><dd>{view.team.name}</dd></div>
-        {view.team.leader_name && <div><dt>Đội trưởng</dt><dd>{view.team.leader_name}</dd></div>}
-        {view.team.contact_phone && view.team.contact_phone !== view.team.leader_phone && <div><dt>Số điện thoại đội</dt><dd><a href={`tel:${view.team.contact_phone}`}>{view.team.contact_phone}</a></dd></div>}
-        {view.team.leader_phone && <div><dt>Số điện thoại đội trưởng</dt><dd><a href={`tel:${view.team.leader_phone}`}>{view.team.leader_phone}</a></dd></div>}
-      </dl>}
+      {(view.team?.contact_phone || view.team?.leader_phone) && (
+        <div className="mission-team-call">
+          {!terminal && <span>Nếu đội chưa phản hồi, hãy gọi để xác minh tiến độ.</span>}
+          {view.team.contact_phone && view.team.contact_phone !== view.team.leader_phone &&
+            <a href={`tel:${view.team.contact_phone}`}>Gọi đội <strong>{view.team.contact_phone}</strong></a>}
+          {view.team.leader_phone &&
+            <a href={`tel:${view.team.leader_phone}`}>Gọi đội trưởng <strong>{view.team.leader_phone}</strong></a>}
+        </div>
+      )}
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}
       {terminal && !closeoutDone && closedStops > 0 && <p className="mission-closeout-status" role="status">{partialCloseoutMessage(closedStops, sosStops.length, progress.failed, progress.cancelled)}</p>}
-      <MissionProgress stops={view.stops} />
       {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}
       {closeoutMessage && !closeoutDone && <p className="notice" role="status">{closeoutMessage}</p>}
       {terminal && supplies.some(supply => supply.status === 'HANDED_OVER' && supply.lines?.some(line => Number(line.shortfall_quantity) > 0)) && <p className="notice warning" role="status">Chuyến giao đã kết thúc nhưng vẫn còn hàng chưa cấp đủ. Xem số lượng còn thiếu trong chi tiết tuyến và bố trí hỗ trợ tiếp.</p>}
@@ -389,26 +397,15 @@ export function RoutedMissionPanel({
           Tuyến còn lại đã được cập nhật từ vị trí đội.
         </p>
       )}
-      {mapRoute && (routeReady || terminal) && (
-        <>
-          <MissionRouteMap route={mapRoute} teamPosition={terminal ? null : view.team_position} />
-          {!terminal && <p className="muted">{view.team_position
-            ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
-            : 'Đội chưa gửi vị trí.'}</p>}
-          <div className="mission-map-legend">{terminal && <><span>● Hoàn thành</span><span>● Không hoàn thành</span></>}<span>● Chưa xử lý</span>{mapRoute.stops.some(stop => stop.kind === 'WAREHOUSE') && <span>● Kho</span>}</div>
-          <p>
-            {terminal && view.route_revision>1 ? 'Tuyến được giao ban đầu · ' : ''}
-            {(displayedRoute.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}{' '}
-            km · khoảng {Math.ceil(displayedRoute.duration_s / 60)} phút di chuyển
-          </p>
-        </>
-      )}
-      {current && !terminal && (
+      <div className="mission-route-workspace">
+      {!terminal && (current || view.can_manage) && <div className="mission-route-work">
+      {current && (
         <section className="mission-next-stop">
           <div className="mission-next-stop__heading"><div><span className="mission-next-stop__eyebrow">Điểm tiếp theo · {labels[current.status]}</span><h4>
             {current.sequence}.{' '}
             {current.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : current.tracking_code}
-          </h4></div>
+            {current.priority && ` · ${current.priority}`}
+          </h4>{routeDistance}</div>
           <div className="mission-next-stop__actions">
             {current.kind === 'SOS' && current.reporter_contact_phone && (
               <a className="button primary" href={`tel:${current.reporter_contact_phone}`}>
@@ -429,17 +426,14 @@ export function RoutedMissionPanel({
             <p className="mission-next-stop__people">Số người bị ảnh hưởng: <strong>{current.people_affected}</strong></p>
           )}
           {current.description && <p>{current.description}</p>}
-          <p className="muted">
-            Tuyến đường bộ tham khảo, không xác nhận đường đang đi được khi ngập hoặc sạt lở. Đội dùng xuồng cần tự xác định lối tiếp cận an toàn. Thứ tự ghé theo tuyến nhiệm vụ.
-          </p>
         </section>
       )}
-      {view.can_manage && !terminal && (
+      {view.can_manage && (
         <div className="form-stack">
           {view.on_behalf && (
-            <>
+            <div className="mission-reporter-fields" data-static-label>
               <label>
-                Người của đội báo tiến độ
+                <span>Người báo tiến độ</span>
                 <input
                   value={reporter}
                   maxLength={200}
@@ -447,29 +441,29 @@ export function RoutedMissionPanel({
                 />
               </label>
               <label>
-                Hình thức liên lạc
-                <Dropdown value={basis} onChange={(e) => { setBasis(e.target.value); saveTeamReporter(missionId, { name: reporter, basis: e.target.value }); }}>
+                <span>Hình thức liên lạc</span>
+                <Dropdown aria-label="Hình thức liên lạc" value={basis} onChange={(e) => { setBasis(e.target.value); saveTeamReporter(missionId, { name: reporter, basis: e.target.value }); }}>
                   <option value="PHONE">Điện thoại</option>
                   <option value="RADIO">Bộ đàm</option>
                   <option value="IN_PERSON">Trực tiếp</option>
                   <option value="OTHER">Khác</option>
                 </Dropdown>
               </label>
-            </>
+            </div>
           )}
           {current?.kind === 'SOS' && (
             <AutoEvidenceUpload
               key={current.id}
               service="response"
               path={`/missions/${missionId}/evidence?stop_id=${current.id}`}
-              title="Minh chứng tại SOS này"
+              title="Minh chứng"
               items={current.evidence || []}
               disabled={busy}
               onBusyChange={setUploadBusy}
             />
           )}
           {!atWarehouse && <label className="routed-mission-note" data-static-label>
-            <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm / lý do (không bắt buộc khi hoàn thành)'}</span>
+            <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm hoặc lý do'}</span>
             <textarea required={deliveryNoteRequired} aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
               maxLength={deliveryNoteRequired ? 1000 : 2000} value={note} onChange={(e) => setNote(e.target.value)} />
             {deliveryNoteRequired && <small id={deliveryNoteHint}>Ghi rõ người nhận và số lượng hàng đã bàn giao tại điểm SOS. Tối đa 1.000 ký tự.</small>}
@@ -545,8 +539,8 @@ export function RoutedMissionPanel({
               </button>
             )}
           </div>
-          {!atWarehouse && !blocked && !note.trim() && (view.status === 'OFFERED' || current?.status === 'EN_ROUTE' || current?.status === 'ON_SCENE' || view.can_cancel) &&
-            <p className="muted" role="status">Nhập kết quả tại điểm hoặc lý do để dùng các nút đang bị khóa.</p>}
+          {!atWarehouse && !blocked && !note.trim() && !deliveryNoteRequired && (view.status === 'OFFERED' || current?.status === 'EN_ROUTE' || current?.status === 'ON_SCENE' || view.can_cancel) &&
+            <p className="muted" role="status">Cần ghi lý do khi từ chối, báo trở ngại hoặc dừng nhiệm vụ.</p>}
           {atWarehouse && (
             <section className="warehouse-pickup" aria-label="Lấy hàng tại kho">
               <h4>Lấy hàng tại kho</h4>
@@ -587,10 +581,23 @@ export function RoutedMissionPanel({
               )}
             </section>
           )}
-          {current?.kind === 'SOS' && current.status === 'ON_SCENE' && !note.trim() &&
-            <p className="muted" role="status">Nhập kết quả tại điểm để xác nhận hoàn thành và giao hàng tại SOS.</p>}
         </div>
       )}
+      </div>}
+      {mapRoute && (routeReady || terminal) && (
+        <div className="mission-route-map">
+          <div className="mission-route-meta">
+            {(terminal || !current) && routeDistance}
+            <MissionRouteLegend stops={mapRoute.stops} />
+          </div>
+          <MissionRouteMap route={mapRoute} teamPosition={terminal ? null : view.team_position} />
+          {!terminal && <small className="muted">{view.team_position
+            ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
+            : 'Đội chưa gửi vị trí.'}</small>}
+        </div>
+      )}
+      </div>
+      {sosStops.length > 1 && <MissionProgress stops={view.stops} />}
       {supplyHistory.length > 0 && (
         <section className="mission-supply-history">
           <h4>Hàng cứu trợ của nhiệm vụ</h4>

@@ -68,6 +68,12 @@ export class TrackingService {
     private readonly lifecycle: RequestResolutionLifecycleService,
   ) {}
 
+  async updateChannel(code: string | undefined, request: import('express').Request): Promise<string> {
+    if (code === undefined) return `owner:${(await this.sessions.require(request)).userId}`;
+    this.readRateLimiter.assertAllowed(trackingClientIp(request));
+    return `request:${(await this.access.byTrackingCode(code)).id}`;
+  }
+
   async track(
     trackingCode: string | undefined,
     request: import('express').Request,

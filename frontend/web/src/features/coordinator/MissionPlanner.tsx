@@ -206,6 +206,10 @@ export function MissionPlanner<T extends RouteTeam>({
   const chosenTeam = teams?.find((t) => t.team.id === teamId);
   const requiresOverride = Boolean(chosenTeam && !chosenTeam.suggested);
   const overrideReason = requiresOverride ? reason.trim() : '';
+  const teamPanel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (requiresOverride) teamPanel.current?.scrollIntoView({ block: 'nearest' });
+  }, [requiresOverride, teamId]);
   useLayoutEffect(() => () => onRouteChange(null), [onRouteChange]);
   const isPicked = (sos: Sos) => selected.some((s) => s.id === sos.id);
   // Why a SOS cannot join the group; empty when it can (or is already in it).
@@ -279,7 +283,6 @@ export function MissionPlanner<T extends RouteTeam>({
         if (id !== teamId) setReason('');
         setTeamId(id);
         if (team.suggested) void create(team);
-        else document.querySelector('.mission-planner__team')?.scrollIntoView({ block: 'nearest' });
       },
     } : null);
   }, [routed, teams, groupIds, teamId, busy, draftId, selected, anchor.id, onRouteChange]);
@@ -406,8 +409,8 @@ export function MissionPlanner<T extends RouteTeam>({
       />
         </details>
       )}
-      {routed && (
-        <div className="mission-planner__team">
+      {routed && (referenceSos || teams?.length === 0 || requiresOverride) && (
+        <div className="mission-planner__team" ref={teamPanel}>
           {referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
           {teams && !teams.length && <p className="muted">Chưa có đội đủ điều kiện để tính tuyến.</p>}
           {requiresOverride && !overrideReason && <p id={overrideHintId} className="muted" role="status">Nhập lý do chọn đội khác để tính tuyến.</p>}

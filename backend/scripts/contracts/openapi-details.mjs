@@ -1440,6 +1440,7 @@ function routeSecurity(service, routePath, method, operationId) {
   }
   if (service === 'response') {
     if (routePath === '/public/campaigns') return [];
+    if (routePath === '/requests/track/updates') return [{ TrackingCode: [] }, ...sessionSecurity(service, false)];
     if (operationId === 'createSelfRequest') return [
       { TrackingSecret: [] }, ...sessionSecurity(service, true),
     ];
@@ -1957,6 +1958,15 @@ export function applyOpenApiDetails(document, service) {
         }
       }
       applyErrorDetails(document, operation, service, method);
+      if (service === 'response' && routePath === '/requests/track/updates') {
+        operation.summary = 'Stream SOS tracking invalidations';
+        operation.description = 'X-Tracking-Code selects one SOS. Without it, a live session selects the owner list. Read the authorized snapshot after ready or changed.';
+        operation.responses['200'] = {
+          description: 'SSE data frames containing ready or changed. No record content.',
+          content: { 'text/event-stream': { schema: { type: 'string' } } },
+        };
+        continue;
+      }
       if (!operation['x-c48-contract-source']) continue;
       if (detail.summary) operation.summary = detail.summary;
       if (detail.description) operation.description = detail.description;

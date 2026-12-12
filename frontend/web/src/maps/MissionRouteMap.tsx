@@ -9,6 +9,31 @@ import { observeLeafletSize } from './observeLeafletSize';
 
 setWorkerUrl(workerUrl);
 
+const stopStyles = {
+  WAREHOUSE: { color: '#d97706', label: 'Kho' },
+  COMPLETED: { color: '#16a34a', label: 'Hoàn thành' },
+  FAILED: { color: '#dc2626', label: 'Không hoàn thành' },
+  CANCELLED: { color: '#94a3b8', label: 'Đã hủy' },
+  PENDING: { color: '#2563eb', label: 'Chưa xử lý' },
+};
+
+function stopStyle({ kind, status }: { kind: string; status?: string }) {
+  if (kind === 'WAREHOUSE') return stopStyles.WAREHOUSE;
+  if (status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED') return stopStyles[status];
+  return stopStyles.PENDING;
+}
+
+export function MissionRouteLegend({ stops }: { stops: { kind: string; status?: string }[] }) {
+  const entries = new Set(stops.map(stopStyle));
+  return (
+    <div className="mission-map-legend">
+      {Array.from(entries, ({ color, label }) => (
+        <span key={label}><span aria-hidden="true" style={{ color }}>●</span> {label}</span>
+      ))}
+    </div>
+  );
+}
+
 export function MissionRouteMap({
   route,
   teamPosition,
@@ -58,7 +83,7 @@ export function MissionRouteMap({
         radius: point.current ? 12 : 9,
         color: '#fff',
         weight: 2,
-        fillColor: point.kind === 'WAREHOUSE' ? '#d97706' : point.status==='COMPLETED' ? '#16a34a' : point.status==='FAILED' ? '#dc2626' : point.status==='CANCELLED' ? '#94a3b8' : '#2563eb',
+        fillColor: stopStyle(point).color,
         fillOpacity: 1,
       })
         .bindTooltip(label, { permanent: true, direction: point.kind==='WAREHOUSE' ? 'bottom' : 'top' })

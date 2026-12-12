@@ -105,7 +105,7 @@
 }
 
 /* decision */
-.sos-decision { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-primary-border); background: var(--color-primary-bg); }
+.sos-decision { display: grid; container-type: inline-size; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-primary-border); background: var(--color-primary-bg); }
 .sos-decision[data-tone="review"] { border-color: var(--color-warning-border); background: var(--color-warning-bg); }
 .sos-decision__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .sos-decision__eyebrow { margin: 0 0 var(--space-1); font: 600 var(--text-caption) var(--font-family); color: var(--color-text-secondary); }
@@ -468,6 +468,28 @@
 .sos-decision .sos-decision__actions .command-form { margin: 0; padding: 0; border: 0; background: transparent; }
 .sos-decision .sos-decision__actions .button { min-height: 42px; margin: 0; }
 .sos-decision .sos-decision__actions:empty { display: none; }
+.sos-decision[data-tone="ready"] .sos-decision__actions:has(> :nth-child(3)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: stretch;
+  gap: 6px;
+}
+.sos-decision[data-tone="ready"] .sos-decision__actions .command-form {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+.sos-decision[data-tone="ready"] .sos-decision__actions .button {
+  padding: 8px 6px;
+  font-size: clamp(13px, 2.65cqi, 14px);
+  line-height: 18px;
+  text-wrap: balance;
+}
+@container (max-width: 345px) {
+  .sos-decision[data-tone="ready"] .sos-decision__actions:has(> :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* Resubmit as a quiet link-style row at the bottom of the AI panel. */
 .sos-decision__ai .sos-ai-resubmit-row { margin: 0; padding-top: 8px; border-top: 1px solid #ece8fb; }
 .sos-ai-resubmit-row .button.secondary { min-height: 30px; padding: 4px 10px; border-color: #d9d2fb; background: #fff; color: #5b21b6; font-size: 12.5px; }
@@ -558,7 +580,14 @@
 .external-teams { display: grid; gap: 10px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--color-surface-border); border-radius: 12px; background: var(--color-surface-card); }
 .external-teams__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .external-teams__tools { display: flex; flex: none; align-items: center; gap: 8px; }
-.external-teams-toggle { display: flex; justify-content: flex-start; margin-top: 8px; }
+.external-teams-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--color-text-secondary);
+  font: 400 13px/20px var(--font-family);
+}
 .external-teams__head h3 { margin: 0; font-size: 15px; }
 .external-teams__head p { margin: 2px 0 0; font-size: 13px; }
 .external-teams__empty { margin: 0; padding: 12px; border-radius: 10px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 13.5px; }
@@ -841,10 +870,29 @@ dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:h
   .dispatch-table__action :is(.button, .command-form > .button, .sos-action-entry > .button) { white-space: normal; }
 }
 
-/* Outside teams: a full-width opener, an accented card and a marked row for each team that can be assigned now. */
-.external-teams-toggle__button { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 12px 16px; border: 1px dashed #94a3b8; border-radius: 12px; background: var(--color-surface-subtle); color: var(--color-text-primary); font: inherit; cursor: pointer; }
-.external-teams-toggle__button span { color: var(--color-text-secondary); font-size: 13px; }
-.external-teams-toggle__button:hover, .external-teams-toggle__button:focus-visible { border-color: #2563eb; background: #eff6ff; }
+.external-teams-toggle__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-bg);
+  color: var(--color-primary-dark);
+  font: 600 14px/20px var(--font-family);
+  cursor: pointer;
+}
+.external-teams-toggle__button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-bottom: 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.external-teams-toggle__button:hover, .external-teams-toggle__button:focus-visible { border-color: var(--color-primary); }
 .external-teams { border-top: 3px solid #2563eb; box-shadow: 0 6px 18px -14px #0f172a66; }
 .external-teams__table tbody tr:hover > * { background: #f8fbff; }
 .external-teams__table tbody tr.is-assignable > th:first-child { box-shadow: inset 3px 0 0 #16a34a; }
