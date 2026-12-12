@@ -7,13 +7,18 @@
   margin: var(--space-2) 0 0;
   list-style: none;
 }
-.selected-files > li { max-width: 112px; }
+.selected-files > li { flex: 0 0 112px; max-width: 100%; min-width: 0; }
 .selected-files__name { display: block; margin-top: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-body) var(--font-family); }
-.selected-files__preview { position: relative; min-width: 32px; min-height: 32px; }
-.selected-files__preview img.local-media-preview { width: auto; height: auto; max-width: 112px; max-height: 84px; }
+.selected-files__preview {
+  position: relative;
+  height: 84px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+}
+.selected-files__preview .local-media-preview { width: 100%; height: 100%; }
 .selected-files__remove {
   position: absolute;
-  inset: 0 0 auto auto;
+  inset: 4px 4px auto auto;
   display: grid;
   place-items: center;
   width: 32px;
