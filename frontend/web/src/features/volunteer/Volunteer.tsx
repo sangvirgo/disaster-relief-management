@@ -1,4 +1,5 @@
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
+import { Button } from '../../components/ui/Button';
 import { BackLink } from '../../components/BackLink';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
@@ -259,13 +260,14 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
 
   return (
     <section className="card volunteer-notices">
-      {unreadCount > 0 && <button type="button" className="button primary notice-mark-all" onClick={markAllRead} disabled={loading || markingAll || readingIds.length > 0}>
-        {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
-      </button>}
       <Tabs items={[{ id: 'unread', label: 'Chưa đọc' }, { id: 'read', label: 'Đã đọc' }, { id: 'all', label: 'Tất cả' }]}
         value={filter} onChange={value => { setFilter(value as typeof filter); setCursor(''); }} ariaLabel="Trạng thái đọc" idBase="notice-read" />
       <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
-        searchPlaceholder="Mã SOS liên quan" loading={loading || markingAll || readingIds.length > 0} />
+        searchPlaceholder="Mã SOS liên quan" loading={loading || markingAll || readingIds.length > 0}
+        actions={unreadCount > 0 && <Button type="button" variant="secondary" size="sm"
+          loading={markingAll} disabled={loading || readingIds.length > 0} onClick={markAllRead}>
+          {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
+        </Button>} />
       <div role="tabpanel" id="notice-read-tabpanel" aria-labelledby={`notice-read-tab-${filter}`}>
       {error && (
         <p role="alert" className="notice error">

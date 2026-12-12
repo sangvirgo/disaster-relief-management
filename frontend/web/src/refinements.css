@@ -353,7 +353,6 @@
 .volunteer-notices > .notice-page-header { align-items: center; gap: 18px; margin-bottom: 12px; }
 .notice-page-header h2 { margin: 0; }
 .notice-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-.notice-mark-all { min-height: 38px; padding: 8px 13px; font-size: 13px; }
 .notice-filter-tabs { display: flex; align-items: center; gap: 3px; margin: 0; padding: 4px; border: 1px solid #dce5f0; border-radius: 11px; background: #f7f9fc; }
 .notice-filter-tabs button { min-height: 34px; padding: 6px 12px; border: 0; border-radius: 7px; background: transparent; color: #53647b; font-size: 13px; }
 .notice-filter-tabs button.active { background: #fff; color: var(--color-primary-dark); box-shadow: 0 1px 3px #18345320; }

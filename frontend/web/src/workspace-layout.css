@@ -121,4 +121,4 @@ details.suggestion-table__alternatives { display: block; }
 .suggestion-table__alternatives button { display: block; min-height: 44px; padding: 8px 0; font-size: 14px; text-align: left; }
 .dispatch-selection-row .form-stack { max-width: 640px; margin: 8px 0; }
 .donation-nearest > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
-.volunteer-notices > .notice-mark-all { margin-bottom: 12px; min-height: 44px; }
+.volunteer-notices .list-toolbar__actions .button { flex: 0 1 auto; }
