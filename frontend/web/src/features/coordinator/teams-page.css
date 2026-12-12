@@ -38,13 +38,24 @@
 .team-skill-choices .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 620px) { .team-skill-choices { grid-template-columns: 1fr; } }
 .team-table-scroll { overflow-x: auto; border: 1px solid var(--color-surface-border); border-radius: var(--radius-md); }
-.team-table { width: 100%; min-width: 740px; border-collapse: collapse; text-align: left; }
+.team-table { width: 100%; min-width: 840px; table-layout: fixed; border-collapse: collapse; text-align: left; }
 .team-table th, .team-table td { padding: .9rem 1rem; border-bottom: 1px solid var(--color-surface-border); vertical-align: top; }
 .team-table thead { background: var(--color-surface-subtle); }
 .team-table tbody tr:last-child > * { border-bottom: 0; }
-.team-table th:first-child { width: 25%; }
-.team-table td:nth-child(2) { width: 15%; }
-.team-table td:nth-child(3) { width: 18%; }
+.team-table:not(.responsive-table) thead th { white-space: nowrap; }
+.team-table:not(.responsive-table) thead th:nth-child(2) { width: 18%; }
+.team-table:not(.responsive-table) thead th:nth-child(3) { width: 20%; }
+.team-table:not(.responsive-table) thead th:nth-child(4) { width: 9rem; }
+.team-table:not(.responsive-table) thead th:nth-child(5) { width: 16%; }
+.team-table:not(.responsive-table) .team-table-action-head { width: 7rem; }
+.team-table:not(.responsive-table) tbody td:nth-child(4) a {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.team-table:not(.responsive-table) :is(.team-table-action-head, tbody td:last-child) {
+  padding-inline: .5rem;
+  white-space: nowrap;
+}
 .team-table-row { cursor: pointer; }
 .team-table-row:hover, .team-table-row:focus-visible { background: var(--color-primary-bg); outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .team-table-row td small { display: block; margin-top: .35rem; color: var(--color-text-secondary); }

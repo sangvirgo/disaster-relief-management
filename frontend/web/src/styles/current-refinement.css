@@ -81,11 +81,6 @@
 .coordinator-team-list-card .list-filters .filter-bar__select { flex: 0 1 220px; min-width: 155px; }
 .coordinator-team-list-card .list-filters .filter-bar__summary { display: none; }
 .coordinator-team-list-card .filter-bar__clear { flex: 0 0 auto; padding-inline: 8px; }
-.coordinator-team-list-card .team-table { table-layout: auto; }
-.coordinator-team-list-card .team-table th:first-child { width: 28%; }
-.coordinator-team-list-card .team-table td:nth-child(2) { width: 35%; }
-.coordinator-team-list-card .team-table td:nth-child(3) { width: auto; }
-.coordinator-team-list-card .team-table :is(th,td):last-child { width: 1%; white-space: nowrap; padding-left: 8px; padding-right: 12px; }
 .coordinator-team-list-card .team-skill-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .coordinator-team-list-card .team-skill-tags .chip { padding: 3px 8px; font-size: 12px; }
 .sos-detail-split.sos-detail-split--dispatch { display: flex; flex-direction: column; }
