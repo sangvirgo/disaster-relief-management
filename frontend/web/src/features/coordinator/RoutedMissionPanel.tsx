@@ -68,7 +68,7 @@ type Supply = {
   cancel_reason?: string | null;
   version: number;
   warehouse?: { name: string };
-  lines?: { request_id: string; delivered_at?: string; item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
+  lines?: { item_id: string; request_id: string; delivered_at?: string; item_name: string; unit_name: string; reserved_quantity: string; shortfall_quantity: string }[];
   returns?: { request_id: string; status: 'REQUESTED' | 'CONFIRMED' }[];
 };
 const labels: Record<string, string> = {
@@ -89,11 +89,11 @@ const labels: Record<string, string> = {
 function SupplyLines({ lines }: { lines: NonNullable<Supply['lines']> }) {
   if (!lines.length) return <span className="muted">—</span>;
   const amount = (value: string | number) => Number(value).toLocaleString('vi-VN');
-  return <ul className="supply-lines">{lines.map(line => <li key={line.item_name}>
+  return <ul className="supply-lines">{lines.filter(line => Number(line.reserved_quantity) > 0 || Number(line.shortfall_quantity) > 0).map(line => <li key={line.item_id}>
     <span>{line.item_name}</span>
-    <strong>{amount(line.reserved_quantity)} {line.unit_name}</strong>
+    {Number(line.reserved_quantity) > 0 && <strong>{amount(line.reserved_quantity)} {line.unit_name}</strong>}
     {Number(line.shortfall_quantity) > 0
-      ? <em data-short>Thiếu {amount(line.shortfall_quantity)}</em>
+      ? <em data-short>Thiếu {amount(line.shortfall_quantity)} {line.unit_name}</em>
       : <em>Đủ</em>}
   </li>)}</ul>;
 }
@@ -114,6 +114,8 @@ export function RoutedMissionPanel({
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [note, setNote] = useState('');
+  const [secondaryAction, setSecondaryAction] = useState<'DECLINE' | 'FAIL_STOP' | 'CANCEL' | null>(null);
+  const [secondaryNote, setSecondaryNote] = useState('');
   const deliveryNoteHint = useId();
   const [reporter, setReporter] = useState(() => loadTeamReporter(missionId).name || 'Đầu mối của đội');
   const [basis, setBasis] = useState(() => loadTeamReporter(missionId).basis);
@@ -150,7 +152,8 @@ export function RoutedMissionPanel({
     };
   }, [missionId, revision]);
   const current = view?.stops.find((s) => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(s.status));
-  async function act(action: string) {
+  useEffect(() => { setSecondaryAction(null); setSecondaryNote(''); }, [missionId, view?.status, current?.id, current?.status]);
+  async function act(action: string, actionNote = note) {
     if (!view || busy) return;
     setBusy(true);
     setError('');
@@ -158,7 +161,7 @@ export function RoutedMissionPanel({
       action,
       expected_version: view.version,
       ...(current ? { stop_id: current.id } : {}),
-      ...(note.trim() || action === 'COMPLETE_STOP' ? { note: note.trim() || 'Đã hỗ trợ xong tại điểm.' } : {}),
+      ...(actionNote.trim() || action === 'COMPLETE_STOP' ? { note: actionNote.trim() || 'Đã hỗ trợ xong tại điểm.' } : {}),
       ...(view.on_behalf ? { recorded_basis: basis, reported_by: reporter.trim() } : {}),
     };
     try {
@@ -168,6 +171,8 @@ export function RoutedMissionPanel({
         idempotencyKey: commandKey(JSON.stringify(body)),
       });
       setNote('');
+      setSecondaryAction(null);
+      setSecondaryNote('');
       setRevision((n) => n + 1);
       onChange();
     } catch (cause) {
@@ -285,7 +290,7 @@ export function RoutedMissionPanel({
   const pickupStep = pickupComplete ? 2 : readySupply ? 1 : 0;
   const awaitingDelivery = supplies.some(s => s.status === 'HANDED_OVER' && s.lines?.some(line => !line.delivered_at));
   const deliveryNoteRequired = current?.kind === 'SOS' && current.status === 'ON_SCENE' && supplies.some(s =>
-    s.status === 'HANDED_OVER' && s.lines?.some(line => line.request_id === current.request_id && !line.delivered_at));
+    s.status === 'HANDED_OVER' && s.lines?.some(line => line.request_id === current.request_id && Number(line.reserved_quantity) > 0 && !line.delivered_at) && !s.returns?.some(entry => entry.request_id === current.request_id && entry.status === 'CONFIRMED'));
   const supplyTable = view.route?.supply_plan && (
             <section>
               <h4>Hàng cứu trợ theo từng SOS</h4>
@@ -294,7 +299,7 @@ export function RoutedMissionPanel({
                 compact={awaitingDelivery ? [0, 1, -1] : [0, 1]} columns={['SOS', 'Tình trạng', 'Hàng nhận', ...(awaitingDelivery ? ['Thao tác'] : [])]}
                 noun="điểm SOS"
                 empty="Không có yêu cầu hàng."
-                rows={view.route.supply_plan.targets.map((target) => {
+                rows={view.route.supply_plan.targets.filter(target => terminal || atWarehouse || target.request_id === current?.request_id).map((target) => {
                   const receipt = supplies.find(
                     (s) =>
                       (s.request_id === target.request_id || s.lines?.some(line=>line.request_id===target.request_id)) &&
@@ -302,19 +307,20 @@ export function RoutedMissionPanel({
                   );
                   const targetLines=receipt?.lines?.filter(line=>line.request_id===target.request_id) || [];
                   const targetDelivered=targetLines.some(line=>Boolean(line.delivered_at));
+                  const targetReturned = receipt?.returns?.find(entry => entry.request_id === target.request_id);
                   const stop = view.stops.find((s) => s.request_id === target.request_id);
                   return {
                     id: target.request_id,
                     cells: [
                       stop?.tracking_code || 'SOS',
-                      targetDelivered
+                      targetReturned ? (targetReturned.status === 'CONFIRMED' ? 'Kho đã nhận lại hàng' : 'Chờ kho xác nhận trả hàng') : targetDelivered
                         ? 'Đã xác nhận tại SOS'
                         : receipt
                           ? labels[receipt.status]
                           : 'Chưa yêu cầu lấy hàng',
                       <SupplyLines lines={targetLines} />,
                       ...(awaitingDelivery ? [
-                      receipt?.status === 'HANDED_OVER' && !targetDelivered ? (
+                      canSettleSupply && receipt?.status === 'HANDED_OVER' && targetLines.some(line => Number(line.reserved_quantity) > 0) && !targetDelivered && !targetReturned && current?.id === stop?.id && current?.status === 'ON_SCENE' ? (
                         <button
                           className="button secondary small"
                           disabled={
@@ -326,7 +332,7 @@ export function RoutedMissionPanel({
                           }
                           onClick={() => void supplyAction(target, receipt)}
                         >
-                          Xác nhận giao tại SOS
+                          Xác nhận đã giao hàng
                         </button>
                       ) : (
                         '—'
@@ -347,7 +353,7 @@ export function RoutedMissionPanel({
         {view.team?.leader_name && <span>Đội trưởng: {view.team.leader_name}</span>}
         <span className={`mission-planner__state mission-planner__state--${view.status.toLowerCase()}`}>{labels[view.status]}</span>
       </header>
-      {(view.team?.contact_phone || view.team?.leader_phone) && (
+      {view.on_behalf && (view.team?.contact_phone || view.team?.leader_phone) && (
         <div className="mission-team-call">
           {!terminal && <span>Nếu đội chưa phản hồi, hãy gọi để xác minh tiến độ.</span>}
           {view.team.contact_phone && view.team.contact_phone !== view.team.leader_phone &&
@@ -358,7 +364,7 @@ export function RoutedMissionPanel({
       )}
       {closeoutDone && <p className="mission-closeout-status" role="status">✓ Đã kết thúc xử lý · Đã đóng {closedStops} SOS</p>}
       {terminal && !closeoutDone && closedStops > 0 && <p className="mission-closeout-status" role="status">{partialCloseoutMessage(closedStops, sosStops.length, progress.failed, progress.cancelled)}</p>}
-      {(error || loadError) && <p className="notice error" role="alert">{error || loadError}</p>}
+      {(loadError || (error && terminal)) && <p className="notice error" role="alert">{loadError || error}</p>}
       {closeoutMessage && !closeoutDone && <p className="notice" role="status">{closeoutMessage}</p>}
       {terminal && supplies.some(supply => supply.status === 'HANDED_OVER' && supply.lines?.some(line => Number(line.shortfall_quantity) > 0)) && <p className="notice warning" role="status">Chuyến giao đã kết thúc nhưng vẫn còn hàng chưa cấp đủ. Xem số lượng còn thiếu trong chi tiết tuyến và bố trí hỗ trợ tiếp.</p>}
       {cancelledSupply?.cancel_reason && !pickupComplete && !readySupply && <p className="notice warning" role="status">{cancelledPickupNotice(cancelledSupply.cancel_reason)}</p>}
@@ -425,50 +431,12 @@ export function RoutedMissionPanel({
           {current.kind === 'SOS' && typeof current.people_affected === 'number' && (
             <p className="mission-next-stop__people">Số người bị ảnh hưởng: <strong>{current.people_affected}</strong></p>
           )}
-          {current.description && <p>{current.description}</p>}
+          {current.description && <details><summary>Xem tình huống tại điểm này</summary><p>{current.description}</p></details>}
         </section>
       )}
       {view.can_manage && (
         <div className="form-stack">
-          {view.on_behalf && (
-            <div className="mission-reporter-fields" data-static-label>
-              <label>
-                <span>Người báo tiến độ</span>
-                <input
-                  value={reporter}
-                  maxLength={200}
-                  onChange={(e) => { setReporter(e.target.value); saveTeamReporter(missionId, { name: e.target.value, basis }); }}
-                />
-              </label>
-              <label>
-                <span>Hình thức liên lạc</span>
-                <Dropdown aria-label="Hình thức liên lạc" value={basis} onChange={(e) => { setBasis(e.target.value); saveTeamReporter(missionId, { name: reporter, basis: e.target.value }); }}>
-                  <option value="PHONE">Điện thoại</option>
-                  <option value="RADIO">Bộ đàm</option>
-                  <option value="IN_PERSON">Trực tiếp</option>
-                  <option value="OTHER">Khác</option>
-                </Dropdown>
-              </label>
-            </div>
-          )}
-          {current?.kind === 'SOS' && (
-            <AutoEvidenceUpload
-              key={current.id}
-              service="response"
-              path={`/missions/${missionId}/evidence?stop_id=${current.id}`}
-              title="Minh chứng"
-              items={current.evidence || []}
-              disabled={busy}
-              onBusyChange={setUploadBusy}
-            />
-          )}
-          {!atWarehouse && <label className="routed-mission-note" data-static-label>
-            <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm hoặc lý do'}</span>
-            <textarea required={deliveryNoteRequired} aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
-              maxLength={deliveryNoteRequired ? 1000 : 2000} value={note} onChange={(e) => setNote(e.target.value)} />
-            {deliveryNoteRequired && <small id={deliveryNoteHint}>Ghi rõ người nhận và số lượng hàng đã bàn giao tại điểm SOS. Tối đa 1.000 ký tự.</small>}
-          </label>}
-          {!atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
+          {error && <p className="notice error" role="alert">{error}</p>}
           <div className="action-grid routed-mission-actions">
             {view.status === 'OFFERED' ? (
               <>
@@ -481,8 +449,9 @@ export function RoutedMissionPanel({
                 </button>
                 <button
                   className="button secondary"
-                  disabled={blocked || !note.trim()}
-                  onClick={() => void act('DECLINE')}
+                  disabled={blocked}
+                  aria-expanded={secondaryAction === 'DECLINE'}
+                  onClick={() => setSecondaryAction(secondaryAction === 'DECLINE' ? null : 'DECLINE')}
                 >
                   Từ chối nhiệm vụ
                 </button>
@@ -507,40 +476,91 @@ export function RoutedMissionPanel({
                     {routeTravelAction('EN_ROUTE', current.sequence)}
                   </button>
                 )}
-                {current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && (
-                  <button
-                    className="button secondary"
-                    disabled={blocked || !note.trim()}
-                    onClick={() => void act('FAIL_STOP')}
-                  >
-                    Báo cáo gặp trở ngại / Không hoàn thành SOS này
-                  </button>
-                )}
                 {current?.status === 'ON_SCENE' && current.kind === 'SOS' && (
                   <>
                     <button
                       className="button primary"
-                      disabled={blocked}
+                      disabled={blocked || deliveryNoteRequired || Boolean(loadError)}
+                      aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
                       onClick={() => void act('COMPLETE_STOP')}
                     >
                       Hoàn thành SOS này
                     </button>
                   </>
                 )}
+                {current?.kind === 'WAREHOUSE' && current.status === 'ON_SCENE' && pickupComplete && (
+                  <button
+                    className="button primary"
+                    disabled={blocked}
+                    onClick={() => void act('COMPLETE_STOP')}
+                  >
+                    Đã nhận hàng, đi điểm tiếp theo
+                  </button>
+                )}
               </>
             )}
-            {view.can_cancel && !atWarehouse && (
-              <button
-                className="button danger"
-                disabled={busy || uploadBusy || !note.trim()}
-                onClick={() => void act('CANCEL')}
-              >
-                Dừng nhiệm vụ
-              </button>
-            )}
           </div>
-          {!atWarehouse && !blocked && !note.trim() && !deliveryNoteRequired && (view.status === 'OFFERED' || current?.status === 'EN_ROUTE' || current?.status === 'ON_SCENE' || view.can_cancel) &&
-            <p className="muted" role="status">Cần ghi lý do khi từ chối, báo trở ngại hoặc dừng nhiệm vụ.</p>}
+          {deliveryNoteRequired && <p className="notice warning" role="status">Chưa thể báo hoàn thành. Hãy ghi chú và bấm “Xác nhận đã giao hàng” ngay bên dưới.</p>}
+          {view.route?.supply_plan && view.status !== 'OFFERED' && <p className="mission-supply-steps">1 Gửi yêu cầu hàng → 2 Lấy hàng tại kho với mã nhận hàng → 3 Giao hàng cho người dân và bấm “Xác nhận đã giao hàng” → 4 Báo hoàn thành. <strong>Phải bấm “Xác nhận đã giao hàng” thì mới báo hoàn thành được.</strong></p>}
+          {!atWarehouse && current?.status === 'ON_SCENE' && <label className="routed-mission-note" data-static-label>
+            <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm hoặc lý do'}</span>
+            <textarea required={deliveryNoteRequired} aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
+              maxLength={deliveryNoteRequired ? 1000 : 2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            {deliveryNoteRequired && <small id={deliveryNoteHint}>Phải bấm “Xác nhận đã giao hàng” thì mới hoàn thành SOS này được. Ghi rõ người nhận và số lượng hàng đã bàn giao. Tối đa 1.000 ký tự.</small>}
+          </label>}
+          {view.status !== 'OFFERED' && !atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
+          {!atWarehouse && (view.can_cancel || (current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status))) && view.status !== 'OFFERED' && <details className="mission-secondary-actions">
+            <summary>Gặp trở ngại hoặc cần dừng nhiệm vụ?</summary>
+            <div className="button-row">
+              {current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && <button type="button" className="button secondary" disabled={blocked}
+                onClick={() => setSecondaryAction('FAIL_STOP')}>Báo cáo gặp trở ngại / Không hoàn thành SOS này</button>}
+              {view.can_cancel && <button type="button" className="button danger" disabled={busy || uploadBusy}
+                onClick={() => setSecondaryAction('CANCEL')}>Dừng nhiệm vụ</button>}
+            </div>
+          </details>}
+          {secondaryAction && !atWarehouse && <div className="form-stack command-form">
+            <label>Lý do {secondaryAction === 'DECLINE' ? 'từ chối nhiệm vụ' : secondaryAction === 'FAIL_STOP' ? 'không hoàn thành SOS này' : 'dừng nhiệm vụ'} (bắt buộc)
+              <textarea required maxLength={2000} value={secondaryNote} onChange={event => setSecondaryNote(event.target.value)} />
+            </label>
+            <div className="button-row">
+              <button type="button" className="button secondary" disabled={busy} onClick={() => setSecondaryAction(null)}>Quay lại</button>
+              <button type="button" className="button danger" disabled={blocked || !secondaryNote.trim()} onClick={() => void act(secondaryAction, secondaryNote)}>
+                {secondaryAction === 'DECLINE' ? 'Xác nhận từ chối' : secondaryAction === 'FAIL_STOP' ? 'Xác nhận báo cáo trở ngại' : 'Xác nhận dừng nhiệm vụ'}
+              </button>
+            </div>
+          </div>}
+          {view.on_behalf && (
+            <div className="mission-reporter-fields" data-static-label>
+              <label>
+                <span>Người báo tiến độ</span>
+                <input
+                  value={reporter}
+                  maxLength={200}
+                  onChange={(e) => { setReporter(e.target.value); saveTeamReporter(missionId, { name: e.target.value, basis }); }}
+                />
+              </label>
+              <label>
+                <span>Hình thức liên lạc</span>
+                <Dropdown aria-label="Hình thức liên lạc" value={basis} onChange={(e) => { setBasis(e.target.value); saveTeamReporter(missionId, { name: reporter, basis: e.target.value }); }}>
+                  <option value="PHONE">Điện thoại</option>
+                  <option value="RADIO">Bộ đàm</option>
+                  <option value="IN_PERSON">Trực tiếp</option>
+                  <option value="OTHER">Khác</option>
+                </Dropdown>
+              </label>
+            </div>
+          )}
+          {current?.kind === 'SOS' && current.status === 'ON_SCENE' && (
+            <AutoEvidenceUpload
+              key={current.id}
+              service="response"
+              path={`/missions/${missionId}/evidence?stop_id=${current.id}`}
+              title="Minh chứng"
+              items={current.evidence || []}
+              disabled={busy}
+              onBusyChange={setUploadBusy}
+            />
+          )}
           {atWarehouse && (
             <section className="warehouse-pickup" aria-label="Lấy hàng tại kho">
               <h4>Lấy hàng tại kho</h4>
@@ -559,9 +579,7 @@ export function RoutedMissionPanel({
                 {canSettleSupply && <button type="button" className="text-action" disabled={busy} onClick={() => void cancelSupply(readySupply)}>Hủy phiếu lấy hàng</button>}
               </>}
               {view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
-              {pickupComplete && (current.status === 'ON_SCENE'
-                ? <button type="button" className="button primary" disabled={blocked} onClick={() => void act('COMPLETE_STOP')}>Đã nhận hàng, đi điểm tiếp theo</button>
-                : <p className="muted" role="status">Đã nhận hàng. Bấm “{routeTravelAction(current.status, current.sequence)}” để đi tiếp.</p>)}
+              {pickupComplete && current.status !== 'ON_SCENE' && <p className="muted" role="status">Đã nhận hàng. Bấm “{routeTravelAction(current.status, current.sequence)}” để đi tiếp.</p>}
               {(!pickupComplete || view.can_cancel) && (
                 <details className="warehouse-pickup__problem">
                   <summary>Gặp trở ngại tại kho?</summary>
@@ -585,7 +603,7 @@ export function RoutedMissionPanel({
       )}
       </div>}
       {mapRoute && (routeReady || terminal) && (
-        <div className="mission-route-map">
+        <details className="mission-route-map mission-map-details"><summary>Xem bản đồ tuyến nhiệm vụ</summary>
           <div className="mission-route-meta">
             {(terminal || !current) && routeDistance}
             <MissionRouteLegend stops={mapRoute.stops} />
@@ -594,7 +612,7 @@ export function RoutedMissionPanel({
           {!terminal && <small className="muted">{view.team_position
             ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
             : 'Đội chưa gửi vị trí.'}</small>}
-        </div>
+        </details>
       )}
       </div>
       {sosStops.length > 1 && <MissionProgress stops={view.stops} />}
@@ -626,7 +644,7 @@ export function RoutedMissionPanel({
           />
         </section>
       )}
-      <div className="mission-itinerary"><h4>Các điểm trong tuyến</h4><DetailRecordTable
+      <details className="mission-itinerary"><summary>Các điểm trong tuyến</summary><DetailRecordTable
         recordKey={missionId}
         compact={[1, 3, 4, -1]} columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
         noun="điểm"
@@ -646,7 +664,7 @@ export function RoutedMissionPanel({
             s.outcome_note || '—',
           ],
         }))}
-      /></div>
+      /></details>
 
     </section>
   );

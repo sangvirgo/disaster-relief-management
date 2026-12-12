@@ -256,3 +256,52 @@
   font-size: 15px;
   line-height: 1.6;
 }
+
+/* Keep the current action and its delivery step together, before optional context. */
+.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-panel--overview, .volunteer-mission-panel--overview.has-media, .mission-route-workspace) {
+  display: flex;
+  flex-direction: column;
+}
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-work[hidden] { display: none; }
+.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-progress, .supply-panel, .mission-evidence-upload, .mission-route-panel) {
+  font-size: 18px;
+  line-height: 1.6;
+}
+.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-progress > h3, .supply-panel h3, .mission-evidence-upload h4, .mission-next-stop__heading h4) { font-size: 20px; }
+.volunteer-missions-layout .mission-emergency-view .mission-stage-hint { margin: 0; color: #334155; font-size: 16px; }
+.volunteer-missions-layout .mission-emergency-view .mission-progress-buttons { display: grid; grid-template-columns: minmax(0, 1fr); }
+.volunteer-missions-layout .mission-emergency-view .mission-progress-buttons .action-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.volunteer-missions-layout .mission-emergency-view .mission-progress-buttons .button:not(.secondary) { flex-basis: 100%; font-weight: 700; }
+.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-progress .button, .mission-quick-actions__buttons .button, .mission-route-panel .button) {
+  min-height: 48px;
+  font-size: 18px;
+  padding: 12px 18px;
+  white-space: normal;
+}
+.volunteer-missions-layout .mission-emergency-view .mission-quick-actions__destination strong,
+.volunteer-missions-layout .mission-emergency-view .mission-quick-actions__call small { font-size: 16px; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-sidebar {
+  grid-column: auto;
+  grid-row: auto;
+  border: 0;
+  padding: 0 !important;
+  scroll-margin-top: 24px;
+}
+.volunteer-missions-layout .mission-emergency-view summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.volunteer-missions-layout .mission-emergency-view :is(summary, .volunteer-mission-sidebar):focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; }
+.mission-map-details { width: 100%; min-width: 0; }
+.mission-map-details > [role="region"] { height: 240px !important; }
+.mission-supply-steps { margin: 0; font-size: 16px; line-height: 1.7; }
+.volunteer-missions-layout .mission-emergency-view :is(.supply-panel, .mission-route-panel) :is(input, textarea, select) { font-size: 18px; }
+.volunteer-missions-layout .mission-emergency-view :is(.supply-panel small, .mission-evidence-upload small, .routed-mission-note > span, .routed-mission-note small, .auto-evidence__head p, .media-picker__hint) { font-size: 16px; }
+.volunteer-missions-layout .mission-emergency-view :is(details.volunteer-mission-context, .mission-map-details) { display: block; }
+.volunteer-missions-layout .mission-emergency-view .volunteer-mission-context[open] > :not(summary) { margin-top: 12px; }
+.volunteer-missions-layout .mission-emergency-view .mission-upload-control__button { display: inline-flex; align-items: center; min-height: 48px; font-size: 18px; }
+.volunteer-missions-layout .mission-emergency-view :is(.mission-route-work, .mission-source-details) { width: 100%; }
+.volunteer-missions-layout .mission-emergency-view .routed-mission-actions { display: flex; flex-direction: column; align-items: stretch; }
+.volunteer-missions-layout .mission-emergency-view .mission-secondary-actions .button-row { margin-top: 12px; }

@@ -100,7 +100,7 @@ export function MissionEvidenceUpload({ userId, missionId, disabled, onBusyChang
   }
 
   return <section className="mission-evidence-upload" aria-labelledby={`${id}-heading`}>
-    <div className="mission-evidence-upload__heading"><h4 id={`${id}-heading`}>Minh chứng hiện trường</h4><small>Chọn tệp để tự tải lên · JPEG, PNG hoặc MP4</small></div>
+    <div className="mission-evidence-upload__heading"><h4 id={`${id}-heading`}>Minh chứng hiện trường</h4><small>Thêm ảnh hoặc video tại hiện trường; tệp được tự động tải lên.</small></div>
     <label className="mission-upload-control" data-static-label>
       <input type="file" multiple accept="image/jpeg,image/png,video/mp4" disabled={disabled || working || loading}
         aria-label="Thêm ảnh hoặc video minh chứng" aria-describedby={`${id}-hint`}

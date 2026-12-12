@@ -9,8 +9,8 @@ import { SupplyGapInbox } from './SupplyGapInbox';
 import '../supply/compact-operations.css';
 
 /**
- * Operations: stock shortages and the goods catalog. SOS needs are not shown here (2026-11-26): teams ask for goods from
- * their mission, and the shortage warnings already aggregate what campaigns still need per warehouse.
+ * Operations: warehouse shortage aggregates, including live team-request shortfalls, and the goods catalog.
+ * Individual SOS and mission records stay in their authorized workspaces.
  */
 export function SupplyGapsPage({ user }: { user: Me }) {
   const canManage = roles(user).has('OPERATIONS_MANAGER');

@@ -146,6 +146,7 @@ export function SupplyQueuePage({ userId, pendingReturns, canBrowseWarehouses }:
           )}
         </ListFilters>
         {status === 'READY' && <p className="supply-queue__hint"><span aria-hidden="true">ⓘ</span> Soạn sẵn hàng theo từng dòng. Khi đội đến, bấm <strong>Giao hàng</strong> và nhập mã 6 số đội trưởng đọc. Dòng viền đỏ là yêu cầu sắp hết hạn giữ hàng.</p>}
+        <p className="supply-queue__hint">Danh sách này chỉ hiện hàng kho đã giữ để giao cho đội. Phần hàng còn thiếu được theo dõi tại mục “Thiếu hàng và danh mục”, không nằm trong số lượng bàn giao. {canBrowseWarehouses && <a href="?workspace=operations&page=supply&section=gaps">Xem cảnh báo thiếu hàng</a>}</p>
         {error && <p className="notice error" role="alert">{error}</p>}
         <div>
           {loading && rows.length === 0 ? <Skeleton rows={4} /> : rows.length === 0 && !error ? (
@@ -241,6 +242,7 @@ function HandOverDialog({ row, onClose, onDone, onStale }: { row: SupplyQueueRow
         <div className="supply-dialog__goods"><h3>Hàng bàn giao</h3><ul className="supply-card__items">
           {row.lines.map((line) => <li key={line.item_id}><span>{line.item_name}</span><strong>{quantityText(line.quantity, line.unit_name, line.item_id)}</strong></li>)}
         </ul></div>
+        <p className="muted">Chỉ bàn giao số hàng đã giữ ở trên. Xem mục “Thiếu hàng và danh mục” để xử lý nhu cầu chưa được cấp đủ.</p>
         <div className="supply-pickup-field" data-static-label>
           <label htmlFor={codeId}>Mã nhận hàng của đội</label>
           <p id={`${codeId}-hint`}>Nhờ đội trưởng đọc mã 6 số trong nhiệm vụ.</p>

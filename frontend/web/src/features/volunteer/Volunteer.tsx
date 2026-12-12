@@ -310,12 +310,15 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
   const [missionDetailTab, setMissionDetailTab] = useUrlView('mission_tab', missionDetailViews, 'overview');
   const [missionSelectionRevision, setMissionSelectionRevision] = useState(0);
   const [missionDetail, setMissionDetail] = useState<MissionDetail | null>(null);
+  const missionSupplyRef = useRef<HTMLDivElement | null>(null);
+  const missionActionRef = useRef<HTMLDivElement | null>(null);
   const missionCardRef = useRef<HTMLElement | null>(null);
   const missionListRef = useRef<HTMLElement | null>(null);
   const missionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const teamHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [missionLoading, setMissionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
+  const [supplyCompletion, setSupplyCompletion] = useState<{ missionId: string; blocked: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Form states for mission actions
@@ -684,6 +687,12 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
         commandKeyRef.current = null;
         setRevision((value) => value + 1);
       }
+      if (cause instanceof ApiError && ['ROUTE_DELIVERY_REQUIRED', 'UNSETTLED_ISSUED_GOODS', 'ROUTE_PICKUP_REQUIRED'].includes(cause.code)) {
+        missionSupplyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        missionSupplyRef.current?.focus({ preventScroll: true });
+      } else {
+        missionActionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       setActionMessage(
         cause instanceof Error
           ? cause.message
@@ -789,6 +798,14 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
   }
   const activeMission = !missionId ? null : missionDetail?.id === missionId ? missionDetail : selectedMission?.id === missionId ? selectedMission : null;
   const canManageMission = activeMission?.can_manage_mission === true;
+  const appMission = missionDetail?.id === activeMission?.id && missionDetail?.team.reporting_mode === 'APP';
+  const completionBlocked = Boolean(appMission && (supplyCompletion?.missionId !== activeMission?.id || supplyCompletion?.blocked));
+  const missionStageHint = activeMission?.status === 'OFFERED' ? 'Kiểm tra điểm đến và liên hệ người báo, sau đó tiếp nhận hoặc từ chối nhiệm vụ.'
+    : activeMission?.status === 'ACCEPTED' ? appMission && ['COMBINED', 'DELIVERY'].includes(activeMission.mission_kind || '')
+      ? 'Chuẩn bị xuất phát. Gửi yêu cầu hàng và kiểm tra kho nhận hàng bên dưới.'
+      : 'Chuẩn bị xuất phát đến điểm SOS. Đội tự chuẩn bị phương tiện và vật tư cần thiết.'
+      : activeMission?.status === 'EN_ROUTE' ? 'Di chuyển an toàn đến điểm SOS. Khi đã đến nơi, bấm “Đã tới hiện trường”.'
+        : 'Hỗ trợ người dân tại hiện trường, xác nhận giao hàng nếu có, rồi báo cáo kết quả.';
   const currentDraftScope = activeMission && canManageMission ? JSON.stringify([currentUserId, activeMission.id, activeMission.status]) : '';
   useEffect(() => {
     if (!activeMission || !canManageMission || draftScope === currentDraftScope) return;
@@ -796,7 +813,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
     setOutcomeNote(draft?.outcome ?? '');
     setProgressNote(draft?.progress ?? '');
     setDeclineReason(draft?.decline ?? '');
-    setShowCompleteForm(draft ? draft.action === 'complete' : activeMission.status === 'ON_SCENE');
+    setShowCompleteForm(draft?.action === 'complete');
     setShowFailForm(draft?.action === 'fail');
     setShowDeclineForm(draft?.action === 'decline');
     setDraftRestored(Boolean(draft));
@@ -1180,11 +1197,6 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   <MissionQuickActions coordinates={situationLocation?.coordinates as [number, number] | undefined} directionsUrl={directionsUrl}
                     reporterPhone={activeMission.reporter_contact_phone} beneficiaryPhone={activeMission.beneficiary_contact_phone} />
                 </div>
-                {directionsUrl && <MissionRouteMap route={{ stops: [{
-                  longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
-                  latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
-                }] }} />}
-                {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {canManageMission && hasMissionDraft && <div className="mission-draft-notice" role="status">
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>
                   <button type="button" className="button secondary small" disabled={busy} onClick={async () => { if (await confirmAction('Bỏ ghi chú nhiệm vụ chưa gửi?')) clearMissionForm(); }}>Bỏ bản nháp</button>
@@ -1206,8 +1218,10 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 >
                 <div className="volunteer-mission-work" hidden={missionDetailTab !== 'overview'}>
                 {['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) ? (
-                <div hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
-                  <h3>{canManageMission ? 'Thao tác nhiệm vụ' : 'Tiến độ nhiệm vụ'}</h3>
+                <div ref={missionActionRef} hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
+                  <h3>{label(activeMission.status)} · {canManageMission ? 'Việc cần làm' : 'Tiến độ nhiệm vụ'}</h3>
+                  <p className="mission-stage-hint">{missionStageHint}</p>
+                  {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
                 {!canManageMission && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) && (
                   <p className="notice">
                     Bạn có thể xem nhiệm vụ và minh chứng. Đội trưởng phụ trách tiếp nhận, cập nhật tiến độ và báo cáo kết quả.
@@ -1226,6 +1240,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     </button>
                     <button
                       className="button secondary"
+                      aria-expanded={showDeclineForm}
                       disabled={busy || evidencePending || missionLoading}
                       onClick={() => setShowDeclineForm(!showDeclineForm)}
                     >
@@ -1297,7 +1312,8 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     {activeMission.status === 'ON_SCENE' && (
                       <button
                         className="button"
-                        disabled={busy || evidencePending || missionLoading}
+                        disabled={busy || evidencePending || missionLoading || completionBlocked}
+                        aria-describedby={completionBlocked ? 'mission-delivery-required' : undefined}
                         onClick={() => {
                           setShowCompleteForm(true);
                           setShowFailForm(false);
@@ -1320,14 +1336,30 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 )}
 
                 </div>}
-                {canManageMission && showCompleteForm && activeMission.status === 'ON_SCENE' && (
+                {canManageMission && activeMission.status === 'ON_SCENE' && completionBlocked && <p id="mission-delivery-required" className="notice warning" role="status">Chưa thể báo hoàn thành. Kiểm tra hàng cứu trợ ngay bên dưới: nếu đã nhận hàng, hãy ghi chú và bấm “Xác nhận đã giao hàng”. Nếu không thể giao, yêu cầu trả hàng và chờ kho xác nhận.
+                  {' '}<button type="button" className="text-action" onClick={() => {
+                    missionSupplyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    missionSupplyRef.current?.focus({ preventScroll: true });
+                  }}>Đến phần hàng cứu trợ</button>
+                </p>}
+                {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
+                  <div ref={missionSupplyRef} tabIndex={-1} className="volunteer-mission-tab-content volunteer-mission-sidebar">
+                    {activeMission.status !== 'OFFERED' && missionDetail?.id === activeMission.id && missionDetail.team.reporting_mode === 'APP' && (
+                      <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id}
+                        missionStatus={activeMission.status} showDeliverySteps={activeMission.mission_kind === 'COMBINED' || activeMission.mission_kind === 'DELIVERY'} onCompletionChange={setSupplyCompletion} collapseOptionalRequest={activeMission.mission_kind === 'RESCUE'} />
+                    )}
+                    {!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
+                  </div>
+                )}
+
+                {canManageMission && showCompleteForm && activeMission.status === 'ON_SCENE' && !completionBlocked && (
                   <form
                     className="form-stack command-form"
                     noValidate
                     onSubmit={(e) => {
                       e.preventDefault();
                       setMissionFormAttempted((current) => ({ ...current, outcome: true }));
-                      if (outcomeNoteError) return;
+                      if (outcomeNoteError || completionBlocked) return;
                       transitionMission(activeMission, 'COMPLETED', { outcome_note: outcomeNote });
                     }}
                   >
@@ -1349,7 +1381,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                       />
                       {(missionFormAttempted.outcome || missionFormTouched.outcome) && outcomeNoteError && <small id="mission-outcome-note-error" className="field-error" role="alert">{outcomeNoteError}</small>}
                     </label>
-                    <button className="button" disabled={busy || evidencePending || Boolean(outcomeNoteError)}>
+                    <button className="button" disabled={busy || evidencePending || Boolean(outcomeNoteError) || completionBlocked}>
                       Xác nhận hoàn thành nhiệm vụ
                     </button>
                   </form>
@@ -1390,11 +1422,10 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   </form>
                 )}
 
-                {canManageMission && ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) &&
+                {canManageMission && activeMission.status === 'ON_SCENE' &&
                   <MissionEvidenceUpload key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} disabled={busy}
                     onBusyChange={setEvidencePending} onUnsentChange={setEvidenceUnsent} onSaved={() => setRevision(value => value + 1)} />}
 
-                {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>}
                 </div>
                 ) : (
                   <section className={`mission-result-summary${activeMission.status === 'COMPLETED' ? '' : ' mission-result-summary--neutral'}`} aria-label="Kết quả nhiệm vụ">
@@ -1406,10 +1437,21 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   </section>
                 )}
 
+                {missionDetailTab === 'overview' && directionsUrl && <details className="mission-map-details"><summary>Xem bản đồ hiện trường</summary><MissionRouteMap route={{ stops: [{
+                  longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
+                  latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
+                }] }} /></details>}
+                {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && (
+                  <div ref={missionSupplyRef} tabIndex={-1}>
+                    {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
+                    {missionDetail?.team.reporting_mode === 'APP' && <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id} missionStatus={activeMission.status} />}
+                  </div>
+                )}
                 {missionDetailTab === 'overview' && (
                 <div className="volunteer-mission-tab-content volunteer-mission-main">
-                <div className="volunteer-mission-context">
-                  <div className="mission-brief-heading"><h3>Thông tin nhiệm vụ &amp; tình huống</h3>
+                <details className="volunteer-mission-context">
+                  <summary>Thông tin nhiệm vụ &amp; tình huống</summary>
+                  <div className="mission-brief-heading">
                   {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
                   <dl className="volunteer-team-facts volunteer-mission-overview-grid">
                     <div>
@@ -1449,19 +1491,9 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     })}
                     {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
                   </div>
-                  {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường bên dưới dùng vị trí lúc giao nhiệm vụ.</p>}
+                  {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường dùng vị trí lúc giao nhiệm vụ.</p>}
+                </details>
                 </div>
-                </div>
-                )}
-
-                {missionDetailTab === 'overview' && (activeMission.status !== 'OFFERED' || (!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status))) && (
-                  <div className="volunteer-mission-tab-content volunteer-mission-sidebar">
-                    {activeMission.status !== 'OFFERED' && missionDetail?.id === activeMission.id && missionDetail.team.reporting_mode === 'APP' && (
-                      <MissionSupplyPanel key={`${currentUserId}:${activeMission.id}`} userId={currentUserId} missionId={activeMission.id}
-                        missionStatus={activeMission.status} collapseOptionalRequest={activeMission.mission_kind === 'RESCUE'} />
-                    )}
-                    {!directionsUrl && !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && <p className="notice warning">Chưa có vị trí hiện trường. Liên hệ điều phối viên trước khi di chuyển.</p>}
-                  </div>
                 )}
 
                 {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && (
@@ -1470,12 +1502,12 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 </div>
 
                 {missionDetailTab === 'overview' && requestEvidence.length > 0 && (
-                  <aside className="volunteer-mission-media-col">
+                  <details className="volunteer-mission-media-col mission-source-details"><summary>Xem ảnh và video từ SOS</summary>
                     <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS">
                       <div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Hiện trường người báo</small></div>
                       <EvidenceGallery items={requestEvidence} />
                     </section>
-                  </aside>
+                  </details>
                 )}
 
                 {missionDetailTab === 'history' && <div className="volunteer-mission-tab-content volunteer-mission-history">

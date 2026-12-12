@@ -42,3 +42,22 @@ test('web delivery forms mark the note as required and explain when it is needed
   assert.match(route, /<textarea required=\{deliveryNoteRequired\}/);
   assert.match(route, /Ghi chú bàn giao \(bắt buộc để xác nhận giao hàng\)/);
 });
+
+test('mission work precedes collapsed context and only on-scene teams upload field evidence', () => {
+  const volunteer = source('../src/features/volunteer/Volunteer.tsx');
+  assert.ok(volunteer.indexOf('ref={missionActionRef}') < volunteer.indexOf('<summary>Xem bản đồ hiện trường'));
+  assert.ok(volunteer.indexOf('ref={missionSupplyRef}', volunteer.indexOf('ref={missionActionRef}')) < volunteer.indexOf('<summary>Thông tin nhiệm vụ'));
+  assert.match(volunteer, /activeMission.status === 'ON_SCENE' &&\s*<MissionEvidenceUpload/);
+  assert.match(volunteer, /disabled=\{busy \|\| evidencePending \|\| missionLoading \|\| completionBlocked\}/);
+  assert.match(volunteer, /onCompletionChange=\{setSupplyCompletion\}/);
+});
+
+test('supply delivery is hidden before arrival and zero goods do not hide shortages', () => {
+  const supply = source('../src/features/supply/MissionSupplyPanel.tsx');
+  assert.match(supply, /missionStatus === 'ON_SCENE' && <Button[^\n]*Xác nhận đã giao hàng/);
+  assert.match(supply, /reserved_quantity\) > 0\)\.map/);
+  assert.match(supply, /function ShortfallNotice[\s\S]*shortfall_quantity\) > 0/);
+  const route = source('../src/features/coordinator/RoutedMissionPanel.tsx');
+  assert.match(route, /current\?\.status === 'ON_SCENE' \? \(/);
+  assert.match(route, /disabled=\{blocked \|\| deliveryNoteRequired \|\| Boolean\(loadError\)\}/);
+});

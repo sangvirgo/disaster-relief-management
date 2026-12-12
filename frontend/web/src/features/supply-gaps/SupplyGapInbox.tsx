@@ -239,6 +239,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
           onOpenGap={(id, accept) => { setNotice(''); setAction(accept ? 'accept' : null); setSelectedId(id); }} />{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} title="Tính lại cảnh báo thiếu hàng theo tồn kho hiện tại" onClick={()=>void refreshGaps()}>
           <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3v3.5h-3.5" /></svg>
           {refreshing ? 'Đang cập nhật…' : 'Cập nhật cảnh báo'}</button>}</>} />
+      <p className="notice">Cảnh báo tổng hợp nhu cầu và nguồn hàng theo kho, bao gồm phần chưa cấp đủ trong phiếu yêu cầu hàng của đội. Số “Còn thiếu” là tổng hợp, có thể khác số thiếu của một phiếu. Nếu vừa gửi phiếu, bấm “Cập nhật cảnh báo” để lấy số liệu mới.</p>
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
