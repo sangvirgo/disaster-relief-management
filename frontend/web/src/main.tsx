@@ -2047,7 +2047,7 @@ function App() {
                   <span className="emergency-icon" aria-hidden="true">!</span>
                   <strong>Tổng đài khẩn cấp quốc gia</strong>
                   <div className="emergency-links">
-                    <a href="tel:112">Gọi 112</a>
+                    <a href="tel:113">Gọi 113</a>
                   </div>
                 </div>
               </div>

@@ -384,7 +384,7 @@ export function SosForm({
         <p className="sos-confirmation-meta"><span>Trạng thái: <strong>{requestStatusLabel(created.status)}</strong></span><span>Tiếp nhận lúc {timeLabel(created.received_at)}</span></p>
         {created.repeat_sos_warning && <p className="notice warning">Số điện thoại này vừa gửi một SOS gần vị trí trên. Nếu cùng tình huống, hãy cập nhật yêu cầu đã gửi để tránh trùng lặp.</p>}
         <p>
-          Lưu mã để theo dõi và cập nhật tình hình. Nếu đang gặp nguy hiểm, hãy <a href="tel:112">gọi 112</a>.
+          Lưu mã để theo dõi và cập nhật tình hình. Nếu cần công an hỗ trợ khẩn cấp, hãy <a href="tel:113">gọi 113</a>.
         </p>
         {copyMessage && <p role="status">{copyMessage}</p>}
         {busy && files.length > 0 && <p role="status" className="notice">SOS đã được tiếp nhận. Đang tải tệp minh chứng…</p>}
