@@ -15,6 +15,11 @@ import { timeLabel } from '../../i18n/labels';
 import './mission-planner.css';
 
 type Stop = {
+  deferred_supply?: boolean;
+  followup_status?: string | null;
+  supply_pending?: boolean;
+  delivery_only?: boolean;
+  needs_rescue?: boolean;
   work_cycle?: number;
   request_work_cycle?: number;
   request_status?: string;
@@ -262,14 +267,32 @@ export function RoutedMissionPanel({
   const sosStops = view.stops.filter(s=>s.kind==='SOS');
   const closableStops = sosStops.filter(s=>s.status==='COMPLETED');
   const isClosed = (stop: Stop) => stop.request_status==='CLOSED' && stop.request_work_cycle===stop.work_cycle;
-  const openClosableStops = closableStops.filter(s=>!isClosed(s));
+  const openClosableStops = closableStops.filter(s=>!isClosed(s) && !s.deferred_supply);
   const closedStops = sosStops.filter(isClosed).length;
   const overviewRoute = view.initial_route || view.route;
+  const taskAt = (stop: Stop) => {
+    if (stop.kind === 'WAREHOUSE') return 'Lấy hàng';
+    if (stop.deferred_supply) {
+      if (stop.status !== 'COMPLETED') return 'Cứu người trước · giao hàng sau';
+      const action = stop.delivery_only || stop.needs_rescue === false ? 'Giao một phần' : 'Đã cứu hộ';
+      if (stop.work_cycle !== stop.request_work_cycle) return action + ' · Chu kỳ trước';
+      if (stop.followup_status === 'COMPLETED' && stop.supply_pending === false) return action + ' · Đã giao bổ sung';
+      if (['CLOSED', 'RESOLVED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(stop.request_status ?? ''))
+        return action + ' · Đã kết thúc hỗ trợ';
+      if (stop.followup_status === 'OFFERED') return action + ' · Chờ đội nhận giao bổ sung';
+      if (['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(stop.followup_status ?? '')) return action + ' · Đang giao bổ sung';
+      return action + ' · Chờ giao bổ sung';
+    }
+    if (stop.delivery_only) return 'Giao hàng bổ sung';
+    if (overviewRoute?.supply_plan?.targets.some(t => t.request_id === stop.request_id))
+      return stop.needs_rescue ? 'Cứu người và giao hàng' : 'Giao hàng';
+    return stop.needs_rescue ? 'Cứu người' : 'Hỗ trợ tại điểm';
+  };
   // While the mission runs only the remaining route is drawn; a finished mission shows everything it covered.
   const displayedRoute = terminal ? overviewRoute : view.route;
   const routeDistance = displayedRoute && (routeReady || terminal) && (
     <strong className="mission-route-distance">
-      {terminal && view.route_revision > 1 ? 'Tuyến ban đầu · ' : ''}
+      {view.route_revision > 1 ? (terminal ? 'Tuyến ban đầu · ' : 'Tuyến đã cập nhật · ') : 'Toàn tuyến · '}
       {(displayedRoute.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km
       {' · '}khoảng {Math.ceil(displayedRoute.duration_s / 60)} phút
     </strong>
@@ -453,7 +476,7 @@ export function RoutedMissionPanel({
                       aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
                       onClick={() => void act('COMPLETE_STOP')}
                     >
-                      Hoàn thành SOS này
+                      Hoàn thành điểm {current.sequence}
                     </button>
                   </>
                 )}
@@ -471,23 +494,30 @@ export function RoutedMissionPanel({
         </>}
         {current && <>
             {current.kind === 'SOS' && current.reporter_contact_phone && (
-              <a className="button secondary" href={`tel:${current.reporter_contact_phone}`}>
+              <a className="button secondary mission-call" href={`tel:${current.reporter_contact_phone}`}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7 3H4a2 2 0 0 0-2 2c.5 9 8 16.5 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a15 15 0 0 1-7-7l2-2z" />
+                </svg>
                 Gọi người báo {current.reporter_contact_phone}
               </a>
             )}
             <a
-              className="button secondary"
+              className="button secondary mission-directions"
+              aria-label="Chỉ đường đến đây bằng Google Maps (mở thẻ mới)"
               target="_blank"
               rel="noopener noreferrer"
               href={`https://www.google.com/maps/dir/?api=1${(view.team_position ?? view.route?.origin) ? `&origin=${(view.team_position ?? view.route!.origin!).latitude},${(view.team_position ?? view.route!.origin!).longitude}` : ''}&destination=${current.location.latitude},${current.location.longitude}&travelmode=driving`}
             >
-              Chỉ đường đến đây ↗
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2 22 12 12 22 2 12Z" /><path d="M9 15v-3a1 1 0 0 1 1-1h6m-2.5-2.5L16 11l-2.5 2.5" />
+              </svg>
+              Chỉ đường
             </a>
         </>}
         {view.can_manage && !atWarehouse && view.status !== 'OFFERED' && <>
-          {current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && <button type="button" className="button secondary" disabled={blocked}
+          {current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && <button type="button" className="button secondary mission-obstacle" disabled={blocked}
             onClick={() => setSecondaryAction('FAIL_STOP')}>Báo trở ngại</button>}
-          {view.can_cancel && <button type="button" className="button danger" disabled={busy || uploadBusy}
+          {view.can_cancel && <button type="button" className="button danger mission-stop-action" disabled={busy || uploadBusy}
             onClick={() => setSecondaryAction('CANCEL')}>Dừng nhiệm vụ</button>}
         </>}
       </div>}
@@ -496,7 +526,7 @@ export function RoutedMissionPanel({
       {!terminal && (current || view.can_manage) && <div className="mission-route-work">
       {current && (
         <section className="mission-next-stop">
-          <div className="mission-next-stop__heading"><div><span className="mission-next-stop__eyebrow">Điểm tiếp theo · {labels[current.status]}</span><h4>
+          <div className="mission-next-stop__heading"><div><span className="mission-next-stop__eyebrow">{taskAt(current)} · {labels[current.status]}</span><h4>
             {current.sequence}.{' '}
             {current.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : current.tracking_code}
             {current.priority && ` · ${current.priority}`}
@@ -514,12 +544,11 @@ export function RoutedMissionPanel({
         <div className="form-stack">
           {error && <p className="notice error" role="alert">{error}</p>}
           {deliveryNoteRequired && <p className="notice warning" role="status">Chưa thể báo hoàn thành. Hãy ghi chú và bấm “Xác nhận đã giao hàng” ngay bên dưới.</p>}
-          {view.route?.supply_plan && view.status !== 'OFFERED' && <p className="mission-supply-steps">1 Gửi yêu cầu hàng → 2 Lấy hàng tại kho với mã nhận hàng → 3 Giao hàng cho người dân và bấm “Xác nhận đã giao hàng” → 4 Báo hoàn thành. <strong>Phải bấm “Xác nhận đã giao hàng” thì mới báo hoàn thành được.</strong></p>}
           {!atWarehouse && current?.status === 'ON_SCENE' && <label className="routed-mission-note" data-static-label>
             <span>{deliveryNoteRequired ? 'Ghi chú bàn giao (bắt buộc để xác nhận giao hàng)' : 'Kết quả tại điểm hoặc lý do'}</span>
             <textarea required={deliveryNoteRequired} aria-describedby={deliveryNoteRequired ? deliveryNoteHint : undefined}
               maxLength={deliveryNoteRequired ? 1000 : 2000} value={note} onChange={(e) => setNote(e.target.value)} />
-            {deliveryNoteRequired && <small id={deliveryNoteHint}>Phải bấm “Xác nhận đã giao hàng” thì mới hoàn thành SOS này được. Ghi rõ người nhận và số lượng hàng đã bàn giao. Tối đa 1.000 ký tự.</small>}
+            {deliveryNoteRequired && <small id={deliveryNoteHint}>Ghi người nhận và số lượng đã giao, tối đa 1.000 ký tự.</small>}
           </label>}
           {view.status !== 'OFFERED' && !atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
           {secondaryAction && !atWarehouse && <div className="form-stack command-form">
@@ -658,7 +687,7 @@ export function RoutedMissionPanel({
           id: s.id,
           cells: [
             s.sequence,
-            s.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : s.tracking_code || 'SOS',
+            s.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : <div className="mission-stop-contact"><strong>{s.tracking_code || 'SOS'}</strong><span>{taskAt(s)}</span></div>,
             s.priority || '—',
             <span className="stop-state" data-status={s.status}>{labels[s.status]}</span>,
             s.kind === 'SOS' ? <div className="mission-stop-contact">

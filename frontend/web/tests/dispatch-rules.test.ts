@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockedBySecondP1, hasCompletedMissionInCycle, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
+import { hasCompletedMissionInCycle, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
 
 const delivery = { campaign_id: 'c', needs_rescue: false, needs_relief_supplies: true };
 const rescue = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: false };
@@ -13,12 +13,6 @@ test('routes every SOS in a campaign unless a single one is offered directly', (
     assert.equal(usesRoute(sos, 2, true), true);
     assert.equal(usesRoute({ ...sos, campaign_id: null }, 1, false), false);
   }
-});
-
-test('allows one P1 per mission', () => {
-  assert.equal(blockedBySecondP1([{ priority: 'P1' }], { priority: 'P1' }), true);
-  assert.equal(blockedBySecondP1([{ priority: 'P1' }], { priority: 'P2' }), false);
-  assert.equal(blockedBySecondP1([{ priority: 'P3' }], { priority: 'P1' }), false);
 });
 
 test('detects completed missions in the current cycle so a failed earlier mission cannot recommend another team', () => {

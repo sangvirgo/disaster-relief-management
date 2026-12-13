@@ -307,7 +307,8 @@
 .volunteer-routed-mission .mission-route-panel { padding: 0; border: 0; background: transparent; }
 .volunteer-missions-layout .mission-emergency-view .mission-route-toolbar > .button {
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 8px var(--route-pad, 14px);
+  white-space: var(--route-wrap, normal);
   font-size: 14px;
 }
 .volunteer-mission-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }

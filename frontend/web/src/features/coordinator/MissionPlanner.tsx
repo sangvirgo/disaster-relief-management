@@ -19,7 +19,7 @@ import { HeatmapPanel } from './HeatmapPanel';
 import { label, timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
-import { blockedBySecondP1, dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
+import { dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
 
 type Sos = {
   id: string;
@@ -59,6 +59,7 @@ export type PreparedMission = {
       kind: string;
       sequence: number;
       tracking_code?: string;
+      deferred_supply?: boolean;
       priority?: string;
       latitude: number;
       longitude: number;
@@ -95,6 +96,7 @@ const errors: Record<string, string> = {
 
 export function MissionPlanner<T extends RouteTeam>({
   anchor,
+  deliveryPriority,
   candidates,
   onOffered,
   onRouteChange,
@@ -105,6 +107,7 @@ export function MissionPlanner<T extends RouteTeam>({
 }: {
   onStale: () => void;
   anchor: Sos;
+  deliveryPriority?: string | undefined;
   candidates: T[] | null;
   onOffered: () => void;
   onRouteChange: (route: RoutePick<T> | null) => void;
@@ -226,7 +229,6 @@ export function MissionPlanner<T extends RouteTeam>({
       return ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status) ? 'Cần xác minh và chọn ưu tiên' : 'Chưa gộp được';
     }
     if (group.length >= 5) return 'Nhóm đã đủ 5 SOS';
-    if (blockedBySecondP1(group, sos)) return 'Nhóm đã có SOS P1';
     return tooFarToGroup(group, sos) ? 'Quá xa SOS đã chọn' : '';
   };
   const toggle = (sos: Sos) => {
@@ -247,7 +249,7 @@ export function MissionPlanner<T extends RouteTeam>({
     setError('');
     try {
       const signature = JSON.stringify({
-        anchor: anchor.id,
+        anchor: anchor.id, deliveryPriority,
         ids: selected.map((s) => s.id),
         team: team.team.id,
         reason: selectionReason,
@@ -262,6 +264,7 @@ export function MissionPlanner<T extends RouteTeam>({
           request_ids: selected.map((s) => s.id),
           team_id: team.team.id,
           auto_offer: true,
+          ...(deliveryPriority ? { delivery_priority: deliveryPriority } : {}),
           ...(selectionReason ? { override_reason: selectionReason } : {}),
         },
       });
@@ -300,7 +303,7 @@ export function MissionPlanner<T extends RouteTeam>({
         if (team.suggested) void create(team);
       },
     } : null);
-  }, [step, routed, teams, currentGroupTeams, groupIds, groupError, teamId, busy, draftId, selected, anchor.id, onRouteChange, reason]);
+  }, [step, routed, teams, currentGroupTeams, groupIds, groupError, teamId, busy, draftId, selected, anchor.id, deliveryPriority, onRouteChange, reason]);
   return (
     <section className="mission-planner" aria-label="Chuẩn bị nhiệm vụ cứu hộ">
       {step === 'team' && groupError && <p className="notice error" role="alert">Không tải được đội cho tuyến đã chọn. {groupError}</p>}
@@ -326,7 +329,7 @@ export function MissionPlanner<T extends RouteTeam>({
         </label>
       </fieldset>
       {!anchor.campaign_id && <p className="muted">SOS cần thuộc một chiến dịch để gộp tuyến.</p>}
-      {!grouping && anchor.campaign_id && (
+      {!grouping && anchor.campaign_id && !deliveryPriority && (
         <label className="mission-planner__direct">
           <input type="checkbox" checked={forceDirect} onChange={(e) => setForceDirect(e.target.checked)} />
           Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
@@ -335,7 +338,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {grouping && (
         <section className="dispatch-group">
           <h3>Chọn thêm SOS gần đây</h3>
-          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, cách nhau không quá 2 km, tối đa một SOS mức P1.</p>
+          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, cách nhau không quá 2 km.</p>
       {selected.length > 1 && (
         <ul className="mission-planner__picked" aria-label="Các SOS đã chọn">
           {selected.map((s) => (
@@ -431,6 +434,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {step === 'team' && <p className="dispatch-selection-summary">
         <strong>{selected.length > 1 ? `Tuyến ${selected.length} SOS` : 'Điều phối riêng'}</strong>
         <span>{selected.map(sos => sos.tracking_code).join(' · ')}</span>
+        {deliveryPriority && <small>Giao bổ sung cho {anchor.tracking_code} · {deliveryPriority}</small>}
         {referenceSos && <small>Khoảng cách đội tính đến {referenceSos.tracking_code}.</small>}
       </p>}
       {step === 'team' && !!drafts.length && (
@@ -478,7 +482,7 @@ export function MissionPlanner<T extends RouteTeam>({
           onClose={() => setReviewId('')}
           onReady={(sos) => {
             setSelected((current) =>
-              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, sos) || tooFarToGroup(current, sos)
+              current.some((s) => s.id === sos.id) || current.length >= 5 || tooFarToGroup(current, sos)
                 ? current
                 : [...current, sos]
             );
@@ -845,6 +849,9 @@ export function PreparedMissionDialog({
           )}
           {draft.route && (
             <>
+              {draft.route.stops.some(s => s.deferred_supply) && <p className="route-supply-note">
+                <strong>Cứu người trước</strong> · Giao hàng sau cho {draft.route.stops.filter(s => s.deferred_supply).map(s => s.tracking_code).join(', ')}.
+              </p>}
               <MissionRouteMap route={draft.route} />
               <p>
                 {(draft.route.distance_m / 1000).toLocaleString('vi-VN', {

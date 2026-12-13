@@ -1,3 +1,4 @@
+import { allocateRouteStock } from './route-allocation';
 import { Injectable } from '@nestjs/common';
 import { assertNeedQuantityCap, type CapFacts } from '../needs/need-quantity-cap';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -191,17 +192,16 @@ export class SupplyRequestsService {
             [id, target.request_id, target.work_cycle]);
         }
         const targetOrder = mission.supply_targets?.map(target => target.request_id) ?? [mission.request_id];
+        const shares = allocateRouteStock(wanted, warehouse.free, targetOrder);
         for (const line of [...wanted].sort((left, right) =>
           targetOrder.indexOf(left.request_id) - targetOrder.indexOf(right.request_id) || left.item_id.localeCompare(right.item_id))) {
           const targetCycle = cycles.get(line.request_id);
           if (!targetCycle) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
           const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id, targetAdmissions.get(line.request_id)!);
-          const free = warehouse.free.get(line.item_id) ?? 0n;
-          const reserve = free >= line.units ? line.units : free > 0n ? free : 0n;
+          const reserve = shares.get(line)!;
           const commitmentId = reserve > 0n
             ? await this.reserve(manager, needId, line.item_id, warehouse.id, decimalFromUnits(reserve, line.scale), session.userId)
             : null;
-          warehouse.free.set(line.item_id, free - reserve);
           await manager.query(
             `INSERT INTO supply_request_line (supply_request_id,item_id,relief_need_id,commitment_id,requested_quantity,reserved_quantity)
              VALUES ($1,$2,$3,$4,$5::numeric,$6::numeric)`,

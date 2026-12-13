@@ -555,7 +555,7 @@ export function Admin({ page }: { page: string }) {
             <span className="admin-create-brand-copy"><strong>Reliva</strong><small>QUẢN TRỊ NGƯỜI DÙNG</small></span>
           </div>
         )}
-        {showCreate && page === 'users' && <p className="notice">Để tạo đội trưởng, chọn vai trò Tình nguyện viên rồi dùng tài khoản này khi tạo đội cứu hộ.</p>}
+        {showCreate && page === 'users' && <p className="notice">Chọn vai trò Tình nguyện viên. Sau khi người này đăng nhập và đổi mật khẩu tạm, bạn có thể chọn họ làm đội trưởng.</p>}
 
         {grantNotice && selected === grantNotice.userId && <p className="notice warning" role="alert">{grantNotice.message}</p>}
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}

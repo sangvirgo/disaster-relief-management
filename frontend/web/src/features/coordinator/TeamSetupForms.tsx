@@ -7,7 +7,7 @@ import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { displayUsername } from '../../i18n/labels';
 
 export type Skill = { code: string; display_name: string };
-export type SelectOption = { value: string; label: string };
+export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 function SkillChoices({ skills, selected, onChange }: { skills: Skill[]; selected: string[]; onChange: (codes: string[]) => void }) {
   return <fieldset className="team-skill-choices"><legend className="sr-only">Chọn kỹ năng cho đội</legend>
@@ -60,7 +60,7 @@ export function TeamSkillsForm({ teamId, version, current, skills, onSuccess }: 
   </form>;
 }
 
-type UserDetail = { grants?: { role_code: string; scope_type: string; revoked_at: string | null }[] };
+type UserDetail = { must_change_password?: boolean; grants?: { role_code: string; scope_type: string; revoked_at: string | null }[] };
 
 /** Build the selector from active volunteer grants and current team memberships. */
 function useLeaderCandidates(enabled = true) {
@@ -91,7 +91,8 @@ function useLeaderCandidates(enabled = true) {
           if (!live) return;
           batch.forEach((user, offset) => {
             if (details[offset]?.grants?.some((grant) => !grant.revoked_at && grant.role_code === 'VOLUNTEER' && grant.scope_type === 'SYSTEM'))
-              eligible.push({ value: user.id, label: `${user.display_name} · ${displayUsername(user.username)}` });
+              eligible.push({ value: user.id, disabled: details[offset]?.must_change_password === true,
+                label: `${user.display_name} · ${displayUsername(user.username)}${details[offset]?.must_change_password ? ' · Chờ đổi mật khẩu tạm' : ''}` });
           });
         }
         if (live) setOptions(eligible.sort((a, b) => a.label.localeCompare(b.label, 'vi')));
@@ -162,9 +163,10 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     {reportingMode === 'APP' ? <label>Đội trưởng *
       <Dropdown required value={leaderId} disabled={leaders.loading || Boolean(leaders.error)} onChange={(event) => { setLeaderId(event.target.value); changed(); }}>
         <option value="">{leaders.loading ? 'Đang tải tình nguyện viên…' : 'Chọn tình nguyện viên'}</option>
-        {leaders.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {leaders.options.map((option) => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
       </Dropdown>
       {leaders.error && <span className="notice error" role="alert">{leaders.error} <button type="button" className="button secondary" onClick={leaders.reload}>Tải lại</button></span>}
+      {leaders.options.some(option => option.disabled) && <small>Đội trưởng cần đăng nhập và đổi mật khẩu tạm trước khi được chọn.</small>}
       {!leaders.loading && !leaders.error && leaders.options.length === 0 && <small>Chưa có tình nguyện viên đủ điều kiện và chưa thuộc đội.</small>}
       {fieldError('leader_user_id') && <small className="field-error">{fieldError('leader_user_id')}</small>}
     </label>

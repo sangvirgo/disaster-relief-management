@@ -171,6 +171,7 @@ export const statusLabels: Record<string, string> = {
   MISSION_ROUTE_FINISHED: 'Lộ trình của đội đã kết thúc; điều phối viên đang ghi nhận kết quả',
   MISSION_EN_ROUTE: 'Đội đang đến hiện trường',
   MISSION_ON_SCENE: 'Đội đã đến hiện trường',
+  MISSION_SUPPLY_PENDING: 'Đội đã hỗ trợ tại điểm. Phần hàng còn thiếu đang chờ điều phối.',
   MISSION_COMPLETED: 'Đội đã hoàn thành nhiệm vụ',
   MISSION_DECLINED: 'Đội không nhận nhiệm vụ',
   MISSION_CANCELLED: 'Nhiệm vụ đã được hủy',

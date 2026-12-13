@@ -67,6 +67,7 @@ export class MissionRouteReplanner {
       const skippedWarehouse = warehouse && !targets.length ? warehouse : undefined;
       if (skippedWarehouse) active = active.filter((s) => s.id !== skippedWarehouse.id);
       const points = active.map((s) => ({
+        ...mission.route_plan.stops?.find(p => p.id === (s.request_id || s.warehouse_id)),
         id: s.request_id || s.warehouse_id!,
         kind: s.kind,
         priority: s.priority,
@@ -96,7 +97,8 @@ export class MissionRouteReplanner {
       }
       // Preserve an already started leg; after a failed stop every remaining stop is PENDING.
       const pinned = active.some((s) => ['EN_ROUTE', 'ON_SCENE'].includes(s.status));
-      const order = pinned ? points.map((_, i) => i) : optimizeRoute(points, await this.roads.matrix([origin, ...points])).order;
+      const normalCompletion = served && !stops.some(s => ['FAILED', 'CANCELLED'].includes(s.status));
+      const order = pinned || normalCompletion ? points.map((_, i) => i) : optimizeRoute(points, await this.roads.matrix([origin, ...points])).order;
       const ordered = order.map((i) => active[i]!);
       const road = await this.roads.route([origin, ...order.map((i) => points[i]!)]);
       await this.db.transaction(async (manager) => {

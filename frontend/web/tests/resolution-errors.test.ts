@@ -16,3 +16,7 @@ test('duplicate codes produce one explanation and mixed unknown values are disca
   assert.equal(copy.match(/nhu cầu vật tư/g)?.length, 1);
   assert.doesNotMatch(copy, /private/);
 });
+test('team creation distinguishes leader eligibility from team availability', () => {
+  assert.match(resolutionErrorCopy('TEAM_NOT_ELIGIBLE', { reason: 'LEADER_INACTIVE' })!, /đội trưởng.*mật khẩu tạm/);
+  assert.match(resolutionErrorCopy('TEAM_NOT_ELIGIBLE', { reason: 'INACTIVE' })!, /Đội đang tạm ngưng/);
+});

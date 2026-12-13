@@ -1,3 +1,4 @@
+import { ReceiptRecount, type RecountLine } from '../../components/ReceiptRecount';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { ReconciliationTable, reconciliationMetrics, reconciliationResult } from './ReconciliationTable';
 import { Dropdown } from '../../components/ui/Dropdown';
@@ -555,6 +556,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       ? string(selected?.receipt_id)
       : '';
   const count = detail?.count as Row | null | undefined;
+  const recount = Array.isArray(detail?.recount) ? detail.recount as RecountLine[] : [];
   const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
   const waitingOriginalCounterRecount =
@@ -1130,7 +1132,8 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 ))}
               </div>
             )}
-            {Boolean((detail.review as Row | undefined)?.reason) && <div className={`notice ${(detail.review as Row).decision === 'REQUEST_RECOUNT' ? 'warning' : 'success'}`}>
+            {receiptId && recount.length > 0 && <ReceiptRecount recordKey={receiptId} lines={recount} />}
+            {!recount.length && Boolean((detail.review as Row | undefined)?.reason) && <div className={`notice ${(detail.review as Row).decision === 'REQUEST_RECOUNT' ? 'warning' : 'success'}`}>
               <strong>{(detail.review as Row).decision === 'REQUEST_RECOUNT' ? 'Cần kiểm đếm lại' : 'Kết quả duyệt kiểm đếm'}</strong>
               <p>{string((detail.review as Row).reason)}</p>
             </div>}
@@ -1145,7 +1148,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {count && receiptReview.showCountResult && (
               <div className="candidate">
                 {status === 'POSTED' && !detail.review && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
-                <h3>{ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : ['APPROVED', 'POSTED'].includes(status) ? 'Kết quả kiểm đếm' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
+                <h3>{recount.length ? 'Biên nhận ban đầu' : ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : ['APPROVED', 'POSTED'].includes(status) ? 'Kết quả kiểm đếm' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
                 {Boolean(count.note) && <p><strong>Ghi chú kiểm đếm:</strong> {string(count.note)}</p>}
                 {Array.isArray(count.lines) && count.lines.length > 0 ? (
                   <>
@@ -1331,7 +1334,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                       })}
                   </>
                 )}
-              {page === 'review' && receiptId && status === 'POSTED' && count && Number(count.revision) > 1 &&
+              {page === 'review' && receiptId && status === 'POSTED' && count && detail.can_release_held === true &&
                 (detail.review as Row | null)?.decision === 'APPROVE' && rights.has('REVIEWER') &&
                 <section><h3 className="section-heading">Nhập bổ sung hàng tạm giữ đã được duyệt</h3>{command({
                   title: 'Nhập kho phần hàng được duyệt bổ sung', service: 'logistics',

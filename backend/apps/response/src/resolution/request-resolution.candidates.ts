@@ -1,3 +1,4 @@
+import { pendingSupplySql } from '../missions/pending-supply';
 /**
  * Requests whose completed mission (or completed routed SOS stop) can close automatically.
  *
@@ -28,6 +29,7 @@ export const automaticCandidatesSql = `SELECT r.id,r.status,r.version,r.work_cyc
            LEFT JOIN request_event approved ON approved.id=r.verification_revision AND approved.request_id=r.id
           WHERE r.status='TRIAGED' AND ($1::uuid IS NULL OR r.id>$1::uuid)
             AND ($2::uuid IS NULL OR r.id=$2::uuid)
+            AND NOT ${pendingSupplySql}
             AND NOT EXISTS (
               SELECT 1 FROM mission_request_projection active
                WHERE active.request_id=r.id AND active.work_cycle=r.work_cycle

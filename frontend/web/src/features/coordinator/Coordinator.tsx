@@ -56,6 +56,7 @@ type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' 
   campaign_match_state?: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids?: string[] | null;
   category: string;
+  supply_pending?: boolean;
   received_at: string;
   review_lane: string;
   declared_danger: boolean;
@@ -113,7 +114,8 @@ type AiPriorityAdvisory = {
   human_review_required: true;
   review_status: string | null;
 };
-function needKind(item: { needs_rescue?: boolean | null; needs_relief_supplies?: boolean }) {
+function needKind(item: { supply_pending?: boolean; needs_rescue?: boolean | null; needs_relief_supplies?: boolean }) {
+  if (item.supply_pending) return 'RELIEF';
   const rescue = Boolean(item.needs_rescue); const relief = Boolean(item.needs_relief_supplies);
   return rescue && relief ? 'BOTH' : relief ? 'RELIEF' : 'RESCUE';
 }
@@ -138,6 +140,7 @@ type Detail = QueueItem & {
   version: number;
   work_cycle?: number;
   description?: string | null;
+  supply_pending?: boolean;
   supply_categories?: Array<'WATER' | 'FOOD'>;
   report_mode: string;
   campaign_id?: string | null;
@@ -243,7 +246,7 @@ type Candidate = {
 };
 type Candidates = { items: Candidate[]; unknown_position: Candidate[] };
 
-function NearbyAddress({ coordinates }: { coordinates?: [number, number] }) {
+function NearbyAddress({ coordinates, fallback }: { coordinates?: [number, number]; fallback?: React.ReactNode }) {
   const longitude = coordinates?.[0];
   const latitude = coordinates?.[1];
   const [address, setAddress] = useState<string | null>(null);
@@ -260,7 +263,7 @@ function NearbyAddress({ coordinates }: { coordinates?: [number, number] }) {
     return () => controller.abort();
   }, [longitude, latitude]);
   if (longitude === undefined || latitude === undefined) return <>Chưa có vị trí</>;
-  return <>{address === null ? 'Đang tìm khu vực gần vị trí SOS…' : address ? `Gần ${address}` : 'Chưa tìm được khu vực gần đúng; xem ghim trên bản đồ.'}</>;
+  return <>{address === null ? 'Đang tìm khu vực gần vị trí SOS…' : address ? `Gần ${address}` : fallback ?? 'Chưa tìm được khu vực gần đúng; xem ghim trên bản đồ.'}</>;
 }
 
 type DuplicateCandidate = {
@@ -571,6 +574,8 @@ function advisoryScoreLabel(score: number | null, level: string | null): string 
 const CLAIM_WINDOW_MS = 15 * 60_000;
 
 /** SOS statuses after which no coordinator holds the claim. */
+const showDanger = (sos: { status: string; declared_danger?: boolean }) =>
+  sos.declared_danger && !TERMINAL_SOS_STATUSES.includes(sos.status);
 const TERMINAL_SOS_STATUSES = ['CLOSED', 'RESOLVED', 'CANCELLED', 'REJECTED', 'DUPLICATE'];
 
 function claimActive(detail: Pick<Detail, 'handled_at'>): boolean {
@@ -660,6 +665,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [completedMissionCycle, setCompletedMissionCycle] = useState<{
     requestId: string; missionId: string; cycle: number | null; error: boolean
   } | null>(null);
+  const [deliveryPriority, setDeliveryPriority] = useState('');
   const [showAdditionalDispatch, setShowAdditionalDispatch] = useState(false);
   const [closeoutOpen, setCloseoutOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -783,6 +789,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     : undefined;
   useEffect(() => {
     setShowAdditionalDispatch(false);
+    setDeliveryPriority('');
   }, [selected, detail?.work_cycle, latestCompletedMissionId]);
   useEffect(() => {
     if (!selected || !latestCompletedMissionId) return;
@@ -1162,7 +1169,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     : undefined;
   const completionCheck = latestCompletedMissionId && completedMissionCycle?.requestId === selected &&
     completedMissionCycle.missionId === latestCompletedMissionId ? completedMissionCycle : null;
-  const completedInCurrentCycle = Boolean(detail && completionCheck &&
+  const pendingDelivery = detail?.status === 'TRIAGED' && detail.supply_pending === true;
+  const completedInCurrentCycle = pendingDelivery || Boolean(detail && completionCheck &&
     completionCheck.cycle === detail.work_cycle);
   const resolutionOptions = resolutionBasisOptions(detail?.mission_history?.items ?? [], detail?.work_cycle);
   const suggestedBasis = completedInCurrentCycle ? resolutionOptions.suggestedBasis : undefined;
@@ -1210,7 +1218,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     : undefined;
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
-  const showTeamCandidates = !latestCompletedMissionId ||
+  const showTeamCandidates = pendingDelivery ? showAdditionalDispatch : !latestCompletedMissionId ||
     (completionCheck && !completionCheck.error && (!completedInCurrentCycle || showAdditionalDispatch));
   function openRequest(id: string) {
     if (selected === id) { if (detailError) setDetailRevision(value => value + 1); return; }
@@ -1347,7 +1355,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <td><button type="button" className="sos-table-open" onClick={(event) => { event.stopPropagation(); openRequest(item.id); }}
                     aria-label={`Mở hồ sơ SOS ${item.tracking_code}`}>{item.tracking_code}</button></td>
                   <td><div className="sos-table-signals">
-                    {item.declared_danger && <span className="queue-danger-chip">Nguy hiểm tính mạng</span>}
+                    {showDanger(item) && <span className="queue-danger-chip">Nguy hiểm tính mạng</span>}
                     {item.review_lane === 'RATE_LIMITED_REVIEW' && <span className="chip chip--review">Báo lặp cần rà soát</span>}
                     {item.review_lane === 'PROXY_QUOTA_REVIEW' && <span className="chip chip--review">Báo hộ cần rà soát</span>}
                     {item.tracking_code.startsWith('C48HM') && <span className="chip">Mô phỏng</span>}
@@ -1366,11 +1374,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </>}
                     {!['SUBMITTED', 'VERIFYING'].includes(item.status) && item.priority_advisory?.level &&
                       <span className="muted">Đánh giá: {advisoryScoreLabel(item.priority_advisory.score, item.priority_advisory.level)}</span>}
-                    {!item.declared_danger && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
+                    {!showDanger(item) && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
                   </div></td>
-                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{NEED_LABEL[needKind(item)]}</span></td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
+                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span></td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
                   <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null | undefined} /></td>
-                  <td><StatusBadge status={item.status} context="sos" /></td><td><time dateTime={item.received_at}>{timeLabel(item.received_at)}</time></td>
+                  <td>{item.supply_pending && item.status === 'TRIAGED' ? <span className="chip chip--review">Chờ giao bổ sung</span> : <StatusBadge status={item.status} context="sos" />}</td><td><time dateTime={item.received_at}>{timeLabel(item.received_at)}</time></td>
                 </tr>)}</tbody>
               </ResponsiveTable>
             </div>}
@@ -1420,10 +1428,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         {detail && (
           <div className={`sos-detail-split${detail.subject.location ? '' : ' sos-detail-split--nomap'}${mapHidden ? ' sos-detail-split--map-hidden' : ''}${activeTab === 'dispatch' ? ' sos-detail-split--dispatch' : ''}`}>
           <div className="sos-detail-split__main">
-            <header className="sos-head" data-danger={detail.declared_danger ? 'true' : undefined}>
+            <header className="sos-head" data-danger={showDanger(detail) ? 'true' : undefined}>
               <div className="sos-head__title">
                 <h2>{detail.tracking_code}</h2>
-                <StatusBadge status={detail.status} context="sos" />
+                {pendingDelivery ? <span className="chip chip--review">Chờ giao bổ sung</span> : <StatusBadge status={detail.status} context="sos" />}
                 {detail.priority
                   ? <PriorityBadge priority={detail.priority as 'P1' | 'P2' | 'P3' | 'P4'} />
                   : <span className="sos-head__nopriority">Chưa chọn ưu tiên</span>}
@@ -1436,7 +1444,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <div className="sos-head__buttons">
               {activeTab !== (detail.status === 'VERIFIED' ? 'overview' : 'dispatch') && !['SUBMITTED', 'VERIFYING', 'RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <button type="button" className="button primary sos-head__next"
                 onClick={() => { const target = ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(detail.status) ? 'overview' : 'dispatch'; changeTab(target); window.requestAnimationFrame(() => document.getElementById('sos-detail-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>
-                {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
+                {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : pendingDelivery ? 'Giao hàng bổ sung' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
               {!['RESOLVING', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <SosMoreActions key={detail.id} disabled={extraActionBusy || claimBlockedBy(detail, currentUserId)}>
               {verificationOnly && detail.fast_track && extraAction(verificationOnly)}
@@ -1582,12 +1590,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             </div>
             <div id="sos-detail-content" role="tabpanel" aria-labelledby={`sos-tab-${activeTab}`} className="sos-detail-content" data-tab={activeTab} tabIndex={0}>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
-            {(reporterOutcome || detail.declared_danger || detail.proxy_activity_flags.length > 0 || detail.tracking_code.startsWith('C48HM')) && (
+            {(reporterOutcome || showDanger(detail) || detail.proxy_activity_flags.length > 0 || detail.tracking_code.startsWith('C48HM')) && (
               <div className="sos-alerts">
                 {reporterOutcome && <p className="sos-alert sos-alert--warning" role="status">
                   {label(reporterOutcome.event_type)} lúc {timeLabel(reporterOutcome.occurred_at)}. Hãy kiểm tra tình hình và các nhiệm vụ trước khi kết thúc hoặc hủy SOS.
                 </p>}
-                {detail.declared_danger && <p className="sos-alert sos-alert--danger" role="alert">Người báo cho biết có nguy hiểm tính mạng — kiểm tra ngay.</p>}
+                {showDanger(detail) && <p className="sos-alert sos-alert--danger" role="alert">Người báo cho biết có nguy hiểm tính mạng — kiểm tra ngay.</p>}
                 {detail.proxy_activity_flags.length > 0 && <p className="sos-alert sos-alert--warning">Có tín hiệu báo hộ cần rà soát (không phải kết luận gian lận).</p>}
                 {detail.tracking_code.startsWith('C48HM') && <p className="sos-alert sos-alert--info">SOS mô phỏng để hiển thị bản đồ nhiệt, không phải tín hiệu cứu hộ thực tế.</p>}
               </div>
@@ -1884,12 +1892,31 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   ? <button type="button" className="button secondary small" disabled={routePick.busy} onClick={() => routePick.pick(nextTeam.team.id)}>{routePick.groupIds ? 'Tính tuyến và giao' : 'Giao nhiệm vụ'}</button>
                   : offerTeam(nextTeam)}
               </div>}
-              {routedMissionId && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} onChange={done} />}
+              {routedMissionId && !pendingDelivery && <RoutedMissionPanel key={routedMissionId} missionId={routedMissionId} onChange={done} />}
               {detail.status === 'TRIAGED' && (
                 <section className="dispatch-candidates">
                   {latestCompletedMissionId && !completionCheck && <p role="status">Đang đối chiếu nhiệm vụ đã hoàn thành với chu kỳ xử lý hiện tại…</p>}
                   {completionCheck?.error && <p className="notice warning" role="alert">Chưa đối chiếu được nhiệm vụ đã hoàn thành. Hãy bấm “Làm mới SOS” trước khi giao thêm đội.</p>}
-                  {completedInCurrentCycle && !routedMissionId && <div className="mission-done-card" role="status">
+                  {pendingDelivery && <div className="route-followup">
+                    <div><strong>Còn thiếu hàng cứu trợ</strong>
+                      <p><NearbyAddress coordinates={detail.subject.location?.coordinates}
+                        fallback={<button className="route-followup__location" type="button" onClick={() => { changeTab('overview'); setMapHidden(false); }}>Kiểm tra vị trí trên bản đồ SOS</button>} /></p>
+                    </div>
+                    <label>Ưu tiên giao hàng
+                      <select value={deliveryPriority} onChange={e => {setDeliveryPriority(e.target.value); setShowAdditionalDispatch(false); setDispatchStep('sos');}}>
+                        <option value="">Chọn để tiếp tục</option>
+                        {['P1','P2','P3','P4'].map(p => <option key={p}>{p}</option>)}
+                      </select>
+                    </label>
+                    <div className="route-followup__actions">
+                      <button type="button" className="button primary" disabled={!deliveryPriority}
+                        aria-expanded={showAdditionalDispatch} onClick={() => setShowAdditionalDispatch(v => !v)}>
+                        {showAdditionalDispatch ? 'Thu gọn' : 'Giao hàng bổ sung'}
+                      </button>
+                      <button type="button" className="button secondary" onClick={() => setCloseoutOpen(true)}>Không còn nhu cầu</button>
+                    </div>
+                  </div>}
+                  {completedInCurrentCycle && !pendingDelivery && !routedMissionId && <div className="mission-done-card" role="status">
                     <span className="mission-done-card__icon" aria-hidden="true">✓</span>
                     <div className="mission-done-card__body">
                       <strong>Đội đã hoàn thành nhiệm vụ trong chu kỳ này</strong>
@@ -1914,7 +1941,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       </button>
                       <span aria-current={dispatchStep === 'team' ? 'step' : undefined}><b>2</b> Chọn đội</span>
                     </nav>
-                    <MissionPlanner key={detail.id} anchor={detail} step={dispatchStep} revision={detailRevision}
+                    <MissionPlanner key={detail.id} anchor={detail} deliveryPriority={pendingDelivery ? deliveryPriority : undefined}
+                      step={dispatchStep} revision={detailRevision}
                       onContinue={() => changeDispatchStep('team')} candidates={candidates?.items ?? null}
                       onOffered={done} onRouteChange={setRoutePick} onStale={refreshAfterConflict} />
                   </>}

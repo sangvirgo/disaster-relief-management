@@ -329,14 +329,73 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
   border-bottom: 1px solid var(--color-surface-border);
 }
 .mission-route-toolbar:empty, .mission-route-work > .form-stack:empty { display: none; }
-.mission-route-toolbar > .button { min-height: 44px; margin: 0; }
+.mission-route-panel .mission-route-toolbar > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 46px;
+  margin: 0;
+  border-radius: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+.mission-route-toolbar svg { flex: none; }
+.mission-route-panel .mission-route-toolbar > .mission-directions {
+  color: var(--color-primary-dark);
+  background: var(--color-primary-bg);
+  border: 1px solid var(--color-primary-border);
+}
+.mission-route-panel .mission-route-toolbar > .mission-call {
+  color: var(--color-success-dark);
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  font-variant-numeric: tabular-nums;
+}
+.mission-route-panel .mission-route-toolbar > .mission-stop-action {
+  background: #fff5f5;
+  color: #ad2424;
+  border: 1px solid #f3c7c7;
+}
+.mission-route-panel .mission-route-toolbar > :is(.mission-directions,.mission-call,.mission-stop-action):hover {
+  border-color: currentColor;
+  filter: brightness(.97);
+}
+.mission-route-panel .mission-route-toolbar > .button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+@container route-panel (min-width: 780px) {
+  .mission-route-panel .mission-route-toolbar { --route-pad: clamp(8px, 1.4cqi, 20px); --route-wrap: nowrap; }
+  .mission-route-panel .mission-route-toolbar > .button { flex: 0 1 auto; padding-inline: var(--route-pad); white-space: var(--route-wrap); }
+  .mission-route-panel .mission-route-toolbar > .mission-obstacle,
+  .mission-route-panel .mission-route-toolbar > .mission-stop-action:not(.mission-obstacle + *) { margin-left: auto; }
+}
+@container route-panel (min-width: 780px) and (max-width: 949px) {
+  .mission-route-panel .mission-route-toolbar { --route-pad: 8px; gap: 6px; }
+  .mission-route-panel .mission-route-toolbar > .button { gap: 5px; font-size: 14px; }
+}
+@container route-panel (max-width: 779px) {
+  .mission-route-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mission-route-toolbar > .primary:nth-last-child(odd),
+  .mission-route-toolbar > :only-child { grid-column: 1 / -1; }
+}
+@container route-panel (max-width: 459px) {
+  .mission-route-panel .mission-route-toolbar > .button { min-height: 46px; white-space: normal; padding: 8px; }
+  .mission-route-toolbar > .mission-call, .mission-route-toolbar > .mission-directions,
+  .mission-route-toolbar > .mission-stop-action:last-child:not(.mission-obstacle + *) { grid-column: 1 / -1; }
+  .mission-route-toolbar > .primary:not(:has(+ button.secondary)) { grid-column: 1 / -1; }
+}
 .mission-route-workspace > .mission-progress { min-width: 0; }
 @container route-panel (min-width: 740px) {
   .mission-route-workspace:has(> .mission-route-map:nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
   }
-  .mission-route-toolbar > .button { white-space: nowrap; }
+
 }
 .mission-route-meta {
   display: flex;
@@ -523,4 +582,32 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-route-map.mission-map-details > [role="region"] { height: clamp(240px, 38vh, 390px) !important; }
 @media (max-width: 580px) {
   .dispatch-team-filters { grid-template-columns: minmax(0, 1fr); }
+}
+
+.route-followup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  background: #fff9ed;
+  border-left: 3px solid #c47b10;
+  border-radius: var(--radius-md);
+}
+.route-followup > div:first-child { flex: 1 1 245px; }
+.route-followup strong { color: #804308; }
+.route-followup p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.route-followup label { display: grid; gap: 4px; font-size: 13px; }
+.route-followup select { min-width: 145px; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid #c7d5eb; border-radius: 8px; background: white; color: #16253e; font: inherit; }
+.route-followup__actions { display: flex; gap: 8px; flex-wrap: wrap; align-self: end; }
+.route-followup__actions .button { margin: 0; min-height: 44px; }
+.route-supply-note { margin: 0; padding: 10px 12px; background: #fff9ed; color: #804308; border-radius: 8px; }
+.mission-next-stop .mission-next-stop__eyebrow { color: #294d81; font-weight: 600; font-size: 14px; }
+@media (max-width: 600px) {
+  .route-followup > * { width: 100%; }
+  .route-followup__actions .button { flex: 1 1 170px; }
+}
+.route-followup__location {
+  padding: 0; min-height: 32px; background: transparent; border: 0;
+  color: #1d4eb6; font: inherit; text-decoration: underline; cursor: pointer;
 }

@@ -1,3 +1,4 @@
+import { pendingSupplySql } from '../missions/pending-supply';
 import { duplicateSimilaritySql } from './duplicate-similarity';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -23,6 +24,7 @@ import { canAccessRequest } from '../requests/request-scope';
 import { teamPhoneSql } from '../teams/teams.helpers';
 
 type ScoredQueueRow = QueueRow & {
+  supply_pending?: boolean;
   reporter_outcome_json?: { event_type: 'REPORTER_SAFE' | 'REPORTER_SENT_BY_MISTAKE'; occurred_at: Date | string } | null;
   handled_by: string | null;
   handled_at: Date | string | null;
@@ -80,8 +82,9 @@ export class RequestOperationsQueriesService {
     if (query.unassigned === 'true') conditions.push("r.campaign_id IS NULL AND r.campaign_match_state IN ('UNMATCHED','CONFLICT')");
     if (query.campaign_match_state) add((index) => `r.campaign_match_state=$${index}`, query.campaign_match_state);
     if (query.need === 'RESCUE') conditions.push('COALESCE(r.needs_rescue,false) AND NOT r.needs_relief_supplies');
-    if (query.need === 'RELIEF') conditions.push('NOT COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies');
-    if (query.need === 'BOTH') conditions.push('COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies');
+    const pending = `(r.status IN ('TRIAGED','DISPATCHED','IN_PROGRESS') AND r.needs_relief_supplies AND ${pendingSupplySql})`;
+    if (query.need === 'RELIEF') conditions.push(`((NOT COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies) OR ${pending})`);
+    if (query.need === 'BOTH') conditions.push(`COALESCE(r.needs_rescue,false) AND r.needs_relief_supplies AND NOT ${pending}`);
     const bbox = parseBbox(query.bbox);
     if (bbox) {
       values.push(...bbox);
@@ -101,7 +104,7 @@ export class RequestOperationsQueriesService {
                 WHERE e.request_id=r.id AND e.payload->>'work_cycle'=r.work_cycle::text
                   AND e.event_type IN ('REPORTER_SAFE','REPORTER_SENT_BY_MISTAKE')
                 ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS reporter_outcome_json,
-              r.description,r.needs_rescue,r.needs_relief_supplies,r.work_cycle,
+              r.description,r.needs_rescue,r.needs_relief_supplies,r.work_cycle,${pending} AS supply_pending,
               s.people_affected,s.children_count,s.elderly_count,r.received_at,
               to_char(r.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at,
               r.reporter_declared_danger AS declared_danger,${overdue} AS overdue,
@@ -150,6 +153,7 @@ export class RequestOperationsQueriesService {
         handled_by_name: row.handled_by && !isTerminalRequestStatus(row.status) ? holderNames.get(row.handled_by) ?? null : null,
         review_lane: row.review_lane, category: row.category, people_affected: row.people_affected,
         needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+        ...(row.supply_pending ? { supply_pending: true } : {}),
         ...(row.reporter_outcome_json ? { reporter_outcome: { event_type: row.reporter_outcome_json.event_type, occurred_at: toIso(row.reporter_outcome_json.occurred_at) } } : {}),
         received_at: toIso(row.received_at), declared_danger: row.declared_danger,
         priority_advisory: ruleView,
@@ -218,10 +222,11 @@ export class RequestOperationsQueriesService {
       ) as Promise<Array<Record<string, unknown>>>,
       latestReporterOutcome(this.dataSource, row.id, row.work_cycle),
       this.dataSource.query(
-        `SELECT r.relief_items_text,e.payload->'approved_facts'->>'description' AS description
+        `SELECT r.relief_items_text,e.payload->'approved_facts'->>'description' AS description,
+          ${pendingSupplySql} AS supply_pending
            FROM assistance_request r LEFT JOIN request_event e ON e.id=r.verification_revision AND e.request_id=r.id
           WHERE r.id=$1 AND r.work_cycle=$2 AND r.needs_relief_supplies`, [row.id, row.work_cycle],
-      ) as Promise<Array<{ relief_items_text: string | null; description: string | null }>>,
+      ) as Promise<Array<{ supply_pending: boolean; relief_items_text: string | null; description: string | null }>>,
     ]);
     const subject = subjectRows[0];
     if (!subject) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -271,6 +276,7 @@ export class RequestOperationsQueriesService {
         campaign_candidate_ids: row.campaign_candidate_ids, received_at: toIso(row.received_at),
       declared_danger: row.reporter_declared_danger,
       needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+      supply_pending: supplyFacts[0]?.supply_pending === true,
       supply_categories: supplyFacts[0]
         ? statedSupplyCategoriesForRequest(supplyFacts[0].relief_items_text, supplyFacts[0].description) : [],
       priority_advisory: requestPriorityAdvisory,

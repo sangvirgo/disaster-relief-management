@@ -2,7 +2,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import type { ReporterSessionService } from '../requests/reporter-session';
 
 export async function missionSupplyState(id: string, sessions: ReporterSessionService): Promise<{
-  ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean }[];
+  ready: boolean; unsettled: boolean; open_request: boolean; targets: { request_id: string; delivered: boolean; shortfall?: boolean }[];
 }> {
   try {
     const token = await sessions.serviceToken('logistics');

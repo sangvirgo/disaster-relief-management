@@ -12,6 +12,7 @@ type Tracking = {
   current_description?: string | null; rejection_reason?: string; duplicate_of_code?: string; rescue_progress?: RescueProgress;
   original_description?: string | null;
   current_needs_relief_supplies?: boolean;
+  supply_pending?: boolean;
   assigned_team?: { name: string; contact_phone: string | null };
 };
 
@@ -51,8 +52,13 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
   const stopped = STOPPED.includes(data.status);
   const current = data.status === 'TRIAGED' ? 3 : STEPS.findIndex((step) => step.statuses.includes(data.status));
   const visibleCurrent = data.rescue_progress?.completed && current >= 3 ? Math.max(current, 3) : current;
-  const progress = rescueProgressMessage(data.status, data.rescue_progress);
-  const nextStep = progress ? (data.rescue_progress!.active > 0
+  const pendingSupply = data.supply_pending && data.status === 'TRIAGED';
+  const progress = pendingSupply ? 'Đang chờ giao hàng bổ sung'
+    : data.supply_pending && data.status === 'IN_PROGRESS' ? 'Đội đang giao hàng bổ sung'
+    : rescueProgressMessage(data.status, data.rescue_progress);
+  const nextStep = pendingSupply
+    ? 'Hồ sơ vẫn mở. Nếu bạn đã di chuyển, hãy cập nhật vị trí nhận hàng.'
+    : progress ? (data.rescue_progress!.active > 0
     ? 'Làm theo hướng dẫn của đội khi gặp. Nếu tình huống thay đổi, hãy bổ sung thông tin.'
     : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.')
     : data.status === 'CLOSED' && data.current_needs_relief_supplies === false
@@ -79,7 +85,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
         </h2>
         <p className="muted">Tiếp nhận lúc {timeLabel(data.received_at)}</p>
       </div>
-      <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{requestStatusLabel(data.status)}</span>
+      <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{pendingSupply ? 'Chờ giao bổ sung' : requestStatusLabel(data.status)}</span>
       {actions}
     </header>
 
@@ -88,7 +94,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
       {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
         aria-current={index === visibleCurrent ? 'step' : undefined}>
         <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? '✓' : index + 1}</span>
-        <span>{step.title}</span>
+        <span>{index === 3 && data.supply_pending ? 'Giao bổ sung' : step.title}</span>
       </li>)}
     </ol>}
 

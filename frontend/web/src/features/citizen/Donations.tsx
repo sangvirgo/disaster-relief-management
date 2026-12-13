@@ -1,3 +1,4 @@
+import { ReceiptRecount, type RecountLine } from '../../components/ReceiptRecount';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { clearDonationCapability, readDonationCapability, resumeDeclaration, saveDonationCapability, type PendingDeclaration } from './donationSubmission';
 import { MediaPicker } from '../../components/ui/MediaPicker';
@@ -85,6 +86,7 @@ type Tracking = {
   receipt?: {
     id: string;
     count_revision: number;
+    recount?: RecountLine[];
     lines: {
       item_id: string;
       item_name: string;
@@ -637,6 +639,10 @@ export function Donations({ user }: { user: Me | null }) {
                   </p>
                 )}
                 {!['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && <>
+                {!!tracking.receipt.recount?.length && <>
+                  <ReceiptRecount recordKey={tracking.id} lines={tracking.receipt.recount} />
+                  <h3>Biên nhận ban đầu</h3>
+                </>}
                 <p className="receipt-count-scroll-hint">Cuộn ngang bảng để xem đủ các cột số lượng.</p>
                 <div className="stock-table-scroll receipt-count-scroll" role="region" aria-label="Kết quả kiểm đếm đóng góp" tabIndex={0}>
                 <ResponsiveTable compact={[0, 2, 3]} className="stock-table receipt-count-table">

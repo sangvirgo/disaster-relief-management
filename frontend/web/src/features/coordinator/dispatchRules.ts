@@ -24,11 +24,6 @@ export function rankDispatchCandidates<T extends { team: { reporting_mode: strin
   return [...teams].sort((a, b) => Number(b.team.reporting_mode === 'APP') - Number(a.team.reporting_mode === 'APP'));
 }
 
-/** One mission carries at most one P1 SOS. */
-export function blockedBySecondP1(selected: { priority?: string | null }[], candidate: { priority?: string | null }): boolean {
-  return candidate.priority === 'P1' && selected.some((s) => s.priority === 'P1');
-}
-
 // Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
 const MAX_APPROX_PAIR_M = 2_000 + 160;
 

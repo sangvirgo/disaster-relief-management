@@ -5,6 +5,12 @@ export type RoutePoint = {
   kind: 'SOS' | 'WAREHOUSE';
   priority?: string | null;
   needsPickup?: boolean;
+  needs_rescue?: boolean;
+  people_affected?: number | undefined;
+  reporter_declared_danger?: boolean;
+  deferred_supply?: boolean;
+  delivery_only?: boolean;
+  coverage?: number;
 };
 export type RoadMatrix = { durations: (number | null)[][]; distances: (number | null)[][] };
 
@@ -43,56 +49,58 @@ export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRoute
       const backward = matrix.distances[j + 1]?.[i + 1];
       if (forward == null || backward == null || Math.max(forward, backward) > maxPairRoadM) throw new Error('ROUTE_GROUP_TOO_WIDE');
     }
-  let best: { order: number[]; duration_s: number; distance_m: number; p1_arrival_s: number; key: string } | null = null;
-  function walk(order: number[], remaining: number[], duration: number, distance: number, p1Arrival: number, pickup: boolean) {
-    if (!remaining.length) {
-      const key = order.map((i) => points[i]!.id).join(',');
-      if (
-        !best ||
-        p1Arrival < best.p1_arrival_s ||
-        (p1Arrival === best.p1_arrival_s && (duration < best.duration_s || (duration === best.duration_s && key < best.key)))
-      )
-        best = { order, duration_s: duration, distance_m: distance, p1_arrival_s: p1Arrival, key };
+  let best: RouteResult | undefined;
+  const warehouse = points.findIndex(p => p.kind === 'WAREHOUSE');
+  const urgent = (p: RoutePoint) => p.kind === 'SOS' && p.needs_rescue !== false &&
+    (p.priority === 'P1' || p.reporter_declared_danger === true);
+  function walk(order: number[], remaining: number[], duration: number, distance: number,
+    urgentWait: number, wait: number, missing: number, pickup: boolean) {
+    const sos = remaining.filter(i => points[i]!.kind === 'SOS');
+    if (!sos.length) {
+      const key = order.map(i => points[i]!.id).join(',');
+      const result = { order, duration_s: duration, distance_m: distance, p1_arrival_s: urgentWait,
+        wait, missing, key };
+      if (!best || compareRoutes(result, best) < 0) best = result;
       return;
     }
-    const hasP1 = remaining.some((i) => points[i]!.priority === 'P1');
-    // A P1 that does not depend on this pickup is reached before the warehouse.
-    const p1WithoutPickup = remaining.some((i) => points[i]!.priority === 'P1' && points[i]!.kind === 'SOS' && !points[i]!.needsPickup);
+    const emergency = sos.some(i => urgent(points[i]!));
+    const canCollect = sos.some(i => points[i]!.needsPickup);
     for (const index of remaining) {
       const point = points[index]!;
-      if (point.kind === 'WAREHOUSE' && p1WithoutPickup) continue;
-      if (point.kind === 'SOS' && ((hasP1 && point.priority !== 'P1') || (point.needsPickup && !pickup))) continue;
+      const depot = point.kind === 'WAREHOUSE';
+      if (depot && (!canCollect || (emergency && !sos.some(i => urgent(points[i]!) && points[i]!.needsPickup)))) continue;
+      if (!depot && emergency && !urgent(point)) continue;
+      if (point.needsPickup && !pickup) continue;
       const from = order.length ? order[order.length - 1]! + 1 : 0;
       const travel = matrix.durations[from]?.[index + 1];
       const metres = matrix.distances[from]?.[index + 1];
-      if (
-        travel == null ||
-        metres == null ||
-        !Number.isFinite(travel) ||
-        !Number.isFinite(metres) ||
-        travel < 0 ||
-        metres < 0 ||
-        distance + metres > maxRouteM
-      )
-        continue;
-      walk(
-        [...order, index],
-        remaining.filter((i) => i !== index),
-        duration + travel,
-        distance + metres,
-        p1Arrival + (point.priority === 'P1' ? duration + travel : 0),
-        pickup || point.kind === 'WAREHOUSE',
-      );
+      if (travel == null || metres == null || !Number.isFinite(travel) || !Number.isFinite(metres) ||
+        travel < 0 || metres < 0 || distance + metres > maxRouteM) continue;
+      const arrival = duration + travel;
+      const weight = ({ P1: 8, P2: 4, P3: 2, P4: 1 }[point.priority ?? ''] ?? 1)
+        * Math.sqrt(Math.max(1, point.people_affected ?? 1));
+      const rescue = point.needs_rescue !== false;
+      const goods = point.needsPickup || point.deferred_supply;
+      const gap = goods ? (pickup && !point.deferred_supply ? 1 - (point.coverage ?? 1) : 1) : 0;
+      // The 15 min penalty is a planning parameter, never a promised delivery time.
+      const cost = arrival * ((rescue ? 3 : 0) + (goods || !rescue ? 1 : 0)) + gap * 900;
+      walk([...order, index], remaining.filter(i => i !== index), arrival, distance + metres,
+        urgentWait + (urgent(point) ? Math.round(arrival * 10) / 10 : 0),
+        wait + (depot ? 0 : cost * weight), missing + gap, pickup || depot);
     }
   }
-  walk(
-    [],
-    points.map((_, i) => i),
-    0,
-    0,
-    0,
-    !points.some((p) => p.kind === 'WAREHOUSE'),
-  );
+  if (points.length === 1 && warehouse === 0) throw new Error('ROUTE_GROUP_INVALID');
+  walk([], points.map((_, i) => i), 0, 0, 0, 0, 0, false);
   if (!best) throw new Error('ROUTE_NOT_FOUND');
-  return best as { order: number[]; duration_s: number; distance_m: number; p1_arrival_s: number; key: string };
+  return best as RouteResult;
+}
+
+export type RouteResult = {
+  order: number[]; duration_s: number; distance_m: number; p1_arrival_s: number;
+  wait: number; missing: number; key: string;
+};
+
+export function compareRoutes(a: RouteResult, b: RouteResult) {
+  return a.p1_arrival_s - b.p1_arrival_s || a.wait - b.wait || a.missing - b.missing ||
+    a.duration_s - b.duration_s || a.distance_m - b.distance_m || a.key.localeCompare(b.key);
 }

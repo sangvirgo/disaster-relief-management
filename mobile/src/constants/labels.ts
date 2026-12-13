@@ -183,6 +183,10 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     title: 'Đội phụ trách đã đến địa điểm nhiệm vụ',
     desc: 'Đội thực hiện đang triển khai công việc tại địa điểm được giao.',
   },
+  MISSION_SUPPLY_PENDING: {
+    title: 'Còn thiếu hàng cứu trợ',
+    desc: 'Đội đã hỗ trợ tại điểm. Phần hàng còn thiếu đang chờ điều phối.',
+  },
   MISSION_COMPLETED: {
     title: 'Đội thực hiện đã báo cáo hoàn thành nhiệm vụ',
     desc: 'Trung tâm điều phối đang ghi nhận kết quả xử lý tại hiện trường.',

@@ -91,6 +91,12 @@ export class MissionSupplyRoutingController {
     if (!chosen?.location)
       throw new AppError('SUPPLY_NO_STOCK', { status: 409 });
     return {
+      // Internal only. Response persists just the selected warehouse and recipient lines.
+      candidates: candidates.filter(c => c.location).map(c => ({
+        id: c.id, name: c.name, location: c.location,
+        available: Object.fromEntries([...c.free].map(([item, units]) =>
+          [item, decimalFromUnits(units, totals.get(item)!.scale)])),
+      })),
       warehouse: {
         id: chosen.id,
         name: chosen.name,
@@ -111,6 +117,9 @@ export class MissionSupplyRoutingController {
       await lockMissionSupply(manager, id);
       return manager.query(
         `SELECT t.request_id,s.status,t.delivered_at,
+        EXISTS (SELECT 1 FROM supply_request_line l JOIN relief_need n ON n.id=l.relief_need_id
+          JOIN fulfillment_cycle c ON c.id=n.cycle_id WHERE l.supply_request_id=s.id
+          AND c.request_id=t.request_id AND l.requested_quantity>l.reserved_quantity) AS shortfall,
         EXISTS (SELECT 1 FROM supply_request_line l JOIN commitment cm ON cm.id=l.commitment_id
           WHERE l.supply_request_id=s.id AND cm.issued_quantity-cm.delivered_quantity-cm.returned_quantity>0) AS outstanding
       FROM supply_request s
@@ -122,6 +131,7 @@ export class MissionSupplyRoutingController {
     return {
       targets: targets.map((t) => ({
         request_id: t.request_id,
+        shortfall: rows.some((r: { request_id: string; shortfall: boolean }) => r.request_id === t.request_id && r.shortfall),
         delivered: rows.some((r: { request_id: string; delivered_at: unknown }) => r.request_id === t.request_id && !!r.delivered_at),
       })),
       ready:

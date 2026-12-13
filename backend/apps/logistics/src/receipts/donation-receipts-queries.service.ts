@@ -1,3 +1,4 @@
+import { hasPendingRelease, readRecount } from './receipt-settlement';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -94,9 +95,14 @@ export class DonationReceiptsQueriesService {
     const isOwnCount = owners[0]?.counted_by_user_id === session.userId;
     const isCountAuthor = Boolean(owners[0]?.is_count_author);
     const delivery = value.delivery as { status: string };
+    const posted = delivery.status === 'POSTED';
+    const canReleaseHeld = posted && !isCountAuthor && count.revision > 1 &&
+      (value.review as { decision?: string } | null)?.decision === 'APPROVE' &&
+      await hasPendingRelease(this.dataSource, id, count.revision);
     const blind = delivery.status === 'PENDING_REVIEW' && !value.review && !isOwnCount;
     return {
       ...value,
+      ...(posted ? { recount: await readRecount(this.dataSource, id), can_release_held: canReleaseHeld } : {}),
       count: blind ? {
         revision: count.revision,
         declaration_revision: count.declaration_revision,

@@ -19,6 +19,7 @@ export class MissionDraftDto {
   @IsUUID() anchor_request_id!: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @ArrayUnique() @IsUUID('all', { each: true }) request_ids!: string[];
   @IsUUID() team_id!: string;
+  @IsOptional() @IsIn(['P1', 'P2', 'P3', 'P4']) delivery_priority?: string;
   @IsOptional() @IsBoolean() auto_offer?: boolean;
   @IsOptional() @IsString() @MaxLength(1000) override_reason?: string;
 }

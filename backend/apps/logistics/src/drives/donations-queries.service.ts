@@ -1,3 +1,4 @@
+import { readRecount } from '../receipts/receipt-settlement';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -176,15 +177,17 @@ export class DonationsQueriesService {
 
   private async currentReceipt(id: string, hidePendingCount = false): Promise<Record<string, unknown> | null> {
     const rows = await this.dataSource.query(
-      `SELECT r.id,rc.revision AS count_revision
+      `SELECT r.id,rc.revision AS count_revision,
+              EXISTS(SELECT 1 FROM donation_dispute d WHERE d.delivery_id=r.delivery_id AND d.recount_matched IS NOT NULL) AS recounted
          FROM donation_receipt r JOIN receipt_count rc ON rc.receipt_id=r.id
         WHERE r.delivery_id=$1 ORDER BY rc.revision DESC LIMIT 1`,
       [id],
-    ) as Array<{ id: string; count_revision: number }>;
+    ) as Array<{ id: string; count_revision: number; recounted?: boolean }>;
     const current = rows[0];
     if (!current) return null;
     return {
       count_revision: Number(current.count_revision),
+      ...(!hidePendingCount && current.recounted ? { recount: await readRecount(this.dataSource, current.id) } : {}),
       lines: hidePendingCount ? [] : (await readReceiptLines(this.dataSource, id, current.id, Number(current.count_revision))).map((line) => ({
         item_id: line.item_id,
         declared_quantity: line.declared_quantity,

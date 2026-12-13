@@ -23,6 +23,7 @@ const teamReasons: Record<string, string> = {
 export function resolutionErrorCopy(code: string, details: unknown): string | undefined {
   if (code === 'TEAM_NOT_ELIGIBLE') {
     const reason = details && typeof details === 'object' ? (details as Record<string, unknown>).reason : undefined;
+    if (reason === 'LEADER_INACTIVE') return 'Tài khoản đội trưởng chưa hoạt động hoặc chưa đổi mật khẩu tạm. Hãy kiểm tra tài khoản hoặc chọn người khác.';
     const text = typeof reason === 'string' ? teamReasons[reason] : undefined;
     return text ? `Đội không đủ điều kiện nhận nhiệm vụ này. ${text}` : undefined;
   }

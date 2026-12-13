@@ -35,6 +35,11 @@ export class MissionCloseoutService {
         let [row] = await this.db.query('SELECT id,status,version,work_cycle FROM assistance_request WHERE id=$1', [requestId]);
         if (!row || Number(row.work_cycle) !== Number(stop.work_cycle))
           throw new AppError('VERSION_CONFLICT', { status: 409 });
+        if (stop.deferred_supply && !['CLOSED', 'RESOLVED', 'RESOLVING'].includes(row.status)) {
+          items.push({ request_id: requestId, status: 'BLOCKED', code: 'CYCLE_NOT_SETTLED',
+            message: 'Còn thiếu hàng. Hãy giao bổ sung hoặc xác nhận nhu cầu đã kết thúc trong hồ sơ SOS.' });
+          continue;
+        }
         if (!['CLOSED', 'RESOLVED', 'RESOLVING'].includes(row.status)) {
           await this.resolutions.resolve(requestId, {
             expected_version: Number(row.version), outcome_basis: 'RESCUE_COMPLETED',

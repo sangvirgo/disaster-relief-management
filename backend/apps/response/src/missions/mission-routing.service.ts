@@ -1,3 +1,5 @@
+import { pendingSupplySql } from './pending-supply';
+import { planVisits, selectStock, type Inventory, type PickupPlan } from './route-supply-plan';
 import { missionSupplyState } from './mission-supply-state';
 import { MissionRouteReplanner } from './mission-route-replanner';
 import { routedOutcome, finishedMission } from './mission-route-state';
@@ -18,7 +20,7 @@ import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { MissionsCommandsService } from './missions-commands.service';
 import { RequestResolutionService } from '../resolution/request-resolution.service';
 import { RoadRouter } from './road-router';
-import { groupDiameterM, optimizeRoute, type RoutePoint } from './route-optimizer';
+import { groupDiameterM, type RoutePoint } from './route-optimizer';
 import type { DraftPageDto, MissionDraftDto, RouteActionDto } from './mission-routing.dto';
 import { teamPhoneSql } from '../teams/teams.helpers';
 
@@ -37,7 +39,7 @@ type Snapshot = RoutePoint & {
   needs_rescue: boolean;
   category: string;
 };
-type DraftInput = { requests: Snapshot[]; origin: { latitude: number; longitude: number; captured_at: string }; team_id: string; auto_offer?: boolean };
+type DraftInput = { delivery_priority?: string; requests: Snapshot[]; origin: { latitude: number; longitude: number; captured_at: string }; team_id: string; auto_offer?: boolean };
 type Plan = {
   stops: (RoutePoint & { sequence: number; tracking_code?: string; work_cycle?: number; verification_revision?: string })[];
   provider: string;
@@ -48,7 +50,7 @@ type Plan = {
   attribution: string;
   calculated_at: string;
   origin: DraftInput['origin'];
-  supply_plan?: unknown;
+  supply_plan?: PickupPlan | null;
 };
 type Draft = {
   id: string;
@@ -82,9 +84,6 @@ type Stop = RoutePoint & {
 
 export const routingError = (code: string, message: string, status = 409) => new AppError(code, { status, userMessage: message });
 const limitM = () => Number(process.env.C48_ROUTING_GROUP_DIAMETER_M || 2000);
-/** A P1 rescue never waits for a warehouse pickup; its unmet goods stay open for a later delivery. */
-const routedSupplyTarget = (r: { priority?: string | null; needs_rescue?: boolean; needs_relief_supplies?: boolean }) =>
-  Boolean(r.needs_relief_supplies) && !(r.priority === 'P1' && r.needs_rescue);
 const routeReference = (requests: Snapshot[], anchorId: string) =>
   dispatchReference(requests.find(row => row.id === anchorId)!, requests).id;
 
@@ -199,7 +198,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     const rows = (await manager.query(
       `SELECT r.id,r.tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
       r.verification_revision,r.needs_rescue,r.needs_relief_supplies,r.incident_category_code AS category,
-      e.payload->'approved_facts' AS facts,r.relief_items_text,
+      e.payload->'approved_facts' AS facts,r.relief_items_text,r.reporter_declared_danger,
+      ${pendingSupplySql} AS delivery_only,
       EXISTS(SELECT 1 FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
         AND m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')) AS assigned,
       EXISTS(SELECT 1 FROM request_event u WHERE u.request_id=r.id AND u.event_type='REPORTER_SUPPLEMENT'
@@ -219,6 +219,10 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       row.longitude = at[0]!;
       row.latitude = at[1]!;
       row.kind = 'SOS';
+      if (row.delivery_only && row.needs_relief_supplies) {
+        row.needs_rescue = false;
+        row.reporter_declared_danger = false;
+      }
       row.people_affected = row.facts.people_affected;
       row.children_count = row.facts.children_count;
       row.elderly_count = row.facts.elderly_count;
@@ -226,8 +230,6 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     }
     if (!rows[0]?.campaign_id)
       throw routingError('ROUTE_CAMPAIGN_REQUIRED', 'SOS chưa thuộc chiến dịch nên chưa tính tuyến được. Hãy giao ngay cho đội.');
-    if (rows.filter((r) => r.priority === 'P1').length > 1)
-      throw routingError('ROUTE_GROUP_P1_LIMIT', 'Mỗi nhiệm vụ chỉ được có một SOS mức P1.');
     if (new Set(rows.map((r) => r.campaign_id)).size !== 1 || new Set(rows.map((r) => r.category)).size !== 1)
       throw routingError('ROUTE_GROUP_INVALID', 'Các SOS phải cùng loại sự cố và cùng chiến dịch.');
     if (groupDiameterM(rows) > limitM()) throw routingError('ROUTE_GROUP_TOO_WIDE', 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.');
@@ -269,14 +271,15 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           const [existing] = await manager.query(
             `SELECT * FROM mission_draft WHERE owner_user_id=$1 AND anchor_request_id=$2 AND team_id=$3
                AND input @> '{"auto_offer":true}' AND status IN ('QUEUED','COMPUTING','READY')
-               AND input->'requests' @> $4::jsonb AND jsonb_array_length(input->'requests')=$5
+               AND input->>'delivery_priority' IS NOT DISTINCT FROM $6::text AND input->'requests' @> $4::jsonb AND jsonb_array_length(input->'requests')=$5
                ORDER BY created_at DESC LIMIT 1`,
             [session.userId, dto.anchor_request_id, dto.team_id,
-              JSON.stringify(snapshots.map(({ id, version }) => ({ id, version }))), snapshots.length],
+              JSON.stringify(snapshots.map(({ id, version }) => ({ id, version }))), snapshots.length, dto.delivery_priority ?? null],
           ) as Draft[];
           if (existing) return { status: 202, value: this.draftView(existing), resource: { type: 'mission_draft', id: existing.id } };
         }
         const input: DraftInput = {
+          ...(dto.delivery_priority ? { delivery_priority: dto.delivery_priority } : {}),
           requests: snapshots, origin: positions[0], team_id: dto.team_id,
           ...(dto.auto_offer ? { auto_offer: true } : {}),
         };
@@ -394,7 +397,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           await manager.query(
             `UPDATE mission_draft SET status='QUEUED',attempts=0,error_code=NULL,retry_at=NULL,
           input=$2::jsonb,route_plan=NULL,version=version+1,updated_at=now() WHERE id=$1 RETURNING *`,
-            [id, JSON.stringify({ requests: snapshots, origin, team_id: row.team_id })],
+            [id, JSON.stringify({ ...row.input, requests: snapshots, origin })],
           ),
         );
         return { status: 202, value: this.draftView(updated!), resource: { type: 'mission_draft', id } };
@@ -427,20 +430,25 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         ),
       );
       if (!row) { await this.replanner.tick(); return; }
-      const requests = row.input.requests;
+      const { delivery_priority } = row.input;
+      const anchorId = row.anchor_request_id;
+      const requests = row.input.requests.map(r => r.id === anchorId && r.delivery_only && delivery_priority
+        ? { ...r, priority: delivery_priority } : r);
       // External (coordinator-reported) teams bring their own supplies: no warehouse stop and no pickup.
       const [team] = (await this.db.query('SELECT reporting_mode FROM rescue_team WHERE id=$1', [row.team_id])) as { reporting_mode: string }[];
-      const supplies = team?.reporting_mode === 'COORDINATOR' ? [] : requests.filter(routedSupplyTarget);
-      const supplyPlan = supplies.length ? await this.supplyPlan(row.campaign_id, supplies) : null;
-      const points: RoutePoint[] = requests.map((r) => ({
-        ...r,
-        needsPickup: Boolean(supplyPlan?.targets.some((t) => t.request_id === r.id)),
-      }));
-      if (supplyPlan) points.push({ id: supplyPlan.warehouse.id, kind: 'WAREHOUSE', ...supplyPlan.warehouse.location });
-      const order = points.length === 1
-        ? [0]
-        : optimizeRoute(points, await this.router.matrix([row.input.origin, ...points])).order;
-      const ordered = order.map((i, index) => ({ ...points[i]!, sequence: index + 1 }));
+      const external = team?.reporting_mode === 'COORDINATOR';
+      const supplies = external ? [] : requests.filter(r => r.needs_relief_supplies);
+      let stock: Inventory | null = null;
+      if (supplies.length) {
+        try { stock = await this.supplyPlan(row.campaign_id, supplies); }
+        catch (error) {
+          if (supplies.some(r => !r.needs_rescue) || !(error instanceof Error) ||
+              !['SUPPLY_NO_STOCK', 'SUPPLY_NEEDS_UNCONFIRMED'].includes(error.message)) throw error;
+        }
+      }
+      const { stops, supplyPlan } = await planVisits(requests, stock, external,
+        points => this.router.matrix([row!.input.origin, ...points]));
+      const ordered = stops.map((p, index) => ({ ...p, sequence: index + 1 }));
       const road = await this.router.route([row.input.origin, ...ordered]);
       const plan = { ...road, stops: ordered, calculated_at: new Date().toISOString(), origin: row.input.origin, supply_plan: supplyPlan };
       const readyVersion = await this.db.transaction(async (manager) => {
@@ -535,10 +543,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   private async supplyPlan(
     campaignId: string,
     requests: Snapshot[],
-  ): Promise<{
-    warehouse: { id: string; name: string; location: { latitude: number; longitude: number } };
-    targets: { request_id: string }[];
-  } | null> {
+  ): Promise<Inventory | null> {
     const token = await this.sessions.serviceToken('logistics');
     const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
     const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/preview`, {
@@ -552,11 +557,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       }),
       signal: AbortSignal.timeout(8000),
     });
-    const result = (await response.json()) as {
-      code?: string;
-      warehouse: { id: string; name: string; location: { latitude: number; longitude: number } };
-      targets: { request_id: string }[];
-    };
+    const result = (await response.json()) as Inventory & { code?: string };
     if (response.ok && !result.targets?.length) return null;
     if (!response.ok || !result.warehouse?.location) throw new Error(result.code || 'SUPPLY_PLAN_UNAVAILABLE');
     return result;
@@ -575,10 +576,17 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       if (team?.reporting_mode === 'COORDINATOR') {
         stockError = routingError('ROUTE_STALE', 'Đội ngoài hệ thống tự lo vật tư. Vui lòng tính lại tuyến.');
       } else try {
-        const fresh = await this.supplyPlan(
+        const inventory = await this.supplyPlan(
           preview.campaign_id,
-          preview.input.requests.filter(routedSupplyTarget),
+          preview.input.requests.filter(r => r.needs_relief_supplies),
         );
+        const planned = preview.route_plan.supply_plan;
+        const candidate = inventory?.candidates?.find(c => c.id === planned.warehouse.id);
+        if (inventory?.candidates && (!candidate || planned.targets.some(t =>
+          !t.lines.some(line => Number(candidate.available[line.item_id]) > 0)))) {
+          stockError = routingError('ROUTE_STALE', 'Kho không còn hàng phù hợp. Vui lòng tính lại tuyến.');
+        }
+        const fresh = selectStock(inventory, planned.warehouse.id, planned.targets.map(t => t.request_id));
         if (canonicalRequestHash(fresh) !== canonicalRequestHash(preview.route_plan.supply_plan))
           stockError = routingError('ROUTE_STALE', 'Phương án lấy hàng đã thay đổi. Vui lòng tính lại tuyến.');
       } catch {
@@ -651,10 +659,10 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           missionId,
           JSON.stringify(draft.route_plan),
         ]);
-        await manager.query('UPDATE mission SET mission_kind=$2 WHERE id=$1', [
-          missionId,
-          current.some((r) => r.needs_relief_supplies) ? (current.some((r) => r.needs_rescue) ? 'COMBINED' : 'DELIVERY') : 'RESCUE',
-        ]);
+        const delivers = draft.route_plan.stops.some(p => p.kind === 'SOS' && !p.deferred_supply &&
+          current.some(r => r.id === p.id && r.needs_relief_supplies));
+        const missionKind = delivers ? (current.some(r => r.needs_rescue) ? 'COMBINED' : 'DELIVERY') : 'RESCUE';
+        await manager.query('UPDATE mission SET mission_kind=$2 WHERE id=$1', [missionId, missionKind]);
         for (const point of draft.route_plan.stops) {
           const row = point.kind === 'SOS' ? current.find((r) => r.id === point.id)! : null;
           await manager.query(
@@ -669,7 +677,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
               row?.verification_revision ?? null,
               point.kind === 'WAREHOUSE' ? point.id : null,
               JSON.stringify({ latitude: point.latitude, longitude: point.longitude }),
-              row?.priority ?? null,
+              point.priority ?? row?.priority ?? null,
             ],
           );
           if (row && row.id !== root.id) {
@@ -696,7 +704,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             message: 'Đã lưu tuyến và giao nhiệm vụ cho đội cứu hộ.',
           })],
         );
-        return { status: 201, value: { ...result.value, is_routed: true }, resource: { type: 'mission', id: missionId } };
+        return { status: 201, value: { ...result.value, mission_kind: missionKind, is_routed: true }, resource: { type: 'mission', id: missionId } };
       },
       replay: async (manager, resource) => {
         await this.loadDraft(id, session, manager);
@@ -724,6 +732,16 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       : [];
     const stops = await this.db.query(
       `SELECT s.*,r.tracking_code,r.status AS request_status,r.work_cycle AS request_work_cycle,e.payload->'approved_facts' AS facts,
+      (SELECT next.status FROM mission_request_projection next JOIN mission follow ON follow.id=next.id
+        WHERE next.request_id=s.request_id AND next.work_cycle=s.work_cycle AND next.id<>s.mission_id
+          AND next.created_at>=s.completed_at AND next.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE','COMPLETED')
+          AND (next.mission_kind='DELIVERY' OR follow.route_plan->'stops' @> jsonb_build_array(jsonb_build_object('id',s.request_id,'delivery_only',true))
+            OR EXISTS (SELECT 1 FROM mission_route_revision rev WHERE rev.mission_id=next.id AND rev.revision=1
+              AND rev.plan->'stops' @> jsonb_build_array(jsonb_build_object('id',s.request_id,'delivery_only',true))))
+        ORDER BY next.created_at DESC,next.id DESC LIMIT 1) AS followup_status,
+      ${pendingSupplySql} AS supply_pending,
+      EXISTS (SELECT 1 FROM request_event ev WHERE ev.request_id=s.request_id AND ev.event_type='MISSION_COMPLETED'
+        AND ev.payload->>'mission_id'=s.mission_id::text AND ev.payload->>'deferred_supply'='true') AS deferred_supply,
       (SELECT coalesce(jsonb_agg(v),'[]'::jsonb) FROM (SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE mission_stop_id=s.id AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 5) v) AS evidence FROM mission_stop s
       LEFT JOIN assistance_request r ON r.id=s.request_id LEFT JOIN request_event e ON e.id=s.verification_revision
       WHERE s.mission_id=$1 ORDER BY s.sequence`,
@@ -765,6 +783,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       initial_route: initial?.plan ?? mission.route_plan,
       stops: stops.map((s: Record<string, unknown>) => {
         const facts = s.facts as Record<string, unknown> | null;
+        const visit = (initial?.plan ?? mission.route_plan)?.stops?.find((p: RoutePoint) => p.id === s.request_id);
         return {
           id: s.id,
           request_id: s.request_id,
@@ -776,6 +795,11 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           location: s.location,
           status: s.status,
           priority: s.priority,
+          followup_status: s.followup_status,
+          supply_pending: s.supply_pending,
+          deferred_supply: Boolean(s.deferred_supply || visit?.deferred_supply),
+          needs_rescue: visit?.needs_rescue,
+          delivery_only: Boolean(visit?.delivery_only),
           evidence: s.evidence,
           tracking_code: s.tracking_code,
           outcome_note: s.outcome_note,
@@ -906,6 +930,15 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             completed_at=CASE WHEN $2 IN ('COMPLETED','FAILED') THEN now() ELSE NULL END WHERE id=$1`,
             [current.id, target, dto.note?.trim() || null],
           );
+          const visit = mission.route_plan?.stops?.find((p: RoutePoint) => p.id === current.request_id);
+          if (target === 'COMPLETED' && visit?.needs_rescue === false &&
+              mission.route_plan?.supply_plan?.targets.some((t: { request_id: string }) => t.request_id === current.request_id) &&
+              stops.some(stop => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED'))
+            throw routingError('ROUTE_DELIVERY_REQUIRED', 'Chưa nhận được hàng. Hãy báo không hoàn thành điểm để điều phối lại.');
+          const deferred = target === 'COMPLETED' && (visit?.deferred_supply ||
+            pickup?.targets.some(t => t.request_id === current.request_id && t.shortfall) ||
+            (mission.route_plan?.supply_plan?.targets.some((t: { request_id: string }) => t.request_id === current.request_id) &&
+              stops.some(stop => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED')));
           if (current.request_id)
             await manager.query(
               `INSERT INTO request_event(request_id,actor_user_id,event_type,visibility,payload)
@@ -914,7 +947,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
                 current.request_id,
                 session.userId,
                 'MISSION_' + target,
-                JSON.stringify({ public_text_code: 'MISSION_' + target, mission_id: id }),
+                JSON.stringify({ public_text_code: deferred ? 'MISSION_SUPPLY_PENDING' : 'MISSION_' + target, mission_id: id,
+                  work_cycle: current.work_cycle, deferred_supply: Boolean(deferred) }),
               ],
             );
           await manager.query(

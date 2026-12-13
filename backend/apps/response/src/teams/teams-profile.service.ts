@@ -202,7 +202,8 @@ export class TeamsProfileService {
     if (result.eligible) return;
     if (result.reason === 'USER_NOT_FOUND') throw new AppError('NOT_FOUND', { status: 404 });
     if (result.reason === 'USER_INACTIVE') {
-      throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409, details: { reason: 'INACTIVE' } });
+      throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409, details: { reason: 'LEADER_INACTIVE' },
+        userMessage: 'Tài khoản đội trưởng chưa hoạt động hoặc chưa đổi mật khẩu tạm.' });
     }
     throw new AppError('LEADER_REQUIRED', { status: 409 });
   }

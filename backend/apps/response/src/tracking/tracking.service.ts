@@ -1,3 +1,4 @@
+import { pendingSupplySql } from '../missions/pending-supply';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -437,6 +438,7 @@ export class TrackingService {
     const subject = subjectRows[0];
     const extra = await this.dataSource.query(
       `SELECT r.work_cycle, decision.reason AS rejection_reason, canonical.tracking_code AS duplicate_of_code,
+              ${pendingSupplySql} AS supply_pending,
               (SELECT e.payload->'previously_reported'->>'description' FROM request_event e
                WHERE e.request_id=r.id AND e.event_type='REPORTER_SUPPLEMENT'
                  AND e.payload->'reported_facts' ? 'description'
@@ -466,6 +468,7 @@ export class TrackingService {
       duplicate_of_code: string | null;
       original_description?: string | null;
       first_verified_description?: string | null;
+      supply_pending?: boolean;
       rescue_progress?: { active: number; completed: number };
       assigned_team?: { name: string; contact_phone: string | null } | null;
     }>;
@@ -500,6 +503,7 @@ export class TrackingService {
       current_reporter_declared_danger: row.reporter_declared_danger,
       current_needs_rescue: row.needs_rescue,
       current_needs_relief_supplies: row.needs_relief_supplies,
+      ...(extra[0]?.supply_pending && ['TRIAGED','DISPATCHED','IN_PROGRESS'].includes(row.status) ? { supply_pending: true } : {}),
       ...(subject?.longitude != null && subject.latitude != null ? {
         current_location: {
           type: 'Point',
