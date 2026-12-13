@@ -4,7 +4,7 @@ import { toast } from '../../components/toast';
 import { sendRetryableCommand } from '../../api/retryableCommand';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { isSubCoordinator } from '../../auth/session';
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { missionCode } from './missionCode';
 import { missionSelectionReason } from './dispatchSelection';
@@ -624,6 +624,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   }
   const [teamFilter, setTeamFilter] = useState('all');
   const [teamSearch, setTeamSearch] = useState('');
+  const dispatchFieldsId = useId();
   const [includeDistant, setIncludeDistant] = useState(false);
   useLayoutEffect(() => {
     setDispatchStep('sos');
@@ -1917,24 +1918,31 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       onContinue={() => changeDispatchStep('team')} candidates={candidates?.items ?? null}
                       onOffered={done} onRouteChange={setRoutePick} onStale={refreshAfterConflict} />
                   </>}
-                  {(dispatchStep === 'team' || Boolean(detail.active_missions?.items.length)) && <>
-                  <div className="dispatch-section-heading"><div><h3>Chọn đội cứu hộ</h3>
+                  {(dispatchStep === 'team' || Boolean(detail.active_missions?.items.length)) && <section className="dispatch-team-selection" aria-labelledby={`${dispatchFieldsId}-heading`}>
+                  <div className="dispatch-section-heading"><div><h3 id={`${dispatchFieldsId}-heading`}>Chọn đội cứu hộ</h3>
                   <p className="muted">Ưu tiên hiển thị đội trong hệ thống. Đội ngoài hệ thống tự lo vật tư.</p></div>
                   <button type="button" className="button secondary small" disabled={teamListLoading} onClick={() => {
                     externalDirectory.reload(); setDetailRevision(value => value + 1);
                   }}>Làm mới danh sách</button></div>
                   <div className="dispatch-team-filters">
-                    <label>Loại đội
-                      <Dropdown value={teamFilter} onChange={event => setTeamFilter(event.target.value)}>
+                    <div className="dispatch-team-field">
+                      <label htmlFor={`${dispatchFieldsId}-type`}>Loại đội</label>
+                      <Dropdown id={`${dispatchFieldsId}-type`} value={teamFilter} onChange={event => setTeamFilter(event.target.value)}>
                         <option value="all">Tất cả đội</option>
                         <option value="APP">Trong hệ thống</option>
                         <option value="COORDINATOR">Ngoài hệ thống</option>
                         <option value="external-directory">Đội ngoài cần kiểm tra</option>
                       </Dropdown>
-                    </label>
-                    <label>Tìm đội
-                      <input type="search" value={teamSearch} onChange={event => setTeamSearch(event.target.value)} placeholder="Tên đội hoặc số điện thoại" />
-                    </label>
+                    </div>
+                    <div className="dispatch-team-field">
+                      <label htmlFor={`${dispatchFieldsId}-search`}>Tìm đội</label>
+                      <div className="dispatch-team-search">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                          <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+                        </svg>
+                        <input id={`${dispatchFieldsId}-search`} type="search" value={teamSearch} onChange={event => setTeamSearch(event.target.value)} placeholder="Tên đội hoặc số điện thoại" />
+                      </div>
+                    </div>
                     {browseExternal && <label className="auto-reassign-switch">
                       <input type="checkbox" checked={includeDistant} onChange={event => setIncludeDistant(event.target.checked)} />
                       Hiện cả đội cách SOS hơn 10 km
@@ -2022,7 +2030,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {browseExternal ? <ListNav page={externalDirectory.page} count={listedCandidates.length}
                     hasNext={externalDirectory.hasNext} loading={externalDirectory.loading} onPrev={externalDirectory.prev} onNext={externalDirectory.next} noun="đội" />
                     : <ListNav page={candidatePage} count={Math.min(LIST_PAGE_SIZE, Math.max(0, listedCandidates.length - Number(candidateOffset || 0)))} hasNext={Number(candidateOffset || 0) + LIST_PAGE_SIZE < listedCandidates.length} loading={teamListLoading} onPrev={previousCandidates} onNext={() => setCandidateOffset(String(Number(candidateOffset || 0) + LIST_PAGE_SIZE))} noun="đội" />}
-                  </>}
+                  </section>}
                   </>}
                 </section>
               )}

@@ -76,9 +76,18 @@ test('routed SOS stops and the next-stop card show only route API data for repor
   assert.ok(panel.includes('Gọi người báo {current.reporter_contact_phone}'), 'the next-stop call link shows the phone');
   assert.ok(panel.includes("current.kind === 'SOS' && typeof current.people_affected === 'number'"), 'the people count is SOS-only and omitted when absent');
   assert.ok(panel.includes('Số người bị ảnh hưởng: <strong>{current.people_affected}</strong>'));
-  assert.ok(panel.includes('className="mission-next-stop__actions"'));
-  assert.ok(styles.includes('.mission-next-stop__actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr);}'), 'mobile actions use a single column');
-  assert.ok(styles.includes('.mission-next-stop__actions .button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;}'), 'mobile buttons can wrap without overflowing');
+  assert.match(panel, /className="mission-route-toolbar"[\s\S]*?Gọi người báo \{current\.reporter_contact_phone\}[\s\S]*?Chỉ đường đến đây[\s\S]*?className="mission-route-workspace"/u);
+  assert.match(styles, /\.mission-route-toolbar\s*\{\s*display: flex;\s*flex-wrap: wrap;/u);
+  assert.match(styles, /\.mission-route-workspace:has\(> \.mission-route-map:nth-child\(2\)\)[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/u);
+});
+
+test('routed missions keep their work panel mounted while browsing evidence and history', () => {
+  const volunteer = source('../src/features/volunteer/Volunteer.tsx');
+  const routeViews = source('../src/app/routeViews.ts');
+  assert.match(volunteer, /activeMission\?\.is_routed && <div className="volunteer-routed-mission">\s*\{missionTabs\}[\s\S]*?<div hidden=\{missionDetailTab !== 'overview'\}>\s*<RoutedMissionPanel[\s\S]*?\{missionArchive\}/u);
+  assert.match(volunteer, /<EvidenceGallery items=\{missionEvidence\}/u);
+  assert.match(volunteer, /rows=\{\(missionDetail\.timeline\?\.items \?\? \[\]\)\.map/u);
+  assert.match(routeViews, /missionDetailViews = \['overview', 'evidence', 'history'\]/u);
 });
 
 test('guest donation capability uses persistent browser storage, warns about shared devices and clears on claim', () => {

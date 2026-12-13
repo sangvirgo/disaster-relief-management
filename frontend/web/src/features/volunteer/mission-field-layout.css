@@ -258,7 +258,7 @@
 }
 
 /* Keep the current action and its delivery step together, before optional context. */
-.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-panel--overview, .volunteer-mission-panel--overview.has-media, .mission-route-workspace) {
+.volunteer-missions-layout .mission-emergency-view :is(.volunteer-mission-panel--overview, .volunteer-mission-panel--overview.has-media) {
   display: flex;
   flex-direction: column;
 }
@@ -303,4 +303,14 @@
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-context[open] > :not(summary) { margin-top: 12px; }
 .volunteer-missions-layout .mission-emergency-view .mission-upload-control__button { display: inline-flex; align-items: center; min-height: 48px; font-size: 18px; }
 .volunteer-missions-layout .mission-emergency-view :is(.mission-route-work, .mission-source-details) { width: 100%; }
-.volunteer-missions-layout .mission-emergency-view .mission-secondary-actions .button-row { margin-top: 12px; }
+.volunteer-routed-mission { display: grid; gap: 12px; min-width: 0; }
+.volunteer-routed-mission .mission-route-panel { padding: 0; border: 0; background: transparent; }
+.volunteer-missions-layout .mission-emergency-view .mission-route-toolbar > .button {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.volunteer-mission-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.volunteer-mission-history-section { min-width: 0; }
+.volunteer-mission-history-section > h3 { margin: 0 0 12px; }
+.volunteer-mission-history-section .detail-record-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }

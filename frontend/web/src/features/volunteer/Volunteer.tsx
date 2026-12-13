@@ -28,7 +28,7 @@ import { useUrlRecord } from '../../app/useUrlRecord';
 import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { readMissionDraft, writeMissionDraft, clearMissionDraft } from './missionDraft';
 import { shouldPollMissionDetail } from './missionDetailPolling';
-import { missionViews, noticeViews } from '../../app/routeViews';
+import { missionDetailViews, missionViews, noticeViews } from '../../app/routeViews';
 import { TeamMembers } from './TeamMembers';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
 import { TeamSkillsForm, type Skill } from '../coordinator/TeamSetupForms';
@@ -95,11 +95,11 @@ const teamDetailTabs: { id: TeamDetailTab; label: string }[] = [
   { id: 'members', label: 'Thành viên' },
   { id: 'location', label: 'Vị trí' },
 ];
-type MissionDetailTab = 'overview' | 'history';
-const missionDetailViews = ['overview', 'history'] as const;
+type MissionDetailTab = typeof missionDetailViews[number];
 const missionDetailTabs: { id: MissionDetailTab; label: string }[] = [
   { id: 'overview', label: 'Thực hiện' },
-  { id: 'history', label: 'Ảnh & lịch sử' },
+  { id: 'evidence', label: 'Ảnh và video' },
+  { id: 'history', label: 'Lịch sử' },
 ];
 type Notice = ResponseComponents['schemas']['Notice'];
 
@@ -864,6 +864,36 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
   const missionResultNote = typeof missionTerminalEvent?.outcome_note === 'string' ? missionTerminalEvent.outcome_note
     : typeof missionTerminalEvent?.reason === 'string' ? missionTerminalEvent.reason : '';
   const requestEvidence = missionDetail?.request_evidence?.items || [];
+  const missionEvidence = missionDetail?.evidence?.items ?? [];
+  const missionTabs = <Tabs items={missionDetailTabs} value={missionDetailTab}
+    onChange={(value) => setMissionDetailTab(value as MissionDetailTab)}
+    ariaLabel="Chi tiết nhiệm vụ" idBase="volunteer-mission" className="volunteer-mission-tabs" />;
+  const missionArchive = missionDetailTab !== 'overview' && <div className="volunteer-mission-tab-content volunteer-mission-history">
+    {!missionDetail ? (actionMessage
+      ? <p className="notice error" role="alert">{actionMessage}</p>
+      : <p role="status">Đang tải chi tiết nhiệm vụ…</p>) : missionDetailTab === 'evidence' ? (
+      <div className="volunteer-mission-evidence">
+        <section className="volunteer-mission-history-section">
+          <h3>Minh chứng của đội</h3>
+          {missionEvidence.length ? <EvidenceGallery items={missionEvidence} /> : <p className="muted">Đội chưa gửi minh chứng.</p>}
+        </section>
+        {requestEvidence.length > 0 && <section className="volunteer-mission-history-section">
+          <h3>Ảnh và video từ SOS</h3>
+          <EvidenceGallery items={requestEvidence} />
+        </section>}
+      </div>
+    ) : (
+      <section className="volunteer-mission-history-section">
+        <h3>Lịch sử tiến trình</h3>
+        <DetailRecordTable recordKey={missionDetail.id} compact={[0, 1, 2]} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']}
+          noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
+          rows={(missionDetail.timeline?.items ?? []).map((entry, index) => ({
+            id: String(entry.id || index),
+            cells: [label(String(entry.to_status || '')), timeLabel(String(entry.occurred_at || '')), String(entry.outcome_note || entry.reason || '—')],
+          }))} />
+      </section>
+    )}
+  </div>;
   const selectedTeamCanBeManaged = Boolean(selectedTeam &&
     (canManageTeam || manageableTeamIds.has(selectedTeam.id)));
   const selectedTeamAddress = useApproximateAddress(selectedTeam?.position?.location?.coordinates);
@@ -1200,7 +1230,17 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
               </div>
             )}
             {missionLoading && <p role="status">Đang tải hồ sơ nhiệm vụ…</p>}
-            {activeMission?.is_routed && <RoutedMissionPanel missionId={activeMission.id} onChange={() => setRevision(v => v + 1)} />}
+            {activeMission?.is_routed && <div className="volunteer-routed-mission">
+              {missionTabs}
+              <section id="volunteer-mission-tabpanel" role="tabpanel" tabIndex={0}
+                aria-labelledby={`volunteer-mission-tab-${missionDetailTab}`}>
+                <div hidden={missionDetailTab !== 'overview'}>
+                  <RoutedMissionPanel key={activeMission.id} missionId={activeMission.id} refreshRevision={revision}
+                    onChange={() => setRevision(v => v + 1)} />
+                </div>
+                {missionArchive}
+              </section>
+            </div>}
             {activeMission && !activeMission.is_routed && (
               <div className="volunteer-mission-detail">
                 <div className="volunteer-mission-hero">
@@ -1222,14 +1262,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   <span>{draftSaved ? draftRestored ? 'Đã khôi phục ghi chú chưa gửi. Hãy kiểm tra trước khi gửi báo cáo.' : 'Đã lưu nháp ghi chú trong phiên này. Nội dung chưa được gửi.' : 'Chưa lưu được bản nháp. Giữ trang này mở cho đến khi gửi xong.'}</span>
                   <button type="button" className="button secondary small" disabled={busy} onClick={async () => { if (await confirmAction('Bỏ ghi chú nhiệm vụ chưa gửi?')) clearMissionForm(); }}>Bỏ bản nháp</button>
                 </div>}
-                <Tabs
-                  items={missionDetailTabs}
-                  value={missionDetailTab}
-                  onChange={(value) => setMissionDetailTab(value as MissionDetailTab)}
-                  ariaLabel="Chi tiết nhiệm vụ"
-                  idBase="volunteer-mission"
-                  className="volunteer-mission-tabs"
-                />
+                {missionTabs}
                 <section
                   className={`volunteer-mission-panel${missionDetailTab === 'overview' ? ` volunteer-mission-panel--overview${requestEvidence.length > 0 ? ' has-media' : ''}` : ''}`}
                   id="volunteer-mission-tabpanel"
@@ -1531,24 +1564,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   </div>
                 )}
 
-                {missionDetailTab === 'history' && <div className="volunteer-mission-tab-content volunteer-mission-history">
-                {/* Hiển thị danh sách minh chứng đã có */}
-                <div className="volunteer-mission-history-section">
-                    <div className="volunteer-mission-history-heading"><h3>Minh chứng đã lưu</h3></div>
-                    {missionDetail?.evidence?.items && missionDetail.evidence.items.length > 0 ? (
-                    <EvidenceGallery items={missionDetail.evidence.items} />
-                    ) : <p className="empty">Chưa có minh chứng được lưu cho nhiệm vụ này.</p>}
-                </div>
-
-                {/* Timeline nhiệm vụ */}
-                <div className="volunteer-mission-history-section">
-                    <div className="volunteer-mission-history-heading"><h3>Lịch sử tiến trình</h3></div>
-                    <DetailRecordTable recordKey={activeMission.id} compact={[0, 1]} columns={['Tiến trình', 'Thời điểm', 'Ghi nhận']} noun="mốc xử lý" empty="Chưa có cập nhật tiến trình."
-                      rows={(missionDetail?.timeline?.items || []).map((entry, index) => ({
-                        id: String(entry.id || index), cells: [label(String(entry.to_status || '')), timeLabel(String(entry.occurred_at || '')), String(entry.outcome_note || entry.reason || '—')],
-                      }))} />
-                </div>
-                </div>}
+                {missionArchive}
                 </section>
               </div>
             )}

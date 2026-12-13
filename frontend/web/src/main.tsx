@@ -42,7 +42,7 @@ import {
 } from './app/catalog';
 import { useUrlView } from './app/useUrlView';
 import { canNavigateAway } from './app/navigationGuard';
-import { donationViews, intakeSteps, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
+import { donationViews, intakeSteps, missionDetailViews, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
 import { canManageCampaignOperations, hasSystemOperationsGrant, operationsAssetViews } from './auth/operationsScope';
 import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
@@ -1497,7 +1497,7 @@ function normalizeSubview(url: URL, workspace: Workspace, page: string, user: Me
   if (!(workspace === 'volunteer' && page === 'missions' && missionId && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(missionId))) {
     url.searchParams.delete('mission_id');
     url.searchParams.delete('mission_tab');
-  } else if (!['overview', 'history'].includes(url.searchParams.get('mission_tab') || '')) url.searchParams.delete('mission_tab');
+  } else if (!missionDetailViews.some(view => view === url.searchParams.get('mission_tab'))) url.searchParams.delete('mission_tab');
   if (!(workspace === 'coordinator' && ['campaigns', 'queue', 'verify', 'triage', 'assign'].includes(page)
     && sosId && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(sosId))) {
     url.searchParams.delete('sos_id');
