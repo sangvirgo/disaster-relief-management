@@ -26,27 +26,37 @@ INSERT INTO central_case VALUES
   (20, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0084, -0.0063, 5, 'Gia đình kẹt trên mái nhà cạnh chợ, nước lên nhanh, xin xuồng cứu.'),
   (21, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0077, -0.0058, 4, 'Hàng xóm báo: có gia đình kẹt trên mái nhà cạnh chợ, nước đang lên.');
 
+-- One shelter with confirmed supply demand for the warehouse shortage demo.
+INSERT INTO central_case VALUES
+  (22, 'FLOOD', 'TRIAGED', 'P2', false, true, -0.018, 0.008, 80,
+   'Điểm sơ tán có 80 người. Cần 240 lít nước sạch đóng can và 160 gói mì cho hôm nay.');
+
 CREATE TEMP TABLE central_sos ON COMMIT DROP AS
 SELECT h.hub, h.place, h.campaign_id, c.*, h.lon + c.dlon AS lon, h.lat + c.dlat AS lat,
        md5('c48-central-request-' || h.hub || '-' || c.slot) AS request_hex,
        md5('c48-central-event-' || h.hub || '-' || c.slot) AS event_hex,
        h.code_prefix || lpad(c.slot::text, 10 - length(h.code_prefix), '0') AS tracking_code
-  FROM central_hub h CROSS JOIN central_case c;
+  FROM central_hub h CROSS JOIN central_case c
+ WHERE c.slot <> 22 OR (h.hub = 1 AND EXISTS (
+   SELECT 1 FROM campaign WHERE id = h.campaign_id AND status = 'ACTIVE'
+ ));
 -- Valid RFC version and variant bits, which the API requires of identifiers.
 ALTER TABLE central_sos ADD COLUMN request_id uuid, ADD COLUMN event_id uuid;
 UPDATE central_sos SET
-  request_id = overlay(overlay(request_hex placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid,
+  request_id = CASE WHEN slot = 22 THEN '00000000-0000-4000-8000-00000000f022'::uuid
+                    ELSE overlay(overlay(request_hex placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid END,
   event_id = overlay(overlay(event_hex placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid;
 -- Only newly inserted requests get subjects, events and a verification pointer.
 DELETE FROM central_sos s USING assistance_request r WHERE r.id = s.request_id OR r.tracking_code = s.tracking_code;
 
 INSERT INTO assistance_request (id, tracking_code, campaign_id, campaign_match_state, incident_category_code, report_mode,
   reporter_name, reporter_contact_phone, description, status, priority, priority_basis, needs_rescue, needs_relief_supplies,
-  received_at, version)
+  received_at, version, attribution_locked_at, logistics_admitted_at)
 SELECT s.request_id, s.tracking_code, c.id, CASE WHEN c.id IS NULL THEN 'UNMATCHED' ELSE 'MANUAL' END, s.category, 'SELF',
        'Người dân ' || s.place, '09005' || lpad((s.hub * 100 + s.slot)::text, 5, '0'), s.note || ' Khu vực ' || s.place || '.',
        s.status::request_status, s.priority, CASE WHEN s.priority IS NOT NULL THEN 'COMPLETE' END, s.rescue, s.goods,
-       now() - make_interval(mins => s.slot * 3 + s.hub), CASE WHEN s.status = 'TRIAGED' THEN 4 ELSE 1 END
+       now() - make_interval(mins => s.slot * 3 + s.hub), CASE WHEN s.status = 'TRIAGED' THEN 4 ELSE 1 END,
+       CASE WHEN s.slot = 22 THEN now() END, CASE WHEN s.slot = 22 THEN now() END
   FROM central_sos s LEFT JOIN campaign c ON c.id = s.campaign_id AND c.status = 'ACTIVE';
 
 INSERT INTO request_subject (request_id, people_affected, location, location_source, contactability)

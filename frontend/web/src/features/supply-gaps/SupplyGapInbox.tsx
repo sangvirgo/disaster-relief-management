@@ -43,7 +43,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 export function SupplyGapInbox({ user }: { user: Me }) {
   const seenProposals = useSeenSupplyGaps(user.id);
   const canManage = canManageSupplyGaps(roles(user));
-  const [status, setStatus] = useState('OPEN');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SupplyGap[]>([]);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');

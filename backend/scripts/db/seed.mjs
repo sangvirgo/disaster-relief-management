@@ -220,6 +220,16 @@ try {
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
+  const shortageRequest = await clients.get('response').query(`
+    SELECT 1 FROM assistance_request
+     WHERE id = '00000000-0000-4000-8000-00000000f022' AND tracking_code = 'DANANG0022'
+       AND campaign_id = '00000000-0000-4000-8000-0000000000c4' AND work_cycle = 1
+       AND status = 'TRIAGED' AND needs_relief_supplies AND logistics_admitted_at IS NOT NULL
+  `);
+  if (shortageRequest.rowCount === 1) {
+    await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-supply-gap-logistics.sql'));
+    process.stdout.write('Ensured confirmed shelter demand for the Da Nang shortage demo.\n');
+  }
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-citizen1-demo-response.sql'));
   process.stdout.write('Ensured nguoidan1 demo SOS (see TEST_ACCOUNTS.md).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));

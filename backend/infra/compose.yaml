@@ -311,6 +311,9 @@ services:
     depends_on:
       logistics-migrate:
         condition: service_completed_successfully
+      # The startup shortage sweep reads campaign areas from Response.
+      response-api:
+        condition: service_healthy
       minio:
         condition: service_healthy
         required: false
