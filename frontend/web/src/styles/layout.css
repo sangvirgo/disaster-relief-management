@@ -628,10 +628,10 @@ tbody td {
   }
 }
 
-.workspace-role-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.workspace-role-picker { max-width: 184px; }
+.workspace-role-picker .ui-dropdown__trigger { min-height: 40px; padding: 7px 10px; }
 .workspace-role-picker .ui-dropdown__value { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .ui-dropdown__list[aria-label="Chọn vai trò"] .ui-dropdown__option { overflow-wrap: anywhere; }
-.workspace-role-picker .workspace-role-picker__quick { width: 40px; padding-inline: 0; color: var(--color-primary); font-size: 18px; }
 
 .section-heading { margin: 0 0 8px; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
 

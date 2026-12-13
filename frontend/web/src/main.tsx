@@ -1829,9 +1829,6 @@ function App() {
   }, [user]);
 
   const workspaces = allowedWorkspaces(user);
-  const [previousWorkspace, setPreviousWorkspace] = useState<Workspace | null>(null);
-  const quickWorkspace = previousWorkspace && previousWorkspace !== workspace && workspaces.includes(previousWorkspace)
-    ? previousWorkspace : workspaces.find(item => item !== workspace);
   const roleName = (item: Workspace) => workspaceRoleCodes(item, user).map(code => label(code)).join(' · ') || workspaceLabels[item];
   const navigation = allowedPages(workspace, user);
   const selected = pageId === 'account' && user
@@ -1845,7 +1842,6 @@ function App() {
   async function changeWorkspace(next: Workspace) {
     if (next === workspace || !(await canNavigateAway())) return;
     pendingRouteRef.current = null;
-    setPreviousWorkspace(workspace);
     setWorkspace(next);
     const nextPage = allowedPages(next, user)[0]?.id || 'sos';
     setPageId(nextPage);
@@ -1948,14 +1944,10 @@ function App() {
 
           {workspaces.length > 1 && <>
             <p className="nav-label">Xem theo vai trò</p>
-            <div className="workspace-role-picker">
-              <Dropdown aria-label="Chọn vai trò" value={workspace} onChange={event => void changeWorkspace(event.target.value as Workspace)}>
-                {workspaces.map(item => <option key={item} value={item}>{roleName(item)}</option>)}
-              </Dropdown>
-              {quickWorkspace && <button type="button" className="button secondary workspace-role-picker__quick"
-                aria-label={`Chuyển nhanh sang ${roleName(quickWorkspace)}`} title={`Chuyển nhanh sang ${roleName(quickWorkspace)}`}
-                onClick={() => void changeWorkspace(quickWorkspace)}>⇄</button>}
-            </div>
+            <Dropdown className="workspace-role-picker" aria-label="Chọn vai trò" value={workspace}
+              onChange={event => void changeWorkspace(event.target.value as Workspace)}>
+              {workspaces.map(item => <option key={item} value={item}>{roleName(item)}</option>)}
+            </Dropdown>
           </>}
 
           <p className="nav-label">Chức năng</p>
