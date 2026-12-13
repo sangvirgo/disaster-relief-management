@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   LayoutAnimation,
@@ -17,6 +16,7 @@ import {
   Platform,
   Linking,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
@@ -48,7 +48,7 @@ import {
   PublicDonationReportSummary,
   PublicDriveContributionsPage,
 } from '../../../types/api';
-import { PendingDonationCommand, StorageService } from '../../../utils/secureStore';
+import { generateUUID, PendingDonationCommand, StorageService } from '../../../utils/secureStore';
 import { MobileApiError, getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useAuthStore } from '../../../store/authStore';
@@ -233,6 +233,9 @@ export const DonationScreen: React.FC = () => {
 
   // Modal khai báo quyên góp
   const [selectedDrive, setSelectedDrive] = useState<DonationDrive | null>(null);
+  const [revision, setRevision] = useState<{ id: string; version: number; secret?: string } | null>(null);
+  const [openingRevision, setOpeningRevision] = useState(false);
+  const revisionKey = useRef<{ payload: string; key: string } | null>(null);
   const [donorName, setDonorName] = useState<string>('');
   const [donorPhone, setDonorPhone] = useState<string>('');
   const [publicDisplayName, setPublicDisplayName] = useState<boolean>(false);
@@ -453,7 +456,7 @@ export const DonationScreen: React.FC = () => {
     } catch {
       // Giữ các biên nhận cục bộ nếu tra cứu hàng loạt chưa khả dụng.
     }
-  }, [isAuthenticated, myDonationsQuery, myDonationsStatus]);
+  }, [isAuthenticated, myDonationsQuery, myDonationsStatus, setMyDonationsCursor]);
 
   const getReceiptSecret = async (id: string, publicCode: string): Promise<string | undefined> => {
     return (await StorageService.getSecretForDonation(id))
@@ -605,7 +608,7 @@ export const DonationScreen: React.FC = () => {
   };
 
   const handleQuantityChange = (itemId: string, text: string) => {
-    if (pendingDonationCommand) {
+    if (pendingDonationCommand && !revision) {
       void StorageService.clearPendingDonation(actorId).catch(() => undefined);
       setPendingDonationCommand(null);
     }
@@ -624,8 +627,8 @@ export const DonationScreen: React.FC = () => {
   };
 
   const handleSubmitDeclaration = async () => {
-    if (!selectedDrive && !pendingDonationCommand) return;
-    if (!pendingDonationCommand && selectedDrive) {
+    if (isSubmitting || (!selectedDrive && !pendingDonationCommand)) return;
+    if (!revision && !pendingDonationCommand && selectedDrive) {
       const availability = getDriveAvailability(selectedDrive);
       if (!availability.canAccept) {
         Alert.alert(availability.alertTitle, availability.alertMessage);
@@ -635,13 +638,15 @@ export const DonationScreen: React.FC = () => {
     const normalizedPhone = normalizePhone(donorPhone);
     const donorPhoneError = donorPhone.length > 32 ? 'Số điện thoại không được vượt quá 32 ký tự.' : getPhoneFormatError(donorPhone);
     const errors: Record<string, string> = {};
-    if (!pendingDonationCommand && !donorName.trim()) errors.donorName = 'Vui lòng nhập họ tên người bàn giao.';
-    else if (!pendingDonationCommand && donorName.trim().length > 200) errors.donorName = 'Họ tên không được vượt quá 200 ký tự.';
-    if (!pendingDonationCommand && !normalizedPhone) errors.donorPhone = 'Vui lòng nhập số điện thoại người bàn giao.';
-    else if (!pendingDonationCommand && donorPhoneError) errors.donorPhone = donorPhoneError;
+    if (!revision && !pendingDonationCommand) {
+      if (!donorName.trim()) errors.donorName = 'Vui lòng nhập họ tên người bàn giao.';
+      else if (donorName.trim().length > 200) errors.donorName = 'Họ tên không được vượt quá 200 ký tự.';
+      if (!normalizedPhone) errors.donorPhone = 'Vui lòng nhập số điện thoại người bàn giao.';
+      else if (donorPhoneError) errors.donorPhone = donorPhoneError;
+    }
 
-    if (!pendingDonationCommand) {
-      const selectedDriveProgress = selectedDrive ? driveProgress[selectedDrive.id] : undefined;
+    if (revision || !pendingDonationCommand) {
+      const selectedDriveProgress = selectedDrive && !revision ? driveProgress[selectedDrive.id] : undefined;
       Object.entries(quantities).forEach(([itemId, value]) => {
         const quantity = value.trim();
         if (!quantity) return;
@@ -668,13 +673,41 @@ export const DonationScreen: React.FC = () => {
       return [{ item_id: itemId, declared_quantity: quantity }];
     });
 
-    if (!pendingDonationCommand && lines.length === 0) {
+    if ((revision || !pendingDonationCommand) && lines.length === 0) {
       errors.quantities = 'Nhập số lượng lớn hơn 0 cho ít nhất một loại hiện vật.';
-    } else if (!pendingDonationCommand && lines.length > 50) {
+    } else if ((revision || !pendingDonationCommand) && lines.length > 50) {
       errors.quantities = 'Mỗi bản khai chỉ hỗ trợ tối đa 50 loại hiện vật.';
     }
     setDonationFormErrors(errors);
     if (Object.keys(errors).length > 0) {
+      return;
+    }
+
+    if (revision) {
+      const payload = { expected_version: revision.version, public_display_name: publicDisplayName, lines };
+      const signature = JSON.stringify([revision.id, payload]);
+      if (revisionKey.current?.payload !== signature) revisionKey.current = { payload: signature, key: generateUUID() };
+      setIsSubmitting(true);
+      try {
+        await LogisticsApi.reviseDonationDeclaration(revision.id, payload, revision.secret, revisionKey.current.key);
+        revisionKey.current = null;
+        setRevision(null);
+        setSelectedDrive(null);
+        await handleTrackDonation(revision.id, revision.secret);
+        Alert.alert('Đã lưu bản khai', 'Số lượng và lựa chọn hiển thị tên đã được cập nhật.');
+      } catch (error) {
+        if (isApiErrorCode(error, 'VERSION_CONFLICT', 'DECLARATION_LOCKED')) {
+          revisionKey.current = null;
+          setRevision(null);
+          setSelectedDrive(null);
+          await handleTrackDonation(revision.id, revision.secret);
+          Alert.alert('Bản khai đã thay đổi', 'Bản khai mới nhất đã được tải. Hãy kiểm tra lại trạng thái trước khi sửa.');
+        } else {
+          setDonationFormErrors({ quantities: getApiErrorMessage(error, 'Chưa lưu được bản khai. Vui lòng thử lại.') });
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -906,6 +939,64 @@ export const DonationScreen: React.FC = () => {
     } finally {
       setTrackingLoading(false);
     }
+  };
+
+  const openDeclarationRevision = async () => {
+    if (openingRevision || !trackingResult?.can_manage || trackingResult.status !== 'DECLARED') return;
+    const { id, public_code: publicCode } = trackingResult;
+    setOpeningRevision(true);
+    try {
+      const storedSecret = await getReceiptSecret(id, publicCode);
+      let summary = isAuthenticated
+        ? (await LogisticsApi.getMyDonations(1, undefined, { q: id })).items.find((item) => item.id === id)
+        : undefined;
+      let secret: string | undefined;
+      if (!summary && storedSecret && isValidTrackingSecret(storedSecret)) {
+        secret = storedSecret;
+        summary = (await LogisticsApi.lookupGuestDonations([{ id, secret }])).items.find((item) => item.id === id);
+      }
+      if (!summary || summary.status !== 'DECLARED') {
+        Alert.alert('Chưa thể sửa bản khai', 'Hãy tải lại biên nhận. Chỉ có thể sửa khi kho chưa kiểm đếm.');
+        return;
+      }
+      const [detail, drive] = await Promise.all([
+        LogisticsApi.trackDonation(id, secret),
+        LogisticsApi.getDonationDriveDetail(summary.drive_id).catch(() => undefined),
+      ]);
+      if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
+      if (detail.status !== 'DECLARED' || !detail.can_manage) {
+        Alert.alert('Chưa thể sửa bản khai', 'Biên nhận đã thay đổi trạng thái hoặc quyền truy cập.');
+        return;
+      }
+      const existingItems = detail.declaration.lines.flatMap((line) => line.item_id ? [{
+        item_id: line.item_id, item_name: line.item_name, unit_name: line.unit_name || 'đơn vị',
+        unit_code: '', target_quantity: '0',
+      }] : []);
+      const driveItems = drive?.items ?? [];
+      setQuantities(Object.fromEntries(detail.declaration.lines.flatMap((line) =>
+        line.item_id ? [[line.item_id, line.declared_quantity]] : [],
+      )));
+      setPublicDisplayName(Boolean(detail.declaration.public_display_name));
+      setDonationFormErrors({});
+      setRevision({ id, version: summary.version, secret });
+      setSelectedDrive({
+        id: summary.drive_id,
+        title: summary.drive_title,
+        status: 'OPEN',
+        items: [...driveItems, ...existingItems.filter((item) => !driveItems.some((option) => option.item_id === item.item_id))],
+      });
+    } catch (error) {
+      Alert.alert('Chưa thể mở bản khai', getApiErrorMessage(error, 'Vui lòng thử lại.'));
+    } finally {
+      setOpeningRevision(false);
+    }
+  };
+
+  const closeDeclaration = () => {
+    if (isSubmitting) return;
+    setSelectedDrive(null);
+    setRevision(null);
+    setDonationPhoto(null);
   };
 
   const handleViewDonationEvidence = async (evidence: DonationEvidenceReference) => {
@@ -1145,8 +1236,8 @@ export const DonationScreen: React.FC = () => {
     const maxScale = typeof driveItem?.scale === 'number' ? driveItem.scale : 3;
     return Boolean(quantityFieldError(value, maxScale));
   });
-  const declarationSubmitDisabled = isSubmitting || (!pendingDonationCommand && (
-    !donorName.trim() || donorName.length > 200 || !normalizePhone(donorPhone) || !isValidPhone(donorPhone) || donorPhone.length > 32 ||
+  const declarationSubmitDisabled = isSubmitting || ((revision || !pendingDonationCommand) && (
+    (!revision && (!donorName.trim() || donorName.length > 200 || !normalizePhone(donorPhone) || !isValidPhone(donorPhone) || donorPhone.length > 32)) ||
     !hasPositiveQuantity || hasInvalidQuantity
   ));
   const trackingLookupDisabled = trackingLoading || Boolean(donationQueryError(searchCode)) || !isValidDonationQuery(searchCode);
@@ -1900,6 +1991,12 @@ export const DonationScreen: React.FC = () => {
 
               {/* HÀNG NÚT THAO TÁC BIÊN NHẬN */}
               <View style={styles.actionButtonsCol}>
+                {trackingResult.can_manage && trackingResult.status === 'DECLARED' && (
+                  <TouchableOpacity accessibilityRole="button" style={styles.claimBtn} disabled={openingRevision}
+                    onPress={() => void openDeclarationRevision()}>
+                    <Text style={styles.claimBtnText}>{openingRevision ? 'Đang mở bản khai…' : 'Sửa bản khai quyên góp'}</Text>
+                  </TouchableOpacity>
+                )}
                 {isAuthenticated &&
                   trackingCapabilityAvailable &&
                   !claimedDonationIds.includes(trackingResult.id) && (
@@ -1959,10 +2056,7 @@ export const DonationScreen: React.FC = () => {
         transparent={true}
         animationType="slide"
         hardwareAccelerated
-        onRequestClose={() => {
-          setSelectedDrive(null);
-          setDonationPhoto(null);
-        }}
+        onRequestClose={closeDeclaration}
       >
         <KeyboardAvoidingView
           style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
@@ -1984,11 +2078,12 @@ export const DonationScreen: React.FC = () => {
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.modalTitle}>ỦNG HỘ VẬT PHẨM</Text>
+            <Text style={styles.modalTitle}>{revision ? 'Sửa bản khai quyên góp' : 'ỦNG HỘ VẬT PHẨM'}</Text>
             <Text style={styles.modalSubtitle}>
-              {selectedDrive.title} · Nhập số lượng vật phẩm bạn sẽ mang đến điểm tiếp nhận:
+              {selectedDrive.title} · {revision ? 'Xóa số lượng đã nhập để bỏ một loại hiện vật.' : 'Nhập số lượng vật phẩm bạn sẽ mang đến điểm tiếp nhận.'}
             </Text>
 
+            {!revision && <>
             <View style={styles.inputGroup}>
               <CompactTextInput
                 label="Họ và tên người quyên góp"
@@ -2046,6 +2141,7 @@ export const DonationScreen: React.FC = () => {
               />
               <FormFieldError message={donationFormErrors.donorPhone} />
             </View>
+            </>}
 
             <View style={styles.publicNameRow}>
               <View style={{ flex: 1, marginRight: 10 }}>
@@ -2074,7 +2170,7 @@ export const DonationScreen: React.FC = () => {
                   : undefined;
                 const remaining = accepted === undefined ? undefined : subtractQuantities(target, accepted);
                 const isFulfilled =
-                  accepted !== undefined &&
+                  !revision && accepted !== undefined &&
                   compareQuantities(target, '0') > 0 &&
                   compareQuantities(accepted, target) >= 0;
                 const unit = it.unit_name || 'đơn vị';
@@ -2086,7 +2182,7 @@ export const DonationScreen: React.FC = () => {
                         <Text style={styles.modalItemName}>
                           {it.item_name || it.name} ({unit})
                         </Text>
-                        <Text style={styles.modalItemRemaining}>
+                        {!revision && <Text style={styles.modalItemRemaining}>
                           {accepted === undefined
                             ? selectedDriveProgress?.status === 'unavailable'
                               ? 'Chưa tải được tiến độ nhập kho; bạn vẫn có thể khai báo hiện vật.'
@@ -2094,14 +2190,14 @@ export const DonationScreen: React.FC = () => {
                             : !isFulfilled && compareQuantities(remaining!, '0') > 0
                               ? `Đã nhập kho: ${formatNumberVN(accepted)} ${unit} · Còn cần: ${formatNumberVN(remaining)} ${unit}`
                               : `Đã nhập kho: ${formatNumberVN(accepted)} ${unit} · Đã đủ mục tiêu (${formatNumberVN(target)} ${unit}), không nhận thêm`}
-                        </Text>
+                        </Text>}
                       </View>
                       <TextInput
                         style={[
                           styles.modalItemInput,
                           isFulfilled && { backgroundColor: '#F1F5F9', color: THEME.colors.text.muted, opacity: 0.7 },
                         ]}
-                        editable={!isFulfilled}
+                        editable={!isFulfilled && !isSubmitting}
                         accessibilityLabel={`Số lượng ${it.item_name || it.name} (${unit})`}
                         placeholder={isFulfilled ? 'Đủ' : '0'}
                         placeholderTextColor={THEME.colors.text.muted}
@@ -2129,7 +2225,7 @@ export const DonationScreen: React.FC = () => {
             <FormFieldError message={donationFormErrors.quantities} />
 
             {/* ĐÍNH KÈM ẢNH KIỆN HÀNG */}
-            <View style={styles.donationPhotoSection}>
+            {!revision && <View style={styles.donationPhotoSection}>
               <Text style={styles.inputLabel}>Ảnh JPEG/PNG hoặc video MP4 của kiện hàng (khuyến khích):</Text>
               {donationPhoto ? (
                 <View style={styles.photoPreviewWrapper}>
@@ -2159,15 +2255,13 @@ export const DonationScreen: React.FC = () => {
                   subLabel="Mở máy ảnh hoặc chọn từ thư viện"
                 />
               )}
-            </View>
+            </View>}
 
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
-                onPress={() => {
-                  setSelectedDrive(null);
-                  setDonationPhoto(null);
-                }}
+                onPress={closeDeclaration}
+                disabled={isSubmitting}
               >
                 <Text style={styles.modalCancelText}>Hủy</Text>
               </TouchableOpacity>
@@ -2179,7 +2273,7 @@ export const DonationScreen: React.FC = () => {
                 {isSubmitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalSubmitText}>Gửi Ủng Hộ</Text>
+                  <Text style={styles.modalSubmitText}>{revision ? 'Lưu thay đổi' : 'Gửi Ủng Hộ'}</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -2189,7 +2283,7 @@ export const DonationScreen: React.FC = () => {
       ) : null}
 
       {/* MODAL MỞ KHIẾU NẠI KIỂM ĐẾM */}
-      <Modal visible={showDisputeModal} transparent={true} animationType="slide">
+      <Modal visible={showDisputeModal} transparent={true} animationType="slide" onRequestClose={() => { if (!isSubmittingDispute) setShowDisputeModal(false); }}>
         <KeyboardAvoidingView
           style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -2261,7 +2355,7 @@ export const DonationScreen: React.FC = () => {
       </Modal>
 
       {/* MODAL BÁO CÁO MINH BẠCH QUYÊN GÓP */}
-      <Modal visible={!!selectedReportDrive} transparent={true} animationType="slide" statusBarTranslucent>
+      <Modal visible={!!selectedReportDrive} transparent={true} animationType="slide" statusBarTranslucent onRequestClose={() => setSelectedReportDrive(null)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { maxHeight: '85%', paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
             <View style={styles.reportModalHeader}>
@@ -2445,7 +2539,7 @@ export const DonationScreen: React.FC = () => {
       </Modal>
 
       {/* MODAL XEM ẢNH PHÓNG TO */}
-      <Modal visible={!!previewPhotoUri} transparent={true} animationType="fade">
+      <Modal visible={!!previewPhotoUri} transparent={true} animationType="fade" onRequestClose={() => setPreviewPhotoUri(null)}>
         <View style={styles.imageViewerOverlay}>
           <TouchableOpacity
             style={styles.closeImageBtn}

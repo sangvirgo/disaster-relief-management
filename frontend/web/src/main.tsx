@@ -1563,18 +1563,6 @@ function App() {
   const [workspace, setWorkspace] = useState<Workspace>('citizen');
   const [pageId, setPageId] = useState('sos');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [wsMenuOpen, setWsMenuOpen] = useState(false);
-  const wsMenuRef = useRef<HTMLDivElement>(null);
-  const [prevWorkspace, setPrevWorkspace] = useState<Workspace | null>(() => {
-    try { return sessionStorage.getItem('c48:prev-workspace') as Workspace | null; } catch { return null; }
-  });
-  useEffect(() => {
-    if (!wsMenuOpen) return;
-    const close = (event: MouseEvent) => { if (!wsMenuRef.current?.contains(event.target as Node)) setWsMenuOpen(false); };
-    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') setWsMenuOpen(false); };
-    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [wsMenuOpen]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -1840,13 +1828,6 @@ function App() {
   }, [user]);
 
   const workspaces = allowedWorkspaces(user);
-  const quickWorkspace = workspaces.length > 1
-    ? prevWorkspace && prevWorkspace !== workspace && workspaces.includes(prevWorkspace)
-      ? prevWorkspace
-      : workspace === 'citizen'
-        ? defaultWorkspaceForUser(user)
-        : 'citizen'
-    : null;
   const navigation = allowedPages(workspace, user);
   const selected = pageId === 'account' && user
     ? { id: 'account', title: 'Tài khoản', icon: 'account' }
@@ -1857,10 +1838,8 @@ function App() {
   }, [sessionState, selected.title]);
 
   async function changeWorkspace(next: Workspace) {
-    if (next !== workspace && !(await canNavigateAway())) return;
+    if (next === workspace || !(await canNavigateAway())) return;
     pendingRouteRef.current = null;
-    if (next !== workspace) { setPrevWorkspace(workspace); try { sessionStorage.setItem('c48:prev-workspace', workspace); } catch {} }
-    setWsMenuOpen(false);
     setWorkspace(next);
     const nextPage = allowedPages(next, user)[0]?.id || 'sos';
     setPageId(nextPage);
@@ -1963,27 +1942,15 @@ function App() {
 
           {workspaces.length > 1 && <>
             <p className="nav-label">Xem theo vai trò</p>
-            <div className="ws-picker" ref={wsMenuRef}>
-              <button type="button" className="ws-picker__current" aria-haspopup="listbox" aria-expanded={wsMenuOpen}
-                onClick={() => setWsMenuOpen(!wsMenuOpen)}>
-                <span className="ws-picker__text">
-                  <strong>{workspaceLabels[workspace]}</strong>
-                  <small>{workspaceRoleCodes(workspace, user).map((code) => label(code)).join(' · ')}</small>
-                </span>
-                <span className="ws-picker__chevron" aria-hidden="true">▾</span>
-              </button>
-              {quickWorkspace && <button type="button" className="ws-picker__quick" onClick={() => changeWorkspace(quickWorkspace)}
-                title={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`} aria-label={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`}>⇄</button>}
-              {wsMenuOpen && <div className="ws-picker__menu" role="listbox" aria-label="Chọn vai trò">
-                {workspaces.map((item) => (
-                  <button key={item} type="button" role="option" aria-selected={workspace === item}
-                    className={workspace === item ? 'active' : ''} onClick={() => changeWorkspace(item)}>
-                    <strong>{workspaceLabels[item]}</strong>
-                    <small>{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
-                  </button>
-                ))}
-              </div>}
-            </div>
+            <nav className="workspace-switch" aria-label="Vai trò của tài khoản">
+              {workspaces.map((item) => (
+                <button key={item} type="button" aria-current={workspace === item ? 'true' : undefined}
+                  className={workspace === item ? 'active' : ''} onClick={() => void changeWorkspace(item)}>
+                  <strong>{workspaceLabels[item]}</strong>
+                  <small className="workspace-switch__roles">{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
+                </button>
+              ))}
+            </nav>
           </>}
 
           <p className="nav-label">Chức năng</p>

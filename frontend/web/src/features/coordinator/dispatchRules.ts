@@ -20,6 +20,10 @@ export function usesRoute(anchor: Needs, selectedCount: number, forceDirect: boo
   return selectedCount > 1 || !forceDirect;
 }
 
+export function rankDispatchCandidates<T extends { team: { reporting_mode: string } }>(teams: T[]): T[] {
+  return [...teams].sort((a, b) => Number(b.team.reporting_mode === 'APP') - Number(a.team.reporting_mode === 'APP'));
+}
+
 /** One mission carries at most one P1 SOS. */
 export function blockedBySecondP1(selected: { priority?: string | null }[], candidate: { priority?: string | null }): boolean {
   return candidate.priority === 'P1' && selected.some((s) => s.priority === 'P1');

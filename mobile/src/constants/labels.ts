@@ -141,7 +141,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
   },
   RECEIVED: {
     title: 'Hệ thống đã tiếp nhận tin báo cứu hộ',
-    desc: 'Đã ghi nhận tọa độ GPS và chuyển hồ sơ vào trung tâm điều phối.',
+    desc: 'Đã ghi nhận vị trí được báo và chuyển hồ sơ đến trung tâm điều phối.',
   },
   REQUEST_VERIFYING: {
     title: 'Điều phối viên đang thẩm định & xác minh',
@@ -221,7 +221,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
   },
   REQUEST_DUPLICATED: {
     title: 'Gộp vào hồ sơ cứu nạn gốc',
-    desc: 'Yêu cầu của bạn được xử lý chung cùng hồ sơ cứu nạn tại cùng điểm ngập.',
+    desc: 'Yêu cầu của bạn được xử lý chung với hồ sơ gốc của cùng sự cố.',
   },
   DUPLICATE_ORPHANED: {
     title: 'Hồ sơ được chuyển sang xác minh riêng',
@@ -282,7 +282,7 @@ export function formatNoticeDisplay(notice: any): {
   }
 
   const requestId = payload.request_id || payload.requestId || notice.request_id;
-  const shortId = requestId ? String(requestId).slice(0, 8).toUpperCase() : '';
+  const trackingCode = typeof payload.tracking_code === 'string' ? payload.tracking_code : '';
 
   const NOTICES_MAP: Record<string, { title: string; message: string; isUrgent?: boolean }> = {
     REPORTER_SAFE: {
@@ -428,8 +428,8 @@ export function formatNoticeDisplay(notice: any): {
   const finalTitle = matched?.title || 'Thông Báo Cứu Trợ';
   let finalMessage = matched?.message || 'Bạn có cập nhật mới từ trung tâm điều phối cứu trợ.';
 
-  if (shortId) {
-    finalMessage += `\n\n(Mã hồ sơ: #${shortId})`;
+  if (trackingCode) {
+    finalMessage += `\n\nMã tra cứu SOS: ${trackingCode}`;
   }
 
   return {

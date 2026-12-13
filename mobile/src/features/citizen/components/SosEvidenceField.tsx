@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageIcon, Video, X } from 'lucide-react-native';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';

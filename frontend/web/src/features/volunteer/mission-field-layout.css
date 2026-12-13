@@ -303,5 +303,4 @@
 .volunteer-missions-layout .mission-emergency-view .volunteer-mission-context[open] > :not(summary) { margin-top: 12px; }
 .volunteer-missions-layout .mission-emergency-view .mission-upload-control__button { display: inline-flex; align-items: center; min-height: 48px; font-size: 18px; }
 .volunteer-missions-layout .mission-emergency-view :is(.mission-route-work, .mission-source-details) { width: 100%; }
-.volunteer-missions-layout .mission-emergency-view .routed-mission-actions { display: flex; flex-direction: column; align-items: stretch; }
 .volunteer-missions-layout .mission-emergency-view .mission-secondary-actions .button-row { margin-top: 12px; }

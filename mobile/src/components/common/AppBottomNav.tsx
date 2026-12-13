@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -117,26 +117,10 @@ export const AppBottomNav: React.FC = () => {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setShowAccountModal(false);
-    Alert.alert(
-      'Xác nhận đăng xuất',
-      'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên thiết bị này?',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Đăng xuất',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-            if (normalizedPath !== '/') {
-              router.replace('/');
-            }
-            Alert.alert('Đã đăng xuất', 'Bạn đã đăng xuất tài khoản an toàn.');
-          },
-        },
-      ],
-    );
+    await logout();
+    if (normalizedPath !== '/') router.replace('/');
   };
 
   const displayName = isAuthenticated && user ? formatUserDisplayName(user) : 'Bạn';
@@ -203,7 +187,7 @@ export const AppBottomNav: React.FC = () => {
       </View>
 
       {/* Modal quản lý tài khoản dùng chung */}
-      <Modal visible={showAccountModal} transparent={true} animationType="fade">
+      <Modal visible={showAccountModal} transparent={true} animationType="fade" onRequestClose={() => setShowAccountModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderBetween}>

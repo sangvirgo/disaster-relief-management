@@ -78,7 +78,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             {onBack && (
-              <TouchableOpacity onPress={onBack} style={styles.backButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Quay lại" style={styles.backButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <ChevronLeft size={26} color={THEME.colors.text.primary} />
               </TouchableOpacity>
             )}
@@ -90,8 +90,8 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
               />
             )}
             <View style={styles.titleBlock}>
-              {title && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
-              {subtitle && <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>}
+              {title && <Text style={styles.title}>{title}</Text>}
+              {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
             </View>
           </View>
           {headerRight && <View style={styles.headerRight}>{headerRight}</View>}

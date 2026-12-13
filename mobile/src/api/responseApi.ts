@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { evidenceForm } from './evidenceForm';
 import {
   CreateSOSPayload,
   CreateProxySOSPayload,
@@ -163,8 +164,7 @@ export const ResponseApi = {
     trackingCode?: string,
     idempotencyKey?: string
   ): Promise<RequestEvidenceReference> {
-    const formData = new FormData();
-    formData.append('file', file as any);
+    const formData = await evidenceForm(file);
 
     const headers: Record<string, string> = {
       'Content-Type': 'multipart/form-data',
@@ -296,8 +296,7 @@ export const ResponseApi = {
     idempotencyKey?: string,
     stopId?: string,
   ): Promise<any> {
-    const formData = new FormData();
-    formData.append('file', file as any);
+    const formData = await evidenceForm(file);
 
     const headers: Record<string, string> = {
       'Content-Type': 'multipart/form-data',

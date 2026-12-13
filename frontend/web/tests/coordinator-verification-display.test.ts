@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { reportModeLabel, ruleSuggestedPriority } from '../src/features/coordinator/verificationDisplay.ts';
+import { rankDispatchCandidates } from '../src/features/coordinator/dispatchRules.ts';
 
 const coordinator = readFileSync(new URL('../src/features/coordinator/Coordinator.tsx', import.meta.url), 'utf8');
 const externalTeams = readFileSync(new URL('../src/features/coordinator/ExternalTeamsPanel.tsx', import.meta.url), 'utf8');
@@ -24,19 +25,26 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
 
 test('the route-and-dispatch button submits automatic offering for either team reporting mode', () => {
   assert.match(coordinator, /Tính tuyến và giao/u);
-  assert.match(coordinator, /rankedCandidates = dispatchCandidates \?\? \[\]/u);
-  assert.doesNotMatch(externalTeams, /Hiện đội ngoài hệ thống/u);
+  assert.match(coordinator, /rankedCandidates = rankDispatchCandidates\(dispatchCandidates \?\? \[\]\)/u);
   assert.match(planner, /if \(team\.suggested\) void create\(team\)/u);
   assert.match(planner, /auto_offer: true/u);
   assert.match(planner, /draft.status === 'READY' && !draft.auto_offer/u);
   assert.doesNotMatch(planner, /act\('retry-route'\)/u);
 });
 
-test('external dispatch defaults to the nearby filter with an explicit wider view and shared pager', () => {
-  assert.match(externalTeams, /\[includeDistant, setIncludeDistant\] = useState\(false\)/u);
+test('the shared team list filters by reporting mode and pages the external directory in the same table', () => {
+  assert.match(coordinator, /\[includeDistant, setIncludeDistant\] = useState\(false\)/u);
   assert.match(externalTeams, /!includeDistant \? \{ nearby_only: 'true'/u);
-  assert.match(externalTeams, /Hiện cả đội cách SOS hơn 10 km/u);
-  assert.match(externalTeams, /<Pager page=\{list\.page\}/u);
+  assert.match(coordinator, /Hiện cả đội cách SOS hơn 10 km/u);
+  assert.match(coordinator, /<ListNav page=\{externalDirectory\.page\}/u);
+  assert.match(coordinator, /team\.reporting_mode === teamFilter/u);
+  assert.doesNotMatch(coordinator, /<ExternalTeamsPanel/u);
+});
+
+test('the shared team list puts app teams first and preserves server order within each reporting mode', () => {
+  const teams = ['COORDINATOR', 'APP', 'COORDINATOR', 'APP'].map((reporting_mode, id) => ({ id, team: { reporting_mode } }));
+  assert.deepEqual(rankDispatchCandidates(teams).map(({ id }) => id), [1, 3, 0, 2]);
+  assert.deepEqual(teams.map(({ id }) => id), [0, 1, 2, 3]);
 });
 
 import * as state from '../src/features/coordinator/verificationDisplay.ts';

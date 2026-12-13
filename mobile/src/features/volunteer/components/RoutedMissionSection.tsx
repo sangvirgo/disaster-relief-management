@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -15,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
@@ -1704,7 +1704,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       )}
 
       {/* MODAL YÊU CẦU HÀNG CHO TUYẾN */}
-      <Modal visible={supplyModalOpen} transparent animationType="slide">
+      <Modal visible={supplyModalOpen} transparent animationType="slide" onRequestClose={() => { if (!busy) setSupplyModalOpen(false); }}>
         <KeyboardAvoidingView
           style={[
             styles.modalOverlay,
@@ -1787,7 +1787,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       </Modal>
 
       {/* MODAL NHẬP KẾT QUẢ / LÝ DO */}
-      <Modal visible={Boolean(noteModal)} transparent animationType="slide">
+      <Modal visible={Boolean(noteModal)} transparent animationType="slide" onRequestClose={() => { if (!busy) setNoteModal(null); }}>
         <KeyboardAvoidingView
           style={[
             styles.modalOverlay,

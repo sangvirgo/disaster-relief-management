@@ -431,7 +431,9 @@ export function RoutedMissionPanel({
           {current.kind === 'SOS' && typeof current.people_affected === 'number' && (
             <p className="mission-next-stop__people">Số người bị ảnh hưởng: <strong>{current.people_affected}</strong></p>
           )}
-          {current.description && <details><summary>Xem tình huống tại điểm này</summary><p>{current.description}</p></details>}
+          {current.description && <div className="mission-next-stop__description">
+            <h5>Tình huống tại điểm này</h5><p>{current.description}</p>
+          </div>}
         </section>
       )}
       {view.can_manage && (
@@ -602,8 +604,11 @@ export function RoutedMissionPanel({
         </div>
       )}
       </div>}
+      </div>
+      {sosStops.length > 1 && <MissionProgress stops={view.stops} />}
       {mapRoute && (routeReady || terminal) && (
-        <details className="mission-route-map mission-map-details"><summary>Xem bản đồ tuyến nhiệm vụ</summary>
+        <section className="mission-route-map mission-map-details">
+          <h4>Bản đồ tuyến nhiệm vụ</h4>
           <div className="mission-route-meta">
             {(terminal || !current) && routeDistance}
             <MissionRouteLegend stops={mapRoute.stops} />
@@ -612,10 +617,8 @@ export function RoutedMissionPanel({
           {!terminal && <small className="muted">{view.team_position
             ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
             : 'Đội chưa gửi vị trí.'}</small>}
-        </details>
+        </section>
       )}
-      </div>
-      {sosStops.length > 1 && <MissionProgress stops={view.stops} />}
       {supplyHistory.length > 0 && (
         <section className="mission-supply-history">
           <h4>Hàng cứu trợ của nhiệm vụ</h4>
@@ -644,7 +647,7 @@ export function RoutedMissionPanel({
           />
         </section>
       )}
-      <details className="mission-itinerary"><summary>Các điểm trong tuyến</summary><DetailRecordTable
+      <section className="mission-itinerary"><h4>Các điểm trong tuyến</h4><DetailRecordTable
         recordKey={missionId}
         compact={[1, 3, 4, -1]} columns={['Điểm', 'SOS / Kho', 'Ưu tiên', 'Tiến độ đội', 'Hồ sơ SOS', 'Kết quả']}
         noun="điểm"
@@ -664,7 +667,7 @@ export function RoutedMissionPanel({
             s.outcome_note || '—',
           ],
         }))}
-      /></details>
+      /></section>
 
     </section>
   );

@@ -4,9 +4,9 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
@@ -110,14 +110,7 @@ export const ChangePasswordScreen: React.FC = () => {
       if (refreshMe) {
         await refreshMe();
       }
-      Alert.alert('Thành công', 'Đã đổi mật khẩu an toàn! Vui lòng ghi nhớ mật khẩu mới của bạn.', [
-        {
-          text: 'Đồng ý',
-          onPress: () => {
-            goBackOrHome(router);
-          },
-        },
-      ]);
+      goBackOrHome(router);
     } catch (err: any) {
       Alert.alert(
         'Lỗi đổi mật khẩu',

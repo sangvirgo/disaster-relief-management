@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -458,18 +458,9 @@ export const ReviewerDashboardScreen: React.FC = () => {
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert('Xác nhận đăng xuất', 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản Người duyệt?', [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Đăng xuất',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          router.replace('/login');
-        },
-      },
-    ]);
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
   };
 
   if (!isAuthenticated || !isReviewer()) {
@@ -653,10 +644,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
                     })()}
 
                     <View style={styles.recordFooter}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.donorText} numberOfLines={1}>
-                          Người gửi: {item.donor_name} · {item.donor_phone}
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.donorText}>
+                          Người gửi: {item.donor_name}
                         </Text>
+                        {item.donor_phone ? <Text style={styles.timeText}>Số điện thoại: {item.donor_phone}</Text> : null}
                         <Text style={styles.timeText}>{formatViDateTime(item.created_at)}</Text>
                       </View>
                       <View style={styles.actionPill}>

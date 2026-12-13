@@ -5,7 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
+  AppState,
   Modal,
   Image,
   Platform,
@@ -14,7 +14,8 @@ import {
   Linking,
   Switch,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Alert } from '../../../components/common/AppAlert';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
 import { consumeTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
@@ -50,6 +51,8 @@ import {
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType, MAX_SOS_EVIDENCE_BYTES, MAX_SOS_EVIDENCE_FILES as MAX_EVIDENCE_FILES_PER_REQUEST } from '../../../utils/evidence';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { trackingOutcomeMessage } from '../trackingOutcomeMessage';
+import { watchTracking } from '../watchTracking';
+import { mergeTimeline } from '../mergeTimeline';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import {
   RefreshCw,
@@ -134,6 +137,9 @@ export const SOSTrackingScreen: React.FC = () => {
   const outcomeKeys = useRef(new Map<string, string>());
   const outcomeInProgress = useRef(false);
   const lookup = useRef({ code: '', generation: 0 });
+  const foregroundLookup = useRef<number | null>(null);
+  const latestTimeline = useRef('');
+  const loadedTimeline = useRef<{ items: RequestTrackingDetail['timeline']; cursor?: string; more: boolean }>({ items: [], more: false });
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
@@ -286,16 +292,22 @@ export const SOSTrackingScreen: React.FC = () => {
     addSelectedEvidence([asset]);
   };
 
-  const fetchTrackingData = useCallback(async (codeInput?: string) => {
-    const input = (codeInput ?? trackingCode).trim();
-    const normalizedCode = input.toUpperCase();
-    const generation = lookup.current.generation + 1;
+  const fetchTrackingData = useCallback(async (codeInput: string, isWatching?: () => boolean) => {
+    const normalizedCode = codeInput.trim().toUpperCase();
+    const background = Boolean(isWatching);
+    if (background && (lookup.current.code !== normalizedCode || foregroundLookup.current !== null)) return;
+    const generation = lookup.current.generation + (background ? 0 : 1);
     const changingRequest = lookup.current.code !== normalizedCode;
-    lookup.current = { code: normalizedCode, generation };
-    const isCurrentLookup = () => lookup.current.generation === generation;
-    setLoadingOlderEvents(false);
-    setOlderEventsError(null);
+    if (!background) lookup.current = { code: normalizedCode, generation };
+    const isCurrentLookup = () => lookup.current.generation === generation && (!isWatching || isWatching());
+    if (!background) {
+      setLoadingOlderEvents(false);
+      setOlderEventsError(null);
+    }
     if (changingRequest) {
+      foregroundLookup.current = null;
+      latestTimeline.current = '';
+      loadedTimeline.current = { items: [], more: false };
       setData(null);
       setUploadedEvidence([]);
       setEventsCursor(undefined);
@@ -317,43 +329,86 @@ export const SOSTrackingScreen: React.FC = () => {
       setErrorMsg('Mã tra cứu phải gồm từ 10 đến 16 ký tự hợp lệ.');
       return;
     }
-    setLoading(true);
-    setErrorMsg(null);
+    if (!background) {
+      foregroundLookup.current = generation;
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const result = await ResponseApi.trackRequest(normalizedCode);
       if (!isCurrentLookup()) return;
-      setTrackingCode(result.tracking_code);
-      setTrackingCodeError(undefined);
-      void StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code).catch(() => undefined);
-      // The tracking summary returns newest first; render the timeline chronologically.
-      setData({ ...result, timeline: [...result.timeline].reverse() });
-      setSentOutcome(null);
-      setEventsCursor(result.cursor);
-      setEventsMore(Boolean(result.more));
-      const evidence = result.evidence ?? await StorageService.getRequestEvidence(result.id).catch(() => []);
-      if (!isCurrentLookup()) return;
-      setUploadedEvidence(evidence);
-
-      // Tải danh sách sự kiện chi tiết từ API chuyên biệt GET /requests/:id/events
-      if (result?.id) {
+      const timelineSignature = JSON.stringify(result.timeline);
+      const replaceTimeline = !background || timelineSignature !== latestTimeline.current;
+      let page = { items: result.timeline, cursor: result.cursor, more: result.more };
+      if (replaceTimeline) {
         try {
           const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code, undefined, MOBILE_PAGE_SIZE);
-          if (!isCurrentLookup()) return;
-          setData((prev) => prev?.id === result.id ? { ...prev, timeline: [...eventsRes.items].reverse() } : prev);
-          setEventsCursor(eventsRes.cursor);
-          setEventsMore(eventsRes.more);
+          page = { ...eventsRes, cursor: eventsRes.cursor };
         } catch {
-          // Nếu không tải được events nâng cao, vẫn dùng timeline mặc định từ result
+          // The tracking snapshot includes its own timeline and cursor.
         }
       }
+      const evidence = result.evidence ?? await StorageService.getRequestEvidence(result.id).catch(() => []);
+      if (!isCurrentLookup()) return;
+      if (!background) {
+        setTrackingCode(result.tracking_code);
+        setTrackingCodeError(undefined);
+        void StorageService.deleteLegacyGuestTrackingSecret(result.tracking_code).catch(() => undefined);
+      }
+      if (replaceTimeline) {
+        latestTimeline.current = timelineSignature;
+        setLoadingOlderEvents(false);
+        setOlderEventsError(null);
+        const incoming = [...page.items].reverse();
+        const current = loadedTimeline.current;
+        const merged = mergeTimeline(current.items, incoming);
+        loadedTimeline.current = {
+          items: merged.items,
+          ...(merged.overlaps && current.items.length ? { cursor: current.cursor, more: current.more } : { cursor: page.cursor, more: Boolean(page.more) }),
+        };
+        setEventsCursor(loadedTimeline.current.cursor);
+        setEventsMore(loadedTimeline.current.more);
+      }
+      setData({ ...result, timeline: loadedTimeline.current.items });
+      if (result.reporter_outcome || !result.can_report_outcome) setSentOutcome(null);
+      setUploadedEvidence(evidence);
+      setErrorMsg(null);
     } catch (err) {
       if (!isCurrentLookup()) return;
-      if (isApiErrorCode(err, 'NOT_FOUND', 'TRACKING_SECRET_INVALID', 'FORBIDDEN')) setData(null);
-      setErrorMsg(getApiErrorMessage(err, 'Không thể tải thông tin. Vui lòng kiểm tra lại mã tra cứu.'));
+      const lostAccess = isApiErrorCode(err, 'NOT_FOUND', 'TRACKING_SECRET_INVALID', 'FORBIDDEN');
+      if (lostAccess) setData(null);
+      if (!background || lostAccess) {
+        setErrorMsg(getApiErrorMessage(err, 'Không thể tải thông tin. Vui lòng kiểm tra lại mã tra cứu.'));
+      }
     } finally {
-      if (isCurrentLookup()) setLoading(false);
+      if (foregroundLookup.current === generation) {
+        foregroundLookup.current = null;
+        setLoading(false);
+      }
     }
-  }, [trackingCode]);
+  }, []);
+
+  const watchedCode = data?.tracking_code;
+  useFocusEffect(useCallback(() => {
+    if (!watchedCode || showSupplementModal) return;
+    let stop: (() => void) | undefined;
+    const updateSubscription = (state: typeof AppState.currentState) => {
+      if (state === 'active' && !stop) {
+        let watching = true;
+        const unsubscribe = watchTracking(watchedCode, () => fetchTrackingData(watchedCode, () => watching));
+        stop = () => { watching = false; unsubscribe(); };
+      } else if (state !== 'active') {
+        stop?.();
+        stop = undefined;
+      }
+    };
+    updateSubscription(AppState.currentState);
+    const subscription = AppState.addEventListener('change', updateSubscription);
+    return () => {
+      subscription.remove();
+      stop?.();
+    };
+  }, [watchedCode, showSupplementModal, fetchTrackingData]));
 
   const openUploadedEvidence = async (evidence: RequestEvidenceReference) => {
     if (!data?.id || openingEvidenceId) return;
@@ -376,23 +431,27 @@ export const SOSTrackingScreen: React.FC = () => {
   const loadOlderEvents = async () => {
     if (!data?.id || !eventsMore || !eventsCursor || loadingOlderEvents) return;
     const generation = lookup.current.generation;
+    const timelineSignature = latestTimeline.current;
+    const isCurrentPage = () => lookup.current.generation === generation && latestTimeline.current === timelineSignature;
     setLoadingOlderEvents(true);
     setOlderEventsError(null);
     try {
       const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor, MOBILE_PAGE_SIZE);
-      if (lookup.current.generation !== generation) return;
+      if (!isCurrentPage()) return;
       const olderEvents = [...page.items].reverse();
+      const merged = mergeTimeline(olderEvents, loadedTimeline.current.items);
+      loadedTimeline.current = { items: merged.items, cursor: page.cursor, more: page.more };
       setData((current) => current?.id === data.id
-        ? { ...current, timeline: [...olderEvents, ...current.timeline] }
+        ? { ...current, timeline: merged.items }
         : current);
       setEventsCursor(page.cursor);
       setEventsMore(page.more);
     } catch (error) {
-      if (lookup.current.generation === generation) {
+      if (isCurrentPage()) {
         setOlderEventsError(getApiErrorMessage(error, 'Không thể tải các cập nhật trước đó. Vui lòng thử lại.'));
       }
     } finally {
-      if (lookup.current.generation === generation) setLoadingOlderEvents(false);
+      if (isCurrentPage()) setLoadingOlderEvents(false);
     }
   };
 
@@ -784,13 +843,13 @@ export const SOSTrackingScreen: React.FC = () => {
         data ? (
           <RefreshControl
             refreshing={loading}
-            onRefresh={() => { void fetchTrackingData(); }}
+            onRefresh={() => { void fetchTrackingData(trackingCode); }}
             colors={[THEME.colors.primary.main]}
           />
         ) : undefined
       }
       headerRight={
-        <TouchableOpacity onPress={() => void fetchTrackingData()} style={styles.refreshBtn}>
+        <TouchableOpacity onPress={() => void fetchTrackingData(trackingCode)} style={styles.refreshBtn} accessibilityRole="button" accessibilityLabel="Làm mới tiến độ SOS">
           <RefreshCw size={20} color={THEME.colors.primary.main} />
         </TouchableOpacity>
       }
@@ -837,7 +896,7 @@ export const SOSTrackingScreen: React.FC = () => {
           <FormFieldError message={errorMsg ?? undefined} />
           <TouchableOpacity
             style={[styles.retryBtn, lookupDisabled && { opacity: 0.5 }]}
-            onPress={() => void fetchTrackingData()}
+            onPress={() => void fetchTrackingData(trackingCode)}
             disabled={lookupDisabled}
           >
             <Text style={styles.retryBtnText}>Tra cứu</Text>
@@ -855,7 +914,7 @@ export const SOSTrackingScreen: React.FC = () => {
           <AlertCircle size={40} color={THEME.colors.emergency.main} />
           <Text style={styles.errorCardTitle}>Không tìm thấy yêu cầu</Text>
           <Text style={styles.errorCardDesc}>{errorMsg}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => void fetchTrackingData()}>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => void fetchTrackingData(trackingCode)}>
             <Text style={styles.retryBtnText}>Thử lại</Text>
           </TouchableOpacity>
 
@@ -1480,7 +1539,7 @@ export const SOSTrackingScreen: React.FC = () => {
       />
 
       {/* MODAL XEM ẢNH HIỆN TRƯỜNG PHÓNG TO */}
-      <Modal visible={Boolean(previewImage) && !showSupplementModal} transparent={true} animationType="fade">
+      <Modal visible={Boolean(previewImage) && !showSupplementModal} transparent={true} animationType="fade" onRequestClose={() => setPreviewImage(null)}>
         <View style={styles.imageViewerOverlay}>
           <TouchableOpacity
             style={styles.closeImageBtn}

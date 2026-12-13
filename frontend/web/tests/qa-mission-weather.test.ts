@@ -43,10 +43,12 @@ test('web delivery forms mark the note as required and explain when it is needed
   assert.match(route, /Ghi chú bàn giao \(bắt buộc để xác nhận giao hàng\)/);
 });
 
-test('mission work precedes collapsed context and only on-scene teams upload field evidence', () => {
+test('mission work precedes visible context and only on-scene teams upload field evidence', () => {
   const volunteer = source('../src/features/volunteer/Volunteer.tsx');
-  assert.ok(volunteer.indexOf('ref={missionActionRef}') < volunteer.indexOf('<summary>Xem bản đồ hiện trường'));
-  assert.ok(volunteer.indexOf('ref={missionSupplyRef}', volunteer.indexOf('ref={missionActionRef}')) < volunteer.indexOf('<summary>Thông tin nhiệm vụ'));
+  const map = volunteer.indexOf('<h3>Bản đồ hiện trường');
+  const context = volunteer.indexOf('<h3>Thông tin nhiệm vụ và tình huống');
+  assert.ok(map > volunteer.indexOf('ref={missionActionRef}') && map < context);
+  assert.doesNotMatch(volunteer, /<summary>(Xem bản đồ hiện trường|Thông tin nhiệm vụ)/u);
   assert.match(volunteer, /activeMission.status === 'ON_SCENE' &&\s*<MissionEvidenceUpload/);
   assert.match(volunteer, /disabled=\{busy \|\| evidencePending \|\| missionLoading \|\| completionBlocked\}/);
   assert.match(volunteer, /onCompletionChange=\{setSupplyCompletion\}/);

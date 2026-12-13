@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { MapFrame } from '../../../components/common/MapFrame';
 import { ChevronDown, ChevronUp, Map as MapIcon } from 'lucide-react-native';
 import { MissionRouteView } from '../../../types/api';
 import { MISSION_STOP_STATUS_LABELS } from '../../../constants/labels';
@@ -168,14 +168,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
 
       {expanded ? (
         <View style={styles.mapBox}>
-          <WebView<object>
-            originWhitelist={['*']}
-            source={{ html: mapHtml }}
-            style={styles.webview}
-            javaScriptEnabled
-            domStorageEnabled
-            nestedScrollEnabled
-          />
+          <MapFrame html={mapHtml} title="Bản đồ tuyến nhiệm vụ" style={styles.webview} />
           <View style={styles.legendRow}>
             <View style={styles.legendItem}>
               <View style={[styles.dot, { backgroundColor: '#DC2626' }]} />

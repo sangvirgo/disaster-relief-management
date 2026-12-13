@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -315,6 +315,16 @@ export const EmergencyHomeScreen: React.FC = () => {
             </View>
           ) : null}
 
+          <View style={styles.sectionBlock}>
+            <TouchableOpacity accessibilityRole="button" style={styles.singleActionCard} onPress={() => router.push('/campaigns')}>
+              <View style={styles.singleActionInfo}>
+                <Text style={styles.actionTitle}>Chiến dịch cứu trợ</Text>
+                <Text style={styles.actionDesc}>Xem các chiến dịch và khu vực đang được hỗ trợ.</Text>
+              </View>
+              <ChevronRight size={19} color={THEME.colors.text.muted} />
+            </TouchableOpacity>
+          </View>
+
           {/* Khách vãng lai (chưa đăng nhập): hiện khung Tra cứu tiến độ ngay trên trang chủ */}
           {!isAuthenticated ? (
             <View style={styles.sectionBlock}>
@@ -399,7 +409,7 @@ export const EmergencyHomeScreen: React.FC = () => {
       </KeyboardAvoidingView>
 
       {/* Modal đường dây nóng cứu nạn quốc gia */}
-      <Modal visible={showHotlineModal} transparent={true} animationType="fade">
+      <Modal visible={showHotlineModal} transparent={true} animationType="fade" onRequestClose={() => setShowHotlineModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>

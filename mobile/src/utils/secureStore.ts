@@ -223,6 +223,10 @@ export interface PendingSOSCommand {
   payload: CreateSOSPayload;
 }
 
+interface SOSAcknowledgement {
+  trackingCode: string;
+}
+
 export interface PendingDonationCommand {
   idempotencyKey: string;
   donationSecret: string;
@@ -324,12 +328,12 @@ export const StorageService = {
       : [];
   },
 
-  async savePendingSOS(actorId: string | null, command: PendingSOSCommand): Promise<void> {
+  async savePendingSOS(actorId: string | null, command: PendingSOSCommand | SOSAcknowledgement): Promise<void> {
     await saveSecureJson(pendingActorKey(KEYS.PENDING_SOS, actorId), command);
   },
 
-  async getPendingSOS(actorId: string | null): Promise<PendingSOSCommand | null> {
-    const pending = await readSecureJson<PendingSOSCommand>(pendingActorKey(KEYS.PENDING_SOS, actorId));
+  async getPendingSOS(actorId: string | null): Promise<PendingSOSCommand | SOSAcknowledgement | null> {
+    const pending = await readSecureJson<PendingSOSCommand | SOSAcknowledgement>(pendingActorKey(KEYS.PENDING_SOS, actorId));
     if (pending || actorId) return pending;
     // Only a legacy guest command proves its original scope through its retry secret.
     const legacy = await readSecureJson<PendingSOSCommand>(KEYS.PENDING_SOS);
@@ -339,9 +343,10 @@ export const StorageService = {
     return legacy;
   },
 
-  async getOrCreatePendingSOS(payload: CreateSOSPayload, actorId: string | null): Promise<PendingSOSCommand> {
+  async getOrCreatePendingSOS(payload: CreateSOSPayload, actorId: string | null): Promise<PendingSOSCommand | SOSAcknowledgement> {
     const existing = await this.getPendingSOS(actorId);
     if (existing) {
+      if ('trackingCode' in existing) return existing;
       if (!samePayload(existing.payload, payload)) {
         throw new Error('PENDING_SOS_MUST_BE_RESUMED');
       }
@@ -360,17 +365,18 @@ export const StorageService = {
     await clearSecureJson(pendingActorKey(KEYS.PENDING_SOS, actorId));
   },
 
-  async getPendingProxySOS(actorId: string | null): Promise<PendingProxySOSCommand | null> {
-    return actorId ? readSecureJson<PendingProxySOSCommand>(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId)) : null;
+  async getPendingProxySOS(actorId: string | null): Promise<PendingProxySOSCommand | SOSAcknowledgement | null> {
+    return actorId ? readSecureJson<PendingProxySOSCommand | SOSAcknowledgement>(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId)) : null;
   },
 
-  async savePendingProxySOS(actorId: string, command: PendingProxySOSCommand): Promise<void> {
+  async savePendingProxySOS(actorId: string, command: PendingProxySOSCommand | SOSAcknowledgement): Promise<void> {
     await saveSecureJson(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId), command);
   },
 
-  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload, actorId: string): Promise<PendingProxySOSCommand> {
+  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload, actorId: string): Promise<PendingProxySOSCommand | SOSAcknowledgement> {
     const existing = await this.getPendingProxySOS(actorId);
     if (existing) {
+      if ('trackingCode' in existing) return existing;
       if (!samePayload(existing.payload, payload)) throw new Error('PENDING_PROXY_SOS_MUST_BE_RESUMED');
       return existing;
     }
@@ -550,16 +556,24 @@ export const StorageService = {
     await clearSecureJson(key);
   },
 
-  async getPendingMissionTransition(missionId: string): Promise<PendingMissionTransitionCommand | null> {
-    const command = await readSecureJson<PendingMissionTransitionCommand>(pendingMissionTransitionKey(missionId));
-    return command?.missionId === missionId ? command : null;
+  async getPendingMissionTransition(missionId: string, actorUserId: string): Promise<PendingMissionTransitionCommand | null> {
+    const legacyKey = pendingMissionTransitionKey(missionId);
+    const key = pendingActorKey(legacyKey, actorUserId);
+    const command = await readSecureJson<PendingMissionTransitionCommand>(key);
+    if (command?.missionId === missionId && command.actorUserId === actorUserId) return command;
+
+    const legacy = await readSecureJson<PendingMissionTransitionCommand>(legacyKey);
+    if (legacy?.missionId !== missionId || legacy.actorUserId !== actorUserId) return null;
+    await saveSecureJson(key, legacy);
+    await clearSecureJson(legacyKey);
+    return legacy;
   },
 
   async getOrCreatePendingMissionTransition(
     input: Omit<PendingMissionTransitionCommand, 'idempotencyKey'>,
   ): Promise<PendingMissionTransitionCommand> {
-    const key = pendingMissionTransitionKey(input.missionId);
-    const existing = await readSecureJson<PendingMissionTransitionCommand>(key);
+    const key = pendingActorKey(pendingMissionTransitionKey(input.missionId), input.actorUserId);
+    const existing = await this.getPendingMissionTransition(input.missionId, input.actorUserId);
     const payload = {
       actorUserId: input.actorUserId,
       expectedVersion: input.expectedVersion,
@@ -587,8 +601,8 @@ export const StorageService = {
     return command;
   },
 
-  async clearPendingMissionTransition(missionId: string): Promise<void> {
-    await clearSecureJson(pendingMissionTransitionKey(missionId));
+  async clearPendingMissionTransition(missionId: string, actorUserId: string): Promise<void> {
+    await clearSecureJson(pendingActorKey(pendingMissionTransitionKey(missionId), actorUserId));
   },
 
   async getReviewerEvidenceRefs(deliveryId: string): Promise<DonationEvidenceReference[]> {

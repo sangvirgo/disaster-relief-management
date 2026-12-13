@@ -91,7 +91,7 @@ export function Timeline({ items }: { items: HistoryItem[] }) {
             <p className="history-event__title">{title}{item.tracking_code && <span className="history-code">{item.tracking_code}</span>}</p>
             <p className="history-event__meta"><time dateTime={item.occurred_at} title={dateTime(item.occurred_at)}>{time(item.occurred_at)}</time> · {item.actor?.display_name ?? (item.actor ? 'Người dùng' : 'Hệ thống')}</p>
             {note && (note.length > 160
-              ? <details className="history-event__note history-event__note--expandable"><summary>Xem ghi chú</summary><p>{note}</p></details>
+              ? <details className="history-event__note history-event__note--expandable" open><summary>Ghi chú</summary><p>{note}</p></details>
               : <p className="history-event__note">{note}</p>)}
           </div>
         </li>;

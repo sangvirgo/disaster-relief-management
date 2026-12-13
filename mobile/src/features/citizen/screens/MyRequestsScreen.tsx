@@ -7,12 +7,12 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-  Alert,
   Modal,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
@@ -72,6 +72,7 @@ export const MyRequestsScreen: React.FC = () => {
   const [items, setItems] = useState<MyRequestItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const requestGeneration = useRef(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
@@ -109,6 +110,7 @@ export const MyRequestsScreen: React.FC = () => {
   }, [claimTrackingCode, showClaimModal]);
 
   const fetchMyRequests = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
+    const generation = ++requestGeneration.current;
     setErrorMsg(null);
     setLoadMoreError(null);
     if (append) setLoadingMore(true);
@@ -120,20 +122,24 @@ export const MyRequestsScreen: React.FC = () => {
         searchTerm || undefined,
         statusFilter || undefined,
       );
+      if (generation !== requestGeneration.current) return;
       setItems((current) => append
         ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))]
         : result.items || []);
       setCursor(result.cursor);
       setHasMore(result.more);
     } catch (err: any) {
+      if (generation !== requestGeneration.current) return;
       const message = getApiErrorMessage(err, 'Không thể tải danh sách yêu cầu. Vui lòng thử lại.');
       if (append) setLoadMoreError(message);
       else if (retainContent) Alert.alert('Không thể cập nhật danh sách', message);
       else setErrorMsg(message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      if (generation === requestGeneration.current) {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
   }, [searchTerm, statusFilter]);
 
@@ -153,7 +159,7 @@ export const MyRequestsScreen: React.FC = () => {
   };
 
   const loadMoreRequests = () => {
-    if (!loadingMore && hasMore && cursor) {
+    if (!loading && !refreshing && !loadingMore && hasMore && cursor) {
       void fetchMyRequests(cursor, true);
     }
   };
@@ -326,7 +332,7 @@ export const MyRequestsScreen: React.FC = () => {
             <Text style={styles.retryText}>Thử lại</Text>
           </TouchableOpacity>
         </View>
-      ) : items.filter((item) => matchesDateRange(item.received_at, dateRange)).length === 0 ? (
+      ) : items.filter((item) => matchesDateRange(item.received_at, dateRange)).length === 0 && !hasMore && !loadMoreError ? (
         <View style={styles.emptyContainer}>
           <ClipboardList size={56} color={THEME.colors.text.muted} />
           {searchTerm || statusFilter || hasActiveDateRange(dateRange) ? (
@@ -364,6 +370,9 @@ export const MyRequestsScreen: React.FC = () => {
       ) : (
         <FlatList
           data={items.filter((item) => matchesDateRange(item.received_at, dateRange))}
+          ListEmptyComponent={hasMore ? (
+            <Text style={styles.emptyDesc}>Chưa có SOS phù hợp trong các trang đã tải. Hãy tải thêm để xem các hồ sơ cũ hơn.</Text>
+          ) : undefined}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           refreshControl={

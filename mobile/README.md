@@ -66,6 +66,7 @@ Client IDs can remain blank when only username/password sign-in is needed. Do no
   ```env
   EXPO_PUBLIC_API_BASE_URL=http://<IP_MAY_TINH>:8080/api/v1
   ```
+
 - **Các kịch bản kết nối:**
   - **Điện thoại thật (Cùng mạng Wi-Fi LAN):** `http://<IP_MÁY_TÍNH>:8080/api/v1`.
   - **Android Emulator (Máy ảo Android Studio):** `http://10.0.2.2:8080/api/v1`.
@@ -73,6 +74,8 @@ Client IDs can remain blank when only username/password sign-in is needed. Do no
   - **Dùng mạng 4G/3G hoặc khác mạng Wi-Fi:** Mở tunnel (ngrok / Cloudflare Tunnel) trỏ tới cổng 8080 của máy tính, sau đó dán URL HTTPS vào `EXPO_PUBLIC_API_BASE_URL`.
 
 - **Lưu ý về Tường lửa (Windows Firewall):** Nếu điện thoại vẫn báo không thể kết nối, hãy đảm bảo Windows Firewall cho phép kết nối Inbound đến cổng `8080` (hoặc tạm thời cho phép mạng Private).
+
+Expo Web development uses a same-origin API proxy in `metro.config.js`. Run `npx expo start --web --localhost` and set `EXPO_PUBLIC_API_BASE_URL` to the API origin and its `/api/v1` prefix. A static Web export uses the configured HTTPS API directly and should be served on the same origin as the API or behind a hosting proxy.
 
 - **Tài khoản test mẫu sẵn có trên hệ thống:**
   - **Đội trưởng cứu hộ:** `leader1` / `Password123!` (vào bảng điều khiển đội cứu nạn, nhận nhiệm vụ).

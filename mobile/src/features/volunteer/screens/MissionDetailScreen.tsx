@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
   Linking,
   KeyboardAvoidingView,
@@ -15,6 +14,7 @@ import {
   RefreshControl,
   ScrollView,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
@@ -32,7 +32,7 @@ import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, RECORD
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
-import { MissionSupplyCard } from '../components/MissionSupplyCard';
+import { MissionSupplyCard, type MissionSupplyCheck } from '../components/MissionSupplyCard';
 import { RoutedMissionSection } from '../components/RoutedMissionSection';
 import { MissionRouteMapCard } from '../components/MissionRouteMapCard';
 import {
@@ -87,9 +87,26 @@ export const MissionDetailScreen: React.FC = () => {
   const detailLoading = useRef(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [routeRefreshToken, setRouteRefreshToken] = useState<number>(0);
+  const [supplyState, setSupplyState] = useState<{ missionId: string | undefined; userId: string | undefined; block: MissionSupplyCheck }>();
+  const updateSupplyBlock = useCallback((block: MissionSupplyCheck) => {
+    setSupplyState({ missionId, userId: currentUserId, block });
+  }, [missionId, currentUserId]);
+  const supplyBlock = mission?.team.reporting_mode === 'APP' && mission.status !== 'OFFERED'
+    ? supplyState && supplyState.missionId === missionId && supplyState.userId === currentUserId ? supplyState.block : 'CHECKING'
+    : null;
+  const supplyBlockMessage = supplyBlock === 'PICKUP'
+    ? 'Hãy nhận hoặc hủy phiếu hàng đang chờ trước khi kết thúc nhiệm vụ.'
+    : supplyBlock === 'SETTLEMENT'
+      ? 'Hãy xác nhận đã giao hàng hoặc đợi kho xác nhận đã nhận lại hàng trước khi báo cáo hoàn thành.'
+      : supplyBlock === 'CHECKING'
+        ? 'Đang kiểm tra phiếu hàng cứu trợ…'
+        : supplyBlock === 'UNAVAILABLE'
+          ? 'Chưa kiểm tra được phiếu hàng. Hãy tải lại trước khi kết thúc nhiệm vụ.'
+          : undefined;
+  const failureBlocked = supplyBlock === 'PICKUP' || supplyBlock === 'CHECKING' || supplyBlock === 'UNAVAILABLE';
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [pendingTransition, setPendingTransition] = useState<PendingMissionTransitionCommand | null>(null);
-  const [pendingTransitionMissionId, setPendingTransitionMissionId] = useState<string | null>(null);
+  const [pendingTransitionOwner, setPendingTransitionOwner] = useState<{ missionId: string; userId: string }>();
 
   // Modal hoàn thành nhiệm vụ & ảnh bằng chứng cứu nạn
   const [showCompleteModal, setShowCompleteModal] = useState<boolean>(false);
@@ -99,8 +116,8 @@ export const MissionDetailScreen: React.FC = () => {
   const evidenceUploadKey = useRef<{ uri: string; key: string } | null>(null);
   const transitionActionInProgress = useRef<boolean>(false);
   const lastAutoSyncKey = useRef<string | null>(null);
-  const pendingTransitionLoaded = Boolean(missionId && pendingTransitionMissionId === missionId);
-  const activePendingTransition = pendingTransition?.missionId === missionId ? pendingTransition : null;
+  const pendingTransitionLoaded = pendingTransitionOwner?.missionId === missionId && pendingTransitionOwner?.userId === currentUserId && Boolean(currentUserId && missionId);
+  const activePendingTransition = pendingTransition?.missionId === missionId && pendingTransition?.actorUserId === currentUserId ? pendingTransition : null;
 
   // Modal từ chối hoặc báo thất bại
   const [showDeclineModal, setShowDeclineModal] = useState<boolean>(false);
@@ -229,9 +246,9 @@ export const MissionDetailScreen: React.FC = () => {
 
   useEffect(() => {
     let isCurrentScreen = true;
-    if (!missionId) return () => { isCurrentScreen = false; };
+    if (!missionId || !currentUserId) return () => { isCurrentScreen = false; };
 
-    void StorageService.getPendingMissionTransition(missionId)
+    void StorageService.getPendingMissionTransition(missionId, currentUserId)
       .then((command) => {
         if (isCurrentScreen) setPendingTransition(command);
       })
@@ -239,16 +256,19 @@ export const MissionDetailScreen: React.FC = () => {
         if (isCurrentScreen) setPendingTransition(null);
       })
       .finally(() => {
-        if (isCurrentScreen) setPendingTransitionMissionId(missionId);
+        if (isCurrentScreen) setPendingTransitionOwner({ missionId, userId: currentUserId });
       });
 
     return () => { isCurrentScreen = false; };
-  }, [missionId]);
+  }, [missionId, currentUserId]);
 
   const performPendingMissionTransition = useCallback(async (
     command: PendingMissionTransitionCommand,
     forceAttempt = false,
   ): Promise<MissionTransitionResult> => {
+    if (useAuthStore.getState().user?.id !== command.actorUserId) {
+      return { status: 'REJECTED', error: new Error('Tài khoản đã thay đổi. Hãy đăng nhập lại để gửi cập nhật này.') };
+    }
     if (!isNetworkAvailable && !forceAttempt) return { status: 'QUEUED' };
 
     try {
@@ -260,7 +280,7 @@ export const MissionDetailScreen: React.FC = () => {
         command.outcomeNote,
         command.idempotencyKey,
       );
-      await StorageService.clearPendingMissionTransition(command.missionId).catch(() => undefined);
+      await StorageService.clearPendingMissionTransition(command.missionId, command.actorUserId).catch(() => undefined);
       setPendingTransition(null);
       await fetchDetail();
       return { status: 'SUBMITTED' };
@@ -270,7 +290,7 @@ export const MissionDetailScreen: React.FC = () => {
         return { status: 'QUEUED' };
       }
 
-      await StorageService.clearPendingMissionTransition(command.missionId).catch(() => undefined);
+      await StorageService.clearPendingMissionTransition(command.missionId, command.actorUserId).catch(() => undefined);
       setPendingTransition(null);
       await fetchDetail();
       return { status: 'REJECTED', error };
@@ -432,6 +452,7 @@ export const MissionDetailScreen: React.FC = () => {
   // Xử lý Từ chối hoặc Báo thất bại
   const handleDeclineSubmit = async () => {
     if (!mission?.can_manage_mission) return;
+    if (mission.status !== 'OFFERED' && failureBlocked) return;
     const reason = declineReason.trim();
     if (!reason) {
       setFormErrors((current) => ({ ...current, declineReason: 'Vui lòng nêu rõ lý do từ chối hoặc trở ngại.' }));
@@ -460,13 +481,19 @@ export const MissionDetailScreen: React.FC = () => {
         if (result.status === 'REJECTED') throw result.error;
         if (result.status === 'BUSY') return;
         setShowDeclineModal(false);
-        Alert.alert('Đã ghi nhận', 'Đã ghi nhận nhiệm vụ không thành công. Nếu đội còn giữ hàng, mở mục Hàng cứu trợ cho nhiệm vụ để yêu cầu trả về kho.');
+        Alert.alert('Đã ghi nhận', mission.team.reporting_mode === 'APP'
+          ? 'Đã ghi nhận nhiệm vụ không thành công. Nếu đội còn giữ hàng, mở mục Hàng cứu trợ để yêu cầu trả về kho.'
+          : 'Đã ghi nhận nhiệm vụ không thành công.');
         return;
       }
       setShowDeclineModal(false);
       goBackOrHome(router);
     } catch (e: any) {
       if (isApiErrorCode(e, 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID')) await fetchDetail();
+      if (isApiErrorCode(e, 'ROUTE_PICKUP_REQUIRED')) {
+        setShowDeclineModal(false);
+        setRouteRefreshToken((value) => value + 1);
+      }
       const fieldErrors = getApiFieldErrors(e, { reason: 'declineReason', note: 'declineReason' });
       if (fieldErrors.declineReason) {
         setFormErrors((current) => ({ ...current, ...fieldErrors }));
@@ -494,7 +521,7 @@ export const MissionDetailScreen: React.FC = () => {
 
   // Ghi nhận kết quả hoàn thành nhiệm vụ (kèm ảnh bằng chứng nếu có)
   const handleCompleteSubmit = async () => {
-    if (!mission?.can_manage_mission) return;
+    if (!mission?.can_manage_mission || supplyBlock) return;
     const outcome = outcomeNote.trim();
     if (!outcome) {
       setFormErrors((current) => ({ ...current, outcomeNote: 'Vui lòng nhập báo cáo kết quả nhiệm vụ.' }));
@@ -567,6 +594,10 @@ export const MissionDetailScreen: React.FC = () => {
       if (isApiErrorCode(e, 'VERSION_CONFLICT')) {
         await fetchDetail();
         Alert.alert('Nhiệm vụ đã thay đổi', 'Thông tin mới nhất đã được tải. Hãy kiểm tra lại rồi xác nhận hoàn thành lần nữa.');
+      } else if (isApiErrorCode(e, 'ROUTE_PICKUP_REQUIRED', 'ROUTE_DELIVERY_REQUIRED', 'UNSETTLED_ISSUED_GOODS')) {
+        setShowCompleteModal(false);
+        setRouteRefreshToken((value) => value + 1);
+        Alert.alert('Cần xử lý hàng cứu trợ', getApiErrorMessage(e, 'Hãy kiểm tra phiếu hàng trong mục Hàng cứu trợ rồi thử lại.'));
       } else if (!fieldErrors.outcomeNote) {
         Alert.alert('Lỗi', getApiErrorMessage(e, 'Không thể kết thúc nhiệm vụ.'));
       }
@@ -575,8 +606,8 @@ export const MissionDetailScreen: React.FC = () => {
     }
   };
 
-  const completeSubmitDisabled = actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition) || !outcomeNote.trim() || outcomeNote.length > 2000;
-  const declineSubmitDisabled = actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition) || !declineReason.trim() || declineReason.length > 2000;
+  const completeSubmitDisabled = actionLoading || Boolean(supplyBlock) || !pendingTransitionLoaded || Boolean(activePendingTransition) || !outcomeNote.trim() || outcomeNote.length > 2000;
+  const declineSubmitDisabled = actionLoading || (mission?.status !== 'OFFERED' && failureBlocked) || !pendingTransitionLoaded || Boolean(activePendingTransition) || !declineReason.trim() || declineReason.length > 2000;
 
   if (loading && missionId && currentUserId) {
     return (
@@ -826,12 +857,6 @@ export const MissionDetailScreen: React.FC = () => {
         </>
       </View>
 
-      {/* 3b. HÀNG CỨU TRỢ: trưởng đội yêu cầu hàng, nhận mã để lấy hàng tại kho (đội bên ngoài tự lo vật tư) */}
-      {mission.status !== 'OFFERED' && mission.team.reporting_mode !== 'COORDINATOR' && (
-        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status} refreshToken={routeRefreshToken}
-          collapseOptionalRequest={mission.mission_kind === 'RESCUE'} />
-      )}
-
       {/* 4. KẾT QUẢ THỰC ĐỊA (KHI ĐÃ HOÀN THÀNH) */}
       {/* 5. TIẾN TRÌNH NHIỆM VỤ (TIMELINE) */}
       {timeline.length > 0 && (
@@ -926,11 +951,19 @@ export const MissionDetailScreen: React.FC = () => {
         </View>
       )}
 
+      {mission.status !== 'OFFERED' && mission.team.reporting_mode === 'APP' && (
+        <MissionSupplyCard key={mission.id} missionId={mission.id} missionStatus={mission.status} refreshToken={routeRefreshToken}
+          collapseOptionalRequest={mission.mission_kind === 'RESCUE'} onSupplyBlock={updateSupplyBlock} />
+      )}
+
       {/* Quyền thao tác được máy chủ kiểm tra theo trạng thái nhiệm vụ và thành viên hiện tại. */}
       <View style={styles.actionSection}>
         {canManageMission ? (
           <>
           <Text style={styles.memberActionSub}>Bạn là đội trưởng của đội được giao. Hãy cập nhật nhiệm vụ theo tình hình thực tế.</Text>
+          {(mission.status === 'ON_SCENE' || (ACTIVE_MISSION_STATUSES.includes(mission.status) && failureBlocked)) && supplyBlockMessage && (
+            <Text style={styles.memberActionSub}>{supplyBlockMessage}</Text>
+          )}
           {actionLoading && <ActivityIndicator size="small" color={THEME.colors.primary.main} style={{ marginBottom: 10 }} />}
 
           {/* Khi mới nhận (OFFERED) */}
@@ -971,12 +1004,12 @@ export const MissionDetailScreen: React.FC = () => {
                 <Text style={styles.primaryActionText}>Bắt đầu di chuyển đến điểm nhiệm vụ</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.failedBtn}
+                style={[styles.failedBtn, failureBlocked && { opacity: 0.55 }]}
                 onPress={() => {
                   setDeclineReason('');
                   setShowDeclineModal(true);
                 }}
-                disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
+                disabled={actionLoading || failureBlocked || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <Text style={styles.failedBtnText}>Báo không thể triển khai nhiệm vụ</Text>
               </TouchableOpacity>
@@ -995,12 +1028,12 @@ export const MissionDetailScreen: React.FC = () => {
                 <Text style={styles.primaryActionText}>Xác nhận đã tiếp cận điểm nhiệm vụ</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.failedBtn}
+                style={[styles.failedBtn, failureBlocked && { opacity: 0.55 }]}
                 onPress={() => {
                   setDeclineReason('');
                   setShowDeclineModal(true);
                 }}
-                disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
+                disabled={actionLoading || failureBlocked || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <Text style={styles.failedBtnText}>Báo không thể tiếp cận điểm nhiệm vụ</Text>
               </TouchableOpacity>
@@ -1011,25 +1044,25 @@ export const MissionDetailScreen: React.FC = () => {
           {mission.status === 'ON_SCENE' && (
             <View>
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: THEME.colors.success.main }]}
+                style={[styles.primaryActionBtn, { backgroundColor: THEME.colors.success.main }, supplyBlock && { opacity: 0.55 }]}
                 onPress={() => {
                   setFormErrors((current) => ({ ...current, outcomeNote: undefined }));
                   setOutcomeNote((current) => current.trim() ? current : 'Đã hỗ trợ xong tại hiện trường.');
                   setShowCompleteModal(true);
                 }}
-                disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
+                disabled={actionLoading || Boolean(supplyBlock) || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <FileCheck size={20} color="#FFFFFF" />
                 <Text style={styles.primaryActionText}>Báo cáo hoàn thành nhiệm vụ</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.failedBtn}
+                style={[styles.failedBtn, failureBlocked && { opacity: 0.55 }]}
                 onPress={() => {
                   setDeclineReason('');
                   setShowDeclineModal(true);
                 }}
-                disabled={actionLoading || !pendingTransitionLoaded || Boolean(activePendingTransition)}
+                disabled={actionLoading || failureBlocked || !pendingTransitionLoaded || Boolean(activePendingTransition)}
               >
                 <Text style={styles.failedBtnText}>Báo không thể hoàn thành nhiệm vụ</Text>
               </TouchableOpacity>
@@ -1052,7 +1085,7 @@ export const MissionDetailScreen: React.FC = () => {
       )}
 
       {/* MODAL HOÀN THÀNH NHIỆM VỤ */}
-      <Modal visible={showCompleteModal} transparent={true} animationType="slide">
+      <Modal visible={showCompleteModal} transparent={true} animationType="slide" onRequestClose={() => { if (!actionLoading) setShowCompleteModal(false); }}>
         <KeyboardAvoidingView
           style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1160,7 +1193,7 @@ export const MissionDetailScreen: React.FC = () => {
       </Modal>
 
       {/* MODAL TỪ CHỐI / BÁO THẤT BẠI */}
-      <Modal visible={showDeclineModal} transparent={true} animationType="slide">
+      <Modal visible={showDeclineModal} transparent={true} animationType="slide" onRequestClose={() => { if (!actionLoading) setShowDeclineModal(false); }}>
         <KeyboardAvoidingView
           style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1224,7 +1257,7 @@ export const MissionDetailScreen: React.FC = () => {
       </Modal>
 
       {/* MODAL XEM ẢNH MINH CHỨNG PHÓNG TO */}
-      <Modal visible={Boolean(previewImageUri)} transparent animationType="fade">
+      <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
         <View style={styles.previewModalOverlay}>
           <TouchableOpacity
             style={styles.previewModalClose}

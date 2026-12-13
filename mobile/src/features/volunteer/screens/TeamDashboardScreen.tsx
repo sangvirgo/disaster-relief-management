@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Switch,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +12,7 @@ import {
   ScrollView,
   Modal,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
@@ -488,18 +488,9 @@ export const TeamDashboardScreen: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    Alert.alert('Xác nhận đăng xuất', 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?', [
-      { text: 'Hủy' },
-      {
-        text: 'Đăng xuất',
-        style: 'destructive',
-        onPress: async () => {
-          stopGpsSharing(false);
-          await logout();
-          router.replace('/');
-        },
-      },
-    ]);
+    stopGpsSharing(false);
+    await logout();
+    router.replace('/');
   };
 
   if (loading) {
@@ -954,7 +945,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
       </ScrollView>
 
-      <Modal visible={showTeamProfileModal} transparent animationType="fade">
+      <Modal visible={showTeamProfileModal} transparent animationType="fade" onRequestClose={() => setShowTeamProfileModal(false)}>
         <View style={styles.modalOverlay}>
           <KeyboardAvoidingView style={styles.profileModalBox} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
             <View style={styles.modalHeaderRow}>

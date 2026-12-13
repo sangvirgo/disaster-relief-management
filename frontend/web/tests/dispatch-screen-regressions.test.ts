@@ -78,7 +78,7 @@ test('the warehouse pickup hint uses the actual action for a pending or en-route
 test('dispatch keeps the score column and explains the primary action', () => {
   const view = source('features/coordinator/Coordinator.tsx');
   assert.ok(view.includes('candidate.fit_score'));
-  assert.ok(view.includes('Hệ thống tự tính tuyến nếu cần.'));
+  assert.ok(view.includes('Ưu tiên hiển thị đội trong hệ thống.'));
   assert.ok(source('styles/current-refinement.css').includes('.fit-score--high'));
 });
 

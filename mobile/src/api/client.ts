@@ -5,6 +5,7 @@ import { StorageService, generateUUID } from '../utils/secureStore';
 import { ApiErrorEnvelope } from '../types/api';
 
 function resolveApiBaseUrl(): string {
+  if (__DEV__ && Platform.OS === 'web') return '/reliva-api';
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
   if (configured) {
     return configured;

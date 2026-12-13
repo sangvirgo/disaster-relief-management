@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Switch,
-  Alert,
   ActivityIndicator,
   Modal,
   Platform,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import type * as ImagePicker from 'expo-image-picker';
 import CommunityDateTimePicker from '@expo/ui/community/datetime-picker';
 import { useRouter } from 'expo-router';
@@ -123,7 +123,10 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [isMapModalVisible, setIsMapModalVisible] = useState<boolean>(false);
   const [pendingCommand, setPendingCommand] = useState<PendingProxySOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
-  const [submissionSuccess, setSubmissionSuccess] = useState<{ trackingCode: string; evidenceWarning: string } | null>(null);
+  const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const submitting = useRef(false);
+  const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
@@ -193,8 +196,13 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     StorageService.getPendingProxySOS(actorId)
       .then((pending) => {
         if (!mounted || !pending) return;
-        const { payload } = pending;
+        if ('trackingCode' in pending) {
+          setAcknowledgedCode(pending.trackingCode);
+          setShowReceipt(true);
+          return;
+        }
         setPendingCommand(pending);
+        const { payload } = pending;
         setSelectedCategory(payload.incident_category_code);
         setRelationship(payload.relationship ?? '');
         setPeopleAffected(payload.people_affected == null ? '' : String(payload.people_affected));
@@ -266,6 +274,46 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       (!needsRescue && !needsRelief)
     ));
 
+  const resetForm = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    if (acknowledgedCode) setShowReceipt(false);
+    try {
+      await StorageService.clearPendingProxySOS(actorId);
+      setPendingCommand(null);
+      setAcknowledgedCode(null);
+      setSelectedCategory('FLOOD');
+      setRelationship('');
+      setPeopleAffected('');
+      setChildrenCount('');
+      setElderlyCount('');
+      setDeclaredDanger(false);
+      setNeedsRescue(true);
+      setNeedsRelief(false);
+      setReliefItemsText('');
+      setHouseholdLocation(null);
+      setHouseholdAddressNote('');
+      setInformationSource('');
+      setLastKnownSituationAt('');
+      setReporterName('');
+      setReporterPhone('');
+      setBeneficiaryPhone('');
+      setAlternateContactName('');
+      setAlternateContactPhone('');
+      setContactability('UNKNOWN');
+      setDescription('');
+      setSelectedEvidence([]);
+      setEvidenceWarning('');
+      setFormErrors({});
+    } catch {
+      Alert.alert('Không thể làm mới biểu mẫu', 'Vui lòng thử lại.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleDiscardPending = () => {
     Alert.alert(
       'Hủy bản báo hộ đang chờ?',
@@ -275,34 +323,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         {
           text: 'Xóa & Tạo mới',
           style: 'destructive',
-          onPress: async () => {
-            try {
-              await StorageService.clearPendingProxySOS(actorId);
-              setPendingCommand(null);
-              setSelectedCategory('FLOOD');
-              setRelationship('');
-              setPeopleAffected('');
-              setChildrenCount('');
-              setElderlyCount('');
-              setDeclaredDanger(false);
-              setNeedsRescue(true);
-              setNeedsRelief(false);
-              setReliefItemsText('');
-              setHouseholdLocation(null);
-              setHouseholdAddressNote('');
-              setInformationSource('');
-              setLastKnownSituationAt('');
-              setReporterName('');
-              setReporterPhone('');
-              setBeneficiaryPhone('');
-              setAlternateContactName('');
-              setAlternateContactPhone('');
-              setContactability('UNKNOWN');
-              setDescription('');
-            } catch {
-              Alert.alert('Lỗi', 'Không thể xóa bản lưu tạm.');
-            }
-          },
+          onPress: () => void resetForm(),
         },
       ]
     );
@@ -336,6 +357,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   }
 
   const handleSubmit = async () => {
+    if (submitting.current || restoringPending || acknowledgedCode) return;
     if (!actorId) return;
     const errors: Record<string, string> = {};
     if (!pendingCommand && !householdLocation) errors.location = 'Hãy ghim và xác nhận vị trí thực tế của hộ gia đình.';
@@ -381,6 +403,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
     try {
       const payload: CreateProxySOSPayload = pendingCommand?.payload || {
@@ -410,16 +433,25 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       };
 
       const command = pendingCommand || await StorageService.getOrCreatePendingProxySOS(payload, actorId);
+      if ('trackingCode' in command) {
+        setAcknowledgedCode(command.trackingCode);
+        setShowReceipt(true);
+        return;
+      }
       setPendingCommand(command);
       if (useAuthStore.getState().user?.id !== actorId) return;
       const response = await ResponseApi.createProxySOS(command.payload, command.idempotencyKey);
-      await StorageService.clearPendingProxySOS(actorId).catch(() => undefined);
+      const acknowledged = { trackingCode: response.tracking_code };
       setPendingCommand(null);
-
+      setAcknowledgedCode(acknowledged.trackingCode);
+      setShowReceipt(true);
       setUploadingEvidence(selectedEvidence.length > 0);
-      const evidenceWarning = await uploadSosEvidence(response, selectedEvidence);
+      await StorageService.savePendingProxySOS(actorId, acknowledged).catch(() => {
+        setEvidenceWarning('Hãy sao chép mã ngay vì thiết bị chưa lưu được mã tra cứu.');
+      });
+      const warning = await uploadSosEvidence(response, selectedEvidence);
+      if (warning) setEvidenceWarning((current) => [current, warning].filter(Boolean).join(' '));
       setSelectedEvidence([]);
-      setSubmissionSuccess({ trackingCode: response.tracking_code, evidenceWarning });
     } catch (error: any) {
       const serverFieldErrors = getApiFieldErrors(error, PROXY_SOS_FIELD_ALIASES);
       const hasServerFieldErrors = Object.keys(serverFieldErrors).length > 0;
@@ -448,12 +480,48 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         Alert.alert('Lỗi gửi yêu cầu', getApiErrorMessage(error, 'Không thể gửi báo hộ. Nội dung và khóa lần gửi được giữ lại để thử lại an toàn.'));
       }
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
       setUploadingEvidence(false);
     }
   };
 
-  const content = (
+  const content = acknowledgedCode ? (
+    <>
+      <View style={styles.pendingBanner}>
+        <Text style={styles.pendingBannerTitle}>Đã tiếp nhận SOS</Text>
+        <Text selectable style={styles.pendingBannerDesc}>Mã tra cứu: {acknowledgedCode}</Text>
+        {evidenceWarning ? <Text style={styles.pendingBannerDesc}>{evidenceWarning}</Text> : null}
+        <TouchableOpacity accessibilityRole="button" onPress={() => setShowReceipt(true)}>
+          <Text style={styles.discardPendingText}>Xem và sao chép mã tra cứu</Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity accessibilityRole="button" style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} disabled={isSubmitting} onPress={() => void resetForm()}>
+        <Text style={styles.submitButtonText}>Soạn SOS mới</Text>
+      </TouchableOpacity>
+      {showReceipt ? (
+        <CopyableInfoModal
+          visible
+          title="Đã ghi nhận yêu cầu cứu trợ"
+          description="Máy chủ đã ghi nhận báo hộ. Điều phối viên sẽ xác minh thông tin trước khi có quyết định điều phối."
+          helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Lưu hoặc sao chép mã tra cứu để xem tiến độ của yêu cầu này.')}
+          credentials={[
+            { key: 'tracking-code', label: 'Mã tra cứu yêu cầu', value: acknowledgedCode },
+          ]}
+          onClose={() => setShowReceipt(false)}
+          primaryAction={{
+            label: 'Xem tiến độ cứu hộ',
+            onPress: () => {
+              const trackingCode = acknowledgedCode;
+              setShowReceipt(false);
+              queueTrackingCodeForNavigation(trackingCode);
+              router.replace('/tracking');
+            },
+          }}
+        />
+      ) : null}
+    </>
+  ) : (
     <>
       {/* Banner khôi phục bản gửi cũ */}
       {pendingCommand ? (
@@ -992,7 +1060,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
       <SosEvidenceField selectedEvidence={selectedEvidence} setSelectedEvidence={setSelectedEvidence} disabled={isSubmitting} />
 
-      {uploadingEvidence && <Text accessibilityLiveRegion="polite" style={styles.inputLabel}>SOS đã được tiếp nhận. Đang tải tệp minh chứng…</Text>}
 
       {/* NÚT BẤM GỬI */}
       <TouchableOpacity
@@ -1011,27 +1078,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         )}
       </TouchableOpacity>
 
-      {submissionSuccess ? (
-        <CopyableInfoModal
-          visible
-          title="Đã ghi nhận yêu cầu cứu trợ"
-          description="Máy chủ đã ghi nhận báo hộ. Điều phối viên sẽ xác minh thông tin trước khi có quyết định điều phối."
-          helperText={submissionSuccess.evidenceWarning || 'Lưu hoặc sao chép mã tra cứu để xem tiến độ của yêu cầu này.'}
-          credentials={[
-            { key: 'tracking-code', label: 'Mã tra cứu yêu cầu', value: submissionSuccess.trackingCode },
-          ]}
-          onClose={() => setSubmissionSuccess(null)}
-          primaryAction={{
-            label: 'Xem tiến độ cứu hộ',
-            onPress: () => {
-              const trackingCode = submissionSuccess.trackingCode;
-              setSubmissionSuccess(null);
-              queueTrackingCodeForNavigation(trackingCode);
-              router.replace('/tracking');
-            },
-          }}
-        />
-      ) : null}
+
     </>
   );
 

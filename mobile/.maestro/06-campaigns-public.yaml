@@ -1,6 +1,10 @@
-url: http://localhost:8081/campaigns
+url: http://localhost:8081
 ---
 - launchApp
+- extendedWaitUntil:
+    visible: "Chiến dịch cứu trợ"
+    timeout: 30000
+- tapOn: "Chiến dịch cứu trợ"
 - extendedWaitUntil:
     visible: "Chiến Dịch Cứu Trợ"
     timeout: 30000

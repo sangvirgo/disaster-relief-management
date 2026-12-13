@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Switch,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import type * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/authStore';
@@ -101,10 +101,10 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   } | null>(null);
   const [pendingCommand, setPendingCommand] = useState<PendingSOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
-  const [submissionSuccess, setSubmissionSuccess] = useState<{
-    trackingCode: string;
-    evidenceWarning: string;
-  } | null>(null);
+  const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const submitting = useRef(false);
+  const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
@@ -190,6 +190,11 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     StorageService.getPendingSOS(actorId)
       .then((pending) => {
         if (!mounted || !pending) return;
+        if ('trackingCode' in pending) {
+          setAcknowledgedCode(pending.trackingCode);
+          setShowReceipt(true);
+          return;
+        }
         setPendingCommand(pending);
         setSelectedCategory(pending.payload.incident_category_code);
         setPeopleAffected(pending.payload.people_affected == null ? '' : String(pending.payload.people_affected));
@@ -240,6 +245,39 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     Boolean(reporterPhoneError(reporterPhone)) ||
     (!pendingCommand && (!location || (!needsRescue && !needsRelief)));
 
+  const resetForm = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    if (acknowledgedCode) setShowReceipt(false);
+    try {
+      await StorageService.clearPendingSOS(actorId);
+      setPendingCommand(null);
+      setAcknowledgedCode(null);
+      setSelectedCategory('FLOOD');
+      setPeopleAffected('');
+      setChildrenCount('');
+      setElderlyCount('');
+      setDeclaredDanger(false);
+      setNeedsRescue(true);
+      setNeedsRelief(false);
+      setReliefItemsText('');
+      setReporterName('');
+      setReporterPhone('');
+      setDescription('');
+      setLocationNote('');
+      refreshLocation();
+      setSelectedEvidence([]);
+      setEvidenceWarning('');
+      setFormErrors({});
+    } catch {
+      Alert.alert('Không thể làm mới biểu mẫu', 'Vui lòng thử lại.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleDiscardPending = () => {
     Alert.alert(
       'Hủy bản gửi đang chờ?',
@@ -249,33 +287,14 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         {
           text: 'Xóa & Tạo mới',
           style: 'destructive',
-          onPress: async () => {
-            try {
-              await StorageService.clearPendingSOS(actorId);
-              setPendingCommand(null);
-              setSelectedCategory('FLOOD');
-              setPeopleAffected('');
-              setChildrenCount('');
-              setElderlyCount('');
-              setDeclaredDanger(false);
-              setNeedsRescue(true);
-              setNeedsRelief(false);
-              setReliefItemsText('');
-              setReporterName('');
-              setReporterPhone('');
-              setDescription('');
-              setLocationNote('');
-              refreshLocation();
-            } catch {
-              Alert.alert('Lỗi', 'Không thể xóa bản lưu tạm.');
-            }
-          },
+          onPress: () => void resetForm(),
         },
       ]
     );
   };
 
   const handleSubmit = async () => {
+    if (submitting.current || restoringPending || acknowledgedCode) return;
     const errors: Record<string, string> = {};
     if (!pendingCommand && !location) errors.location = 'Hãy lấy GPS hoặc ghim và xác nhận vị trí hiện trường.';
     const headcountText = peopleAffected.trim();
@@ -302,6 +321,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
     try {
       const payload: CreateSOSPayload = pendingCommand?.payload || {
@@ -321,17 +341,26 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
       // Lưu khóa idempotency và bí mật retry chỉ cho khách trước khi gửi để xử lý timeout an toàn.
       const command = pendingCommand || await StorageService.getOrCreatePendingSOS(payload, actorId);
+      if ('trackingCode' in command) {
+        setAcknowledgedCode(command.trackingCode);
+        setShowReceipt(true);
+        return;
+      }
       setPendingCommand(command);
       if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
       const response = await ResponseApi.createSelfSOS(command.payload, command.trackingSecret, command.idempotencyKey);
 
-      await StorageService.clearPendingSOS(actorId).catch(() => undefined);
+      const acknowledged = { trackingCode: response.tracking_code };
       setPendingCommand(null);
-
+      setAcknowledgedCode(acknowledged.trackingCode);
+      setShowReceipt(true);
       setUploadingEvidence(selectedEvidence.length > 0);
-      const evidenceWarning = await uploadSosEvidence(response, selectedEvidence);
+      await StorageService.savePendingSOS(actorId, acknowledged).catch(() => {
+        setEvidenceWarning('Hãy sao chép mã ngay vì thiết bị chưa lưu được mã tra cứu.');
+      });
+      const warning = await uploadSosEvidence(response, selectedEvidence);
+      if (warning) setEvidenceWarning((current) => [current, warning].filter(Boolean).join(' '));
       setSelectedEvidence([]);
-      setSubmissionSuccess({ trackingCode: response.tracking_code, evidenceWarning });
     } catch (error: any) {
       const serverFieldErrors = getApiFieldErrors(error, SELF_SOS_FIELD_ALIASES);
       const hasServerFieldErrors = Object.keys(serverFieldErrors).length > 0;
@@ -360,12 +389,48 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         Alert.alert('Không thể gửi yêu cầu', getApiErrorMessage(error, 'Đã có lỗi xảy ra. Bản gửi được giữ lại để bạn thử lại an toàn.'));
       }
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
       setUploadingEvidence(false);
     }
   };
 
-  const content = (
+  const content = acknowledgedCode ? (
+    <>
+      <View style={styles.pendingBanner}>
+        <Text style={styles.pendingBannerTitle}>Đã tiếp nhận SOS</Text>
+        <Text selectable style={styles.pendingBannerDesc}>Mã tra cứu: {acknowledgedCode}</Text>
+        {evidenceWarning ? <Text style={styles.pendingBannerDesc}>{evidenceWarning}</Text> : null}
+        <TouchableOpacity accessibilityRole="button" onPress={() => setShowReceipt(true)}>
+          <Text style={styles.discardPendingText}>Xem và sao chép mã tra cứu</Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity accessibilityRole="button" style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} disabled={isSubmitting} onPress={() => void resetForm()}>
+        <Text style={styles.submitButtonText}>Soạn SOS mới</Text>
+      </TouchableOpacity>
+      {showReceipt ? (
+        <CopyableInfoModal
+          visible
+          title="Đã gửi yêu cầu cứu nạn"
+          description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
+          helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.')}
+          credentials={[
+            { key: 'tracking-code', label: 'Mã tra cứu', value: acknowledgedCode },
+          ]}
+          onClose={() => setShowReceipt(false)}
+          primaryAction={{
+            label: 'Theo dõi tiến độ',
+            onPress: () => {
+              const trackingCode = acknowledgedCode;
+              setShowReceipt(false);
+              queueTrackingCodeForNavigation(trackingCode);
+              router.replace('/tracking');
+            },
+          }}
+        />
+      ) : null}
+    </>
+  ) : (
     <>
       {/* Cảnh báo khi có bản lưu pending từ lần gửi trước */}
       {pendingCommand ? (
@@ -751,29 +816,8 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         )}
       </TouchableOpacity>
 
-      {uploadingEvidence && <Text accessibilityLiveRegion="polite" style={styles.inputLabel}>SOS đã được tiếp nhận. Đang tải tệp minh chứng…</Text>}
 
-      {submissionSuccess ? (
-        <CopyableInfoModal
-          visible
-          title="Đã gửi yêu cầu cứu nạn"
-          description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
-          helperText={submissionSuccess.evidenceWarning || 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.'}
-          credentials={[
-            { key: 'tracking-code', label: 'Mã tra cứu', value: submissionSuccess.trackingCode },
-          ]}
-          onClose={() => setSubmissionSuccess(null)}
-          primaryAction={{
-            label: 'Theo dõi tiến độ',
-            onPress: () => {
-              const trackingCode = submissionSuccess.trackingCode;
-              setSubmissionSuccess(null);
-              queueTrackingCodeForNavigation(trackingCode);
-              router.replace('/tracking');
-            },
-          }}
-        />
-      ) : null}
+
     </>
   );
 

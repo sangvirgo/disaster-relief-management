@@ -10,8 +10,8 @@ import {
   Modal,
   ScrollView,
   RefreshControl,
-  Alert,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
@@ -191,23 +191,7 @@ export const NoticesScreen: React.FC = () => {
     }
   };
 
-  const loadMoreControl = hasMore || loadMoreError ? (
-    <View style={styles.loadMoreContainer}>
-      {loadMoreError ? <Text style={styles.loadMoreError}>{loadMoreError}</Text> : null}
-      {hasMore ? (
-        <TouchableOpacity
-          style={styles.loadMoreButton}
-          onPress={loadMoreNotices}
-          disabled={loadingMore || !cursor}
-          accessibilityRole="button"
-        >
-          {loadingMore
-            ? <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-            : <Text style={styles.loadMoreText}>Tải thêm thông báo</Text>}
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  ) : null;
+  const visibleNotices = notices.filter((item) => matchesDateRange(item.created_at, dateRange));
 
   return (
     <ScreenContainer
@@ -277,7 +261,7 @@ export const NoticesScreen: React.FC = () => {
             <Text style={styles.loadMoreText}>Thử tải lại</Text>
           </TouchableOpacity>
         </View>
-      ) : notices.filter((item) => matchesDateRange(item.created_at, dateRange)).length === 0 ? (
+      ) : visibleNotices.length === 0 && !hasMore && !loadMoreError ? (
         <View style={styles.emptyCard}>
           <Image
             source={require('../../../../assets/illustrations/campaign-community.jpg')}
@@ -288,12 +272,14 @@ export const NoticesScreen: React.FC = () => {
           <Text style={styles.emptySubtitle}>
             Các cập nhật về hồ sơ cứu trợ và nhiệm vụ của đội sẽ hiển thị tại đây.
           </Text>
-          {loadMoreControl}
         </View>
       ) : (
         <FlatList
           style={{ flex: 1 }}
-          data={notices.filter((item) => matchesDateRange(item.created_at, dateRange))}
+          data={visibleNotices}
+          ListEmptyComponent={hasMore ? (
+            <Text style={styles.emptySubtitle}>Chưa có thông báo phù hợp trong các trang đã tải. Hãy tải thêm để xem thông báo cũ hơn.</Text>
+          ) : undefined}
           keyExtractor={(item) => item.id}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.colors.primary.main]} />}
           ListHeaderComponent={errorMessage ? <Text style={styles.loadMoreError}>{errorMessage}</Text> : undefined}
@@ -356,7 +342,7 @@ export const NoticesScreen: React.FC = () => {
               hasMore={hasMore}
               loadingMore={loadingMore}
               error={loadMoreError}
-              itemCount={notices.filter((item) => matchesDateRange(item.created_at, dateRange)).length}
+              itemCount={visibleNotices.length}
               noun="thông báo"
               onLoadMore={loadMoreNotices}
             />
@@ -365,7 +351,7 @@ export const NoticesScreen: React.FC = () => {
       )}
 
       {/* MODAL CHI TIẾT THÔNG BÁO */}
-      <Modal visible={!!selectedNotice} transparent={true} animationType="slide" statusBarTranslucent>
+      <Modal visible={!!selectedNotice} transparent={true} animationType="slide" statusBarTranslucent onRequestClose={() => setSelectedNotice(null)}>
         <View style={styles.modalOverlay}>
           {(() => {
             const formatted = selectedNotice ? formatNoticeDisplay(selectedNotice) : null;
@@ -388,7 +374,7 @@ export const NoticesScreen: React.FC = () => {
                 </Text>
 
                 <ScrollView style={[styles.modalBody, { flexGrow: 0 }]}>
-                  <Text style={styles.modalMessageText}>
+                  <Text selectable style={styles.modalMessageText}>
                     {formatted?.message || 'Không có nội dung chi tiết.'}
                   </Text>
                 </ScrollView>

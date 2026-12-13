@@ -10,7 +10,7 @@ test('rescue-only supply action is collapsed and the web excludes external teams
   const mobile = source('../../../mobile/src/features/volunteer/screens/MissionDetailScreen.tsx');
   assert.match(volunteer, /reporting_mode === 'APP'[\s\S]*?collapseOptionalRequest=\{activeMission\.mission_kind === 'RESCUE'\}/);
   assert.match(supply, /collapseOptionalRequest && canRequest && !open && !received && !composing[\s\S]*?variant="secondary"/);
-  assert.match(mobile, /reporting_mode !== 'COORDINATOR'[\s\S]*?collapseOptionalRequest=\{mission\.mission_kind === 'RESCUE'\}/);
+  assert.match(mobile, /reporting_mode === 'APP'[\s\S]*?collapseOptionalRequest=\{mission\.mission_kind === 'RESCUE'\}/);
 });
 
 test('admin creates the account before calling the existing grant endpoint and reports a separate grant failure', () => {

@@ -26,6 +26,9 @@ import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { ListPaginationFooter } from '../../../components/common/ListPaginationFooter';
 import { THEME } from '../../../constants/theme';
 import { generateUUID } from '../../../utils/secureStore';
+import { missionSupplyBlock, needsSupplySettlement } from '../utils/supplySettlement';
+
+export type MissionSupplyCheck = ReturnType<typeof missionSupplyBlock> | 'CHECKING' | 'UNAVAILABLE';
 
 const STATUS_LABELS: Record<SupplyStatus, string> = {
   READY: 'Chờ nhận tại kho',
@@ -73,10 +76,12 @@ function deadlineText(expiresAt: string): string {
  * Relief goods for the mission. The leader asks for goods in one step (list pre-filled from the AI/norm suggestion);
  * the system picks the warehouse and returns a six-digit code to read out to the warehouse staff.
  */
-export function MissionSupplyCard({ missionId, missionStatus, refreshToken, collapseOptionalRequest = false }: {
+export function MissionSupplyCard({ missionId, missionStatus, refreshToken, collapseOptionalRequest = false, onSupplyBlock }: {
   missionId: string; missionStatus: string; refreshToken: number; collapseOptionalRequest?: boolean;
+  onSupplyBlock: (block: MissionSupplyCheck) => void;
 }) {
   const [data, setData] = useState<MissionSupply | null>(null);
+  const [historyPage, setHistoryPage] = useState<MissionSupply | null>(null);
   const [loading, setLoading] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState('');
@@ -86,10 +91,11 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
   const [historyCursors, setHistoryCursors] = useState<string[]>([]);
   const [settlingId, setSettlingId] = useState('');
   const cursor = historyCursors.at(-1);
-  const query = JSON.stringify([missionId, missionStatus, refreshToken, revision, cursor]);
+  const query = JSON.stringify([missionId, missionStatus, refreshToken, revision]);
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const load = useCallback(() => {
     setHistoryCursors([]);
+    setHistoryPage(null);
     setRevision((value) => value + 1);
   }, []);
 
@@ -104,13 +110,15 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
       if (inFlight) return;
       inFlight = true;
       try {
-        const value = await LogisticsApi.getMissionSupply(missionId, undefined, cursor);
+        const value = await LogisticsApi.getMissionSupply(missionId);
         if (!live) return;
         setData(value);
+        onSupplyBlock(missionSupplyBlock(value.items));
         setHidden(false);
         setError('');
       } catch (cause) {
         if (!live) return;
+        onSupplyBlock('UNAVAILABLE');
         if (isApiErrorCode(cause, 'FORBIDDEN')) setHidden(true);
         else setError(getApiErrorMessage(cause, 'Không tải được thông tin hàng cứu trợ.'));
       } finally {
@@ -121,30 +129,46 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
         }
       }
     };
+    onSupplyBlock('CHECKING');
     void fetchSupply();
     const timer = needsWarehouseUpdate && !hidden ? setInterval(() => void fetchSupply(), 8000) : undefined;
     return () => {
       live = false;
       clearInterval(timer);
     };
-  }, [missionId, query, cursor, needsWarehouseUpdate, hidden]));
+  }, [missionId, query, needsWarehouseUpdate, hidden, onSupplyBlock]));
+
+  useFocusEffect(useCallback(() => {
+    if (!cursor) return;
+    let live = true;
+    void LogisticsApi.getMissionSupply(missionId, undefined, cursor).then((page) => {
+      if (live) setHistoryPage(page);
+    }).catch((cause) => {
+      if (live) {
+        setHistoryCursors((current) => current.slice(0, -1));
+        setError(getApiErrorMessage(cause, 'Không tải được các phiếu hàng cũ hơn.'));
+      }
+    });
+    return () => { live = false; };
+  }, [missionId, cursor]));
 
   if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
-  const received = data?.items.filter((item) => item.status === 'HANDED_OVER' && item.routed_delivery &&
-    !item.delivered_at && item.lines.some((line) => Number(line.reserved_quantity) > 0) &&
-    !item.returns?.some((entry) => entry.status === 'CONFIRMED')) ?? [];
+  const visiblePage = cursor ? historyPage : data;
+  const liveItems = data?.items ?? [];
+  const olderItems = cursor ? historyPage?.items.filter((item) => !liveItems.some((live) => live.id === item.id)) ?? [] : [];
+  const received = [...liveItems, ...olderItems].filter(needsSupplySettlement);
   const settlement =
     received.find((item) => item.id === settlingId) ??
     received.find((item) => !item.returns?.length) ??
     received.find((item) => item.returns?.some((entry) => entry.status === 'REQUESTED')) ??
     received[0] ??
     null;
-  const last = settlement ?? data?.items.find((item) => item.status !== 'READY') ?? null;
+  const last = settlement ?? visiblePage?.items.find((item) => item.status !== 'READY') ?? null;
   const refreshing = loading || loadedQuery !== query;
-  const canRequest = !refreshing && !cursor && Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
+  const canRequest = !refreshing && Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
-  const nextCursor = data?.more ? data.cursor : undefined;
+  const nextCursor = visiblePage?.more ? visiblePage.cursor : undefined;
   const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
   const isReturned = Boolean(last?.returns?.some((entry) => entry.status === 'CONFIRMED'));
 
@@ -196,9 +220,14 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
       ) : null}
 
       {error ? (
-        <View style={styles.errorBanner}>
-          <AlertTriangle size={15} color={THEME.colors.emergency.main} />
-          <Text style={styles.errorText}>{error}</Text>
+        <View>
+          <View style={styles.errorBanner}>
+            <AlertTriangle size={15} color={THEME.colors.emergency.main} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+          <TouchableOpacity accessibilityRole="button" style={styles.secondaryBtn} onPress={load}>
+            <Text style={styles.secondaryText}>Kiểm tra lại phiếu hàng</Text>
+          </TouchableOpacity>
         </View>
       ) : null}
 
@@ -266,7 +295,7 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
         </View>
       ) : null}
 
-      {data && !open && composing && canRequest ? (
+      {data && !open && !settlement && composing && canRequest ? (
         <RequestForm
           missionId={missionId}
           onCancel={() => setComposing(false)}
@@ -277,12 +306,28 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
         />
       ) : null}
       {data && <>
+        {cursor && !historyPage && <ActivityIndicator size="small" color={THEME.colors.primary.main} />}
+        {visiblePage?.items.filter((item) => item.id !== open?.id && item.id !== last?.id).map((item) => (
+          <View key={item.id} style={styles.lastSummaryRow}>
+            <Text style={styles.lastSummaryLabel}>{item.warehouse.name}</Text>
+            <Text style={styles.lastSummaryValue}>
+              {item.delivered_at ? 'Đã giao hàng' : item.returns?.some((entry) => entry.status === 'CONFIRMED')
+                ? 'Kho đã nhận lại hàng' : STATUS_LABELS[item.status]}
+            </Text>
+          </View>
+        ))}
         {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={refreshing}
-          onPress={() => setHistoryCursors(current => current.slice(0, -1))}>
+          onPress={() => {
+            setHistoryPage(null);
+            setHistoryCursors(current => current.slice(0, -1));
+          }}>
           <Text style={styles.primaryText}>Xem trang phiếu mới hơn</Text>
         </TouchableOpacity>}
-        {nextCursor && <ListPaginationFooter hasMore loadingMore={refreshing} error={error || null} itemCount={data.items.length}
-          noun="phiếu hàng cũ hơn" onLoadMore={error ? load : () => setHistoryCursors(current => [...current, nextCursor])} />}
+        {nextCursor && <ListPaginationFooter hasMore loadingMore={refreshing} error={error || null} itemCount={visiblePage?.items.length ?? 0}
+          noun="phiếu hàng cũ hơn" onLoadMore={error ? load : () => {
+            setHistoryPage(null);
+            setHistoryCursors(current => [...current, nextCursor]);
+          }} />}
       </>}
     </View>
   );
@@ -331,9 +376,7 @@ function SupplySettlement({
     }
   }
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
-  const activeLines = returnOnly
-    ? request.lines.filter((line) => Number(line.reserved_quantity) > 0)
-    : request.lines;
+  const activeLines = request.lines.filter((line) => Number(line.reserved_quantity) > 0);
 
   return (
     <View style={styles.sectionStack}>

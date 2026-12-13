@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { AppBottomNav } from '../components/common/AppBottomNav';
+import { AppAlert } from '../components/common/AppAlert';
 
 export default function RootLayout() {
   const restoreSession = useAuthStore((state) => state.restoreSession);
@@ -17,6 +18,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
       </View>
       <AppBottomNav />
+      <AppAlert />
     </View>
   );
 }

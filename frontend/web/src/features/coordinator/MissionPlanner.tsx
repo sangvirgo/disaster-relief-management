@@ -39,7 +39,7 @@ type Sos = {
 };
 type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
-export type RoutePick<T> = { items: T[] | null; groupIds: string; teamId: string; busy: boolean; pick: (teamId: string) => void; selection: (teamId: string) => ReactNode };
+export type RoutePick<T> = { items: T[] | null; waiting: T[]; groupIds: string; referenceId: string; loading: boolean; teamId: string; busy: boolean; pick: (teamId: string) => void; selection: (teamId: string) => ReactNode };
 export type PreparedMission = {
   id: string;
   status: string;
@@ -99,12 +99,18 @@ export function MissionPlanner<T extends RouteTeam>({
   onOffered,
   onRouteChange,
   onStale,
+  step,
+  onContinue,
+  revision,
 }: {
   onStale: () => void;
   anchor: Sos;
   candidates: T[] | null;
   onOffered: () => void;
   onRouteChange: (route: RoutePick<T> | null) => void;
+  step: 'sos' | 'team';
+  onContinue: () => void;
+  revision: number;
 }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
   const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string; grouping_reason?: string }>({
@@ -120,7 +126,7 @@ export function MissionPlanner<T extends RouteTeam>({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState('');
-  const [groupOpen, setGroupOpen] = useState(false);
+  const [grouping, setGrouping] = useState(false);
   const creating = useRef(false);
   const createAttempt = useRef<{ signature: string; key: string } | null>(null);
   const [drafts, setDrafts] = useState<PreparedMission[]>([]);
@@ -135,6 +141,7 @@ export function MissionPlanner<T extends RouteTeam>({
     setCursor('');
   }, [anchor.id]);
   useEffect(() => {
+    if (step !== 'sos' || !grouping || !anchor.campaign_id) return;
     let live = true;
     setLoading(true);
     setError('');
@@ -154,7 +161,7 @@ export function MissionPlanner<T extends RouteTeam>({
     return () => {
       live = false;
     };
-  }, [anchor.id, cursor, refresh]);
+  }, [anchor.id, anchor.campaign_id, cursor, refresh, step, grouping]);
   useEffect(() => {
     let live = true;
     const load = () => {
@@ -182,24 +189,26 @@ export function MissionPlanner<T extends RouteTeam>({
   const [forceDirect, setForceDirect] = useState(false);
   const routed = usesRoute(anchor, selected.length, forceDirect);
   const groupIds = selected.filter(sos => sos.id !== anchor.id).map(sos => sos.id).sort().join(',');
-  const [groupTeams, setGroupTeams] = useState<{ ids: string; items: T[]; referenceId: string } | null>(null);
+  const [groupTeams, setGroupTeams] = useState<{ ids: string; items: T[]; waiting: T[]; referenceId: string } | null>(null);
+  const [groupError, setGroupError] = useState('');
   useEffect(() => {
     setGroupTeams(null);
-    if (!groupIds) return;
+    setGroupError('');
+    if (!groupIds || step !== 'team') return;
     let live = true;
-    api<{ items: T[]; parameters: { reference_request_id: string } }>(
+    api<{ items: T[]; unknown_position: T[]; parameters: { reference_request_id: string } }>(
       'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds })}`,
     )
       .then((value) => {
-        if (live) setGroupTeams({ ids: groupIds, items: value.items, referenceId: value.parameters.reference_request_id });
+        if (live) setGroupTeams({ ids: groupIds, items: value.items, waiting: value.unknown_position, referenceId: value.parameters.reference_request_id });
       })
       .catch((cause) => {
-        if (live) setError(cause.message);
+        if (live) setGroupError(cause.message);
       });
     return () => {
       live = false;
     };
-  }, [groupIds, refresh, anchor.id, anchor.version, candidates]);
+  }, [groupIds, refresh, revision, anchor.id, anchor.version, step]);
   const currentGroupTeams = groupIds && groupTeams?.ids === groupIds ? groupTeams : null;
   const teams = groupIds ? currentGroupTeams?.items ?? null : candidates;
   const referenceSos = selected.find(sos => sos.id === currentGroupTeams?.referenceId);
@@ -273,8 +282,9 @@ export function MissionPlanner<T extends RouteTeam>({
     }
   }
   useLayoutEffect(() => {
-    onRouteChange(routed ? {
-      items: teams, groupIds, teamId, busy: busy || Boolean(draftId),
+    onRouteChange(step === 'team' && routed ? {
+      items: teams, waiting: currentGroupTeams?.waiting ?? [], groupIds, referenceId: currentGroupTeams?.referenceId ?? anchor.id,
+      loading: Boolean(groupIds && !currentGroupTeams && !groupError), teamId, busy: busy || Boolean(draftId),
       selection: (id) => id === teamId && requiresOverride && chosenTeam ? <div className="form-stack">
         <label>Lý do chọn đội (bắt buộc)
           <textarea required autoFocus value={reason} maxLength={1000} onChange={(event) => setReason(event.target.value)} />
@@ -290,40 +300,42 @@ export function MissionPlanner<T extends RouteTeam>({
         if (team.suggested) void create(team);
       },
     } : null);
-  }, [routed, teams, groupIds, teamId, busy, draftId, selected, anchor.id, onRouteChange, reason]);
-  useEffect(() => {
-    if (teamId) setGroupOpen(false);
-  }, [teamId]);
+  }, [step, routed, teams, currentGroupTeams, groupIds, groupError, teamId, busy, draftId, selected, anchor.id, onRouteChange, reason]);
   return (
     <section className="mission-planner" aria-label="Chuẩn bị nhiệm vụ cứu hộ">
+      {step === 'team' && groupError && <p className="notice error" role="alert">Không tải được đội cho tuyến đã chọn. {groupError}</p>}
       {error && (
         <p className="notice error" role="alert">
           {error}
         </p>
       )}
-      {anchor.needs_relief_supplies && !routed && (
-        <p className="notice" role="note">
-          SOS cần hàng cứu trợ. Đội dùng ứng dụng gửi yêu cầu và lấy hàng tại kho sau khi nhận; đội ngoài hệ thống tự lo vật tư.
-        </p>
-      )}
-      {selected.length === 1 && anchor.campaign_id && (
+      {step === 'sos' && <>
+      <fieldset className="dispatch-options">
+        <legend>Chọn cách điều phối cho {anchor.tracking_code}</legend>
+        <label className="dispatch-option">
+          <input type="radio" name="dispatch-mode" checked={!grouping} onChange={() => {
+            setGrouping(false); setSelected([anchor]); setTeamId(''); setReason(''); setError('');
+          }} />
+          <span><strong>Điều phối riêng</strong><small>Đội tập trung vào SOS này. Các SOS lân cận được điều phối riêng.</small></span>
+        </label>
+        <label className="dispatch-option">
+          <input type="radio" name="dispatch-mode" checked={grouping} disabled={!anchor.campaign_id} onChange={() => {
+            setGrouping(true); setForceDirect(false); setTeamId(''); setReason(''); setError('');
+          }} />
+          <span><strong>Gộp SOS vào một tuyến</strong><small>Một đội xử lý nhiều điểm gần nhau. Các điểm sau có thể chờ lâu hơn; hệ thống cần tính được tuyến trước khi giao.</small></span>
+        </label>
+      </fieldset>
+      {!anchor.campaign_id && <p className="muted">SOS cần thuộc một chiến dịch để gộp tuyến.</p>}
+      {!grouping && anchor.campaign_id && (
         <label className="mission-planner__direct">
           <input type="checkbox" checked={forceDirect} onChange={(e) => setForceDirect(e.target.checked)} />
           Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
         </label>
       )}
-      {!anchor.campaign_id ? (
-        <p className="muted">Gắn SOS vào chiến dịch để gộp.</p>
-      ) : (
-        <details className="mission-planner__group" open={groupOpen} onToggle={(e) => setGroupOpen(e.currentTarget.open)}>
-          <summary>
-            <span className="mission-planner__group-icon" aria-hidden="true">⧉</span>
-            <span className="mission-planner__group-title">Gộp thêm SOS gần đây
-              <small>Cùng loại sự cố, tối đa 5 SOS, hai SOS xa nhất không quá 2 km, mỗi nhiệm vụ chỉ một SOS mức P1.</small>
-            </span>
-            <span className="mission-planner__count">{loading ? 'Đang tìm…' : `${nearby.items.length}${nearby.more ? '+' : ''} SOS gần đây`}</span>
-            <span className="mission-planner__count mission-planner__count--picked">Đã chọn {selected.length}/5</span>
-          </summary>
+      {grouping && (
+        <section className="dispatch-group">
+          <h3>Chọn thêm SOS gần đây</h3>
+          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, cách nhau không quá 2 km, tối đa một SOS mức P1.</p>
       {selected.length > 1 && (
         <ul className="mission-planner__picked" aria-label="Các SOS đã chọn">
           {selected.map((s) => (
@@ -411,10 +423,17 @@ export function MissionPlanner<T extends RouteTeam>({
         onNext={() => setCursor(nearby.cursor || '')}
         noun="SOS"
       />
-        </details>
+        </section>
       )}
-      {routed && referenceSos && <p className="muted">Khoảng cách của đội được tính đến SOS <strong>{referenceSos.tracking_code}</strong>.</p>}
-      {!!drafts.length && (
+      <button type="button" className="button primary" disabled={grouping && selected.length < 2}
+        onClick={onContinue}>Tiếp tục chọn đội</button>
+      </>}
+      {step === 'team' && <p className="dispatch-selection-summary">
+        <strong>{selected.length > 1 ? `Tuyến ${selected.length} SOS` : 'Điều phối riêng'}</strong>
+        <span>{selected.map(sos => sos.tracking_code).join(' · ')}</span>
+        {referenceSos && <small>Khoảng cách đội tính đến {referenceSos.tracking_code}.</small>}
+      </p>}
+      {step === 'team' && !!drafts.length && (
         <section>
           <h3>Nhiệm vụ đã chuẩn bị</h3>
           <div className="workspace-table-scroll">
@@ -459,7 +478,7 @@ export function MissionPlanner<T extends RouteTeam>({
           onClose={() => setReviewId('')}
           onReady={(sos) => {
             setSelected((current) =>
-              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, sos)
+              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, sos) || tooFarToGroup(current, sos)
                 ? current
                 : [...current, sos]
             );

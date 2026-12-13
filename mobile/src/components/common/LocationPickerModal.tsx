@@ -6,14 +6,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from "react-native";
+import { Alert } from './AppAlert';
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { WebView } from "react-native-webview";
+import { MapFrame, type MapFrameHandle } from "./MapFrame";
 import * as Location from "expo-location";
 import { THEME } from "../../constants/theme";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
@@ -60,18 +60,24 @@ interface SearchPlaceItem {
 const DEFAULT_LATITUDE = 10.9289;
 const DEFAULT_LONGITUDE = 106.8595;
 
-export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
+export const LocationPickerModal: React.FC<LocationPickerModalProps> = (props) =>
+  props.visible ? <LocationPicker {...props} /> : null;
+
+const LocationPicker: React.FC<LocationPickerModalProps> = ({
   visible,
-  initialCoordinates,
-  initialAddressNote = "",
+  initialCoordinates: coordinatesOnOpen,
+  initialAddressNote: addressOnOpen = "",
   title = "Ghim Vị Trí Cứu Nạn",
   confirmButtonText = "Xác nhận vị trí này",
   disableExternalGeocoding = false,
   onClose,
   onConfirm,
 }) => {
-  const webViewRef = useRef<WebView<object>>(null);
+  const [initialCoordinates] = useState(coordinatesOnOpen);
+  const [initialAddressNote] = useState(addressOnOpen);
+  const webViewRef = useRef<MapFrameHandle>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const selectionGeneration = useRef(0);
   const keyboardHeight = useKeyboardHeight();
 
   const [longitude, setLongitude] = useState<number>(
@@ -92,7 +98,6 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   const [searchError, setSearchError] = useState<string>("");
 
   const [locatingGPS, setLocatingGPS] = useState<boolean>(false);
-  const [isMapReady, setIsMapReady] = useState<boolean>(false);
   const [isResolvingAddress, setIsResolvingAddress] = useState<boolean>(false);
   const [addressLookupError, setAddressLookupError] = useState<boolean>(false);
   const addressLookupRequestRef = useRef(0);
@@ -121,38 +126,11 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     }
   }, [disableExternalGeocoding]);
 
-  // Cập nhật khi mở modal hoặc initialCoordinates thay đổi
-  useEffect(() => {
-    if (visible) {
-      const initLng = initialCoordinates
-        ? initialCoordinates[0]
-        : DEFAULT_LONGITUDE;
-      const initLat = initialCoordinates
-        ? initialCoordinates[1]
-        : DEFAULT_LATITUDE;
-      // The picker keeps its draft pin in local state while the modal is open.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLongitude(initLng);
-      setLatitude(initLat);
-      setIsLocationSelected(Boolean(initialCoordinates));
-      setCoordinateError(undefined);
-      setAddressNote(initialAddressNote || "");
-      setSearchQuery("");
-      setSearchResults([]);
-      setSearchError("");
-
-    }
-  }, [visible, initialCoordinates, initialAddressNote]);
-
-  useEffect(() => {
-    if (!visible || !initialCoordinates || !isMapReady || !webViewRef.current) return;
-    webViewRef.current.injectJavaScript(`
-      if (typeof window.updateMapLocation === 'function') {
-        window.updateMapLocation(${initialCoordinates[1]}, ${initialCoordinates[0]}, 16);
-      }
-      true;
-    `);
-  }, [visible, initialCoordinates, isMapReady]);
+  useEffect(() => () => {
+    searchAbortRef.current?.abort();
+    addressLookupRequestRef.current += 1;
+    selectionGeneration.current += 1;
+  }, []);
 
   useEffect(() => {
     if (disableExternalGeocoding) {
@@ -171,23 +149,16 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   }, [visible, initialCoordinates, resolveSelectedAddress, disableExternalGeocoding]);
 
   // Xử lý message từ Leaflet Map trong WebView
-  const handleWebViewMessage = (event: any) => {
+  const handleWebViewMessage = (message: string) => {
     try {
-      const data = JSON.parse(event.nativeEvent.data);
+      const data = JSON.parse(message);
       if (data.type === "MAP_READY") {
-        setIsMapReady(true);
-        if (initialCoordinates) {
-          webViewRef.current?.injectJavaScript(`
-            if (typeof window.updateMapLocation === 'function') {
-              window.updateMapLocation(${latitude}, ${longitude}, 16);
-            }
-            true;
-          `);
-        }
+        if (isLocationSelected) webViewRef.current?.center(latitude, longitude);
       } else if (data.type === "LOCATION_CHANGED") {
         const newLat = parseFloat(data.latitude);
         const newLng = parseFloat(data.longitude);
-        if (!isNaN(newLat) && !isNaN(newLng)) {
+        if (Number.isFinite(newLat) && Number.isFinite(newLng) && Math.abs(newLat) <= 90 && Math.abs(newLng) <= 180) {
+          selectionGeneration.current += 1;
           setLatitude(newLat);
           setLongitude(newLng);
           setIsLocationSelected(true);
@@ -358,6 +329,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
   // Chọn địa điểm từ danh sách gợi ý
   const handleSelectSearchResult = (item: SearchPlaceItem) => {
+    selectionGeneration.current += 1;
     const [newLng, newLat] = item.coordinates;
     addressLookupRequestRef.current += 1;
     setIsResolvingAddress(false);
@@ -374,21 +346,16 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     if (!addressNote.trim()) {
       setAddressNote(item.fullAddress);
     }
-
-    // Di chuyển bản đồ đến địa điểm người dùng đã chọn.
-    webViewRef.current?.injectJavaScript(`
-      if (typeof window.updateMapLocation === 'function') {
-        window.updateMapLocation(${newLat}, ${newLng}, 16);
-      }
-      true;
-    `);
+    webViewRef.current?.center(newLat, newLng);
   };
 
   // Lấy vị trí GPS hiện tại của thiết bị
   const handleFetchCurrentGPS = async () => {
+    const request = ++selectionGeneration.current;
     setLocatingGPS(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
+      if (request !== selectionGeneration.current) return;
       if (status !== "granted") {
         Alert.alert(
           "Chưa cấp quyền vị trí",
@@ -403,21 +370,16 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
       const newLat = current.coords.latitude;
       const newLng = current.coords.longitude;
+      if (request !== selectionGeneration.current) return;
       setLatitude(newLat);
       setLongitude(newLng);
       setIsLocationSelected(true);
       setCoordinateError(undefined);
       if (!disableExternalGeocoding) void resolveSelectedAddress(newLat, newLng);
+      webViewRef.current?.center(newLat, newLng);
 
-      // Di chuyển bản đồ tới tọa độ GPS mới
-      webViewRef.current?.injectJavaScript(`
-        if (typeof window.updateMapLocation === 'function') {
-          window.updateMapLocation(${newLat}, ${newLng}, 16);
-        }
-        true;
-      `);
     } catch {
-      Alert.alert(
+      if (request === selectionGeneration.current) Alert.alert(
         "Không thể lấy GPS",
         "Vui lòng kiểm tra dịch vụ định vị trên thiết bị.",
       );
@@ -1287,15 +1249,12 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
         {/* Khu vực Bản đồ Tương tác Leaflet / OpenStreetMap */}
         <View style={styles.mapContainer}>
-          <WebView<object>
+          <MapFrame
             ref={webViewRef}
-            originWhitelist={["*"]}
-            source={{ html: leafletHtml }}
+            html={leafletHtml}
+            title="Bản đồ ghim vị trí"
             style={styles.map}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
             onMessage={handleWebViewMessage}
-            startInLoadingState={true}
             renderLoading={() => (
               <View style={styles.mapLoading}>
                 <ActivityIndicator

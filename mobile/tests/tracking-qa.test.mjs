@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 import { trackingOutcomeMessage } from '../src/features/tracking/trackingOutcomeMessage.ts';
+import { mergeTimeline } from '../src/features/tracking/mergeTimeline.ts';
 
 test('an acknowledged safe report reflects the current SOS status', () => {
   assert.equal(
@@ -15,6 +18,75 @@ test('an acknowledged safe report reflects the current SOS status', () => {
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+test('live tracking preserves older pages and deduplicates the overlap', () => {
+  const event = (minute, event_type) => ({ event_type, public_text_code: event_type, occurred_at: `2026-12-13T04:${minute}:00Z` });
+  const received = event('01', 'RECEIVED');
+  const verified = event('02', 'REQUEST_VERIFIED');
+  const accepted = event('03', 'MISSION_ACCEPTED');
+  const result = mergeTimeline([received, verified], [verified, accepted]);
+  assert.equal(result.overlaps, true);
+  assert.deepEqual(result.items, [received, verified, accepted]);
+  assert.deepEqual(mergeTimeline([received], [accepted]), { items: [received, accepted], overlaps: false });
+  assert.deepEqual(mergeTimeline([accepted], [accepted, accepted]).items, [accepted, accepted]);
+});
+
+test('web evidence forms send file bytes rather than a native URI descriptor', async () => {
+  const { outputText } = ts.transpileModule(source('../src/api/evidenceForm.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const module = { exports: {} };
+  runInNewContext(outputText, {
+    exports: module.exports,
+    require: () => ({ Platform: { OS: 'web' } }),
+    fetch: async () => new Response(new Uint8Array([1, 2, 3])),
+    FormData, File,
+  });
+  const body = await module.exports.evidenceForm({ uri: 'blob:mock', name: 'evidence.png', type: 'image/png' });
+  const file = body.get('file');
+  assert.equal(file.name, 'evidence.png');
+  assert.equal(file.type, 'image/png');
+  assert.deepEqual(Array.from(new Uint8Array(await file.arrayBuffer())), [1, 2, 3]);
+});
+
+test('late GPS results preserve a manual pin and an old cache is ignored', async () => {
+  const { outputText } = ts.transpileModule(source('../src/hooks/useLocation.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const module = { exports: {} };
+  const state = [];
+  const started = Promise.withResolvers();
+  const latestFix = Promise.withResolvers();
+  const coords = { latitude: 21, longitude: 105, accuracy: 20 };
+  runInNewContext(outputText, {
+    exports: module.exports,
+    setTimeout, clearTimeout,
+    require: (name) => name === 'react' ? {
+      useState: (initial) => {
+        const index = state.push(initial) - 1;
+        return [initial, (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+      },
+      useRef: (current) => ({ current }),
+      useCallback: (callback) => callback,
+      useEffect: () => undefined,
+    } : {
+      Accuracy: { Balanced: 3 },
+      requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+      getLastKnownPositionAsync: async () => ({ coords, timestamp: Date.now() - 120_000 }),
+      getCurrentPositionAsync: () => { started.resolve(); return latestFix.promise; },
+    },
+  });
+  const location = module.exports.useLocation();
+  const refreshing = location.refreshLocation();
+  await started.promise;
+  assert.equal(state[0], null);
+  location.setManualLocation(108, 16);
+  latestFix.resolve({ coords, timestamp: Date.now() });
+  await refreshing;
+  assert.equal(state[0].source, 'MANUAL_PIN');
+  assert.equal(state[0].coordinates.join(','), '108,16');
+  assert.equal(state[1], false);
+});
+
 test('the tracking input accepts whitespace around pasted codes before validation', () => {
   const screen = source('../src/features/tracking/screens/SOSTrackingScreen.tsx');
   const field = screen.match(/label="Mã tra cứu"[\s\S]+?\/>/)?.[0] ?? '';
@@ -27,4 +99,55 @@ test('the claim action only appears after the API confirms claimability for that
   assert.match(screen, /claimCheck\?\.code === claimTrackingCode/);
   assert.match(screen, /await ResponseApi\.trackRequest\(claimTrackingCode\)[\s\S]*?canClaim: result\.can_claim/);
   assert.match(screen, /\{checkedClaim\?\.canClaim && <TouchableOpacity[\s\S]*?onPress=\{handleClaim\}/);
+});
+
+test('tracking streams send the code in a header and reconcile changes during a snapshot read', async () => {
+  const { outputText } = ts.transpileModule(source('../src/features/tracking/watchTracking.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const encoder = new TextEncoder();
+  let stream;
+  let request;
+  const body = new ReadableStream({ start: (controller) => { stream = controller; } });
+  const module = { exports: {} };
+  runInNewContext(outputText, {
+    exports: module.exports,
+    require: (name) => name === 'expo/fetch'
+      ? { fetch: async (url, options) => {
+        request = { url, options };
+        options.signal.addEventListener('abort', () => stream.close());
+        return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+      } }
+      : { API_BASE_URL: 'https://example.test/api/v1' },
+    AbortController, TextDecoder, setTimeout: (callback) => setTimeout(callback, 0), clearTimeout,
+  });
+  const firstRead = Promise.withResolvers();
+  const finishFirstRead = Promise.withResolvers();
+  const secondRead = Promise.withResolvers();
+  let reads = 0;
+  const stop = module.exports.watchTracking('EXAMPLE1234', async () => {
+    reads += 1;
+    if (reads === 1) {
+      firstRead.resolve();
+      await finishFirstRead.promise;
+    } else secondRead.resolve();
+  });
+
+  try {
+    assert.equal(request.url, 'https://example.test/api/v1/response/requests/track/updates');
+    assert.equal(request.options.headers['X-Tracking-Code'], 'EXAMPLE1234');
+    assert.equal(request.options.credentials, 'omit');
+    stream.enqueue(encoder.encode(': keepalive\n\ndata: rea'));
+    stream.enqueue(encoder.encode('dy\n\n'));
+    await firstRead.promise;
+    stream.enqueue(encoder.encode('data: changed\n\ndata: changed\n\n'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(reads, 1);
+    finishFirstRead.resolve();
+    await secondRead.promise;
+    assert.equal(reads, 2);
+  } finally {
+    stop();
+    assert.equal(request.options.signal.aborted, true);
+  }
 });

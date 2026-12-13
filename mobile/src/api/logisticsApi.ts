@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { evidenceForm } from './evidenceForm';
 import {
   DonationDrive,
   DonationDeclarationPayload,
@@ -220,8 +221,7 @@ export const LogisticsApi = {
     donationSecret?: string,
     disputeId?: string
   ): Promise<DonationEvidenceReference> {
-    const formData = new FormData();
-    formData.append('file', file as any);
+    const formData = await evidenceForm(file);
 
     const headers: Record<string, string> = {
       'Content-Type': 'multipart/form-data',
@@ -306,10 +306,11 @@ export const LogisticsApi = {
   async reviseDonationDeclaration(
     donationId: string,
     payload: ReviseDonationDeclarationPayload,
-    donationSecret?: string
+    donationSecret?: string,
+    idempotencyKey = generateUUID(),
   ): Promise<{ id: string; status: string; declaration_revision: number; version: number }> {
     const headers: Record<string, string> = {
-      'Idempotency-Key': generateUUID(),
+      'Idempotency-Key': idempotencyKey,
     };
     if (donationSecret) {
       headers['X-Donation-Secret'] = donationSecret;

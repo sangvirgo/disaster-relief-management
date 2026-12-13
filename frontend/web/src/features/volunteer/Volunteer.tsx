@@ -1458,10 +1458,10 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   </section>
                 )}
 
-                {missionDetailTab === 'overview' && directionsUrl && <details className="mission-map-details"><summary>Xem bản đồ hiện trường</summary><MissionRouteMap route={{ stops: [{
+                {missionDetailTab === 'overview' && directionsUrl && <section className="mission-map-details"><h3>Bản đồ hiện trường</h3><MissionRouteMap route={{ stops: [{
                   longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
                   latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
-                }] }} /></details>}
+                }] }} /></section>}
                 {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && (
                   <div ref={missionSupplyRef} tabIndex={-1}>
                     {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
@@ -1470,8 +1470,8 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 )}
                 {missionDetailTab === 'overview' && (
                 <div className="volunteer-mission-tab-content volunteer-mission-main">
-                <details className="volunteer-mission-context">
-                  <summary>Thông tin nhiệm vụ &amp; tình huống</summary>
+                <section className="volunteer-mission-context">
+                  <h3>Thông tin nhiệm vụ và tình huống</h3>
                   <div className="mission-brief-heading">
                   {currentSituation && <small>Đã duyệt · {timeLabel(currentSituation.approved_at)}{currentSituation.changed_since_assignment ? ' · Có cập nhật mới' : ''}</small>}</div>
                   <dl className="volunteer-team-facts volunteer-mission-overview-grid">
@@ -1513,7 +1513,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     {!currentSituation && activeMission.description && <small>Thông tin tại thời điểm giao việc.</small>}
                   </div>
                   {situationLocationChanged && <p className="notice warning">SOS có vị trí cập nhật. Liên hệ điều phối viên xác nhận điểm đến; chỉ đường dùng vị trí lúc giao nhiệm vụ.</p>}
-                </details>
+                </section>
                 </div>
                 )}
 
@@ -1523,12 +1523,12 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 </div>
 
                 {missionDetailTab === 'overview' && requestEvidence.length > 0 && (
-                  <details className="volunteer-mission-media-col mission-source-details"><summary>Xem ảnh và video từ SOS</summary>
+                  <div className="volunteer-mission-media-col mission-source-details">
                     <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS">
                       <div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Hiện trường người báo</small></div>
                       <EvidenceGallery items={requestEvidence} />
                     </section>
-                  </details>
+                  </div>
                 )}
 
                 {missionDetailTab === 'history' && <div className="volunteer-mission-tab-content volunteer-mission-history">

@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -43,12 +44,20 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
   ...inputProps
 }) => {
   const [focused, setFocused] = useState(false);
+  const [fieldWidth, setFieldWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const [uncontrolledHasValue, setUncontrolledHasValue] = useState(Boolean(defaultValue));
   const hasValue = value !== undefined ? value.length > 0 : uncontrolledHasValue;
   const labelFloated = focused || hasValue;
+  const wrapLabel = fieldWidth > 0 && (label.length + (required ? 2 : 0)) * (dense ? 6 : 7.5) * fontScale + 30 > fieldWidth;
 
   return (
-    <View style={[styles.wrapper, containerStyle]}>
+    <View style={[styles.wrapper, containerStyle]} onLayout={(event) => setFieldWidth(event.nativeEvent.layout.width)}>
+      {wrapLabel ? (
+        <Text accessible={false} style={[styles.wrappedLabel, focused && styles.activeLabel]}>
+          {label}{required ? <Text style={styles.requiredMark}> *</Text> : null}
+        </Text>
+      ) : null}
       <TextInput
         {...inputProps}
         value={value}
@@ -59,12 +68,12 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
           outlined && styles.outlinedInput,
           outlined && dense && styles.denseOutlinedInput,
           style,
-          styles.inputContent,
-          multiline && styles.multilineContent,
+          wrapLabel ? styles.wrappedInput : styles.inputContent,
+          multiline && (wrapLabel ? styles.wrappedMultiline : styles.multilineContent),
           focused && outlined && styles.focusedInput,
           !editable && styles.disabledInput,
         ]}
-        placeholder={labelFloated ? placeholder : undefined}
+        placeholder={labelFloated || wrapLabel ? placeholder : undefined}
         placeholderTextColor={placeholderTextColor ?? THEME.colors.text.muted}
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint ?? (required ? 'Trường bắt buộc.' : undefined)}
@@ -82,7 +91,7 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
           onChangeText?.(nextValue);
         }}
       />
-      <Text
+      {!wrapLabel && <Text
         accessible={false}
         pointerEvents="none"
         numberOfLines={1}
@@ -97,7 +106,7 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
         ]}
       >
         {label}{required ? <Text style={styles.requiredMark}> *</Text> : null}
-      </Text>
+      </Text>}
     </View>
   );
 };
@@ -126,6 +135,9 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 6,
   },
+  wrappedLabel: { fontSize: 12, fontWeight: '600', color: THEME.colors.text.secondary, marginBottom: 4 },
+  wrappedInput: { paddingTop: 8, paddingBottom: 8 },
+  wrappedMultiline: { textAlignVertical: 'top' },
   multilineContent: {
     paddingTop: 26,
     textAlignVertical: 'top',

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -23,4 +26,51 @@ test('mobile mission polling and actor probes check membership without probing t
     '../src/features/auth/screens/LoginScreen.tsx',
     '../src/features/citizen/screens/EmergencyHomeScreen.tsx',
   ]) assert.doesNotMatch(source(path), /getMyMissions\(/);
+});
+
+test('completion waits for pickup or final settlement of issued goods', () => {
+  const issued = {
+    status: 'HANDED_OVER', routed_delivery: true, request_id: 'sos',
+    delivered_at: null, lines: [{ reserved_quantity: '1.50' }],
+  };
+  assert.equal(missionSupplyBlock([{ status: 'READY' }, issued]), 'PICKUP');
+  assert.equal(missionSupplyBlock([issued]), 'SETTLEMENT');
+  assert.equal(missionSupplyBlock([{ ...issued, returns: [{ request_id: 'sos', status: 'REQUESTED' }] }]), 'SETTLEMENT');
+  assert.equal(missionSupplyBlock([{ ...issued, returns: [{ request_id: 'sos', status: 'CONFIRMED' }] }]), null);
+  assert.equal(missionSupplyBlock([{ ...issued, delivered_at: '2026-12-13T05:00:00Z' }]), null);
+  assert.equal(missionSupplyBlock([{ ...issued, routed_delivery: false }]), null);
+  assert.equal(missionSupplyBlock([{ ...issued, lines: [{ reserved_quantity: '0' }] }]), null);
+});
+
+test('a replacement leader can save a progress command while the old leader keeps their legacy draft', async () => {
+  const { outputText } = ts.transpileModule(source('../src/utils/secureStore.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const key = source('../src/utils/secureStore.ts').match(/PENDING_MISSION_TRANSITION: '([^']+)'/)[1];
+  const stored = new Map();
+  const module = { exports: {} };
+  runInNewContext(outputText, {
+    exports: module.exports,
+    require: (name) => ({
+      'expo-secure-store': {
+        getItemAsync: async (id) => stored.get(id) ?? null,
+        setItemAsync: async (id, value) => stored.set(id, value),
+        deleteItemAsync: async (id) => stored.delete(id),
+      },
+      'expo-crypto': { randomUUID: () => 'new-key' },
+      'react-native': { Platform: { OS: 'android' } },
+    })[name],
+  });
+  const { StorageService } = module.exports;
+  const oldDraft = { missionId: 'mission', actorUserId: 'old-leader', expectedVersion: 3, toStatus: 'ON_SCENE', idempotencyKey: 'old-key' };
+  stored.set(`${key}_mission`, JSON.stringify(oldDraft));
+  assert.equal(await StorageService.getPendingMissionTransition('mission', 'new-leader'), null);
+  const newDraft = await StorageService.getOrCreatePendingMissionTransition({
+    missionId: 'mission', actorUserId: 'new-leader', expectedVersion: 4, toStatus: 'COMPLETED', outcomeNote: 'Đã hỗ trợ.',
+  });
+  assert.equal(newDraft.idempotencyKey, 'new-key');
+  assert.equal((await StorageService.getPendingMissionTransition('mission', 'old-leader')).idempotencyKey, 'old-key');
+  await StorageService.clearPendingMissionTransition('mission', 'new-leader');
+  assert.equal(await StorageService.getPendingMissionTransition('mission', 'new-leader'), null);
+  assert.equal((await StorageService.getPendingMissionTransition('mission', 'old-leader')).idempotencyKey, 'old-key');
 });

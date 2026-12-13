@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert } from '../../../components/common/AppAlert';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -851,9 +851,11 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
                 {/* Bảng đối chiếu gọn, thống nhất */}
                 <View style={styles.tableWrapper}>
+                  <Text style={styles.tableSubNote}>Vuốt ngang để xem số lượng tiếp nhận, tạm giữ và từ chối.</Text>
                   <ScrollView
                     horizontal
-                    showsHorizontalScrollIndicator={false}
+                    showsHorizontalScrollIndicator
+                    accessibilityLabel="Bảng đối chiếu số lượng kiểm đếm, có thể cuộn ngang"
                     contentContainerStyle={{ flexGrow: 1 }}
                   >
                     <View style={styles.tableInner}>
