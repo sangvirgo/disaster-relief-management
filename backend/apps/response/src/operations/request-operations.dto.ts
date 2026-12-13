@@ -41,6 +41,9 @@ export class RequestQueueQueryDto extends RequestOperationPageDto {
   @IsOptional() @IsIn(['true', 'false'])
   declare open_only?: string;
 
+  @IsOptional() @IsIn(['DANGER_WAITING', 'VERIFY_OVERDUE', 'AWAITING_TEAM', 'OFFER_OVERDUE'])
+  declare attention?: string;
+
   @IsOptional() @IsIn(priorities)
   declare priority?: string;
 

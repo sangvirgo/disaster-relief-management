@@ -787,7 +787,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   : item.warehouse_name ? string(item.warehouse_name)
                   : item.donor_name ? `Người đóng góp: ${string(item.donor_name)}`
                   : item.receipt_id ? 'Đã lập biên nhận' : '—'}</td>}
-                <td>{page === 'drives' ? <>{item.opens_at ? driveTime(item.opens_at) : 'Chưa mở'}{item.closes_at && ` → ${driveTime(item.closes_at)}`}</>
+                <td>{page === 'drives' ? <>{item.opens_at ? driveTime(item.opens_at) : 'Không đặt giờ bắt đầu'}{item.closes_at && ` → ${driveTime(item.closes_at)}`}</>
                   : (item.created_at || item.opened_at) ? timeLabel(item.created_at || item.opened_at) : '—'}</td>
                 <td>{item.status ? <StatusBadge status={item.status} /> : '—'}</td>
                 <td><button type="button" className="button secondary" aria-label={`Xem chi tiết ${recordTitle(page, item)}`} onClick={() => { setDetailTab('overview'); setSelected(item); }}>Chi tiết</button></td>

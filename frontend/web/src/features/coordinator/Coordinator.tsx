@@ -463,7 +463,14 @@ const stateFilter: Record<string, string> = {
   triage: 'VERIFIED',
   assign: 'TRIAGED',
 };
+const attentionFilters = [
+  ['DANGER_WAITING', 'Nguy hiểm chờ xác minh'],
+  ['VERIFY_OVERDUE', 'Quá hạn xác minh'],
+  ['AWAITING_TEAM', 'Chờ giao đội'],
+  ['OFFER_OVERDUE', 'Đề nghị quá hạn nhận'],
+] as const;
 const queueStatuses = [
+  ...attentionFilters,
   ['', 'SOS đang mở'],
   ['ALL', 'Tất cả trạng thái'],
   ['SUBMITTED', 'Chờ xác minh'],
@@ -605,6 +612,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   if (!restoredView.current) restoredView.current = readQueueView(currentUserId, page);
   const [queue, setQueue] = useState<Queue | null>(null);
   const [queueStatus, setQueueStatus] = useState(restoredView.current.status);
+  const attention = attentionFilters.some(([value]) => value === queueStatus);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [selected, setSelected] = useState<string | null>(() => initialRequestId || sosRoute(page).id);
   const [activeTab, setActiveTab] = useState<SosTab>(() => sosRoute(page).tab);
@@ -753,11 +761,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     }
   }, [currentUserId, page, queueStatus, reviewLane, overdue]);
   useEffect(() => {
+    if (!selected) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setRevision((value) => value + 1);
     }, 20000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [selected]);
   const hasActiveMissions = Boolean(detail?.active_missions?.items.length);
   const hasPendingAi = [detail?.ai_advisory?.status, detail?.ai_priority_advisory?.status]
     .some((status) => status === 'QUEUED' || status === 'PROCESSING');
@@ -810,35 +819,45 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     setLoading(true);
     setError('');
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
-    if (queueStatus && queueStatus !== 'ALL') params.set('status', queueStatus);
+    if (queueStatus && queueStatus !== 'ALL') params.set(attention ? 'attention' : 'status', queueStatus);
     if (page === 'queue' && !queueStatus) params.set('open_only', 'true');
     if (cursor) params.set('cursor', cursor);
-    if (reviewLane) params.set('review_lane', reviewLane);
+    if (!attention && reviewLane) params.set('review_lane', reviewLane);
     if (overdue) params.set('overdue', 'true');
     if (needFilter) params.set('need', needFilter);
     if (unassignedOnly && canSeeUnassigned) params.set('unassigned', 'true');
     if (campaignId) params.set('campaign_id', campaignId);
     if (campaignMatchState && canSeeUnassigned) params.set('campaign_match_state', campaignMatchState);
-    const request = queueSearchTerm
-      ? api<Queue>('response', '/requests/search', {
-        method: 'POST',
-        body: { ...Object.fromEntries(params.entries()), q: queueSearchTerm },
-      })
-      : api<Queue>('response', `/requests${params.size ? '?' + params : ''}`);
-    request
-      .then((value) => {
-        if (live) setQueue({ ...value, items: value.items.filter((item) => !claimBlockedBy(item, currentUserId)) });
-      })
-      .catch((cause) => {
+    let pending = false;
+    async function refreshQueue() {
+      if (pending) return;
+      pending = true;
+      try {
+        const value = queueSearchTerm
+          ? await api<Queue>('response', '/requests/search', {
+            method: 'POST',
+            body: { ...Object.fromEntries(params.entries()), q: queueSearchTerm },
+          })
+          : await api<Queue>('response', `/requests?${params}`);
+        if (!live) return;
+        setError('');
+        setQueue({ ...value, items: value.items.filter((item) => !claimBlockedBy(item, currentUserId)) });
+      } catch (cause) {
         if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải hàng đợi.');
-      })
-      .finally(() => {
+      } finally {
+        pending = false;
         if (live) setLoading(false);
-      });
+      }
+    }
+    void refreshQueue();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshQueue();
+    }, 3000);
     return () => {
       live = false;
+      window.clearInterval(timer);
     };
-  }, [page, queueStatus, cursor, revision, reviewLane, overdue, needFilter, unassignedOnly, canSeeUnassigned, campaignId, campaignMatchState, currentUserId, queueSearchTerm]);
+  }, [page, queueStatus, attention, cursor, revision, reviewLane, overdue, needFilter, unassignedOnly, canSeeUnassigned, campaignId, campaignMatchState, currentUserId, queueSearchTerm]);
   useEffect(() => {
     if (!selected) return;
     let live = true;
@@ -1307,7 +1326,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               {queueStatuses.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
             </Dropdown>
           </span>
-          <span className="filter-bar__select" data-static-label>
+          {!attention && <span className="filter-bar__select" data-static-label>
             <Dropdown value={reviewLane} aria-label="Nhóm rà soát" onChange={(event) => { setReviewLane(event.target.value); setCursor(''); }}>
               {[
                 ['NORMAL', 'SOS thông thường'],
@@ -1315,7 +1334,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 ['PROXY_QUOTA_REVIEW', 'Báo hộ cần rà soát'],
               ].map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </Dropdown>
-          </span>
+          </span>}
           <span className="filter-bar__select" data-static-label>
             <Dropdown value={needFilter} aria-label="Nhu cầu hỗ trợ" onChange={(event) => { setNeedFilter(event.target.value as typeof needFilter); setCursor(''); }}>
               <option value="">Mọi nhu cầu</option>

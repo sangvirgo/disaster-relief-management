@@ -175,10 +175,10 @@ function ResponseOverviewPanels({ view, compact = false, systemWide = false }: {
   return <Panel title={compact ? 'Tình hình ứng cứu' : 'Việc cần xử lý'} updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
     {data && <>
       {!compact && <AttentionList empty="Không có SOS nguy hiểm, quá hạn hay chờ giao đội." items={[
-        { count: data.requests.declared_danger_waiting, tone: 'danger', title: 'SOS khai báo nguy hiểm tính mạng đang chờ', hint: 'Kiểm tra và xử lý trước tiên.', href: sosQueue },
-        { count: data.requests.verification_overdue, tone: 'warning', title: 'SOS quá hạn xác minh', hint: `Chờ quá ${data.thresholds.verification_overdue_minutes} phút chưa được xác minh.`, href: `${sosQueue}&overdue=true` },
-        { count: data.requests.awaiting_team_assignment, tone: 'warning', title: 'SOS đã xác minh, chờ giao đội', hint: 'Chọn đội phù hợp ở tab Điều phối của SOS.', href: `${sosQueue}&queue_status=TRIAGED` },
-        { count: data.missions.overdue_offers, tone: 'warning', title: 'Đề nghị nhiệm vụ chưa được đội nhận', hint: `Quá ${data.thresholds.offer_overdue_minutes} phút; cân nhắc giao đội khác.`, href: sosQueue },
+        { count: data.requests.declared_danger_waiting, tone: 'danger', title: 'SOS khai báo nguy hiểm tính mạng đang chờ', hint: 'Kiểm tra và xử lý trước tiên.', href: `${sosQueue}&queue_status=DANGER_WAITING` },
+        { count: data.requests.verification_overdue, tone: 'warning', title: 'SOS quá hạn xác minh', hint: `Chờ quá ${data.thresholds.verification_overdue_minutes} phút chưa được xác minh.`, href: `${sosQueue}&queue_status=VERIFY_OVERDUE` },
+        { count: data.requests.awaiting_team_assignment, tone: 'warning', title: 'SOS đã xác minh, chờ giao đội', hint: 'Chọn đội phù hợp ở tab Điều phối của SOS.', href: `${sosQueue}&queue_status=AWAITING_TEAM` },
+        { count: data.missions.overdue_offers, tone: 'warning', title: 'Đề nghị nhiệm vụ chưa được đội nhận', hint: `Quá ${data.thresholds.offer_overdue_minutes} phút; cân nhắc giao đội khác.`, href: `${sosQueue}&queue_status=OFFER_OVERDUE` },
         { count: data.teams.position_missing_or_stale, tone: 'info', title: 'Đội thiếu vị trí mới', hint: `Không cập nhật vị trí trong ${data.thresholds.team_position_fresh_minutes} phút.`, href: '?workspace=coordinator&page=teams' },
       ]} />}
       <Kpis items={[

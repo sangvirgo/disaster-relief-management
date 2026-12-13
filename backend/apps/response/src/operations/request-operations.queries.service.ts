@@ -1,3 +1,4 @@
+import { loadMissionsConfig } from '../missions/missions.config';
 import { pendingSupplySql } from '../missions/pending-supply';
 import { duplicateSimilaritySql } from './duplicate-similarity';
 import { Inject, Injectable } from '@nestjs/common';
@@ -55,6 +56,8 @@ export class RequestOperationsQueriesService {
     private readonly persistence: RequestOperationsPersistenceService,
   ) {}
 
+  private readonly offerMinutes = loadMissionsConfig().offerOverdueMinutes;
+
   async queue(query: RequestQueueQueryDto | RequestQueueSearchDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const limit = query.limit ?? 50;
@@ -64,7 +67,26 @@ export class RequestOperationsQueriesService {
     const scope = scopeSql(session.grants, 'REQUEST_QUEUE_READ', values, 'r');
     const conditions = [scope];
     const add = (clause: (index: number) => string, value: unknown) => { values.push(value); conditions.push(clause(values.length)); };
-    if (!(query.overdue === 'true' && query.review_lane === undefined)) add((index) => `r.review_lane=$${index}`, query.review_lane ?? 'NORMAL');
+    if (query.review_lane || (!query.attention && query.overdue !== 'true')) {
+      add((index) => `r.review_lane=$${index}`, query.review_lane ?? 'NORMAL');
+    }
+    switch (query.attention) {
+      case 'DANGER_WAITING':
+        conditions.push("r.reporter_declared_danger AND r.status IN ('SUBMITTED','VERIFYING')");
+        break;
+      case 'VERIFY_OVERDUE':
+        conditions.push("r.status IN ('SUBMITTED','VERIFYING')");
+        add(index => `r.received_at <= now() - ($${index}::int * interval '1 minute')`, this.config.overdueMinutes);
+        break;
+      case 'AWAITING_TEAM':
+        conditions.push(`r.status IN ('VERIFIED','TRIAGED') AND NOT EXISTS (
+          SELECT 1 FROM mission m WHERE m.request_id = r.id AND m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE'))`);
+        break;
+      case 'OFFER_OVERDUE':
+        add(index => `EXISTS (SELECT 1 FROM mission m WHERE m.request_id = r.id AND m.status = 'OFFERED'
+          AND m.created_at <= now() - ($${index}::int * interval '1 minute'))`, this.offerMinutes);
+        break;
+    }
     if (query.status) add((index) => `r.status=$${index}`, query.status);
     if (query.open_only === 'true') conditions.push("r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE')");
     if (query.campaign_id) add((index) => `r.campaign_id=$${index}::uuid`, query.campaign_id);

@@ -323,6 +323,10 @@ dialog.record-detail-dialog.routed-mission-dialog { width: min(1180px, calc(100v
   align-content: start;
   gap: 12px;
 }
+.mission-route-work > .form-stack {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
 .mission-route-workspace:empty { display: none; }
 .mission-route-toolbar {
   display: flex;
@@ -397,7 +401,7 @@ dialog.record-detail-dialog.routed-mission-dialog { width: min(1180px, calc(100v
 .mission-route-work > .form-stack, .mission-route-work .warehouse-pickup, .mission-route-work .warehouse-pickup > * { min-width: 0; }
 .mission-route-work .workspace-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
 @container route-panel (min-width: 740px) {
-  .mission-route-workspace:has(> .mission-route-map:nth-child(2)) {
+  .mission-route-workspace:has(> .mission-route-map:nth-child(2)):not(:has(.mission-supply-table)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
   }

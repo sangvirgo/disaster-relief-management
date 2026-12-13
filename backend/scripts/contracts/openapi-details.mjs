@@ -212,6 +212,7 @@ const requestQueueSearchBody = object({
   campaign_id: id,
   status: { type: 'string', enum: ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'REJECTED', 'DUPLICATE', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS', 'RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED'] },
   priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4'] },
+  attention: { type: 'string', enum: ['DANGER_WAITING', 'VERIFY_OVERDUE', 'AWAITING_TEAM', 'OFFER_OVERDUE'] },
   review_lane: { type: 'string', enum: ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW'] },
   category: { type: 'string', pattern: '^[A-Z0-9_]{2,32}$' },
   from: dateTime,
@@ -238,7 +239,12 @@ const routedMissionViewSchema = object({mission_id:id,is_routed:boolean(),status
 const routePageQuery = [{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:100}},{name:'cursor',in:'query',schema:text}];
 const responseDetails = {
   responseMissionRoutingNearby:{summary:'Nearby same-category SOS in coordinator scope',query:routePageQuery,response:response(object({items:item({id,tracking_code:text,status:text,priority:{anyOf:[text,{type:'null'}]},version,distance_m:{type:'number'},selectable:boolean(),assigned:boolean(),pending_supplement:boolean(),approx_location:object({latitude:{type:'number'},longitude:{type:'number'}})}),more:boolean(),cursor:text,max_group_diameter_m:integer()}))},
-  responseMissionRoutingCreate:{summary:'Prepare a durable route draft, optionally offering the mission when ready',request:request(object({anchor_request_id:id,request_ids:{...array(id),minItems:1,maxItems:5,uniqueItems:true},team_id:id,override_reason:text,auto_offer:boolean()},['anchor_request_id','request_ids','team_id'])),response:response(missionDraftSchema)},
+  responseMissionRoutingCreate:{summary:'Prepare a durable route draft, optionally offering the mission when ready',request:request(object({anchor_request_id:id,request_ids:{...array(id),minItems:1,maxItems:5,uniqueItems:true},team_id:id,override_reason:text,
+    delivery_priority: {
+      type: 'string', enum: ['P1', 'P2', 'P3', 'P4'],
+      description: 'Only for a pending follow-up delivery on the anchor SOS. At most one effective P1 is allowed per route.',
+    },
+    auto_offer:boolean()},['anchor_request_id','request_ids','team_id'])),response:response(missionDraftSchema)},
   responseMissionRoutingDetail:{response:response(missionDraftSchema)},
   responseMissionRoutingList:{query:[...routePageQuery,{name:'anchor_request_id',in:'query',schema:id}],response:response(object({items:array(missionDraftSchema),more:boolean(),cursor:text}))},
   responseMissionRoutingRetry:{request:request(versionBody()),response:response(missionDraftSchema)},

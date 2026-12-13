@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List scoped coordinator requests
-         * @description Defaults to the NORMAL lane, except overdue=true without an explicit review_lane includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.
+         * @description Defaults to the NORMAL lane, except overdue=true or attention without an explicit review_lane includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.
          */
         get: operations["listRequestQueue"];
         put?: never;
@@ -3201,6 +3201,7 @@ export interface operations {
             query?: {
                 status?: string;
                 priority?: string;
+                attention?: "DANGER_WAITING" | "VERIFY_OVERDUE" | "AWAITING_TEAM" | "OFFER_OVERDUE";
                 review_lane?: string;
                 category?: string;
                 from?: string;
@@ -4970,10 +4971,10 @@ export interface operations {
             query?: {
                 /** @description Requested radius in meters. The effective radius is capped at 10,000 m. */
                 radius_m?: number;
-                /** @description Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties. */
-                group_ids?: string[];
                 /** @description Only for a pending follow-up delivery on the path SOS. At most one effective P1 is allowed per route. */
                 delivery_priority?: "P1" | "P2" | "P3" | "P4";
+                /** @description Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties. */
+                group_ids?: string[];
             };
             header?: never;
             path: {
@@ -9747,6 +9748,8 @@ export interface operations {
                     status?: "SUBMITTED" | "VERIFYING" | "VERIFIED" | "REJECTED" | "DUPLICATE" | "TRIAGED" | "DISPATCHED" | "IN_PROGRESS" | "RESOLVING" | "RESOLVED" | "CLOSED" | "CANCELLED";
                     /** @enum {string} */
                     priority?: "P1" | "P2" | "P3" | "P4";
+                    /** @enum {string} */
+                    attention?: "DANGER_WAITING" | "VERIFY_OVERDUE" | "AWAITING_TEAM" | "OFFER_OVERDUE";
                     /** @enum {string} */
                     review_lane?: "NORMAL" | "RATE_LIMITED_REVIEW" | "PROXY_QUOTA_REVIEW";
                     category?: string;

@@ -52,7 +52,7 @@ function isRecentSamePlace(actor: string, longitude: number, latitude: number): 
 }
 
 /** Shown when the request never reached the server; the same idempotency key is reused on the next press. */
-const OFFLINE_SUBMIT_MESSAGE = 'Chưa gửi được SOS vì mất kết nối. Nội dung đã được giữ lại. Khi có mạng, hãy bấm Gửi lại.';
+const OFFLINE_SUBMIT_MESSAGE = 'Chưa gửi được SOS vì mất kết nối. Nội dung đã được giữ lại. Khi có mạng, hãy bấm “Gửi yêu cầu SOS”.';
 
 export function SosForm({
   user,

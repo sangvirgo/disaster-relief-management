@@ -1,4 +1,4 @@
-import { hasPendingRelease, readRecount } from './receipt-settlement';
+import { hasPendingRelease, readRecount, recountAdjustmentIds } from './receipt-settlement';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -69,7 +69,8 @@ export class DonationReceiptsQueriesService {
                           FROM (SELECT i.name,u.display_name AS unit_name,SUM(sm.delta_on_hand)::text AS quantity
                                   FROM stock_movement sm JOIN stock_balance sb ON sb.id=sm.balance_id
                                   JOIN item i ON i.id=sb.item_id JOIN unit u ON u.code=i.unit_code
-                                 WHERE sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+                                 WHERE (sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE'))
+                                    OR sm.adjustment_id IN (${recountAdjustmentIds('r.id')})
                                  GROUP BY i.id,i.name,u.display_name) t),'[]'::jsonb) AS accepted_items
          FROM donation_delivery dd JOIN donation_drive d ON d.id=dd.drive_id
          JOIN warehouse w ON w.id=d.intake_warehouse_id LEFT JOIN donation_receipt r ON r.delivery_id=dd.id

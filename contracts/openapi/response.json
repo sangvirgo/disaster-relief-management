@@ -15,7 +15,7 @@
       "get": {
         "operationId": "listRequestQueue",
         "summary": "List scoped coordinator requests",
-        "description": "Defaults to the NORMAL lane, except overdue=true without an explicit review_lane includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.",
+        "description": "Defaults to the NORMAL lane, except overdue=true or attention without an explicit review_lane includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.",
         "tags": [
           "Request operations"
         ],
@@ -42,6 +42,20 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "attention",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DANGER_WAITING",
+                "VERIFY_OVERDUE",
+                "AWAITING_TEAM",
+                "OFFER_OVERDUE"
+              ]
             }
           },
           {
@@ -4425,6 +4439,21 @@
             "description": "Requested radius in meters. The effective radius is capped at 10,000 m."
           },
           {
+            "name": "delivery_priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "P1",
+                "P2",
+                "P3",
+                "P4"
+              ]
+            },
+            "description": "Only for a pending follow-up delivery on the path SOS. At most one effective P1 is allowed per route."
+          },
+          {
             "name": "group_ids",
             "in": "query",
             "required": false,
@@ -4440,13 +4469,6 @@
               }
             },
             "description": "Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties."
-          },
-          {
-            "name": "delivery_priority",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string", "enum": ["P1", "P2", "P3", "P4"] },
-            "description": "Only for a pending follow-up delivery on the path SOS. At most one effective P1 is allowed per route."
           }
         ],
         "responses": {
@@ -17534,6 +17556,15 @@
                       "P4"
                     ]
                   },
+                  "attention": {
+                    "type": "string",
+                    "enum": [
+                      "DANGER_WAITING",
+                      "VERIFY_OVERDUE",
+                      "AWAITING_TEAM",
+                      "OFFER_OVERDUE"
+                    ]
+                  },
                   "review_lane": {
                     "type": "string",
                     "enum": [
@@ -18511,7 +18542,12 @@
                   },
                   "delivery_priority": {
                     "type": "string",
-                    "enum": ["P1", "P2", "P3", "P4"],
+                    "enum": [
+                      "P1",
+                      "P2",
+                      "P3",
+                      "P4"
+                    ],
                     "description": "Only for a pending follow-up delivery on the anchor SOS. At most one effective P1 is allowed per route."
                   },
                   "auto_offer": {

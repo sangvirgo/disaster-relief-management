@@ -20,6 +20,24 @@ function makeService() {
 }
 
 describe('coordinator queue order', () => {
+  it.each([
+    ['DANGER_WAITING', "r.reporter_declared_danger AND r.status IN ('SUBMITTED','VERIFYING')"],
+    ['VERIFY_OVERDUE', 'r.received_at <= now()'],
+    ['AWAITING_TEAM', "r.status IN ('VERIFIED','TRIAGED') AND NOT EXISTS"],
+    ['OFFER_OVERDUE', "m.request_id = r.id AND m.status = 'OFFERED'"],
+  ])('uses the %s dashboard filter across all review lanes', async (attention, predicate) => {
+    const { service, dataSource } = makeService();
+    await service.queue({ attention }, {} as never);
+    const [sql, values] = dataSource.query.mock.calls[0] as unknown as [string, unknown[]];
+    const where = sql.slice(sql.lastIndexOf(') ai ON true'), sql.indexOf('ORDER BY r.received_at'));
+    expect(where).toContain(predicate);
+    expect(values).not.toContain('NORMAL');
+    if (attention === 'VERIFY_OVERDUE') {
+      expect(where).toContain("r.status IN ('SUBMITTED','VERIFYING')");
+      expect(where).not.toContain('verifying_since');
+    }
+  });
+
   it('returns the need flags for relief-only and combined SOS', async () => {
     const { service, dataSource } = makeService();
     dataSource.query.mockResolvedValueOnce([false, true].map(needsRescue => ({

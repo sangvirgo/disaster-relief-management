@@ -325,7 +325,7 @@ export function RoutedMissionPanel({
   const deliveryNoteRequired = current?.kind === 'SOS' && current.status === 'ON_SCENE' && supplies.some(s =>
     s.status === 'HANDED_OVER' && s.lines?.some(line => line.request_id === current.request_id && Number(line.reserved_quantity) > 0 && !line.delivered_at) && !s.returns?.some(entry => entry.request_id === current.request_id && entry.status === 'CONFIRMED'));
   const supplyTable = view.route?.supply_plan && (
-            <section>
+            <section className="mission-supply-table">
               <h4>Hàng cứu trợ theo từng SOS</h4>
               <DetailRecordTable
                 recordKey={missionId + '-supplies'}

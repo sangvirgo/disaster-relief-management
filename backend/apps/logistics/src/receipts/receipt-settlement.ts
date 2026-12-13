@@ -4,6 +4,13 @@ import { AppError } from '@c48/technical/errors/errors';
 
 type Reader = Pick<DataSource, 'query'>;
 
+// Both receipt details and donor lists include posted dispute adjustments.
+export function recountAdjustmentIds(receiptId: '$1' | 'r.id'): string {
+  return `SELECT a.id FROM donation_receipt receipt JOIN donation_dispute d ON d.delivery_id=receipt.delivery_id
+          JOIN stock_adjustment a ON a.reason='Đếm lại theo khiếu nại ' || d.id::text
+          WHERE receipt.id=${receiptId}`;
+}
+
 /** Return only quantities and catalog labels. Never expose audit payloads, names or notes. */
 export async function readRecount(query: Reader, receiptId: string) {
   return query.query(
@@ -22,9 +29,7 @@ export async function readRecount(query: Reader, receiptId: string) {
               sum(CASE WHEN m.receipt_id=$1 THEN m.delta_on_hand ELSE 0 END) AS original
          FROM stock_movement m JOIN stock_balance b ON b.id=m.balance_id
         WHERE m.receipt_id=$1 OR m.adjustment_id IN (
-          SELECT a.id FROM donation_receipt r JOIN donation_dispute d ON d.delivery_id=r.delivery_id
-          JOIN stock_adjustment a ON a.reason='Đếm lại theo khiếu nại ' || d.id::text
-          WHERE r.id=$1)
+          ${recountAdjustmentIds('$1')})
         GROUP BY b.item_id
      )
      SELECT i.id AS item_id,i.name AS item_name,u.display_name AS unit_name,
