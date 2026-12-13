@@ -33,7 +33,13 @@ SELECT w.id, i.id FROM central_warehouse w JOIN item i ON i.id IN (
 ON CONFLICT (warehouse_id, item_id) DO NOTHING;
 
 INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_reserved, operation_ref, actor_user_id, reason)
-SELECT b.id, 'OPENING', 500, 0, 'OPEN:CENTRAL:' || w.no || ':' || right(b.item_id::text, 4),
+-- Council demo: stock is deliberately tight so shortages show. Da Nang (many SOS) is lowest, the other central warehouses are
+-- moderate, the hazard-area warehouses hold more. Rice / noodles / bottled water / blankets.
+SELECT b.id, 'OPENING',
+       CASE WHEN w.no = 1 THEN CASE right(b.item_id::text, 4) WHEN '1001' THEN 30 WHEN '1002' THEN 40 WHEN '1003' THEN 24 ELSE 10 END
+            WHEN w.no <= 6 THEN CASE right(b.item_id::text, 4) WHEN '1001' THEN 120 WHEN '1002' THEN 100 WHEN '1003' THEN 80 ELSE 40 END
+            ELSE CASE right(b.item_id::text, 4) WHEN '1001' THEN 200 WHEN '1002' THEN 200 WHEN '1003' THEN 150 ELSE 80 END END,
+       0, 'OPEN:CENTRAL:' || w.no || ':' || right(b.item_id::text, 4),
        '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho demo miền Trung (dữ liệu giả lập)'
   FROM central_warehouse w JOIN stock_balance b ON b.warehouse_id = w.id
  WHERE NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.balance_id = b.id);
@@ -54,12 +60,15 @@ INSERT INTO stock_balance (warehouse_id, item_id)
 SELECT w.id, i.id FROM central_warehouse w JOIN item i ON i.id IN (
   '00000000-0000-4000-8000-0000000a1004', '00000000-0000-4000-8000-0000000a1005',
   '00000000-0000-4000-8000-0000000a1006', '00000000-0000-4000-8000-0000000a1008')
+-- Category gaps for the demo: Hue holds no first-aid kits or bandages, Quang Binh holds no canned water or mosquito nets.
+WHERE NOT ((w.no = 6 AND right(i.id::text, 4) IN ('1005', '1006')) OR (w.no = 2 AND right(i.id::text, 4) IN ('1004', '1008')))
 ON CONFLICT (warehouse_id, item_id) DO NOTHING;
 
 INSERT INTO stock_movement (balance_id, movement_type, delta_on_hand, delta_reserved, operation_ref, actor_user_id, reason)
 SELECT b.id, 'OPENING',
        CASE right(b.item_id::text, 4)
-         WHEN '1004' THEN 300 WHEN '1005' THEN CASE WHEN w.no = 1 THEN 12 ELSE 80 END WHEN '1006' THEN 60 ELSE 150 END,
+         WHEN '1004' THEN CASE WHEN w.no = 1 THEN 30 ELSE 100 END WHEN '1005' THEN CASE WHEN w.no = 1 THEN 12 ELSE 40 END
+         WHEN '1006' THEN CASE WHEN w.no = 1 THEN 8 ELSE 20 END ELSE CASE WHEN w.no = 1 THEN 10 ELSE 30 END END,
        0, 'OPEN:CENTRAL:' || w.no || ':' || right(b.item_id::text, 4),
        '00000000-0000-4000-8000-000000000105', 'Tồn đầu kỳ kho demo, bổ sung vật phẩm (dữ liệu giả lập)'
   FROM central_warehouse w JOIN stock_balance b ON b.warehouse_id = w.id
