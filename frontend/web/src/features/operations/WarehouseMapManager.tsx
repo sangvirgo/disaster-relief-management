@@ -65,7 +65,6 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   const [pinnedDetails, setPinnedDetails] = useState(false);
   const [warehouseEditLoading, setWarehouseEditLoading] = useState(false);
   const [hovered, setHovered] = useState<HoverTarget | null>(null);
-  const addMenuRef = useRef<HTMLDetailsElement>(null);
   const [requestedEditDrive] = useState(() => new URL(window.location.href).searchParams.get('edit_drive'));
   const [requestedFocusDrive] = useState(() => new URL(window.location.href).searchParams.get('focus_drive'));
   const [requestedDriveItem] = useState(() => new URL(window.location.href).searchParams.get('new_drive_item') ?? undefined);
@@ -321,13 +320,10 @@ export function WarehouseMapManager({ canManage, canManageDrives, warehouseOptio
   const toolbar = <>
     {creatingWarehouse ? <button type="button" className="button secondary warehouse-map-tool" aria-label="Hủy thêm kho" title="Hủy thêm kho" onClick={cancelWarehouseDraft}>× Hủy</button>
       : placing ? <button type="button" className="button secondary warehouse-map-tool" aria-label="Hủy chọn điểm quyên góp" title="Hủy chọn điểm" onClick={() => { setPlacing(false); setPlaceMessage(''); }}>× Hủy</button>
-      : !editingWarehouseId && (canManage || canManageDrives) && <details ref={addMenuRef} className="warehouse-map-add-menu">
-        <summary>＋ Thêm</summary>
-        <div className="warehouse-map-add-menu__items">
-          {canManage && <button type="button" aria-label="Thêm kho" onClick={() => { addMenuRef.current?.removeAttribute('open'); setCreatingWarehouse(true); setSearchedPoint(null); setPlacing(false); setSelectedId(null); setHovered(null); setPlaceMessage(''); }}>Kho</button>}
-          {canManageDrives && <button type="button" aria-label="Thêm đợt quyên góp" onClick={() => { addMenuRef.current?.removeAttribute('open'); setDialog({ kind: 'new-drive' }); setPlaceMessage(''); }}>Đợt quyên góp</button>}
-        </div>
-      </details>}
+      : !editingWarehouseId && <>
+        {canManage && <button type="button" className="button secondary warehouse-map-tool" onClick={() => { setCreatingWarehouse(true); setSearchedPoint(null); setPlacing(false); setSelectedId(null); setHovered(null); setPlaceMessage(''); }}>Thêm kho</button>}
+        {canManageDrives && <button type="button" className="button secondary warehouse-map-tool" onClick={() => { setDialog({ kind: 'new-drive' }); setPlaceMessage(''); }}>Thêm đợt quyên góp</button>}
+      </>}
     <button type="button" className={`warehouse-map-layer-button${showCampaigns ? ' is-active' : ''}`} aria-label={showCampaigns ? 'Ẩn vùng chiến dịch' : 'Hiện vùng chiến dịch'} title={showCampaigns ? 'Ẩn vùng chiến dịch' : 'Hiện vùng chiến dịch'} aria-pressed={showCampaigns} onClick={() => setShowCampaigns(value => !value)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
     </button>

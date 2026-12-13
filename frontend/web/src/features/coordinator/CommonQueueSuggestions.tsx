@@ -458,8 +458,8 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
       {selectedCampaignId && <button type="button" className="button secondary campaign-map-reset" onClick={() => setSelectedCampaignId(null)}>Xem toàn cảnh</button>}
 
       {data && data.clusters.length > 0 && (
-        <details className="sos-fold">
-          <summary>Cụm SOS gần nhau ({data.clusters.length}) — gợi ý tạo chiến dịch</summary>
+        <section className="sos-fold">
+          <h3 className="section-heading">Cụm SOS gần nhau ({data.clusters.length}) — gợi ý tạo chiến dịch</h3>
           <div className="workspace-table-scroll"><ResponsiveTable className="workspace-table" compact={[0, -1]}>
             <thead><tr><th scope="col">Cụm</th><th scope="col">SOS</th><th scope="col">Ưu tiên cao nhất</th><th scope="col">Bán kính</th><th scope="col">Thao tác</th></tr></thead>
             <tbody>{data.clusters.slice(Number(clusterCursor || 0), Number(clusterCursor || 0) + LIST_PAGE_SIZE).map((cluster, index) => <tr key={cluster.id}>
@@ -470,7 +470,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
           <Pager page={clusterPage} hasNext={Number(clusterCursor || 0) + LIST_PAGE_SIZE < data.clusters.length} loading={loading || busy}
             onPrev={previousClusters} onNext={() => setClusterCursor(String(Number(clusterCursor || 0) + LIST_PAGE_SIZE))}
             count={data.clusters.slice(Number(clusterCursor || 0), Number(clusterCursor || 0) + LIST_PAGE_SIZE).length} noun="cụm SOS" />
-        </details>
+        </section>
       )}
 
       <div className="suggestion-group" id="sos-unassigned">
@@ -491,10 +491,10 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             {(data.supply_need_total ?? 0) > 0 && <> Có {data.supply_need_total} SOS cần hàng.</>}
             {conflictsOnPage.length > 0 && <> Có {conflictsOnPage.length} SOS trùng vùng trên trang này.</>}
           </p>
-          {conflictsOnPage.length > 1 && <details><summary>Gắn nhanh SOS trùng vùng</summary>
+          {conflictsOnPage.length > 1 && <section><h3 className="section-heading">Gắn nhanh SOS trùng vùng</h3>
             <p>Mỗi SOS sẽ được gắn vào chiến dịch có tâm gần nhất trong các vùng trùng.</p>
             <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Gắn {conflictsOnPage.length} SOS theo gợi ý</button>
-          </details>}
+          </section>}
         </div>}
         {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
         {requests.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table suggestion-table">
@@ -526,18 +526,18 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             </div></td>
             <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
               {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
-              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
+              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <section className="suggestion-comparison"><h3 className="section-heading">So sánh {candidates.size} vùng</h3>
                 <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
                 {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
                   <th scope="row">{targetName(candidate.id)}{index === 0 && <small>Gợi ý · tâm gần nhất</small>}</th><td>{Number.isFinite(candidate.distance) ? km(candidate.distance) : '—'}</td><td>{load?.open ?? '—'}</td><td>{load?.coordinators ?? '—'}</td><td className={load?.overdue ? 'field-error' : ''}>{load?.overdue ?? '—'}</td>
                   <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
                 </tr>; })}</tbody></ResponsiveTable></div>
-              </details>}
+              </section>}
             </td>
             <td className="suggestion-table__actions">
               {selectedTarget && <button type="button" className="button primary" disabled={busy} onClick={() => void attach(item, selectedTarget)}>Gắn vào {targetName(selectedTarget)}</button>}
               {!selectedTarget && <span className="muted">Chưa có chiến dịch để gắn.</span>}
-              <details className="suggestion-table__alternatives"><summary>Khác</summary>
+              <section className="suggestion-table__alternatives"><h3 className="section-heading">Khác</h3>
                 <label>Chọn chiến dịch khác
                   <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({ ...current, [item.id]: event.target.value }))}>
                     <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
@@ -545,7 +545,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
                 </label>
                 <button type="button" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`, item.location)}>Tạo chiến dịch tại đây</button>
                 {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} onClick={() => void expandArea(nearestCampaign, nearest.suggested_radius_m)}>Mở rộng vùng {nearest.name} đến {km(nearest.suggested_radius_m)} km</button>}
-              </details>
+              </section>
             </td>
           </tr>;
         })}</tbody></ResponsiveTable></div>}

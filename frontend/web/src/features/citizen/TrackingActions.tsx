@@ -76,7 +76,6 @@ export function TrackingActions({
   onUpdated: () => Promise<void>;
 }) {
   const [updating, setUpdating] = useState(false);
-  const [locationOpen, setLocationOpen] = useState(false);
   const [activity, setActivity] = useState('history');
   const [baseline, setBaseline] = useState(() => editableReport(tracking));
   const [description, setDescription] = useState(baseline.description);
@@ -200,7 +199,6 @@ export function TrackingActions({
         );
       }
       setUpdating(false);
-      setLocationOpen(false);
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Chưa xác nhận được thông tin bổ sung.');
     } finally {
@@ -415,13 +413,13 @@ export function TrackingActions({
             />
             <span>Có nguy hiểm đến tính mạng</span>
           </label>
-          <details className="tracking-location-edit" open={locationOpen} onToggle={event => setLocationOpen(event.currentTarget.open)}>
-            <summary>Thay đổi vị trí cần hỗ trợ{changedPoint ? ' · Đã chọn vị trí mới' : ''}</summary>
+          <section className="tracking-location-edit">
+            <h3 className="section-heading">Thay đổi vị trí cần hỗ trợ{changedPoint ? ' · Đã chọn vị trí mới' : ''}</h3>
             <p>Chỉ dùng vị trí hiện tại nếu bạn đang ở nơi cần hỗ trợ. Khi báo hộ, chọn vị trí của người cần hỗ trợ trên bản đồ.</p>
             <button type="button" className="button secondary" onClick={locateSupplement}>
               Dùng vị trí hiện tại
             </button>
-            {locationOpen && <LocationPicker
+            <LocationPicker
               initiallyOpen hideToggle
               value={supplementPoint}
               onSelect={(point) => {
@@ -431,8 +429,8 @@ export function TrackingActions({
                 setGpsCapturedAt(null);
                 supplementKey.current = null;
               }}
-            />}
-          </details>
+            />
+          </section>
           <section className="tracking-evidence-section" aria-label="Ảnh và video hiện trường">
             <h3>Ảnh và video đã gửi</h3>
             {evidence.length > 0

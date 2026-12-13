@@ -171,10 +171,10 @@ export function DriveCreateForm({ warehouses, campaigns, items, itemScales, onSu
       {warehouseId && locationError && <small className="field-error" role="alert">{locationError}</small>}
       <label><span>Chỉ dẫn tìm điểm (nếu có)</span><input maxLength={501} value={locationNote} onChange={event => { setLocationNote(event.target.value); pending.current = null; }} placeholder="Ví dụ: cổng chính nhà văn hóa, sảnh tầng 1" /></label>
     </fieldset>
-    <details className="drive-optional" open={Boolean(opensAt || closesAt)}><summary>Thời gian tiếp nhận (không bắt buộc)</summary><div className="form-grid-2">
+    <section className="drive-optional"><h3 className="section-heading">Thời gian tiếp nhận (không bắt buộc)</h3><div className="form-grid-2">
     <label><span>Bắt đầu nhận hàng (nếu có)</span><input type="datetime-local" value={opensAt} onChange={event => { setOpensAt(event.target.value); pending.current = null; }} /></label>
     <label><span>Hạn nhận hàng (nếu có)</span><input type="datetime-local" value={closesAt} onChange={event => { setClosesAt(event.target.value); pending.current = null; }} /></label>
-    </div></details>
+    </div></section>
 
       {area && campaignArea?.center && campaignArea.radius_m != null && distanceMetres(area, { latitude: campaignArea.center.lat, longitude: campaignArea.center.lng }) > campaignArea.radius_m &&
         <p className="notice warning" role="status">Kho tiếp nhận nằm ngoài vùng chiến dịch. Hãy kiểm tra khả năng vận chuyển trước khi mở đợt quyên góp.</p>}

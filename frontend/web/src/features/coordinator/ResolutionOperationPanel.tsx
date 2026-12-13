@@ -97,8 +97,8 @@ export function ResolutionOperationPanel({
         <strong>{operation?.kind === 'CANCELLATION' ? 'Đang hủy yêu cầu SOS' : 'Đang hoàn tất SOS'}</strong>
         <span>{operation ? stateLabels[operation.state] : 'Đang tải trạng thái…'} · Tự cập nhật</span>
       </div>
-      {open && <details className="resolution-operation-panel__recovery">
-        <summary>Xử lý khi chờ lâu</summary>
+      {open && <section className="resolution-operation-panel__recovery">
+        <h3 className="section-heading">Xử lý khi chờ lâu</h3>
         <p>Chỉ tiếp tục hoặc hủy nếu đã kiểm tra hồ sơ.</p>
         <div className="resolution-operation-panel__choices">
           <button type="button" className="button secondary small" aria-pressed={recovery === 'adopt'} onClick={() => setRecovery('adopt')}>Tiếp tục hoàn tất</button>
@@ -116,7 +116,7 @@ export function ResolutionOperationPanel({
             fields: [{ name: 'reason', label: recovery === 'adopt' ? 'Lý do tiếp nhận' : 'Lý do hủy thao tác', type: 'textarea', required: true }],
             warning: recovery === 'adopt' ? 'Tiếp tục hoàn tất thao tác sau khi kiểm tra hồ sơ?' : 'Hủy thao tác và đưa hồ sơ về trạng thái trước đó?',
           }} onSuccess={onChanged} onStale={onStale} />}
-      </details>}
+      </section>}
       {error && (
         <>
           <p className="notice error" role="alert">{error}</p>

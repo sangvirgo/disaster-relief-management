@@ -116,7 +116,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
           })}</div>
           {(data.current_description.length > 100 || /\n/.test(data.current_description)) && <button type="button" className="tracking-text-action" aria-expanded={expanded} aria-controls="tracking-current-description" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn' : 'Xem đầy đủ'}</button>}
         </>}
-        {original && <details open><summary>Mô tả khi gửi SOS</summary><p>{original}</p></details>}
+        {original && <section><h3 className="section-heading">Mô tả khi gửi SOS</h3><p>{original}</p></section>}
       </div>}
       {latest && <div className="tracking-latest"><h3>Cập nhật mới nhất</h3><strong>{label(latest.public_text_code || latest.event_type)}</strong><time dateTime={latest.occurred_at}>{timeLabel(latest.occurred_at)}</time></div>}
     </div>

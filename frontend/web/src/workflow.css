@@ -68,7 +68,7 @@
   background: var(--color-surface-bg);
 }
 .secondary-command:is(details) { padding: 11px 14px; }
-.secondary-command > summary { cursor: pointer; color: var(--color-text-secondary); font-size: 13px; font-weight: 700; }
+.secondary-command > .section-heading { color: var(--color-text-secondary); font-size: 13px; font-weight: 700; }
 
 .secondary-command .sos-action-entry { padding: 0; border: 0; }
 .secondary-command .sos-action-entry > .button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; background: transparent; color: var(--color-text-secondary); text-align: center; font-size: 13px; font-weight: 700; white-space: normal; }
@@ -881,8 +881,7 @@
 .sos-hero__facts dd { margin: 0; font-weight: 600; }
 .sos-actions { margin: 4px 0 16px; }
 .sos-fold { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; margin: 8px 0; padding: 0 14px; background: var(--surface, #fff); }
-.sos-fold > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
-.sos-fold[open] > summary { border-bottom: 1px solid var(--border, #e2e8f0); margin-bottom: 10px; }
+.sos-fold > .section-heading { padding: 12px 0; border-bottom: 1px solid var(--border, #e2e8f0); margin-bottom: 10px; }
 .sos-fold--advisory > summary { font-weight: 500; }
 .queue-danger-chip { color: #991b1b; background: #fee2e2; border-radius: 999px; padding: 1px 8px; font-weight: 700; width: fit-content; }
 .queue-detail-card .detail-grid { margin-top: 0; }

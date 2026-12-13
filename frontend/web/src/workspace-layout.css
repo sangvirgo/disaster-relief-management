@@ -33,7 +33,6 @@
 .suggestion-table__alternatives button { width: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2458da; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .suggestion-table__alternatives button:hover:not(:disabled) { background: none; text-decoration: underline; }
 .suggestion-comparison { margin-top: 6px; font-size: 12px; }
-.suggestion-table summary { color: #2458da; cursor: pointer; }
 .suggestion-comparison .workspace-table-scroll { max-width: 480px; margin-top: 8px; }
 .donation-history-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .donation-history-layout > * { min-width: 0; }
@@ -116,9 +115,9 @@ dialog.record-detail-dialog.detail-surface--contained > .detail-surface-header {
 
 /* Keep secondary SOS choices folded and large enough to use comfortably. */
 details.suggestion-table__alternatives { display: block; }
-.suggestion-table__alternatives > summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
-.suggestion-table__alternatives[open] > label { display: block; margin-bottom: 8px; }
+.suggestion-table__alternatives > .section-heading { margin-top: 8px; }
+.suggestion-table__alternatives > label { display: block; margin-bottom: 8px; }
 .suggestion-table__alternatives button { display: block; min-height: 44px; padding: 8px 0; font-size: 14px; text-align: left; }
 .dispatch-selection-row .form-stack { max-width: 640px; margin: 8px 0; }
-.donation-nearest > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.donation-nearest > .section-heading { padding-block: 8px; }
 .volunteer-notices .list-toolbar__actions .button { flex: 0 1 auto; }

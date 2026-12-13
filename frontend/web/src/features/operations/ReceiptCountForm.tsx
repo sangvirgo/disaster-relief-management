@@ -388,7 +388,7 @@ export function ReceiptCountForm({
                   onClick={() => { setDirty(true); setLines(lines.filter((_, position) => position !== index)); key.current = null; }}>×</button>}
               </span>
             </div>
-            {(advanced || heldRelease) && <details className="count-form__line-details" open={Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0 || undefined}><summary>Ghi chú và hạn sử dụng{line.condition_note || line.expiry_date ? ' · Có thông tin' : ''}</summary><div className="count-form__extra">
+            {(advanced || heldRelease) && <section className="count-form__line-details"><h3 className="section-heading">Ghi chú và hạn sử dụng</h3><div className="count-form__extra">
               <label className="count-form__condition" data-static-label><span>{Number(line.held_quantity) > 0 || Number(line.rejected_quantity) > 0 ? 'Lý do tạm giữ hoặc từ chối *' : 'Ghi chú tình trạng'}</span>
               <input
                 maxLength={1001}
@@ -402,7 +402,7 @@ export function ReceiptCountForm({
                 <small>Hạn sử dụng</small>
                 <input type="date" aria-label={`Hạn sử dụng · ${item?.name || `dòng ${index + 1}`}`} value={line.expiry_date} onChange={(event) => edit(index, 'expiry_date', event.target.value)} />
               </span>
-            </div></details>}
+            </div></section>}
             {rowErrors.length > 0 && <small className="field-error count-form__error" role="alert">{[...new Set(rowErrors)].join(' ')}</small>}
           </div>;
         })}

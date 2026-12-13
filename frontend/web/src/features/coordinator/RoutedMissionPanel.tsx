@@ -511,15 +511,15 @@ export function RoutedMissionPanel({
             {deliveryNoteRequired && <small id={deliveryNoteHint}>Phải bấm “Xác nhận đã giao hàng” thì mới hoàn thành SOS này được. Ghi rõ người nhận và số lượng hàng đã bàn giao. Tối đa 1.000 ký tự.</small>}
           </label>}
           {view.status !== 'OFFERED' && !atWarehouse && view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
-          {!atWarehouse && (view.can_cancel || (current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status))) && view.status !== 'OFFERED' && <details className="mission-secondary-actions">
-            <summary>Gặp trở ngại hoặc cần dừng nhiệm vụ?</summary>
+          {!atWarehouse && (view.can_cancel || (current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status))) && view.status !== 'OFFERED' && <section className="mission-secondary-actions">
+            <h3 className="section-heading">Gặp trở ngại hoặc cần dừng nhiệm vụ?</h3>
             <div className="button-row">
               {current?.kind === 'SOS' && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && <button type="button" className="button secondary" disabled={blocked}
                 onClick={() => setSecondaryAction('FAIL_STOP')}>Báo cáo gặp trở ngại / Không hoàn thành SOS này</button>}
               {view.can_cancel && <button type="button" className="button danger" disabled={busy || uploadBusy}
                 onClick={() => setSecondaryAction('CANCEL')}>Dừng nhiệm vụ</button>}
             </div>
-          </details>}
+          </section>}
           {secondaryAction && !atWarehouse && <div className="form-stack command-form">
             <label>Lý do {secondaryAction === 'DECLINE' ? 'từ chối nhiệm vụ' : secondaryAction === 'FAIL_STOP' ? 'không hoàn thành SOS này' : 'dừng nhiệm vụ'} (bắt buộc)
               <textarea required maxLength={2000} value={secondaryNote} onChange={event => setSecondaryNote(event.target.value)} />
@@ -583,8 +583,8 @@ export function RoutedMissionPanel({
               {view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
               {pickupComplete && current.status !== 'ON_SCENE' && <p className="muted" role="status">Đã nhận hàng. Bấm “{routeTravelAction(current.status, current.sequence)}” để đi tiếp.</p>}
               {(!pickupComplete || view.can_cancel) && (
-                <details className="warehouse-pickup__problem">
-                  <summary>Gặp trở ngại tại kho?</summary>
+                <section className="warehouse-pickup__problem">
+                  <h3 className="section-heading">Gặp trở ngại tại kho?</h3>
                   <label>
                     Lý do
                     <textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -597,7 +597,7 @@ export function RoutedMissionPanel({
                     )}
                     {view.can_cancel && <button type="button" className="button danger" disabled={busy || uploadBusy || !note.trim()} onClick={() => void act('CANCEL')}>Dừng nhiệm vụ</button>}
                   </div>
-                </details>
+                </section>
               )}
             </section>
           )}

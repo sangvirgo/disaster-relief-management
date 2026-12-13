@@ -158,7 +158,7 @@ export function MissionSupplyPanel({ missionId, missionStatus, userId, onBehalf 
             <p className="muted">Kho đã giao hàng cho đội; chưa có xác nhận giao tới người cần hỗ trợ.</p>
           )}
           {canRequest && !settlement && (received
-            ? <details><summary>Cần bổ sung thêm hàng?</summary><Button variant="secondary" onClick={() => setComposing(true)}>Yêu cầu thêm hàng</Button></details>
+            ? <section><h3 className="section-heading">Cần bổ sung thêm hàng?</h3><Button variant="secondary" onClick={() => setComposing(true)}>Yêu cầu thêm hàng</Button></section>
             : <Button variant={collapseOptionalRequest ? 'secondary' : 'primary'} onClick={() => setComposing(true)}>Yêu cầu hàng cứu trợ</Button>)}
         </div>
       )}
@@ -237,7 +237,7 @@ function SupplySettlement({ supply, missionStatus, onChanged }: { supply: Supply
   </div>;
   return beforeArrival ? <div className="form-stack">
     <p className="notice" role="status">Đội đã nhận hàng. Khi đến hiện trường, bấm “Đã tới hiện trường” để mở thao tác xác nhận giao hàng.</p>
-    <details><summary>Không thể giao hàng? Yêu cầu trả hàng</summary>{settlementForm}</details>
+    <section><h3 className="section-heading">Không thể giao hàng? Yêu cầu trả hàng</h3>{settlementForm}</section>
   </div> : settlementForm;
 }
 

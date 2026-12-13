@@ -24,10 +24,10 @@
 .auto-evidence .evidence-gallery__image span { padding: 5px; font-size: 12px; }
 .auto-evidence .evidence-gallery figcaption { font-size: 11px; padding: 6px 2px 2px; line-height: 1.5; }
 .donation-tracking-dialog .donation-feedback { margin-top: 20px; border: 1px solid var(--color-surface-border); border-radius: 12px; }
-.donation-feedback > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 14px 16px; cursor: pointer; font-size: 14px; font-weight: 600; }
-.donation-feedback > summary > span { flex: 1; }
-.donation-feedback > summary > small { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
-.donation-feedback[open] > summary { border-bottom: 1px solid var(--color-surface-border); }
+.donation-feedback > .section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 14px 16px; font-size: 14px; font-weight: 600; }
+.donation-feedback > .section-heading > span { flex: 1; }
+.donation-feedback > .section-heading > small { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+.donation-feedback > .section-heading { border-bottom: 1px solid var(--color-surface-border); }
 .donation-feedback__body { display: grid; gap: 12px; padding: 16px; }
 .donation-feedback__body > p { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
 .donation-feedback .donation-dispute-form { display: grid; gap: 12px; margin: 0; padding: 0; }
@@ -62,8 +62,8 @@
   .auto-evidence__head { align-items: flex-start; gap: 10px; }
   .auto-evidence__head > div { flex-basis: 100%; }
   .auto-evidence .evidence-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
-  .donation-feedback > summary { padding: 12px; }
-  .donation-feedback > summary > small { margin-left: 20px; }
+  .donation-feedback > .section-heading { padding: 12px; }
+  .donation-feedback > .section-heading > small { margin-left: 20px; }
   .donation-feedback__body { padding: 12px; }
   .donation-progress-bar { width: 108px; }
 }

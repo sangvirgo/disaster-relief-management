@@ -14,12 +14,12 @@
 .team-member-add :is(.member-search-result, .team-member-candidate) { min-width: 0; }
 .record-detail-dialog .count-form__table { background: #fff; border: 1px solid #e1e8f0; border-radius: 12px; padding: 4px 12px; }
 .record-detail-dialog .count-form__line { padding: 10px 0; border-bottom: 1px solid #e7edf4; }
-.count-form__line-details summary { font-size: 12px; color: #426183; cursor: pointer; padding: 6px 0; }
-.count-form__line-details[open] .count-form__extra { margin-top: 4px; }
+.count-form__line-details .section-heading { font-size: 12px; color: #426183; padding: 6px 0; }
+.count-form__line-details .count-form__extra { margin-top: 4px; }
 .record-detail-dialog .count-form__submit { position: static; box-shadow: none; margin: 0; }
 .count-form__footer { position: sticky; bottom: -16px; z-index: 4; padding: 12px 0; background: var(--color-surface-card, #fff); border-top: 1px solid #e1e8f0; }
 .sos-weather-forecast { margin-top: 8px; font-size: 13px; }
-.sos-weather-forecast > summary { cursor: pointer; color: #285dab; font-weight: 600; }
+.sos-weather-forecast > .section-heading { color: #285dab; font-weight: 600; }
 .location-idle-status { margin: 6px 0; color: #45617f; font-size: 12px; }
 @media (max-width: 719px) {
   .content--sos .page-header__eyebrow,
@@ -100,7 +100,7 @@
 .coordinator-detail-surface .sos-detail-content[data-tab='dispatch'] { gap: 12px; }
 .coordinator-detail-surface .sos-detail-content[data-tab='dispatch'] .sos-actions { margin: 0; }
 .record-detail-dialog .count-form__line { padding: 6px 0; gap: 0; }
-.record-detail-dialog .count-form__line-details summary { padding: 3px 0; }
+.record-detail-dialog .count-form__line-details .section-heading { padding: 3px 0; }
 .record-detail-dialog .count-form__table { gap: 0; }
 @media (max-width: 900px) {
  .coordinator-team-list-card .list-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

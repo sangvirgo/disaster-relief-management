@@ -57,8 +57,8 @@
 }
 /* Posted receipts keep follow-up editing out of the primary read view. */
 .receipt-count-disclosure { border-top: 1px solid var(--color-surface-border); padding-top: 12px; }
-.receipt-count-disclosure > summary { cursor: pointer; font-weight: 600; padding: 8px 0; color: var(--color-text-secondary); }
-.receipt-count-disclosure[open] > summary { margin-bottom: 12px; }
+.receipt-count-disclosure > .section-heading { font-weight: 600; padding: 8px 0; color: var(--color-text-secondary); }
+.receipt-count-disclosure > .section-heading { margin-bottom: 12px; }
 
 /* Keep labels beside their controls without the global floating-label treatment. */
 .count-form__note, .count-form__condition { display: grid !important; gap: 6px; min-width: 0; }

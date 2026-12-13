@@ -19,19 +19,12 @@
   flex: 1 1 260px;
 }
 
-.supply-warning__details summary {
-  cursor: pointer;
+.supply-warning__details .section-heading {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   font-weight: 600;
-}
-
-.supply-warning__details summary:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 .supply-warning__text {

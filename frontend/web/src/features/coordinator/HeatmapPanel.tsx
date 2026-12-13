@@ -600,15 +600,15 @@ export function HeatmapPanel({
             {weatherData.stale ? ' Dữ liệu có thể đã cũ.' : ''}
           </small>}
           {weatherError && !weatherData && <small className="muted">Chưa tải được cảnh báo thời tiết.</small>}
-          <details>
-            <summary>Lớp bản đồ</summary>
+          <section>
+            <h3 className="section-heading">Lớp bản đồ</h3>
             <label><input type="checkbox" checked={showWeather} onChange={(event) => setShowWeather(event.target.checked)} />
               {' '}Cảnh báo thời tiết</label>
             {!weatherLayers && <label><input type="checkbox" checked={showRadar} onChange={(event) => setShowRadar(event.target.checked)} />
               {' '}Radar mưa</label>}
             {radarError && showRadar && <small className="muted" role="status">Chưa tải được radar mưa.</small>}
             {weatherData && <small className="muted">{weatherData.disclaimer} {weatherData.attribution}</small>}
-          </details>
+          </section>
         </div>}
         {data && !compact && <>
           {zoom > 10 && <label className="heatmap-opacity-control">

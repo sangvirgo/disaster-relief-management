@@ -164,7 +164,6 @@
 
   .warehouse-coverage__map-shell > * { grid-row: 2; }
   .warehouse-coverage__map-shell > .warehouse-map-toolbar { grid-row: 1; position: relative; inset: auto; margin-bottom: 8px; }
-  .warehouse-map-toolbar .warehouse-map-add-menu__items { left: auto; right: 0; }
   .warehouse-coverage__map-shell > .warehouse-coverage__overlay { top: 58px; right: 12px; }
   .warehouse-coverage__map-shell > .warehouse-map-legend { grid-row: 3; position: static; max-width: 100%; margin-top: 8px; }
   .warehouse-coverage__map-shell > .weather-legends { grid-row: 4; position: static; }

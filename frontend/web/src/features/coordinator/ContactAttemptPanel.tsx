@@ -104,8 +104,8 @@ export function ContactAttemptPanel({
 
   return (
     <section className="contact-attempt-panel">
-      <details className="secondary-command">
-        <summary>{'Lịch sử liên hệ'}</summary>
+      <section className="secondary-command">
+        <h3 className="section-heading">Lịch sử liên hệ{attempts.length > 0 && ` (${attempts.length}${more ? '+' : ''})`}</h3>
       {canRecover && status === 'VERIFYING' && (
         <>
           <p>Ghi nhận kết quả liên hệ để xác minh tình hình và lưu căn cứ xử lý SOS.</p>
@@ -129,7 +129,6 @@ export function ContactAttemptPanel({
 
       {attempts.length > 0 ? (
         <>
-          <h3>Lịch sử liên hệ ({attempts.length}{more ? '+' : ''})</h3>
           <div className="record-list">
             {attempts.map((attempt) => (
               <article className="candidate" key={attempt.id}>
@@ -159,7 +158,7 @@ export function ContactAttemptPanel({
       {error && <p className="notice error" role="alert">{error}</p>}
 
 
-      </details>
+      </section>
     </section>
   );
 }

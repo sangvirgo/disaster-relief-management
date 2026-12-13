@@ -649,7 +649,7 @@ textarea:focus-visible {
 .drive-item-fields > label { min-width: 0; }
 .drive-item-fields > label:last-child { grid-column: 1 / -1; }
 .drive-item-instructions { grid-column: 1 / -1; }
-.drive-item-instructions summary, .drive-optional summary { cursor: pointer; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; padding: 8px 0; }
+.drive-item-instructions .section-heading, .drive-optional .section-heading { color: var(--color-text-secondary); font-size: 14px; font-weight: 600; padding: 8px 0; }
 .drive-item-instructions label { display: grid; gap: 6px; margin-top: 8px; }
 .drive-optional { border-top: 1px solid var(--color-surface-border); padding-top: 6px; }
 .drive-optional .form-grid-2 { margin-top: 8px; }

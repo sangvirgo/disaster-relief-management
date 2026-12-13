@@ -191,9 +191,9 @@ export function CoordinatorTeams({ user }: { user: Me }) {
         build: (values) => ({ leader_phone: normalizeTeamPhone(values.leader_phone) || null }),
       }} onSuccess={refresh} onStale={refresh} />}
       {(isAdmin || (external && canManageExternal)) ? <TeamSkillsForm key={`skills-${selected.id}-${selectedTeamVersion}`} teamId={selected.id} version={selectedTeamVersion} current={selected.skills} skills={skills} onSuccess={refresh} /> : <section><h3>Kỹ năng của đội</h3><div className="team-skill-tags">{selected.skills.length ? selected.skills.map(code => <span className="chip" key={code}>{skills.find(skill => skill.code === code)?.display_name || label(code)}</span>) : 'Chưa khai báo kỹ năng'}</div></section>}
-      {external && canReportPosition && selected.status === 'ACTIVE' && <details className="team-member-section"><summary>Báo vị trí đội</summary>
+      {external && canReportPosition && selected.status === 'ACTIVE' && <section className="team-member-section"><h3 className="section-heading">Báo vị trí đội</h3>
         <CoordinatorTeamPositionForm teamId={selected.id} teamName={selected.name} onSuccess={refresh} />
-      </details>}
+      </section>}
       {external && canManageExternal && <section className="team-member-section">
         <p>Ngừng sử dụng sẽ gỡ đội khỏi danh sách giao mới và giữ nguyên lịch sử. Đội còn nhiệm vụ đang mở phải được xử lý trước.</p>
         <CommandForm key={`status-${selected.id}-${selectedTeamVersion}`} spec={{

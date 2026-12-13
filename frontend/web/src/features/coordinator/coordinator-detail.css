@@ -144,10 +144,9 @@
 .coordinator-detail-surface .sos-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
 .coordinator-detail-surface .sos-actions > * { flex: 1 1 200px; }
 .coordinator-detail-surface .sos-fold { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--color-surface-border); border-radius: 0; background: transparent; }
-.coordinator-detail-surface .sos-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) 0; font: 600 var(--text-body) var(--font-family); color: var(--color-text-primary); list-style: none; cursor: pointer; }
-.coordinator-detail-surface .sos-fold > summary::-webkit-details-marker { display: none; }
-.coordinator-detail-surface .sos-fold[open] > summary { border-bottom: 0; margin-bottom: 0; }
-.coordinator-detail-surface .sos-fold > :not(summary) { margin-bottom: var(--space-3); }
+.coordinator-detail-surface .sos-fold > .section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) 0; font: 600 var(--text-body) var(--font-family); color: var(--color-text-primary); }
+.coordinator-detail-surface .sos-fold > .section-heading { border-bottom: 0; margin-bottom: 0; }
+.coordinator-detail-surface .sos-fold > :not(.section-heading) { margin-bottom: var(--space-3); }
 .coordinator-detail-surface .sos-fold .notice { border-radius: var(--radius-sm); }
 .coordinator-detail-surface .queue-context-map { border-bottom: 1px solid var(--color-surface-border); }
 @media (max-width: 1080px) { .coordinator-layout { grid-template-columns: 1fr; } }
@@ -649,7 +648,7 @@
 .resolution-operation-panel__status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; }
 .resolution-operation-panel__status span { font-size: 13px; }
 .resolution-operation-panel__recovery { margin-top: 8px; }
-.resolution-operation-panel__recovery summary { cursor: pointer; font-size: 13px; }
+.resolution-operation-panel__recovery .section-heading { font-size: 13px; }
 .resolution-operation-panel__recovery > p { margin: 8px 0; font-size: 13px; }
 .resolution-operation-panel__choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .resolution-operation-panel .command-form { max-width: 640px; border: 0; padding: 12px 0 0; margin: 0; background: none; }

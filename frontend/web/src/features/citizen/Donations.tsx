@@ -136,7 +136,6 @@ const DONATION_STATUSES = [
 export function Donations({ user }: { user: Me | null }) {
   const [view, setView] = useUrlView('view', donationViews, 'drives');
   const [showDeclaration, setShowDeclaration] = useState(false);
-  const [showNearbyMap, setShowNearbyMap] = useState(false);
   const [closingDeclaration, setClosingDeclaration] = useState(false);
   async function closeDeclaration() {
     if (loading) return;
@@ -677,8 +676,8 @@ export function Donations({ user }: { user: Me | null }) {
               title="Ảnh và video bàn giao" disabled={loading} onBusyChange={setLoading}
               requestOptions={{ credentials: guestCredentials, headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {} }}
               items={(tracking.attachments || []).map(item => ({ ...item, state: 'READY' }))} />}
-            <details className="donation-feedback">
-            <summary><span>Phản hồi và yêu cầu rà soát</span><small>{tracking.disputes?.length ? `${tracking.disputes.length}/${MAX_DISPUTES} khiếu nại` : 'Mở khi cần hỗ trợ'}</small></summary>
+            <section className="donation-feedback">
+            <h3 className="section-heading"><span>Phản hồi và yêu cầu rà soát</span>{Boolean(tracking.disputes?.length) && <small>{tracking.disputes?.length}/{MAX_DISPUTES} khiếu nại</small>}</h3>
             <div className="donation-feedback__body">
             {tracking.disputes?.length ? (
               tracking.disputes.map((item) => (
@@ -721,7 +720,7 @@ export function Donations({ user }: { user: Me | null }) {
               </button>
             )}
             </> : <p className="notice donation-readonly-note">Bạn đang tra cứu bằng định danh. Các thao tác gửi khiếu nại hoặc minh chứng chỉ dành cho chủ phiếu.</p>}
-            </div></details>
+            </div></section>
             {actionMessage && (
               <p className="notice" role="status">
                 {actionMessage}
@@ -792,10 +791,7 @@ export function Donations({ user }: { user: Me | null }) {
     <div className="donation-layout">
       <section className="card">
         <h2>Các đợt quyên góp</h2>
-        <details className="donation-nearest" onToggle={event => {
-          setShowNearbyMap(event.currentTarget.open);
-          if (event.currentTarget.open && !position && !locating) void locateMe();
-        }}><summary>Tìm đợt gần tôi</summary>
+        <section className="donation-nearest"><h3 className="section-heading">Tìm đợt gần tôi</h3>
           {position
             ? <button type="button" className="button secondary" onClick={() => setPosition(null)}>Bỏ sắp xếp theo vị trí</button>
             : <button type="button" className="button secondary" disabled={locating} onClick={locateMe}>{locating ? 'Đang lấy vị trí…' : 'Dùng vị trí của tôi'}</button>}
@@ -804,9 +800,9 @@ export function Donations({ user }: { user: Me | null }) {
             Đợt gần bạn nhất: <strong>{nearest.title}</strong> · {nearest.intake_location?.warehouse_name} · cách khoảng {distanceLabel(nearest.distance_m!)}.{' '}
             <button type="button" className="button" onClick={() => choose(nearest.id, true)}>Khai báo cho đợt này</button>
           </p>}
-          {showNearbyMap && mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
+          {mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
           {position && !drivePages.loading && drives.length > 0 && !nearest && <p className="muted">Các kho nhận hàng chưa công khai vị trí nên chưa tính được khoảng cách. Vui lòng chọn đợt trong danh sách.</p>}
-        </details>
+        </section>
         {(loading || drivePages.loading) && <p role="status">Đang tải…</p>}
         {(error || drivePages.error) && (
           <p className="notice error" role="alert">

@@ -158,7 +158,7 @@ function readReportFilters(userId: string): { warehouse?: string } {
 }
 
 function CountDisclosure({ held, children }: { held: boolean; children: ReactNode }) {
-  return held ? <details className="receipt-count-disclosure"><summary>Xem xét hàng đang tạm giữ</summary>{children}</details> : <>{children}</>;
+  return held ? <section className="receipt-count-disclosure"><h3 className="section-heading">Xem xét hàng đang tạm giữ</h3>{children}</section> : <>{children}</>;
 }
 
 type OperationListFilter = { label: string; placeholder: string; statusLabel?: string; statuses?: readonly (readonly [string, string])[] };
@@ -1295,7 +1295,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 (['PENDING_REVIEW', 'APPROVED'].includes(status) || (status === 'POSTED' && !detail.review)) &&
                 rights.has('REVIEWER') && !(status === 'PENDING_REVIEW' && countedBefore) && (
                   <>
-                    {(status === 'PENDING_REVIEW' || status === 'POSTED') && <details open={status === 'POSTED'}><summary>{status === 'POSTED' ? 'Duyệt phần hàng tiếp nhận bổ sung' : 'Từ chối hoặc yêu cầu đếm lại'}</summary>{command({
+                    {(status === 'PENDING_REVIEW' || status === 'POSTED') && <section><h3 className="section-heading">{status === 'POSTED' ? 'Duyệt phần hàng tiếp nhận bổ sung' : 'Từ chối hoặc yêu cầu đếm lại'}</h3>{command({
                       title: 'Duyệt kiểm đếm',
                       hideTitle: true,
                       service: 'logistics',
@@ -1321,7 +1321,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                         decision: values.decision,
                         reason: values.reason,
                       }),
-                    })}</details>}
+                    })}</section>}
                     {status === 'APPROVED' &&
                       command({
                         title: 'Ghi sổ tiếp nhận',
@@ -1333,12 +1333,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 )}
               {page === 'review' && receiptId && status === 'POSTED' && count && Number(count.revision) > 1 &&
                 (detail.review as Row | null)?.decision === 'APPROVE' && rights.has('REVIEWER') &&
-                <details><summary>Nhập bổ sung hàng tạm giữ đã được duyệt</summary>{command({
+                <section><h3 className="section-heading">Nhập bổ sung hàng tạm giữ đã được duyệt</h3>{command({
                   title: 'Nhập kho phần hàng được duyệt bổ sung', service: 'logistics',
                   path: `/donation-receipts/${receiptId}/release-held`, version,
                   fields: [{ name: 'reason', label: 'Lý do nhập bổ sung', type: 'textarea', required: true, maxLength: 1000 }],
                   build: values => ({ count_revision: count.revision, declaration_revision: count.declaration_revision, reason: values.reason }),
-                })}</details>}
+                })}</section>}
             </div>
             </div>
           </>

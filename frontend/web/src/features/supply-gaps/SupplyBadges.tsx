@@ -106,8 +106,8 @@ export function SupplyGapWarningBadge({ user }: { user: Me }) {
         {!loading && error && <p role="alert" className="notice error">Không tải được cảnh báo thiếu hàng. {error}</p>}
         {!loading && !error && summary.open === 0 && <p className="muted">Hiện không có cảnh báo thiếu hàng.</p>}
         {!loading && !error && summary.open > 0 && top && (
-          <details className="supply-warning__details">
-            <summary>
+          <section className="supply-warning__details">
+            <h3 className="section-heading">
               <span>Cảnh báo thiếu hàng</span>{' '}
               <Badge
                 tone={tone}
@@ -116,12 +116,12 @@ export function SupplyGapWarningBadge({ user }: { user: Me }) {
               >
                 {badgeText}
               </Badge>
-            </summary>
+            </h3>
             <p className="supply-warning__text">
               {top.warehouse_name} · {top.item_name}. {reasonText || 'Chưa có giải thích từ máy chủ.'}
             </p>
             <p className="muted">Đang mở {summary.open} đề xuất. Quản lý vận hành sẽ quyết định việc quyên góp.</p>
-          </details>
+          </section>
         )}
         <Button type="button" variant="ghost" size="sm" onClick={refresh} disabled={loading} aria-label="Làm mới cảnh báo thiếu hàng">
           Làm mới

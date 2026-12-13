@@ -286,8 +286,6 @@ export function SosForm({
   function focusField(field: string) {
     requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(`[data-sos-field="${field}"]`);
-      const details = target?.closest('details');
-      if (details) details.open = true;
       target?.scrollIntoView({ block: 'center' });
       target?.focus({ preventScroll: true });
     });
@@ -598,8 +596,8 @@ export function SosForm({
               {fieldMessage('phone')}
             </label>
           </Card>
-          <details className="sos-optional">
-            <summary>Tên, số người và minh chứng <span>Không bắt buộc</span></summary>
+          <section className="sos-optional">
+            <h3 className="section-heading">Tên, số người và minh chứng <span>Không bắt buộc</span></h3>
             <div className="sos-optional-content">
               <label>
                 Họ tên người báo
@@ -700,10 +698,10 @@ export function SosForm({
               </label>
               <SelectedFiles files={files} onRemove={(index) => { setFiles((current) => current.filter((_, position) => position !== index)); setFileMessage(''); }} />
             </div>
-          </details>
+          </section>
           {mode === 'PROXY' && (
-            <details className="sos-optional">
-              <summary>Thông tin báo hộ và liên hệ bổ sung <span>Không bắt buộc</span></summary>
+            <section className="sos-optional">
+              <h3 className="section-heading">Thông tin báo hộ và liên hệ bổ sung <span>Không bắt buộc</span></h3>
               <div className="sos-optional-content sos-proxy-fields" data-static-label>
                 <label>
                   <span>Quan hệ với người cần giúp</span>
@@ -755,7 +753,7 @@ export function SosForm({
                   {fieldMessage('alternatePhone')}
                 </label>
               </div>
-            </details>
+            </section>
           )}
           {error && (
             <p role="alert" className="notice error">{error}</p>

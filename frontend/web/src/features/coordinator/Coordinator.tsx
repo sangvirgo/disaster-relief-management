@@ -1598,11 +1598,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <p className="sos-profile__description">{reliefDescription(detail.description).narrative || 'Chưa có mô tả tình huống.'}</p>
               {detail.priority_review_required && !['RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE'].includes(detail.status) &&
                 <p className="notice warning" role="status">Cần rà soát lại ưu tiên: thông tin số người hoặc nhu cầu vừa được bổ sung.</p>}
-              {previousApprovedSituation && <details className="tracking-situation" open>
-                <summary>Tình huống đã duyệt trước đó · {timeLabel(previousApprovedSituation.approvedAt)}</summary>
+              {previousApprovedSituation && <section className="tracking-situation">
+                <h3 className="section-heading">Tình huống đã duyệt trước đó · {timeLabel(previousApprovedSituation.approvedAt)}</h3>
                 <p>{reliefDescription(previousApprovedSituation.description).narrative}</p>
                 <small>Thông tin lịch sử để đối chiếu với mô tả hiện tại. Kiểm tra các chi tiết còn hiệu lực trước khi quyết định.</small>
-              </details>}
+              </section>}
               <RequestEvidencePanel key={detail.id} items={detail.evidence?.items ?? []} />
               <dl className="sos-profile__facts">
                 <div><dt>Sự cố</dt><dd>{label(detail.category)}</dd></div>
@@ -1734,8 +1734,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               <p>Bạn vẫn có thể giao đội khác để tiếp tục hỗ trợ. Trước khi kết thúc SOS, cần rà soát kết quả nhiệm vụ cũ; nếu chọn nhiệm vụ thay thế, hãy chờ nhiệm vụ đó hoàn thành.</p>
               <button type="button" className="button secondary" onClick={() => {
                 const history = document.getElementById('sos-mission-history');
-                if (history instanceof HTMLDetailsElement) history.open = true;
-                const heading = history?.querySelector('summary');
+                const heading = history?.querySelector<HTMLElement>('.section-heading');
                 heading?.focus();
                 heading?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}>Xem nhiệm vụ cần rà soát</button>
@@ -1782,8 +1781,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </p>
                   )}
                   {duplicates.length > 0 && (
-                    <details className="secondary-command">
-                      <summary>Kiểm tra {duplicates.length} yêu cầu có thể trùng</summary>
+                    <section className="secondary-command">
+                      <h3 className="section-heading">Kiểm tra {duplicates.length} yêu cầu có thể trùng</h3>
                       <p>
                         Hai yêu cầu ở gần nhau vẫn có thể thuộc hai hộ khác nhau. Hãy đối chiếu
                         trước khi đánh dấu trùng.
@@ -1821,7 +1820,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <ListNav page={duplicatePage} count={Math.min(LIST_PAGE_SIZE, duplicates.length - Number(duplicateOffset))}
                         hasNext={Number(duplicateOffset) + LIST_PAGE_SIZE < duplicates.length} onPrev={previousDuplicates}
                         onNext={() => setDuplicateOffset(String(Number(duplicateOffset) + LIST_PAGE_SIZE))} noun="SOS" />
-                    </details>
+                    </section>
                   )}
                 </>
               )}
@@ -2073,7 +2072,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </section>
             )}
             {detail.mission_history && detail.mission_history.items.length > 0 && (
-              <details className="sos-fold" id="sos-mission-history" open><summary>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</summary>
+              <section className="sos-fold" id="sos-mission-history"><h3 className="section-heading" tabIndex={-1}>Nhiệm vụ đã giao trong SOS này ({detail.mission_history.items.length})</h3>
               <section>
                 <div className="workspace-table-scroll">
                   <ResponsiveTable compact={[0, 1, 4]} className="workspace-table detail-record-table">
@@ -2145,7 +2144,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </tbody>
                   </ResponsiveTable>
                 </div>
-              </section></details>
+              </section></section>
             )}
             </div>
             {supplyMission && (

@@ -117,7 +117,7 @@
 .tracking-update-form .tracking-danger-toggle { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 10px 12px; font-size: 13px; }
 .tracking-danger-toggle input[type='checkbox'] { flex: 0 0 auto; width: 18px; height: 18px; }
 .tracking-location-edit { min-width: 0; }
-.tracking-location-edit summary { cursor: pointer; padding-block: 10px; color: var(--color-primary-dark); font-size: 14px; font-weight: 600; }
+.tracking-location-edit .section-heading { padding-block: 10px; color: var(--color-primary-dark); font-size: 14px; font-weight: 600; }
 .tracking-location-edit p { font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
 .tracking-update-form .tracking-evidence-section { padding: 0; margin: 0; border: 0; background: transparent; gap: 8px; }
 .tracking-update-footer small { margin-right: auto; color: var(--color-text-secondary); }
