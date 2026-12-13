@@ -84,7 +84,7 @@ type Stop = RoutePoint & {
 };
 
 export const routingError = (code: string, message: string, status = 409) => new AppError(code, { status, userMessage: message });
-const limitM = () => Number(process.env.C48_ROUTING_GROUP_DIAMETER_M || 2000);
+const limitM = () => Number(process.env.C48_ROUTING_GROUP_DIAMETER_M || 10_000);
 const routeReference = (requests: Snapshot[], anchorId: string) =>
   dispatchReference(requests.find(row => row.id === anchorId)!, requests).id;
 

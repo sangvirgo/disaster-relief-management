@@ -33,7 +33,7 @@ export function groupDiameterM(points: Pick<RoutePoint, 'latitude' | 'longitude'
 }
 
 /** Matrix index 0 is the actual team origin; stops are indices 1..n. Never symmetrize one-way roads. */
-export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRouteM = 50_000, maxPairRoadM = 6_000) {
+export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRouteM = 50_000, maxPairRoadM = 15_000) {
   if (
     points.filter((p) => p.kind === 'SOS').length > 5 ||
     points.filter((p) => p.kind === 'WAREHOUSE').length > 1 ||

@@ -107,13 +107,19 @@ describe('bounded, priority-aware road routing', () => {
     ).toThrow('ROUTE_NOT_FOUND');
   });
   it('rejects an excessive directed pair distance and respects the total road bound', () => {
+    const points = [point('a'), point('b')];
+    expect(optimizeRoute(points, matrix([
+      [0, 1, 1],
+      [1, 0, 727],
+      [1, 1500, 0],
+    ])).order).toEqual([0, 1]);
     expect(() =>
       optimizeRoute(
-        [point('a'), point('b')],
+        points,
         matrix([
           [0, 1, 1],
-          [1, 0, 700],
-          [1, 1, 0],
+          [1, 0, 727],
+          [1, 1501, 0],
         ]),
       ),
     ).toThrow('ROUTE_GROUP_TOO_WIDE');
