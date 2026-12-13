@@ -21,16 +21,16 @@ INSERT INTO th_case VALUES
 -- Each leg is one mission; the last leg of every case completes it.
 CREATE TEMP TABLE th_leg (code text, seq int, team text, outcome text, note text, PRIMARY KEY (code, seq)) ON COMMIT DROP;
 INSERT INTO th_leg VALUES
-  ('HSCV000001', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã đưa cả gia đình ra điểm an toàn bằng xuồng.'),
-  ('HSCV000002', 1, 'Xuồng Đà Nẵng',    'COMPLETED', 'Đã sơ tán người già và hai người thân đến nơi cao ráo.'),
-  ('HSCV000003', 1, 'Xuồng Đà Nẵng',    'FAILED',    'Xuồng không tiếp cận được hẻm vì dòng chảy mạnh và dây điện thấp.'),
-  ('HSCV000003', 2, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã đưa năm người ra khỏi hẻm bằng xuồng nhỏ.'),
-  ('HSCV000004', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã sơ cứu tại chỗ và đưa người bị thương đến trạm y tế.'),
-  ('HSCV000005', 1, 'Y tế Đà Nẵng',     'COMPLETED', 'Đã khám, cấp thuốc hạ sốt và hướng dẫn theo dõi.'),
+  ('HSCV000001', 1, 'Đội Đà Nẵng 1',   'COMPLETED', 'Đã đưa cả gia đình ra điểm an toàn bằng xuồng.'),
+  ('HSCV000002', 1, 'Đội Đà Nẵng 1',   'COMPLETED', 'Đã sơ tán người già và hai người thân đến nơi cao ráo.'),
+  ('HSCV000003', 1, 'Đội Đà Nẵng 1',   'FAILED',    'Xuồng không tiếp cận được hẻm vì dòng chảy mạnh và dây điện thấp.'),
+  ('HSCV000003', 2, 'Đội Đà Nẵng 2', 'COMPLETED', 'Đã đưa năm người ra khỏi hẻm bằng xuồng nhỏ.'),
+  ('HSCV000004', 1, 'Đội Đà Nẵng 3', 'COMPLETED', 'Đã sơ cứu tại chỗ và đưa người bị thương đến trạm y tế.'),
+  ('HSCV000005', 1, 'Đội Đà Nẵng 3', 'COMPLETED', 'Đã khám, cấp thuốc hạ sốt và hướng dẫn theo dõi.'),
   ('HSCV000006', 1, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã phá cổng và đưa hai người ra ngoài an toàn.'),
   ('HSCV000007', 1, 'Đội dự phòng GA2', 'FAILED',    'Không vào được nhà vì nước còn quá sâu, cần phương tiện lớn hơn.'),
   ('HSCV000007', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã dùng xuồng lớn đưa ba người xuống an toàn.'),
-  ('HSCV000008', 1, 'Cơ động Đà Nẵng',  'COMPLETED', 'Đã di dời đồ đạc cần thiết và đưa bốn người sang nhà người thân.'),
+  ('HSCV000008', 1, 'Đội Đà Nẵng 2', 'COMPLETED', 'Đã di dời đồ đạc cần thiết và đưa bốn người sang nhà người thân.'),
   ('HSCV000009', 1, 'Đội dự phòng GA1', 'FAILED',    'Không liên lạc được với người báo tại hiện trường, đội quay về.'),
   ('HSCV000009', 2, 'Quân đội Đà Nẵng', 'COMPLETED', 'Đã tìm thấy gia đình và đưa ra điểm tập kết.'),
   ('HSCV000010', 1, 'Đội xuồng cứu hộ Bắc',     'COMPLETED', 'Đã đưa gia đình ra đường lớn bằng xuồng.'),

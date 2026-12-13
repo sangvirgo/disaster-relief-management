@@ -8,7 +8,7 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 - Đăng nhập bằng **username** (không phải email).
 - Mật khẩu chung: giá trị `SEED_PASSWORD` bạn đặt trong `backend/.env` khi seed (hoặc mật khẩu gõ ở lệnh `reset-demo-data --reset` trên máy chủ). **Không ghi mật khẩu vào repository này** (repository công khai).
 - Tài khoản seed **không** bị bắt đổi mật khẩu lần đầu (`must_change_password = false`).
-- Cập nhật: 2026-12-10 (đổi tên đăng nhập và mã SOS cho dễ nhớ; tên mới **chưa kiểm trên prod**, các bước đã kiểm là của ngày 2026-12-09), theo bộ seed demo mới (SOS và đội tập trung ở miền Bắc, miền Trung). Muốn dữ liệu khớp thì chạy `reset-demo`.
+- Cập nhật: 2026-12-13: thêm đội dùng app, bớt đội ngoài hệ thống (mục 1, 3, 7). **Chưa chạy lại seed để kiểm**: các tài khoản `doitruong<khu>4`, `doitruong<khu>5` và `doitruonggb1`, `doitruonggh1`, `doitruonggh2`, `doitruonghn1`, `doitruonghn2` chỉ có sau `reset-demo`. Trước đó: 2026-12-10 (đổi tên đăng nhập và mã SOS cho dễ nhớ; tên mới **chưa kiểm trên prod**, các bước đã kiểm là của ngày 2026-12-09), theo bộ seed demo (SOS và đội tập trung ở miền Bắc, miền Trung). Muốn dữ liệu khớp thì chạy `reset-demo`.
 
 | Role | Username | Tên hiển thị | Scope |
 |---|---|---|---|
@@ -35,12 +35,13 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 | VOLUNTEER (đội trưởng) | `doitruong6` | Đội trưởng 6 · Địa hình Bắc 1 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong7` | Đội trưởng 7 · Địa hình Bắc 2 | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruong8` | Đội trưởng 8 · Đa năng Bắc | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruongdn1`, `doitruongdn2`, `doitruongdn3` | Đội Đà Nẵng 1, 2, 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruongqb1`, `doitruongqb2`, `doitruongqb3` | Đội Quảng Bình 1, 2, 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruonght1`, `doitruonght2`, `doitruonght3` | Đội Hà Tĩnh 1, 2, 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruongqng1`, `doitruongqng2`, `doitruongqng3` | Đội Quảng Ngãi 1, 2, 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruongqnh1`, `doitruongqnh2`, `doitruongqnh3` | Đội Quy Nhơn 1, 2, 3 | SYSTEM |
-| VOLUNTEER (đội trưởng) | `doitruonghue1`, `doitruonghue2`, `doitruonghue3` | Đội Huế 1, 2, 3 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongdn1` … `doitruongdn5` | Đội Đà Nẵng 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqb1` … `doitruongqb5` | Đội Quảng Bình 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonght1` … `doitruonght5` | Đội Hà Tĩnh 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqng1` … `doitruongqng5` | Đội Quảng Ngãi 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruongqnh1` … `doitruongqnh5` | Đội Quy Nhơn 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonghue1` … `doitruonghue5` | Đội Huế 1–5 | SYSTEM |
+| VOLUNTEER (đội trưởng) | `doitruonggb1`, `doitruonggh1`, `doitruonggh2`, `doitruonghn1`, `doitruonghn2` | Đội trưởng Đội dự phòng GB1 (Đà Nẵng), GH1, GH2, HN1, HN2 (Hà Nội), quanh SOS của `nguoidan1` | SYSTEM |
 | VOLUNTEER (đội trưởng) | `doitruonghue` | Đội trưởng Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvienhue` | Thành viên Huế | SYSTEM |
 | VOLUNTEER (thành viên) | `thanhvien1` | Thành viên đội 1 | SYSTEM |
@@ -62,7 +63,7 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 3. Đăng nhập bằng **tên đăng nhập**, không bấm nút Google (origin `reliva.tansang.dpdns.org` chưa được thêm trong Google Cloud nên nút báo lỗi).
 4. `dieuphoi1` → Thông báo → "Đánh dấu tất cả đã đọc" để thông báo cũ không hiện lên giữa buổi.
 5. Dùng **một** tài khoản điều phối (`dieuphoi1`) cả buổi, để SOS không bị giữ 15 phút.
-6. Vị trí đội ngoài tự được giữ tươi khi `C48_DEMO_KEEP_TEAM_POSITIONS=on` (mặc định trong Compose). Nếu báo thiếu vị trí: Đội cứu hộ → cập nhật vị trí.
+6. Vị trí của mọi đội (đội ngoài lẫn đội dùng app) tự được giữ tươi khi `C48_DEMO_KEEP_TEAM_POSITIONS=on` (mặc định trong Compose). Nếu báo thiếu vị trí: Đội cứu hộ → cập nhật vị trí (đội dùng app: đội trưởng ghim lại vị trí).
 7. Cỡ màn hình demo: 1920×1080 (ở 1366×768 bảng "Xử lý SOS" đã được chỉnh khít nhưng chưa chụp lại để xem).
 
 # 3. Mã SOS của `nguoidan1` và đội dự phòng
@@ -76,7 +77,7 @@ Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Phần chữ đầu 
 | `GHEPHN0001`–`00003` | Hà Nội · Chiến dịch cứu trợ khẩn cấp mùa mưa lũ | Đã xác định ưu tiên (P2, P3, P3) | Gộp tuyến cho **đội dùng app**; chưa chạy thử trọn vẹn |
 | `TRNGDN0001`–`00003` | Đà Nẵng | Đã tiếp nhận | **Gộp SOS trùng** (D): 3 báo cáo của một sự việc |
 | `TRNGHN0001`–`00003` | Hà Nội | Đã tiếp nhận | **Dự phòng gộp SOS trùng** |
-| `HSCV000001`–`00012` | Đà Nẵng và Hà Nội | Đã đóng (1–5 ngày trước) | **Lịch sử hoạt động của đội**: 12 SOS đã xong. Có 4 nhiệm vụ thất bại (Xuồng ĐN, Đội dự phòng GA2, Đội dự phòng GA1, Đội cứu hộ đa năng Bắc) và đều được đội khác hoàn thành sau đó. Thành công nhiều nhất: Xuồng ĐN, Quân đội ĐN, Y tế ĐN, Đội xuồng cứu hộ Bắc. Xem ở trang "Đội cứu hộ" và báo cáo |
+| `HSCV000001`–`00012` | Đà Nẵng và Hà Nội | Đã đóng (1–5 ngày trước) | **Lịch sử hoạt động của đội**: 12 SOS đã xong. Có 4 nhiệm vụ thất bại (Đội Đà Nẵng 1, Đội dự phòng GA2, Đội dự phòng GA1, Đội cứu hộ đa năng Bắc) và đều được đội khác hoàn thành sau đó. Thành công nhiều nhất: Đội Đà Nẵng 1, Quân đội ĐN, Đội Đà Nẵng 3, Đội xuồng cứu hộ Bắc. Xem ở trang "Đội cứu hộ" và báo cáo |
 | `STEP000001` … `00008` | Hà Nội / Đà Nẵng | Lần lượt: Đã tiếp nhận, Đang xác minh, Đã xác minh, P2, P3 cần hàng, Hoàn thành, Từ chối, Trùng (gốc `00006`) | Mẫu từng trạng thái; `00004` dùng để giao đội ngoài nhanh (B) |
 | `APPHN00001`, `00002` | Hà Nội | Đã xác định ưu tiên P2 | Giao **đội dùng app** `doitruong3` (C) |
 | `APPHN00003` | Hà Nội | Đã tiếp nhận | Xác minh và giao đội **ngay trong lúc demo** |
@@ -86,15 +87,17 @@ Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Phần chữ đầu 
 
 Không seed sẵn "Đã giao nhiệm vụ" / "Đang thực hiện" (cần nhiệm vụ và đội); tạo trực tiếp khi demo chỉ mất vài thao tác.
 
-**Đội quanh từng cụm.** Mỗi cụm có ít nhất 2 đội ngoài trong khoảng 1 km. **Mọi đội trong seed đều có đủ 5 kỹ năng** (xuồng, sơ cứu, leo trèo, lái xe tải, vô tuyến) nên không đội nào bị ẩn khỏi danh sách giao, vị trí vừa lưu:
+**Đội quanh từng cụm (cập nhật 2026-12-13).** Đội ngoài hệ thống chỉ còn: `Đội dự phòng GA1`, `GA2`, `ST1` (đội dự phòng của `nguoidan1`; `GA1`, `GA2` còn vì lịch sử `HSCV…` dùng), `Quân đội <khu>` mỗi khu miền Trung và vài đội ngoài của seed gốc ở Hà Nội. Các đội dự phòng còn lại (`GB1`, `GH1`, `GH2`, `HN1`, `HN2`) là **đội dùng app**, đội trưởng ở mục 1, vị trí do đội trưởng ghim. Mỗi khu miền Trung có 5 đội dùng app (`Đội <khu> 1`–`5`), nằm cách cụm SOS của khu khoảng 300–500 m. **Mọi đội trong seed đều có đủ 5 kỹ năng** (xuồng, sơ cứu, leo trèo, lái xe tải, vô tuyến) nên không đội nào bị ẩn khỏi danh sách giao; vị trí vừa lưu:
 
-| Cụm | Đội dự phòng (đội ngoài) | Đội khác cùng khu vực |
+| Cụm | Đội gần nhất (khoảng 1 km) | Đội khác cùng khu vực |
 |---|---|---|
-| `GHEPDN…` | Đội dự phòng GA1, GA2 | Đà Nẵng chỉ còn 8 đội: Xuồng, Cơ động, Quân đội, Y tế và 4 đội dự phòng (GA1, GA2, GB1, ST1) |
-| `GHEPDP…` | Đội dự phòng GB1 | như trên |
-| `STEP000004`, `00005` | Đội dự phòng ST1 | như trên |
-| `GHEPHN…` | Đội dự phòng GH1, GH2 | Đội dùng app **Đội xuồng cứu hộ Bắc** (`doitruong3`), Cơ động Bắc, Đa năng Bắc; đội ngoài: Y tế cộng đồng Bắc |
-| `APPHN…`, `STEP000001` | Đội dự phòng HN1, HN2 | như trên |
+| `GHEPDN…` | Đội dự phòng GA1, GA2 (đội ngoài) | Đà Nẵng: Quân đội Đà Nẵng, Đội dự phòng ST1 (ngoài); Đội dự phòng GB1 và `Đội Đà Nẵng 1`–`5` (dùng app, cách khoảng 5 km) |
+| `GHEPDP…` | Đội dự phòng GB1 (đội dùng app, `doitruonggb1`) | như trên |
+| `STEP000004`, `00005` | Đội dự phòng ST1 (đội ngoài) | như trên |
+| `GHEPHN…` | Đội dự phòng GH1, GH2 (đội dùng app, `doitruonggh1`, `doitruonggh2`) | Đội dùng app **Đội xuồng cứu hộ Bắc** (`doitruong3`), Cơ động Bắc, Đa năng Bắc, địa hình Bắc 1–2; đội ngoài gần: Y tế cộng đồng Bắc (khoảng 2–3 km); các đội ngoài ở xa hơn 10 km (Đại đội cơ động, Đội cơ động B/C/D…) chỉ hiện khi bật xem cả đội xa |
+| `APPHN…`, `STEP000001` | Đội dự phòng HN1, HN2 (đội dùng app, `doitruonghn1`, `doitruonghn2`) | như trên |
+
+Khi giao cho đội dùng app, đội trưởng đăng nhập (ví dụ `doitruonggb1`) để nhận và báo tiến độ; không còn đội ngoài sát cụm `GHEPDP…` và `GHEPHN…`, nên giao cho đội ngoài ở các cụm này thì phải chọn đội xa hơn.
 
 Đội đang làm nhiệm vụ khác không hiện trong danh sách giao: chọn đội kế tiếp.
 
@@ -125,7 +128,7 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 | Nếu lỗi ở | Chuyển sang |
 |---|---|
 | Gộp trùng `TRNGDN…` (không thấy nút, danh sách trống) | `TRNGHN0001`–`00003`; hoặc `C48SEED0011` (lọc "Đang xác minh", gốc `HATNH00010`); hoặc `DANANG0019`–`0021` |
-| Gộp tuyến `GHEPDN…` (không có đội, tính tuyến lỗi) | `GHEPDP0001`–`00003`; đội ngoài khác: Xuồng / Cơ động / Quân đội Đà Nẵng, Đội dự phòng GA1–2; hoặc gộp `GHEPHN…` bằng `doitruong3` |
+| Gộp tuyến `GHEPDN…` (không có đội, tính tuyến lỗi) | `GHEPDP0001`–`00003`; đội khác: Đội Đà Nẵng 1–5, Quân đội Đà Nẵng, Đội dự phòng GA1–2; hoặc gộp `GHEPHN…` bằng `doitruong3` |
 | Tính tuyến thất bại nhiều lần | Giao từng SOS riêng (bỏ "Gộp thêm SOS"). Thông báo "Chưa tính được tuyến nhiệm vụ" chỉ là cảnh báo, không chặn giao |
 | Đội app không nhận được nhiệm vụ | F5 trang `doitruong3`; đổi `APPHN00002`; hoặc giao **đội ngoài** cho `STEP000004` |
 | AI chậm hoặc không có | SOS seed không cần AI; "Xác nhận P… và chọn đội" dùng gợi ý theo quy tắc |
@@ -190,9 +193,18 @@ Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response),
 | Đội cứu hộ đa năng Bắc | `doitruong8` | | Hà Nội |
 | Đội cứu hộ đa năng Huế | `doitruonghue` | Đội trưởng Huế | Huế |
 | Đội sơ cứu lưu động Nam | `doitruong4` | Đội trưởng 4 | Thành viên đội 4 |
+| Đội Đà Nẵng 1–5 | `doitruongdn1` … `doitruongdn5` | | Đà Nẵng (quanh cụm SOS `DANANG…`) |
+| Đội Quảng Bình 1–5 | `doitruongqb1` … `doitruongqb5` | | Quảng Bình (`QBNH…`) |
+| Đội Hà Tĩnh 1–5 | `doitruonght1` … `doitruonght5` | | Hà Tĩnh (`HATNH…`) |
+| Đội Quảng Ngãi 1–5 | `doitruongqng1` … `doitruongqng5` | | Quảng Ngãi (`QNGA…`) |
+| Đội Quy Nhơn 1–5 | `doitruongqnh1` … `doitruongqnh5` | | Quy Nhơn (`QNHN…`) |
+| Đội Huế 1–5 | `doitruonghue1` … `doitruonghue5` | | Huế (`HVE…`) |
+| Đội dự phòng GB1 | `doitruonggb1` | | Đà Nẵng (cụm `GHEPDP…`) |
+| Đội dự phòng GH1, GH2 | `doitruonggh1`, `doitruonggh2` | | Hà Nội (cụm `GHEPHN…`) |
+| Đội dự phòng HN1, HN2 | `doitruonghn1`, `doitruonghn2` | | Hà Nội (`APPHN…`, `TRNGHN…`) |
 
-### Đội ngoài hệ thống ở miền Trung (không đăng nhập, điều phối viên ghi tiến độ)
+### Đội ngoài hệ thống (không đăng nhập, điều phối viên ghi tiến độ)
 
-Mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** có 6 đội, tên là loại đội + khu, ví dụ "Xuồng Đà Nẵng": `Xuồng`, `Cơ động`, `Quân đội`, `Dân quân`, `Y tế`, `Vận tải`. Mọi đội đều có đủ kỹ năng, kể cả `Vận tải`.
+Miền Trung: mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** chỉ còn 1 đội ngoài, "Quân đội <khu>" (đủ kỹ năng); các đội Xuồng, Cơ động, Vận tải, Dân quân, Y tế cũ đã bỏ. Đà Nẵng và Hà Nội còn thêm `Đội dự phòng GA1`, `GA2`, `ST1` (đội ngoài của `nguoidan1`). Các đội ngoài của seed gốc vẫn giữ nguyên: Đại đội cơ động, Đội cứu hỏa - cứu nạn, Đội cơ động B/C/D (Hà Nội, cách trung tâm trên 10 km), Đội y tế cộng đồng Bắc (Hà Nội), Đội hỗ trợ cơ động Trung (Huế), Đội xuồng cứu hộ Nam (TP. Hồ Chí Minh).
 
 **Cập nhật tiến độ bằng một bấm** (điều phối viên, *chưa kiểm trên prod*): mỗi mốc có nút riêng theo thứ tự Đội đã nhận → Đội đang di chuyển → Đội đã đến nơi. Nút dùng lại người báo và kênh lần trước, ghi chú mặc định. Mốc hoàn thành mở form có sẵn kết quả (sửa được). Nút "Đổi người báo, kênh hoặc báo thất bại" mở form đầy đủ; báo thất bại bắt buộc lý do.

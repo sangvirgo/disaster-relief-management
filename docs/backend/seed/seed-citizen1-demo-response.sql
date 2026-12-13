@@ -153,9 +153,9 @@ SELECT s.event_id, s.request_id, d.reviewer_user_id, 'REQUEST_REJECTED', 'REPORT
  WHERE NOT EXISTS (SELECT 1 FROM request_event e WHERE e.request_id = s.request_id AND e.event_type = 'REQUEST_REJECTED')
 ON CONFLICT (id) DO NOTHING;
 
--- ---------- backup external teams around every SOS group (names carry the group code) ----------
--- Each group has at least two rescue-capable teams within about 1 km, saved just now, so dispatch and routing never run dry
--- if one team is busy or fails. Da Nang also keeps the six central teams; Ha Noi also keeps the app teams (Bac) listed in the expansion seed.
+-- ---------- backup teams around every SOS group (names carry the group code) ----------
+-- Each group has rescue-capable teams within about 1 km, saved just now. GA1, GA2 and ST1 are outside teams; the rest are app teams
+-- with their own leader account. Da Nang also keeps the five central app teams and Quan doi; Ha Noi also keeps the app teams (Bac) of the expansion seed.
 CREATE TEMP TABLE c1_team (name text PRIMARY KEY, hub text, dlon float8, dlat float8) ON COMMIT DROP;
 INSERT INTO c1_team VALUES
   ('Đội dự phòng GA1', 'DN', -0.0470,  0.0190), ('Đội dự phòng GA2', 'DN', -0.0530,  0.0225),
@@ -170,12 +170,23 @@ SELECT t.name, overlay(overlay(md5('c48-nguoidan1-team-' || t.name) placing '4' 
        CASE t.hub WHEN 'DN' THEN 16.0420 ELSE 21.0340 END + t.dlat AS lat
   FROM c1_team t;
 
+-- Council demo: only GA1, GA2 (mission history refers to them) and ST1 (quick external dispatch of STEP000004) stay outside teams; the rest are in-system app teams.
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
-SELECT team_id, name, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban (đội dự phòng giả lập).', 'AVAILABLE'
+SELECT team_id, name, CASE WHEN name IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1') THEN 'GOVERNMENT' ELSE 'VOLUNTEER' END,
+       CASE WHEN name IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1') THEN 'COORDINATOR' ELSE 'APP' END,
+       CASE WHEN name IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1') THEN 'Liên hệ qua trực ban (đội dự phòng giả lập).' END, 'AVAILABLE'
   FROM c1_team_fixture ON CONFLICT (id) DO NOTHING;
+INSERT INTO team_member (team_id, user_id, member_role, leader_phone)
+SELECT team_id, overlay(overlay(md5('c48-nguoidan1-leader-' || name) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid, 'LEADER',
+       '0900097' || lpad(((hashtext(name) & 2147483647) % 1000)::text, 3, '0')
+  FROM c1_team_fixture WHERE name NOT IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1')
+ON CONFLICT DO NOTHING;
 INSERT INTO team_skill (team_id, skill_code)
 SELECT team_id, skill FROM c1_team_fixture CROSS JOIN (VALUES ('BOAT'), ('FIRST_AID'), ('CLIMBING')) AS s(skill) ON CONFLICT DO NOTHING;
 INSERT INTO team_position (team_id, location, captured_at, source, set_by_user_id)
-SELECT team_id, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, now(), 'COORDINATOR_REPORTED', '00000000-0000-4000-8000-000000000102'
+SELECT team_id, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, now(),
+       CASE WHEN name IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1') THEN 'COORDINATOR_REPORTED' ELSE 'MANUAL_PIN' END,
+       CASE WHEN name IN ('Đội dự phòng GA1', 'Đội dự phòng GA2', 'Đội dự phòng ST1') THEN '00000000-0000-4000-8000-000000000102'::uuid
+            ELSE overlay(overlay(md5('c48-nguoidan1-leader-' || name) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid END
   FROM c1_team_fixture
 ON CONFLICT (team_id) DO UPDATE SET captured_at = EXCLUDED.captured_at;

@@ -81,10 +81,8 @@ SELECT h.*, t.*, overlay(overlay(md5('c48-central-team-' || h.hub || '-' || t.no
     (5, 'Dân quân', ARRAY['BOAT','FIRST_AID','CLIMBING'], -0.005, 0.008),
     (6, 'Y tế',     ARRAY['BOAT','FIRST_AID'],            -0.008, 0.002)
   ) AS t(no, label, skills, dlon, dlat)
- -- Da Nang keeps four teams (no Van tai, no Dan quan): too many teams in one area clutter dispatch and the map.
- WHERE NOT (h.hub = 1 AND t.no IN (3, 5));
--- The Da Nang Co dong offset landed 370 m from any road, beyond the router's 300 m limit (ROUTE_POINT_UNREACHABLE).
-UPDATE central_team SET dlon = -0.006, dlat = -0.006 WHERE hub = 1 AND no = 2;
+ -- Demo for the council: outside teams are cut to one per area (Quan doi); in-system app teams below carry the dispatch demo.
+ WHERE t.no = 4;
 
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, external_contact_note, availability)
 SELECT team_id, label || ' ' || place, 'GOVERNMENT', 'COORDINATOR', 'Liên hệ qua trực ban ' || place || ' (giả lập).', 'AVAILABLE'
@@ -97,7 +95,7 @@ SELECT team_id, ST_SetSRID(ST_MakePoint(lon + dlon, lat + dlat), 4326)::geograph
   FROM central_team
 ON CONFLICT (team_id) DO UPDATE SET captured_at = EXCLUDED.captured_at;
 
--- In-system drill teams: three per area beside the SOS cluster, each with a leader account doitruong<area><n>
+-- In-system drill teams: five per area beside the SOS cluster, each with a leader account doitruong<area><n>
 -- (seed-central-team-leaders-identity.sql builds the same identifiers).
 CREATE TEMP TABLE central_app_team ON COMMIT DROP AS
 SELECT h.*, t.*,
@@ -105,7 +103,7 @@ SELECT h.*, t.*,
        overlay(overlay(md5('c48-drill-leader-' || a.abbr || t.slot) placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid AS leader_id
   FROM central_hub h
   JOIN (VALUES (1, 'dn'), (2, 'qb'), (3, 'ht'), (4, 'qng'), (5, 'qnh'), (6, 'hue')) AS a(hub_no, abbr) ON a.hub_no = h.hub
- CROSS JOIN (VALUES (1, 0.0030, 0.0020), (2, -0.0030, -0.0020), (3, 0.0010, -0.0035)) AS t(slot, dlon, dlat);
+ CROSS JOIN (VALUES (1, 0.0030, 0.0020), (2, -0.0030, -0.0020), (3, 0.0010, -0.0035), (4, 0.0045, 0.0030), (5, -0.0045, 0.0005)) AS t(slot, dlon, dlat);
 
 INSERT INTO rescue_team (id, name, team_kind, reporting_mode, availability)
 SELECT team_id, 'Đội ' || place || ' ' || slot, 'VOLUNTEER', 'APP', 'AVAILABLE' FROM central_app_team
