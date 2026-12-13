@@ -629,10 +629,8 @@ tbody td {
 }
 
 .workspace-role-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.workspace-role-picker .ui-dropdown__value strong, .ui-dropdown__list[aria-label="Chọn vai trò"] .ui-dropdown__option strong { display: block; }
-.workspace-role-picker .ui-dropdown__value small, .ui-dropdown__list[aria-label="Chọn vai trò"] .ui-dropdown__option small {
-  display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere;
-}
+.workspace-role-picker .ui-dropdown__value { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.ui-dropdown__list[aria-label="Chọn vai trò"] .ui-dropdown__option { overflow-wrap: anywhere; }
 .workspace-role-picker .workspace-role-picker__quick { width: 40px; padding-inline: 0; color: var(--color-primary); font-size: 18px; }
 
 .section-heading { margin: 0 0 8px; font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }

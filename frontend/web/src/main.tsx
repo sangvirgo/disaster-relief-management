@@ -1832,6 +1832,7 @@ function App() {
   const [previousWorkspace, setPreviousWorkspace] = useState<Workspace | null>(null);
   const quickWorkspace = previousWorkspace && previousWorkspace !== workspace && workspaces.includes(previousWorkspace)
     ? previousWorkspace : workspaces.find(item => item !== workspace);
+  const roleName = (item: Workspace) => workspaceRoleCodes(item, user).map(code => label(code)).join(' · ') || workspaceLabels[item];
   const navigation = allowedPages(workspace, user);
   const selected = pageId === 'account' && user
     ? { id: 'account', title: 'Tài khoản', icon: 'account' }
@@ -1949,15 +1950,10 @@ function App() {
             <p className="nav-label">Xem theo vai trò</p>
             <div className="workspace-role-picker">
               <Dropdown aria-label="Chọn vai trò" value={workspace} onChange={event => void changeWorkspace(event.target.value as Workspace)}>
-              {workspaces.map((item) => (
-                <option key={item} value={item}>
-                  <strong>{workspaceLabels[item]}</strong>
-                  <small>{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
-                </option>
-              ))}
+                {workspaces.map(item => <option key={item} value={item}>{roleName(item)}</option>)}
               </Dropdown>
               {quickWorkspace && <button type="button" className="button secondary workspace-role-picker__quick"
-                aria-label={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`} title={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`}
+                aria-label={`Chuyển nhanh sang ${roleName(quickWorkspace)}`} title={`Chuyển nhanh sang ${roleName(quickWorkspace)}`}
                 onClick={() => void changeWorkspace(quickWorkspace)}>⇄</button>}
             </div>
           </>}
