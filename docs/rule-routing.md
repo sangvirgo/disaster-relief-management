@@ -1,6 +1,6 @@
 # Reliva SOS routing rules
 
-**Version 2 · 2026-12-13 · Local implementation · Baseline 6e15fbcd**
+**Version 2.1 · 2026-12-13 · Local implementation · Baseline 13cd9f62**
 
 ## V2 governing rules
 
@@ -8,10 +8,25 @@ This section supersedes conflicting assumptions in the archived proposal below. 
 
 ### V2.1 Inputs, limits and service
 
-- One to five unique SOS in one active campaign and incident class. Keep the existing 2 km group diameter, 6 km directed pair limit and 50 km matrix path cap. Multiple P1 reports are allowed.
+- One to five unique SOS in one active campaign and incident class. Keep the existing 2 km group diameter, 6 km directed pair limit and 50 km matrix path cap. Each new route allows zero or one effective P1 SOS. The warehouse never consumes a priority slot. This applies equally to app and external teams.
 - Use the directed OSRM road time and distance matrix from the team position. Ask OSRM for geometry in the selected order. Travel estimates exclude rescue duration, warehouse waiting and loading. Assume sufficient capacity. Flood closures, item urgency, service times, onboard inventory across missions and team availability forecasting are outside the model.
 - One visit per SOS and at most one pickup. A pickup contributes travel time but has no waiting score of its own. External teams manage their own supplies. They never receive a pickup, a supply plan or a system stock request.
 - A goods-only visit requires an eligible pickup before that visit. A rescue-only visit needs none. A mixed report may be served in full or have rescue first with residual delivery tracked in the same cycle. An inbound report of danger or P1 protects a rescue. A P1 goods-only stop has a high weight without rescue precedence.
+
+### V2.1a Single-P1 admission rule
+
+Apply this rule before scoring. Keep the original SOS priority in its history. Only the anchor with outstanding delivery in the current work cycle uses the coordinator's optional delivery_priority. If that value is absent use the original priority. Other stops keep their original priority. No override can lower an ordinary rescue. Count P1 for all service types, including goods-only visits. A P2 rescue with reported danger still has urgent protection without consuming the P1 slot.
+
+| Anchor | Other stop | Decision |
+|---|---|---|
+| Rescue P1 | Another P1 of any type | Reject, even if both locations coincide |
+| Rescue P1 | P2, P3 or P4 | Allow subject to existing guards |
+| Original P1, pending delivery chosen as P3 | Rescue P1 | Allow, rank teams relative to the rescue P1 |
+| Original P3, pending delivery chosen as P1 | Rescue P1 | Reject |
+| Original P1, pending delivery without override | Rescue P1 | Reject |
+| No P1 | Up to five ordinary SOS in total | Allow subject to existing guards |
+
+Manual selection, quick fill and post-verification selection must skip the second P1. Removing the first P1 frees its slot. Never silently downgrade a report. Check team suggestions, draft creation, retries, queued computation and the locked pre-offer snapshot. Reject conflicting groups with HTTP 409 and ROUTE_GROUP_P1_LIMIT. Show old invalid ready drafts for inspection only. Preserve assigned missions, route recovery and history.
 
 ### V2.2 Decision order
 
@@ -27,7 +42,7 @@ This section supersedes conflicting assumptions in the archived proposal below. 
 - Keep the active leg and the existing order after normal completion. Refresh remaining road geometry from the latest usable position. Failure and cancellation use the recovery worker. Retain original route history. A failed pickup cannot count as a completed goods-only delivery.
 - Persist deferred goods or a reported stock shortfall on the completed stop event. The latest completed event for the same work cycle guards automatic resolution. Bulk route closeout skips deferred work. The coordinator can review the outcome or select a delivery priority and another team from the existing SOS. No automatic second dispatch. Confirm the recipient location before dispatch. A location change follows the existing supplement and review flow.
 - The follow-up route uses only outstanding quantities. The selected priority applies to its anchor stop. The original SOS priority, history and work cycle are preserved. Other grouped recipients keep their own priority. A successful delivery clears the pending marker. The normal settlement and resolution guards still apply. With no available team the request stays in the queue.
-- Unchanged boundaries: team ranking uses the original report. Direct assignments bypassing route planning keep their existing behavior. The planner does not allocate other teams globally or infer whether another rescue is pending outside the selected group.
+- Team ranking uses effective priority for new routed groups. Direct assignments bypassing route planning keep their existing behavior. The planner does not allocate other teams globally or infer whether another rescue is pending outside the selected group.
 
 ### V2.4 Local verification
 
@@ -39,8 +54,12 @@ This section supersedes conflicting assumptions in the archived proposal below. 
 | T37 · Deferred P1 | Completing rescue left the request TRIAGED. Selecting P3 in the follow-up panel offered a DELIVERY mission to a different team. |
 | T38 · Near warehouse with partial inventory | First pass delivered only a blanket to one recipient and rice to the other. Both remained pending. Revised selection chose the fully stocked central warehouse in individual and combined drafts. |
 | T39 · Residual grouped delivery | Three remaining item types per recipient. No repeat rice or blanket for the respective recipient. Both requests closed after successful delivery. |
-| T40 · Full group, two P1 reports | The app team served two P1 rescues, then P3 and P4 rescues, then picked up goods for P2. The external preview had five SOS and zero warehouse visits. |
+| T40 · Historical V2 only, two P1 reports | Before V2.1 this was permitted. New dispatches must reject this case. The app team served two P1 rescues, then P3 and P4 rescues, then picked up goods for P2. The external preview had five SOS and zero warehouse visits. |
 | T41 · Bulk closeout and reporter status | Three SOS closed. Two deferred requests were blocked from bulk closeout and remained TRIAGED. The citizen view showed pending delivery. |
+| T42 · New group with two P1 | Both team selection and draft creation reject the group. The same applies to an attempted override on an ordinary rescue. |
+| T43 · Follow-up delivery P1 → P3 | App team preview visited P1 rescue, P2 rescue, warehouse and P3 delivery. A separate external preview omitted the warehouse. |
+| T44 · Follow-up delivery P3 → P1 | The picker disables another P1. API rejects the combination. |
+| T45 · Quick fill | One P1 plus four lower-priority stops fit. Unchecking the P1 allows a different P1. |
 
 Deterministic tests are in `backend/apps/response/test/route-supply-plan.spec.ts`, `route-optimizer.spec.ts` and `backend/apps/logistics/test/route-allocation.spec.ts`. The evidence above concerns local demo data only.
 
@@ -61,7 +80,7 @@ Multiply the entire row, including the shortage penalty, by the priority and pop
 
 - Straight road, same direction and speed, warehouse at 0.8 km, ordinary P2 rescue at 1 km, urgent mixed P1 at 3 km. With sufficient stock and equal direct and via-warehouse times, visit warehouse → P1 → P2. Passing the P2 location requires no service stop. Its unknown rescue duration could delay P1.
 - One urgent mixed P1 reached in 180 seconds directly or 300 seconds via the warehouse. The direct rescue wins on the first criterion even though its unweighted score is 1,620 versus 1,200. The 900 seconds are a scoring assumption. They neither reserve another team nor guarantee a delivery time.
-- With two urgent rescues the first criterion is their summed arrival time. A lower sum can still delay one person. There is no per-person maximum delay guard. The complete-basket preference can also make a nonurgent rescue wait longer. Both trade-offs need coordinator review.
+- With two urgent rescues (for example P1 and a danger-flagged P2), the first criterion is their summed arrival time. A lower sum can still delay one person. There is no per-person maximum delay guard. The complete-basket preference can also make a nonurgent rescue wait longer. Both trade-offs need coordinator review.
 
 ### V2.6 State and interface contract
 
@@ -80,7 +99,7 @@ Implementation references: [visit selection](../backend/apps/response/src/missio
 - Local run on 2026-12-13: 1,358 backend Jest tests passed, 8 skipped. All 204 web tests passed. Local Response and Logistics images and the web build succeeded. Playwright used port 5174 with local APIs. Some actions used authenticated API calls through the proxy. The external team case covered preview only.
 - Eight local demo requests were created. The first three closed after reconciliation. The five-stop group closed three and left WX20YRJXHN and R96QQMASTQ pending at the end of the run. Stock was reserved, issued and delivered. No production reset or deployment.
 - The zero-detour, two-minute gain and 50/30/20 allocation examples have deterministic test coverage. They are not live timing or scarcity measurements. Expo, simultaneous warehouse reservations, an OSRM outage and flooded-road behavior were not exercised end to end.
-- Review before widening scope: team ranking still uses original SOS priority, the route does not automatically reserve a second team, and no global queue optimization is performed. Ties in proportional rounding use target order. Per-recipient integer rounding can differ from matrix coverage estimates. The 900-second penalty, weights, and full-basket preference remain demo settings.
+- Review before widening scope: the route does not automatically reserve a second team, and no global queue optimization is performed. Ties in proportional rounding use target order. Per-recipient integer rounding can differ from matrix coverage estimates. The 900-second penalty, weights, and full-basket preference remain demo settings.
 
 ## Archive · Version 0.1 · 2026-12-12 · Original proposal and counterexamples
 
@@ -367,3 +386,4 @@ For every new challenge, edit this file in place. Preserve IDs. Add the smallest
 |---|---|---|
 | 0.1 · 2026-12-12 | First baseline. C01–C08, R01–R08, Q1–Q7, T01–T33. Replaced absolute visit-order advice with a proposed protected-time test. Separated rescue, delivery and residual work. Added load, scarcity, waiting, replay, concurrency and replan rules. | Replayed T01, T02, T05 and T06 against the current optimizer. Enumerated structural pickup precedence for 1–5 labelled SOS. Q1–Q7 remain open. No production mutation or proposed solver implementation. |
 | 2 · 2026-12-13 | Implemented bounded mixed-service selection, urgency and weighted arrivals, proportional allocation, same-cycle follow-up and UI. | Local T34–T41. Replaced the partial-basket preference after observing actual handovers. |
+| 2.1 · 2026-12-13 | One effective P1 per new route. Preserve the V2 exhaustive search, warehouse rules, past missions and recovery. | T40 is historical. New admission cases T42–T45. |

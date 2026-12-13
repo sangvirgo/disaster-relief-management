@@ -183,6 +183,7 @@ Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts
 | `ROUTE_REQUEST_NOT_READY` | 409 | Response | Có SOS chưa sẵn sàng hoặc đã được giao nhiệm vụ. Vui lòng làm mới nhóm. |
 | `ROUTE_LOCATION_REQUIRED` | 409 | Response | SOS chưa có vị trí đã xác minh. |
 | `ROUTE_GROUP_TOO_WIDE` | 409 | Response | Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm. |
+| `ROUTE_GROUP_P1_LIMIT` | 409 | Response | Mỗi tuyến chỉ được có một SOS mức P1. Hãy bỏ bớt một điểm P1 hoặc giao tuyến riêng. |
 | `ROUTE_ORIGIN_REQUIRED` | 409 | Response | Đội cần cập nhật vị trí trước khi tính tuyến. |
 | `ROUTE_NOT_READY` | 409 | Response | Tuyến đường chưa sẵn sàng để giao nhiệm vụ. |
 | `ROUTE_STALE` | 409 | Response | Thông tin hoặc vị trí đã thay đổi. Vui lòng tính lại tuyến trước khi giao. |

@@ -4972,6 +4972,8 @@ export interface operations {
                 radius_m?: number;
                 /** @description Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties. */
                 group_ids?: string[];
+                /** @description Only for a pending follow-up delivery on the path SOS. At most one effective P1 is allowed per route. */
+                delivery_priority?: "P1" | "P2" | "P3" | "P4";
             };
             header?: never;
             path: {
@@ -10013,6 +10015,11 @@ export interface operations {
                     /** Format: uuid */
                     team_id: string;
                     override_reason?: string;
+                    /**
+                     * @description Only for a pending follow-up delivery on the anchor SOS. At most one effective P1 is allowed per route.
+                     * @enum {string}
+                     */
+                    delivery_priority?: "P1" | "P2" | "P3" | "P4";
                     auto_offer?: boolean;
                 };
             };

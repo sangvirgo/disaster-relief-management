@@ -19,7 +19,7 @@ import { HeatmapPanel } from './HeatmapPanel';
 import { label, timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
-import { dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
+import { blockedBySecondP1, dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
 
 type Sos = {
   id: string;
@@ -40,6 +40,9 @@ type Sos = {
 type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
 export type RoutePick<T> = { items: T[] | null; waiting: T[]; groupIds: string; referenceId: string; loading: boolean; teamId: string; busy: boolean; pick: (teamId: string) => void; selection: (teamId: string) => ReactNode };
+const invalidP1Draft = (draft: PreparedMission) => draft.status === 'READY' &&
+  draft.requests.filter(request => request.priority === 'P1').length > 1;
+
 export type PreparedMission = {
   id: string;
   status: string;
@@ -87,6 +90,7 @@ const errors: Record<string, string> = {
   ROUTE_NOT_FOUND: 'Không tìm được tuyến đường hợp lệ cho nhóm này.',
   ROUTING_UNAVAILABLE: 'Dịch vụ đường đi đang bận. Bạn có thể thử lại.',
   ROUTE_POINT_UNREACHABLE: 'Có vị trí cách đường ô tô quá 1,5 km. Vui lòng kiểm tra điểm tiếp cận.',
+  ROUTE_GROUP_P1_LIMIT: 'Mỗi tuyến chỉ được có một SOS mức P1. Hãy chọn lại nhóm.',
   ROUTE_GROUP_TOO_WIDE: 'Khoảng cách đường bộ giữa các SOS vượt giới hạn nhóm.',
   SUPPLY_NEEDS_UNCONFIRMED:
     'Đang chuẩn bị đề xuất hàng cho SOS. Hãy tính lại tuyến sau ít phút.',
@@ -120,7 +124,8 @@ export function MissionPlanner<T extends RouteTeam>({
     items: [],
     more: false,
   });
-  const [selected, setSelected] = useState<Sos[]>([anchor]);
+  const routeAnchor = deliveryPriority ? { ...anchor, priority: deliveryPriority } : anchor;
+  const [selected, setSelected] = useState<Sos[]>([routeAnchor]);
   const [teamId, setTeamId] = useState('');
   const [reason, setReason] = useState('');
   const [reviewId, setReviewId] = useState('');
@@ -137,12 +142,12 @@ export function MissionPlanner<T extends RouteTeam>({
   const [draftMore, setDraftMore] = useState(false);
   const [draftNext, setDraftNext] = useState('');
   useEffect(() => {
-    setSelected([anchor]);
+    setSelected([routeAnchor]);
     setForceDirect(false);
     setTeamId('');
     setReason('');
     setCursor('');
-  }, [anchor.id]);
+  }, [anchor.id, anchor.priority, deliveryPriority]);
   useEffect(() => {
     if (step !== 'sos' || !grouping || !anchor.campaign_id) return;
     let live = true;
@@ -200,7 +205,7 @@ export function MissionPlanner<T extends RouteTeam>({
     if (!groupIds || step !== 'team') return;
     let live = true;
     api<{ items: T[]; unknown_position: T[]; parameters: { reference_request_id: string } }>(
-      'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds })}`,
+      'response', `/requests/${anchor.id}/team-candidates?${new URLSearchParams({ group_ids: groupIds, ...(deliveryPriority ? { delivery_priority: deliveryPriority } : {}) })}`,
     )
       .then((value) => {
         if (live) setGroupTeams({ ids: groupIds, items: value.items, waiting: value.unknown_position, referenceId: value.parameters.reference_request_id });
@@ -211,7 +216,7 @@ export function MissionPlanner<T extends RouteTeam>({
     return () => {
       live = false;
     };
-  }, [groupIds, refresh, revision, anchor.id, anchor.version, step]);
+  }, [groupIds, refresh, revision, anchor.id, anchor.version, step, deliveryPriority]);
   const currentGroupTeams = groupIds && groupTeams?.ids === groupIds ? groupTeams : null;
   const teams = groupIds ? currentGroupTeams?.items ?? null : candidates;
   const referenceSos = selected.find(sos => sos.id === currentGroupTeams?.referenceId);
@@ -228,6 +233,7 @@ export function MissionPlanner<T extends RouteTeam>({
       if (sos.pending_supplement) return 'Cần xem bổ sung';
       return ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status) ? 'Cần xác minh và chọn ưu tiên' : 'Chưa gộp được';
     }
+    if (blockedBySecondP1(group, sos)) return 'Tuyến đã có một SOS P1. Hãy giao điểm này cho đội khác.';
     if (group.length >= 5) return 'Nhóm đã đủ 5 SOS';
     return tooFarToGroup(group, sos) ? 'Quá xa SOS đã chọn' : '';
   };
@@ -317,7 +323,7 @@ export function MissionPlanner<T extends RouteTeam>({
         <legend>Chọn cách điều phối cho {anchor.tracking_code}</legend>
         <label className="dispatch-option">
           <input type="radio" name="dispatch-mode" checked={!grouping} onChange={() => {
-            setGrouping(false); setSelected([anchor]); setTeamId(''); setReason(''); setError('');
+            setGrouping(false); setSelected([routeAnchor]); setTeamId(''); setReason(''); setError('');
           }} />
           <span><strong>Điều phối riêng</strong><small>Đội tập trung vào SOS này. Các SOS lân cận được điều phối riêng.</small></span>
         </label>
@@ -338,7 +344,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {grouping && (
         <section className="dispatch-group">
           <h3>Chọn thêm SOS gần đây</h3>
-          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, cách nhau không quá 2 km.</p>
+          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, trong đó chỉ một SOS mức P1. Các điểm cách nhau không quá 2 km.</p>
       {selected.length > 1 && (
         <ul className="mission-planner__picked" aria-label="Các SOS đã chọn">
           {selected.map((s) => (
@@ -358,7 +364,7 @@ export function MissionPlanner<T extends RouteTeam>({
         <button type="button" className="button secondary small" disabled={busy || !canFill}
           onClick={() => setSelected(fillNearest)}>Chọn nhanh SOS gần nhất</button>
         <button type="button" className="button secondary small" disabled={busy || selected.length < 2}
-          onClick={() => setSelected([anchor])}>Bỏ chọn tất cả</button>
+          onClick={() => setSelected([routeAnchor])}>Bỏ chọn tất cả</button>
       </div>
       <div className="workspace-table-scroll">
         <ResponsiveTable compact={[0, 1, 2, 5]} className="workspace-table mission-planner__sos">
@@ -455,10 +461,10 @@ export function MissionPlanner<T extends RouteTeam>({
                   <tr key={d.id}>
                     <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>{missionCode(d.id)}</th>
                     <td>{d.requests.length}</td>
-                    <td>{d.status === 'QUEUED' && d.error_code ? 'Đang thử lại tính tuyến' : stateLabel[d.status]}</td>
+                    <td>{invalidP1Draft(d) ? 'Cần chọn lại nhóm' : d.status === 'QUEUED' && d.error_code ? 'Đang thử lại tính tuyến' : stateLabel[d.status]}</td>
                     <td>
                       <button className="button secondary small" onClick={() => setDraftId(d.id)}>
-                        {d.status === 'READY' ? 'Mở để giao' : 'Xem'}
+                        {d.status === 'READY' && !invalidP1Draft(d) ? 'Mở để giao' : 'Xem'}
                       </button>
                     </td>
                   </tr>
@@ -481,8 +487,11 @@ export function MissionPlanner<T extends RouteTeam>({
           id={reviewId}
           onClose={() => setReviewId('')}
           onReady={(sos) => {
+            if (blockedBySecondP1(selected, sos)) {
+              toast.warning('Đã xác minh SOS. Tuyến đã có một điểm P1 nên SOS này chưa được thêm vào nhóm.');
+            }
             setSelected((current) =>
-              current.some((s) => s.id === sos.id) || current.length >= 5 || tooFarToGroup(current, sos)
+              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, sos) || tooFarToGroup(current, sos)
                 ? current
                 : [...current, sos]
             );
@@ -828,8 +837,9 @@ export function PreparedMissionDialog({
       {draft && (
         <>
           <p role="status">
-            <strong>{draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
+            <strong>{invalidP1Draft(draft) ? 'Cần chọn lại nhóm' : draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
           </p>
+          {invalidP1Draft(draft) && <p role="alert" className="notice warning">{errors.ROUTE_GROUP_P1_LIMIT}</p>}
           {draft.status === 'FAILED' && (
             <p className="notice warning">
               {draft.route && 'Đã lưu tuyến đường. '}
@@ -865,7 +875,7 @@ export function PreparedMissionDialog({
             </>
           )}
           <div className="prepared-mission-actions">
-          {draft.status === 'READY' && !draft.auto_offer && (
+          {draft.status === 'READY' && !draft.auto_offer && !invalidP1Draft(draft) && (
             <button
               type="button"
               className="button primary"

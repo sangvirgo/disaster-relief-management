@@ -4440,6 +4440,13 @@
               }
             },
             "description": "Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties."
+          },
+          {
+            "name": "delivery_priority",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["P1", "P2", "P3", "P4"] },
+            "description": "Only for a pending follow-up delivery on the path SOS. At most one effective P1 is allowed per route."
           }
         ],
         "responses": {
@@ -18501,6 +18508,11 @@
                   },
                   "override_reason": {
                     "type": "string"
+                  },
+                  "delivery_priority": {
+                    "type": "string",
+                    "enum": ["P1", "P2", "P3", "P4"],
+                    "description": "Only for a pending follow-up delivery on the anchor SOS. At most one effective P1 is allowed per route."
                   },
                   "auto_offer": {
                     "type": "boolean"

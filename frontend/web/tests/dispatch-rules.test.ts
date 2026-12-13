@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasCompletedMissionInCycle, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
+import { blockedBySecondP1, hasCompletedMissionInCycle, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
 
 const delivery = { campaign_id: 'c', needs_rescue: false, needs_relief_supplies: true };
 const rescue = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: false };
@@ -34,4 +34,18 @@ test('blocks a clearly too wide pair', () => {
   const at = (latitude: number) => ({ approx_location: { latitude, longitude: 106.7 } });
   assert.equal(tooFarToGroup([at(10.77)], at(10.785)), false);
   assert.equal(tooFarToGroup([at(10.755), at(10.77)], at(10.785)), true);
+});
+
+test('quick fill skips additional P1 stops and can still fill non-P1 slots', () => {
+  const p1 = { priority: 'P1' };
+  const p3 = { priority: 'P3' };
+  const group = [p3];
+  for (const candidate of [p1, p1, p3, p1]) {
+    if (!blockedBySecondP1(group, candidate)) group.push(candidate);
+  }
+  assert.deepEqual(group, [p3, p1, p3]);
+  assert.equal(blockedBySecondP1(group, p1), true);
+  group.splice(1, 1);
+  assert.equal(blockedBySecondP1(group, p1), false);
+  assert.equal(blockedBySecondP1([p1], p3), false);
 });

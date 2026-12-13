@@ -19,6 +19,9 @@ export class RequestOperationPageDto {
 }
 
 export class TeamCandidatesQueryDto {
+  @IsOptional() @IsIn(priorities)
+  declare delivery_priority?: string;
+
   @IsOptional() @Type(() => Number) @IsInt() @Min(1)
   declare radius_m?: number;
 

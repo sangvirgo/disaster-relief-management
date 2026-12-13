@@ -1,3 +1,5 @@
+import { assertSingleP1, routePriorities } from '../missions/route-priority';
+import { pendingSupplySql } from '../missions/pending-supply';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -37,7 +39,17 @@ export class RequestOperationsTeamCandidatesService {
     if (group.some(row => row.id === anchor.id || !anchor.campaign_id || row.campaign_id !== anchor.campaign_id ||
         row.incident_category_code !== anchor.incident_category_code))
       throw new AppError('ROUTE_GROUP_INVALID', { status: 409, userMessage: 'Các SOS phải cùng loại sự cố và cùng chiến dịch.' });
-    const source = dispatchReference(anchor, group);
+    let effectiveAnchor = anchor;
+    if (query.delivery_priority && anchor.needs_relief_supplies) {
+      const [state] = await this.dataSource.query(
+        `SELECT ${pendingSupplySql} AS delivery_only FROM assistance_request r WHERE r.id=$1`, [anchor.id],
+      ) as { delivery_only: boolean }[];
+      if (state?.delivery_only) {
+        effectiveAnchor = routePriorities([{ ...anchor, delivery_only: true, needs_rescue: false }], anchor.id, query.delivery_priority)[0]!;
+      }
+    }
+    assertSingleP1([effectiveAnchor, ...group]);
+    const source = dispatchReference(effectiveAnchor, group);
     const radiusM = Math.min(query.radius_m ?? 10_000, 10_000);
     const toleranceM = source.priority === 'P1' ? 0 : source.priority === 'P2' ? 500 : 2_000;
     const parameters = {

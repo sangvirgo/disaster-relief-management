@@ -889,7 +889,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     let live = true;
     setCandidateLoading(true);
     setCandidateError('');
-    api<Candidates>('response', `/requests/${selected}/team-candidates`)
+    const deliveryQuery = detail.supply_pending && deliveryPriority ? '?delivery_priority=' + deliveryPriority : '';
+    api<Candidates>('response', `/requests/${selected}/team-candidates${deliveryQuery}`)
       .then((value) => {
         if (live) setCandidates(value);
       })
@@ -900,7 +901,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return () => {
       live = false;
     };
-  }, [selected, detail, detailRevision, revision]);
+  }, [selected, detail, detailRevision, revision, deliveryPriority]);
   useEffect(() => {
     setDuplicateOffset('');
     if (!selected || detail?.status !== 'VERIFYING') {

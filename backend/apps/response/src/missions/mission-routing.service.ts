@@ -1,3 +1,4 @@
+import { assertSingleP1, routePriorities } from './route-priority';
 import { pendingSupplySql } from './pending-supply';
 import { planVisits, selectStock, type Inventory, type PickupPlan } from './route-supply-plan';
 import { missionSupplyState } from './mission-supply-state';
@@ -192,6 +193,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
   private async snapshot(
     ids: string[],
     session: ReporterSession,
+    anchorId: string,
+    deliveryPriority: string | undefined,
     manager: Pick<DataSource | EntityManager, 'query'> = this.db,
     lock = false,
   ) {
@@ -232,8 +235,10 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       throw routingError('ROUTE_CAMPAIGN_REQUIRED', 'SOS chưa thuộc chiến dịch nên chưa tính tuyến được. Hãy giao ngay cho đội.');
     if (new Set(rows.map((r) => r.campaign_id)).size !== 1 || new Set(rows.map((r) => r.category)).size !== 1)
       throw routingError('ROUTE_GROUP_INVALID', 'Các SOS phải cùng loại sự cố và cùng chiến dịch.');
+    const effective = routePriorities(rows, anchorId, deliveryPriority);
+    assertSingleP1(effective);
     if (groupDiameterM(rows) > limitM()) throw routingError('ROUTE_GROUP_TOO_WIDE', 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.');
-    return rows.map(({ facts: _facts, assigned: _assigned, pending: _pending, ...row }) => row);
+    return effective.map(({ facts: _facts, assigned: _assigned, pending: _pending, ...row }) => row);
   }
 
   async create(dto: MissionDraftDto, key: string, request: Request) {
@@ -243,9 +248,9 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let suggestedTeamId: string | null = null;
     let rankingError: unknown;
     try {
-      const snapshots = await this.snapshot(dto.request_ids, session);
+      const snapshots = await this.snapshot(dto.request_ids, session, dto.anchor_request_id, dto.delivery_priority);
       rankId = routeReference(snapshots, dto.anchor_request_id);
-      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session);
+      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session, rankId === dto.anchor_request_id ? dto.delivery_priority : undefined);
     } catch (cause) {
       rankingError = cause;
     }
@@ -256,7 +261,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       requestHash: canonicalRequestHash(dto),
       execute: async (manager) => {
         if (rankingError) throw rankingError;
-        const snapshots = await this.snapshot(dto.request_ids, session, manager, true);
+        const snapshots = await this.snapshot(dto.request_ids, session, dto.anchor_request_id, dto.delivery_priority, manager, true);
         if (routeReference(snapshots, dto.anchor_request_id) !== rankId)
           throw routingError('ROUTE_STALE', 'Mức ưu tiên của nhóm đã thay đổi. Vui lòng tải lại đội phù hợp.');
         if (dto.team_id !== suggestedTeamId && !dto.override_reason?.trim())
@@ -304,8 +309,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession): Promise<string | null> {
-    const candidates = await this.operations.teamCandidatesForSession(rankId, session) as {
+  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession, deliveryPriority?: string): Promise<string | null> {
+    const candidates = await this.operations.teamCandidatesForSession(rankId, session, deliveryPriority) as {
       items: Array<{ team: { id: string }; suggested: boolean }>;
     };
     if (!candidates.items.some(({ team }) => team.id === teamId))
@@ -335,7 +340,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       error_code: row.error_code,
       mission_id: row.mission_id,
       created_at: row.created_at,
-      requests: row.input.requests.map((r) => ({ id: r.id, tracking_code: r.tracking_code, priority: r.priority })),
+      requests: routePriorities(row.input.requests, row.anchor_request_id, row.input.delivery_priority).map((r) => ({ id: r.id, tracking_code: r.tracking_code, priority: r.priority })),
       route: row.route_plan,
     };
   }
@@ -384,6 +389,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         const snapshots = await this.snapshot(
           row.input.requests.map((r) => r.id),
           session,
+          row.anchor_request_id,
+          row.input.delivery_priority,
           manager,
           true,
         );
@@ -432,8 +439,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       if (!row) { await this.replanner.tick(); return; }
       const { delivery_priority } = row.input;
       const anchorId = row.anchor_request_id;
-      const requests = row.input.requests.map(r => r.id === anchorId && r.delivery_only && delivery_priority
-        ? { ...r, priority: delivery_priority } : r);
+      const requests = routePriorities(row.input.requests, anchorId, delivery_priority);
+      assertSingleP1(requests);
       // External (coordinator-reported) teams bring their own supplies: no warehouse stop and no pickup.
       const [team] = (await this.db.query('SELECT reporting_mode FROM rescue_team WHERE id=$1', [row.team_id])) as { reporting_mode: string }[];
       const external = team?.reporting_mode === 'COORDINATOR';
@@ -481,7 +488,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       if (row.input.auto_offer && readyVersion) await this.offerWhenReady({ ...row, version: readyVersion });
     } catch (cause) {
       if (row) {
-        const code = cause instanceof Error && /^[A-Z_]+$/.test(cause.message) ? cause.message : 'ROUTING_UNAVAILABLE';
+        const code = cause instanceof AppError ? cause.code : cause instanceof Error && /^[A-Z_]+$/.test(cause.message) ? cause.message : 'ROUTING_UNAVAILABLE';
         await this.db.transaction(async (manager) => {
           const [failed] = returnedRows<{ status: string; version: number }>(
             await manager.query(
@@ -593,12 +600,14 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         stockError = routingError('SUPPLY_PLAN_UNAVAILABLE', 'Chưa kiểm tra được hàng tại kho. Vui lòng thử lại.', 503);
       }
     }
-    const rankId = routeReference(preview.input.requests, preview.anchor_request_id);
+    const plannedRequests = routePriorities(preview.input.requests, preview.anchor_request_id, preview.input.delivery_priority);
+    const rankId = routeReference(plannedRequests, preview.anchor_request_id);
     let suggestedTeamId: string | null = null;
     let rankingError: unknown;
     if (preview.status === 'READY') {
       try {
-        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session);
+        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session,
+          rankId === preview.anchor_request_id ? preview.input.delivery_priority : undefined);
       } catch (cause) {
         rankingError = cause;
       }
@@ -615,6 +624,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         if (draft.version !== version) throw new AppError('VERSION_CONFLICT', { status: 409 });
         if (Boolean(draft.input.auto_offer) !== autoOffer || draft.status !== 'READY' || !draft.route_plan)
           throw routingError('ROUTE_NOT_READY', 'Tuyến đường chưa sẵn sàng để giao nhiệm vụ.');
+        assertSingleP1(draft.route_plan.stops);
         if (Date.now() - Date.parse(draft.route_plan.calculated_at) > 15 * 60_000)
           throw routingError('ROUTE_STALE', 'Tuyến đã cũ. Vui lòng tính lại trước khi giao.');
         const campaign = await manager.query("SELECT status FROM campaign WHERE id=$1 AND status='ACTIVE' FOR SHARE", [draft.campaign_id]);
@@ -629,12 +639,15 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
         const current = await this.snapshot(
           draft.input.requests.map((r) => r.id),
           session,
+          draft.anchor_request_id,
+          draft.input.delivery_priority,
           manager,
           true,
         );
         for (const row of current) {
           const old = draft.input.requests.find((r) => r.id === row.id)!;
-          if (row.version !== old.version || row.verification_revision !== old.verification_revision || row.work_cycle !== old.work_cycle)
+          const plannedStop = draft.route_plan.stops.find(stop => stop.kind === 'SOS' && stop.id === row.id);
+          if (!plannedStop || plannedStop.priority !== row.priority || row.version !== old.version || row.verification_revision !== old.verification_revision || row.work_cycle !== old.work_cycle)
             throw routingError('ROUTE_STALE', 'Thông tin SOS đã thay đổi. Vui lòng tính lại tuyến.');
           await this.claims.assertCanCoordinate(manager, row.id, session, 'response.missions.offer');
         }
