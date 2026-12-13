@@ -1264,13 +1264,14 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 </div>}
                 {missionTabs}
                 <section
-                  className={`volunteer-mission-panel${missionDetailTab === 'overview' ? ` volunteer-mission-panel--overview${requestEvidence.length > 0 ? ' has-media' : ''}` : ''}`}
+                  className="volunteer-mission-panel volunteer-single-mission-panel"
                   id="volunteer-mission-tabpanel"
                   role="tabpanel"
                   aria-labelledby={`volunteer-mission-tab-${missionDetailTab}`}
                   tabIndex={0}
                 >
-                <div className="volunteer-mission-work" hidden={missionDetailTab !== 'overview'}>
+                <div className="mission-route-workspace volunteer-single-workspace" hidden={missionDetailTab !== 'overview'}>
+                <div className="volunteer-mission-work">
                 {['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(activeMission.status) ? (
                 <div ref={missionActionRef} hidden={missionDetailTab !== 'overview'} className="volunteer-mission-tab-content volunteer-mission-progress">
                   <h3>{label(activeMission.status)} · {canManageMission ? 'Việc cần làm' : 'Tiến độ nhiệm vụ'}</h3>
@@ -1491,10 +1492,6 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   </section>
                 )}
 
-                {missionDetailTab === 'overview' && directionsUrl && <section className="mission-map-details"><h3>Bản đồ hiện trường</h3><MissionRouteMap route={{ stops: [{
-                  longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
-                  latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
-                }] }} /></section>}
                 {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && (
                   <div ref={missionSupplyRef} tabIndex={-1}>
                     {actionMessage && <p className="notice error" role="alert">{actionMessage}</p>}
@@ -1550,19 +1547,13 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                 </div>
                 )}
 
-                {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(activeMission.status) && Boolean(missionDetail?.evidence.items.length) && (
-                  <section className="mission-inline-media"><h3>Minh chứng của đội</h3><EvidenceGallery items={missionDetail!.evidence.items} /></section>
-                )}
                 </div>
 
-                {missionDetailTab === 'overview' && requestEvidence.length > 0 && (
-                  <div className="volunteer-mission-media-col mission-source-details">
-                    <section className="mission-inline-media mission-source-media" aria-label="Ảnh và video từ SOS">
-                      <div className="mission-brief-heading"><h3>Ảnh và video từ SOS</h3><small>Hiện trường người báo</small></div>
-                      <EvidenceGallery items={requestEvidence} />
-                    </section>
-                  </div>
-                )}
+                {missionDetailTab === 'overview' && directionsUrl && <section className="mission-route-map mission-map-details"><h3>Bản đồ hiện trường</h3><MissionRouteMap route={{ stops: [{
+                  longitude: Number((situationLocation as { coordinates: number[] }).coordinates[0]),
+                  latitude: Number((situationLocation as { coordinates: number[] }).coordinates[1]), kind: 'SOS', sequence: 1,
+                }] }} /></section>}
+                </div>
 
                 {missionArchive}
                 </section>

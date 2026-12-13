@@ -3,6 +3,8 @@ import { AutoEvidenceUpload } from '../../components/AutoEvidenceUpload';
 import type { EvidenceMedia } from '../../components/EvidenceGallery';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
+import { sendRetryableCommand } from '../../api/retryableCommand';
+import { announceSupplyUpdate } from '../supply/liveSupply';
 import { MissionRouteLegend, MissionRouteMap } from '../../maps/MissionRouteMap';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { Dropdown } from '../../components/ui/Dropdown';
@@ -115,6 +117,9 @@ export function RoutedMissionPanel({
   const [view, setView] = useState<View | null>(null);
   const [supplies, setSupplies] = useState<Supply[]>([]);
   const [canSettleSupply, setCanSettleSupply] = useState(false);
+  const [cancellingSupplyId, setCancellingSupplyId] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [uploadBusy, setUploadBusy] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -227,17 +232,20 @@ export function RoutedMissionPanel({
     finally {setBusy(false);}
   }
   async function cancelSupply(supply: Supply) {
-    if (busy || !await confirmAction('Kho sẽ bỏ giữ hàng cho phiếu này. Bạn có muốn hủy phiếu lấy hàng?', { title: 'Hủy phiếu lấy hàng', tone: 'warning' })) return;
+    if (busy || !cancelReason.trim()) return;
     setBusy(true);
-    setError('');
+    setCancelError('');
     try {
-      await api('logistics', `/supply-requests/${supply.id}/cancel`, {
-        method: 'POST', body: { expected_version: supply.version, reason: note.trim() || 'Đội chưa đến nhận hàng.' },
-        idempotencyKey: commandKey(`cancel-supply:${supply.id}:${supply.version}:${note.trim()}`),
+      const cancelled = await sendRetryableCommand<Supply>(`route-supply-cancel:${supply.id}`, 'logistics', `/supply-requests/${supply.id}/cancel`, {
+        expected_version: supply.version, reason: cancelReason.trim(),
       });
+      setSupplies(items => items.map(item => item.id === supply.id ? cancelled : item));
+      setCancellingSupplyId('');
+      setCancelReason('');
+      announceSupplyUpdate();
       onChange();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa hủy được phiếu lấy hàng.');
+      setCancelError(cause instanceof Error ? cause.message : 'Chưa hủy được phiếu lấy hàng.');
     } finally {
       setRevision(n => n + 1);
       setBusy(false);
@@ -609,8 +617,20 @@ export function RoutedMissionPanel({
               {readySupply && <>
                 <p className="warehouse-pickup__code" role="status"><span>Mã lấy hàng · dùng chung cho cả nhiệm vụ</span><strong>{readySupply.pickup_code}</strong></p>
                 <p className="muted">Kho đã giữ hàng. Chờ nhân viên kho giao và xác nhận mã; màn hình tự cập nhật.</p>
-                {canSettleSupply && <button type="button" className="text-action" disabled={busy} onClick={() => void cancelSupply(readySupply)}>Hủy phiếu lấy hàng</button>}
+                {canSettleSupply && (cancellingSupplyId === readySupply.id ? (
+                  <section className="warehouse-pickup__cancel" aria-label="Xác nhận hủy phiếu lấy hàng">
+                    <p>Kho sẽ giải phóng hàng đang giữ cho phiếu này.</p>
+                    <label data-static-label><span>Lý do hủy phiếu</span>
+                      <textarea value={cancelReason} onChange={event => setCancelReason(event.target.value)} maxLength={1000} disabled={busy} autoFocus />
+                    </label>
+                    <div className="button-row">
+                      <button type="button" className="button secondary" disabled={busy} onClick={() => { setCancellingSupplyId(''); setCancelError(''); }}>Giữ phiếu</button>
+                      <button type="button" className="button danger" disabled={busy || !cancelReason.trim()} onClick={() => void cancelSupply(readySupply)}>{busy ? 'Đang hủy…' : 'Xác nhận hủy phiếu'}</button>
+                    </div>
+                  </section>
+                ) : <button type="button" className="button secondary" disabled={busy} onClick={() => { setCancellingSupplyId(readySupply.id); setCancelReason(''); setCancelError(''); }}>Hủy phiếu lấy hàng</button>)}
               </>}
+              {cancelError && <p className="notice error" role="alert">{cancelError}</p>}
               {view.route?.supply_plan && supplies.some(s => ['READY', 'HANDED_OVER'].includes(s.status)) && supplyTable}
               {pickupComplete && current.status !== 'ON_SCENE' && <p className="muted" role="status">Đã nhận hàng. Bấm “{routeTravelAction(current.status, current.sequence)}” để đi tiếp.</p>}
               {(!pickupComplete || view.can_cancel) && (

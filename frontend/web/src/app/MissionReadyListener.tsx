@@ -52,7 +52,7 @@ export function MissionReadyListener({ user }: { user: Me | null }) {
         url.searchParams.set('sos_tab', 'dispatch');
         const missionId = notice.payload.mission_id;
         url.searchParams.set(missionId ? 'mission_route' : 'mission_draft', missionId || notice.payload.draft_id);
-        if (missionId && !document.querySelector('.prepared-mission-dialog')) {
+        if (missionId && !document.querySelector('.prepared-mission-dialog, .routed-mission-dialog')) {
           window.dispatchEvent(new Event('c48:mission-offered'));
         }
         toast.info(notice.payload.message || 'Có cập nhật tuyến nhiệm vụ.', {
@@ -92,6 +92,6 @@ export function MissionReadyListener({ user }: { user: Me | null }) {
       }}
     />
   ) : null}
-  {user && routeId && <DetailSurface modal open scrollBody heading="Tuyến và tiến độ nhiệm vụ" className="prepared-mission-dialog" onClose={()=>{const url=new URL(location.href);url.searchParams.delete('mission_route');history.replaceState(null,'',url);setRouteId('');window.dispatchEvent(new Event('c48:mission-offered'));}}><RoutedMissionPanel missionId={routeId} onChange={()=>window.dispatchEvent(new Event('c48:mission-offered'))} /></DetailSurface>}
+  {user && routeId && <DetailSurface modal open scrollBody heading="Tuyến và tiến độ nhiệm vụ" className="routed-mission-dialog" onClose={()=>{const url=new URL(location.href);url.searchParams.delete('mission_route');history.replaceState(null,'',url);setRouteId('');window.dispatchEvent(new Event('c48:mission-offered'));}}><RoutedMissionPanel key={routeId} missionId={routeId} onChange={()=>window.dispatchEvent(new Event('c48:mission-offered'))} /></DetailSurface>}
   </>;
 }

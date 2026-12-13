@@ -89,6 +89,10 @@
 .mission-next-stop>p.muted {font-size:12px;color:#64748b;}
 .mission-map-legend {display:flex;flex-wrap:wrap;gap:16px;font-size:12px;}
 dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw - 32px));}
+dialog.record-detail-dialog.routed-mission-dialog { width: min(1180px, calc(100vw - 32px)); }
+.prepared-mission-workspace { container: route-panel / inline-size; }
+.prepared-mission-requests { min-width: 0; }
+.prepared-mission-requests .workspace-table { min-width: 0; }
 .mission-itinerary .workspace-table { table-layout: fixed; width: 100%; min-width: 680px; }
 .mission-itinerary .workspace-table :is(th, td) { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
 .mission-itinerary .workspace-table > thead th { box-sizing: border-box; }
@@ -389,13 +393,16 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
   .mission-route-toolbar > .mission-stop-action:last-child:not(.mission-obstacle + *) { grid-column: 1 / -1; }
   .mission-route-toolbar > .primary:not(:has(+ button.secondary)) { grid-column: 1 / -1; }
 }
-.mission-route-workspace > .mission-progress { min-width: 0; }
+.mission-route-workspace > .mission-progress { min-width: 0; align-self: start; align-content: start; }
+.mission-route-work > .form-stack, .mission-route-work .warehouse-pickup, .mission-route-work .warehouse-pickup > * { min-width: 0; }
+.mission-route-work .workspace-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
 @container route-panel (min-width: 740px) {
   .mission-route-workspace:has(> .mission-route-map:nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
   }
-
+  .mission-route-workspace > .mission-route-map { align-self: stretch; }
+  .mission-route-workspace > .mission-route-map > [role="region"] { flex: 1 0 clamp(260px, 38vh, 390px); }
 }
 .mission-route-meta {
   display: flex;
@@ -577,9 +584,21 @@ dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw
 .mission-next-stop__description { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-surface-border); }
 .mission-next-stop__description :is(h5, p) { margin: 0; overflow-wrap: anywhere; }
 .mission-next-stop__description p { margin-top: 4px; white-space: pre-line; }
-.mission-route-map { padding: 14px; border: 1px solid var(--color-surface-border); border-radius: 12px; }
+.mission-route-map {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 12px;
+  overflow: hidden;
+  isolation: isolate;
+}
 .mission-route-map > h4 { margin: 0; font-size: 16px; }
-.mission-route-map.mission-map-details > [role="region"] { height: clamp(240px, 38vh, 390px) !important; }
+.mission-route-map.mission-map-details > [role="region"] { flex-shrink: 0; height: clamp(260px, 38vh, 390px) !important; }
+.warehouse-pickup__cancel { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--color-surface-border); border-radius: 10px; }
 @media (max-width: 580px) {
   .dispatch-team-filters { grid-template-columns: minmax(0, 1fr); }
 }

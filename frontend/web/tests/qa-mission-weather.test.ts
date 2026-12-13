@@ -47,7 +47,8 @@ test('mission work precedes visible context and only on-scene teams upload field
   const volunteer = source('../src/features/volunteer/Volunteer.tsx');
   const map = volunteer.indexOf('<h3>Bản đồ hiện trường');
   const context = volunteer.indexOf('<h3>Thông tin nhiệm vụ và tình huống');
-  assert.ok(map > volunteer.indexOf('ref={missionActionRef}') && map < context);
+  assert.ok(context > volunteer.indexOf('ref={missionActionRef}') && context < map);
+  assert.match(volunteer, /className="mission-route-workspace volunteer-single-workspace"[\s\S]*?<div className="volunteer-mission-work">[\s\S]*?<section className="mission-route-map mission-map-details">/u);
   assert.doesNotMatch(volunteer, /<summary>(Xem bản đồ hiện trường|Thông tin nhiệm vụ)/u);
   assert.match(volunteer, /activeMission.status === 'ON_SCENE' &&\s*<MissionEvidenceUpload/);
   assert.match(volunteer, /disabled=\{busy \|\| evidencePending \|\| missionLoading \|\| completionBlocked\}/);

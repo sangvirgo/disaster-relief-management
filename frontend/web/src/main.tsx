@@ -43,6 +43,7 @@ import {
 import { useUrlView } from './app/useUrlView';
 import { canNavigateAway } from './app/navigationGuard';
 import { donationViews, intakeSteps, missionDetailViews, missionViews, noticeViews, reportViews, reviewViews, supplySections } from './app/routeViews';
+import { Dropdown } from './components/ui/Dropdown';
 import { canManageCampaignOperations, hasSystemOperationsGrant, operationsAssetViews } from './auth/operationsScope';
 import { displayUsername, label, timeLabel } from './i18n/labels';
 import { CitizenAccount, CitizenRequests } from './features/citizen/CitizenAccount';
@@ -1828,6 +1829,9 @@ function App() {
   }, [user]);
 
   const workspaces = allowedWorkspaces(user);
+  const [previousWorkspace, setPreviousWorkspace] = useState<Workspace | null>(null);
+  const quickWorkspace = previousWorkspace && previousWorkspace !== workspace && workspaces.includes(previousWorkspace)
+    ? previousWorkspace : workspaces.find(item => item !== workspace);
   const navigation = allowedPages(workspace, user);
   const selected = pageId === 'account' && user
     ? { id: 'account', title: 'Tài khoản', icon: 'account' }
@@ -1840,6 +1844,7 @@ function App() {
   async function changeWorkspace(next: Workspace) {
     if (next === workspace || !(await canNavigateAway())) return;
     pendingRouteRef.current = null;
+    setPreviousWorkspace(workspace);
     setWorkspace(next);
     const nextPage = allowedPages(next, user)[0]?.id || 'sos';
     setPageId(nextPage);
@@ -1942,15 +1947,19 @@ function App() {
 
           {workspaces.length > 1 && <>
             <p className="nav-label">Xem theo vai trò</p>
-            <nav className="workspace-switch" aria-label="Vai trò của tài khoản">
+            <div className="workspace-role-picker">
+              <Dropdown aria-label="Chọn vai trò" value={workspace} onChange={event => void changeWorkspace(event.target.value as Workspace)}>
               {workspaces.map((item) => (
-                <button key={item} type="button" aria-current={workspace === item ? 'true' : undefined}
-                  className={workspace === item ? 'active' : ''} onClick={() => void changeWorkspace(item)}>
+                <option key={item} value={item}>
                   <strong>{workspaceLabels[item]}</strong>
-                  <small className="workspace-switch__roles">{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
-                </button>
+                  <small>{workspaceRoleCodes(item, user).map((code) => label(code)).join(' · ')}</small>
+                </option>
               ))}
-            </nav>
+              </Dropdown>
+              {quickWorkspace && <button type="button" className="button secondary workspace-role-picker__quick"
+                aria-label={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`} title={`Chuyển nhanh sang ${workspaceLabels[quickWorkspace]}`}
+                onClick={() => void changeWorkspace(quickWorkspace)}>⇄</button>}
+            </div>
           </>}
 
           <p className="nav-label">Chức năng</p>

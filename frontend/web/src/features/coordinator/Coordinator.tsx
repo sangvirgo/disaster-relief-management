@@ -1944,7 +1944,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     </nav>
                     <MissionPlanner key={detail.id} anchor={detail} deliveryPriority={pendingDelivery ? deliveryPriority : undefined}
                       step={dispatchStep} revision={detailRevision}
-                      onContinue={() => changeDispatchStep('team')} candidates={candidates?.items ?? null}
+                      onContinue={() => changeDispatchStep('team')} onEditSos={() => changeDispatchStep('sos')} candidates={candidates?.items ?? null}
                       onOffered={done} onRouteChange={setRoutePick} onStale={refreshAfterConflict} />
                   </>}
                   {(dispatchStep === 'team' || Boolean(detail.active_missions?.items.length)) && <section className="dispatch-team-selection" aria-labelledby={`${dispatchFieldsId}-heading`}>

@@ -15,6 +15,7 @@ import { RequestEvidencePanel } from './RequestEvidencePanel';
 import { verifyAndPrioritize } from './verificationPriority';
 import type { EvidenceMedia } from '../../components/EvidenceGallery';
 import { MissionRouteMap } from '../../maps/MissionRouteMap';
+import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { HeatmapPanel } from './HeatmapPanel';
 import { label, timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
@@ -107,6 +108,7 @@ export function MissionPlanner<T extends RouteTeam>({
   onStale,
   step,
   onContinue,
+  onEditSos,
   revision,
 }: {
   onStale: () => void;
@@ -117,6 +119,7 @@ export function MissionPlanner<T extends RouteTeam>({
   onRouteChange: (route: RoutePick<T> | null) => void;
   step: 'sos' | 'team';
   onContinue: () => void;
+  onEditSos: () => void;
   revision: number;
 }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
@@ -504,6 +507,7 @@ export function MissionPlanner<T extends RouteTeam>({
         <PreparedMissionDialog
           id={draftId}
           onClose={() => setDraftId('')}
+          onEditSos={() => { setDraftId(''); onEditSos(); }}
           onStale={() => { setRefresh(value => value + 1); onStale(); }}
           onOffered={() => {
             setDraftId('');
@@ -754,11 +758,13 @@ export function PreparedMissionDialog({
   onClose,
   onOffered,
   onStale,
+  onEditSos,
 }: {
   id: string;
   onClose: () => void;
   onOffered: () => void;
   onStale?: () => void;
+  onEditSos?: () => void;
 }) {
   const [draft, setDraft] = useState<PreparedMission | null>(null);
   const [error, setError] = useState('');
@@ -840,13 +846,17 @@ export function PreparedMissionDialog({
             <strong>{invalidP1Draft(draft) ? 'Cần chọn lại nhóm' : draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
           </p>
           {invalidP1Draft(draft) && <p role="alert" className="notice warning">{errors.ROUTE_GROUP_P1_LIMIT}</p>}
-          {draft.status === 'FAILED' && (
-            <p className="notice warning">
+          {draft.status === 'FAILED' && (<>
+            <p className="notice warning" role="alert">
               {draft.route && 'Đã lưu tuyến đường. '}
               {errors[draft.error_code || ''] ||
                 'Chưa chuẩn bị được tuyến. Vui lòng kiểm tra hồ sơ và thử lại.'}
             </p>
-          )}
+            {draft.error_code === 'ROUTE_GROUP_TOO_WIDE' && <p>Bớt những SOS xa nhau hoặc chọn điều phối riêng cho SOS đang xem.</p>}
+            <div className="prepared-mission-actions">
+              <button type="button" className="button secondary" onClick={onEditSos ?? onClose}>{onEditSos ? 'Quay lại chọn SOS' : 'Về điều phối'}</button>
+            </div>
+          </>)}
           {(['QUEUED', 'COMPUTING'].includes(draft.status) || draft.auto_offer && draft.status === 'READY') && (
             <div className="route-wait" role="status">
               <div className="route-wait__eyes" aria-hidden="true">
@@ -857,13 +867,19 @@ export function PreparedMissionDialog({
               <p>{draft.auto_offer ? 'Đang chuẩn bị tuyến và giao nhiệm vụ…' : 'Đang chuẩn bị tuyến nhiệm vụ…'}</p>
             </div>
           )}
-          {draft.route && (
-            <>
-              {draft.route.stops.some(s => s.deferred_supply) && <p className="route-supply-note">
+          <div className="prepared-mission-workspace">
+          <div className="mission-route-workspace">
+            <section className="prepared-mission-requests">
+              <h3 className="section-heading">SOS trong nhiệm vụ</h3>
+              {draft.route?.stops.some(s => s.deferred_supply) && <p className="route-supply-note">
                 <strong>Cứu người trước</strong> · Giao hàng sau cho {draft.route.stops.filter(s => s.deferred_supply).map(s => s.tracking_code).join(', ')}.
               </p>}
-              <MissionRouteMap route={draft.route} />
-              <p>
+              <DetailRecordTable recordKey={draft.id} columns={['Mã SOS', 'Mức ưu tiên']} compact={[0, 1]} noun="SOS"
+                empty="Chưa có SOS." rows={draft.requests.map(request => ({ id: request.id, cells: [request.tracking_code, request.priority || '—'] }))} />
+            </section>
+            {draft.route && <section className="mission-route-map mission-map-details">
+              <h4>Bản đồ tuyến dự kiến</h4>
+              <p className="muted">
                 {(draft.route.distance_m / 1000).toLocaleString('vi-VN', {
                   maximumFractionDigits: 1,
                 })}{' '}
@@ -872,8 +888,10 @@ export function PreparedMissionDialog({
                   ? 'Có ghé kho lấy hàng'
                   : 'Không có điểm lấy hàng'}
               </p>
-            </>
-          )}
+              <MissionRouteMap route={draft.route} />
+            </section>}
+          </div>
+          </div>
           <div className="prepared-mission-actions">
           {draft.status === 'READY' && !draft.auto_offer && !invalidP1Draft(draft) && (
             <button
