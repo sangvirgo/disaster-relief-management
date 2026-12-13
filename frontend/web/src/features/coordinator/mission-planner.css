@@ -89,14 +89,23 @@
 .mission-next-stop>p.muted {font-size:12px;color:#64748b;}
 .mission-map-legend {display:flex;flex-wrap:wrap;gap:16px;font-size:12px;}
 dialog.record-detail-dialog.prepared-mission-dialog {width:min(1040px,calc(100vw - 32px));}
-.mission-itinerary .workspace-table {table-layout:fixed;width:100%;min-width:740px;}
-.mission-itinerary .workspace-table :is(th,td) {vertical-align:top;white-space:normal;overflow-wrap:break-word;}
-.mission-itinerary .workspace-table :is(th,td):nth-child(1) {width:64px;min-width:0;}
-.mission-itinerary .workspace-table :is(th,td):nth-child(2) {width:122px;}
-.mission-itinerary .workspace-table :is(th,td):nth-child(3) {width:80px;}
-.mission-itinerary .workspace-table :is(th,td):nth-child(4) {width:110px;}
-.mission-itinerary .workspace-table :is(th,td):nth-child(5) {width:178px;}
-.mission-itinerary .workspace-table :is(th,td):last-child {width:auto;white-space:normal;}
+.mission-itinerary .workspace-table { table-layout: fixed; width: 100%; min-width: 680px; }
+.mission-itinerary .workspace-table :is(th, td) { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.mission-itinerary .workspace-table > thead th { box-sizing: border-box; }
+@media (min-width: 641px) {
+  .mission-itinerary .workspace-table > thead th:nth-child(1) { width: 8%; }
+  .mission-itinerary .workspace-table > thead th:nth-child(2) { width: 17%; }
+  .mission-itinerary .workspace-table > thead th:nth-child(3) { width: 10%; }
+  .mission-itinerary .workspace-table > thead th:nth-child(4) { width: 18%; }
+  .mission-itinerary .workspace-table > thead th:nth-child(5) { width: 27%; }
+  .mission-itinerary .workspace-table > thead th:nth-child(6) { width: 20%; }
+}
+@media (max-width: 640px) {
+  .mission-itinerary .workspace-table.responsive-table > thead > tr > th:nth-child(1) { width: 25%; }
+  .mission-itinerary .workspace-table.responsive-table > thead > tr > th:nth-child(2) { width: 23%; }
+  .mission-itinerary .workspace-table.responsive-table > thead > tr > th:nth-child(3) { width: 32%; }
+  .mission-itinerary .workspace-table.responsive-table > thead > tr > th:nth-child(4) { width: 20%; }
+}
 @media(max-width:600px){.mission-progress__heading{align-items:flex-start;flex-direction:column;}.mission-progress__legend{display:grid;grid-template-columns:1fr 1fr;}}
 
 .mission-planner__direct {
