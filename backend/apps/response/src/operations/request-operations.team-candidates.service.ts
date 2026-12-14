@@ -18,6 +18,7 @@ interface TeamCandidateRow extends TeamRow {
   recent_missions_24h: number;
   recent_missions_7d: number;
   recent_history: Array<Record<string, unknown>>;
+  declined_for_request: boolean;
 }
 
 @Injectable()
@@ -65,6 +66,11 @@ export class RequestOperationsTeamCandidatesService {
                 statement_timestamp() AS query_time
            FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
           WHERE r.id=$1
+       ), declines AS (
+         SELECT DISTINCT m.team_id
+           FROM assistance_request r JOIN mission_request_projection m
+             ON m.request_id=r.id AND m.work_cycle=r.work_cycle
+          WHERE r.id=ANY($3::uuid[]) AND m.parent_status='DECLINED'
        ), eligible AS (
          SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
                 t.version,t.created_at,leader.user_id AS leader_id,leader.leader_phone,
@@ -75,8 +81,10 @@ export class RequestOperationsTeamCandidatesService {
                 p.team_id AS position_team_id,p.captured_at,p.location AS position_location,q.request_location,q.query_time,
                 CASE WHEN p.captured_at BETWEEN q.query_time-interval '30 minutes' AND q.query_time
                      THEN ST_Distance(q.request_location,p.location) END AS distance_m,
-                recent.recent_missions_24h,recent.recent_missions_7d,recent.recent_history
+                recent.recent_missions_24h,recent.recent_missions_7d,recent.recent_history,
+                declines.team_id IS NOT NULL AS declined_for_request
            FROM rescue_team t CROSS JOIN target q
+           LEFT JOIN declines ON declines.team_id=t.id
            LEFT JOIN team_member leader ON leader.team_id=t.id AND leader.member_role='LEADER' AND leader.left_at IS NULL
            LEFT JOIN team_position p ON p.team_id=t.id
            LEFT JOIN LATERAL (
@@ -115,16 +123,19 @@ export class RequestOperationsTeamCandidatesService {
                                                 WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code))
        )
        SELECT id,name,team_kind,reporting_mode,external_contact_note,contact_phone,availability,status,version,created_at,
-              skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history,leader_id,leader_phone
+              skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history,leader_id,leader_phone,
+              declined_for_request
          FROM eligible
         WHERE position_team_id IS NULL
            OR captured_at < query_time-interval '30 minutes' OR captured_at > query_time
            OR (captured_at >= query_time-interval '30 minutes' AND captured_at <= query_time
                AND ST_DWithin(request_location,position_location,$2::float8))`,
-      [source.id, radiusM],
+      [source.id, radiusM, [anchor.id, ...group.map(row => row.id)]],
     ) as TeamCandidateRow[];
 
-    const eligibleRows = rows.filter((row) => row.distance_m !== null);
+    const eligibleRows = rows.filter((row): row is TeamCandidateRow & { distance_m: number } => row.distance_m !== null);
+    const preferApp = [effectiveAnchor, ...group].every(row => !row.needs_rescue && row.needs_relief_supplies) &&
+      eligibleRows.some(row => row.reporting_mode === 'APP' && !row.declined_for_request) && await this.hasCampaignStock(source.id);
     const leaderIds = includeLeaders ? [...new Set(eligibleRows.flatMap(row => row.leader_id ? [row.leader_id] : []))] : [];
     const leaderNames = new Map<string, string>();
     for (let offset = 0; offset < leaderIds.length; offset += 100) {
@@ -134,13 +145,13 @@ export class RequestOperationsTeamCandidatesService {
         }
       } catch { /* A profile lookup failure must not block dispatch. */ }
     }
-    const items = rankTeamCandidates(eligibleRows.filter((row): row is TeamCandidateRow & { distance_m: number } => row.distance_m !== null)
-      .map((row) => ({ ...row, distance_m: Number(row.distance_m), recent_missions_24h: Number(row.recent_missions_24h), recent_missions_7d: Number(row.recent_missions_7d) })), toleranceM)
+    const items = rankTeamCandidates(eligibleRows
+      .map((row) => ({ ...row, distance_m: Number(row.distance_m), recent_missions_24h: Number(row.recent_missions_24h), recent_missions_7d: Number(row.recent_missions_7d) })), toleranceM, preferApp)
       .map((row) => ({
         team: teamView(row, false, true, includeLeaders, false), distance_m: Number(row.distance_m.toFixed(1)), position_age_s: row.position_age_s,
         accuracy_m: row.position_accuracy_m === null ? null : Number(row.position_accuracy_m),
         recent_missions_24h: row.recent_missions_24h, has_active_work: false, in_band: row.in_band, suggested: row.suggested,
-        fit_score: fitScore(row),
+        fit_score: fitScore(row), declined_for_request: row.declined_for_request,
         ...(includeLeaders ? {
           leader_name: row.leader_id ? leaderNames.get(row.leader_id) ?? null : null,
           leader_phone: row.leader_phone,
@@ -151,24 +162,21 @@ export class RequestOperationsTeamCandidatesService {
       team: teamView(row, false, true), distance_m: null, position_age_s: row.position_age_s,
       accuracy_m: row.position_accuracy_m === null ? null : Number(row.position_accuracy_m),
       recent_missions_24h: Number(row.recent_missions_24h), has_active_work: false, in_band: false, suggested: false,
-      recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [],
+      recent_missions_7d: Number(row.recent_missions_7d), recent_history: row.recent_history ?? [], declined_for_request: row.declined_for_request,
     }));
-    // The suggestion goes to a team with an account in the system; outside teams are the fallback when none is eligible.
-    const suggestedIndex = Math.max(0, items.findIndex(item => item.team.reporting_mode === 'APP'));
-    items.forEach((item, index) => { item.suggested = index === suggestedIndex; });
-    if (!source.needs_rescue && source.needs_relief_supplies && items.some(item => item.team.reporting_mode === 'APP')) {
-      try {
-        const token = await this.sessions.serviceToken('logistics');
-        const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
-        const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/requests/${source.id}/stock-available`, {
-          headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000),
-        });
-        if (response.ok && ((await response.json()) as { available?: boolean }).available) {
-          items.sort((a, b) => Number(b.team.reporting_mode === 'APP') - Number(a.team.reporting_mode === 'APP'));
-          items.forEach((item, index) => { item.suggested = index === 0; });
-        }
-      } catch { /* Suggestions remain advisory; a stock lookup must not hide eligible teams. */ }
-    }
     return { parameters, items, unknown_position: unknownPosition };
+  }
+
+  private async hasCampaignStock(requestId: string): Promise<boolean> {
+    try {
+      const token = await this.sessions.serviceToken('logistics');
+      const base = process.env.LOGISTICS_BASE_URL || 'http://logistics-api:3003';
+      const response = await fetch(`${base}/api/v1/logistics/internal/mission-routing/requests/${requestId}/stock-available`, {
+        headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(2000),
+      });
+      return response.ok && ((await response.json()) as { available?: boolean }).available === true;
+    } catch {
+      return false;
+    }
   }
 }

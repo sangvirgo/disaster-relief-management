@@ -68,8 +68,8 @@ export class RequestOperationsService {
     return this.teamCandidatesService.list(requestId, query, request, includeLeaders);
   }
 
-  async teamCandidatesForSession(requestId: string, session: ReporterSession, deliveryPriority?: string) {
-    return this.teamCandidatesService.listForSession(requestId, deliveryPriority ? { delivery_priority: deliveryPriority } : {}, session);
+  async teamCandidatesForSession(requestId: string, session: ReporterSession, query: TeamCandidatesQueryDto) {
+    return this.teamCandidatesService.listForSession(requestId, query, session);
   }
 
   async duplicateCandidates(requestId: string, request: Request): Promise<Record<string, unknown>> {

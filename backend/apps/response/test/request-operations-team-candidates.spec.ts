@@ -1,4 +1,6 @@
+import { jest } from '@jest/globals';
 import { dispatchReference, fitScore, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
+import { RequestOperationsTeamCandidatesService } from '../src/operations/request-operations.team-candidates.service';
 
 function candidate(id: string, distance_m: number, recent_missions_24h: number) {
   return { id, distance_m, recent_missions_24h };
@@ -87,6 +89,16 @@ describe('rankTeamCandidates', () => {
   it('suggests nobody when there are no fresh in-radius candidates', () => {
     expect(rankTeamCandidates([], 2_000)).toEqual([]);
   });
+
+  it('recalculates the P2 band without the declining team and preserves that team’s fit score', () => {
+    const declined = { ...candidate('declined', 200, 0), declined_for_request: true };
+    const result = rankTeamCandidates([declined, candidate('busy', 1_000, 5), candidate('ready', 1_400, 0)], 500);
+    expect(result.map(row => [row.id, row.suggested, row.in_band])).toEqual([
+      ['ready', true, true], ['busy', false, true], ['declined', false, false],
+    ]);
+    expect(fitScore(result[2]!)).toBe(fitScore(declined));
+    expect(rankTeamCandidates([declined], 500)[0]?.suggested).toBe(false);
+  });
 });
 
 describe('fitScore', () => {
@@ -120,7 +132,6 @@ describe('dispatchReference', () => {
 });
 
 it('returns the external team phone separately from the roster leader name and phone for staff dispatch', async () => {
-  const { RequestOperationsTeamCandidatesService } = await import('../src/operations/request-operations.team-candidates.service');
   const rows = [{ id: 'team', name: 'Đội ngoài', reporting_mode: 'COORDINATOR', distance_m: 900,
     contact_phone: '0912345678', leader_id: 'leader', leader_phone: '0987654321', recent_missions_24h: 0,
     recent_missions_7d: 0, recent_history: [], position_age_s: 5, position_source: 'COORDINATOR_REPORTED' }];
@@ -134,4 +145,32 @@ it('returns the external team phone separately from the roster leader name and p
   })]);
   const internal = await service.list('sos', {}, {} as never);
   expect((internal.items as { team: object }[])[0].team).not.toHaveProperty('contact_phone');
+});
+
+it.each([
+  { rescue: true, supply: false, stock: false, declaredDecline: false, expected: 'outside' },
+  { rescue: true, supply: false, stock: false, declaredDecline: true, expected: 'app' },
+  { rescue: false, supply: true, stock: true, declaredDecline: false, expected: 'app' },
+  { rescue: false, supply: true, stock: false, declaredDecline: false, expected: 'outside' },
+])('uses the scope of the selected SOS and the supply exception for $expected', async ({ rescue, supply, stock, declaredDecline, expected }) => {
+  const rows = [
+    { ...candidate('outside', 500, 2), reporting_mode: 'COORDINATOR', declined_for_request: declaredDecline },
+    { ...candidate('app', 4_000, 0), reporting_mode: 'APP', declined_for_request: false },
+  ];
+  const query = jest.fn(async (_sql: string, _params: unknown[]) => rows);
+  const staffRequest = async (_db: unknown, id: string) => ({ id, priority: id === 'urgent' ? 'P1' : 'P3', campaign_id: 'campaign',
+    incident_category_code: 'FLOOD', needs_rescue: rescue, needs_relief_supplies: supply });
+  const service = new RequestOperationsTeamCandidatesService({ query } as never, { serviceToken: async () => 'token' } as never, { staffRequest } as never);
+  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ available: stock }) } as Response);
+  try {
+    const result = await service.listForSession('anchor', { group_ids: ['urgent'] }, {} as never);
+    expect(result.items).toEqual([expect.objectContaining({ team: expect.objectContaining({ id: expected }), suggested: true }),
+      expect.objectContaining({ suggested: false })]);
+    expect(result.items).toContainEqual(expect.objectContaining({ team: expect.objectContaining({ id: 'outside' }), declined_for_request: declaredDecline }));
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("m.parent_status='DECLINED'"), ['urgent', 10_000, ['anchor', 'urgent']]);
+    expect(query.mock.calls[0]?.[0]).toContain('m.work_cycle=r.work_cycle');
+    expect(fetch).toHaveBeenCalledTimes(supply ? 1 : 0);
+  } finally {
+    fetch.mockRestore();
+  }
 });

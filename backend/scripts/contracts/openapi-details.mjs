@@ -1850,11 +1850,12 @@ export function applyOpenApiDetails(document, service) {
     for (const name of ['TeamCandidate', 'UnknownPositionTeamCandidate']) {
       const schema = document.components.schemas[name];
       if (schema) {
-        schema.required = [...new Set([...(schema.required ?? []), 'recent_missions_7d', 'recent_history'])];
+        schema.required = [...new Set([...(schema.required ?? []), 'recent_missions_7d', 'recent_history', 'declined_for_request'])];
         schema.properties = {
           ...schema.properties,
           recent_missions_7d: { type: 'integer', minimum: 0 },
           recent_history: recentHistory,
+          declined_for_request: { type: 'boolean', description: 'The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible.' },
         };
       }
     }

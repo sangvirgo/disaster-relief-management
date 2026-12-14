@@ -26,10 +26,6 @@ export function blockedBySecondP1(group: Prioritized[], candidate: Prioritized) 
   return candidate.priority === 'P1' && group.some(stop => stop.priority === 'P1');
 }
 
-export function rankDispatchCandidates<T extends { team: { reporting_mode: string } }>(teams: T[]): T[] {
-  return [...teams].sort((a, b) => Number(b.team.reporting_mode === 'APP') - Number(a.team.reporting_mode === 'APP'));
-}
-
 // Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
 const MAX_APPROX_PAIR_M = 2_000 + 160;
 

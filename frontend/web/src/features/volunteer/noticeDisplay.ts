@@ -9,6 +9,7 @@ const noticeNames: Record<string, string> = {
   MISSION_OFFER_OVERDUE: 'Nhiệm vụ chờ nhận quá lâu',
   MISSION_OVERDUE: 'Nhiệm vụ cần chú ý',
   MISSION_ACCEPTED: 'Nhiệm vụ đã được nhận',
+  MISSION_DECLINED: 'Đội đã từ chối nhiệm vụ',
   REQUEST_UPDATED: 'Yêu cầu đã cập nhật',
   REQUEST_STATUS_CHANGED: 'Trạng thái SOS đã thay đổi',
   REQUEST_OVERDUE: 'SOS cần được xử lý sớm',

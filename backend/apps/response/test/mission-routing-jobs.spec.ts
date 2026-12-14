@@ -109,7 +109,9 @@ describe('durable route jobs', () => {
     expect(calls.some((sql) => sql.includes("SET status='READY'"))).toBe(false);
   });
   it('offers a saved automatic draft using the owner’s current grants without recalculating its route', async () => {
-    const saved = { ...draft, version: 2, status: 'READY', input: { ...draft.input, auto_offer: true } };
+    const saved = { ...draft, version: 2, status: 'READY', input: { ...draft.input, auto_offer: true,
+      requests: [...draft.input.requests, { ...draft.input.requests[0]!, id: 'second', priority: 'P2' }],
+    } };
     const sessions = { requestCoordinatorGrants: jest.fn(async () => [
       { user_id: 'other', role_code: 'COORDINATOR', scope_type: 'SYSTEM', campaign_id: null },
       { user_id: 'owner', role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: 'campaign' },
@@ -120,12 +122,14 @@ describe('durable route jobs', () => {
     });
     const route = jest.fn();
     const execute = jest.fn(async () => ({ value: { id: 'mission' }, replay: true }));
+    const teamCandidatesForSession = jest.fn(async () => ({ items: [{ team: { id: 'team' }, suggested: true }] }));
     const service = new MissionRoutingService(
       { query: load } as never, sessions as never, { execute } as never, { route } as never,
-      { teamCandidatesForSession: jest.fn(async () => ({ items: [{ team: { id: 'team', reporting_mode: 'APP' }, suggested: true }] })) } as never,
+      { teamCandidatesForSession } as never,
       {} as never, {} as never, {} as never, {} as never,
     );
     await service.tick();
+    expect(teamCandidatesForSession).toHaveBeenCalledWith('sos', expect.objectContaining({ userId: 'owner' }), { group_ids: ['second'] });
     expect(sessions.requestCoordinatorGrants).toHaveBeenCalledWith('campaign');
     expect(execute).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       command: 'response.draft.offer', key: 'draft', scopeKey: 'response.draft:draft:owner',

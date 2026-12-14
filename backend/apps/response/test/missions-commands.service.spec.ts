@@ -87,6 +87,30 @@ describe('Single-mission transitions while the team holds issued goods', () => {
 });
 
 describe('MissionsCommandsService UPDATE RETURNING handling', () => {
+  it('records a decline, notifies the coordinator and returns an unassigned SOS to TRIAGED', async () => {
+    const mission = { id: missionId, request_id: requestId, team_id: teamId, work_cycle: 1, status: 'OFFERED', version: 1,
+      created_at: '2026-12-14T00:00:00.000Z', coordinator_user_id: coordinatorId };
+    const query = jest.fn(async (sql: string, _params?: unknown[]) => {
+      if (sql.startsWith('SELECT campaign_id FROM assistance_request')) return [{ campaign_id: null }];
+      if (sql.includes('FROM assistance_request WHERE id=$1 FOR UPDATE')) return [{
+        id: requestId, campaign_id: null, status: 'DISPATCHED', version: 4, work_cycle: 1,
+      }];
+      if (sql.includes('FROM rescue_team')) return [{ id: teamId, status: 'ACTIVE' }];
+      if (sql.includes('FROM team_member')) return [{ allowed: 1 }];
+      if (sql.includes('FROM mission WHERE')) return [mission];
+      if (sql.startsWith('UPDATE mission')) return [[{ ...mission, status: 'DECLINED', version: 2 }], 1];
+      if (sql.startsWith('UPDATE assistance_request')) return [[{ id: requestId }], 1];
+      return [];
+    });
+    const reason = 'Đội chưa đủ người để triển khai.';
+    await expect(service().changeInTransaction({ query }, missionId, requestId, teamId, 1,
+      { userId: 'leader' }, { command: 'decline', mode: 'LEADER', target: 'DECLINED', reason }))
+      .resolves.toMatchObject({ value: { status: 'DECLINED', version: 2 } });
+    expect(query.mock.calls).toContainEqual([expect.stringContaining('INSERT INTO mission_event'), expect.arrayContaining(['DECLINED', reason])]);
+    expect(query.mock.calls).toContainEqual([expect.stringContaining("'MISSION_DECLINED'"), [coordinatorId, missionId, 2, requestId]]);
+    expect(query.mock.calls).toContainEqual([expect.stringContaining('UPDATE assistance_request SET status='), [requestId, 'TRIAGED', 4]]);
+  });
+
   it('denies campaign-only mission assignment for an unassigned request', async () => {
     const query = jest.fn(async (sql: string) => {
       if (sql === 'SELECT campaign_id FROM assistance_request WHERE id=$1') return [{ campaign_id: null }];

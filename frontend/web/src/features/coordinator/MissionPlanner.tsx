@@ -772,6 +772,7 @@ export function PreparedMissionDialog({
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const openedMission = useRef('');
+  const refreshedConflict = useRef('');
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -808,6 +809,14 @@ export function PreparedMissionDialog({
       openMission(draft.mission_id);
     }
   }, [draft]);
+
+  useEffect(() => {
+    if (!draft?.auto_offer || draft.status !== 'FAILED' || !dispatchRefreshCodes.includes(draft.error_code ?? '')) return;
+    const revision = `${draft.id}:${draft.version}`;
+    if (refreshedConflict.current === revision) return;
+    refreshedConflict.current = revision;
+    onStale?.();
+  }, [draft, onStale]);
 
   async function act(kind: 'offer') {
     if (!draft || busy) return;

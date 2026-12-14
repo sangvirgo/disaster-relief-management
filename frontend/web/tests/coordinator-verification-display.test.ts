@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { reportModeLabel, ruleSuggestedPriority } from '../src/features/coordinator/verificationDisplay.ts';
-import { rankDispatchCandidates } from '../src/features/coordinator/dispatchRules.ts';
 
 const coordinator = readFileSync(new URL('../src/features/coordinator/Coordinator.tsx', import.meta.url), 'utf8');
 const externalTeams = readFileSync(new URL('../src/features/coordinator/ExternalTeamsPanel.tsx', import.meta.url), 'utf8');
@@ -25,7 +24,7 @@ test('duplicate confirmation contains the reason and target in one dialog', () =
 
 test('the route-and-dispatch button submits automatic offering for either team reporting mode', () => {
   assert.match(coordinator, /Tính tuyến và giao/u);
-  assert.match(coordinator, /rankedCandidates = rankDispatchCandidates\(dispatchCandidates \?\? \[\]\)/u);
+  assert.match(coordinator, /rankedCandidates = dispatchCandidates \?\? \[\]/u);
   assert.match(planner, /if \(team\.suggested\) void create\(team\)/u);
   assert.match(planner, /auto_offer: true/u);
   assert.match(planner, /draft.status === 'READY' && !draft.auto_offer/u);
@@ -41,10 +40,12 @@ test('the shared team list filters by reporting mode and pages the external dire
   assert.doesNotMatch(coordinator, /<ExternalTeamsPanel/u);
 });
 
-test('the shared team list puts app teams first and preserves server order within each reporting mode', () => {
-  const teams = ['COORDINATOR', 'APP', 'COORDINATOR', 'APP'].map((reporting_mode, id) => ({ id, team: { reporting_mode } }));
-  assert.deepEqual(rankDispatchCandidates(teams).map(({ id }) => id), [1, 3, 0, 2]);
-  assert.deepEqual(teams.map(({ id }) => id), [0, 1, 2, 3]);
+test('reassignment uses the server suggestion and keeps previously declining teams visible', () => {
+  assert.match(coordinator, /rankedCandidates\.find\(candidate => candidate\.suggested\)/u);
+  assert.match(coordinator, /candidate\.declined_for_request && <small/u);
+  assert.match(coordinator, /Chưa có đội thay thế phù hợp/u);
+  assert.match(planner, /draft\.status !== 'FAILED' \|\| !dispatchRefreshCodes\.includes\(draft\.error_code/u);
+  assert.match(planner, /refreshedConflict\.current = revision;\s*onStale\?\.\(\);/u);
 });
 
 import * as state from '../src/features/coordinator/verificationDisplay.ts';

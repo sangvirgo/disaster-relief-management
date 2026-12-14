@@ -19,6 +19,7 @@ import { RequestOperationsService } from '../operations/request-operations.servi
 import { dispatchReference } from '../operations/request-operations.team-candidates.helpers';
 import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { MissionsCommandsService } from './missions-commands.service';
+import { notifyMissionDeclined } from './missions.helpers';
 import { RequestResolutionService } from '../resolution/request-resolution.service';
 import { RoadRouter } from './road-router';
 import { groupDiameterM, type RoutePoint } from './route-optimizer';
@@ -250,7 +251,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     try {
       const snapshots = await this.snapshot(dto.request_ids, session, dto.anchor_request_id, dto.delivery_priority);
       rankId = routeReference(snapshots, dto.anchor_request_id);
-      suggestedTeamId = await this.suggestedTeam(rankId, dto.team_id, session, rankId === dto.anchor_request_id ? dto.delivery_priority : undefined);
+      suggestedTeamId = await this.suggestedTeam(dto.anchor_request_id, dto.request_ids, dto.team_id, session, dto.delivery_priority);
     } catch (cause) {
       rankingError = cause;
     }
@@ -309,12 +310,18 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async suggestedTeam(rankId: string, teamId: string, session: ReporterSession, deliveryPriority?: string): Promise<string | null> {
-    const candidates = await this.operations.teamCandidatesForSession(rankId, session, deliveryPriority) as {
+  private async suggestedTeam(anchorId: string, requestIds: string[], teamId: string, session: ReporterSession, deliveryPriority?: string): Promise<string | null> {
+    const candidates = await this.operations.teamCandidatesForSession(anchorId, session, {
+      group_ids: requestIds.filter(id => id !== anchorId),
+      ...(deliveryPriority ? { delivery_priority: deliveryPriority } : {}),
+    }) as {
       items: Array<{ team: { id: string }; suggested: boolean }>;
     };
-    if (!candidates.items.some(({ team }) => team.id === teamId))
+    if (!candidates.items.some(({ team }) => team.id === teamId)) {
+      const busy = await this.db.query(`SELECT 1 FROM mission WHERE team_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`, [teamId]);
+      if (busy.length) throw new AppError('TEAM_BUSY', { status: 409 });
       throw new AppError('TEAM_NOT_ELIGIBLE', { status: 409 });
+    }
     return candidates.items.find(({ suggested }) => suggested)?.team.id ?? null;
   }
 
@@ -606,8 +613,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     let rankingError: unknown;
     if (preview.status === 'READY') {
       try {
-        suggestedTeamId = await this.suggestedTeam(rankId, preview.team_id, session,
-          rankId === preview.anchor_request_id ? preview.input.delivery_priority : undefined);
+        suggestedTeamId = await this.suggestedTeam(preview.anchor_request_id, plannedRequests.map(row => row.id),
+          preview.team_id, session, preview.input.delivery_priority);
       } catch (cause) {
         rankingError = cause;
       }
@@ -985,7 +992,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           WHERE mission_id=$1 AND status NOT IN ('COMPLETED','FAILED','CANCELLED')`,
             [id],
           );
-        const [updated] = returnedRows(
+        const [updated] = returnedRows<{ id: string; status: string; version: number }>(
           await manager.query('UPDATE mission SET status=$2,version=version+1 WHERE id=$1 RETURNING id,status,version', [id, next]),
         );
         if (dto.action === 'ACCEPT') {
@@ -1005,7 +1012,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
               `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
                VALUES ($1,$2,$3,'MISSION_ACCEPTED',jsonb_build_object('text_code','MISSION_ACCEPTED','mission_id',$2::uuid,'request_id',$4::uuid))
                ON CONFLICT DO NOTHING`,
-              [recipient, id, Number((updated as { version: number }).version), mission.request_id],
+              [recipient, id, Number(updated!.version), mission.request_id],
             );
           }
         }
@@ -1014,8 +1021,11 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
              VALUES ($1,$2,$3,'MISSION_FAILED',jsonb_build_object('text_code','MISSION_FAILED','mission_id',$2::uuid,'request_id',$4::uuid))
              ON CONFLICT DO NOTHING`,
-            [mission.coordinator_user_id, id, Number((updated as { version: number }).version), failedStopRequestId],
+            [mission.coordinator_user_id, id, Number(updated!.version), failedStopRequestId],
           );
+        }
+        if (dto.action === 'DECLINE') {
+          await notifyMissionDeclined(manager, mission.coordinator_user_id, id, Number(updated!.version), mission.request_id);
         }
         await manager.query(
           `INSERT INTO mission_event(mission_id,actor_user_id,from_status,to_status,recorded_basis,reported_by,reason,outcome_note)

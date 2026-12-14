@@ -24130,7 +24130,8 @@
           "in_band",
           "suggested",
           "recent_missions_7d",
-          "recent_history"
+          "recent_history",
+          "declined_for_request"
         ],
         "properties": {
           "team": {
@@ -24263,6 +24264,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100
+          },
+          "declined_for_request": {
+            "type": "boolean",
+            "description": "The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible."
           }
         },
         "additionalProperties": false
@@ -24279,7 +24284,8 @@
           "in_band",
           "suggested",
           "recent_missions_7d",
-          "recent_history"
+          "recent_history",
+          "declined_for_request"
         ],
         "properties": {
           "team": {
@@ -24384,6 +24390,10 @@
                 }
               }
             }
+          },
+          "declined_for_request": {
+            "type": "boolean",
+            "description": "The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible."
           }
         },
         "additionalProperties": false

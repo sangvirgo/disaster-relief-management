@@ -12,7 +12,7 @@ import { hasPendingSupplement } from '../operations/request-operations.verificat
 import { RequestClaimGuard } from '../operations/request-claims.guard';
 import { cleanText, checkVersion } from '../operations/request-operations.helpers';
 import { CreateMissionDto, MissionReasonDto, MissionTransitionDto, MissionVersionDto, RecordMissionOnBehalfDto } from './missions.dto';
-import { missionProgressStatus, missionTransitionAllowed, MissionStatus } from './missions.helpers';
+import { missionProgressStatus, missionTransitionAllowed, notifyMissionDeclined, MissionStatus } from './missions.helpers';
 import { canAccessRequest } from '../requests/request-scope';
 import { missionSupplyState } from './mission-supply-state';
 import { RequestResolutionService } from '../resolution/request-resolution.service';
@@ -373,6 +373,9 @@ export class MissionsCommandsService {
          ON CONFLICT DO NOTHING`,
         [mission.coordinator_user_id, missionId, Number(mission.version) + 1, requestId],
       );
+    }
+    if (change.target === 'DECLINED') {
+      await notifyMissionDeclined(manager, mission.coordinator_user_id, missionId, expectedVersion + 1, requestId);
     }
 
     await this.recomputeRequest(manager, request, session.userId, missionId);

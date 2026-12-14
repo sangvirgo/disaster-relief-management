@@ -8,7 +8,7 @@ import { Fragment, useId } from 'react';
 import { MissionPlanner, type RoutePick } from './MissionPlanner';
 import { missionCode } from './missionCode';
 import { missionSelectionReason } from './dispatchSelection';
-import { dispatchRefreshCodes, hasCompletedMissionInCycle, rankDispatchCandidates } from './dispatchRules';
+import { dispatchRefreshCodes, hasCompletedMissionInCycle } from './dispatchRules';
 import { hasCurrentFailureReview } from './missionFailureReview';
 import { RoutedMissionPanel } from './RoutedMissionPanel';
 import { MissionSupplyPanel } from '../supply/MissionSupplyPanel';
@@ -239,6 +239,7 @@ type Candidate = {
   }[];
   in_band: boolean;
   suggested: boolean;
+  declined_for_request?: boolean;
   fit_score?: number;
   leader_name?: string | null;
   leader_phone?: string | null;
@@ -1198,7 +1199,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     !['CANCELLED', 'DECLINED'].includes(m.status))?.id;
   const supplyMission = detail?.mission_history?.items.find(mission => mission.id === supplyMissionId);
   const dispatchCandidates = routePick ? routePick.items : candidates?.items;
-  const rankedCandidates = rankDispatchCandidates(dispatchCandidates ?? []);
+  const rankedCandidates = dispatchCandidates ?? [];
   const eligibleTeamIds = new Set(rankedCandidates.map(({ team }) => team.id));
   const waiting = routePick?.groupIds ? routePick.waiting : candidates?.unknown_position ?? [];
   const browseExternal = teamFilter === 'external-directory';
@@ -1217,7 +1218,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         : !team.position || team.position.age_s > 1800 ? 'Cần báo vị trí'
         : (team.distance_m ?? Infinity) > 10_000 ? 'Ngoài phạm vi 10 km' : 'Chưa đủ điều kiện giao',
     }))
-    : [...rankedCandidates, ...rankDispatchCandidates(waiting)]
+    : [...rankedCandidates, ...waiting]
       .filter(({ team }) => teamFilter === 'all' || team.reporting_mode === teamFilter)
       .filter(({ team }) => [team.name, team.external_contact_note, team.contact_phone].some(
         value => value?.toLocaleLowerCase('vi-VN').includes(teamSearch.trim().toLocaleLowerCase('vi-VN')),
@@ -1226,15 +1227,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     if (candidateOffset && dispatchCandidates && !browseExternal && Number(candidateOffset) >= listedCandidates.length)
       setCandidateOffset('');
   }, [candidateOffset, dispatchCandidates, listedCandidates.length, browseExternal, setCandidateOffset]);
-  const failedTeamIds = new Set((detail?.mission_history?.items ?? [])
-    .filter((m) => m.work_cycle === detail?.work_cycle && ['DECLINED', 'FAILED'].includes(m.status)).map((m) => m.team_id));
+  const hadDecline = rankedCandidates.some(candidate => candidate.declined_for_request) ||
+    detail?.mission_history?.items.some(mission => mission.work_cycle === detail.work_cycle && mission.status === 'DECLINED');
   const hasCompletedMissionInCurrentCycle = hasCompletedMissionInCycle(
     detail?.mission_history?.items ?? [], detail?.work_cycle,
     detail?.mission_history?.has_completed_mission_in_current_cycle ?? false,
   );
   const nextTeam = detail && detail.status === 'TRIAGED' && !detail.active_missions?.items.length &&
-    !hasCompletedMissionInCurrentCycle && !pendingSupplements.length && failedTeamIds.size > 0
-    ? dispatchCandidates?.find((candidate) => !failedTeamIds.has(candidate.team.id))
+    !hasCompletedMissionInCurrentCycle && !pendingSupplements.length && hadDecline
+    ? rankedCandidates.find(candidate => candidate.suggested)
     : undefined;
   const unreviewedFailures = detail?.mission_history?.items.filter(m => m.status === 'FAILED' &&
     m.work_cycle === detail.work_cycle && !hasCurrentFailureReview(m, detail.timeline.items)) ?? [];
@@ -1907,7 +1908,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 </div>
               )}
               {nextTeam && dispatchStep === 'team' && showTeamCandidates && <div className="notice warning next-team-banner" role="status">
-                <span>Đội trước đã từ chối hoặc không hoàn thành. Đội đề xuất tiếp theo: <strong>{nextTeam.team.name}</strong></span>
+                <span>Đội trước đã từ chối. Đội đề xuất tiếp theo: <strong>{nextTeam.team.name}</strong></span>
                 {routePick
                   ? <button type="button" className="button secondary small" disabled={routePick.busy} onClick={() => routePick.pick(nextTeam.team.id)}>{routePick.groupIds ? 'Tính tuyến và giao' : 'Giao nhiệm vụ'}</button>
                   : offerTeam(nextTeam)}
@@ -2004,13 +2005,16 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {browseExternal && externalDirectory.error && <p className="notice error" role="alert">{externalDirectory.error}</p>}
                   {teamListLoading && <p role="status">Đang tải đội…</p>}
                   {dispatchCandidates && !rankedCandidates.length && !browseExternal && <p className="notice warning">Chưa có đội đủ điều kiện. Đội cần sẵn sàng, đủ kỹ năng và có vị trí mới trong phạm vi 10 km.</p>}
+                  {!dispatchListLoading && rankedCandidates.length > 0 && rankedCandidates.every(candidate => candidate.declined_for_request) &&
+                    <p className="notice warning" role="status">Chưa có đội thay thế phù hợp.</p>}
                   {!teamListLoading && (browseExternal ? !externalDirectory.error : Boolean(dispatchCandidates)) && !listedCandidates.length && <p className="empty">Không có đội phù hợp với bộ lọc này.</p>}
                   {listedCandidates.length > 0 && <>
                   <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 7]} className="workspace-table dispatch-table">
                     <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Liên hệ</th><th scope="col">Điều kiện</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{(browseExternal ? listedCandidates : listedCandidates.slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE)).map((candidate) => {
                       const eligible = eligibleTeamIds.has(candidate.team.id);
-                      const failedHistory = detail.mission_history?.items.some((mission) => mission.team_id === candidate.team.id && ['DECLINED', 'FAILED'].includes(mission.status)) ?? false;
+                      const failedHistory = detail.mission_history?.items.some(mission => mission.team_id === candidate.team.id &&
+                        mission.work_cycle === detail.work_cycle && mission.status === 'FAILED');
                       const historyExpanded = expandedCandidateHistory === candidate.team.id;
                       const leadContact = dispatchLeadContact(candidate.team.reporting_mode, candidate.leader_name,
                         candidate.leader_phone, candidate.team.contact_phone);
@@ -2020,7 +2024,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         <strong>{candidate.team.name}</strong>
                         <small>{candidate.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống · tự lo vật tư' : 'Đội dùng ứng dụng'}</small>
                         {!candidate.leader_phone && <TeamPhone phone={candidate.team.contact_phone} />}
-                        {failedHistory && <small className="dispatch-team-warning">Đã từ chối hoặc chưa hoàn thành nhiệm vụ trong SOS này</small>}
+                        {candidate.declined_for_request && <small className="dispatch-team-warning">{routePick?.groupIds
+                          ? 'Đã từ chối một SOS trong tuyến này' : 'Đã từ chối SOS này'}</small>}
+                        {failedHistory && <small className="dispatch-team-warning">Chưa hoàn thành nhiệm vụ trong SOS này</small>}
                         {candidate.recent_history.length > 0 && <button type="button" className="dispatch-history-toggle"
                           aria-expanded={historyExpanded} onClick={() => setExpandedCandidateHistory(historyExpanded ? null : candidate.team.id)}>
                           {historyExpanded ? 'Ẩn lịch sử đội' : 'Xem ' + candidate.recent_history.length + ' nhiệm vụ gần đây'}

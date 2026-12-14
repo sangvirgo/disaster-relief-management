@@ -2772,6 +2772,8 @@ export interface components {
             /** @description Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS. */
             leader_phone?: string | null;
             fit_score?: number;
+            /** @description The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible. */
+            declined_for_request: boolean;
         };
         UnknownPositionTeamCandidate: {
             team: components["schemas"]["CandidateTeam"];
@@ -2799,6 +2801,8 @@ export interface components {
                 recorded_basis?: string | null;
                 reported_by?: string | null;
             }[];
+            /** @description The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible. */
+            declined_for_request: boolean;
         };
         TeamCandidateParameters: {
             radius_m: number;
