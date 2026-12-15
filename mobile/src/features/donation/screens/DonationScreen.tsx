@@ -6,14 +6,15 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
   Modal,
+  Platform,
   Image,
   RefreshControl,
   ScrollView,
   Switch,
-  Platform,
   Linking,
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
@@ -51,7 +52,7 @@ import { generateUUID, PendingDonationCommand, StorageService } from '../../../u
 import { MobileApiError, getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
 import { useAuthStore } from '../../../store/authStore';
-import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
+import { notifyInputFocused, type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import { THEME } from '../../../constants/theme';
 import { getPhoneFormatError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
 import { formatDonationQuantity as formatNumberVN, normalizeDonationQuantity } from '../donationQuantity';
@@ -189,7 +190,35 @@ export const DonationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const declareModalScrollRef = useRef<ScrollViewRef>(null);
   const declareModalScrollOffsetRef = useRef(0);
+  const declareBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [declareInputFocused, setDeclareInputFocused] = useState(false);
   useKeyboardAutoScroll(declareModalScrollRef, declareModalScrollOffsetRef, 24);
+
+  const handleDeclareInputFocus = useCallback(() => {
+    if (declareBlurTimerRef.current) {
+      clearTimeout(declareBlurTimerRef.current);
+      declareBlurTimerRef.current = null;
+    }
+    setDeclareInputFocused(true);
+    notifyInputFocused();
+  }, []);
+
+  const handleDeclareInputBlur = useCallback(() => {
+    if (declareBlurTimerRef.current) clearTimeout(declareBlurTimerRef.current);
+    declareBlurTimerRef.current = setTimeout(() => {
+      setDeclareInputFocused(false);
+      declareBlurTimerRef.current = null;
+    }, 50);
+  }, []);
+
+  const handleDeclareInputDone = useCallback(() => {
+    if (declareBlurTimerRef.current) {
+      clearTimeout(declareBlurTimerRef.current);
+      declareBlurTimerRef.current = null;
+    }
+    setDeclareInputFocused(false);
+    Keyboard.dismiss();
+  }, []);
   const { isAuthenticated, user } = useAuthStore();
   const actorId = user?.id ?? null;
 
@@ -2064,7 +2093,10 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 14 },
+              {
+                paddingBottom:
+                  Math.max(insets.bottom, 16) + 14 + (Platform.OS === 'android' && declareInputFocused ? 280 : 0),
+              },
             ]}
             onScroll={(event) => {
               declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -2088,6 +2120,8 @@ export const DonationScreen: React.FC = () => {
                 placeholder="Nguyễn Văn A"
                 placeholderTextColor={THEME.colors.text.muted}
                 value={donorName}
+                onFocus={handleDeclareInputFocus}
+                onSubmitEditing={handleDeclareInputDone}
                 onChangeText={(value) => {
                   setDonorName(value);
                   setDonationFormErrors((current) => ({
@@ -2096,6 +2130,7 @@ export const DonationScreen: React.FC = () => {
                   }));
                 }}
                 onBlur={() => {
+                  handleDeclareInputBlur();
                   setDonationFormErrors((current) => ({
                     ...current,
                     donorName: !donorName.trim()
@@ -2118,6 +2153,8 @@ export const DonationScreen: React.FC = () => {
                 placeholder="0912 345 678"
                 placeholderTextColor={THEME.colors.text.muted}
                 value={donorPhone}
+                onFocus={handleDeclareInputFocus}
+                onSubmitEditing={handleDeclareInputDone}
                 onChangeText={(value) => {
                   setDonorPhone(value);
                   setDonationFormErrors((current) => ({
@@ -2128,6 +2165,7 @@ export const DonationScreen: React.FC = () => {
                   }));
                 }}
                 onBlur={() => {
+                  handleDeclareInputBlur();
                   if (donorPhone.length > 32) setDonationFormErrors((current) => ({ ...current, donorPhone: 'Số điện thoại không được vượt quá 32 ký tự.' }));
                   else if (!normalizePhone(donorPhone)) setDonationFormErrors((current) => ({ ...current, donorPhone: 'Số điện thoại là bắt buộc.' }));
                   else setDonationFormErrors((current) => ({ ...current, donorPhone: getPhoneFormatError(donorPhone) }));
@@ -2199,8 +2237,11 @@ export const DonationScreen: React.FC = () => {
                         placeholderTextColor={THEME.colors.text.muted}
                         keyboardType="numeric"
                         value={isFulfilled ? '' : quantities[it.item_id] || ''}
+                        onFocus={handleDeclareInputFocus}
+                        onSubmitEditing={handleDeclareInputDone}
                         onChangeText={(value) => handleQuantityChange(it.item_id, value)}
                         onBlur={() => {
+                          handleDeclareInputBlur();
                           if (isFulfilled) return;
                           const value = quantities[it.item_id] || '';
                           const error = quantityFieldError(value, it.scale ?? 3);
