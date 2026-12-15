@@ -28,6 +28,13 @@ Applies to every `COORDINATOR`-reported team (government, military and other out
 - Both primary and sub-coordinators see them in SOS dispatch, may report their position (routing needs a position newer than 30 minutes within 10 km) and record their progress.
 - Teams busy on another mission are not listed for assignment. Keep their flows short: no step or field that only an app team needs.
 
+## Rescue and relief are separate flows (user rule, 2026-12-15)
+
+- Rescue (cứu hộ) is for life-threatening situations; relief (cứu trợ) is for goods. A citizen may tick both, but a verified SOS serves exactly one need.
+- Verifying (or fast-tracking) a report with both needs keeps the rescue part on that SOS and moves the goods to a new verified child relief SOS (`split_from_request_id`) with its own tracking code. A supplement that adds the other need after verification opens a child for it.
+- A coordinator may correct the needs while verifying (`need` on verify). A rescue SOS is always stored with declared danger, so it is suggested P1/P2; the coordinator still sets the official priority.
+- A route never mixes rescue and relief SOS: rescue routes have no warehouse stop; relief routes keep the warehouse pickup. New missions are `RESCUE` or `DELIVERY`, never `COMBINED`.
+
 ## Demo behaviour (user decision, 2026-12-09)
 
 - `C48_DEMO_KEEP_TEAM_POSITIONS` (default `on` in Compose) keeps every saved team position inside the 30-minute window; set it to `off` outside demonstrations.

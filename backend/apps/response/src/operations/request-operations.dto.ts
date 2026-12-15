@@ -131,6 +131,10 @@ export class VerifyRequestDto extends RequestVersionDto {
 
   @IsOptional() @IsUUID('all')
   declare concurrence_event_id?: string;
+
+  /** The needs the coordinator confirmed, when they differ from the report. BOTH still splits into two SOS. */
+  @IsOptional() @IsIn(['RESCUE', 'RELIEF', 'BOTH'])
+  declare need?: 'RESCUE' | 'RELIEF' | 'BOTH';
 }
 
 export class ConcurRequestDto extends RequestVersionDto {

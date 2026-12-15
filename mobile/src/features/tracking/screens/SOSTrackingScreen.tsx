@@ -40,7 +40,7 @@ import {
   ReporterOutcome,
   RequestEvidenceReference,
 } from '../../../types/api';
-import { TIMELINE_EVENT_LABELS } from '../../../constants/labels';
+import { REQUEST_STATUS_LABELS, TIMELINE_EVENT_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
 import {
   getTrackingCodeError,
@@ -961,6 +961,16 @@ export const SOSTrackingScreen: React.FC = () => {
                 </Text>
               </View>
             )}
+
+            {data.split_from || data.split_requests?.length ? <View style={styles.duplicateBox}>
+              <Text style={styles.duplicateTitle}>SOS liên quan</Text>
+              {data.split_from ? <Text style={styles.duplicateText}>
+                SOS này được tách từ SOS mã {data.split_from.tracking_code} ({REQUEST_STATUS_LABELS[data.split_from.status]?.label ?? 'Đang cập nhật'}).
+              </Text> : null}
+              {data.split_requests?.map((link) => <Text key={link.tracking_code} style={styles.duplicateText}>
+                {link.need === 'RELIEF' ? 'Phần cứu trợ nhu yếu phẩm' : 'Phần cứu hộ'} được xử lý ở SOS mã {link.tracking_code} ({REQUEST_STATUS_LABELS[link.status]?.label ?? 'Đang cập nhật'}).
+              </Text>)}
+            </View> : null}
 
             {data.assigned_team && <View style={styles.duplicateBox}>
               <Text style={styles.duplicateTitle}>Đội đã nhận nhiệm vụ</Text>

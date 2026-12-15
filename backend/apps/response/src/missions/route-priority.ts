@@ -14,3 +14,11 @@ export function assertSingleP1(stops: readonly { priority?: string | null; kind?
       userMessage: 'Mỗi tuyến chỉ được có một SOS mức P1. Hãy bỏ bớt một điểm P1 hoặc giao tuyến riêng.' });
   }
 }
+
+/** Rescue and relief run as separate routes: every SOS in one route asks for the same single need. */
+export function assertSingleNeedGroup(rows: readonly { needs_rescue?: boolean | null; needs_relief_supplies?: boolean | null }[]) {
+  if (new Set(rows.map(r => `${Boolean(r.needs_rescue)}:${Boolean(r.needs_relief_supplies)}`)).size > 1) {
+    throw new AppError('ROUTE_NEEDS_MIXED', { status: 409,
+      userMessage: 'Không gộp SOS cứu hộ với SOS cứu trợ nhu yếu phẩm trong cùng một tuyến.' });
+  }
+}

@@ -153,6 +153,7 @@ const codeMessages: Record<string, string> = {
   ROUTE_REQUEST_NOT_READY: 'Có SOS chưa sẵn sàng hoặc đã được giao nhiệm vụ. Vui lòng làm mới.',
   ROUTE_LOCATION_REQUIRED: 'SOS chưa có vị trí đã xác minh.',
   ROUTE_GROUP_TOO_WIDE: 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.',
+  ROUTE_NEEDS_MIXED: 'Không gộp SOS cứu hộ với SOS cứu trợ nhu yếu phẩm trong cùng một tuyến.',
   ROUTE_ORIGIN_REQUIRED: 'Đội cần cập nhật vị trí trước khi tính tuyến.',
   ROUTE_NOT_READY: 'Chờ tuyến đường sẵn sàng trước khi tiếp tục.',
   ROUTE_STALE: 'Thông tin hoặc vị trí đã thay đổi. Vui lòng làm mới hoặc liên hệ điều phối viên.',

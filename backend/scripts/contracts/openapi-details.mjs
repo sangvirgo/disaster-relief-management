@@ -1713,6 +1713,9 @@ export function applyOpenApiDetails(document, service) {
         needs_relief_supplies: boolean(),
       };
     }
+    const splitNeed = { type: 'string', enum: ['RESCUE', 'RELIEF'] };
+    const reporterSplitLink = object({ tracking_code: text, status: text, need: splitNeed }, ['tracking_code', 'status', 'need']);
+    const staffSplitLink = object({ id, tracking_code: text, status: text, need: splitNeed }, ['id', 'tracking_code', 'status', 'need']);
     const reporterTracking = document.components.schemas.ReporterTracking;
     if (reporterTracking) {
       reporterTracking.required = [...new Set([...(reporterTracking.required ?? []), 'can_claim', 'can_report_outcome'])];
@@ -1731,6 +1734,8 @@ export function applyOpenApiDetails(document, service) {
         current_needs_rescue: boolean(),
         current_needs_relief_supplies: boolean(),
         current_location: { $ref: '#/components/schemas/RequestLocation' },
+        split_from: { anyOf: [reporterSplitLink, { type: 'null' }], description: 'The SOS this one was split from when a coordinator separated rescue from relief.' },
+        split_requests: { ...array(reporterSplitLink), description: 'SOS split from this one; each carries a single need.' },
         mission_evidence: {
           type: 'array', maxItems: 6, items: { $ref: '#/components/schemas/Evidence' },
           description: 'Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code.',
@@ -1801,6 +1806,8 @@ export function applyOpenApiDetails(document, service) {
         needs_rescue: boolean(),
         needs_relief_supplies: boolean(),
         supply_categories: { type: 'array', items: { type: 'string', enum: ['WATER', 'FOOD'] } },
+        split_from: { anyOf: [staffSplitLink, { type: 'null' }], description: 'The SOS this one was split from at verification.' },
+        split_requests: { ...array(staffSplitLink), description: 'SOS split from this one at verification: a verified SOS serves either rescue or relief.' },
         priority_advisory: priorityAdvisory,
         ai_priority_advisory: nullableAdvisory(aiPriorityAdvisory),
         mission_history: object({

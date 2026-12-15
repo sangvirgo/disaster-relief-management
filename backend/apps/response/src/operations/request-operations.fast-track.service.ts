@@ -10,6 +10,7 @@ import { RequestOperationsPersistenceService } from './request-operations.persis
 import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory } from './request-operations.fast-track';
 import { checkVersion, cleanText } from './request-operations.helpers';
 import { approvedFacts, hasPendingSupplement } from './request-operations.verification.helpers';
+import { hasBothNeeds, splitRequestNeed, splitRequestView } from './request-need-split';
 
 const systemReason = 'Điều phối viên đã xem hồ sơ và xác nhận theo gợi ý của hệ thống.';
 
@@ -83,6 +84,10 @@ export class RequestOperationsFastTrackService {
           await this.persistence.insertEvent(manager, row.id, session.userId, 'VERIFICATION_STARTED', 'REPORTER', 'SUBMITTED', 'VERIFYING', null,
             { public_text_code: 'REQUEST_VERIFYING', fast_track: true });
         }
+        // The assessment above used the facts as reported; the goods part now becomes its own verified SOS.
+        const split = hasBothNeeds(row)
+          ? await splitRequestNeed(manager, this.persistence, row.id, 'RELIEF', { basis, reviewerUserId: session.userId })
+          : null;
         const approved = await approvedFacts(manager, row.id);
         const decisions = await manager.query(
           `INSERT INTO verification_decision (request_id,outcome,basis,reviewer_user_id,reason)
@@ -111,7 +116,7 @@ export class RequestOperationsFastTrackService {
         return {
           status: 200,
           value: { id: row.id, status: next.status, version: Number(next.version), priority: next.priority, priority_basis: next.priority_basis,
-            verification_revision: next.verification_revision, decision_id: decision.id },
+            verification_revision: next.verification_revision, decision_id: decision.id, ...(split ? { split_request: split } : {}) },
           resource: { type: 'verification_decision', id: decision.id },
         };
       },
@@ -120,7 +125,8 @@ export class RequestOperationsFastTrackService {
         const rows = await manager.query('SELECT id FROM verification_decision WHERE id=$1 AND request_id=$2', [resource?.id, requestId]) as Array<{ id: string }>;
         if (!rows[0]) throw new AppError('NOT_FOUND', { status: 404 });
         const current = await this.persistence.currentRequestValue(manager, requestId);
-        return { ...current, decision_id: rows[0].id };
+        const split = await splitRequestView(manager, requestId);
+        return { ...current, decision_id: rows[0].id, ...(split ? { split_request: split } : {}) };
       },
     );
   }

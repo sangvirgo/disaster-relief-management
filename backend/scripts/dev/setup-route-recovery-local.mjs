@@ -25,7 +25,7 @@ const team=await call('response','teams',{name,team_kind:'VOLUNTEER',reporting_m
 await call('response','teams/'+team.id+'/position',{location:{type:'Point',coordinates:[106.698,10.775],source:'COORDINATOR_REPORTED'},captured_at:new Date().toISOString(),note:'Vị trí diễn tập.'},coord,204,randomUUID(),'PUT');
 const campaign_id='00000000-0000-4000-8000-0000000000c3';const requests=[];
 for(const [index,coordinates] of [[106.700,10.775],[106.702,10.776],[106.704,10.777],[106.708,10.778]].entries()){
- const sos=await call('response','requests',{incident_category_code:'FLOOD',description:'DIỄN TẬP TUYẾN 4 SOS '+String.fromCharCode(65+index)+' - dữ liệu giả lập kiểm thử, cần hỗ trợ di chuyển.',people_affected:2,needs_rescue:true,needs_relief_supplies:index===3,reporter_declared_danger:false,location:{type:'Point',coordinates,source:'MANUAL_PIN'}},citizen,201);
+ const sos=await call('response','requests',{incident_category_code:'FLOOD',description:'DIỄN TẬP TUYẾN 4 SOS '+String.fromCharCode(65+index)+' - dữ liệu giả lập kiểm thử, cần hỗ trợ di chuyển.',people_affected:2,needs_rescue:true,needs_relief_supplies:false,reporter_declared_danger:false,location:{type:'Point',coordinates,source:'MANUAL_PIN'}},citizen,201);
  let d=await call('response','requests/'+sos.id,undefined,coord);
  if(d.campaign_id!==campaign_id){await call('response','requests/'+sos.id+'/attach-campaign',{expected_version:d.version,campaign_id},coord);d=await call('response','requests/'+sos.id,undefined,coord);}
  if(index!==1){

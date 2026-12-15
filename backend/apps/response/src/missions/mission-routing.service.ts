@@ -1,4 +1,4 @@
-import { assertSingleP1, routePriorities } from './route-priority';
+import { assertSingleP1, routePriorities, assertSingleNeedGroup } from './route-priority';
 import { pendingSupplySql } from './pending-supply';
 import { planVisits, selectStock, type Inventory, type PickupPlan } from './route-supply-plan';
 import { missionSupplyState } from './mission-supply-state';
@@ -139,6 +139,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const values: unknown[] = [id, source.campaign_id, source.category, source.longitude, source.latitude, limitM()];
     const scope = scopeSql(session.grants, 'REQUEST_DETAIL_READ', values, 'r');
+    const needsRescueIndex = values.push(Boolean(source.needs_rescue));
+    const needsReliefIndex = values.push(Boolean(source.needs_relief_supplies));
     const distanceIndex = values.push(cursor?.sort[0] ?? null);
     const idIndex = values.push(cursor?.id ?? null);
     const maxIndex = values.push((query.limit ?? 20) + 1);
@@ -155,6 +157,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
             AND v.event_type='SUPPLEMENT_REVIEW' AND v.payload->>'reviewed_event_id'=e.id::text)) AS pending_supplement
       FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
       WHERE r.id<>$1 AND r.campaign_id=$2 AND r.incident_category_code=$3 AND r.canonical_request_id IS NULL
+        AND r.needs_rescue=$${needsRescueIndex} AND r.needs_relief_supplies=$${needsReliefIndex}
         AND r.status IN ('SUBMITTED','VERIFYING','VERIFIED','TRIAGED') AND ${scope}
         AND ST_DWithin(s.location,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography,$6))
       SELECT * FROM candidates WHERE ($${distanceIndex}::float8 IS NULL OR (distance_m,id)>($${distanceIndex}::float8,$${idIndex}::uuid))
@@ -239,6 +242,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       throw routingError('ROUTE_CAMPAIGN_REQUIRED', 'SOS chưa thuộc chiến dịch nên chưa tính tuyến được. Hãy giao ngay cho đội.');
     if (new Set(rows.map((r) => r.campaign_id)).size !== 1 || new Set(rows.map((r) => r.category)).size !== 1)
       throw routingError('ROUTE_GROUP_INVALID', 'Các SOS phải cùng loại sự cố và cùng chiến dịch.');
+    // Rescue and relief run as separate routes: a rescue route never stops at a warehouse.
+    assertSingleNeedGroup(rows);
     const effective = routePriorities(rows, anchorId, deliveryPriority);
     assertSingleP1(effective);
     if (groupDiameterM(rows) > limitM()) throw routingError('ROUTE_GROUP_TOO_WIDE', 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.');

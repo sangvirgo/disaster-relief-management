@@ -213,7 +213,7 @@ Quy tắc ranh giới:
 4. Theo dõi riêng các lượng: được yêu cầu, đã cam kết/đặt trước, đã xuất, đã giao và còn thiếu. Với nhu cầu không ở trạng thái CANCELLED, `outstanding = requested - delivered`, trong đó `requested` là số lượng hiệu lực hiện tại sau các lần giảm được cấp quyền (giữ lịch sử số lượng ban đầu và mọi thay đổi); giao một phần không làm nhu cầu hoàn tất. Nhu cầu CANCELLED đóng góp 0 vào lượng còn thiếu/tồn đọng; phần chưa giao được báo cáo riêng theo `cancelled_remaining = requested_at_cancellation - delivered`. Điều phối viên có thể chủ động giảm/hủy nhu cầu kèm lý do và lưu lại lịch sử.
 5. Trạng thái yêu cầu, trạng thái nhiệm vụ và trạng thái đáp ứng luôn tách biệt. Hoàn tất nhiệm vụ không đóng yêu cầu; giao hàng không đánh dấu nhiệm vụ cứu hộ hoàn tất. Điều phối viên xác nhận giải quyết tổng thể sau khi xem xét bằng chứng nhiệm vụ và đáp ứng hiện tại.
 
-**Kịch bản demo:** một yêu cầu đã xác minh cần 20 bộ cứu trợ và hỗ trợ cứu hộ. Một kho cam kết rồi giao 12 bộ; bảng hiển thị PARTIALLY_FULFILLED với 8 bộ còn thiếu, yêu cầu vẫn mở. Khoản đóng góp thứ hai giao 8 bộ còn lại; bảng ghi nhận cả hai người thực hiện và thời điểm, sau đó điều phối viên chủ động xác nhận đã giải quyết. Demo cũng trình bày một báo cáo bị nghi là trùng lặp để điều phối viên tự rà soát và liên kết.
+**Kịch bản demo:** một yêu cầu cứu trợ đã xác minh cần 20 bộ cứu trợ (từ 2026-12-15, báo cáo cần thêm cứu hộ được tách khi xác minh, phần cứu hộ chạy thành SOS riêng; xem Mục 26). Một kho cam kết rồi giao 12 bộ; bảng hiển thị PARTIALLY_FULFILLED với 8 bộ còn thiếu, yêu cầu vẫn mở. Khoản đóng góp thứ hai giao 8 bộ còn lại; bảng ghi nhận cả hai người thực hiện và thời điểm, sau đó điều phối viên chủ động xác nhận đã giải quyết. Demo cũng trình bày một báo cáo bị nghi là trùng lặp để điều phối viên tự rà soát và liên kết.
 
 ### 5.4. REST và xử lý công việc nền
 
@@ -1238,6 +1238,7 @@ Không được cắt: xác thực/phạm vi, SOS có xác nhận máy chủ tru
 1. Công dân gửi SOS có GPS/độ chính xác hoặc ghim thủ công; gửi lại cùng key và trình bày chỉ tạo một yêu cầu.
 2. Điều phối viên mở hàng đợi xác minh, xem báo cáo nghi trùng, ghi quyết định/lý do của con người, đặt ưu tiên và giao đội.
 3. Tình nguyện viên nhận nhiệm vụ, cập nhật EN_ROUTE → ON_SCENE, tải bằng chứng và báo hoàn tất; chỉ hoàn tất nhiệm vụ không giải quyết yêu cầu.
+3a. (2026-12-15) Báo cáo tick cả cứu hộ và hàng được xác minh một lần: SOS giữ phần cứu hộ, phần hàng thành SOS cứu trợ con đã xác minh có mã riêng; tuyến cứu hộ không ghé kho, tuyến cứu trợ giữ điểm lấy hàng (Mục 26).
 4. Logistics ghi nhận nhu cầu 20 bộ. Kho A giao 12, yêu cầu vẫn mở với 8 bộ còn thiếu; kho B giao 8 bộ còn lại; điều phối viên xác nhận đã giải quyết tổng thể.
 5. Trình bày lịch sử audit, số lượng theo giai đoạn đáp ứng, thời gian đến xác minh/phân công/giao hàng và các panel dashboard có dấu thời gian.
 6. Chạy kịch bản HTTP k6 nhỏ và báo số người dùng ảo, thời lượng, p95, tỷ lệ lỗi và phần cứng kiểm thử.
@@ -1770,6 +1771,16 @@ Mở rộng TC-L10N-01..03 và kiểm tra tệp/xuất riêng tư cho quyên gó
 Thứ tự triển khai: hợp đồng/grant/đơn vị → đợt công khai và khai báo → tiếp nhận/post độc lập → phân bổ nguồn cho mọi thay đổi tồn kho hiện hữu → phân phối/custody/handout được duyệt → stocktake/báo cáo → trích xuất tùy chọn đã đánh giá. Không mở tiếp nhận quyên góp công khai trước khi luồng ghi sổ/xuất xứ hoạt động được xác minh. Demo quyên góp khớp và chênh lệch 100/60/58/55, từ chối tự phê duyệt, retry không cộng trùng, handout tại điểm một phần và tổng đối soát. Không bắt buộc AI.
 
 Các cổng triển khai còn lại: schema/ràng buộc chính xác, tiêu chí chất lượng/hạn dùng theo mặt hàng, grant đã phân công, nội dung tiếng Việt đã rà soát và bằng chứng thực thi được cấp quyền. Mặc định demo tổng hợp cho khiếu nại mở đến khi giải quyết và khôi phục truy cập thủ công có audit. Policy pháp lý/vận hành thật, thời hạn phản hồi và hiệu quả chống gian lận production chưa được kế hoạch capstone này xác lập. Các quyết định thiết kế thông thường đã được giao quyền; không mở lại kiến trúc đã chốt.
+
+## 26. Tách luồng cứu hộ và cứu trợ — 2026-12-15
+
+Quy tắc do người dùng quyết định, đã cài ở Response, Web và Mobile (xem `docs/backend/03-response-api.md` §2):
+
+- **Cứu hộ** dành cho tình huống nguy hiểm tính mạng; **cứu trợ** dành cho nhu yếu phẩm. Người báo được tick cả hai. Tick cứu hộ thì lưu `reporter_declared_danger=true`, nên gợi ý theo quy tắc là P1/P2; điều phối viên vẫn quyết định mức chính thức.
+- Một SOS đã xác minh chỉ phục vụ một nhu cầu. Xác minh hoặc xác nhận nhanh một báo cáo cần cả hai sẽ giữ phần cứu hộ trên SOS đó và tạo một SOS cứu trợ con đã xác minh (`split_from_request_id`) có mã tra cứu riêng, sao chép vị trí, số người, người báo và mô tả hàng. Bổ sung được chấp nhận sau xác minh mà thêm nhu cầu còn lại cũng mở SOS con. Hai SOS liên kết hai chiều trong hồ sơ điều phối và màn theo dõi của người báo.
+- Điều phối viên sửa được nhu cầu khi xác minh (`need`: `RESCUE`, `RELIEF`, `BOTH`), ghi sự kiện `NEEDS_CORRECTED`.
+- Một tuyến không bao giờ trộn SOS cứu hộ và SOS cứu trợ (`409 ROUTE_NEEDS_MIXED`). Tuyến cứu hộ không ghé kho; tuyến cứu trợ giữ điểm lấy hàng. Nhiệm vụ mới là `RESCUE` hoặc `DELIVERY`; `COMBINED` chỉ còn ở dữ liệu cũ.
+- Chọn cách SOS gốc giữ phần cứu hộ thay vì tạo 2 SOS con mới vì giữ nguyên mã tra cứu, lịch sử xác minh và nhiệm vụ đã giao (ít ảnh hưởng nhất).
 
 ## Phụ lục A. Bàn giao triển khai và nghiên cứu AI
 

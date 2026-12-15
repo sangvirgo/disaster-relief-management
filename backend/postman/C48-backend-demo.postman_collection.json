@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b794aaf5-169e-470b-a0c4-9a2176a8c480",
     "name": "C48 · Kịch bản SOS và cứu hộ qua Nginx",
-    "description": "Chọn folder 00 để chạy kịch bản chính: SOS SELF → xác minh → ưu tiên do điều phối viên quyết định → cứu hộ hoàn tất → kết thúc → công dân theo dõi. Chạy ở cấp collection cũng dừng sau folder 00; folder tùy chọn 10–70 chỉ chạy khi chọn riêng. Collection giữ các bước demo, danh mục API đầy đủ ở contracts/openapi. Tài khoản demo lấy mật khẩu từ seedPassword. ID chiến dịch, SOS, dữ liệu quyên góp và kho được tự lấy qua API. Mọi URL đi qua Nginx 127.0.0.1:8080. Không cần SMTP/Google/MinIO/Gemini cho luồng chính. Không reset DB hoặc sửa đội đang bận. Điều phối chính dùng dieuphoi1; dieuphoi2 là điều phối viên chính thứ hai (đồng thuận xác minh); dieuphoiphu1 là điều phối viên phụ (folder 70). Các lệnh ghi dùng Idempotency-Key. Dữ liệu demo giả lập; ưu tiên và điều phối luôn do con người quyết định.",
+    "description": "Chọn folder 00 để chạy kịch bản chính: SOS SELF cần cả cứu hộ và hàng → xác minh tách phần hàng thành SOS cứu trợ riêng → ưu tiên do điều phối viên quyết định → cứu hộ hoàn tất → kết thúc → công dân theo dõi. Chạy ở cấp collection cũng dừng sau folder 00; folder tùy chọn 10–70 chỉ chạy khi chọn riêng. Collection giữ các bước demo, danh mục API đầy đủ ở contracts/openapi. Tài khoản demo lấy mật khẩu từ seedPassword. ID chiến dịch, SOS, dữ liệu quyên góp và kho được tự lấy qua API. Mọi URL đi qua Nginx 127.0.0.1:8080. Không cần SMTP/Google/MinIO/Gemini cho luồng chính. Không reset DB hoặc sửa đội đang bận. Điều phối chính dùng dieuphoi1; dieuphoi2 là điều phối viên chính thứ hai (đồng thuận xác minh); dieuphoiphu1 là điều phối viên phụ (folder 70). Các lệnh ghi dùng Idempotency-Key. Dữ liệu demo giả lập; ưu tiên và điều phối luôn do con người quyết định.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -88,6 +88,16 @@
     },
     {
       "key": "trackingSecret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "splitRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "splitTrackingCode",
       "value": "",
       "type": "string"
     },
@@ -256,7 +266,7 @@
   "item": [
     {
       "name": "00 · Luồng chính · SOS SELF đến kết thúc",
-      "description": "Chạy đủ kịch bản SOS → xác minh → quyết định ưu tiên → giao nhiệm vụ → hoàn tất cứu hộ. Chạy ở cấp collection cũng dừng sau folder 00; folder tùy chọn 10–70 chỉ chạy khi chọn riêng. Dùng dieuphoi1 làm điều phối chính; điều phối phụ chọn chiến dịch qua phiên điều phối.",
+      "description": "Chạy đủ kịch bản SOS (cần cả cứu hộ và hàng) → xác minh, tách SOS cứu trợ con → quyết định ưu tiên → giao nhiệm vụ → hoàn tất cứu hộ. Chạy ở cấp collection cũng dừng sau folder 00; folder tùy chọn 10–70 chỉ chạy khi chọn riêng. Dùng dieuphoi1 làm điều phối chính; điều phối phụ chọn chiến dịch qua phiên điều phối.",
       "item": [
         {
           "name": "01 · Chuẩn bị đội riêng cho mỗi lần chạy",
@@ -542,7 +552,7 @@
                 "description": "Gửi SOS của chính mình\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"incident_category_code\": \"FLOOD\",\n  \"description\": \"Hai người cần xuồng tiếp cận khu vực ngập; đang ở vị trí an toàn tạm thời.\",\n  \"people_affected\": 2,\n  \"reporter_declared_danger\": false,\n  \"needs_rescue\": true,\n  \"needs_relief_supplies\": false,\n  \"location\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      106.7009,\n      10.7769\n    ],\n    \"source\": \"GPS\",\n    \"accuracy_m\": 8,\n    \"captured_at\": \"{{$isoTimestamp}}\"\n  }\n}",
+                  "raw": "{\n  \"incident_category_code\": \"FLOOD\",\n  \"description\": \"Hai người cần xuồng tiếp cận khu vực ngập; nhà đã hết nước uống.\",\n  \"people_affected\": 2,\n  \"reporter_declared_danger\": false,\n  \"needs_rescue\": true,\n  \"needs_relief_supplies\": true,\n  \"relief_items_text\": \"Nước uống, mì gói\",\n  \"location\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      106.7009,\n      10.7769\n    ],\n    \"source\": \"GPS\",\n    \"accuracy_m\": 8,\n    \"captured_at\": \"{{$isoTimestamp}}\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -873,7 +883,7 @@
             },
             {
               "id": "main-12",
-              "name": "11 · Xác minh vị trí, thông tin và hình ảnh được gắn cờ",
+              "name": "11 · Xác minh và tách phần nhu yếu phẩm thành SOS cứu trợ",
               "request": {
                 "method": "POST",
                 "header": [
@@ -926,7 +936,7 @@
                       "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
                       "const body = pm.response.json();",
                       "try {",
-                      "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version));",
+                      "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version)); if (!body.split_request?.id || body.split_request.need !== 'RELIEF') throw new Error('SOS cần cả cứu hộ và hàng phải được tách thành SOS cứu trợ riêng khi xác minh.'); pm.collectionVariables.set('splitRequestId', body.split_request.id); pm.collectionVariables.set('splitTrackingCode', body.split_request.tracking_code);",
                       "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
                       "})();"
                     ]
@@ -1763,7 +1773,7 @@
             },
             {
               "id": "main-26",
-              "name": "25 · Công dân xác nhận SOS đã kết thúc",
+              "name": "25 · Công dân xác nhận SOS cứu hộ đã kết thúc và thấy SOS cứu trợ đã tách",
               "request": {
                 "method": "GET",
                 "header": [
@@ -1807,7 +1817,7 @@
                       "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
                       "const body = pm.response.json();",
                       "try {",
-                      "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version)); if (body.status !== 'RESOLVED') throw new Error('SOS chưa kết thúc.'); pm.execution.setNextRequest(null);",
+                      "if (body.id !== pm.collectionVariables.get('requestId')) throw new Error('Response không thuộc SOS đang chạy.');if (body.version === undefined) throw new Error('Response thiếu version.'); pm.collectionVariables.set('requestVersion', String(body.version)); if (body.status !== 'RESOLVED') throw new Error('SOS chưa kết thúc.'); if (!(body.split_requests || []).some(link => link.tracking_code === pm.collectionVariables.get('splitTrackingCode') && link.need === 'RELIEF')) throw new Error('Người dân chưa thấy SOS cứu trợ đã tách.'); pm.execution.setNextRequest(null);",
                       "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
                       "})();"
                     ]

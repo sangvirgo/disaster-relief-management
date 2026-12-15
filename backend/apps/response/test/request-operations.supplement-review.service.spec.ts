@@ -10,7 +10,7 @@ const eventId = '50000000-0000-4000-8000-000000000001';
 const reviewId = '50000000-0000-4000-8000-000000000002';
 const userId = '60000000-0000-4000-8000-000000000001';
 
-function fixture(options: { locked?: boolean } = {}) {
+function fixture(options: { locked?: boolean; reported?: Record<string, unknown> } = {}) {
   const row: OperationRequestRow = {
     id: requestId, tracking_code: '01HJKMNPQR', tracking_secret_hash: null, reporter_user_id: userId,
     reporter_name: null, reporter_contact_phone: null, source_ip_hash: null, report_mode: 'SELF',
@@ -21,9 +21,12 @@ function fixture(options: { locked?: boolean } = {}) {
     work_cycle: 1, canonical_request_id: null,
     attribution_locked_at: options.locked ? '2026-10-26T01:00:00Z' : null,
   };
-  const reported = { location: { type: 'Point', coordinates: [106.7, 10.77], source: 'MANUAL_PIN' }, reporter_declared_danger: true };
+  const reported = options.reported ?? { location: { type: 'Point', coordinates: [106.7, 10.77], source: 'MANUAL_PIN' }, reporter_declared_danger: true };
   const manager = {
     query: jest.fn(async (sql: string, _parameters: unknown[] = []): Promise<unknown[]> => {
+      if (sql.includes('WHERE split_from_request_id=$1 AND status')) return [];
+      if (sql.includes('INSERT INTO assistance_request')) return [{ id: '40000000-0000-4000-8000-000000000002', tracking_code: '01HJKMNPQS', reporter_user_id: userId }];
+      if (sql.includes('INSERT INTO verification_decision')) return [{ id: 'a0000000-0000-4000-8000-000000000001' }];
       if (sql.includes('FROM assistance_request WHERE id=$1')) return [row];
       if (sql.includes("event_type='REPORTER_SUPPLEMENT'")) return [{ id: eventId, payload: { pending_review: true, reported_facts: reported } }];
       if (sql.includes("event_type='SUPPLEMENT_REVIEW'")) return [];
@@ -71,5 +74,18 @@ describe('supplement review attribution', () => {
     expect(manager.query.mock.calls.some(([sql]) => sql.includes('UPDATE request_subject'))).toBe(false);
     const requestUpdate = manager.query.mock.calls.find(([sql]) => sql.includes('UPDATE assistance_request'));
     expect(requestUpdate?.[1]).toContain(reviewId);
+  });
+});
+
+describe('a second need reported after verification', () => {
+  it('keeps the rescue SOS single-need and opens a relief SOS for the goods', async () => {
+    const { manager, review } = fixture({ reported: { needs_relief_supplies: true } });
+    const result = await review();
+    expect(result.value).toMatchObject({ split_request: { tracking_code: '01HJKMNPQS', need: 'RELIEF' } });
+    const update = manager.query.mock.calls.find(([sql]) => sql.includes('needs_relief_supplies=CASE WHEN $11::boolean'));
+    // The parent's relief flag is left unchanged ($11 false); the child carries the goods.
+    expect((update?.[1] as unknown[])[10]).toBe(false);
+    const child = manager.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO assistance_request'));
+    expect((child?.[1] as unknown[])[2]).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { assertSingleP1, routePriorities } from '../src/missions/route-priority';
+import { assertSingleNeedGroup, assertSingleP1, routePriorities } from '../src/missions/route-priority';
 import { dispatchReference } from '../src/operations/request-operations.team-candidates.helpers';
 
 const original = { id: 'a', priority: 'P1', needs_relief_supplies: true, delivery_only: true };
@@ -33,5 +33,14 @@ describe('one effective P1 per new dispatch', () => {
     expect(() => assertSingleP1([danger, rescue])).not.toThrow();
     const delivery = { ...original, needs_rescue: false };
     expect(() => assertSingleP1([delivery, rescue])).toThrow('ROUTE_GROUP_P1_LIMIT');
+  });
+});
+
+describe('rescue and relief are routed separately', () => {
+  it('accepts a group with one need and rejects a mixed group', () => {
+    expect(() => assertSingleNeedGroup([{ needs_rescue: true, needs_relief_supplies: false }, { needs_rescue: true, needs_relief_supplies: false }])).not.toThrow();
+    expect(() => assertSingleNeedGroup([{ needs_rescue: false, needs_relief_supplies: true }, { needs_rescue: false, needs_relief_supplies: true }])).not.toThrow();
+    expect(() => assertSingleNeedGroup([{ needs_rescue: true, needs_relief_supplies: false }, { needs_rescue: false, needs_relief_supplies: true }]))
+      .toThrow('ROUTE_NEEDS_MIXED');
   });
 });

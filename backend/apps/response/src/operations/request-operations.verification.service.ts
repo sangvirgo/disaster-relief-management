@@ -14,6 +14,7 @@ import { RequestOperationsPersistenceService } from './request-operations.persis
 import { hasPendingSupplement, latestMaterialFactEventId, validConcurrence, validateSourceRefs, approvedFacts as loadApprovedFacts } from './request-operations.verification.helpers';
 import type { OperationRequestRow } from './request-operations.types';
 import { assertRequestPermission, canAccessRequest } from '../requests/request-scope';
+import { correctRequestNeeds, hasBothNeeds, splitRequestNeed, splitRequestView } from './request-need-split';
 @Injectable()
 export class RequestOperationsVerificationService {
   constructor(
@@ -110,6 +111,11 @@ export class RequestOperationsVerificationService {
         } else if (dto.concurrence_event_id) {
           throw new AppError('VALIDATION_FAILED', { status: 400 });
         }
+        // Rescue and relief are separate flows: a report that asks for both keeps the rescue part and the goods move to a child SOS.
+        const needs = await correctRequestNeeds(manager, this.persistence, row, dto.need, session.userId);
+        const split = hasBothNeeds(needs)
+          ? await splitRequestNeed(manager, this.persistence, row.id, 'RELIEF', { basis: dto.basis, reviewerUserId: session.userId, concurringUserId })
+          : null;
         const approvedFacts = await loadApprovedFacts(manager, row.id);
         const decisionRows = await manager.query(
           `INSERT INTO verification_decision (request_id,outcome,basis,reviewer_user_id,concurring_user_id,reason)
@@ -130,14 +136,15 @@ export class RequestOperationsVerificationService {
         ) as [Array<{ id: string; status: string; version: number; verification_revision: string }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
         await this.persistence.notifyReporter(manager, row.reporter_user_id, row.id, Number(updated[0]!.version), 'REQUEST_STATUS_CHANGED', 'REQUEST_VERIFIED');
-        return { status: 200, value: { id: row.id, status: updated[0]!.status, version: Number(updated[0]!.version), verification_revision: updated[0]!.verification_revision, decision_id: decision.id }, resource: { type: 'verification_decision', id: decision.id } };
+        return { status: 200, value: { id: row.id, status: updated[0]!.status, version: Number(updated[0]!.version), verification_revision: updated[0]!.verification_revision, decision_id: decision.id, ...(split ? { split_request: split } : {}) }, resource: { type: 'verification_decision', id: decision.id } };
       },
       async (manager, resource) => {
         await this.persistence.staffRequest(manager, requestId, session, 'REQUEST_VERIFY');
         const rows = await manager.query('SELECT id FROM verification_decision WHERE id=$1 AND request_id=$2', [resource?.id, requestId]) as Array<{ id: string }>;
         if (!rows[0]) throw new AppError('NOT_FOUND', { status: 404 });
         const current = await this.persistence.currentRequestValue(manager, requestId);
-        return { ...current, decision_id: rows[0].id };
+        const split = await splitRequestView(manager, requestId);
+        return { ...current, decision_id: rows[0].id, ...(split ? { split_request: split } : {}) };
       },
     );
   }

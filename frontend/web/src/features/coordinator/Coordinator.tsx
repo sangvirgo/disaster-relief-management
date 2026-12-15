@@ -34,7 +34,7 @@ import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionO
 import { RequestTimeline } from './RequestTimeline';
 import { supplementChanges } from './supplementChanges';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
-import { VerifyPriorityAction } from './VerifyPriorityAction';
+import { SOS_NEED_OPTIONS, sosNeed, VerifyPriorityAction } from './VerifyPriorityAction';
 import { countNeedsReview, reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
 import { UnmetNeedNotice } from './UnmetNeedNotice';
@@ -128,6 +128,8 @@ type Event = {
   occurred_at: string;
   payload?: Record<string, unknown>;
 };
+type SplitLink = { id: string; tracking_code: string; status: string; need: 'RESCUE' | 'RELIEF' };
+const SPLIT_NEED_LABEL: Record<SplitLink['need'], string> = { RESCUE: 'SOS cứu hộ', RELIEF: 'SOS cứu trợ' };
 type Detail = QueueItem & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
   priority_review_required?: boolean;
@@ -137,6 +139,8 @@ type Detail = QueueItem & {
   handled_at?: string | null;
   handled_by_name?: string | null;
   canonical?: { id: string; tracking_code: string; status: string } | null;
+  split_from?: SplitLink | null;
+  split_requests?: SplitLink[];
   version: number;
   work_cycle?: number;
   description?: string | null;
@@ -1302,10 +1306,18 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       required: true,
       maxLength: 1000,
       initialValue: 'Đã xác nhận vị trí, tình trạng và số người cần hỗ trợ.',
+    }, {
+      name: 'need',
+      label: 'Loại hỗ trợ',
+      type: 'select',
+      required: true,
+      options: SOS_NEED_OPTIONS,
+      initialValue: sosNeed(detail.needs_rescue, detail.needs_relief_supplies),
     }],
     build: (values, uploadedIds) => ({
       basis: 'EVIDENCE_REVIEWED',
       reason: values.reason,
+      ...(values.need && values.need !== sosNeed(detail.needs_rescue, detail.needs_relief_supplies) ? { need: values.need } : {}),
       source_refs: {
         evidence_ids: [...(detail.evidence?.items ?? []).filter((item) => item.state === 'READY').map((item) => item.id), ...uploadedIds],
       },
@@ -1642,6 +1654,14 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {detail.subject.elderly_count != null && detail.subject.elderly_count > 0 ? ` · ${detail.subject.elderly_count} người cao tuổi` : ''}
                 </dd></div>
                 <div><dt>Cứu hộ</dt><dd>{rescueNeedLabel(detail.needs_rescue)}</dd></div>
+                {detail.split_from && <div><dt>Tách từ</dt><dd>
+                  <button type="button" className="table-row-link" onClick={() => { setUpdateMessage(''); openRequest(detail.split_from!.id); }}>
+                    SOS {detail.split_from.tracking_code}</button> · {requestStatusLabel(detail.split_from.status)}
+                </dd></div>}
+                {(detail.split_requests ?? []).map((link) => <div key={link.id}><dt>Đã tách ra</dt><dd>
+                  <button type="button" className="table-row-link" onClick={() => { setUpdateMessage(''); openRequest(link.id); }}>
+                    {SPLIT_NEED_LABEL[link.need]} {link.tracking_code}</button> · {requestStatusLabel(link.status)}
+                </dd></div>)}
                 <div><dt>Hình thức</dt><dd>{reportModeLabel(detail.report_mode)}</dd></div>
                 <div><dt>Người báo</dt><dd>{detail.reporter.name || 'Chưa có tên'}{detail.reporter.contact_phone ? ` · ${detail.reporter.contact_phone}` : ' · Chưa có số liên hệ'}</dd></div>
                 <div><dt>Khu vực</dt><dd><NearbyAddress coordinates={detail.subject.location?.coordinates} /></dd></div>
@@ -1713,6 +1733,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
                     }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                      need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
                       onSuccess={() => { done(); changeTab('dispatch'); }} />}
@@ -1769,6 +1790,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 heading?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}>Xem nhiệm vụ cần rà soát</button>
             </section>}
+            {detail.needs_relief_supplies && detail.needs_rescue && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && <p className="notice" role="status">SOS cần cả cứu hộ và nhu yếu phẩm. Khi xác minh, phần nhu yếu phẩm sẽ được tách thành một SOS cứu trợ riêng; SOS này chỉ còn phần cứu hộ.</p>}
             {detail.needs_relief_supplies && !detail.needs_rescue && <p className="notice" role="status">SOS chỉ cần hàng cứu trợ. Nếu giao đội, hãy chọn đội có thể nhận hàng tại kho và bàn giao cho người cần hỗ trợ; không cần thao tác cứu hộ tại hiện trường.</p>}
             {detail.status === 'RESOLVING' && (pendingOperationId ? (
               <ResolutionOperationPanel

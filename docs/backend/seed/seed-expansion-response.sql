@@ -200,6 +200,8 @@ SELECT fixture.id, fixture.tracking_code, fixture.tracking_secret_hash, fixture.
                END
  WHERE true
 ON CONFLICT DO NOTHING;
+-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
+UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source)
 SELECT fixture.id, fixture.people_affected, fixture.children_count, fixture.elderly_count,
@@ -323,6 +325,8 @@ SELECT fixture.id, fixture.tracking_code, fixture.category_code, 'SELF', fixture
   ) AS fixture(id, tracking_code, category_code, status, verifying_since, received_at, description, phone, reporter_name)
  WHERE true
 ON CONFLICT DO NOTHING;
+-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
+UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source)
 SELECT fixture.id, fixture.people_affected, fixture.children_count, fixture.elderly_count,

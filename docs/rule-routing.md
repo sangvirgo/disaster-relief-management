@@ -2,6 +2,8 @@
 
 **Version 2.1 · 2026-12-13 · Local implementation · Baseline 13cd9f62**
 
+> **Update 2026-12-15 — rescue and relief are separate flows (user rule).** A verified SOS serves exactly one need: verifying a report that asks for rescue and goods keeps the rescue on that SOS and moves the goods to a verified child relief SOS (`split_from_request_id`). A route never mixes the two (`409 ROUTE_NEEDS_MIXED`, `assertSingleNeedGroup`), and the nearby-SOS list only offers SOS with the same need. A rescue route therefore has no warehouse stop; a relief route keeps exactly one pickup. New missions are `RESCUE` or `DELIVERY`, never `COMBINED`. Everything below about **mixed** stops (rescue with deferred goods, the `4t + 900g` weight, "warehouse serving an urgent rescue", T34, T41 deferred closeout, Q7) applies only to legacy `COMBINED` missions created before this date. Every rescue SOS carries declared danger, so within a rescue route every stop is urgent and the urgent-arrival criterion decides the order.
+
 ## V2 governing rules
 
 This section supersedes conflicting assumptions in the archived proposal below. Coordinator choices determine team, group and priority. The solver only sequences and allocates work within that choice. These demo heuristics have no clinical validation.
@@ -11,7 +13,7 @@ This section supersedes conflicting assumptions in the archived proposal below. 
 - One to five unique SOS in one active campaign and incident class. Use the server’s maximum geodesic distance between any two SOS (8 km by default, C48_ROUTING_GROUP_DIAMETER_M). Road distances have no pairwise or total cutoff. Every leg used must be reachable. Each new route allows zero or one effective P1 SOS. The warehouse never consumes a priority slot. This applies equally to app and external teams.
 - Use the directed OSRM road time and distance matrix from the team position. Ask OSRM for geometry in the selected order. Travel estimates exclude rescue duration, warehouse waiting and loading. Assume sufficient capacity. Flood closures, item urgency, service times, onboard inventory across missions and team availability forecasting are outside the model.
 - One visit per SOS and at most one pickup. A pickup contributes travel time but has no waiting score of its own. External teams manage their own supplies. They never receive a pickup, a supply plan or a system stock request.
-- A goods-only visit requires an eligible pickup before that visit. A rescue-only visit needs none. A mixed report may be served in full or have rescue first with residual delivery tracked in the same cycle. An inbound report of danger or P1 protects a rescue. A P1 goods-only stop has a high weight without rescue precedence.
+- A goods-only visit requires an eligible pickup before that visit. A rescue-only visit needs none. (Legacy before 2026-12-15: a mixed report may be served in full or have rescue first with residual delivery tracked in the same cycle. New routes never hold a mixed report.) An inbound report of danger or P1 protects a rescue. A P1 goods-only stop has a high weight without rescue precedence.
 
 ### V2.1a Single-P1 admission rule
 
@@ -73,7 +75,7 @@ For each SOS, let t be cumulative driving seconds from the team origin, includin
 |---|---:|
 | Rescue only | 3t |
 | Goods only | t + 900g |
-| Mixed, including rescue with deferred goods | 4t + 900g |
+| Mixed, including rescue with deferred goods (legacy `COMBINED` only since 2026-12-15) | 4t + 900g |
 | Warehouse | 0 |
 
 Multiply the entire row, including the shortage penalty, by the priority and population factors. Only compare this sum after urgent arrivals and the mandatory basket check. For external teams the planner does not score inventory gaps. A single stop without alternatives can bypass the matrix and go straight to road geometry.
@@ -325,7 +327,7 @@ Suggested Vietnamese explanation for case A:
 | Q4 | No automatic time allowance for unknown handling | Which observations establish loading, rescue and last-mile times? What bounds are credible? |
 | Q5 | Repeated bypass triggers review | What waiting times or bypass counts trigger review for each tier? |
 | Q6 | Keep one warehouse per mission | Should several candidate depots be compared by routed cost before one is selected? How should the 30 km reference be defined for multiple targets? |
-| Q7 | Explicit residual owner for split rescue and goods | Which role owns follow-up, and what event permits closure if the remaining goods are intentionally declined? |
+| Q7 | Explicit residual owner for split rescue and goods (resolved 2026-12-15: the goods become a separate verified relief SOS at verification) | Which role owns follow-up, and what event permits closure if the remaining goods are intentionally declined? |
 
 ## 8. Counterexample register
 

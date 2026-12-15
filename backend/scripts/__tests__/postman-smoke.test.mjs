@@ -184,6 +184,22 @@ test('main verification is a location/information/image review with no phone-con
   assert.equal(main.some((item) => meta(item).operationId === 'recordRequestContactAttempt'), false);
 });
 
+test('main SOS asks for rescue and goods, and verification must split the goods into a relief SOS', () => {
+  const create = JSON.parse(op(main, 'createSelfRequest').request.body.raw.replace('{{$isoTimestamp}}', '2026-12-15T00:00:00Z'));
+  assert.equal(create.needs_rescue, true);
+  assert.equal(create.needs_relief_supplies, true);
+  assert.ok(create.relief_items_text);
+  const runner = sandbox({ activeAccessToken: 'coordinator', requestId: 'sos-a', requestVersion: '3' });
+  runner.send(op(main, 'verifyRequest'), { id: 'sos-a', version: 4 });
+  assert.equal(runner.failures.length, 1);
+  assert.equal(runner.next, null);
+  const split = sandbox({ activeAccessToken: 'coordinator', requestId: 'sos-a', requestVersion: '3' });
+  split.send(op(main, 'verifyRequest'), { id: 'sos-a', version: 4, split_request: { id: 'sos-relief', tracking_code: 'REL1234567', need: 'RELIEF' } });
+  assert.equal(split.failures.length, 0);
+  assert.equal(split.values.get('splitRequestId'), 'sos-relief');
+  assert.equal(split.values.get('splitTrackingCode'), 'REL1234567');
+});
+
 test('main scenario explicitly changes actors and finishes the rescue before resolving', () => {
   const operations = main.map((item) => meta(item).operationId);
   assert.deepEqual(operations, [
@@ -311,11 +327,13 @@ test('complete main script chain carries actor tokens, IDs and versions without 
   const responses = {
     createIdentityUser: () => ({ id: 'leader-a' }), createIdentityUserGrant: () => ({ id: 'grant-a' }),
     createSelfRequest: () => ({ id: 'sos-a', tracking_code: 'ABC1234567', review_lane: 'NORMAL' }),
-    trackSelfRequest: () => ({ id: 'sos-a', version, status: version === 10 ? 'RESOLVED' : 'SUBMITTED' }),
+    trackSelfRequest: () => ({ id: 'sos-a', version, status: version === 10 ? 'RESOLVED' : 'SUBMITTED',
+      split_requests: version === 10 ? [{ tracking_code: 'REL1234567', status: 'VERIFIED', need: 'RELIEF' }] : [] }),
     supplementSelfRequest: () => ({ id: 'sos-a', version: ++version }),
     getStaffRequestDetail: () => ({ id: 'sos-a', version: ++detailCalls === 1 ? version : (version = 9) }),
     startRequestVerification: () => ({ id: 'sos-a', version: ++version }),
-    verifyRequest: () => ({ id: 'sos-a', version: ++version }), triageRequest: () => ({ id: 'sos-a', version: ++version }),
+    verifyRequest: () => ({ id: 'sos-a', version: ++version, split_request: { id: 'sos-relief', tracking_code: 'REL1234567', need: 'RELIEF' } }),
+    triageRequest: () => ({ id: 'sos-a', version: ++version }),
     responseTeamsCreate: () => ({ id: 'team-a' }),
     createMissionOffer: () => ({ id: 'mission-a', request_id: 'sos-a', version: missionVersion }),
     getMission: () => ({ id: 'mission-a', version: missionVersion, can_manage_mission: true }),

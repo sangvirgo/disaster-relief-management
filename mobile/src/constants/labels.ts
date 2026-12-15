@@ -227,6 +227,10 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     title: 'Gộp vào hồ sơ cứu nạn gốc',
     desc: 'Yêu cầu của bạn được xử lý chung với hồ sơ gốc của cùng sự cố.',
   },
+  REQUEST_NEED_SPLIT: {
+    title: 'Đã tách thành SOS cứu hộ và SOS cứu trợ riêng',
+    desc: 'Phần cứu hộ và phần nhu yếu phẩm được xử lý bằng hai SOS riêng. Bạn theo dõi từng SOS bằng mã của nó.',
+  },
   DUPLICATE_ORPHANED: {
     title: 'Hồ sơ được chuyển sang xác minh riêng',
     desc: 'Hồ sơ gốc đã thay đổi trạng thái. Điều phối viên sẽ xem xét lại yêu cầu này độc lập.',
@@ -352,6 +356,10 @@ export function formatNoticeDisplay(notice: any): {
     REQUEST_STATUS_CHANGED: {
       title: 'Hồ Sơ Có Cập Nhật Mới',
       message: 'Trạng thái hồ sơ cứu trợ đã thay đổi. Mở trang theo dõi để xem thông tin mới nhất.',
+    },
+    REQUEST_NEED_SPLIT: {
+      title: 'SOS Được Tách Thành Hai Hồ Sơ',
+      message: 'Phần cứu hộ và phần nhu yếu phẩm được xử lý riêng. Mở mục SOS của tôi để theo dõi từng hồ sơ.',
     },
     DUPLICATE_ORPHANED: {
       title: 'Hồ Sơ Được Xem Xét Riêng',

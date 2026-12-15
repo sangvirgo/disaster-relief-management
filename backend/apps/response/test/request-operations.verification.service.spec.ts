@@ -9,19 +9,22 @@ import type { OperationRequestRow } from '../src/operations/request-operations.t
 const requestId = '40000000-0000-4000-8000-000000000001';
 const userId = '60000000-0000-4000-8000-000000000001';
 const evidenceId = '90000000-0000-4000-8000-000000000001';
+const splitId = '40000000-0000-4000-8000-000000000002';
 
-function fixture(options: { reportMode?: 'SELF' | 'PROXY'; evidenceReady?: boolean; grants?: Grant[] } = {}) {
+function fixture(options: { reportMode?: 'SELF' | 'PROXY'; evidenceReady?: boolean; grants?: Grant[]; bothNeeds?: boolean } = {}) {
   const row: OperationRequestRow = {
     id: requestId, tracking_code: '01HJKMNPQR', tracking_secret_hash: null, reporter_user_id: null,
     reporter_name: null, reporter_contact_phone: null, source_ip_hash: null, report_mode: options.reportMode ?? 'SELF',
     status: 'VERIFYING', version: 2, review_lane: 'NORMAL', received_at: '2026-10-26T00:00:00Z',
     verifying_since: '2026-10-26T00:01:00Z', campaign_id: null,
     description: 'Nước ngập.', incident_category_code: 'FLOOD', reporter_declared_danger: false,
-    needs_rescue: true, needs_relief_supplies: false, priority: null, priority_basis: null,
+    needs_rescue: true, needs_relief_supplies: options.bothNeeds === true, priority: null, priority_basis: null,
     work_cycle: 1, canonical_request_id: null, attribution_locked_at: null,
   };
   const manager = {
     query: jest.fn(async (sql: string, _parameters: unknown[] = []): Promise<unknown[]> => {
+      if (sql.includes('WHERE split_from_request_id=$1 AND status')) return [];
+      if (sql.includes('INSERT INTO assistance_request')) return [{ id: splitId, tracking_code: '01HJKMNPQS', reporter_user_id: null }];
       if (sql.includes('FROM assistance_request WHERE id=$1')) return [row];
       if (sql.includes('FROM contact_attempt')) return [];
       if (sql.includes('FROM evidence_metadata')) return options.evidenceReady ? [{ id: evidenceId, uploader_user_id: null, upload_source_ip_hash: null }] : [];
@@ -83,5 +86,39 @@ describe('request verification without a phone-contact step', () => {
   it('verifies a PROXY report with the same basis as a self report', async () => {
     const { verify } = fixture({ reportMode: 'PROXY' });
     await expect(verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu.' })).resolves.toMatchObject({ value: { status: 'VERIFIED' } });
+  });
+});
+
+describe('rescue and relief are separate SOS once verified', () => {
+  it('splits the goods of a report that asks for both into a verified relief SOS', async () => {
+    const { manager, verify } = fixture({ bothNeeds: true });
+    const result = await verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu vị trí và thông tin.' });
+
+    expect(result.value).toMatchObject({ status: 'VERIFIED', split_request: { id: splitId, tracking_code: '01HJKMNPQS', need: 'RELIEF' } });
+    const calls = manager.query.mock.calls;
+    const child = calls.find(([sql]) => sql.includes('INSERT INTO assistance_request'));
+    expect(child?.[0]).toContain("'VERIFIED',p.id");
+    expect(child?.[1]).toEqual([requestId, expect.any(String), true]);
+    const dropped = calls.findIndex(([sql]) => sql.includes('SET needs_relief_supplies=CASE'));
+    expect(dropped).toBeGreaterThan(-1);
+    // The parent's approved snapshot is taken after the goods moved to the child.
+    expect(calls.slice(dropped).some(([sql]) => sql.includes('FROM assistance_request r JOIN request_subject') && sql.includes('r.report_mode'))).toBe(true);
+    expect(calls.some(([sql, parameters]) => sql.includes('INSERT INTO request_event') && (parameters as unknown[])[2] === 'REQUEST_NEED_SPLIT')).toBe(true);
+  });
+
+  it('applies the needs the coordinator confirmed: rescue implies danger, and both still splits', async () => {
+    const { manager, verify } = fixture();
+    const result = await verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã gọi lại, gia đình cần cả hai.', need: 'BOTH' });
+    expect(result.value).toMatchObject({ split_request: { need: 'RELIEF' } });
+    const corrected = manager.query.mock.calls.find(([sql]) => sql.includes('reporter_declared_danger=reporter_declared_danger OR $2'));
+    expect(corrected?.[1]).toEqual([requestId, true, true]);
+    expect(manager.query.mock.calls.some(([sql, parameters]) => sql.includes('INSERT INTO request_event') && (parameters as unknown[])[2] === 'NEEDS_CORRECTED')).toBe(true);
+  });
+
+  it('does not split a rescue-only report', async () => {
+    const { manager, verify } = fixture();
+    const result = await verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu vị trí và thông tin.' });
+    expect(result.value).not.toHaveProperty('split_request');
+    expect(manager.query.mock.calls.some(([sql]) => sql.includes('INSERT INTO assistance_request'))).toBe(false);
   });
 });

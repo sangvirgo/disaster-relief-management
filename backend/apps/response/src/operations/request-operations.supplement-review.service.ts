@@ -11,6 +11,8 @@ import { sourceRefsView } from './request-operations.mapper';
 import { RequestOperationsCommandRunner } from './request-operations.command-runner.service';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { approvedFacts as loadApprovedFacts, validateSourceRefs } from './request-operations.verification.helpers';
+import { splitRequestNeed, type SplitNeed } from './request-need-split';
+import { unverifiedStatuses } from './request-operations.helpers';
 
 @Injectable()
 export class RequestOperationsSupplementReviewService {
@@ -41,7 +43,17 @@ export class RequestOperationsSupplementReviewService {
         ) as unknown[];
         if (reviewed.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         await validateSourceRefs(manager, row, dto.source_refs, session);
-        const reported = asObject(asObject(supplement.payload).reported_facts);
+        const reported = { ...asObject(asObject(supplement.payload).reported_facts) };
+        // A verified SOS serves one need. A newly reported second need is accepted as its own child SOS.
+        let splitNeed: SplitNeed | null = null;
+        if (dto.decision === 'ACCEPT' && !unverifiedStatuses.has(row.status)) {
+          const nextRescue = Object.hasOwn(reported, 'needs_rescue') ? reported.needs_rescue === true : row.needs_rescue;
+          const nextRelief = Object.hasOwn(reported, 'needs_relief_supplies') ? reported.needs_relief_supplies === true : row.needs_relief_supplies;
+          if (nextRescue && nextRelief) {
+            splitNeed = row.needs_rescue ? 'RELIEF' : 'RESCUE';
+            delete reported[splitNeed === 'RELIEF' ? 'needs_relief_supplies' : 'needs_rescue'];
+          }
+        }
         const approvedFacts = dto.decision === 'ACCEPT' ? await loadApprovedFacts(manager, row.id, reported) : undefined;
         const reviewId = await this.persistence.insertEvent(manager, row.id, session.userId, 'SUPPLEMENT_REVIEW', 'STAFF', row.status, row.status, reason, {
           reviewed_event_id: eventId, decision: dto.decision, source_refs: sourceRefsView(dto.source_refs),
@@ -52,7 +64,7 @@ export class RequestOperationsSupplementReviewService {
         const [updated] = await manager.query(
           `UPDATE assistance_request SET
              description=CASE WHEN $3::boolean THEN $4 ELSE description END,
-             reporter_declared_danger=CASE WHEN $5::boolean THEN $6 ELSE reporter_declared_danger END,
+             reporter_declared_danger=CASE WHEN $10::boolean AND $9::boolean THEN true WHEN $5::boolean THEN $6 ELSE reporter_declared_danger END,
              needs_rescue=CASE WHEN $9::boolean THEN $10::boolean ELSE needs_rescue END,
              needs_relief_supplies=CASE WHEN $11::boolean THEN $12::boolean ELSE needs_relief_supplies END,
              verification_revision=CASE WHEN $7::boolean THEN $8::uuid ELSE verification_revision END,
@@ -65,11 +77,12 @@ export class RequestOperationsSupplementReviewService {
             dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'needs_relief_supplies'), reported.needs_relief_supplies ?? false],
         ) as [Array<{ status: string; version: number; verification_revision: string | null }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
+        const split = splitNeed ? await splitRequestNeed(manager, this.persistence, row.id, splitNeed, { basis: 'EVIDENCE_REVIEWED', reviewerUserId: session.userId }) : null;
         if (dto.decision === 'ACCEPT' && assessmentFields.some((field) => Object.hasOwn(reported, field))) {
           await enqueueAiAdvisory(manager, row.id);
         }
         await this.persistence.notifyReporter(manager, row.reporter_user_id, row.id, Number(updated[0]!.version), 'SUPPLEMENT_REVIEWED', `SUPPLEMENT_${dto.decision}`);
-        return { status: 200, value: { id: row.id, status: updated[0]!.status, version: Number(updated[0]!.version), decision: dto.decision, event_id: reviewId, verification_revision: updated[0]!.verification_revision }, resource: { type: 'request_event', id: reviewId } };
+        return { status: 200, value: { id: row.id, status: updated[0]!.status, version: Number(updated[0]!.version), decision: dto.decision, event_id: reviewId, verification_revision: updated[0]!.verification_revision, ...(split ? { split_request: split } : {}) }, resource: { type: 'request_event', id: reviewId } };
       },
       async (manager, resource) => {
         await this.persistence.staffRequest(manager, requestId, session, 'REQUEST_VERIFY');

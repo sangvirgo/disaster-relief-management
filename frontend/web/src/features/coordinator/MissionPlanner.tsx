@@ -93,6 +93,7 @@ const errors: Record<string, string> = {
   ROUTE_POINT_UNREACHABLE: 'Có vị trí cách đường ô tô quá 1,5 km. Vui lòng kiểm tra điểm tiếp cận.',
   ROUTE_GROUP_P1_LIMIT: 'Mỗi tuyến chỉ được có một SOS mức P1. Hãy chọn lại nhóm.',
   ROUTE_GROUP_TOO_WIDE: 'Khoảng cách đường chim bay giữa các SOS vượt giới hạn nhóm.',
+  ROUTE_NEEDS_MIXED: 'Không gộp SOS cứu hộ với SOS cứu trợ nhu yếu phẩm trong cùng một tuyến.',
   SUPPLY_NEEDS_UNCONFIRMED:
     'Đang chuẩn bị đề xuất hàng cho SOS. Hãy tính lại tuyến sau ít phút.',
   SUPPLY_NO_STOCK: 'Chưa tìm được kho có hàng phù hợp cho nhóm SOS.',

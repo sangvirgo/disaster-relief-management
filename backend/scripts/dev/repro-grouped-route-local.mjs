@@ -48,7 +48,8 @@ try {
     const sos = await api('response', 'requests', citizen, {
       incident_category_code: 'FLOOD',
       description: `${state.label} · SOS ${index + 1}, cần đội hỗ trợ di chuyển đến nơi an toàn. Đây là dữ liệu giả lập.`,
-      people_affected: 2, needs_rescue: true, needs_relief_supplies: withRelief && index === 2,
+      // One need per route since 2026-12-15: a group is all rescue or all relief (ROUTE_NEEDS_MIXED otherwise).
+      people_affected: 2, needs_rescue: !withRelief, needs_relief_supplies: withRelief,
       reporter_declared_danger: false, location: { type: 'Point', coordinates, source: 'MANUAL_PIN' },
     }, 201);
     state.requests.push({ id: sos.id }); save();

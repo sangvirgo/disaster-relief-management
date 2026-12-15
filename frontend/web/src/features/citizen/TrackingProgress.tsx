@@ -14,7 +14,11 @@ type Tracking = {
   current_needs_relief_supplies?: boolean;
   supply_pending?: boolean;
   assigned_team?: { name: string; contact_phone: string | null };
+  split_from?: SplitLink | null;
+  split_requests?: SplitLink[];
 };
+type SplitLink = { tracking_code: string; status: string; need: 'RESCUE' | 'RELIEF' };
+const SPLIT_NEED: Record<SplitLink['need'], string> = { RESCUE: 'Phần cứu hộ', RELIEF: 'Phần cứu trợ nhu yếu phẩm' };
 
 const STEPS: Array<{ title: string; statuses: string[] }> = [
   { title: 'Đã tiếp nhận', statuses: ['SUBMITTED'] },
@@ -102,6 +106,12 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
       <strong>{progress ?? 'Bước tiếp theo'}</strong>
       {nextStep && <p>{nextStep}</p>}
     </div>}
+    {(data.split_from || data.split_requests?.length) ? <div className="tracking-next">
+      <strong>SOS liên quan</strong>
+      {data.split_from && <p>SOS này được tách từ SOS mã <b>{data.split_from.tracking_code}</b> ({requestStatusLabel(data.split_from.status)}).</p>}
+      {data.split_requests?.map((link) => <p key={link.tracking_code}>
+        {SPLIT_NEED[link.need]} được xử lý ở SOS mã <b>{link.tracking_code}</b> ({requestStatusLabel(link.status)}).</p>)}
+    </div> : null}
     {data.assigned_team && <div className="tracking-next">
       <strong>Đội đã nhận nhiệm vụ</strong>
       <p>{data.assigned_team.name}</p>

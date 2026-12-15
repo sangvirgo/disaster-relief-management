@@ -193,6 +193,8 @@ SELECT s.request_id, s.tracking_code, s.category_code, 'UNMATCHED', 'SELF',
        now() - ((s.ordinal * 19) % 5500 + 20) * interval '1 minute'
   FROM standalone_sos_fixture s
 ON CONFLICT (id) DO NOTHING;
+-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
+UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count,
                              location, location_source, household_reference_note)

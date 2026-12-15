@@ -520,7 +520,7 @@ export function SosForm({
                     pending.current = null;
                   }}
                 />{' '}
-                Cần đội đến cứu hộ tại hiện trường
+                Cần đội đến cứu hộ tại hiện trường (có nguy hiểm tính mạng)
               </label>
               <label className="radio">
                 <input
@@ -534,6 +534,7 @@ export function SosForm({
                 />{' '}
                 Cần hàng cứu trợ (lương thực, nước uống, vật dụng)
               </label>
+              {needsRescue && needsRelief && <p className="sos-field-help" role="status">Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng, một SOS cứu hộ và một SOS cứu trợ nhu yếu phẩm. Bạn theo dõi được cả hai trong mục SOS của tôi.</p>}
               {needsRelief && <label className="sos-relief-items">
                 Vật phẩm cần hỗ trợ
                 <textarea

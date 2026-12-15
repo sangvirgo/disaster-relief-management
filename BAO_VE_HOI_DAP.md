@@ -162,8 +162,15 @@ Chiến dịch tạo sau không tự kéo SOS cũ vào.
 - 8/4/2/1: trọng số P1–P4;
 - √(số người): tăng theo số người nhưng chậm dần, để một hộ đông người không lấn át mọi thứ.
 
+Từ 2026-12-15 một tuyến chỉ chứa SOS cùng một nhu cầu, nên trọng số "cả hai" (`4t`) chỉ còn cho nhiệm vụ `COMBINED` cũ; tuyến mới dùng `3t` (cứu hộ) hoặc `t + 900 × phần hàng thiếu` (cứu trợ).
+
 Quan trọng hơn trọng số là **thứ tự tiêu chí**: tổng thời gian tới các SOS khẩn được so **trước** mọi điểm số. Nên dù trọng số có chỉnh sai, hệ thống vẫn không bao giờ hy sinh ca khẩn để đi giao hàng.
 **Bị dồn tiếp:** "Tổng thời gian tới SOS khẩn nhỏ nhất vẫn có thể làm một người chờ rất lâu?" → Đúng, không có giới hạn chờ tối đa cho từng người (V2.5 tự nhận). Đó là lý do mỗi tuyến chỉ có một P1; ca P1 thứ hai phải giao đội khác.
+
+**E2b. Hỏi:** Vì sao tách cứu hộ và cứu trợ thành hai SOS, không để một đội vừa cứu người vừa chở hàng?
+**Trả lời:** Hai việc có độ gấp khác nhau. Cứu hộ là cứu người đang nguy hiểm tính mạng, phải đi thẳng; cứu trợ là chở hàng, phải ghé kho lấy hàng trước. Gộp chung thì hoặc ca nguy hiểm bị chậm vì ghé kho, hoặc hàng bị treo "giao sau". Nên người dân vẫn được tick cả hai, nhưng khi xác minh, SOS giữ phần cứu hộ và phần hàng thành một SOS cứu trợ con đã xác minh, có mã tra cứu riêng (`split_from_request_id`). Tuyến cứu hộ không có điểm kho; tuyến cứu trợ giữ điểm lấy hàng; gộp lẫn hai loại trả `409 ROUTE_NEEDS_MIXED`. Chọn cứu hộ cũng đồng nghĩa có nguy hiểm tính mạng, nên SOS cứu hộ được gợi ý P1/P2; điều phối viên vẫn chọn mức chính thức.
+**Ở đâu:** `response/src/operations/request-need-split.ts` (`splitRequestNeed`, `correctRequestNeeds`), `missions/route-priority.ts` (`assertSingleNeedGroup`), migration `AddRequestSplit1797200000000`.
+**Bị dồn tiếp:** "Sao không tạo 2 SOS con và đóng SOS gốc?" → Giữ SOS gốc cho phần cứu hộ để không đổi mã người dân đang cầm, không mất lịch sử xác minh và nhiệm vụ đã giao; chỉ phần hàng sang SOS mới. Hai SOS liên kết hai chiều, người dân thấy cả hai.
 
 **E3. Hỏi:** Ma trận OSRM có hướng. Vì sao không lấy trung bình hai chiều cho gọn?
 **Trả lời:** Đường một chiều có thể làm A→B là 2 phút nhưng B→A là 10 phút. Lấy trung bình là sai thực tế, nên code ghi chú "Never symmetrize one-way roads". Điều kiện 15 km giữa hai SOS cũng kiểm tra **cả hai chiều**.

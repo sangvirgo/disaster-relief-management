@@ -678,7 +678,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
           <View style={styles.dangerLabelBox}>
             <AlertTriangle size={20} color={THEME.colors.emergency.main} />
             <View style={{ marginLeft: 8, flex: 1 }}>
-              <Text style={styles.dangerTitle}>Cần đội cứu hộ</Text>
+              <Text style={styles.dangerTitle}>Cần đội cứu hộ (nguy hiểm tính mạng)</Text>
             </View>
           </View>
           <Switch value={needsRescue} onValueChange={(value) => {
@@ -706,6 +706,9 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
           }} />
         </View>
         <FormFieldError message={formErrors.needs} />
+        {needsRescue && needsRelief ? (
+          <Text style={styles.fieldHint}>Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng, một SOS cứu hộ và một SOS cứu trợ nhu yếu phẩm. Bạn theo dõi được cả hai trong mục SOS của tôi.</Text>
+        ) : null}
 
         {needsRelief ? (
           <View style={styles.inputGroup}>

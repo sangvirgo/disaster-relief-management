@@ -1,3 +1,4 @@
+import { splitLinks } from './request-need-split';
 import { loadMissionsConfig } from '../missions/missions.config';
 import { pendingSupplySql } from '../missions/pending-supply';
 import { duplicateSimilaritySql } from './duplicate-similarity';
@@ -298,6 +299,7 @@ export class RequestOperationsQueriesService {
         campaign_candidate_ids: row.campaign_candidate_ids, received_at: toIso(row.received_at),
       declared_danger: row.reporter_declared_danger,
       needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+      ...await splitLinks(this.dataSource, row.id),
       supply_pending: supplyFacts[0]?.supply_pending === true,
       supply_categories: supplyFacts[0]
         ? statedSupplyCategoriesForRequest(supplyFacts[0].relief_items_text, supplyFacts[0].description) : [],

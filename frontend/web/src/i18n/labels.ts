@@ -152,6 +152,7 @@ export const statusLabels: Record<string, string> = {
   REQUEST_REOPENED: 'Yêu cầu đã được mở lại để xử lý',
   REQUEST_DUPLICATED: 'Yêu cầu trùng với một yêu cầu khác',
   DUPLICATE_ORPHANED: 'Yêu cầu trùng đã được xử lý riêng',
+  REQUEST_NEED_SPLIT: 'Đã tách thành SOS cứu hộ và SOS cứu trợ riêng',
   SUPPLEMENT_RECEIVED: 'Đã nhận thông tin bổ sung',
   SUPPLEMENT_REVIEW: 'Đã rà soát thông tin bổ sung',
   REPORTER_SUPPLEMENT: 'Người báo đã bổ sung thông tin',

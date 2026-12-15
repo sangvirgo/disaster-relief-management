@@ -61,7 +61,8 @@ try {
   for (const [index, point] of coordinates.entries()) {
     const sos = await call('response', 'requests', citizen, {
       incident_category_code: 'FLOOD', description: `${state.label} · điểm ${index + 1}, dữ liệu giả lập.`,
-      people_affected: 2, needs_rescue: true, needs_relief_supplies: index === 1,
+      // One need per route since 2026-12-15: a group is all rescue or all relief (ROUTE_NEEDS_MIXED otherwise).
+      people_affected: 2, needs_rescue: false, needs_relief_supplies: true,
       reporter_declared_danger: false, location: { type: 'Point', coordinates: point, source: 'MANUAL_PIN' },
     }, 201);
     state.requests.push({ id: sos.id }); save();

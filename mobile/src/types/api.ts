@@ -159,6 +159,9 @@ export interface RequestTrackingDetail {
     completed: number;
   };
   assigned_team?: { name: string; contact_phone: string | null };
+  /** The SOS this one was split from, and the SOS split from it (rescue and relief are tracked separately). */
+  split_from?: TrackingSplitLink | null;
+  split_requests?: TrackingSplitLink[];
   current_description?: string | null;
   current_household_reference_note?: string | null;
   current_people_affected?: number | null;
@@ -225,6 +228,7 @@ export type MissionStatus =
 export type MissionProgressTarget = 'EN_ROUTE' | 'ON_SCENE' | 'COMPLETED' | 'FAILED';
 
 export type MissionKind = 'RESCUE' | 'DELIVERY' | 'COMBINED';
+export type TrackingSplitLink = { tracking_code: string; status: RequestStatus; need: 'RESCUE' | 'RELIEF' };
 
 export type MissionStopKind = 'SOS' | 'WAREHOUSE';
 

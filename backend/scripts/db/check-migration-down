@@ -106,6 +106,11 @@ for service in identity response logistics; do
       spatial_columns="$(query response "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND ((table_name='campaign' AND column_name IN ('center','radius_m')) OR (table_name='assistance_request' AND column_name IN ('campaign_match_state','campaign_candidate_ids')))")"
       [[ "$engagement_table" == "t" && "$spatial_columns" == "0" ]] || { echo 'FAIL campaign engagement/spatial rollback left its schema delta' >&2; exit 1; }
     fi
+    if [[ "$service" == response && "$latest" == AddRequestSplit1797200000000 ]]; then
+      split_column="$(query response "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='assistance_request' AND column_name='split_from_request_id'")"
+      split_index="$(query response "SELECT count(*) FROM pg_class WHERE relname='request_split_from_idx'")"
+      [[ "$split_column" == "0" && "$split_index" == "0" ]] || { echo 'FAIL request split rollback left its schema delta' >&2; exit 1; }
+    fi
     if [[ "$service" == response && "$latest" == AddAiAdvisory1792953600001 ]]; then
       ai_tables="$(query response "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('ai_advisory','ai_daily_usage')")"
       [[ "$ai_tables" == "0" ]] || { echo 'FAIL AI advisory rollback left AI tables' >&2; exit 1; }

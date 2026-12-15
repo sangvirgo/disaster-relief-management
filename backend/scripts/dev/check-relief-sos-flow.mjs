@@ -96,9 +96,10 @@ try {
   const sos = await step('sos', () => request('response', 'requests', {
     method: 'POST', actor: 'nguoidan1', body: {
       incident_category_code: 'FLOOD',
-      description: 'Gia đình mười người đang bị cô lập do ngập lụt. Cần đội xuồng cứu hộ và nước uống.',
+      // Relief only: since 2026-12-15 a rescue need would be split off at verification and the goods would move to a child SOS.
+      description: 'Gia đình mười người bị cô lập do ngập lụt, đã an toàn trên tầng hai nhưng hết nước uống.',
       people_affected: 10, children_count: 2, elderly_count: 1,
-      needs_rescue: true, needs_relief_supplies: true, relief_items_text: 'Cần nước uống đóng can cho mười người.',
+      needs_rescue: false, needs_relief_supplies: true, relief_items_text: 'Cần nước uống đóng can cho mười người.',
       location: { ...location, source: 'MANUAL_PIN' },
     },
   }));
@@ -114,7 +115,7 @@ try {
     const current = await detail();
     return request('response', `requests/${sosId}/verify`, {
       method: 'POST', actor: 'dieuphoi2', body: { expected_version: current.version, basis: 'EVIDENCE_REVIEWED',
-        reason: 'Đã đối chiếu vị trí và nội dung ca thử, xác nhận nhu cầu cứu hộ và nước uống.',
+        reason: 'Đã đối chiếu vị trí và nội dung ca thử, xác nhận nhu cầu nước uống.',
       },
     });
   });

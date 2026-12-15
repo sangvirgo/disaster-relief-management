@@ -87,9 +87,13 @@ Route dialogs use a fixed header and a separately scrolling body so Leaflet laye
 Validation: Web 107 tests passed; production build passed; four focused backend suites / 14 tests passed, including original-versus-current route response coverage. Response image build, OpenAPI export/check and Web type generation passed. The rebuilt main-stack Response API and nginx were healthy. Visible FE5174 checks covered the complete itinerary, dialog scrolling, closeout status placement and supply-gap toolbar. No Mobile or arrival-location automation changes were made.
 
 
+## 2026-12-15: rescue and relief never share a route
+
+A verified SOS has one need (rescue or relief); a both-needs report is split at verification into the rescue SOS and a child relief SOS. `snapshot()` calls `assertSingleNeedGroup` and rejects a mixed group with `409 ROUTE_NEEDS_MIXED`; `nearby()` only returns SOS whose `needs_rescue`/`needs_relief_supplies` match the source. `planVisits` therefore adds a warehouse stop only to relief groups, and the mission kind comes out as `RESCUE` or `DELIVERY`. The `COMBINED` kind and the mixed-stop scoring below remain only for missions created before this date.
+
 ## Dispatch path rules (owner direction, 2026-12-04)
 
-UC-03/UC-16, Web only. One dispatch screen with one team table. A rescue-only or combined single SOS is offered directly; a delivery-only single SOS (with a campaign) and any group of 2-5 SOS use a computed route; a delivery-only SOS may still be offered directly when routing is unavailable. A mission carries at most one P1 SOS (`ROUTE_GROUP_P1_LIMIT`). A P1 that needs both rescue and goods is not a routed supply target: it is reached before any warehouse and its unmet need stays open. A group is ranked for its P1 SOS. Teams lacking a required skill are hidden, including external teams (`eligible_for_request_id` on GET /teams). Direct missions still record goods as delivered at warehouse handover. Mobile is unchanged. This supersedes earlier statements above where they differ.
+UC-03/UC-16, Web only. One dispatch screen with one team table. A rescue-only or combined (legacy) single SOS is offered directly; a delivery-only single SOS (with a campaign) and any group of 2-5 SOS use a computed route; a delivery-only SOS may still be offered directly when routing is unavailable. A mission carries at most one P1 SOS (`ROUTE_GROUP_P1_LIMIT`). A P1 that needs both rescue and goods is not a routed supply target: it is reached before any warehouse and its unmet need stays open. A group is ranked for its P1 SOS. Teams lacking a required skill are hidden, including external teams (`eligible_for_request_id` on GET /teams). Direct missions still record goods as delivered at warehouse handover. Mobile is unchanged. This supersedes earlier statements above where they differ.
 
 ## 2026-12-11: one flow for one SOS and for groups
 

@@ -261,7 +261,7 @@ This is the main workflow adaptation from Sahana ShaRe's partial commitments and
 4. Track quantities separately: requested, committed/reserved, issued, delivered, and outstanding. For a need that is not CANCELLED, `outstanding = requested - delivered`, where `requested` is the current effective quantity after any authorized reduction (original and every change stay in history); partial delivery never makes the need complete. A CANCELLED need contributes 0 to outstanding/backlog; its undelivered remainder is reported separately as `cancelled_remaining = requested_at_cancellation - delivered`. A coordinator can explicitly reduce/cancel a need with a reason, preserving its history.
 5. The request status, mission status, and fulfillment status remain separate. A mission completion does not close a request; a delivery does not mark a rescue mission complete. The coordinator confirms overall resolution after reviewing current mission and fulfillment evidence.
 
-**Demo scenario:** a verified request needs 20 relief kits and rescue assistance. One warehouse commits and delivers 12 kits; the board shows PARTIALLY_FULFILLED with 8 outstanding, and the request remains open. A second contribution delivers the remaining 8; the board records both actors/times, and the coordinator explicitly confirms resolution. The demo also shows a suspected duplicate that a coordinator reviews and links manually.
+**Demo scenario:** a verified relief request needs 20 relief kits (since 2026-12-15 a report needing rescue as well is split at verification, so the rescue part runs as its own SOS; see Section 29). One warehouse commits and delivers 12 kits; the board shows PARTIALLY_FULFILLED with 8 outstanding, and the request remains open. A second contribution delivers the remaining 8; the board records both actors/times, and the coordinator explicitly confirms resolution. The demo also shows a suspected duplicate that a coordinator reviews and links manually.
 
 ### 5.4 REST and background-job behavior
 
@@ -1850,6 +1850,7 @@ Cut optional AI, push, full offline queue and CSV before any core correctness/se
 4. Compare nearby volunteer/military/government teams. Reject busy/incapable/stale-position teams; show a slightly farther team with lighter recent workload and human selection.
 5. Leader accepts and records mission progress/evidence. Display confirmed-request heatmap with source time; unverified reports do not inflate confirmed counts.
 6. Coordinator resolves the rescue request after completed mission outcomes and current-cycle guards. The rescue-only scene does not require creating donation or Logistics needs.
+6a. (2026-12-15) A report ticking rescue and goods is verified once: the SOS keeps the rescue and a verified child relief SOS with its own code takes the goods; the rescue route has no warehouse stop, the relief route keeps the pickup (Section 29).
 7. Optional supporting scene: a donor declares a handover; intake staff record conserved counts; a distinct reviewer approves the current revisions and posts accepted stock once. Advanced partial distribution, held-stock, loss/dispute and warehouse permutations are outside the default demonstration. If shown separately, a point receipt remains distinct from household handout and the current-cycle seal remains mandatory for request-linked needs.
 8. Show denied cross-scope/self-review, retry/notification audit, timestamped reports and executed recovery/load/device evidence. Optional AI can be shown only if its evaluation is complete; manual flow remains usable.
 
@@ -2590,6 +2591,18 @@ Flow:
 Kept: the append-only stock ledger and balance trigger, donation intake with independent receipt review, need cycles and resolution guards (a READY request blocks sealing through `RESERVED_QUANTITY`), and the audit log. Removed: `distribution*`, `handoff_*`, `issued_line_settlement`, `pickup_ticket*`, `pickup_closeout_line`, `team_custody`, manual commitment routes, the `RETURN` movement type, handoff evidence and the permissions `DISTRIBUTION_*`, `HANDOFF_RECORD`, `LOSS_APPROVE`, `COMMITMENT_MANAGE`, `PICKUP_*`. `NEED_MANAGE`/`NEED_ESTIMATE_CONFIRM` moved off `OPERATIONS_MANAGER` (to coordinators) so operations staff no longer read per-SOS needs. New permissions: `SUPPLY_REQUEST_CREATE` (VOLUNTEER as team leader, COORDINATOR on behalf) and `SUPPLY_REQUEST_HANDOVER` (OPERATIONS_MANAGER). Contract details: [04 §6](backend/04-logistics-api.md).
 
 Accepted risk: one person can hand goods to a team without a second check; the code check and the audit rows (requester, hand-over user, time) are the controls.
+
+## 29. Rescue and relief split — 2026-12-15
+
+User rule, implemented in Response, Web and Mobile (see `docs/backend/03-response-api.md` §2):
+
+- **Rescue** (cứu hộ) is for a threat to life; **relief** (cứu trợ) is for goods. A reporter may tick both. Ticking rescue stores `reporter_declared_danger=true`, so the rule suggestion is P1/P2; the coordinator still sets the official priority.
+- A verified SOS serves exactly one need. Verifying or fast-tracking a both-needs report keeps the rescue part on that SOS and creates a verified child relief SOS (`split_from_request_id`) with its own tracking code, copied location, people counts, reporter and goods text. A supplement accepted after verification that adds the other need opens a child for it. Both SOS are linked in staff detail (`split_from`, `split_requests`) and in reporter tracking.
+- The coordinator may correct the needs while verifying (`need`: `RESCUE`, `RELIEF`, `BOTH`); the correction is audited as `NEEDS_CORRECTED`.
+- A route never mixes rescue and relief SOS (`409 ROUTE_NEEDS_MIXED`). Rescue routes have no warehouse stop; relief routes keep the warehouse pickup. New missions are `RESCUE` or `DELIVERY`; `COMBINED` remains only on legacy rows.
+- The parent-keeps-rescue design was chosen over two new child SOS because it keeps the reporter's tracking code, verification history and any assigned mission unchanged (smallest impact).
+
+This supersedes the mixed-service parts of `docs/rule-routing.md` V2 (mixed stops, deferred goods on a rescue stop, the `4t` weight) for new routes; they stay valid only for legacy `COMBINED` missions.
 
 ## Appendix A. AI implementation and research handoff
 

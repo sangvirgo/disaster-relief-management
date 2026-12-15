@@ -22021,6 +22021,64 @@
               "$ref": "#/components/schemas/Evidence"
             },
             "description": "Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code."
+          },
+          "split_from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tracking_code": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "need": {
+                    "type": "string",
+                    "enum": [
+                      "RESCUE",
+                      "RELIEF"
+                    ]
+                  }
+                },
+                "required": [
+                  "tracking_code",
+                  "status",
+                  "need"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SOS this one was split from when a coordinator separated rescue from relief."
+          },
+          "split_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tracking_code": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "need": {
+                  "type": "string",
+                  "enum": [
+                    "RESCUE",
+                    "RELIEF"
+                  ]
+                }
+              },
+              "required": [
+                "tracking_code",
+                "status",
+                "need"
+              ]
+            },
+            "description": "SOS split from this one; each carries a single need."
           }
         },
         "additionalProperties": false
@@ -23426,6 +23484,74 @@
                 "FOOD"
               ]
             }
+          },
+          "split_from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tracking_code": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "need": {
+                    "type": "string",
+                    "enum": [
+                      "RESCUE",
+                      "RELIEF"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "tracking_code",
+                  "status",
+                  "need"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SOS this one was split from at verification."
+          },
+          "split_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "tracking_code": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "need": {
+                  "type": "string",
+                  "enum": [
+                    "RESCUE",
+                    "RELIEF"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "tracking_code",
+                "status",
+                "need"
+              ]
+            },
+            "description": "SOS split from this one at verification: a verified SOS serves either rescue or relief."
           }
         },
         "additionalProperties": true

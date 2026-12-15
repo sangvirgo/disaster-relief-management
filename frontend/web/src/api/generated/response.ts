@@ -2290,6 +2290,20 @@ export interface components {
             };
             /** @description Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code. */
             mission_evidence?: components["schemas"]["Evidence"][];
+            /** @description The SOS this one was split from when a coordinator separated rescue from relief. */
+            split_from?: {
+                tracking_code: string;
+                status: string;
+                /** @enum {string} */
+                need: "RESCUE" | "RELIEF";
+            } | null;
+            /** @description SOS split from this one; each carries a single need. */
+            split_requests?: {
+                tracking_code: string;
+                status: string;
+                /** @enum {string} */
+                need: "RESCUE" | "RELIEF";
+            }[];
         };
         ReporterEventPage: {
             items: components["schemas"]["ReporterEvent"][];
@@ -2568,6 +2582,24 @@ export interface components {
                 occurred_at: string;
             };
             supply_categories: ("WATER" | "FOOD")[];
+            /** @description The SOS this one was split from at verification. */
+            split_from?: {
+                /** Format: uuid */
+                id: string;
+                tracking_code: string;
+                status: string;
+                /** @enum {string} */
+                need: "RESCUE" | "RELIEF";
+            } | null;
+            /** @description SOS split from this one at verification: a verified SOS serves either rescue or relief. */
+            split_requests?: {
+                /** Format: uuid */
+                id: string;
+                tracking_code: string;
+                status: string;
+                /** @enum {string} */
+                need: "RESCUE" | "RELIEF";
+            }[];
         } & {
             [key: string]: unknown;
         };

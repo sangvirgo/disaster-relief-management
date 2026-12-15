@@ -61,9 +61,11 @@ if (process.argv.includes('--prepare')) {
     external_contact_note:'Đội giả lập để kiểm thử luồng gom SOS trên máy local.',skill_codes:(skills.items || skills).map(s=>s.code) },coord,201);
   await call('response',`teams/${team.id}/position`,{ location:{type:'Point',coordinates:[106.698,10.775],source:'COORDINATOR_REPORTED'},captured_at:new Date().toISOString(),note:'Vị trí giả lập kiểm thử.' },coord,204,randomUUID(),'PUT');
   const requests=[];
+  // One need per route since 2026-12-15: a group is all rescue or all relief (ROUTE_NEEDS_MIXED otherwise).
+  const supplies=process.argv.includes('--supplies');
   for (const [index,coordinates] of [[106.7000,10.7750],[106.7040,10.7760],[106.7080,10.7780]].entries()) {
-    const sos=await call('response','requests',{ incident_category_code:'FLOOD',description:`KIỂM THỬ GIẢ LẬP GOM SOS ${index+1}: cần đội hỗ trợ di chuyển đến nơi an toàn, không yêu cầu hàng.`,people_affected:2,
-      needs_rescue:true,needs_relief_supplies:process.argv.includes('--supplies') && index === 2,reporter_declared_danger:false,location:{type:'Point',coordinates,source:'MANUAL_PIN'} },citizen,201);
+    const sos=await call('response','requests',{ incident_category_code:'FLOOD',description:supplies?`KIỂM THỬ GIẢ LẬP GOM SOS ${index+1}: đã an toàn nhưng cần nhu yếu phẩm.`:`KIỂM THỬ GIẢ LẬP GOM SOS ${index+1}: cần đội hỗ trợ di chuyển đến nơi an toàn, không yêu cầu hàng.`,people_affected:2,
+      needs_rescue:!supplies,needs_relief_supplies:supplies,reporter_declared_danger:false,location:{type:'Point',coordinates,source:'MANUAL_PIN'} },citizen,201);
     let detail=await call('response',`requests/${sos.id}`,undefined,coord);
     if(detail.campaign_id!==campaign.id) {await call('response',`requests/${sos.id}/attach-campaign`,{expected_version:detail.version,campaign_id:campaign.id},coord); detail=await call('response',`requests/${sos.id}`,undefined,coord);}
     await call('response',`requests/${sos.id}/start-verification`,{expected_version:detail.version},coord);
@@ -71,7 +73,7 @@ if (process.argv.includes('--prepare')) {
     await call('response',`requests/${sos.id}/verify`,{expected_version:detail.version,basis:'EVIDENCE_REVIEWED',reason:'Đối chiếu dữ liệu giả lập phục vụ kiểm thử local, không có sự cố thật.'},coord);
     detail=await call('response',`requests/${sos.id}`,undefined,coord);
     await call('response',`requests/${sos.id}/triage`,{expected_version:detail.version,priority:index===1?'P1':'P3',priority_basis:'COMPLETE',reason:'Ưu tiên do người kiểm thử chọn cho dữ liệu giả lập.'},coord);
-    if(process.argv.includes('--supplies') && index===2) await call('logistics','needs',{request_id:sos.id,work_cycle:1,item_id:'00000000-0000-4000-8000-0000000a1001',quantity:'1',reason:'Nhu cầu giả lập đã được người kiểm thử đối chiếu.'},coord,201);
+    if(supplies && index===2) await call('logistics','needs',{request_id:sos.id,work_cycle:1,item_id:'00000000-0000-4000-8000-0000000a1001',quantity:'1',reason:'Nhu cầu giả lập đã được người kiểm thử đối chiếu.'},coord,201);
     requests.push({id:sos.id,tracking_code:sos.tracking_code});
   }
   writeFileSync(artifact,JSON.stringify({team_id:team.id,campaign_id:campaign.id,requests},null,2));

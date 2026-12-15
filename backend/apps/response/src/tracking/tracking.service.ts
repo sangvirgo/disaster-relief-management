@@ -22,6 +22,7 @@ import { clientRateKey } from '@c48/technical/http/client-rate-key';
 import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 import { RequestResolutionLifecycleService } from '../resolution/request-resolution-lifecycle.service';
 import { teamPhoneSql } from '../teams/teams.helpers';
+import { splitLinks } from '../operations/request-need-split';
 
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
 const canReportOutcome = (status: string) => !terminalStatuses.has(status) && status !== 'RESOLVING';
@@ -48,6 +49,13 @@ export interface ReporterEventView {
   event_type: string;
   occurred_at: string;
   public_text_code: string;
+}
+
+/** Linked SOS for the reporter: tracking codes, status and need only. */
+async function reporterSplitLinks(dataSource: DataSource, requestId: string) {
+  const links = await splitLinks(dataSource, requestId);
+  const view = ({ tracking_code, status, need }: { tracking_code: string; status: string; need: string }) => ({ tracking_code, status, need });
+  return { split_from: links.split_from ? view(links.split_from) : null, split_requests: links.split_requests.map(view) };
 }
 
 function toIso(value: Date | string): string {
@@ -503,6 +511,7 @@ export class TrackingService {
       current_reporter_declared_danger: row.reporter_declared_danger,
       current_needs_rescue: row.needs_rescue,
       current_needs_relief_supplies: row.needs_relief_supplies,
+      ...await reporterSplitLinks(this.dataSource, row.id),
       ...(extra[0]?.supply_pending && ['TRIAGED','DISPATCHED','IN_PROGRESS'].includes(row.status) ? { supply_pending: true } : {}),
       ...(subject?.longitude != null && subject.latitude != null ? {
         current_location: {

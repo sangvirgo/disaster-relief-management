@@ -97,6 +97,8 @@ Every command above that is request-linked first locks `fulfillment_cycle` (SEAL
 
 ## 6. Supply requests (replaces distributions, handoffs and pickup tickets; user decision 2026-11-26)
 
+> **2026-12-15:** rescue and relief are separate SOS flows in Response. A routed supply request (warehouse pickup) now belongs only to a relief (`DELIVERY`) route; rescue routes have no warehouse stop. Logistics contracts are unchanged.
+
 A rescue team asks for goods for its own mission; the system reserves them at one warehouse and gives the team a six-digit pickup code; warehouse staff hand the goods over against that code. There is no slip, approval, dispatch, handoff, loss review, close-out or reconciliation step. Tables: `supply_request`, `supply_request_line` (migration `ReplaceDistributionWithSupplyRequests1796515200000`, which also drops `distribution`, `distribution_line`, `handoff_*`, `issued_line_settlement`, `pickup_ticket*`, `pickup_closeout_line`, `team_custody`, `commitment.returned_quantity/lost_quantity`, `stock_movement.distribution_line_id/handoff_line_id`, the `RETURN` movement type and `logistics_attachment.handoff_id`; it refuses to run while distribution or pickup data exists, so reset the demo database first).
 
 | Method & path | Perm | Behaviour |

@@ -236,7 +236,8 @@ async function routes() {
   const skills=await api('dieuphoi1','response','skills');
   const ext=await api('dieuphoi1','response','teams',{name:`[QA-EVENING] Ngoài ${state.suffix}`,team_kind:'GOVERNMENT',reporting_mode:'COORDINATOR',external_contact_note:reason,skill_codes:(skills.items||skills).map(s=>s.code)},201);
   await api('dieuphoiphu1','response',`teams/${ext.id}/position`,{location:{type:'Point',coordinates:point},captured_at:new Date().toISOString(),note:reason},204,'PUT');
-  const extIds=[await sos({goods:true}),await sos({rescue:true,goods:true,coordinates:[106.702,10.777]})];
+  // A route holds one need since 2026-12-15 (a both-needs SOS is split at verification), so the group is two relief SOS.
+  const extIds=[await sos({goods:true}),await sos({goods:true,coordinates:[106.702,10.777]})];
   const external=await draft(extIds,ext.id);state.externalRoute=external.id;save();
   const extView=await routeView(external.id,'dieuphoi1');assert(!extView.stops.some(s=>s.kind==='WAREHOUSE'));assert(!extView.route.supply_plan);passed('REG-4','external route has no warehouse or supply plan');
   await check('REG-4','on-behalf progress still requires reporter and basis',()=>raw('dieuphoi1','response',`missions/${external.id}/route-actions`,{expected_version:extView.version,action:'ACCEPT'}),403,'FORBIDDEN');
@@ -265,6 +266,7 @@ async function workflow() {
   const pending=d.timeline.items.find(e=>e.event_type==='REPORTER_SUPPLEMENT');assert(pending);
   await api('dieuphoi1','response',`requests/${id}/supplements/${pending.id}/review`,{expected_version:d.version,decision:'ACCEPT',reason});
   d=await api('dieuphoi1','response',`requests/${id}`);assert(d.priority_review_required);passed('G24','accepted count/need update flags human priority review');
+  assert(!d.needs_relief_supplies&&d.split_requests?.length===1&&d.split_requests[0].need==='RELIEF');passed('SPLIT','accepted relief need after verification opens a child relief SOS');
   await api('dieuphoi1','response',`requests/${id}/triage`,{expected_version:d.version,priority:d.priority,priority_basis:d.priority_basis,reason});
   assert.equal((await api('dieuphoi1','response',`requests/${id}`)).priority_review_required,false);passed('G24','explicit unchanged priority review clears reminder');
   const goods=await sos({goods:true,text:'gạo, nước uống, mì gói'});const start=Date.now();const m=await offer(goods);state.suggestionMission=m;save();

@@ -31,11 +31,11 @@ if (!team.skill_codes?.includes('BOAT')) await call('response', `teams/${teamId}
   { expected_version: team.version, skill_codes: [...new Set([...(team.skill_codes ?? []), 'BOAT'])] }, 200, 'PATCH');
 const situations = partial ? [
   { coordinates: [106.700, 10.775], description: 'Mười hai người đang trú ở nhà văn hóa, đường trước cổng còn ngập. Cần đội hỗ trợ di chuyển và mang thêm nước uống.', phone: '0908123421', needsGoods: true },
-  { coordinates: [106.702, 10.776], description: 'Mấy hộ trong hẻm cần hướng dẫn đi ra đường lớn, đoạn cuối hẻm ngập sâu.', phone: '0908123422', needsGoods: false },
+  { coordinates: [106.702, 10.776], description: 'Mấy hộ trong hẻm bị cô lập vì đoạn cuối hẻm ngập sâu, nước uống sắp hết.', phone: '0908123422', needsGoods: true },
   { coordinates: [106.704, 10.777], description: 'Điểm trú ở cuối đường có khoảng mười hai người, nước uống còn ít. Nhờ đội ghé hỗ trợ và mang nước đóng chai.', phone: '0908123423', needsGoods: true },
 ] : [
   { coordinates: [106.700, 10.775], description: 'Nước ngập gần cửa nhà, hai người đang đợi ở tầng trệt. Nhờ đội đưa ra đường lớn, cần thêm gạo.', phone: '0908123411', needsGoods: true },
-  { coordinates: [106.702, 10.776], description: 'Hẻm còn ngập, người nhà đang đứng chờ ở đầu hẻm. Nhờ đội hỗ trợ đi qua đoạn sâu.', phone: '0908123412', needsGoods: false },
+  { coordinates: [106.702, 10.776], description: 'Hẻm còn ngập, cả nhà đã an toàn trên gác nhưng hết gạo.', phone: '0908123412', needsGoods: true },
   { coordinates: [106.704, 10.777], description: 'Hai người ở nhà phía sau chưa ra được. Lối vào ngập tới đầu gối, cần ít gạo mang theo.', phone: '0908123413', needsGoods: true },
 ];
 const reuse = process.argv.find(argument => argument.startsWith('--reuse='))?.slice('--reuse='.length);
@@ -43,7 +43,8 @@ const requests = reuse ? reuse.split(',').map(id => ({ id })) : [];
 if (!reuse) for (const [index, situation] of situations.entries()) {
   const sos = await call('response', 'requests', null, {
     incident_category_code: 'FLOOD', description: situation.description, people_affected: partial ? 12 : 2,
-    needs_rescue: true, needs_relief_supplies: situation.needsGoods,
+    // One need per route since 2026-12-15: a group is all rescue or all relief (ROUTE_NEEDS_MIXED otherwise).
+    needs_rescue: !situation.needsGoods, needs_relief_supplies: situation.needsGoods,
     ...(situation.needsGoods ? { relief_items_text: partial ? 'Nước đóng chai' : 'Gạo' } : {}),
     reporter_name: ['Nguyễn Văn Hòa', 'Trần Thị Mai', 'Lê Quốc An'][index],
     reporter_contact_phone: situation.phone, reporter_declared_danger: false,

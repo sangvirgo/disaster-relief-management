@@ -11,15 +11,15 @@ INSERT INTO central_hub VALUES
   (5, 'QNHN', 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
   (6, 'HVE', 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
 
--- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped; 8 is unverified; 19-21 are one incident reported three times.
+-- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped (a verified SOS is rescue or relief, never both); 8 is unverified and asks for both, so verifying it splits the goods into a relief SOS; 19-21 are one incident reported three times.
 CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
   dlon float8, dlat float8, people int, note text) ON COMMIT DROP;
 INSERT INTO central_case VALUES
   (1,  'FLOOD',     'TRIAGED',   'P1', true,  false,  0.0000,  0.0000, 4, 'Nước ngập quá ngực, người già mắc kẹt trong nhà.'),
-  (2,  'FLOOD',     'TRIAGED',   'P1', true,  true,   0.0020,  0.0010, 5, 'Gia đình có trẻ sơ sinh cần sơ tán gấp, đã hết nước uống.'),
+  (2,  'FLOOD',     'TRIAGED',   'P1', true,  false,  0.0020,  0.0010, 5, 'Gia đình có trẻ sơ sinh cần sơ tán gấp, nước đang lên.'),
   (3,  'FLOOD',     'TRIAGED',   'P2', true,  false, -0.0020,  0.0015, 3, 'Nước đang lên, cần xuồng đưa đi sơ tán.'),
   (5,  'FLOOD',     'TRIAGED',   'P2', false, true,  -0.0015, -0.0015, 6, 'Cần gạo, mì gói và nước đóng chai cho 6 người.'),
-  (8,  'FLOOD',     'SUBMITTED', NULL, true,  false, -0.0035,  0.0000, 3, 'Nước tràn vào nhà, xin hỗ trợ.');
+  (8,  'FLOOD',     'SUBMITTED', NULL, true,  true,  -0.0035,  0.0000, 3, 'Nước tràn vào nhà, cụ già không tự đi được; cả nhà đã hết nước uống.');
 -- Three reports of one incident (same category and needs, similar text, within 200 m) for the duplicate-merge demo.
 INSERT INTO central_case VALUES
   (19, 'FLOOD', 'SUBMITTED', NULL, true, false, 0.0080, -0.0060, 5, 'Gia đình kẹt trên mái nhà cạnh chợ, nước đang lên nhanh, cần xuồng.'),
@@ -58,6 +58,8 @@ SELECT s.request_id, s.tracking_code, c.id, CASE WHEN c.id IS NULL THEN 'UNMATCH
        now() - make_interval(mins => s.slot * 3 + s.hub), CASE WHEN s.status = 'TRIAGED' THEN 4 ELSE 1 END,
        CASE WHEN s.slot = 22 THEN now() END, CASE WHEN s.slot = 22 THEN now() END
   FROM central_sos s LEFT JOIN campaign c ON c.id = s.campaign_id AND c.status = 'ACTIVE';
+-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
+UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, location, location_source, contactability)
 SELECT request_id, people, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, 'MANUAL_PIN', 'REACHABLE' FROM central_sos;
@@ -66,7 +68,7 @@ INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility
 SELECT s.event_id, s.request_id, '00000000-0000-4000-8000-000000000102', 'REQUEST_VERIFIED', 'REPORTER', 'VERIFYING', 'VERIFIED',
        jsonb_build_object('public_text_code', 'REQUEST_VERIFIED', 'basis', 'CONTACT_CONFIRMED', 'approved_facts', jsonb_build_object(
          'report_mode', r.report_mode, 'incident_category_code', r.incident_category_code, 'description', r.description,
-         'reporter_name', r.reporter_name, 'reporter_contact_phone', r.reporter_contact_phone, 'reporter_declared_danger', false,
+         'reporter_name', r.reporter_name, 'reporter_contact_phone', r.reporter_contact_phone, 'reporter_declared_danger', r.reporter_declared_danger,
          'needs_rescue', r.needs_rescue, 'needs_relief_supplies', r.needs_relief_supplies, 'campaign_id', r.campaign_id,
          'people_affected', s.people, 'location', jsonb_build_object('type', 'Point', 'coordinates', jsonb_build_array(s.lon, s.lat),
          'source', 'MANUAL_PIN'))),

@@ -12,7 +12,7 @@
 --   f2 R2  PROXY by nguoidan1, VERIFYING, alternate contact, 2 NO_ANSWER attempts (aged: overdue)
 --   f3 R3  VERIFIED (CONTACT_CONFIRMED), campaign-linked          f4 R4  DUPLICATE of R3
 --   f5 R5  IN_PROGRESS P2, Logistics-admitted, ACCEPTED mission team 1 (+ earlier FAILED team B mission with EN_ROUTE history)
---   f6 R6  P1 trapped-person report: declared danger, children + elderly, rescue + supplies, Gemini suggestion pending review
+--   f6 R6  P1 trapped-person report: declared danger, children + elderly, rescue only; its supplies were split into fe (C48DEM0016)
 --   f7 R7  point lon 105.0 lat 21.0 (deliberately away from the demo team positions)
 --   f8 R8  RATE_LIMITED_REVIEW lane        f9 R9  declared danger, SUBMITTED, 45 min old (overdue)
 --   fa R10 REJECTED with reason            fb R11 PROXY in PROXY_QUOTA_REVIEW lane
@@ -112,12 +112,12 @@ INSERT INTO assistance_request (id, tracking_code, campaign_id, incident_categor
   (pg_temp.u('f4'), 'C48DEM0004', pg_temp.u('c1'), 'FLOOD', pg_temp.u('f3'), 'SELF', '0900000004',
    'Cùng địa chỉ với báo cáo trước, gọi lại vì lo lắng.', 'DUPLICATE', now() - interval '150 minutes');
 
--- R5 IN_PROGRESS, admitted by Logistics, campaign-linked (the request Logistics links to)
+-- R5 IN_PROGRESS relief-only SOS (DELIVERY missions), admitted by Logistics, campaign-linked (the request Logistics links to)
 INSERT INTO assistance_request (id, tracking_code, campaign_id, incident_category_code, report_mode, reporter_user_id, reporter_name, reporter_contact_phone,
                                 description, status, priority, priority_basis, work_cycle,
                                 attribution_locked_at, logistics_admitted_at, received_at, version) VALUES
   (pg_temp.u('f5'), 'C48DEM0005', pg_temp.u('c1'), 'TRAPPED', 'SELF', pg_temp.u('10f'), 'Người dân 1', '0900000005',
-   'Gia đình 5 người mắc kẹt trên mái nhà, cần xuồng và nhu yếu phẩm.', 'IN_PROGRESS', 'P2', 'COMPLETE', 1,
+   'Gia đình 5 người bị cô lập trên tầng hai, nước đã ngừng dâng nhưng hết lương thực và nước uống; cần xuồng chở nhu yếu phẩm vào.', 'IN_PROGRESS', 'P2', 'COMPLETE', 1,
    now() - interval '5 hours', now() - interval '4 hours', now() - interval '6 hours', 6);
 
 -- R6 P1 with an OFFERED mission (DISPATCHED)
@@ -127,6 +127,14 @@ INSERT INTO assistance_request (id, tracking_code, incident_category_code, repor
   (pg_temp.u('f6'), 'C48DEM0006', 'TRAPPED', 'SELF', pg_temp.u('110'), 'Người dân 2', '0900000006',
    'Có người già và trẻ nhỏ bị mắc kẹt, nước đang lên nhanh.', pg_temp.u('c1'), 'DISPATCHED', 'P1', 'COMPLETE', true,
    now() - interval '50 minutes', now() - interval '2 hours', 5);
+
+-- R6b relief part of R6, split into its own SOS when R6 was verified (rescue and relief are separate flows)
+INSERT INTO assistance_request (id, tracking_code, incident_category_code, report_mode, reporter_user_id, reporter_name, reporter_contact_phone,
+                                description, campaign_id, status, needs_rescue, needs_relief_supplies, relief_items_text,
+                                split_from_request_id, received_at, version) VALUES
+  (pg_temp.u('fe'), 'C48DEM0016', 'TRAPPED', 'SELF', pg_temp.u('110'), 'Người dân 2', '0900000006',
+   'Có người già và trẻ nhỏ bị mắc kẹt, nước đang lên nhanh.', pg_temp.u('c1'), 'VERIFIED', false, true,
+   'Nước uống, sữa cho trẻ nhỏ, thuốc huyết áp', pg_temp.u('f6'), now() - interval '2 hours', 1);
 
 -- R7 location away from the demo team positions
 INSERT INTO assistance_request (id, tracking_code, incident_category_code, report_mode, reporter_contact_phone, description,
@@ -183,6 +191,7 @@ INSERT INTO request_subject (request_id, people_affected, location, location_sou
   (pg_temp.u('f4'), 4,    pg_temp.pt(105.6300, 21.0100), 'GPS', 30.0, now() - interval '150 minutes', NULL, NULL, NULL, NULL, NULL, 'REACHABLE'),
   (pg_temp.u('f5'), 5,    pg_temp.pt(105.6400, 21.0400), 'GPS', 10.0, now() - interval '6 hours', NULL, '0900000005', NULL, NULL, NULL, 'REACHABLE'),
   (pg_temp.u('f6'), 3,    pg_temp.pt(105.6900, 21.0600), 'GPS', 8.0,  now() - interval '2 hours', NULL, '0900000006', NULL, NULL, NULL, 'REACHABLE'),
+  (pg_temp.u('fe'), 3,    pg_temp.pt(105.6900, 21.0600), 'GPS', 8.0,  now() - interval '2 hours', NULL, '0900000006', NULL, NULL, NULL, 'REACHABLE'),
   (pg_temp.u('f7'), 2,    pg_temp.pt(105.00, 21.00), 'MANUAL_PIN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'UNKNOWN'),
   (pg_temp.u('f8'), NULL, pg_temp.pt(105.5800, 20.9700), 'GPS', 40.0, now() - interval '12 minutes', NULL, NULL, NULL, NULL, NULL, NULL),
   (pg_temp.u('f9'), 6,    pg_temp.pt(105.7200, 21.0800), 'GPS', 20.0, now() - interval '45 minutes', NULL, '0900000009', NULL, NULL, NULL, 'REACHABLE'),
@@ -196,16 +205,20 @@ UPDATE assistance_request AS r
    SET needs_rescue = facts.needs_rescue,
        needs_relief_supplies = facts.needs_relief_supplies
   FROM (VALUES
-    ('f2', true, true), ('f3', false, true), ('f5', true, true), ('f6', true, true),
+    -- f2 asks for both and is still VERIFYING: verifying it splits the goods into a relief SOS. f6 was split into fe.
+    ('f2', true, true), ('f3', false, true), ('f5', false, true), ('f6', true, false),
     ('f9', true, false), ('fb', false, true), ('fc', true, false), ('fd', true, false)
   ) AS facts(request_suffix, needs_rescue, needs_relief_supplies)
  WHERE r.id = pg_temp.u(facts.request_suffix);
+
+-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
+UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 UPDATE request_subject AS s
    SET children_count = facts.children_count,
        elderly_count = facts.elderly_count
   FROM (VALUES
-    ('f2', 1, 1), ('f3', 1, 0), ('f5', 2, 1), ('f6', 1, 1),
+    ('f2', 1, 1), ('f3', 1, 0), ('f5', 2, 1), ('f6', 1, 1), ('fe', 1, 1),
     ('f9', 2, 1), ('fb', 4, 3), ('fc', 0, 0), ('fd', 0, 0)
   ) AS facts(request_suffix, children_count, elderly_count)
  WHERE s.request_id = pg_temp.u(facts.request_suffix);
@@ -226,7 +239,7 @@ INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility
   (pg_temp.u('e402'), pg_temp.u('f4'), pg_temp.u('108'),   'MARKED_DUPLICATE', 'REPORTER', 'SUBMITTED', 'DUPLICATE', 'Trùng với báo cáo C48DEM0003.', '{"public_text_code":"DUPLICATE"}', now() - interval '140 minutes'),
   (pg_temp.u('e501'), pg_temp.u('f5'), pg_temp.u('10f'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '6 hours'),
   (pg_temp.u('e502'), pg_temp.u('f5'), pg_temp.u('108'),   'VERIFICATION_APPROVED', 'REPORTER', 'VERIFYING', 'VERIFIED', NULL,
-     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"TRAPPED","description":"Gia đình 5 người mắc kẹt trên mái nhà, cần xuồng và nhu yếu phẩm.","people_affected":5,"children_count":2,"elderly_count":1,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000005","beneficiary_contact_phone":"0900000005"}}', now() - interval '330 minutes'),
+     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"TRAPPED","description":"Gia đình 5 người bị cô lập trên tầng hai, nước đã ngừng dâng nhưng hết lương thực và nước uống; cần xuồng chở nhu yếu phẩm vào.","people_affected":5,"children_count":2,"elderly_count":1,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000005","beneficiary_contact_phone":"0900000005"}}', now() - interval '330 minutes'),
   (pg_temp.u('e503'), pg_temp.u('f5'), pg_temp.u('102'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', 'Ưu tiên P2: có trẻ nhỏ, nước đang rút chậm.', '{"priority":"P2"}', now() - interval '320 minutes'),
   (pg_temp.u('e504'), pg_temp.u('f5'), pg_temp.u('102'),   'MISSION_OFFERED', 'STAFF', 'TRIAGED', 'DISPATCHED', NULL, '{"mission_id":"00000000-0000-4000-8000-0000000000b2","team_id":"00000000-0000-4000-8000-0000000000a6"}', now() - interval '300 minutes'),
   (pg_temp.u('e505'), pg_temp.u('f5'), pg_temp.u('102'),   'MISSION_EN_ROUTE', 'REPORTER', 'DISPATCHED', 'IN_PROGRESS', NULL, '{"public_text_code":"TEAM_EN_ROUTE","mission_id":"00000000-0000-4000-8000-0000000000b2"}', now() - interval '280 minutes'),
@@ -239,6 +252,10 @@ INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility
      '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"TRAPPED","description":"Có người già và trẻ nhỏ bị mắc kẹt, nước đang lên nhanh.","people_affected":3,"children_count":1,"elderly_count":1,"reporter_declared_danger":true,"location":{"type":"Point","coordinates":[105.69,21.06]},"reporter_contact_phone":"0900000006","beneficiary_contact_phone":"0900000006"}}', now() - interval '100 minutes'),
   (pg_temp.u('e603'), pg_temp.u('f6'), pg_temp.u('102'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', 'Ưu tiên P1: nguy hiểm đến tính mạng.', '{"priority":"P1"}', now() - interval '60 minutes'),
   (pg_temp.u('e604'), pg_temp.u('f6'), pg_temp.u('102'),   'MISSION_OFFERED', 'STAFF', 'TRIAGED', 'DISPATCHED', NULL, '{"mission_id":"00000000-0000-4000-8000-0000000000b3","team_id":"00000000-0000-4000-8000-0000000000a3"}', now() - interval '50 minutes'),
+  (pg_temp.u('e605'), pg_temp.u('f6'), pg_temp.u('108'),   'REQUEST_NEED_SPLIT', 'REPORTER', NULL, NULL, NULL, '{"public_text_code":"REQUEST_NEED_SPLIT","split_request_id":"00000000-0000-4000-8000-0000000000fe","split_tracking_code":"C48DEM0016","split_need":"RELIEF"}', now() - interval '100 minutes'),
+  (pg_temp.u('ee01'), pg_temp.u('fe'), pg_temp.u('108'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED","split_from_request_id":"00000000-0000-4000-8000-0000000000f6","split_from_tracking_code":"C48DEM0006","split_need":"RELIEF"}', now() - interval '100 minutes'),
+  (pg_temp.u('ee02'), pg_temp.u('fe'), pg_temp.u('108'),   'REQUEST_VERIFIED', 'REPORTER', 'SUBMITTED', 'VERIFIED', 'Tách từ SOS C48DEM0006 khi xác minh: phần cứu trợ nhu yếu phẩm được xử lý riêng.',
+     '{"public_text_code":"REQUEST_VERIFIED","basis":"CONTACT_CONFIRMED","split_from_request_id":"00000000-0000-4000-8000-0000000000f6","approved_facts":{"incident_category_code":"TRAPPED","description":"Có người già và trẻ nhỏ bị mắc kẹt, nước đang lên nhanh.","people_affected":3,"children_count":1,"elderly_count":1,"reporter_declared_danger":false,"needs_rescue":false,"needs_relief_supplies":true,"location":{"type":"Point","coordinates":[105.69,21.06]},"reporter_contact_phone":"0900000006","beneficiary_contact_phone":"0900000006"}}', now() - interval '100 minutes'),
   (pg_temp.u('e701'), pg_temp.u('f7'), NULL,               'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '8 minutes'),
   (pg_temp.u('e801'), pg_temp.u('f8'), NULL,               'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '12 minutes'),
   (pg_temp.u('e901'), pg_temp.u('f9'), NULL,               'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '45 minutes'),
@@ -247,19 +264,19 @@ INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility
   (pg_temp.u('eb01'), pg_temp.u('fb'), pg_temp.u('110'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '20 minutes'),
   (pg_temp.u('ec01'), pg_temp.u('fc'), pg_temp.u('10f'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '22 hours'),
   (pg_temp.u('ec02'), pg_temp.u('fc'), pg_temp.u('109'),   'VERIFICATION_APPROVED', 'REPORTER', 'VERIFYING', 'VERIFIED', NULL,
-     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"MEDICAL","description":"Người lớn tuổi cần hỗ trợ y tế sau mưa bão.","people_affected":1,"children_count":0,"elderly_count":0,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.66,21.02]},"reporter_contact_phone":"0900000012","beneficiary_contact_phone":"0900000012"}}', now() - interval '21 hours'),
+     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"MEDICAL","description":"Người lớn tuổi cần hỗ trợ y tế sau mưa bão.","people_affected":1,"children_count":0,"elderly_count":0,"reporter_declared_danger":true,"location":{"type":"Point","coordinates":[105.66,21.02]},"reporter_contact_phone":"0900000012","beneficiary_contact_phone":"0900000012"}}', now() - interval '21 hours'),
   (pg_temp.u('ec03'), pg_temp.u('fc'), pg_temp.u('103'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', NULL, '{"priority":"P3"}', now() - interval '20 hours'),
   (pg_temp.u('ec04'), pg_temp.u('fc'), pg_temp.u('103'),   'MISSION_OFFERED', 'STAFF', 'TRIAGED', 'DISPATCHED', NULL, '{"mission_id":"00000000-0000-4000-8000-0000000000b4"}', now() - interval '20 hours'),
   (pg_temp.u('ec05'), pg_temp.u('fc'), pg_temp.u('103'),   'MISSION_ACCEPTED', 'REPORTER', 'DISPATCHED', 'IN_PROGRESS', NULL, '{"public_text_code":"TEAM_ASSIGNED"}', now() - interval '19 hours'),
   (pg_temp.u('ec06'), pg_temp.u('fc'), pg_temp.u('103'),   'REQUEST_RESOLVED', 'REPORTER', 'IN_PROGRESS', 'RESOLVED', 'Đã sơ cứu và bàn giao trạm y tế.', '{"public_text_code":"RESOLVED"}', now() - interval '18 hours'),
   (pg_temp.u('ed01'), pg_temp.u('fd'), NULL,               'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '3 hours'),
   (pg_temp.u('ed02'), pg_temp.u('fd'), pg_temp.u('108'),   'VERIFICATION_APPROVED', 'REPORTER', 'VERIFYING', 'VERIFIED', NULL,
-     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"LANDSLIDE","description":"Sạt lở nhẹ đầu ngõ, chưa rõ số người cần di dời.","people_affected":2,"children_count":0,"elderly_count":0,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000013","beneficiary_contact_phone":null}}', now() - interval '170 minutes'),
+     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"LANDSLIDE","description":"Sạt lở nhẹ đầu ngõ, chưa rõ số người cần di dời.","people_affected":2,"children_count":0,"elderly_count":0,"reporter_declared_danger":true,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000013","beneficiary_contact_phone":null}}', now() - interval '170 minutes'),
   (pg_temp.u('ed03'), pg_temp.u('fd'), pg_temp.u('102'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', 'Thông tin còn thiếu, ưu tiên tạm thời P3.', '{"priority":"P3"}', now() - interval '160 minutes');
 
 -- approved snapshot pointers (same-request FK)
 UPDATE assistance_request r SET verification_revision = pg_temp.u(s.ev)
-FROM (VALUES ('f3','e302'),('f5','e502'),('f6','e602'),('fc','ec02'),('fd','ed02')) AS s(req, ev)
+FROM (VALUES ('f3','e302'),('f5','e502'),('f6','e602'),('fc','ec02'),('fd','ed02'),('fe','ee02')) AS s(req, ev)
 WHERE r.id = pg_temp.u(s.req);
 
 -- ---------- contact attempts, decisions ----------
@@ -274,16 +291,17 @@ INSERT INTO verification_decision (id, request_id, outcome, basis, reviewer_user
   (pg_temp.u('d103'), pg_temp.u('fa'), 'REJECTED',  NULL,                pg_temp.u('108'), 'Báo cáo thử nghiệm, không có sự cố thực tế.', 'CLEARLY_INVALID', now() - interval '23 hours'),
   (pg_temp.u('d104'), pg_temp.u('f5'), 'VERIFIED',  'CORROBORATED',      pg_temp.u('108'), NULL, NULL, now() - interval '330 minutes'),
   (pg_temp.u('d105'), pg_temp.u('f6'), 'VERIFIED',  'CONTACT_CONFIRMED', pg_temp.u('108'), NULL, NULL, now() - interval '100 minutes'),
+  (pg_temp.u('d108'), pg_temp.u('fe'), 'VERIFIED',  'CONTACT_CONFIRMED', pg_temp.u('108'), 'Tách từ SOS C48DEM0006 khi xác minh: phần cứu trợ nhu yếu phẩm được xử lý riêng.', NULL, now() - interval '100 minutes'),
   (pg_temp.u('d106'), pg_temp.u('fc'), 'VERIFIED',  'CONTACT_CONFIRMED', pg_temp.u('109'), NULL, NULL, now() - interval '21 hours'),
   (pg_temp.u('d107'), pg_temp.u('fd'), 'VERIFIED',  'EVIDENCE_REVIEWED', pg_temp.u('108'), NULL, NULL, now() - interval '170 minutes');
 
 -- ---------- missions ----------
 -- Capacity-one: team 1 holds an active mission (R5), team 3 an offer (R6); B's two missions are historical, C/D have none.
 INSERT INTO mission (id, request_id, team_id, work_cycle, status, mission_kind, coordinator_user_id, suggested_team_id, verification_revision, created_at, version) VALUES
-  (pg_temp.u('b2'), pg_temp.u('f5'), pg_temp.u('a6'), 1, 'FAILED',    'COMBINED', pg_temp.u('102'), pg_temp.u('a6'), pg_temp.u('e502'), now() - interval '300 minutes', 4),
+  (pg_temp.u('b2'), pg_temp.u('f5'), pg_temp.u('a6'), 1, 'FAILED',    'DELIVERY', pg_temp.u('102'), pg_temp.u('a6'), pg_temp.u('e502'), now() - interval '300 minutes', 4),
   (pg_temp.u('b4'), pg_temp.u('fc'), pg_temp.u('a6'), 1, 'COMPLETED', 'RESCUE',   pg_temp.u('103'), pg_temp.u('a6'), pg_temp.u('ec02'), now() - interval '20 hours', 5),
-  (pg_temp.u('b1'), pg_temp.u('f5'), pg_temp.u('a1'), 1, 'ACCEPTED',  'COMBINED', pg_temp.u('102'), pg_temp.u('a1'), pg_temp.u('e502'), now() - interval '230 minutes', 2),
-  (pg_temp.u('b3'), pg_temp.u('f6'), pg_temp.u('a3'), 1, 'OFFERED',   'COMBINED', pg_temp.u('102'), pg_temp.u('a3'), pg_temp.u('e602'), now() - interval '50 minutes', 1);
+  (pg_temp.u('b1'), pg_temp.u('f5'), pg_temp.u('a1'), 1, 'ACCEPTED',  'DELIVERY', pg_temp.u('102'), pg_temp.u('a1'), pg_temp.u('e502'), now() - interval '230 minutes', 2),
+  (pg_temp.u('b3'), pg_temp.u('f6'), pg_temp.u('a3'), 1, 'OFFERED',   'RESCUE'  , pg_temp.u('102'), pg_temp.u('a3'), pg_temp.u('e602'), now() - interval '50 minutes', 1);
 
 INSERT INTO mission_event (id, mission_id, actor_user_id, from_status, to_status, reason, outcome_note, occurred_at, recorded_at, recorded_basis, reported_by) VALUES
   -- b2: earlier failed attempt on R5 (EN_ROUTE history)
@@ -336,9 +354,14 @@ SELECT pg_temp.must('rescue and supply needs are both represented',
   AND (SELECT count(*) FROM assistance_request WHERE NOT needs_rescue AND needs_relief_supplies) > 0);
 SELECT pg_temp.must('vulnerable-person counts are represented',
   (SELECT children_count = 1 AND elderly_count = 1 FROM request_subject WHERE request_id = pg_temp.u('f6')));
-SELECT pg_temp.must('combined and rescue-only missions are represented',
-  (SELECT count(*) FROM mission WHERE mission_kind = 'COMBINED') > 0
-  AND (SELECT count(*) FROM mission WHERE mission_kind = 'RESCUE') > 0);
+SELECT pg_temp.must('delivery and rescue missions are represented, none combined',
+  (SELECT count(*) FROM mission WHERE mission_kind = 'DELIVERY') > 0
+  AND (SELECT count(*) FROM mission WHERE mission_kind = 'RESCUE') > 0
+  AND (SELECT count(*) FROM mission WHERE mission_kind = 'COMBINED') = 0);
+SELECT pg_temp.must('a verified SOS serves one need; R6 relief part split into its own SOS',
+  NOT EXISTS (SELECT 1 FROM assistance_request WHERE needs_rescue AND needs_relief_supplies AND status NOT IN ('SUBMITTED','VERIFYING','REJECTED','DUPLICATE','CANCELLED'))
+  AND EXISTS (SELECT 1 FROM assistance_request WHERE id = pg_temp.u('fe') AND split_from_request_id = pg_temp.u('f6')
+              AND status = 'VERIFIED' AND NOT needs_rescue AND needs_relief_supplies AND verification_revision IS NOT NULL));
 SELECT pg_temp.must('statuses covered: SUBMITTED VERIFYING VERIFIED DUPLICATE REJECTED TRIAGED DISPATCHED IN_PROGRESS RESOLVED',
   (SELECT count(DISTINCT status) FROM assistance_request WHERE status IN ('SUBMITTED','VERIFYING','VERIFIED','DUPLICATE','REJECTED','TRIAGED','DISPATCHED','IN_PROGRESS','RESOLVED')) = 9);
 SELECT pg_temp.must('one request per non-NORMAL lane',
