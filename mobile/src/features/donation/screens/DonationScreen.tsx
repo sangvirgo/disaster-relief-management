@@ -189,8 +189,7 @@ export const DonationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const declareModalScrollRef = useRef<ScrollViewRef>(null);
   const declareModalScrollOffsetRef = useRef(0);
-  const { height: keyboardHeight } = useKeyboardAutoScroll(declareModalScrollRef, declareModalScrollOffsetRef, 36);
-  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
+  useKeyboardAutoScroll(declareModalScrollRef, declareModalScrollOffsetRef, 24);
   const { isAuthenticated, user } = useAuthStore();
   const actorId = user?.id ?? null;
 
@@ -2065,7 +2064,7 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 14 + modalKeyboardOffset },
+              { paddingBottom: Math.max(insets.bottom, 16) + 14 },
             ]}
             onScroll={(event) => {
               declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -2290,7 +2289,7 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 + modalKeyboardOffset },
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
