@@ -2,9 +2,9 @@
 
 Đi kèm slide `Reliva.pptx` (bản Canva 15/12/2026, 18 trang) và [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md). Câu hỏi khó: [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
 
-Ý tưởng: **một SOS chạy trọn từ đầu tới cuối trước mặt hội đồng**. Người dân gửi trên điện thoại, tick cả **cứu hộ** lẫn **cần hàng cứu trợ**. Điều phối xác minh trên Web, hệ thống **tách thành 2 SOS**: SOS cứu hộ (nguy hiểm tính mạng) giữ mã cũ, phần hàng sang một SOS cứu trợ mới có mã riêng. Đội trưởng nhận SOS cứu hộ và báo tiến độ trên điện thoại khác, người dân thấy tiến độ và mã SOS cứu trợ trên máy của mình. Sau đó trình diễn gộp tuyến cứu hộ (không ghé kho) trên Web.
+Ý tưởng: **một SOS chạy trọn từ đầu tới cuối trước mặt hội đồng**. Người dân gửi trên điện thoại, tick cả **cứu hộ** lẫn **cần hàng cứu trợ**. Điều phối xác minh trên Web, hệ thống **tách thành 2 SOS**: SOS cứu hộ giữ mã cũ, phần hàng sang một SOS cứu trợ mới có mã riêng. Đội trưởng nhận SOS cứu hộ và báo tiến độ trên điện thoại khác, người dân thấy tiến độ và mã SOS cứu trợ trên máy của mình. Sau đó trình diễn gộp tuyến cứu hộ (không ghé kho) trên Web.
 
-Quy tắc nói xuyên suốt (2026-12-15): **cứu hộ** là cứu người đang nguy hiểm tính mạng, **cứu trợ** là đưa hàng. Một SOS đã xác minh chỉ phục vụ một nhu cầu; tuyến cứu hộ và tuyến cứu trợ không bao giờ gộp chung.
+Quy tắc nói xuyên suốt (2026-12-15): **cứu hộ** là đưa đội đến cứu người, **cứu trợ** là đưa hàng. Cờ "nguy hiểm tính mạng" là ô riêng, không bắt buộc với SOS cứu hộ. Một SOS đã xác minh chỉ phục vụ một nhu cầu; tuyến cứu hộ và tuyến cứu trợ không bao giờ gộp chung.
 
 ## 0. Phân vai và thiết bị
 
@@ -76,7 +76,7 @@ Nếu chậm hơn 1 phút ở mốc 6:30: bỏ D5, rút D4 còn phần tính tuy
 
 **Slide 9, Giai đoạn 1–3 (20 giây).** "Trước khi ứng cứu: quản trị cấp vai trò, điều phối lập đội và khoanh vùng chiến dịch, vận hành tạo kho. Hệ thống tự gán kho theo vùng. Đội bên ngoài như quân đội tự lo vật tư nên không đi qua kho."
 
-**Slide 10, Giai đoạn 4 (45 giây).** "Đây là luồng chính và cũng là phần demo ngay sau đây. Người dân gửi SOS kèm GPS, nhận mã tra cứu. Hệ thống tách hai luồng: cứu hộ là cứu người đang nguy hiểm tính mạng, cứu trợ là đưa hàng. Người dân được tick cả hai; khi xác minh, phần hàng được tách thành một SOS cứu trợ riêng để đi tuyến riêng qua kho. Hệ thống cảnh báo tin trùng trong bán kính 1 km, 24 giờ, và gợi ý mức ưu tiên. Điều phối viên xác minh, chọn P1 đến P4, rồi chọn đội. Đội nhận việc, báo tiến độ, báo kết quả. **AI chỉ gợi ý, người quyết định**, hệ thống không tự giao đội."
+**Slide 10, Giai đoạn 4 (45 giây).** "Đây là luồng chính và cũng là phần demo ngay sau đây. Người dân gửi SOS kèm GPS, nhận mã tra cứu. Hệ thống tách hai luồng: cứu hộ là đưa đội đến cứu người, cứu trợ là đưa hàng. Người dân được tick cả hai; khi xác minh, phần hàng được tách thành một SOS cứu trợ riêng để đi tuyến riêng qua kho. Hệ thống cảnh báo tin trùng trong bán kính 1 km, 24 giờ, và gợi ý mức ưu tiên. Điều phối viên xác minh, chọn P1 đến P4, rồi chọn đội. Đội nhận việc, báo tiến độ, báo kết quả. **AI chỉ gợi ý, người quyết định**, hệ thống không tự giao đội."
 
 **Slide 11, Vòng đời (30 giây).** "SOS có 9 trạng thái chính. Các trạng thái Đã giao đội và Đang cứu hộ không do ai bấm tay mà suy ra từ nhiệm vụ của đội. Nhiệm vụ có 5 bước từ Đề nghị đến Hoàn thành. Mọi chuyển trạng thái được ghi vào bảng sự kiện chỉ ghi thêm, có trigger chặn sửa và xóa."
 
@@ -98,7 +98,7 @@ Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại độ
 | Chọn loại sự cố **Lũ lụt** | |
 | **Ghim vị trí trên bản đồ** → ô tìm gõ `Chợ Hàn, Đà Nẵng` → chọn gợi ý → xác nhận ghim | "Ngoài đời app lấy GPS tự động. Ở đây đang ở TP.HCM nên em ghim tay vào Đà Nẵng, nơi có chiến dịch đang mở." **Bắt buộc ghim tay**: GPS thật ở TP.HCM sẽ rơi vào chiến dịch khác |
 | Tổng số người `4`, Trẻ em `1`, Người cao tuổi `1` | |
-| Tick **Cần đội cứu hộ (nguy hiểm tính mạng)** và **Cần hàng cứu trợ** → app hiện dòng "Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng…" → ô **Nhu yếu phẩm cần hỗ trợ** dán `Nước uống, sữa cho bé` | "Người dân không phải biết quy trình: cần cả người lẫn hàng thì tick cả hai. Chọn cứu hộ nghĩa là có nguy hiểm tính mạng, nên SOS được gợi ý P1 hoặc P2." |
+| Tick **Cần đội cứu hộ** và **Cần hàng cứu trợ** (tick thêm **Nguy cơ đe dọa tính mạng tức thời** vì nước đang lên) → app hiện dòng "Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng…" → ô **Nhu yếu phẩm cần hỗ trợ** dán `Nước uống, sữa cho bé` | "Người dân không phải biết quy trình: cần cả người lẫn hàng thì tick cả hai. Cờ nguy hiểm tính mạng là ô riêng, ở đây tick vì nước đang lên nên SOS được gợi ý mức cao." |
 | Dán **Mô tả** (mục 5.1), kiểm tra Số điện thoại | "Mô tả để người dân tự viết, không bắt buộc điền nhiều." |
 | **XÁC NHẬN GỬI YÊU CẦU CỨU NẠN** → màn "Đã tiếp nhận SOS" → đọc to mã tra cứu → **Theo dõi tiến độ** | "Gửi xong có ngay mã tra cứu. Người dân không còn phải đoán đã có ai nhận chưa." |
 
@@ -111,7 +111,7 @@ Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại độ
 | Hàng đợi tự làm mới khoảng 3 giây → SOS mới ở đầu danh sách → mở | "SOS vừa gửi đã lên hàng đợi, đã tự gắn vào chiến dịch Đà Nẵng nhờ PostGIS so tọa độ với vùng chiến dịch." |
 | Chỉ cột **Nhu cầu** = Cả hai, dòng nhắc "SOS cần cả cứu hộ và nhu yếu phẩm. Khi xác minh, phần nhu yếu phẩm sẽ được tách…", gợi ý AI (mức ưu tiên, lý do) và cảnh báo trùng (không có) | "Gemini đọc mô tả, gợi ý mức ưu tiên kèm lý do. Đây chỉ là gợi ý; nếu dữ liệu thay đổi, gợi ý bị đánh dấu cũ." |
 | **Bắt đầu xác minh** | "Bấm xác minh thì hồ sơ được giữ cho em 15 phút, điều phối khác không xử lý chồng." |
-| **Xác minh và chọn mức ưu tiên** → mức đã chọn sẵn theo gợi ý (giữ nguyên, thường P1 hoặc P2) → Căn cứ dữ kiện **Đã đủ thông tin** → **Loại hỗ trợ** để **Cả hai (tách thành 2 SOS)** → dán lý do (mục 5.2) → **Xác minh, chọn P… và tiếp tục** | "Bắt buộc ghi căn cứ, vì đây là quyết định của người, được lưu vào lịch sử. Điều phối viên cũng sửa được loại hỗ trợ nếu người dân tick nhầm." |
+| **Xác minh và chọn mức ưu tiên** → mức đã chọn sẵn theo gợi ý (giữ nguyên) → Căn cứ dữ kiện **Đã đủ thông tin** → **Loại hỗ trợ** để **Cả hai (tách thành 2 SOS)** → dán lý do (mục 5.2) → **Xác minh, chọn P… và tiếp tục** | "Bắt buộc ghi căn cứ, vì đây là quyết định của người, được lưu vào lịch sử. Điều phối viên cũng sửa được loại hỗ trợ nếu người dân tick nhầm." |
 | Phần thông tin hồ sơ: chỉ dòng **Đã tách ra: `<mã mới>` · Cứu trợ nhu yếu phẩm** → bấm mã → SOS cứu trợ **Đã xác minh**, chỉ cần hàng, có mã tra cứu riêng → quay lại SOS cứu hộ (dòng **Tách từ** dẫn ngược lại) | "Phần hàng đã thành một SOS cứu trợ riêng, giữ nguyên vị trí, số người và người báo. SOS cứu hộ này chỉ còn việc cứu người, nên tuyến cứu hộ không phải ghé kho. SOS cứu trợ sẽ được xếp mức và giao đội có ghé kho riêng." |
 | Tab **Điều phối** → danh sách đội xếp theo hạng/điểm | "Hệ thống lọc đội đang rảnh, đủ kỹ năng, có vị trí trong 30 phút gần nhất và trong 10 km. Sau đó chấm điểm: 60% theo khoảng cách, 40% theo tải việc 7 ngày, để không dồn việc cho một đội." |
 | Chọn **Đội Đà Nẵng 1** → **Giao nhiệm vụ** | "Em chọn đội dùng app để thầy cô thấy phía điện thoại. Đội ngoài như quân đội thì điều phối báo tiến độ thay." |
@@ -133,14 +133,14 @@ Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại độ
 | Thao tác | Lời nói |
 |---|---|
 | Mở `GHEPDN0002` → tab Điều phối → **Gộp SOS vào một tuyến** → **Chọn thêm SOS gần đây** → chọn `GHEPDN0003`, `GHEPDN0004` (3 SOS) | "Khi nhiều hộ ở gần nhau, gửi một đội đi một vòng thay vì ba đội." |
-| Chọn **Đội dự phòng GA2** → **Tính tuyến và giao** (chờ 6–11 giây) | Nói trong lúc chờ: "Nhóm SOS chỉ được gộp nếu cùng chiến dịch, cùng loại, cách nhau tối đa 10 km đường chim bay và 15 km đường bộ, tối đa 5 SOS và một ca P1. Với 5 điểm, hệ thống thử hết 120 thứ tự, lấy khoảng cách đường bộ từ OSRM, rồi chọn thứ tự cứu ca khẩn cấp sớm nhất trước, sau đó mới tính tổng thời gian." |
+| Chọn **Đội dự phòng GA2** → **Tính tuyến và giao** (chờ 6–11 giây) | Nói trong lúc chờ: "Nhóm SOS chỉ được gộp nếu cùng chiến dịch, cùng loại sự cố, cùng nhu cầu (toàn cứu hộ hoặc toàn cứu trợ), tối đa 5 SOS và một ca P1. Không giới hạn khoảng cách giữa các SOS; danh sách xếp từ gần đến xa, điều phối viên tự chọn. Với 5 điểm, hệ thống thử hết 120 thứ tự, lấy khoảng cách đường bộ từ OSRM, rồi chọn thứ tự cứu ca khẩn cấp sớm nhất trước, sau đó mới tính tổng thời gian." |
 | Màn theo dõi tuyến: chỉ bản đồ và thứ tự điểm | "Đây là tuyến cứu hộ nên không có điểm ghé kho; đội ngoài cũng tự mang vật tư. Hệ thống không cho gộp SOS cứu trợ vào tuyến này: muốn chở hàng thì lập tuyến cứu trợ riêng, có điểm lấy hàng ở kho." |
 | Điểm 1: bấm lần lượt các nút tiến độ đến **Hoàn thành điểm 1** | "Điều phối báo thay cho đội ngoài. Điểm nào xong thì SOS đó tự đóng; các điểm còn lại làm giống vậy." Nếu còn dưới 1 phút: dừng ở đây |
 
 ### D5. Dự phòng thời gian (12:40–13:30) · 💻
 
 Chỉ làm nếu còn thời gian, chọn một trong hai:
-- **Tuyến cứu trợ** *(chưa chạy thử trên prod)*: mở SOS cứu trợ vừa tách ở D2 → **Xác định ưu tiên** P3 → tab Điều phối → giao **Đội Đà Nẵng 2** (đội dùng app) → màn tuyến có **điểm lấy hàng tại Kho demo Đà Nẵng** trước điểm SOS. "Tuyến cứu trợ ghé kho, kho giữ hàng và cấp mã 6 số để đội nhận." Nếu báo thiếu hàng hoặc không tính được tuyến thì dừng, nói đó là kho demo cố ý để ít hàng.
+- **Tuyến cứu trợ** *(chưa chạy thử trên prod)*: mở SOS cứu trợ vừa tách ở D2 → **Xác định ưu tiên** P3 → tab Điều phối → giao **Đội Đà Nẵng 2** (đội dùng app) → màn tuyến có **điểm lấy hàng tại Kho demo Đà Nẵng** trước điểm SOS. "Tuyến cứu trợ ghé kho, kho giữ hàng và cấp mã 6 số để đội nhận." Nếu không tính được tuyến thì dừng. Kho gần Đà Nẵng đủ hàng; nếu đội xin quá gấp 3 định mức, hệ thống báo còn xin thêm được bao nhiêu.
 - **Bản đồ điểm nóng** → bật lớp radar mưa → "Điều phối thấy SOS, đội và thời tiết trên cùng một bản đồ."
 
 Hết giờ thì quay lại slide 17.

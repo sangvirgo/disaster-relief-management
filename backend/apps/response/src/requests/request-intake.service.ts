@@ -314,8 +314,7 @@ export class RequestIntakeService {
              RETURNING id, tracking_code, status, received_at, review_lane, version`,
             [generateTrackingCode(), secretHash, dto.incident_category_code, proxy ? 'PROXY' : 'SELF', reporterUserId,
               dto.reporter_name ?? null, phone, sourceIpHash, dto.description ?? null,
-              // Rescue means danger to life (2026-12-15): a rescue SOS is always stored with declared danger.
-              reviewLane, (dto.reporter_declared_danger ?? false) || needsRescue, needsRescue, needsReliefSupplies, throttle.received_at,
+              reviewLane, dto.reporter_declared_danger ?? false, needsRescue, needsReliefSupplies, throttle.received_at,
               needsReliefSupplies ? (dto.relief_items_text?.trim() || null) : null],
           ) as Array<{ id: string; tracking_code: string; status: string; received_at: Date | string; review_lane: string; version: number }>;
           request = rows[0];

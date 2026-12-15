@@ -57,8 +57,6 @@ SELECT s.request_id, s.code, s.campaign_id, 'MANUAL', s.category, 'SELF', '00000
        now() - make_interval(hours => s.age_h) + interval '10 minutes', now() - make_interval(hours => s.age_h) + interval '5 hours',
        now() - make_interval(hours => s.age_h), 9
   FROM th_sos s;
--- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
-UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source, contactability)
 SELECT request_id, people, 0, 0, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, 'MANUAL_PIN', 'REACHABLE' FROM th_sos;

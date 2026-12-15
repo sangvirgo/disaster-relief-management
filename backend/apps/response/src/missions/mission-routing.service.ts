@@ -85,10 +85,6 @@ type Stop = RoutePoint & {
 };
 
 export const routingError = (code: string, message: string, status = 409) => new AppError(code, { status, userMessage: message });
-const limitM = () => {
-  const meters = Number(process.env.C48_ROUTING_GROUP_DIAMETER_M);
-  return Number.isSafeInteger(meters) && meters > 0 ? meters : 8_000;
-};
 const routeReference = (requests: Snapshot[], anchorId: string) =>
   dispatchReference(requests.find(row => row.id === anchorId)!, requests).id;
 
@@ -132,12 +128,13 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     if (!source.campaign_id) {
       const paused = await this.db.query(`SELECT 1 FROM campaign WHERE status='PAUSED'
         AND ST_DWithin(center,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography,radius_m) LIMIT 1`, [source.longitude, source.latitude]) as unknown[];
-      return { items: [], more: false, max_group_diameter_m: limitM(),
+      return { items: [], more: false,
         grouping_reason: paused.length ? 'CAMPAIGN_PAUSED' : 'CAMPAIGN_REQUIRED' };
     }
     const filters = { route: 'nearby-mission', id, user: session.userId, campaign: source.campaign_id };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
-    const values: unknown[] = [id, source.campaign_id, source.category, source.longitude, source.latitude, limitM()];
+    // No straight-line group limit (2026-12-15): any open SOS of the same campaign, category and need, nearest first.
+    const values: unknown[] = [id, source.campaign_id, source.category, source.longitude, source.latitude];
     const scope = scopeSql(session.grants, 'REQUEST_DETAIL_READ', values, 'r');
     const needsRescueIndex = values.push(Boolean(source.needs_rescue));
     const needsReliefIndex = values.push(Boolean(source.needs_relief_supplies));
@@ -158,8 +155,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
       WHERE r.id<>$1 AND r.campaign_id=$2 AND r.incident_category_code=$3 AND r.canonical_request_id IS NULL
         AND r.needs_rescue=$${needsRescueIndex} AND r.needs_relief_supplies=$${needsReliefIndex}
-        AND r.status IN ('SUBMITTED','VERIFYING','VERIFIED','TRIAGED') AND ${scope}
-        AND ST_DWithin(s.location,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography,$6))
+        AND r.status IN ('SUBMITTED','VERIFYING','VERIFIED','TRIAGED') AND ${scope})
       SELECT * FROM candidates WHERE ($${distanceIndex}::float8 IS NULL OR (distance_m,id)>($${distanceIndex}::float8,$${idIndex}::uuid))
       ORDER BY distance_m,id LIMIT $${maxIndex}`,
       values,
@@ -179,7 +175,6 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           (!row.handled_by || row.handled_by === session.userId || Date.parse(String(row.handled_at)) < Date.now() - 15 * 60_000),
       })),
       more: filtered.length > page.length,
-      max_group_diameter_m: limitM(),
       ...(filtered.length > page.length && last ? { cursor: encodeKeysetCursor([Number(last.distance_m)], String(last.id), filters) } : {}),
     };
   }
@@ -246,7 +241,6 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     assertSingleNeedGroup(rows);
     const effective = routePriorities(rows, anchorId, deliveryPriority);
     assertSingleP1(effective);
-    if (groupDiameterM(rows) > limitM()) throw routingError('ROUTE_GROUP_TOO_WIDE', 'Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm.');
     return effective.map(({ facts: _facts, assigned: _assigned, pending: _pending, ...row }) => row);
   }
 

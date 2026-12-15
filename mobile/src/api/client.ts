@@ -259,6 +259,9 @@ export function formatApiError(error: unknown): MobileApiError {
     'STATE_TRANSITION_INVALID',
     'FORBIDDEN',
     'CONFLICT',
+    // The server states the allowed or available quantity for these.
+    'QUANTITY_OVER_LIMIT',
+    'INSUFFICIENT_STOCK',
   ]);
   const message =
     (code && preferEnvelopeCodes.has(code) && envelopeMessage) ||

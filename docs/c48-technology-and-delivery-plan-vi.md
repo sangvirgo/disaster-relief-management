@@ -1776,7 +1776,7 @@ Các cổng triển khai còn lại: schema/ràng buộc chính xác, tiêu chí
 
 Quy tắc do người dùng quyết định, đã cài ở Response, Web và Mobile (xem `docs/backend/03-response-api.md` §2):
 
-- **Cứu hộ** dành cho tình huống nguy hiểm tính mạng; **cứu trợ** dành cho nhu yếu phẩm. Người báo được tick cả hai. Tick cứu hộ thì lưu `reporter_declared_danger=true`, nên gợi ý theo quy tắc là P1/P2; điều phối viên vẫn quyết định mức chính thức.
+- **Cứu hộ** là đưa đội đến cứu người; **cứu trợ** là giao nhu yếu phẩm. Người báo được tick cả hai. Cờ nguy hiểm tính mạng vẫn là ô riêng do người báo khai: SOS cứu hộ không bắt buộc có cờ này. Điều phối viên quyết định mức ưu tiên chính thức.
 - Một SOS đã xác minh chỉ phục vụ một nhu cầu. Xác minh hoặc xác nhận nhanh một báo cáo cần cả hai sẽ giữ phần cứu hộ trên SOS đó và tạo một SOS cứu trợ con đã xác minh (`split_from_request_id`) có mã tra cứu riêng, sao chép vị trí, số người, người báo và mô tả hàng. Bổ sung được chấp nhận sau xác minh mà thêm nhu cầu còn lại cũng mở SOS con. Hai SOS liên kết hai chiều trong hồ sơ điều phối và màn theo dõi của người báo.
 - Điều phối viên sửa được nhu cầu khi xác minh (`need`: `RESCUE`, `RELIEF`, `BOTH`), ghi sự kiện `NEEDS_CORRECTED`.
 - Một tuyến không bao giờ trộn SOS cứu hộ và SOS cứu trợ (`409 ROUTE_NEEDS_MIXED`). Tuyến cứu hộ không ghé kho; tuyến cứu trợ giữ điểm lấy hàng. Nhiệm vụ mới là `RESCUE` hoặc `DELIVERY`; `COMBINED` chỉ còn ở dữ liệu cũ.

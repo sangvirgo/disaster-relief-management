@@ -109,7 +109,7 @@ Every error the API can return has one row here. The implementation loads this t
 | `ITEM_NAME_TAKEN` | 409 | Logistics | Tên mặt hàng đã tồn tại. |
 | `ITEM_IN_USE` | 409 | Logistics | Vật phẩm đã được sử dụng nên không thể xóa; dữ liệu lịch sử được giữ nguyên. |
 | `QUANTITY_SCALE_INVALID` | 400 | Logistics | Số lượng có quá nhiều chữ số thập phân so với đơn vị tính. |
-| `INSUFFICIENT_STOCK` | 409 | Logistics | Không đủ hàng tồn kho khả dụng. |
+| `INSUFFICIENT_STOCK` | 409 | Logistics | Không đủ hàng tồn kho khả dụng. A team supply request names the warehouse, item and available quantity (`details.available`). |
 | `ADJUSTMENT_VIOLATES_RESERVED` | 409 | Logistics | Điều chỉnh làm tồn kho thấp hơn lượng đã giữ chỗ. |
 | **Logistics — donations** | | | |
 | `DRIVE_NOT_OPEN` | 409 | Logistics | Đợt quyên góp hiện không nhận hàng. |
@@ -182,7 +182,7 @@ Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts
 | `ROUTE_GROUP_INVALID` | 400 | Response | Các SOS trong nhóm phải cùng loại, cùng chiến dịch và không quá 5 điểm. |
 | `ROUTE_REQUEST_NOT_READY` | 409 | Response | Có SOS chưa sẵn sàng hoặc đã được giao nhiệm vụ. Vui lòng làm mới nhóm. |
 | `ROUTE_LOCATION_REQUIRED` | 409 | Response | SOS chưa có vị trí đã xác minh. |
-| `ROUTE_GROUP_TOO_WIDE` | 409 | Response | Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm. |
+| `ROUTE_GROUP_TOO_WIDE` | 409 | Response | Khoảng cách xa nhất giữa các SOS vượt giới hạn nhóm. (No longer raised since 2026-12-15; kept for drafts stored before then.) |
 | `ROUTE_NEEDS_MIXED` | 409 | Response | Không gộp SOS cứu hộ với SOS cứu trợ nhu yếu phẩm trong cùng một tuyến. |
 | `ROUTE_GROUP_P1_LIMIT` | 409 | Response | Mỗi tuyến chỉ được có một SOS mức P1. Hãy bỏ bớt một điểm P1 hoặc giao tuyến riêng. |
 | `ROUTE_ORIGIN_REQUIRED` | 409 | Response | Đội cần cập nhật vị trí trước khi tính tuyến. |
@@ -203,7 +203,7 @@ Notes: `REQUEST_STATE_INVALID` and `IDEMPOTENCY_IN_PROGRESS` from earlier drafts
 
 | Code | HTTP | Service | Message |
 |---|---|---|---|
-| `QUANTITY_OVER_LIMIT` | 400 | Logistics | Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. |
+| `QUANTITY_OVER_LIMIT` | 400 | Logistics | Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. The message names the item, the per-SOS maximum (3 × norm), what is already issued or held and what may still be requested (`details.limit`, `details.remaining`). |
 | `STOCK_INSUFFICIENT` | 409 | Logistics | Tồn kho khả dụng không đủ để điều chỉnh. Vui lòng kiểm tra số hàng đang giữ chỗ. |
 | `POSITION_IMPLAUSIBLE` | 409 | Response | Vị trí mới cách quá xa so với thời gian di chuyển. Vui lòng kiểm tra vị trí và thời điểm ghi nhận. |
 | `REQUEST_CLAIM_REQUIRED` | 409 | Response | Vui lòng nhận xử lý SOS trước khi đánh giá gợi ý AI. |

@@ -13,7 +13,7 @@ describe('final pickup quantities', () => {
     };
     let audited = false;
     const query = async (sql: string, params: string[]) => {
-      if (sql.includes('SELECT i.item_type_code')) return [{ scale: 0, unit_code: 'CHAI' }];
+      if (sql.includes('SELECT i.item_type_code')) return [{ scale: 0, unit_code: 'CHAI', name: 'Nước chai' }];
       if (sql.includes('FROM need_norm')) return [];
       // One delivered, one held, one outstanding, one returned and one released.
       if (sql.includes('FROM commitment')) return commitments ? [{

@@ -20,7 +20,7 @@ import { HeatmapPanel } from './HeatmapPanel';
 import { label, timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
-import { blockedBySecondP1, dispatchRefreshCodes, tooFarToGroup, usesRoute } from './dispatchRules';
+import { blockedBySecondP1, dispatchRefreshCodes, usesRoute } from './dispatchRules';
 
 type Sos = {
   id: string;
@@ -124,11 +124,10 @@ export function MissionPlanner<T extends RouteTeam>({
   revision: number;
 }) {
   const [cursor, setCursor, prev, page] = useCursorNav<string>('');
-  const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string; max_group_diameter_m?: number; grouping_reason?: string }>({
+  const [nearby, setNearby] = useState<{ items: Sos[]; more: boolean; cursor?: string; grouping_reason?: string }>({
     items: [],
     more: false,
   });
-  const diameter = nearby.max_group_diameter_m ?? 0;
   const routeAnchor = deliveryPriority ? { ...anchor, priority: deliveryPriority } : anchor;
   const [selected, setSelected] = useState<Sos[]>([routeAnchor]);
   const [teamId, setTeamId] = useState('');
@@ -239,9 +238,7 @@ export function MissionPlanner<T extends RouteTeam>({
       return ['SUBMITTED', 'VERIFYING', 'VERIFIED'].includes(sos.status) ? 'Cần xác minh và chọn ưu tiên' : 'Chưa gộp được';
     }
     if (blockedBySecondP1(group, sos)) return 'Tuyến đã có một SOS P1. Hãy giao điểm này cho đội khác.';
-    if (group.length >= 5) return 'Nhóm đã đủ 5 SOS';
-    if (!diameter) return 'Chưa có giới hạn khoảng cách từ máy chủ';
-    return tooFarToGroup(group, sos, diameter) ? 'Quá xa SOS đã chọn' : '';
+    return group.length >= 5 ? 'Nhóm đã đủ 5 SOS' : '';
   };
   const toggle = (sos: Sos) => {
     if (busy) return;
@@ -350,7 +347,7 @@ export function MissionPlanner<T extends RouteTeam>({
       {grouping && (
         <section className="dispatch-group">
           <h3>Chọn thêm SOS gần đây</h3>
-          <p className="muted">Cùng chiến dịch và loại sự cố, tối đa 5 SOS, trong đó chỉ một SOS mức P1. {diameter > 0 && <>Khoảng cách đường chim bay giữa hai SOS bất kỳ không quá {(diameter / 1000).toLocaleString('vi-VN')} km.</>}</p>
+          <p className="muted">Cùng chiến dịch, loại sự cố và cùng nhu cầu (cứu hộ hoặc cứu trợ), tối đa 5 SOS, trong đó chỉ một SOS mức P1. Danh sách xếp từ gần đến xa so với SOS đang xem.</p>
       {selected.length > 1 && (
         <ul className="mission-planner__picked" aria-label="Các SOS đã chọn">
           {selected.map((s) => (
@@ -498,7 +495,7 @@ export function MissionPlanner<T extends RouteTeam>({
               toast.warning('Đã xác minh SOS. Tuyến đã có một điểm P1 nên SOS này chưa được thêm vào nhóm.');
             }
             setSelected((current) =>
-              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, candidate) || !diameter || tooFarToGroup(current, candidate, diameter)
+              current.some((s) => s.id === sos.id) || current.length >= 5 || blockedBySecondP1(current, candidate)
                 ? current
                 : [...current, candidate]
             );

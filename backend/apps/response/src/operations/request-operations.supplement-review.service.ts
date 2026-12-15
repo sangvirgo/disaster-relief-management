@@ -64,7 +64,7 @@ export class RequestOperationsSupplementReviewService {
         const [updated] = await manager.query(
           `UPDATE assistance_request SET
              description=CASE WHEN $3::boolean THEN $4 ELSE description END,
-             reporter_declared_danger=CASE WHEN $10::boolean AND $9::boolean THEN true WHEN $5::boolean THEN $6 ELSE reporter_declared_danger END,
+             reporter_declared_danger=CASE WHEN $5::boolean THEN $6 ELSE reporter_declared_danger END,
              needs_rescue=CASE WHEN $9::boolean THEN $10::boolean ELSE needs_rescue END,
              needs_relief_supplies=CASE WHEN $11::boolean THEN $12::boolean ELSE needs_relief_supplies END,
              verification_revision=CASE WHEN $7::boolean THEN $8::uuid ELSE verification_revision END,

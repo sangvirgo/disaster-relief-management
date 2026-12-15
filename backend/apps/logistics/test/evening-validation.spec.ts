@@ -23,7 +23,7 @@ describe('evening findings: quantity and catalog boundaries', () => {
       .rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400, fieldErrors: { unit_code: expect.any(Array) } });
   });
   function manager(unit = 'KG', scale = 3, norm = true) {
-    return { query: async (sql: string) => sql.includes('FROM item i') ? [{ item_type_code: 'FOOD', unit_code: unit, scale }] : norm ? [{
+    return { query: async (sql: string) => sql.includes('FROM item i') ? [{ name: 'Gạo', item_type_code: 'FOOD', unit_code: unit, scale }] : norm ? [{
       id: 'norm', category: 'FOOD', item_type_code: 'FOOD', quantity_basis: 'BY_GROUP',
       qty_adult: '1', qty_child: '0.5', qty_elderly: '1', people_per_unit: null, fixed_quantity: null,
       default_item_id: 'rice', active: true, version: 1,
@@ -34,6 +34,12 @@ describe('evening findings: quantity and catalog boundaries', () => {
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '6.000', facts)).resolves.toBeUndefined();
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '6.001', facts)).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT', details: { limit: '6.000' } });
     await expect(assertNeedQuantityCap(manager() as never, 'rice', '999999', facts)).rejects.toMatchObject({ code: 'QUANTITY_OVER_LIMIT' });
+  });
+  it('tells the team how much more it may still request for the SOS', async () => {
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '6.001', facts)).rejects.toMatchObject({
+      details: { remaining: '6.000' }, userMessage: expect.stringContaining('tối đa 6 kg') });
+    await expect(assertNeedQuantityCap(manager() as never, 'rice', '7', facts, null, 4000n)).rejects.toMatchObject({
+      details: { limit: '6.000', remaining: '2.000' }, userMessage: expect.stringContaining('chỉ còn xin thêm được 2 kg') });
   });
   it('uses the kg floor and defaults missing household size to four', async () => {
     await expect(assertNeedQuantityCap(manager('KG', 3, false) as never, 'rice', '5', facts)).resolves.toBeUndefined();

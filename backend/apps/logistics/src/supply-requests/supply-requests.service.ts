@@ -7,7 +7,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { requireIdempotencyKey } from '@c48/technical/http/response-headers';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
-import { assertQuantityCap, decimalFromUnits, quantityUnits, validateQuantity } from '../common/quantity';
+import { assertQuantityCap, decimalFromUnits, quantityUnits, trimTrailingFractionZeros as trimQuantity, validateQuantity } from '../common/quantity';
 import { LogisticsResponseMissionClient, ResponseMission } from '../integrations/response/response-mission.client';
 import { lockCycle } from '../needs/need-estimate-batch';
 import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
@@ -414,7 +414,8 @@ export class SupplyRequestsService {
     // A leader confirms the remaining quantity, not a partial draw against an estimate.
     // Retain all previously delivered, held and outstanding issues in the cycle total.
     const next = confirmedByLeader || floor > requested ? floor : requested;
-    if (next > requested) await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts, need.estimated_quantity);
+    if (next > requested) await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts, need.estimated_quantity,
+      totals.delivered + totals.reserved + totals.unsettled);
     if (next === requested && need.source !== 'ESTIMATED') return need.id;
     const before = await readNeed(manager, need.id);
     await manager.query(
@@ -449,10 +450,22 @@ export class SupplyRequestsService {
     actorId: string,
   ): Promise<string> {
     const balances = await manager.query(
-      'SELECT id FROM stock_balance WHERE warehouse_id=$1 AND item_id=$2',
-      [warehouseId, itemId],
-    ) as Array<{ id: string }>;
-    if (!balances[0]) throw new AppError('INSUFFICIENT_STOCK', { status: 409 });
+      `SELECT b.id,(b.on_hand-b.reserved)::text AS available,($3::numeric)::text AS wanted,i.name,lower(i.unit_code) AS unit,
+              w.name AS warehouse,($3::numeric>b.on_hand-b.reserved) AS short
+         FROM item i JOIN warehouse w ON w.id=$1
+         LEFT JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=i.id WHERE i.id=$2`,
+      [warehouseId, itemId, quantity],
+    ) as Array<{ id: string | null; available: string | null; wanted: string; name: string; unit: string; warehouse: string; short: boolean | null }>;
+    const balance = balances[0];
+    // Say what the warehouse still has, so the team can lower the request or choose another warehouse.
+    if (!balance?.id || balance.short) {
+      const available = trimQuantity(balance?.available ?? '0');
+      throw new AppError('INSUFFICIENT_STOCK', { status: 409, details: { item_id: itemId, available },
+        userMessage: balance
+          ? `${balance.warehouse} chỉ còn ${available} ${balance.unit} ${balance.name} sẵn sàng cấp, không đủ ${trimQuantity(balance.wanted)} ${balance.unit} đội yêu cầu. Hãy giảm số lượng hoặc báo điều phối chọn kho khác.`
+          : 'Kho không còn đủ hàng sẵn sàng cấp cho yêu cầu này.' });
+    }
+    const balanceId = balance.id;
     const inserted = await manager.query(
       `INSERT INTO commitment (relief_need_id,item_id,warehouse_id,quantity,created_by_user_id)
        VALUES ($1,$2,$3,$4::numeric,$5) RETURNING id`,
@@ -463,7 +476,7 @@ export class SupplyRequestsService {
     await manager.query(
       `INSERT INTO stock_movement (balance_id,movement_type,delta_on_hand,delta_reserved,commitment_id,operation_ref,actor_user_id)
        VALUES ($1,'RESERVE',0,$2::numeric,$3,$4,$5)`,
-      [balances[0].id, quantity, id, `COMMITMENT_RESERVE:${id}`, actorId],
+      [balanceId, quantity, id, `COMMITMENT_RESERVE:${id}`, actorId],
     );
     return id;
   }

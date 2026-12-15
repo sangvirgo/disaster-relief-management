@@ -2596,7 +2596,7 @@ Accepted risk: one person can hand goods to a team without a second check; the c
 
 User rule, implemented in Response, Web and Mobile (see `docs/backend/03-response-api.md` §2):
 
-- **Rescue** (cứu hộ) is for a threat to life; **relief** (cứu trợ) is for goods. A reporter may tick both. Ticking rescue stores `reporter_declared_danger=true`, so the rule suggestion is P1/P2; the coordinator still sets the official priority.
+- **Rescue** (cứu hộ) sends a team to the people; **relief** (cứu trợ) delivers goods. A reporter may tick both. Declared danger stays a separate reporter flag: a rescue SOS does not need it. The coordinator sets the official priority.
 - A verified SOS serves exactly one need. Verifying or fast-tracking a both-needs report keeps the rescue part on that SOS and creates a verified child relief SOS (`split_from_request_id`) with its own tracking code, copied location, people counts, reporter and goods text. A supplement accepted after verification that adds the other need opens a child for it. Both SOS are linked in staff detail (`split_from`, `split_requests`) and in reporter tracking.
 - The coordinator may correct the needs while verifying (`need`: `RESCUE`, `RELIEF`, `BOTH`); the correction is audited as `NEEDS_CORRECTED`.
 - A route never mixes rescue and relief SOS (`409 ROUTE_NEEDS_MIXED`). Rescue routes have no warehouse stop; relief routes keep the warehouse pickup. New missions are `RESCUE` or `DELIVERY`; `COMBINED` remains only on legacy rows.

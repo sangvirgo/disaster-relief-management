@@ -39,7 +39,7 @@ export async function correctRequestNeeds(
   if (next.needs_rescue === current.needs_rescue && next.needs_relief_supplies === current.needs_relief_supplies) return current;
   await manager.query(
     `UPDATE assistance_request SET needs_rescue=$2,needs_relief_supplies=$3,
-            reporter_declared_danger=reporter_declared_danger OR $2,
+            reporter_declared_danger=reporter_declared_danger AND $2,
             relief_items_text=CASE WHEN $3 THEN relief_items_text END
       WHERE id=$1`, [row.id, next.needs_rescue, next.needs_relief_supplies],
   );
@@ -77,7 +77,8 @@ export async function splitRequestNeed(
     `UPDATE assistance_request
         SET needs_relief_supplies=CASE WHEN $2::boolean THEN false ELSE needs_relief_supplies END,
             relief_items_text=CASE WHEN $2::boolean THEN NULL ELSE relief_items_text END,
-            needs_rescue=CASE WHEN $2::boolean THEN needs_rescue ELSE false END
+            needs_rescue=CASE WHEN $2::boolean THEN needs_rescue ELSE false END,
+            reporter_declared_danger=CASE WHEN $2::boolean THEN reporter_declared_danger ELSE false END
       WHERE id=$1 AND needs_rescue AND needs_relief_supplies`, [parentId, moveRelief],
   );
   if (existing[0]) {
@@ -94,7 +95,7 @@ export async function splitRequestNeed(
           needs_relief_supplies,relief_items_text,received_at,status,split_from_request_id)
        SELECT $2,p.campaign_id,p.campaign_match_state,p.campaign_candidate_ids,p.incident_category_code,p.report_mode,p.reporter_user_id,
               p.reporter_name,p.reporter_contact_phone,p.source_ip_hash,p.description,p.review_lane,
-              NOT $3::boolean,NOT $3::boolean,$3::boolean,
+              CASE WHEN $3::boolean THEN false ELSE p.reporter_declared_danger END,NOT $3::boolean,$3::boolean,
               CASE WHEN $3::boolean THEN p.relief_items_text END,p.received_at,'VERIFIED',p.id
          FROM assistance_request p WHERE p.id=$1
        ON CONFLICT (tracking_code) DO NOTHING

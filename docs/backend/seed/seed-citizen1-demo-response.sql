@@ -54,8 +54,8 @@ INSERT INTO c1_case VALUES
   -- split demo (2026-12-15): both needs ticked; verification keeps the rescue here and opens a verified child relief SOS.
   -- Kept more than 1 km from every other open FLOOD/TRAPPED fixture so no duplicate warning appears; points sit on streets.
   ('TACHDN0001', 'DN', 'FLOOD', 'SUBMITTED', NULL, true, true, true, 4, 1, 1, 0.0260, 0.0060, 6, 'Nước ngập ngang ngực và vẫn lên, cụ ông 78 tuổi không tự đi được, cần xuồng đưa cả nhà ra. Nhà đã hết nước uống và sữa cho bé.'),
-  ('TACHDN0002', 'DN', 'TRAPPED', 'SUBMITTED', NULL, true, true, true, 3, 0, 1, 0.0280, 0.0020, 7, 'Ba người kẹt trên gác vì nước chảy xiết ngoài cửa; đã hết gạo và nước sạch.'),
-  ('TACHHN0001', 'HN', 'FLOOD', 'SUBMITTED', NULL, true, true, true, 4, 2, 0, -0.0150, 0.0100, 6, 'Nước tràn vào nhà rất nhanh, hai bé nhỏ cần được đưa ra ngoài; cả nhà cũng cần nước uống và mì gói.');
+  ('TACHDN0002', 'DN', 'TRAPPED', 'SUBMITTED', NULL, false, true, true, 3, 0, 1, 0.0280, 0.0020, 7, 'Ba người kẹt trên gác vì nước chảy xiết ngoài cửa; đã hết gạo và nước sạch.'),
+  ('TACHHN0001', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, true, 4, 2, 0, -0.0150, 0.0100, 6, 'Nước tràn vào nhà rất nhanh, hai bé nhỏ cần được đưa ra ngoài; cả nhà cũng cần nước uống và mì gói.');
 
 CREATE TEMP TABLE c1_sos ON COMMIT DROP AS
 SELECT c.*,
@@ -93,8 +93,6 @@ SELECT s.request_id, s.code, s.campaign_id, 'MANUAL', s.category, 'SELF', '00000
        CASE s.status WHEN 'SUBMITTED' THEN 1 WHEN 'VERIFYING' THEN 2 WHEN 'VERIFIED' THEN 3 WHEN 'TRIAGED' THEN 4
                      WHEN 'RESOLVED' THEN 8 ELSE 2 END
   FROM c1_sos s;
--- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
-UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 -- The goods the split demo moves to the child relief SOS.
 UPDATE assistance_request r SET relief_items_text = CASE s.code
          WHEN 'TACHDN0001' THEN 'Nước uống, sữa cho trẻ nhỏ'

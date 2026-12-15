@@ -20207,9 +20207,6 @@
                     },
                     "cursor": {
                       "type": "string"
-                    },
-                    "max_group_diameter_m": {
-                      "type": "integer"
                     }
                   }
                 }

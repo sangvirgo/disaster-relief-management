@@ -58,8 +58,6 @@ SELECT s.request_id, s.tracking_code, c.id, CASE WHEN c.id IS NULL THEN 'UNMATCH
        now() - make_interval(mins => s.slot * 3 + s.hub), CASE WHEN s.status = 'TRIAGED' THEN 4 ELSE 1 END,
        CASE WHEN s.slot = 22 THEN now() END, CASE WHEN s.slot = 22 THEN now() END
   FROM central_sos s LEFT JOIN campaign c ON c.id = s.campaign_id AND c.status = 'ACTIVE';
--- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
-UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 INSERT INTO request_subject (request_id, people_affected, location, location_source, contactability)
 SELECT request_id, people, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, 'MANUAL_PIN', 'REACHABLE' FROM central_sos;

@@ -520,7 +520,7 @@ export function SosForm({
                     pending.current = null;
                   }}
                 />{' '}
-                Cần đội đến cứu hộ tại hiện trường (có nguy hiểm tính mạng)
+                Cần đội đến cứu hộ tại hiện trường
               </label>
               <label className="radio">
                 <input

@@ -40,9 +40,7 @@ export function unverifiedRequestAssignments(
     sets.push(`${column}=$${values.length}${cast}`);
   };
   if (Object.hasOwn(dto, 'description')) set('description', dto.description ?? null, '::text');
-  // Rescue means danger to life (2026-12-15): asking for rescue also declares danger.
-  if (dto.needs_rescue === true) sets.push('reporter_declared_danger=true');
-  else if (Object.hasOwn(dto, 'reporter_declared_danger')) {
+  if (Object.hasOwn(dto, 'reporter_declared_danger')) {
     if (mode === 'PUT') set('reporter_declared_danger', dto.reporter_declared_danger, '::boolean');
     else if (dto.reporter_declared_danger) sets.push('reporter_declared_danger=true');
   }

@@ -106,11 +106,11 @@ describe('rescue and relief are separate SOS once verified', () => {
     expect(calls.some(([sql, parameters]) => sql.includes('INSERT INTO request_event') && (parameters as unknown[])[2] === 'REQUEST_NEED_SPLIT')).toBe(true);
   });
 
-  it('applies the needs the coordinator confirmed: rescue implies danger, and both still splits', async () => {
+  it('applies the needs the coordinator confirmed and both still splits', async () => {
     const { manager, verify } = fixture();
     const result = await verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã gọi lại, gia đình cần cả hai.', need: 'BOTH' });
     expect(result.value).toMatchObject({ split_request: { need: 'RELIEF' } });
-    const corrected = manager.query.mock.calls.find(([sql]) => sql.includes('reporter_declared_danger=reporter_declared_danger OR $2'));
+    const corrected = manager.query.mock.calls.find(([sql]) => sql.includes('reporter_declared_danger=reporter_declared_danger AND $2'));
     expect(corrected?.[1]).toEqual([requestId, true, true]);
     expect(manager.query.mock.calls.some(([sql, parameters]) => sql.includes('INSERT INTO request_event') && (parameters as unknown[])[2] === 'NEEDS_CORRECTED')).toBe(true);
   });

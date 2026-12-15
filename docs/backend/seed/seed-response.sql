@@ -211,8 +211,6 @@ UPDATE assistance_request AS r
   ) AS facts(request_suffix, needs_rescue, needs_relief_supplies)
  WHERE r.id = pg_temp.u(facts.request_suffix);
 
--- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
-UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 
 UPDATE request_subject AS s
    SET children_count = facts.children_count,
@@ -264,14 +262,14 @@ INSERT INTO request_event (id, request_id, actor_user_id, event_type, visibility
   (pg_temp.u('eb01'), pg_temp.u('fb'), pg_temp.u('110'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '20 minutes'),
   (pg_temp.u('ec01'), pg_temp.u('fc'), pg_temp.u('10f'),   'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '22 hours'),
   (pg_temp.u('ec02'), pg_temp.u('fc'), pg_temp.u('109'),   'VERIFICATION_APPROVED', 'REPORTER', 'VERIFYING', 'VERIFIED', NULL,
-     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"MEDICAL","description":"Người lớn tuổi cần hỗ trợ y tế sau mưa bão.","people_affected":1,"children_count":0,"elderly_count":0,"reporter_declared_danger":true,"location":{"type":"Point","coordinates":[105.66,21.02]},"reporter_contact_phone":"0900000012","beneficiary_contact_phone":"0900000012"}}', now() - interval '21 hours'),
+     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"MEDICAL","description":"Người lớn tuổi cần hỗ trợ y tế sau mưa bão.","people_affected":1,"children_count":0,"elderly_count":0,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.66,21.02]},"reporter_contact_phone":"0900000012","beneficiary_contact_phone":"0900000012"}}', now() - interval '21 hours'),
   (pg_temp.u('ec03'), pg_temp.u('fc'), pg_temp.u('103'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', NULL, '{"priority":"P3"}', now() - interval '20 hours'),
   (pg_temp.u('ec04'), pg_temp.u('fc'), pg_temp.u('103'),   'MISSION_OFFERED', 'STAFF', 'TRIAGED', 'DISPATCHED', NULL, '{"mission_id":"00000000-0000-4000-8000-0000000000b4"}', now() - interval '20 hours'),
   (pg_temp.u('ec05'), pg_temp.u('fc'), pg_temp.u('103'),   'MISSION_ACCEPTED', 'REPORTER', 'DISPATCHED', 'IN_PROGRESS', NULL, '{"public_text_code":"TEAM_ASSIGNED"}', now() - interval '19 hours'),
   (pg_temp.u('ec06'), pg_temp.u('fc'), pg_temp.u('103'),   'REQUEST_RESOLVED', 'REPORTER', 'IN_PROGRESS', 'RESOLVED', 'Đã sơ cứu và bàn giao trạm y tế.', '{"public_text_code":"RESOLVED"}', now() - interval '18 hours'),
   (pg_temp.u('ed01'), pg_temp.u('fd'), NULL,               'REQUEST_SUBMITTED', 'REPORTER', NULL, 'SUBMITTED', NULL, '{"public_text_code":"RECEIVED"}', now() - interval '3 hours'),
   (pg_temp.u('ed02'), pg_temp.u('fd'), pg_temp.u('108'),   'VERIFICATION_APPROVED', 'REPORTER', 'VERIFYING', 'VERIFIED', NULL,
-     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"LANDSLIDE","description":"Sạt lở nhẹ đầu ngõ, chưa rõ số người cần di dời.","people_affected":2,"children_count":0,"elderly_count":0,"reporter_declared_danger":true,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000013","beneficiary_contact_phone":null}}', now() - interval '170 minutes'),
+     '{"public_text_code":"VERIFIED","approved_facts":{"incident_category_code":"LANDSLIDE","description":"Sạt lở nhẹ đầu ngõ, chưa rõ số người cần di dời.","people_affected":2,"children_count":0,"elderly_count":0,"reporter_declared_danger":false,"location":{"type":"Point","coordinates":[105.64,21.04]},"reporter_contact_phone":"0900000013","beneficiary_contact_phone":null}}', now() - interval '170 minutes'),
   (pg_temp.u('ed03'), pg_temp.u('fd'), pg_temp.u('102'),   'TRIAGED', 'STAFF', 'VERIFIED', 'TRIAGED', 'Thông tin còn thiếu, ưu tiên tạm thời P3.', '{"priority":"P3"}', now() - interval '160 minutes');
 
 -- approved snapshot pointers (same-request FK)

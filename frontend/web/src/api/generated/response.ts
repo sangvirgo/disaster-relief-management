@@ -10702,7 +10702,6 @@ export interface operations {
                         }[];
                         more?: boolean;
                         cursor?: string;
-                        max_group_diameter_m?: number;
                     };
                 };
             };

@@ -2,7 +2,7 @@ import { AppError } from '@c48/technical/errors/errors';
 
 const decimalPattern = /^(-?(?:0|[1-9][0-9]*))(?:\.([0-9]+))?$/u;
 
-function trimTrailingFractionZeros(value: string): string {
+export function trimTrailingFractionZeros(value: string): string {
   const match = decimalPattern.exec(value);
   if (!match?.[2]) return value;
   const fraction = match[2].replace(/0+$/u, '');

@@ -49,8 +49,6 @@ const sql = [
   `       CASE (f.seq - 1) % 5 ${situations.map((s, i) => `WHEN ${i} THEN ${quote(s)}`).join(' ')} END || ' Khu vực báo: ' || f.place || '.',`,
   "       'SUBMITTED', true, true, now() - (f.seq % 13) * interval '1 minute'",
   'FROM flood_locality f ON CONFLICT (id) DO NOTHING;',
-  '-- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.',
-  'UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;',
   'INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source, information_source, household_reference_note)',
   "SELECT f.request_id, 2 + f.seq % 5, CASE WHEN f.seq % 4 = 0 THEN 1 ELSE 0 END, CASE WHEN f.seq % 7 = 0 THEN 1 ELSE 0 END,",
   "       ST_SetSRID(ST_MakePoint(f.longitude, f.latitude), 4326)::geography, 'MANUAL_PIN',",

@@ -117,8 +117,6 @@ SELECT f.request_id, f.tracking_code, 'FLOOD', 'UNMATCHED', 'SELF',
        CASE (f.seq - 1) % 5 WHEN 0 THEN 'Nước ngập lối ra vào khu dân cư, một số người chưa thể di chuyển đến nơi an toàn. Cần đội tiếp cận, kiểm tra mực nước và hỗ trợ sơ tán.' WHEN 1 THEN 'Mưa lớn làm nước dâng nhanh ở khu vực thấp. Các hộ gần điểm ghim cần được xác minh tình trạng và hỗ trợ di chuyển nếu tuyến đường tiếp tục ngập.' WHEN 2 THEN 'Đường vào khu vực bị nước chia cắt, người dân cần hỗ trợ tiếp cận và kiểm tra lối thoát an toàn. Đề nghị mang theo áo phao và phương tiện phù hợp.' WHEN 3 THEN 'Nước tràn qua tuyến đường gần điểm ghim, việc đi lại gặp nguy hiểm. Cần đội cứu hộ kiểm tra hiện trường, hỗ trợ người mắc kẹt và hướng dẫn tránh đoạn ngập.' WHEN 4 THEN 'Khu dân cư ven sông, suối có nguy cơ bị cô lập do nước dâng. Cần xác minh số người còn ở lại và chuẩn bị phương án đưa họ đến vị trí cao.' END || ' Khu vực báo: ' || f.place || '.',
        'SUBMITTED', true, true, now() - (f.seq % 13) * interval '1 minute'
 FROM flood_locality f ON CONFLICT (id) DO NOTHING;
--- Rescue means danger to life (2026-12-15): every rescue SOS carries declared danger; a verified SOS serves one need.
-UPDATE assistance_request SET reporter_declared_danger = true WHERE needs_rescue AND NOT reporter_declared_danger;
 INSERT INTO request_subject (request_id, people_affected, children_count, elderly_count, location, location_source, information_source, household_reference_note)
 SELECT f.request_id, 2 + f.seq % 5, CASE WHEN f.seq % 4 = 0 THEN 1 ELSE 0 END, CASE WHEN f.seq % 7 = 0 THEN 1 ELSE 0 END,
        ST_SetSRID(ST_MakePoint(f.longitude, f.latitude), 4326)::geography, 'MANUAL_PIN',

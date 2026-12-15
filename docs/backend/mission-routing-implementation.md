@@ -89,6 +89,8 @@ Validation: Web 107 tests passed; production build passed; four focused backend 
 
 ## 2026-12-15: rescue and relief never share a route
 
+The straight-line group diameter (`C48_ROUTING_GROUP_DIAMETER_M`, `ROUTE_GROUP_TOO_WIDE`) is removed: nearby suggestions list every open SOS of the same campaign, category and need, nearest to the source first, and a draft has no distance limit between SOS. Each used road leg must still be reachable, and the team list still needs a fresh team position within 10 km of the reference SOS.
+
 A verified SOS has one need (rescue or relief); a both-needs report is split at verification into the rescue SOS and a child relief SOS. `snapshot()` calls `assertSingleNeedGroup` and rejects a mixed group with `409 ROUTE_NEEDS_MIXED`; `nearby()` only returns SOS whose `needs_rescue`/`needs_relief_supplies` match the source. `planVisits` therefore adds a warehouse stop only to relief groups, and the mission kind comes out as `RESCUE` or `DELIVERY`. The `COMBINED` kind and the mixed-stop scoring below remain only for missions created before this date.
 
 ## Dispatch path rules (owner direction, 2026-12-04)

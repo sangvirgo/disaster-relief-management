@@ -7,7 +7,7 @@ import { verifyAndPrioritize } from './verificationPriority';
 type Priority = 'P1' | 'P2' | 'P3' | 'P4';
 export type SosNeed = 'RESCUE' | 'RELIEF' | 'BOTH';
 export const SOS_NEED_OPTIONS: Array<{ value: SosNeed; label: string }> = [
-  { value: 'RESCUE', label: 'Cứu hộ (nguy hiểm tính mạng)' },
+  { value: 'RESCUE', label: 'Cứu hộ (cần đội đến tận nơi)' },
   { value: 'RELIEF', label: 'Cứu trợ nhu yếu phẩm' },
   { value: 'BOTH', label: 'Cả hai (tách thành 2 SOS)' },
 ];

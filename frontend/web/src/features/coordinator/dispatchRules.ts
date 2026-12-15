@@ -1,5 +1,4 @@
 type Needs = { campaign_id?: string | null; needs_rescue?: boolean | null; needs_relief_supplies?: boolean };
-type Point = { latitude: number; longitude: number };
 
 export function hasCompletedMissionInCycle(
   missions: { status: string; work_cycle?: number }[], workCycle: number | undefined, serverHasCompletion = false,
@@ -24,21 +23,4 @@ type Prioritized = { priority?: string | null };
 
 export function blockedBySecondP1(group: Prioritized[], candidate: Prioritized) {
   return candidate.priority === 'P1' && group.some(stop => stop.priority === 'P1');
-}
-
-// Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
-const ROUNDING_MARGIN_M = 160;
-
-export function tooFarToGroup(selected: { approx_location?: Point }[], candidate: { approx_location?: Point; distance_m?: number }, limitM: number): boolean {
-  if (candidate.distance_m != null && candidate.distance_m > limitM) return true;
-  const to = candidate.approx_location;
-  if (!to) return false;
-  const rad = Math.PI / 180;
-  return selected.some(({ approx_location: from }) => {
-    if (!from) return false;
-    const h =
-      Math.sin(((to.latitude - from.latitude) * rad) / 2) ** 2 +
-      Math.cos(from.latitude * rad) * Math.cos(to.latitude * rad) * Math.sin(((to.longitude - from.longitude) * rad) / 2) ** 2;
-    return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h))) > limitM + ROUNDING_MARGIN_M;
-  });
 }

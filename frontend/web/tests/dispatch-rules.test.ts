@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockedBySecondP1, hasCompletedMissionInCycle, tooFarToGroup, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
+import { blockedBySecondP1, hasCompletedMissionInCycle, usesRoute } from '../src/features/coordinator/dispatchRules.ts';
 
 const delivery = { campaign_id: 'c', needs_rescue: false, needs_relief_supplies: true };
 const rescue = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: false };
@@ -28,17 +28,6 @@ test('detects completed missions in the current cycle so a failed earlier missio
   assert.equal(hasCompletedMissionInCycle([{ status: 'FAILED', work_cycle: 4 }], 4), false);
   assert.equal(hasCompletedMissionInCycle([{ status: 'FAILED', work_cycle: 4 }], 4, true), true,
     'the server summary must cover completed missions outside the displayed history page');
-});
-
-test('blocks a clearly too wide pair', () => {
-  const at = (latitude: number) => ({ approx_location: { latitude, longitude: 106.7 } });
-  assert.equal(tooFarToGroup([at(10.77)], at(10.785), 2000), false);
-  assert.equal(tooFarToGroup([at(10.755), at(10.77)], at(10.785), 2000), true);
-});
-
-test('uses the API diameter even if the anchor has no rounded coordinates', () => {
-  assert.equal(tooFarToGroup([{}], { distance_m: 8001 }, 8000), true);
-  assert.equal(tooFarToGroup([{}], { distance_m: 8001 }, 10000), false);
 });
 
 test('quick fill skips additional P1 stops and can still fill non-P1 slots', () => {
