@@ -33,7 +33,7 @@ Roles are a code catalog. The current role set has six codes: `ADMIN`, `COORDINA
 | `REPORT_READ` (Logistics aggregates) |  |  | ● | ● |  | ● |
 | `CATALOG_MANAGE`, `ASSET_MANAGE` (items, warehouses; SYSTEM scope only) |  |  |  | ● |  |  |
 | `DONATION_INTAKE` (count received goods) |  |  |  | ● |  |  |
-| `DONATION_REVIEW` (create receipts, save an initial count and post it together, attach evidence, review held releases, and resolve or recount disputes subject to actor independence) |  |  |  |  | ● |  |
+| `DONATION_REVIEW` (approve and post receipts; may also create receipts, count, confirm a count independently and attach counting evidence — user decision 2026-11-21) |  |  |  |  | ● |  |
 | `NEED_MANAGE` (define, reduce or cancel need; operations staff no longer hold it, 2026-11-26) |  |  | ● |  |  |  |
 | `NEED_ESTIMATE_CONFIRM` (generate SOS need estimates, confirm or edit them, read `GET /need-proposals`; moved from operations to coordinators on 2026-11-26) |  |  | ● |  |  |  |
 | `SUPPLY_REQUEST_CREATE` (ask for goods for a live mission, cancel the open request, and request full return of unused goods after a failed routed SOS; a VOLUNTEER must lead the mission team, a COORDINATOR acts on behalf in its campaign scope; updated 2026-12-06) |  | ● | ● |  |  |  |

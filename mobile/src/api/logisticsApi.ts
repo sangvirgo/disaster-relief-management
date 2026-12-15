@@ -424,6 +424,25 @@ export const LogisticsApi = {
     return response.data;
   },
 
+  // Xác nhận kiểm đếm độc lập lần 2 (blind count) (POST /logistics/donation-receipts/:id/confirmations)
+  async confirmReceiptCount(
+    receiptId: string,
+    payload: {
+      expected_version: number;
+      count_revision: number;
+      declaration_revision: number;
+      lines: ReceiptCountLinePayload[];
+    },
+    idempotencyKey = generateUUID(),
+  ): Promise<DonationReceiptDetail> {
+    const response = await apiClient.post<DonationReceiptDetail>(
+      `/logistics/donation-receipts/${receiptId}/confirmations`,
+      payload,
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return response.data;
+  },
+
   // Duyệt / Từ chối / Yêu cầu đếm lại biên nhận (POST /logistics/donation-receipts/:id/review)
   async reviewDonationReceipt(
     receiptId: string,

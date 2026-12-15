@@ -26,7 +26,6 @@ import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
-import { AllowReviewerCountAndPost1797379200000 } from './migrations/AllowReviewerCountAndPost1797379200000';
 
 export default new DataSource(postgresOptions([GenericCatalogNorms1796947200000,AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
   AddDisputeRecount1796860800000, AddRoutedSupplyReturn1796860800000,
@@ -50,5 +49,4 @@ export default new DataSource(postgresOptions([GenericCatalogNorms1796947200000,
   ReplaceDistributionWithSupplyRequests1796515200000,
   UsePackagedItemUnits1796601600000,
   AddPublicDonationAttribution1796601600001,
-  AllowReviewerCountAndPost1797379200000,
 ], 'logistics'));

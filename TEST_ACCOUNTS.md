@@ -118,7 +118,7 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 | 7.5–9.5 | **E. Gộp tuyến.** `GHEPDN0002` → tab Điều phối → mở "Gộp thêm SOS gần đây" → **"Chọn nhanh SOS gần nhất"** (3/5) → **"Chọn đội" ở Đội dự phòng GA2: một bấm là xong**, hệ thống tự tính tuyến (khoảng 6–11 giây, nói trong lúc chờ) rồi tự giao và mở màn theo dõi tuyến → mỗi điểm: Nhận → Đi đến điểm → Đã đến điểm → "Hoàn thành SOS này" (không cần gõ kết quả). Cả 3 SOS **tự đóng** | khoảng 3 + 10 | tính tuyến khoảng 6–11 giây; "Đi đến điểm" khoảng 6 giây |
 | 9.5–10.5 | **D. Gộp SOS trùng.** Mở `TRNGDN0002` → "Bắt đầu xác minh" → mở "Kiểm tra … yêu cầu có thể trùng" → "Đánh dấu trùng yêu cầu này" (chọn `TRNGDN0001`) → căn cứ đã điền sẵn → Xác nhận (hộp xác nhận duy nhất, giữ vì khó hoàn tác) | khoảng 5 | khoảng 2 giây mỗi bước |
 | 10.5–11.5 | **F. Lịch sử đội và kho.** Trang "Đội cứu hộ": các nhiệm vụ đã xong của một số đội, có cả nhiệm vụ thất bại do đội khác hoàn thành thay (mã `HSCV…`; hiển thị trên giao diện **chưa kiểm**). `vanhanh1` → Tổng quan: các kho miền Trung đủ hàng cho SOS thường; chỉ một SOS thiếu hàng là `DANANG0022` (cần 240 can nước và 160 gói mì, kho chỉ có 150) để demo "thiếu hụt hàng" | 2–3 | tức thì |
-| 11.5–12 | **H. Quyên góp** (tùy chọn): khai → `kiemduyet1` kiểm đếm và bấm “Lưu và nhập kho”. Khiếu nại mẫu: `kiemduyet3` đếm lại phiếu `GD7K2M02` | Web/Mobile | 1–3 giây mỗi bước |
+| 11.5–12 | **H. Quyên góp** (tùy chọn, chỉ nói nếu còn thời gian): khai → đếm (`kiemduyet1`) → duyệt (`nguoidan3`) → ghi sổ; khiếu nại: `kiemduyet3` đếm lại phiếu `GD7K2M02` | nhiều | 1–3 giây mỗi bước |
 
 **Ghi chú nói khi demo:** AI chỉ gợi ý, con người quyết định ưu tiên và giao đội. Cứu hộ (đưa đội đến cứu người) và cứu trợ (hàng) là hai luồng riêng: SOS đã xác minh chỉ có một nhu cầu, tuyến không bao giờ trộn hai loại. Điểm phù hợp chỉ để tham khảo. Tự đóng SOS và tự giao đội nhì là tiện ích cho điều phối viên đang mở hồ sơ, không phải hệ thống tự điều động.
 
@@ -184,7 +184,7 @@ Gộp nhóm SOS phải cùng chiến dịch, loại sự cố và **cùng nhu c�
   - **CAMPAIGN** (mặc định, mỗi grant gắn một chiến dịch): chỉ thao tác trên đợt quyên góp, chu kỳ cứu trợ và phân phối thuộc đúng chiến dịch đó. `vanhanh_hcm` là tài khoản demo scope chiến dịch (chỉ thấy chiến dịch `c3`).
   - **SYSTEM** (ngoại lệ, do ADMIN cấp và được ghi audit): áp dụng cho mọi chiến dịch. `vanhanh1` và `vanhanh2` dùng scope này (hai tài khoản riêng để tách người điều xuất và người ghi nhận bàn giao).
 - Quyền danh mục và tài sản (`CATALOG_MANAGE`, `ASSET_MANAGE`: kho, điểm cứu trợ, phương tiện, mặt hàng) chỉ dùng được với scope `SYSTEM`.
-- Người có quyền `REVIEWER` kiểm đếm và ghi phần tiếp nhận vào kho trong một lần lưu. Với khiếu nại, người đếm lại phải khác người đã cho phép đếm lại và chưa tham gia xử lý phiếu ban đầu.
+- Phân tách nhiệm vụ: người lập phiếu phân phối không được tự duyệt (`SELF_APPROVAL_FORBIDDEN`); người đã điều xuất một phân phối không được ghi nhận bàn giao của chính phân phối đó (`SELF_HANDOFF_FORBIDDEN`). Kiểm đếm tiếp nhận và duyệt tiếp nhận do hai người khác nhau (`REVIEWER`).
 
 Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response), không phải role; phân nhóm theo tên hiển thị.
 

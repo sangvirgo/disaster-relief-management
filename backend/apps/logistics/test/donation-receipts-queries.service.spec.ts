@@ -27,23 +27,26 @@ function setup(viewerId: string, status = 'PENDING_REVIEW', reviewed = false, cu
   return new DonationReceiptsQueriesService({ query } as never, sessions as never);
 }
 
-describe('receipt count view', () => {
+describe('independent receipt count view', () => {
   it('shows the first counter their exact count and identity flag', async () => {
     const result = await setup('reviewer-1').receipt(receiptId, {} as never);
     expect(result.count).toMatchObject({ is_own_count: true, is_count_author: true, note: 'Ghi chú lượt đầu', lines: [{ counted_quantity: '2' }] });
   });
 
-  it('shows an existing pending count so a reviewer can save it and post in one step', async () => {
+  it('shows the second reviewer item identities but no first-count figures or notes', async () => {
     const result = await setup('reviewer-2').receipt(receiptId, {} as never);
-    expect(result.count).toMatchObject({
+    expect(result.count).toEqual({
       revision: 1, declaration_revision: 1, is_own_count: false, is_count_author: false,
-      lines: [{ item_id: itemId, counted_quantity: '2', condition_note: 'Một chai thiếu' }],
+      lines: [{ item_id: itemId, item_name: 'Nước uống', unit_name: 'chai', unit_scale: 0, has_count_line: true }],
     });
+    expect(JSON.stringify(result.count)).not.toContain('Một chai thiếu');
+    expect(JSON.stringify(result.count)).not.toContain('counted_quantity');
   });
 
-  it('marks an earlier counter for the independent held-release and legacy review rules', async () => {
+  it('marks an earlier counter as ineligible after another count revision without revealing that revision', async () => {
     const result = await setup('reviewer-1', 'PENDING_REVIEW', false, 'reviewer-3').receipt(receiptId, {} as never);
     expect(result.count).toMatchObject({ is_own_count: false, is_count_author: true });
+    expect(JSON.stringify(result.count)).not.toContain('counted_quantity');
   });
 
   it('shows the completed result after independent review', async () => {

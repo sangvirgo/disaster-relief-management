@@ -100,10 +100,23 @@ export class DonationReceiptsQueriesService {
     const canReleaseHeld = posted && !isCountAuthor && count.revision > 1 &&
       (value.review as { decision?: string } | null)?.decision === 'APPROVE' &&
       await hasPendingRelease(this.dataSource, id, count.revision);
+    const blind = delivery.status === 'PENDING_REVIEW' && !value.review && !isOwnCount;
     return {
       ...value,
       ...(posted ? { recount: await readRecount(this.dataSource, id), can_release_held: canReleaseHeld } : {}),
-      count: { ...count, is_own_count: isOwnCount, is_count_author: isCountAuthor },
+      count: blind ? {
+        revision: count.revision,
+        declaration_revision: count.declaration_revision,
+        is_own_count: false,
+        is_count_author: isCountAuthor,
+        lines: count.lines.filter((line) => line.has_count_line).map((line) => ({
+          item_id: line.item_id,
+          item_name: line.item_name,
+          unit_name: line.unit_name,
+          unit_scale: line.unit_scale,
+          has_count_line: true,
+        })),
+      } : { ...count, is_own_count: isOwnCount, is_count_author: isCountAuthor },
       generated_at: new Date().toISOString(),
     };
   }

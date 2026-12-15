@@ -43,7 +43,6 @@ Applies to every `COORDINATOR`-reported team (government, military and other out
 - Any active team's leader account may accept and report the team's mission, including a `COORDINATOR`-reported team that has one.
 - A reporter's "Đã an toàn" closes the SOS at once (user decision, 2026-12-11): it runs the normal cancellation (missions cancelled, held goods released) under a coordinator, after one confirmation. "Tôi đã gửi nhầm" still waits for a coordinator.
 - A dispute recount is final: posted stock is adjusted to it, and the recounter must differ from the person who allowed it.
-- A reviewer saves the initial donation count and posts accepted stock in one transaction (2026-12-16). Dispute recount and held-stock release retain their independent actors.
 
 ## Working conventions
 

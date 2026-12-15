@@ -3028,8 +3028,6 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                         } | null;
                         review?: {
                             decision?: string;
@@ -3141,10 +3139,21 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                             is_own_count?: boolean;
                             is_count_author?: boolean;
+                        } | {
+                            revision?: number;
+                            declaration_revision?: number;
+                            is_own_count?: boolean;
+                            is_count_author?: boolean;
+                            lines?: {
+                                /** Format: uuid */
+                                item_id?: string;
+                                item_name?: string;
+                                unit_name?: string;
+                                unit_scale?: number;
+                                has_count_line?: boolean;
+                            }[];
                         } | null;
                         review?: {
                             decision?: string;
@@ -3271,8 +3280,6 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                         } | null;
                         review?: {
                             decision?: string;
@@ -3399,8 +3406,6 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                         } | null;
                         review?: {
                             decision?: string;
@@ -3521,8 +3526,6 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                         } | null;
                         review?: {
                             decision?: string;
@@ -3645,8 +3648,6 @@ export interface operations {
                                 unit_scale?: number;
                                 has_count_line?: boolean;
                             }[];
-                            /** @description The initial receipt was posted when this count was saved by a reviewer. */
-                            posted_on_count?: boolean;
                         } | null;
                         review?: {
                             decision?: string;

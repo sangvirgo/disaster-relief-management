@@ -262,18 +262,17 @@ test('resolution polling is bounded, checks success, and final tracking stops be
   assert.equal(success.next, null);
 });
 
-test('donation optional scenario checks that one reviewer count posts accepted goods', () => {
+test('donation optional scenario conserves counts and reviews current revisions before posting', () => {
   const donation = folder('Quyên góp');
   const operations = donation.map((item) => meta(item).operationId);
-  assert.ok(!operations.includes('logisticsDonationReceiptsReview'));
-  assert.ok(!operations.includes('logisticsDonationReceiptsPost'));
-  assert.match(op(donation, 'login', 1).request.body.raw, /kiemduyet1/u);
-  const runner = sandbox({ activeAccessToken: 'reviewer', donationReceiptId: 'receipt-a', donationItemId: 'rice', receiptVersion: '2' });
-  runner.send(op(donation, 'logisticsDonationReceiptsCount'), {
-    id: 'receipt-a', version: 3, delivery: { status: 'POSTED' }, count: { revision: 4, posted_on_count: true },
-  });
+  assert.ok(operations.indexOf('logisticsDonationReceiptsReview') < operations.indexOf('logisticsDonationReceiptsPost'));
+  const runner = sandbox({ activeAccessToken: 'intake', donationReceiptId: 'receipt-a', donationItemId: 'rice', receiptVersion: '2' });
+  runner.send(op(donation, 'logisticsDonationReceiptsCount'), { id: 'receipt-a', version: 3, count: { revision: 4, declaration_revision: 5 } });
   const line = runner.body.lines[0];
   assert.equal(Number(line.counted_quantity), Number(line.accepted_quantity) + Number(line.held_quantity) + Number(line.rejected_quantity));
+  runner.send(op(donation, 'logisticsDonationReceiptsReview'), { id: 'receipt-a', version: 4 });
+  assert.equal(runner.body.count_revision, 4);
+  assert.equal(runner.body.declaration_revision, 5);
   assert.ok(!all.some((item) => /distributions|stock\/adjustments|review-loss/u.test(item.request.url)));
 });
 

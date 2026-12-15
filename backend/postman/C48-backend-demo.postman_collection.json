@@ -187,6 +187,16 @@
       "type": "string"
     },
     {
+      "key": "countRevision",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declarationRevision",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "donationSecret",
       "value": "",
       "type": "string"
@@ -3331,7 +3341,7 @@
     },
     {
       "name": "50 · Tùy chọn · Quyên góp và nhập kho ngắn",
-      "description": "Demo t?y ch?n: khai b?o ? ng??i duy?t ??ng nh?p, l?y ID kho v? t?o phi?u ? ki?m ??m v? nh?p kho. C?c thao t?c ghi d? li?u v?o DB demo.",
+      "description": "Demo tùy chọn, ngắn: đăng nhập → GET danh sách để lấy ID đợt và mặt hàng → khai báo → đăng nhập tiếp nhận → GET danh sách đợt để lấy ID kho → kiểm đếm, duyệt độc lập, ghi kho. Không cần nhập ID thủ công; các thao tác tạo dữ liệu bền vững trên DB demo.",
       "item": [
         {
           "id": "donation-01",
@@ -3511,7 +3521,7 @@
         },
         {
           "id": "donation-04",
-          "name": "04 ? Ng??i duy?t ??ng nh?p",
+          "name": "04 · Nhân viên tiếp nhận đăng nhập",
           "request": {
             "method": "POST",
             "header": [
@@ -3529,10 +3539,10 @@
               }
             ],
             "url": "{{identityBaseUrl}}/auth/login",
-            "description": "??ng nh?p m?t ng??i duy?t ?? t?o phi?u, ki?m ??m v? nh?p kho.",
+            "description": "Nhân viên tiếp nhận đăng nhập\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"kiemduyet1\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
+              "raw": "{\n  \"username\": \"vanhanh2\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3584,7 +3594,7 @@
               }
             ],
             "url": "{{logisticsBaseUrl}}/donation-drives?status=OPEN&limit=100",
-            "description": "L?y kho ti?p nh?n c?a ??t khu A trong ph?m vi ng??i duy?t."
+            "description": "GET các đợt đang mở trong phạm vi nhân viên tiếp nhận; tự lấy kho của đợt khu A."
           },
           "event": [
             {
@@ -3681,7 +3691,7 @@
         },
         {
           "id": "donation-06",
-          "name": "07 ? L?u ki?m ??m v? nh?p kho",
+          "name": "07 · Kiểm đếm đủ một đơn vị hàng",
           "request": {
             "method": "POST",
             "header": [
@@ -3703,7 +3713,7 @@
               }
             ],
             "url": "{{logisticsBaseUrl}}/donation-receipts/{{donationReceiptId}}/counts",
-            "description": "Ki?m ??m m?t ??n v? v? ki?m tra bi?n nh?n ?? ???c ghi s? kho ngay.",
+            "description": "Kiểm đếm đủ một đơn vị hàng\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"expected_version\": {{receiptVersion}},\n  \"lines\": [\n    {\n      \"item_id\": \"{{donationItemId}}\",\n      \"counted_quantity\": \"1\",\n      \"accepted_quantity\": \"1\",\n      \"held_quantity\": \"0\",\n      \"rejected_quantity\": \"0\"\n    }\n  ]\n}",
@@ -3735,6 +3745,191 @@
                   "const body = pm.response.json();",
                   "try {",
                   "if (body.id !== pm.collectionVariables.get('donationReceiptId') || !body.count) throw new Error('Thiếu dữ kiện kiểm đếm.'); pm.collectionVariables.set('receiptVersion', String(body.version)); pm.collectionVariables.set('countRevision', String(body.count.revision)); pm.collectionVariables.set('declarationRevision', String(body.count.declaration_revision));",
+                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "donation-07",
+          "name": "08 · Người duyệt độc lập đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{identityBaseUrl}}/auth/login",
+            "description": "Người duyệt độc lập đăng nhập\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"kiemduyet1\",\n  \"password\": \"{{seedPassword}}\",\n  \"client_kind\": \"NATIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"identity\\\", \\\"operationId\\\": \\\"login\\\", \\\"expectedStatus\\\": 200}\");",
+                  "(function () {\n\npm.collectionVariables.unset('activeAccessToken'); pm.collectionVariables.unset('activeRefreshToken'); pm.request.headers.remove('Origin'); pm.request.headers.remove('Cookie'); if (Object.keys(pm.cookies.toObject()).length) pm.cookies.jar().clear(pm.request.url.toString(), function (error) { if (error) console.warn('Hãy thêm 127.0.0.1 vào Cookies > Domains Allowlist hoặc xóa cookie cũ.'); });\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
+                  "const body = pm.response.json();",
+                  "try {",
+                  "if (!body.access_token || !body.refresh_token) throw new Error('Đăng nhập chưa trả token.'); pm.collectionVariables.set('activeAccessToken', body.access_token); pm.collectionVariables.set('activeRefreshToken', body.refresh_token);",
+                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "donation-08",
+          "name": "09 · Duyệt đúng phiên bản kiểm đếm và bản khai hiện hành",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{activeAccessToken}}"
+              }
+            ],
+            "url": "{{logisticsBaseUrl}}/donation-receipts/{{donationReceiptId}}/review",
+            "description": "Duyệt đúng phiên bản kiểm đếm và bản khai hiện hành\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": {{receiptVersion}},\n  \"count_revision\": {{countRevision}},\n  \"declaration_revision\": {{declarationRevision}},\n  \"decision\": \"APPROVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"logistics\\\", \\\"operationId\\\": \\\"logisticsDonationReceiptsReview\\\", \\\"expectedStatus\\\": 200}\");",
+                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
+                  "const body = pm.response.json();",
+                  "try {",
+                  "if (body.id !== pm.collectionVariables.get('donationReceiptId')) throw new Error('Sai phiếu tiếp nhận.'); pm.collectionVariables.set('receiptVersion', String(body.version));",
+                  "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "donation-09",
+          "name": "10 · Ghi hàng đã duyệt vào kho",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{activeAccessToken}}"
+              }
+            ],
+            "url": "{{logisticsBaseUrl}}/donation-receipts/{{donationReceiptId}}/post",
+            "description": "Ghi hàng đã duyệt vào kho\n\nChạy theo thứ tự trong kịch bản. Lệnh ghi thay đổi dữ liệu demo chính; lỗi sẽ dừng Runner. Các lần đăng nhập, đọc chi tiết và chuyển trạng thái lặp có mục đích.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": {{receiptVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('_c48', \"{\\\"service\\\": \\\"logistics\\\", \\\"operationId\\\": \\\"logisticsDonationReceiptsPost\\\", \\\"expectedStatus\\\": 200}\");",
+                  "(function () {\n\nconst source = pm.request.url.toString() + ' ' + (pm.request.body?.raw || '') + ' ' + ['Authorization','X-Tracking-Code','X-Tracking-Secret','X-Donation-Secret','X-Recovery-Code'].map(k => pm.request.headers.get(k) || '').join(' ');\nconst missing = [...source.matchAll(/\\{\\{([A-Za-z][A-Za-z0-9_]*)\\}\\}/g)].map(match => match[1]).filter(key => !String(pm.variables.get(key) ?? '').trim());\nif (missing.length) { pm.test('Đã có dữ liệu cho bước này', function () { throw new Error('Thiếu biến: ' + [...new Set(missing)].join(', ')); }); pm.execution.setNextRequest(null); pm.execution.skipRequest(); }\n})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "if (pm.response.code !== JSON.parse(pm.variables.get('_c48')).expectedStatus) return;",
+                  "const body = pm.response.json();",
+                  "try {",
+                  "if (body.id !== pm.collectionVariables.get('donationReceiptId') || body.delivery?.status !== 'POSTED') throw new Error('Hàng chưa được ghi vào kho.'); pm.execution.setNextRequest(null);",
                   "} catch (error) { pm.test('Dữ liệu nghiệp vụ hợp lệ', function () { throw error; }); pm.execution.setNextRequest(null); }",
                   "})();"
                 ]

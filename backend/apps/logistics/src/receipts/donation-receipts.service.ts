@@ -57,7 +57,7 @@ function requireReceiptPermission(
   requireWarehousePermission(grants, permission, scope);
 }
 
-/** Warehouse staff can record counts; reviewers can also post the initial intake. */
+/** Counting is open to warehouse staff and to reviewers; independence is still enforced by the review guards. */
 function requireCountPermission(grants: Parameters<typeof hasWarehouseScope>[0], scope: Pick<ReceiptContext, 'campaign_id'>): void {
   if (!hasWarehouseScope(grants, scope)) throw new AppError('NOT_FOUND', { status: 404 });
   if (!hasPermission(grants, 'DONATION_INTAKE', { campaignId: scope.campaign_id })) {
@@ -148,12 +148,6 @@ export class DonationReceiptsService {
         requireCountPermission(session.grants, current);
         expectVersion(current.version, dto.expected_version);
         if (['REJECTED', 'CANCELLED'].includes(current.delivery_status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        const postOnCount = ['COUNTING', 'PENDING_REVIEW'].includes(current.delivery_status)
-          && hasPermission(session.grants, 'DONATION_REVIEW', { campaignId: current.campaign_id });
-        const priorReviews = await manager.query(
-          'SELECT 1 FROM receipt_review WHERE receipt_id=$1 AND reviewer_user_id=$2 LIMIT 1', [id, session.userId],
-        ) as unknown[];
-        if (priorReviews.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         const currentScales = await this.itemScales(manager, itemIds);
         this.validateLines(lines, currentScales);
         const rows = await manager.query('SELECT COALESCE(max(revision),0)::int AS revision FROM receipt_count WHERE receipt_id=$1', [id]) as Array<{ revision: number }>;
@@ -168,8 +162,8 @@ export class DonationReceiptsService {
           }));
           assertHeldReleaseConserved(await this.countLines(manager, id, revision - 1), nextLines);
         }
-        await manager.query('INSERT INTO receipt_count (receipt_id,revision,counted_by_user_id,note,posted_on_count) VALUES ($1,$2,$3,$4,$5)',
-          [id, revision, session.userId, note, postOnCount]);
+        await manager.query('INSERT INTO receipt_count (receipt_id,revision,counted_by_user_id,note) VALUES ($1,$2,$3,$4)',
+          [id, revision, session.userId, note]);
         for (const line of lines) {
           await manager.query(
             `INSERT INTO receipt_count_line
@@ -179,16 +173,10 @@ export class DonationReceiptsService {
               line.rejected_quantity, line.condition_note, line.expiry_date ?? null],
           );
         }
+        await this.advanceReceiptVersion(manager, id, dto.expected_version);
+        if (current.delivery_status !== 'POSTED') await this.setDeliveryStatus(manager, current.delivery_id, 'PENDING_REVIEW');
         await this.audit(manager, session.userId, 'DONATION_COUNT_RECORDED', 'donation_receipt', id,
           { version: Number(current.version), delivery_status: current.delivery_status }, { version: Number(current.version) + 1, count_revision: revision });
-        if (postOnCount) {
-          const revisions = await this.currentRevisions(manager, id, current.delivery_id);
-          await this.notifyReceiptDifference(manager, current, revisions.count, revisions.declaration);
-          await this.postCount(manager, current, dto.expected_version, session.userId, revision);
-        } else {
-          await this.advanceReceiptVersion(manager, id, dto.expected_version);
-          if (current.delivery_status !== 'POSTED') await this.setDeliveryStatus(manager, current.delivery_id, 'PENDING_REVIEW');
-        }
         return { status: 200, value: (await readReceiptView(manager, id)).value, resource: { type: 'donation_receipt', id } };
       },
       replay: async (manager, resource) => this.replayReceipt(manager, resource),
@@ -214,7 +202,6 @@ export class DonationReceiptsService {
         if (revisions.count !== dto.count_revision || revisions.declaration !== dto.declaration_revision) {
           throw new AppError('STALE_REVISION', { status: 409 });
         }
-        if (revisions.postedOnCount) throw new AppError('ALREADY_POSTED', { status: 409 });
         const prior = await manager.query(
           `SELECT decision FROM receipt_review WHERE receipt_id=$1 AND count_revision=$2 AND declaration_revision=$3 LIMIT 1`,
           [id, revisions.count, revisions.declaration],
@@ -299,7 +286,7 @@ export class DonationReceiptsService {
         await this.audit(manager, session.userId, 'DONATION_COUNT_CONFIRMED', 'donation_receipt', id,
           { version: Number(current.version) }, { version: Number(current.version) + 1, count_revision: revisions.count,
             declaration_revision: revisions.declaration, matched, mismatched_items: mismatches, confirmation_lines: dto.lines }, reason);
-        if (matched) await this.postApproved(manager, { ...current, delivery_status: 'APPROVED' }, dto.expected_version + 1, session.userId);
+        if (matched) await this.postApproved(manager, current, dto.expected_version + 1, session.userId);
         return { status: 200, value: { ...(await readReceiptView(manager, id)).value, confirmation: { matched, posted: matched, mismatched_items: mismatches } },
           resource: { type: 'donation_receipt', id } };
       },
@@ -336,18 +323,12 @@ export class DonationReceiptsService {
     const revisions = await this.currentRevisions(manager, id, current.delivery_id);
     await this.assertApproved(manager, id, current.delivery_id, revisions);
     await this.assertNeverCounted(manager, id, userId);
-    await this.postCount(manager, current, expectedVersion, userId, revisions.count);
-  }
-
-  private async postCount(manager: EntityManager, current: ReceiptContext, expectedVersion: number, userId: string, revision: number): Promise<void> {
-    const id = current.id;
-    const lines = await this.acceptedLines(manager, id, revision);
-    await this.postAccepted(manager, id, current.warehouse_id, lines, userId, revision);
+    const lines = await this.acceptedLines(manager, id, revisions.count);
+    await this.postAccepted(manager, id, current.warehouse_id, lines, userId, revisions.count);
     await this.setDeliveryStatus(manager, current.delivery_id, 'POSTED');
     await this.advanceReceiptVersion(manager, id, expectedVersion);
     await this.audit(manager, userId, 'DONATION_RECEIPT_POSTED', 'donation_receipt', id,
-      { version: expectedVersion, delivery_status: current.delivery_status },
-      { version: expectedVersion + 1, delivery_status: 'POSTED', count_revision: revision });
+      { version: expectedVersion, delivery_status: 'APPROVED' }, { version: expectedVersion + 1, count_revision: revisions.count });
     await this.notifyDonor(manager, current.donor_user_id, id, 1, 'DONATION_RECEIPT_POSTED', 'Hàng quyên góp đã được ghi nhận vào kho.');
   }
 
@@ -651,15 +632,14 @@ export class DonationReceiptsService {
     }
   }
 
-  private async currentRevisions(query: Pick<DataSource | EntityManager, 'query'>, receiptId: string, deliveryId: string): Promise<{ count: number; declaration: number; postedOnCount: boolean }> {
+  private async currentRevisions(query: Pick<DataSource | EntityManager, 'query'>, receiptId: string, deliveryId: string): Promise<{ count: number; declaration: number }> {
     const rows = await query.query(
       `SELECT (SELECT max(revision) FROM receipt_count WHERE receipt_id=$1) AS count,
-              (SELECT max(revision) FROM donation_declaration WHERE delivery_id=$2) AS declaration,
-              (SELECT posted_on_count FROM receipt_count WHERE receipt_id=$1 ORDER BY revision DESC LIMIT 1) AS posted_on_count`, [receiptId, deliveryId],
-    ) as Array<{ count: number | null; declaration: number | null; posted_on_count: boolean }>;
+              (SELECT max(revision) FROM donation_declaration WHERE delivery_id=$2) AS declaration`, [receiptId, deliveryId],
+    ) as Array<{ count: number | null; declaration: number | null }>;
     const value = rows[0];
     if (!value?.count || !value.declaration) throw new AppError('RECEIPT_NOT_APPROVED', { status: 409 });
-    return { count: Number(value.count), declaration: Number(value.declaration), postedOnCount: value.posted_on_count };
+    return { count: Number(value.count), declaration: Number(value.declaration) };
   }
 
   private async assertApproved(

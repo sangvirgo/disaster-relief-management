@@ -832,7 +832,6 @@ export interface DonationReceiptDetail {
     revision: number;
     declaration_revision: number;
     note?: string | null;
-    posted_on_count?: boolean;
     is_own_count?: boolean;
     is_count_author?: boolean;
     lines: DonationReceiptLine[];
@@ -840,6 +839,11 @@ export interface DonationReceiptDetail {
   review: DonationReceiptReview | null;
   recount?: DonationRecountLine[];
   can_release_held?: boolean;
+  confirmation?: {
+    matched: boolean;
+    posted: boolean;
+    mismatched_items: string[];
+  };
   generated_at?: string;
 }
 
