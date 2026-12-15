@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { ComponentRef, useRef, useState } from 'react';
 import {
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
-  View,
   useWindowDimensions,
   type StyleProp,
   type TextInputProps,
@@ -43,6 +43,7 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
   onChangeText,
   ...inputProps
 }) => {
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const [fieldWidth, setFieldWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
@@ -52,13 +53,23 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
   const wrapLabel = fieldWidth > 0 && (label.length + (required ? 2 : 0)) * (dense ? 6 : 7.5) * fontScale + 30 > fieldWidth;
 
   return (
-    <View style={[styles.wrapper, containerStyle]} onLayout={(event) => setFieldWidth(event.nativeEvent.layout.width)}>
+    <Pressable
+      style={[styles.wrapper, containerStyle]}
+      onLayout={(event) => setFieldWidth(event.nativeEvent.layout.width)}
+      onPress={() => {
+        if (editable && !focused) {
+          inputRef.current?.focus();
+        }
+      }}
+      accessible={false}
+    >
       {wrapLabel ? (
         <Text accessible={false} style={[styles.wrappedLabel, focused && styles.activeLabel]}>
           {label}{required ? <Text style={styles.requiredMark}> *</Text> : null}
         </Text>
       ) : null}
       <TextInput
+        ref={inputRef}
         {...inputProps}
         value={value}
         defaultValue={defaultValue}
@@ -107,7 +118,7 @@ export const CompactTextInput: React.FC<CompactTextInputProps> = ({
       >
         {label}{required ? <Text style={styles.requiredMark}> *</Text> : null}
       </Text>}
-    </View>
+    </Pressable>
   );
 };
 
