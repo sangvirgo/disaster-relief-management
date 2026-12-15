@@ -1,6 +1,6 @@
 # Reliva: tài khoản test, kịch bản demo và phương án dự phòng (file duy nhất)
 
-Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 Chuẩn bị trước giờ demo · 3 Mã SOS và đội dự phòng · 4 Kịch bản 12 phút · 5 Phương án dự phòng · 6 Lỗi đã biết · 7 Vai trò, quyền và đội.
+Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 Chuẩn bị trước giờ demo · 3 Mã SOS và đội dự phòng · 4 Kịch bản 12 phút · 5 Phương án dự phòng · 6 Lỗi đã biết · 7 Vai trò, quyền và đội · 8 Lý thuyết cho phần hỏi đáp khi bảo vệ.
 
 # 1. Tài khoản
 
@@ -137,11 +137,11 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 | Đăng nhập bị giới hạn | Dùng các tab đã đăng nhập sẵn; chờ 1 phút |
 | Đội trưởng không thấy đội | Dùng `doitruong1` (Đội xuồng cứu hộ 1) hoặc `doitruong5` (Cơ động Bắc) |
 
-Gộp nhóm SOS phải cùng loại sự cố, cách nhau tối đa 2 km, mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`GHEPDN0001` là P1; đừng gộp thêm P1).
+Gộp nhóm SOS phải cùng chiến dịch và loại sự cố, hai SOS bất kỳ cách nhau tối đa 10 km đường chim bay (`C48_ROUTING_GROUP_DIAMETER_M`, từ 2026-12-13) và 15 km đường bộ, mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`GHEPDN0001` là P1; đừng gộp thêm P1).
 
 # 6. Lỗi đã biết và cách né
 
-- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** (cũng xảy ra khi vị trí của ĐỘI cách đường trên 300 m, ví dụ Cơ động Đà Nẵng cũ cách 370 m, đã dời sau reset-demo; tạm thời chọn đội khác) ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `GHEPDP` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`GHEPDN`, `GHEPHN`) hoặc bỏ bớt SOS nằm xa đường.
+- **Tính tuyến lỗi `ROUTE_POINT_UNREACHABLE`** (cũng xảy ra khi vị trí của ĐỘI hoặc SOS cách đường ô tô trên 1,5 km, `MAX_OFF_ROAD_M` trong `road-router.ts`; tạm thời chọn đội khác) ("Chưa tính được tuyến"): điểm SOS không có đường cho bộ định tuyến (ví dụ sát biển). Nhóm `GHEPDP` cũ nằm sát bãi biển nên lỗi; đã dời vào khu Hải Châu, có hiệu lực sau reset-demo. Nếu gặp lại, chọn nhóm khác (`GHEPDN`, `GHEPHN`) hoặc bỏ bớt SOS nằm xa đường.
 
 - **Hàng trong kho demo (cập nhật 2026-12-13, chưa chạy lại seed để kiểm):** tồn đầu kỳ cố ý để ít để demo được thiếu hàng và thiếu danh mục. Thứ tự: gạo / mì gói / nước chai / chăn / nước can / bộ sơ cứu / băng gạc / màn.
   - **Kho demo Đà Nẵng (ít nhất, nhiều SOS):** 30 / 40 / 24 / 10 / 30 / 12 / 8 / 10. Hai ba SOS cần hàng là hết gạo hoặc nước.
@@ -212,3 +212,209 @@ Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response),
 Miền Trung: mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** chỉ còn 1 đội ngoài, "Quân đội <khu>" (đủ kỹ năng); các đội Xuồng, Cơ động, Vận tải, Dân quân, Y tế cũ đã bỏ. Đà Nẵng và Hà Nội còn thêm `Đội dự phòng GA1`, `GA2`, `ST1` (đội ngoài của `nguoidan1`). Các đội ngoài của seed gốc vẫn giữ nguyên: Đại đội cơ động, Đội cứu hỏa - cứu nạn, Đội cơ động B/C/D (Hà Nội, cách trung tâm trên 10 km), Đội y tế cộng đồng Bắc (Hà Nội), Đội hỗ trợ cơ động Trung (Huế), Đội xuồng cứu hộ Nam (TP. Hồ Chí Minh).
 
 **Cập nhật tiến độ bằng một bấm** (điều phối viên, *chưa kiểm trên prod*): mỗi mốc có nút riêng theo thứ tự Đội đã nhận → Đội đang di chuyển → Đội đã đến nơi. Nút dùng lại người báo và kênh lần trước, ghi chú mặc định. Mốc hoàn thành mở form có sẵn kết quả (sửa được). Nút "Đổi người báo, kênh hoặc báo thất bại" mở form đầy đủ; báo thất bại bắt buộc lý do.
+
+# 8. Lý thuyết cho phần hỏi đáp khi bảo vệ
+
+Bộ câu hỏi phản biện chi tiết theo từng luồng, kèm câu trả lời và chỗ code, nằm ở [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
+
+Phần này tóm tắt những chỗ dễ bị hỏi sâu, kèm file code để mở khi hội đồng muốn xem. Số liệu lấy từ code ngày 2026-12-15 (commit `096c57e`). Luật tính tuyến đầy đủ (tiếng Anh) nằm ở `docs/rule-routing.md`; riêng giới hạn 2 km trong tài liệu đó đã cũ, code hiện dùng 10 km.
+
+**Câu trả lời gốc cho mọi câu hỏi "hệ thống có tự quyết không?":** không. Con người xác minh, chọn mức ưu tiên, chọn đội và chọn nhóm SOS. AI và các công thức chỉ đưa ra gợi ý hoặc sắp xếp thứ tự trong phạm vi người điều phối đã chọn.
+
+## 8.1 Kiến trúc và ai gọi ai
+
+Ba API NestJS (TypeScript, TypeORM), mỗi API một database PostgreSQL/PostGIS riêng, đứng sau nginx (`/api/v1/<service>/…`):
+
+| Service | Database | Giữ dữ liệu gì | Thư mục |
+|---|---|---|---|
+| Identity (cổng 3001) | `c48_identity` | Người dùng, mật khẩu, phiên, role và scope, OTP email | `backend/apps/identity/src` |
+| Response (cổng 3002) | `c48_response` | SOS, chiến dịch, đội, vị trí đội, nhiệm vụ, tuyến, AI, thời tiết | `backend/apps/response/src` |
+| Logistics (cổng 3003) | `c48_logistics` | Kho, mặt hàng, tồn kho, nhu cầu hàng, yêu cầu cấp hàng, quyên góp | `backend/apps/logistics/src` |
+
+Không service nào đọc database của service khác. Khi cần, chúng gọi API nội bộ `/internal/...` bằng **token dịch vụ**: service gửi `client_id` và secret lên Identity `POST /internal/token`, nhận một JWT RS256 có `aud` là service đích (`backend/packages/technical/src/security/service-token.ts`). Nginx không mở các đường `/internal` ra ngoài.
+
+| Bên gọi → bên nhận | Để làm gì | Code bên gọi |
+|---|---|---|
+| Response → Identity | Kiểm tra tài khoản còn hoạt động, tra tên, tìm người, cấp role VOLUNTEER, tìm điều phối viên của chiến dịch, kiểm tra quyền đội trưởng | `response/src/requests/reporter-session.ts` |
+| Response → Logistics | Xem trước kho và hàng cho tuyến (`mission-routing/preview`), kiểm tra đã lấy hàng chưa (`pickup-state`), tồn kho cho danh sách đội | `response/src/missions/mission-routing.service.ts:563`, `mission-supply-state.ts`, `operations/request-operations.team-candidates.service.ts:174` |
+| Response → Logistics | Hỏi SOS đã đủ điều kiện tự đóng chưa (hàng đã giao đủ chưa), niêm phong hay mở lại chu kỳ cấp hàng | `response/src/integrations/logistics/logistics-cycle.client.ts` |
+| Response → Logistics | Đồng bộ kho phục vụ chiến dịch | `response/src/integrations/logistics/logistics-campaign-warehouse.client.ts` |
+| Logistics → Response | Đọc thông tin chiến dịch, nhiệm vụ (chỉ các trường được phép, không có số điện thoại hay nội dung SOS), danh sách SOS cần hàng, nhận SOS vào chu kỳ cấp hàng (`admit`) | `logistics/src/integrations/response/*.ts`, `logistics/src/needs/response-admission.client.ts` |
+| Identity → Response | Kiểm tra chiến dịch tồn tại khi cấp scope CAMPAIGN | `identity/src/grants/campaign-scope.service.ts` |
+
+**Đăng nhập:** Identity ký access token (JWT RS256) bằng private key. Response và Logistics chỉ cần public key (`JWT_PUBLIC_KEY`) để kiểm tra, không phải gọi Identity mỗi request. Web lưu token trong cookie và gửi kèm CSRF token khi ghi dữ liệu. Mobile gửi Bearer token.
+
+**Cập nhật màn hình:** có hai cơ chế, không dùng WebSocket.
+- Màn theo dõi SOS của người dân (Web và Mobile) mở một kết nối **SSE** (`text/event-stream`). Khi dữ liệu SOS đổi, trigger gọi `pg_notify('reliva_tracking', …)`; mỗi tiến trình API giữ một kết nối `LISTEN` và chỉ báo cho trình duyệt "changed" để trình duyệt tải lại. Code: `response/src/tracking/tracking-stream.ts`, migration `NotifyTrackingChanges1797100000000.ts`, `frontend/web/src/features/citizen/watchTracking.ts`.
+- Màn của nhân viên tự hỏi lại server: hàng đợi SOS đang hiển thị khoảng 3 giây một lần, hồ sơ đang mở khoảng 5 giây, danh sách nhiệm vụ của đội trưởng khoảng 6 giây.
+
+Thông báo trong app (`notices`) là bản ghi trong database.
+
+## 8.2 Vòng đời SOS và nhiệm vụ
+
+- **SOS (`assistance_request.status`, DOMAIN `request_status`):** `SUBMITTED` (đã tiếp nhận) → `VERIFYING` → `VERIFIED` → `TRIAGED` (đã có P1–P4) → `DISPATCHED` (có nhiệm vụ `OFFERED`) → `IN_PROGRESS` (đội đã nhận / đang đi / đã tới) → `RESOLVING` → `RESOLVED` → `CLOSED`. Các nhánh khác: `REJECTED`, `DUPLICATE` (trỏ về SOS gốc qua `canonical_request_id`), `CANCELLED`. Trạng thái SOS từ `TRIAGED` đến `IN_PROGRESS` được **suy ra từ các nhiệm vụ đang mở**: hàm `missionProgressStatus` trong `response/src/missions/missions.helpers.ts`. Nếu đội từ chối và không còn nhiệm vụ nào thì SOS quay về `TRIAGED`.
+- **Nhiệm vụ (`mission.status`):** `OFFERED` → `ACCEPTED` → `EN_ROUTE` → `ON_SCENE` → `COMPLETED`; hoặc `DECLINED` (đội từ chối), `FAILED`, `CANCELLED`.
+- **Kết thúc SOS là bất đồng bộ:** `POST /requests/{id}/resolve` trả `202` kèm `operation_id`. Response phải hỏi Logistics xem hàng đã giao đủ hoặc đã trả về kho chưa, sau đó mới đóng. Đó là lý do có trạng thái `RESOLVING`.
+- **Tự đóng SOS:** khi đội báo hoàn thành, server chạy ngay câu truy vấn `automaticCandidatesSql` (`response/src/resolution/request-resolution.candidates.ts`). Điều kiện: SOS đang `TRIAGED`, có nhiệm vụ `COMPLETED` trong cùng chu kỳ (`work_cycle`), không còn hàng chưa giao. Một vòng quét nền chạy lại mỗi 30 giây để bù nếu lần đầu lỗi.
+- **Chu kỳ (`work_cycle`):** mỗi lần SOS được mở lại thì số chu kỳ tăng. Nhiệm vụ, hàng và quyết định đóng đều gắn với một chu kỳ, nên dữ liệu của đợt cũ không làm đóng nhầm đợt mới.
+- **Giữ hồ sơ 15 phút (`CLAIM_TTL_MINUTES = 15`, `operations/request-claims.helpers.ts`):** điều phối viên đang xử lý SOS sẽ giữ nó để hai người không cùng xác minh hay giao đội. Điều phối viên chính có thể nhận thay hoặc nhả hồ sơ; việc này được ghi vào `request_event`.
+
+## 8.3 Chọn đội cứu hộ: lọc trước, xếp sau
+
+Code: `response/src/operations/request-operations.team-candidates.service.ts` (lọc bằng SQL) và `…team-candidates.helpers.ts` (tính điểm).
+
+**Bước 1: lọc.** Một đội chỉ được liệt kê nếu thỏa tất cả các điều kiện sau:
+- đội `ACTIVE` và `AVAILABLE`;
+- không có nhiệm vụ đang mở (`OFFERED`, `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`);
+- đội dùng app phải có đội trưởng, đội ngoài hệ thống phải có ghi chú liên lạc;
+- có đủ mọi kỹ năng mà loại sự cố yêu cầu (`incident_category_skill`);
+- vị trí được báo trong vòng **30 phút** và cách SOS tối đa **10 km** (`ST_DWithin`, PostGIS).
+
+**Bước 2: điểm phù hợp (0–100, hàm `fitScore`).**
+- Gần: `60 × 2000 / (2000 + khoảng cách tính bằng m)`. Đội ở ngay SOS được 60 điểm; đội cách 2 km được 30.
+- Còn sức: `40 / (1 + tải / 4)`, với tải = `4 × số nhiệm vụ trong 24 giờ + số nhiệm vụ trong 7 ngày`.
+- Ví dụ: đội cách 500 m, chưa có nhiệm vụ nào: 48 + 40 = **88**. Đội cách 2 km, có 1 nhiệm vụ trong 24 giờ (tải 5): 30 + 17,8 ≈ **48**.
+
+**Bước 3: xếp hạng (hàm `rankTeamCandidates`).**
+1. Đội đã từ chối SOS này luôn xuống cuối.
+2. Với SOS chỉ cần hàng, khi kho của chiến dịch còn hàng, đội dùng app được ưu tiên, vì đội ngoài tự lo hàng.
+3. Có một "nhóm gần" gồm các đội không xa hơn đội gần nhất quá một khoảng dung sai theo ưu tiên: **P1 là 0 m** (chỉ xét khoảng cách, cứu nhanh nhất), **P2 là 500 m**, P3 và P4 là **2 km**. Trong nhóm gần, đội điểm cao hơn đứng trước, để chia đều việc. Ngoài nhóm gần thì xếp theo khoảng cách.
+4. Đội đứng đầu là đội đề xuất. Nếu điều phối viên chọn đội khác thì phải ghi lý do (`override_reason`).
+
+Hỏi "vì sao không dùng thời gian đi đường để chọn đội?" → danh sách đội dùng khoảng cách đường chim bay (PostGIS), cho nhanh. Thời gian đường bộ thật (OSRM) chỉ được tính khi lập tuyến cho đội đã chọn.
+
+## 8.4 Tính tuyến khi gộp nhiều SOS
+
+Code: `response/src/missions/route-optimizer.ts` (`optimizeRoute`, `compareRoutes`), `route-supply-plan.ts` (`planVisits`, chọn kho), `route-priority.ts` (`assertSingleP1`), `road-router.ts` (gọi OSRM), `mission-routing.service.ts` (`create` tạo bản nháp, `tick` là worker tính tuyến nền, `offer` giao đội, `action` nhận các bước tiến độ theo điểm). Web: `frontend/web/src/features/coordinator/MissionPlanner.tsx` và `RoutedMissionPanel.tsx`.
+
+**Giới hạn của một tuyến:**
+- 1–5 SOS, cùng chiến dịch và cùng loại sự cố, nhiều nhất 1 điểm kho.
+- Nhiều nhất **1 SOS P1**; vi phạm trả `409 ROUTE_GROUP_P1_LIMIT`.
+- Hai SOS bất kỳ cách nhau tối đa **10 km** đường chim bay (công thức haversine, `groupDiameterM`) và **15 km** đường bộ theo cả hai chiều.
+- Tổng quãng đường tối đa **50 km**; kho phải nằm trong bán kính **30 km**.
+- Mỗi điểm phải cách đường ô tô tối đa **1,5 km**, nếu không sẽ báo `ROUTE_POINT_UNREACHABLE`. Đoạn cuối được coi là đi bộ hoặc đi xuồng.
+
+**Dữ liệu đường đi:** OSRM `table` trả ma trận thời gian và quãng đường lái xe có hướng (đường một chiều không bị coi là hai chiều), bắt đầu từ **vị trí hiện tại của đội**. OSRM `route` vẽ đường theo thứ tự đã chọn. Mặc định gọi `https://router.project-osrm.org` (máy chủ công cộng, không cần khóa), đổi được bằng `C48_ROUTING_URL`. Code tự giãn cách khoảng 1,1 giây giữa hai lần gọi, thời gian chờ tối đa 20 giây.
+
+**Thuật toán:** vét cạn có cắt nhánh (tối đa 5 SOS cộng 1 kho, tức 6! = 720 thứ tự), nên luôn ra **nghiệm tối ưu chính xác** theo tiêu chí của hệ thống, không dùng heuristic gần đúng. Các tiêu chí được so lần lượt:
+1. **Ưu tiên cứu người:** khi còn SOS khẩn (P1 hoặc người báo đánh dấu nguy hiểm, và có cần cứu hộ), đội chỉ được đi tới SOS khẩn, hoặc tới kho nếu chính SOS khẩn đó cần hàng. Chọn thứ tự có **tổng thời gian tới các SOS khẩn** nhỏ nhất.
+2. Nếu bằng nhau: ưu tiên kho cấp được **đủ cả giỏ hàng** cho SOS chỉ cần hàng, hơn là kho gần nhưng thiếu.
+3. Tổng chi phí chờ có trọng số nhỏ nhất. Với `t` là số giây lái xe từ đội tới điểm:
+   - chỉ cứu hộ: `3t`; chỉ cần hàng: `t + 900 × phần hàng thiếu`; cả hai: `4t + 900 × phần hàng thiếu`; kho: 0;
+   - nhân với trọng số ưu tiên (P1 = 8, P2 = 4, P3 = 2, P4 = 1) và với `√(số người)`;
+   - 900 giây (15 phút) là mức phạt khi phải đi thêm chuyến giao hàng sau. Đó là tham số lập kế hoạch, không phải thời gian cam kết.
+4. Hòa nữa thì xét lần lượt: ít hàng thiếu hơn, tổng thời gian ngắn hơn, quãng đường ngắn hơn, mã điểm (để kết quả luôn giống nhau).
+
+**Đội ngoài hệ thống:** không có điểm kho và không có kế hoạch hàng, vì đội tự lo hàng (quy tắc ngày 2026-12-05).
+
+**Trong lúc đội chạy tuyến:** sau mỗi điểm hoàn thành, phần tuyến còn lại được vẽ lại từ vị trí mới nhất của đội, giữ nguyên thứ tự. Mỗi SOS đóng ngay khi điểm của nó xong, không chờ cả tuyến. Nếu OSRM lỗi, điều phối viên vẫn có thể tích "Giao ngay, không tính tuyến" cho SOS đơn. Không bao giờ dùng đường thẳng thay cho đường bộ.
+
+Ví dụ để nói khi bảo vệ: một P1 khẩn có thể tới thẳng trong 180 giây, hoặc ghé kho trước rồi tới trong 300 giây. Hệ thống chọn **đi thẳng**, dù điểm chưa nhân trọng số của cách này là 1.620 so với 1.200, vì tiêu chí 1 (tới SOS khẩn sớm nhất) được xét trước. Hàng của SOS đó chuyển thành "giao sau".
+
+## 8.5 Tính hàng hóa
+
+**a) Người dân không nhập số lượng.** Số lượng do công thức tính (`logistics/src/needs/need-estimate.ts`, thuần BigInt, không AI). Định mức nằm trong bảng `need_norm` (seed `docs/backend/seed/seed-logistics.sql`):
+
+| Nhóm | Cách tính | Định mức |
+|---|---|---|
+| Nước uống (lít) | `BY_GROUP`: người lớn × a + trẻ em × b + người già × c | 3 / 1 / 2 |
+| Lương thực (kg) | `BY_GROUP` | 2 / 1 / 1 |
+| Chăn màn | `PER_N_PEOPLE`: làm tròn lên (số người / 2) | 1 cái cho 2 người |
+| Y tế | `PER_REQUEST`: số cố định | 1 bộ cho mỗi SOS |
+
+Ví dụ SOS 4 người, trong đó 1 trẻ em và 1 người già (còn 2 người lớn): nước 2×3 + 1×1 + 1×2 = **9 lít**, lương thực 2×2 + 1 + 1 = **6 kg**, chăn **2 cái**, y tế **1 bộ**. Kết quả làm tròn lên theo đơn vị của mặt hàng. Không ghi số người thì mặc định tính 4 người.
+
+**b) AI chỉ chọn mặt hàng, không ghi số lượng.** Khi người dân viết tự do (ví dụ "còn nước nhưng hết gạo"), Gemini được gửi danh mục mặt hàng và chỉ được trả **mã mặt hàng có sẵn trong danh mục** (schema `enum`, không có trường số lượng). Câu lệnh nói rõ nội dung người dân viết là dữ liệu không tin cậy, chống chèn lệnh. Server kiểm lại, bỏ mã lạ. Lỗi AI thì dùng bảng từ đồng nghĩa (`catalog/item-aliases`). Code: `logistics/src/need-extraction/need-extraction.logic.ts`.
+
+**c) Giới hạn số lượng (`need-quantity-cap.ts`):** không ai, kể cả AI hay đội trưởng, xin được quá trần. Trần = lớn nhất của (5 kg hoặc 10 đơn vị; **3 lần** số ước tính theo định mức; số ước tính đã lưu), nhưng không quá **1.000 đơn vị**. Vượt trần trả `400 QUANTITY_OVER_LIMIT`. Ví dụ: SOS 2 người xin 1.000 kg gạo sẽ bị chặn.
+
+**d) Sổ kho không sửa được trực tiếp (`docs/backend/04-logistics-api.md`):**
+- Tồn kho chỉ thay đổi bằng cách **thêm một dòng `stock_movement`** (chỉ được thêm, không sửa, không xóa). Trigger `apply_stock_movement()` (SECURITY DEFINER) cập nhật `stock_balance`. Role của ứng dụng **không có quyền UPDATE** trên `stock_balance`.
+- Ràng buộc của database: `on_hand ≥ 0`, `reserved ≥ 0`, `reserved ≤ on_hand`. Còn dùng được = `on_hand − reserved`. Vi phạm sẽ thành lỗi thiếu hàng.
+- Mỗi movement có `operation_ref` duy nhất, nên gửi lại cùng lệnh cũng không trừ kho hai lần.
+- Các loại movement: nhập ban đầu (`OPENING`), nhận quyên góp (`RECEIPT`), giữ hàng / nhả hàng / xuất (`RESERVE`/`RELEASE`/`ISSUE`), trả về kho (`RETURN`), điều chỉnh (`ADJUSTMENT`, cần người khác duyệt).
+
+**e) Vòng đời hàng cho đội dùng app:**
+1. Giao tuyến → Logistics giữ hàng tại một kho (`supply_request` ở trạng thái `READY`) và tạo mã nhận 6 số.
+2. Đội tới kho, quản lý vận hành nhập mã → `HANDED_OVER` (xuất kho).
+3. Tới SOS → đội trưởng xác nhận "đã giao" (`/deliver`) khi điểm đang `ON_SCENE`.
+4. Hàng giao không hết thì phải trả về kho, và một người **khác** người yêu cầu xác nhận (`supply-returns.service.ts`).
+
+Yêu cầu giữ hàng quá hạn bị một job chạy 5 phút một lần (`supply-requests-expiry.service.ts`) nhả hàng. Nhiệm vụ không hoàn thành được khi còn hàng chưa giao (`ROUTE_DELIVERY_REQUIRED`) và không hủy được khi đội còn giữ hàng (`UNSETTLED_ISSUED_GOODS`).
+
+**f) Chia hàng khi kho không đủ (`logistics/src/supply-requests/route-allocation.ts`, `allocateRouteStock`):** chia theo tỉ lệ nhu cầu, tính bằng số nguyên. Phần dư chia theo phương pháp **phần dư lớn nhất** (largest remainder). Ví dụ kho có 60, ba SOS cần 50/30/20 → nhận **30/18/12**. Phần còn thiếu vẫn ghi là nhu cầu mở, và quản lý vận hành thấy nó ở "thiếu hụt hàng" (`supply-gaps`) để mở đợt quyên góp.
+
+**g) Chọn kho:** ứng viên là các kho trong bán kính 30 km có đủ mặt hàng. Kho được chọn **cùng lúc với thứ tự tuyến** trong `planVisits`: thử từng kho và từng tổ hợp SOS lấy hàng (tối đa 32 tổ hợp × 720 thứ tự), giữ phương án tốt nhất theo các tiêu chí ở mục 8.4.
+
+## 8.6 AI
+
+- **Vai trò:** chỉ gợi ý. Gemini trả tóm tắt tiếng Việt, mức ưu tiên gợi ý P1–P4 (hoặc từ chối đánh giá), điểm rủi ro 0–100 (P1 70–100, P2 45–69, P3 20–44, P4 0–19), lý do và độ tự tin. Kết quả luôn có `human_review_required: true`. Điều phối viên bấm Chấp nhận, Điều chỉnh (bắt buộc ghi chú) hoặc Từ chối. AI **không** sắp xếp hàng đợi, không đổi mức ưu tiên chính thức, không giao đội.
+- **Dữ liệu gửi ra ngoài:** loại sự cố, mô tả đã được che (tên, địa chỉ, số điện thoại, tọa độ, URL…), số người, cờ nguy hiểm. **Không gửi** số liên lạc, tọa độ chính xác, ảnh. Thời tiết lấy từ Open-Meteo theo ô lưới thô.
+- **Chạy nền:** SOS mới vào hàng đợi AI, worker xử lý dần, nên gửi SOS không phải chờ AI (gửi khoảng 1,3 giây, AI xong sau khoảng 8 giây).
+- **Dự phòng:** có nhiều khóa Gemini (`GEMINI_API_KEYS`), lỗi hoặc hết hạn mức thì chuyển khóa, rồi chuyển model phụ (`GEMINI_BACKUP_MODEL`). Cuối cùng là Ollama chạy tại chỗ (`qwen3.5:0.8b-q8_0`, bật bằng `C48_AI_FALLBACK=on`). Kết quả của Ollama qua cùng bước kiểm tra và được gắn nhãn là kết quả dự phòng. Có trần số lần gọi mỗi ngày (`GEMINI_DAILY_CALL_LIMIT`, mặc định 2000).
+- **Dữ liệu thay đổi:** khi thông tin SOS thay đổi, gợi ý cũ chuyển `STALE` và bị ẩn điểm.
+- **Code:** `response/src/ai/ai-advisory.service.ts`, `ai-advisory-prompts.ts`, `ai-risk.ts`, `packages/technical/src/ai/gemini-json-client.ts`, `ollama-json-client.ts`.
+
+## 8.7 Các nhà cung cấp bên ngoài
+
+| Dịch vụ | Dùng để | Ai gọi | File |
+|---|---|---|---|
+| OSRM (`router.project-osrm.org`) | Ma trận thời gian / quãng đường và đường đi | Response (server) | `response/src/missions/road-router.ts` |
+| Google Gemini | Gợi ý ưu tiên, tóm tắt, chọn mặt hàng | Response, Logistics (server) | `response/src/ai/ai-advisory.service.ts`, `packages/technical/src/ai/gemini-json-client.ts` |
+| Ollama (container nội bộ) | AI dự phòng | Response (server) | `packages/technical/src/ai/ollama-json-client.ts` |
+| Open-Meteo | Dự báo thời tiết cho AI và lớp bản đồ | Response và Web | `response/src/weather/weather.service.ts`, `frontend/web/src/maps/WeatherLayers.tsx` |
+| GDACS | Cảnh báo thiên tai toàn cầu | Response và Web | `weather.service.ts`, `WeatherLayers.tsx` |
+| RainViewer, NASA GIBS | Lớp radar mưa và ảnh vệ tinh trên bản đồ | Web, Mobile | `WeatherLayers.tsx`, `HeatmapPanel.tsx` |
+| OpenFreeMap / OpenStreetMap | Nền bản đồ | Web | `frontend/web/src/maps/*.tsx` |
+| ArcGIS geocode, Photon, Nominatim | Gõ địa chỉ ra tọa độ và ngược lại | Web, Mobile (trực tiếp từ trình duyệt hoặc app) | `frontend/web/src/maps/LocationPicker.tsx`, `useApproximateAddress.ts`, `mobile/src/utils/locationGeocoding.ts` |
+| SMTP | Email OTP, đặt lại mật khẩu | Identity | biến `IDENTITY_EMAIL_SMTP_*` |
+| Google Sign-In | Đăng nhập Google (trên domain demo đang lỗi origin) | Web | `frontend/web/src/auth/GoogleLink.tsx` |
+| AWS S3 (prod) / MinIO (local) | Ảnh bằng chứng; link ký sẵn sống 60 giây; ảnh lớn hơn 2048 px được thu nhỏ bằng `sharp` | Response, Logistics | `response/src/evidence`, `logistics/src/evidence` |
+
+Nếu bị hỏi "nhà cung cấp chết thì sao?":
+- OSRM lỗi → không tính được tuyến, nhưng vẫn giao từng SOS được.
+- Gemini lỗi → chuyển sang Ollama hoặc gợi ý theo luật; nhận SOS không bị chặn.
+- Thời tiết lỗi → AI coi thời tiết là "chưa rõ".
+- Geocode lỗi → người dân vẫn ghim vị trí trên bản đồ hoặc dùng GPS.
+
+## 8.8 Đúng dữ liệu khi nhiều người thao tác cùng lúc
+
+- **Idempotency-Key:** mọi lệnh ghi gửi kèm một khóa ngẫu nhiên. Bấm hai lần hay mạng gửi lại thì server trả lại kết quả cũ (header `Idempotent-Replay`), không tạo bản ghi thứ hai.
+- **Khóa lạc quan (`expected_version`):** lệnh ghi phải gửi số phiên bản của bản ghi mà người dùng đang xem. Nếu người khác vừa sửa, server trả `409 VERSION_CONFLICT` và Web tải lại dữ liệu.
+- **Bảng chỉ được thêm:** `request_event`, `mission_event`, `stock_movement`, `audit_log` có trigger chặn UPDATE, DELETE và TRUNCATE. Lịch sử không thể bị xóa, kể cả dữ liệu thử nghiệm; muốn sạch thì phải `--reset`.
+- **Tách trách nhiệm:** người đếm hàng quyên góp phải khác người duyệt. Người yêu cầu điều chỉnh kho phải khác người duyệt (`assertIndependentAdjustmentReviewer`). Người xác nhận hàng trả về phải khác người yêu cầu trả. Người đếm lại khiếu nại phải khác người cho phép đếm lại.
+- **Mã theo dõi SOS:** sinh bằng CSPRNG, bộ ký tự không có I, L, O, U để khỏi đọc nhầm.
+- **Chống spam SOS:** gửi quá 30 lần mỗi phút trên một IP, hoặc quá 5 lần mỗi phút trên một số điện thoại, thì SOS **vẫn được lưu** nhưng vào luồng xem xét riêng (`RATE_LIMITED_REVIEW`). Chỉ khi vượt trần cứng của nginx mới bị từ chối `429`. Lý do: trong thiên tai, lượng SOS tăng đột biến là thật, không được chặn.
+- **Tự gắn chiến dịch:** SOS mới được PostGIS đối chiếu với vùng các chiến dịch đang hoạt động. Khớp một chiến dịch thì tự gắn; khớp nhiều thì chuyển "Phân vùng SOS" cho điều phối viên chính.
+
+## 8.9 Phân quyền
+
+- Quyền = role cộng scope: `SYSTEM` (toàn hệ thống) hoặc `CAMPAIGN` (một chiến dịch). Điều phối viên phụ là `COORDINATOR` với scope `CAMPAIGN`, tự chọn tối đa 3 chiến dịch, phiên hết hạn sau 60 phút không hoạt động. Chi tiết ở mục 7 và `docs/backend/05-permissions.md`.
+- "Đội trưởng" không phải role mà là quan hệ trong bảng `team_member` (`member_role = 'LEADER'`) ở Response.
+- Mã lỗi để máy đọc là tiếng Anh (`TEAM_NOT_ELIGIBLE`…); thông báo hiển thị cho người dùng là tiếng Việt. Web và Mobile xử lý theo mã, không theo câu chữ (`docs/backend/07-error-catalog.md`).
+
+## 8.10 Câu hỏi hay gặp, trả lời ngắn
+
+| Câu hỏi | Trả lời |
+|---|---|
+| Vì sao chọn NestJS, không chọn Spring Boot hay Django? | Bảng so sánh định tính trong `docs/c48-technology-and-delivery-plan.md` (Spring Boot, Django/DRF, FastAPI, Flask): cùng họ TypeScript với Web và Mobile, có sẵn module, guard, validation và OpenAPI, TypeORM hỗ trợ cột geometry/geography của PostGIS. Đây không phải benchmark hiệu năng, cũng không khẳng định NestJS nhanh hơn. |
+| Vì sao tách 3 database? | Mỗi service sở hữu dữ liệu của mình (cứu hộ ≠ kho ≠ tài khoản). Lỗi hay tải ở kho không kéo theo SOS. Phân quyền database theo từng service. |
+| Thuật toán tuyến có phải TSP không? | Là một biến thể nhỏ của TSP có ràng buộc thứ tự (kho trước SOS cần hàng, SOS khẩn trước). Vì tối đa 6 điểm nên vét cạn có cắt nhánh là đủ và cho nghiệm chính xác. |
+| Vì sao giới hạn 5 SOS mỗi tuyến? | Giữ số thứ tự ≤ 720 để tính tức thì. Các SOS cuối tuyến không phải chờ quá lâu. |
+| Vì sao chỉ 1 P1 mỗi tuyến? | Hai ca nguy hiểm tính mạng không được xếp nối đuôi nhau trên cùng một đội; ca thứ hai phải giao đội khác. |
+| AI sai thì sao? | AI chỉ gợi ý; mức ưu tiên chính thức do người chọn và có lịch sử. Gợi ý cũ tự `STALE` khi dữ liệu SOS đổi. |
+| Hai điều phối viên cùng giao đội cho một SOS? | Giữ hồ sơ 15 phút, `expected_version` và khóa dòng trong transaction: chỉ một người thắng, người kia nhận 409. |
+| Đội đang bận có bị giao thêm không? | Không. SQL lọc loại mọi đội có nhiệm vụ `OFFERED`…`ON_SCENE`. |
+| Vị trí đội lấy từ đâu? | Đội dùng app: đội trưởng ghim hoặc gửi GPS. Đội ngoài: điều phối viên báo hộ. Quá 30 phút thì đội không được liệt kê. Khi demo, `C48_DEMO_KEEP_TEAM_POSITIONS=on` giữ vị trí luôn mới. |
+| Kho bị trừ âm được không? | Không. Ràng buộc CHECK trong database và trigger là lớp chặn cuối, kể cả khi code có lỗi. |
+| Sao biết hàng đã tới tay người dân? | Đội trưởng xác nhận giao tại điểm `ON_SCENE`. Hàng chưa giao phải trả kho, và người khác xác nhận. SOS chỉ tự đóng khi Logistics trả lời đã đủ. |
+| Làm sao giám sát hệ thống? | Prometheus, Alertmanager, Grafana (profile `observability`); `/metrics` chỉ dùng nội bộ. Có cảnh báo `SosIntakeSurge`. Xem `docs/c48-deployment-architecture.md`. |
+| Triển khai ở đâu? | Một EC2 trên AWS chạy Docker Compose; ảnh lưu S3 riêng tư qua IAM role của máy (không để khóa trên máy); backup lên S3. Xem `docs/c48-deployment-runbook.md`. |
+
+## 8.11 Giới hạn nên tự nói trước
+
+- Trọng số (8/4/2/1, ×3 cho cứu hộ, phạt 900 giây) và định mức hàng là **tham số demo**, chưa được chuyên gia cứu hộ hay y tế kiểm chứng.
+- Chưa có dữ liệu đường ngập. OSRM tính như đường bình thường, nên đoạn cuối tới SOS giả định đi bộ hoặc đi xuồng (tối đa 1,5 km).
+- Không tối ưu toàn cục: mỗi lần chỉ tối ưu một đội và một nhóm SOS do người chọn, không phân bổ lại các đội khác. Tuyến không tự giữ đội thứ hai.
+- Thời gian ước tính chỉ là thời gian lái xe, chưa tính thời gian cứu hay xếp hàng ở kho.
+- OSRM công cộng có giới hạn tốc độ gọi và không cam kết luôn hoạt động; khi triển khai thật nên tự host OSRM với dữ liệu OSM Việt Nam.
