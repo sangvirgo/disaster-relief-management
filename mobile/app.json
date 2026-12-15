@@ -44,6 +44,23 @@
           "root": "src/app"
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/620ca96b-1b31-407b-94b8-b496e0639065",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "extra": {
+      "eas": {
+        "projectId": "620ca96b-1b31-407b-94b8-b496e0639065"
+      }
+    },
+    "owner": "doxuantri"
   }
 }
