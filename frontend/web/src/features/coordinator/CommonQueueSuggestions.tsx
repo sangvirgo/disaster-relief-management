@@ -526,13 +526,13 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             </div></td>
             <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
               {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
-              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <section className="suggestion-comparison"><h3 className="section-heading">So sánh {candidates.size} vùng</h3>
+              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
                 <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
                 {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
                   <th scope="row">{targetName(candidate.id)}{index === 0 && <small>Gợi ý · tâm gần nhất</small>}</th><td>{Number.isFinite(candidate.distance) ? km(candidate.distance) : '—'}</td><td>{load?.open ?? '—'}</td><td>{load?.coordinators ?? '—'}</td><td className={load?.overdue ? 'field-error' : ''}>{load?.overdue ?? '—'}</td>
                   <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
                 </tr>; })}</tbody></ResponsiveTable></div>
-              </section>}
+              </details>}
             </td>
             <td className="suggestion-table__actions">
               {selectedTarget && <button type="button" className="button primary" disabled={busy} onClick={() => void attach(item, selectedTarget)}>Gắn vào {targetName(selectedTarget)}</button>}
