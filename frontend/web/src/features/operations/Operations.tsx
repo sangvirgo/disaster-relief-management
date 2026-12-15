@@ -16,7 +16,6 @@ import { formatQuantity } from '../../i18n/quantity';
 import { itemUnitName } from '../../i18n/units';
 import { ReceiptCountForm } from './ReceiptCountForm';
 import { toast } from '../../components/toast';
-import { receiptReviewState } from './receiptReviewState';
 import { donationDisputeView } from './donationDisputeState';
 import { mergeReview } from './mergeReview';
 import { operationRecordKey } from './recordKey';
@@ -239,7 +238,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   useEffect(() => setDriveItemPage(0), [selected?.id]);
   const [error, setError] = useState('');
   const [workflowNotice, setWorkflowNotice] = useState('');
-  const [workflowNextQueue, setWorkflowNextQueue] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [references, setReferences] = useState<ReferenceOptions>({});
@@ -517,13 +515,12 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       <CommandForm key={spec.path + String(spec.version ?? '')} spec={spec} onSuccess={() => done()} onStale={() => setRevision((value) => value + 1)} />
     );
   }
-  function counted(result?: { confirmation?: { matched: boolean; posted?: boolean } }) {
-    const confirmation = result?.confirmation;
-    setWorkflowNextQueue(confirmation ? confirmation.matched ? null : 'COUNTING' : 'PENDING_REVIEW');
-    setWorkflowNotice(confirmation
-      ? confirmation.matched ? confirmation.posted ? 'Hai lượt kiểm đếm khớp nhau. Biên nhận đã ghi sổ kho.' : 'Hai lượt kiểm đếm khớp nhau. Kiểm tra trạng thái biên nhận để theo dõi ghi sổ.'
-        : 'Hai lượt kiểm đếm chưa khớp. Hàng chưa được ghi sổ; mở mục “Cần đếm lại” để xử lý.'
-      : 'Đã gửi kết quả kiểm đếm. Cần người thứ hai kiểm đếm độc lập trước khi ghi sổ.');
+  function counted(result: { delivery_status?: string; count?: { posted_on_count?: boolean } }) {
+    setWorkflowNotice(result.count?.posted_on_count
+      ? 'Đã lưu kết quả kiểm đếm và ghi phần hàng tiếp nhận vào kho.'
+      : result.delivery_status === 'POSTED'
+        ? 'Đã lưu yêu cầu nhập bổ sung hàng tạm giữ. Phần bổ sung đang chờ duyệt.'
+        : 'Đã lưu kết quả kiểm đếm.');
     done();
   }
   const id = detail?.id;
@@ -548,15 +545,11 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       : '';
   const count = detail?.count as Row | null | undefined;
   const recount = Array.isArray(detail?.recount) ? detail.recount as RecountLine[] : [];
-  const ownPendingCount = count?.is_own_count === true;
   const countedBefore = count?.is_count_author === true;
   const waitingOriginalCounterRecount =
     status === 'COUNTING' &&
     (detail?.review as Row | null | undefined)?.decision === 'REQUEST_RECOUNT' &&
     !countedBefore;
-  const receiptReview = receiptReviewState({ page, isDispute: isDisputeSelected, status,
-    canReview: rights.has('REVIEWER'), hasReview: Boolean(detail?.review), isOwnCount: ownPendingCount,
-    isCountAuthor: countedBefore });
   const canCount = rights.has('REVIEWER') && (page === 'intake' || (page === 'review' && !isDisputeSelected));
   const canCreatePage = page === 'drives' && canBrowseWarehouses;
   function clearReceiptFilters() {
@@ -689,7 +682,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         </label>}
         {!ready && <p>Chọn kho hoặc chiến dịch để tải báo cáo theo phạm vi được cấp quyền.</p>}
         {workflowNotice && <p className="notice" role="status">{workflowNotice}</p>}
-        {page === 'review' && workflowNextQueue && receiptStatus !== workflowNextQueue && <button type="button" className="button secondary" onClick={() => { setReceiptStatus(workflowNextQueue); setCursor(''); setSelected(null); setDetail(null); }}>{workflowNextQueue === 'COUNTING' ? 'Xem phiếu cần đếm lại' : 'Xem phiếu cần xác nhận'}</button>}
         {loading && <p role="status">Đang tải dữ liệu…</p>}
         {error && (
           <p className="notice error" role="alert">
@@ -1136,10 +1128,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               </div><p className="reconciliation-result">{reconciliationResult(detail.flags).text}</p>
             </section>}
 
-            {count && receiptReview.showCountResult && (
+            {count && (
               <div className="candidate">
-                {status === 'POSTED' && !detail.review && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
-                <h3>{recount.length ? 'Biên nhận ban đầu' : ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : ['APPROVED', 'POSTED'].includes(status) ? 'Kết quả kiểm đếm' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
+                {status === 'POSTED' && !detail.review && !count.posted_on_count && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
+                <h3>{recount.length ? 'Biên nhận ban đầu' : 'Kết quả kiểm đếm'}</h3>
                 {Boolean(count.note) && <p><strong>Ghi chú kiểm đếm:</strong> {string(count.note)}</p>}
                 {Array.isArray(count.lines) && count.lines.length > 0 ? (
                   <>
@@ -1156,7 +1148,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                           <th scope="col" className="numeric">Từ chối</th>
                         </tr></thead>
                         <tbody>{(count.lines as Row[]).filter(line => {
-                          if (ownPendingCount && line.has_count_line === false) return false;
                           const hasDeclared = line.declared_quantity != null && Number(line.declared_quantity) > 0;
                           const hasCounted = Number(line.counted_quantity ?? 0) > 0 || Number(line.accepted_quantity ?? 0) > 0 || Number(line.held_quantity ?? 0) > 0 || Number(line.rejected_quantity ?? 0) > 0;
                           return hasDeclared || hasCounted;
@@ -1189,8 +1180,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </div>
             <div style={page === 'review' ? { order: -1 } : undefined} hidden={page === 'drives' || inlineActions ? !showActionsTab : detailTab !== 'actions'} role={page === 'drives' || inlineActions ? undefined : 'tabpanel'} aria-labelledby={page === 'drives' || inlineActions ? undefined : 'operations-detail-tab-actions'}>
             <div className="action-grid">
-              {receiptReview.awaitingOtherCounter &&
-                <p className="notice" role="status">Bạn đã tham gia kiểm đếm biên nhận này. Biên nhận đang chờ một người khác xác nhận độc lập; bạn không thể xác nhận, từ chối hoặc duyệt lượt kiểm đếm.</p>}
               {page === 'drives' &&
                 id &&
                 version != null &&
@@ -1233,8 +1222,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 !waitingOriginalCounterRecount &&
                 receiptId &&
                 version != null &&
-                (page === 'intake' || ['COUNTING', 'POSTED'].includes(status)) &&
-                !['REJECTED', 'CANCELLED'].includes(status) &&
+                ['COUNTING', 'PENDING_REVIEW', 'POSTED'].includes(status) &&
                 (status !== 'POSTED' || (Array.isArray(count?.lines) && (count.lines as Row[]).some(line => Number(line.held_quantity) > 0))) && (
                   <CountDisclosure held={status === 'POSTED'}>
                   <ReceiptCountForm
@@ -1264,30 +1252,13 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               {page === 'intake' && receiptId && ['REJECTED', 'CANCELLED'].includes(status) && (
                 <p className="notice">Đóng góp đã {status === 'REJECTED' ? 'bị từ chối' : 'hủy'}, không thể gửi kiểm đếm mới hoặc ghi sổ.</p>
               )}
-              {receiptReview.canConfirm && receiptId && count && version != null && (
-                  <ReceiptCountForm
-                    userId={user.id}
-                    key={`confirm-${receiptId}-${version}`}
-                    receiptId={receiptId}
-                    deliveryId={string(selected.id)}
-                    driveId={string(detail.drive_id)}
-                    driveTitle={string(detail.drive_title)}
-                    version={version}
-                    existing={null}
-                    initialItems={Array.isArray(count.lines) ? (count.lines as Row[]).filter(line => string(line.item_id) && line.has_count_line !== false).map(line => ({
-                      id: string(line.item_id), name: string(line.item_name) || string(line.item_id),
-                      unit: { display_name: itemUnitName(line.item_id, line.unit_name), scale: Number(line.unit_scale ?? 0) },
-                    })) : []}
-                    confirm={{ countRevision: Number(count.revision), declarationRevision: Number(count.declaration_revision) }}
-                    onSuccess={counted}
-                  />
-                )}
               {page === 'review' &&
                 receiptId &&
                 count &&
                 version != null &&
-                (['PENDING_REVIEW', 'APPROVED'].includes(status) || (status === 'POSTED' && !detail.review)) &&
-                rights.has('REVIEWER') && !(status === 'PENDING_REVIEW' && countedBefore) && (
+                (['PENDING_REVIEW', 'APPROVED'].includes(status) ||
+                  (status === 'POSTED' && !detail.review && count.posted_on_count !== true)) &&
+                rights.has('REVIEWER') && !countedBefore && (
                   <>
                     {(status === 'PENDING_REVIEW' || status === 'POSTED') && <section><h3 className="section-heading">{status === 'POSTED' ? 'Duyệt phần hàng tiếp nhận bổ sung' : 'Từ chối hoặc yêu cầu đếm lại'}</h3>{command({
                       title: 'Duyệt kiểm đếm',

@@ -36,7 +36,6 @@ export function ReceiptCountForm({
   existing,
   initialItems,
   heldRelease = false,
-  confirm,
   recount,
   onSuccess,
 }: {
@@ -49,16 +48,14 @@ export function ReceiptCountForm({
   driveTitle: string;
   version: number;
   existing: Existing;
-  /** Item identities from the first count, without exposing its quantities to the independent counter. */
+  /** Item identities for the dispute recount, without its previous quantities. */
   initialItems?: Item[];
   heldRelease?: boolean;
-  /** Independent second count: the figures are compared with the recorded count and a match approves the receipt. */
-  confirm?: { countRevision: number; declarationRevision: number };
   /** Single independent recount allowed by a resolved-for-recount dispute: no second confirmation is needed. */
   recount?: { disputeId: string };
-  onSuccess: (result?: { confirmation?: { matched: boolean; posted?: boolean; mismatched_items: string[] } }) => void;
+  onSuccess: (result: { delivery_status?: string; count?: { posted_on_count?: boolean } }) => void;
 }) {
-  const draftScope = { userId, deliveryId, version, mode: confirm ? 'confirm' : recount ? 'recount' : heldRelease ? 'release' : 'count', countRevision: confirm?.countRevision, declarationRevision: confirm?.declarationRevision };
+  const draftScope = { userId, deliveryId, version, mode: recount ? 'recount' : heldRelease ? 'release' : 'count' };
   const [restored, setRestored] = useState(() => readCountDraft(draftScope));
   const [driveItems, setDriveItems] = useState<Item[]>([]);
   const [catalogItems, setCatalogItems] = useState<Item[]>([]);
@@ -106,7 +103,7 @@ export function ReceiptCountForm({
     save();
     const timer = window.setInterval(save, 60_000);
     return () => window.clearInterval(timer);
-  }, [dirty, lines, note, advanced, allowUnexpected, touched, evidence, fileSelectionChanged, userId, deliveryId, version, confirm?.countRevision, confirm?.declarationRevision]);
+  }, [dirty, lines, note, advanced, allowUnexpected, touched, evidence, fileSelectionChanged, userId, deliveryId, version]);
   const existingItems: Item[] = [...(initialItems || []), ...(existing?.lines || []).filter(line => line.item_id).map(line => ({
     id: line.item_id!, name: line.item_name || line.item_id!,
     unit: { display_name: itemUnitName(line.item_id, line.unit_name), scale: Number(line.unit_scale ?? 0) },
@@ -160,7 +157,7 @@ export function ReceiptCountForm({
     setItemsError('');
     Promise.all([
       loadStaffDrive<Drive>(driveId),
-      (create || recount) && !confirm ? api<{ declaration?: { lines?: { item_id: string }[] } }>('logistics', `/public/donations/${encodeURIComponent(deliveryId)}`, { credentials: 'omit' }).catch(() => null) : Promise.resolve(null),
+      create || recount ? api<{ declaration?: { lines?: { item_id: string }[] } }>('logistics', `/public/donations/${encodeURIComponent(deliveryId)}`, { credentials: 'omit' }).catch(() => null) : Promise.resolve(null),
     ]).then(([drive, declaration]) => { if (!live) return;
         const sortOutsideLast = (list: Line[]) =>
           [...list].sort((a, b) => Number(Boolean(a.outside)) - Number(Boolean(b.outside)));
@@ -228,14 +225,13 @@ export function ReceiptCountForm({
         (entryKey, patch) => setEvidence(current => current.map(entry => entry.key === entryKey ? { ...entry, ...patch } : entry)),
       );
       if (failed) throw new Error(`${failed} tệp chưa tải lên được. Kết quả kiểm đếm chưa gửi. Hãy kiểm tra lỗi từng tệp rồi bấm gửi lại; tệp đã tải thành công sẽ được giữ nguyên.`);
-      const result = await api<{ confirmation?: { matched: boolean; mismatched_items: string[] } }>('logistics', recount
+      const result = await api<{ delivery_status?: string; count?: { posted_on_count?: boolean } }>('logistics', recount
         ? `/donation-disputes/${encodeURIComponent(recount.disputeId)}/recount`
-        : `/donation-receipts/${encodeURIComponent(targetReceipt)}/${confirm ? 'confirmations' : 'counts'}`, {
+        : `/donation-receipts/${encodeURIComponent(targetReceipt)}/counts`, {
         method: 'POST',
         idempotencyKey: key.current,
         body: {
           ...(recount ? {} : { expected_version: targetVersion }),
-          ...(confirm ? { count_revision: confirm.countRevision, declaration_revision: confirm.declarationRevision } : {}),
           lines: lines.map((line) => ({
             item_id: line.item_id.trim(),
             counted_quantity: line.counted_quantity,
@@ -245,7 +241,7 @@ export function ReceiptCountForm({
             ...(line.condition_note.trim() ? { condition_note: line.condition_note.trim() } : {}),
             ...(line.expiry_date ? { expiry_date: line.expiry_date } : {}),
           })),
-          ...(note.trim() && !confirm ? { note: note.trim() } : {}),
+          ...(note.trim() ? { note: note.trim() } : {}),
         },
       });
       key.current = null;
@@ -282,7 +278,7 @@ export function ReceiptCountForm({
     ['rejected_quantity', 'Từ chối'],
   ] : [['counted_quantity', 'Số đếm được']]) as readonly (readonly [keyof Line & `${string}_quantity`, string])[];
   const canAddLine = !heldRelease && lines.length < (allowUnexpected ? items.length : driveItems.length);
-  const fixedItem = (line: Line) => heldRelease || (Boolean(confirm || recount) && !line.outside && Boolean(line.item_id));
+  const fixedItem = (line: Line) => heldRelease || (Boolean(recount) && !line.outside && Boolean(line.item_id));
   const gridTemplateColumns = columns.length === 1
     ? 'minmax(180px, 1fr) minmax(180px, 1fr) 36px'
     : `minmax(160px, 2fr) repeat(${columns.length}, minmax(76px, 1fr)) 36px`;
@@ -302,12 +298,10 @@ export function ReceiptCountForm({
       </div>}
       {!restored && dirty && draftSaved && <small className="muted" role="status">Đã lưu bản nháp trong phiên trình duyệt này, giữ 30 phút sau khi rời biểu mẫu. Kết quả chưa được gửi.</small>}
       <header className="count-form__intro">
-        <h3>{heldRelease ? 'Kiểm tra lại hàng tạm giữ' : recount ? 'Đếm lại theo khiếu nại' : confirm ? 'Xác nhận kiểm đếm độc lập' : 'Nhập kết quả kiểm đếm'}</h3>
+        <h3>{heldRelease ? 'Kiểm tra lại hàng tạm giữ' : recount ? 'Đếm lại theo khiếu nại' : 'Nhập kết quả kiểm đếm'}</h3>
         <p>{recount
           ? 'Chỉ cần một người đếm lại hàng thực tế, không cần đếm lần hai. Số của các lần đếm trước được ẩn để bạn đếm độc lập; kết quả được đối chiếu và ghi vào hồ sơ khiếu nại.'
-          : confirm
-          ? 'Tự đếm hàng thực tế rồi nhập số đếm được. Số của lần đếm trước được ẩn để bạn đếm độc lập. Nếu khớp, biên nhận được duyệt và ghi vào tồn kho ngay.'
-          : heldRelease ? 'Chỉ tăng phần tiếp nhận và giảm tương ứng phần tạm giữ.' : 'Nhập số lượng đếm được cho từng vật phẩm.'}</p>
+          : heldRelease ? 'Chỉ tăng phần tiếp nhận và giảm tương ứng phần tạm giữ.' : 'Nhập số lượng thực tế. Khi lưu, phần tiếp nhận được ghi vào tồn kho.'}</p>
       </header>
       {driveLoading && <p role="status" className="muted">Đang tải vật phẩm của đợt quyên góp…</p>}
       {itemsError && <p className="notice error" role="alert">{itemsError}</p>}
@@ -444,7 +438,7 @@ export function ReceiptCountForm({
       {error && <p className="notice error" role="alert">{error}</p>}
       {!driveLoading && hasInvalidFields && dirty && <p className="field-error" role="status">Chưa thể gửi: {[...new Set(Object.values(fieldErrors))].join(' ')}</p>}
       <div className="count-form__footer"><button className="button count-form__submit" disabled={busy || driveLoading || !driveItems.length || hasInvalidFields}>
-        {busy ? 'Đang gửi…' : recount ? 'Gửi kết quả đếm lại' : confirm ? 'Gửi xác nhận kiểm đếm' : 'Gửi kết quả đếm'}
+        {busy ? 'Đang gửi…' : recount ? 'Gửi kết quả đếm lại' : heldRelease ? 'Gửi kiểm đếm bổ sung' : 'Lưu và nhập kho'}
       </button></div>
       </fieldset>
     </form>

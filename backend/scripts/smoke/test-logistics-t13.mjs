@@ -84,7 +84,7 @@ function addDays(days) {
 await Promise.all([logisticsDb.connect(), identityDb.connect()]);
 try {
   const manager = await registerAndLogin('manager', ['OPERATIONS_MANAGER', 'COORDINATOR']);
-  const counter = await registerAndLogin('counter', ['OPERATIONS_MANAGER', 'REVIEWER']);
+  const counter = await registerAndLogin('counter', ['OPERATIONS_MANAGER']);
   const reviewer = await registerAndLogin('reviewer', ['REVIEWER']);
   const disputeResolver = await registerAndLogin('dispute_resolver', ['REVIEWER']);
   const donor = await registerAndLogin('donor', []);
@@ -160,9 +160,7 @@ try {
   const donorTracking = await call(logisticsUrl, `public/donations/${delivery.value.id}`, { actor: donor });
   expectSuccess(donorTracking);
   assert.equal(donorTracking.value.receipt.count_revision, 1);
-  assert.deepEqual(Object.keys(donorTracking.value.receipt.lines[0]).sort(), [
-    'accepted_quantity', 'condition_note', 'counted_quantity', 'declared_quantity', 'held_quantity', 'item_id', 'rejected_quantity',
-  ]);
+  assert.deepEqual(donorTracking.value.receipt.lines, []);
   assert.equal(Object.hasOwn(donorTracking.value.receipt, 'note'), false);
 
   const staleCount = await call(logisticsUrl, `donation-receipts/${receiptId}/counts`, {
@@ -170,6 +168,7 @@ try {
   });
   expectVietnameseError(staleCount, 409, 'VERSION_CONFLICT');
 
+  await identityDb.query("INSERT INTO role_grant (user_id,role_code,scope_type) VALUES ($1,'REVIEWER','SYSTEM')", [counter.id]);
   const selfReview = await call(logisticsUrl, `donation-receipts/${receiptId}/review`, {
     method: 'POST', actor: counter, idempotencyKey: key(),
     body: { expected_version: 2, count_revision: 1, declaration_revision: 1, decision: 'APPROVE' },
@@ -368,41 +367,50 @@ try {
     body: { delivery_id: raceDeliveryB.value.id, warehouse_id: raceWarehouse.value.id },
   });
   expectSuccess(raceReceiptB, 201);
-  const raceCountA = await call(logisticsUrl, `donation-receipts/${raceReceiptA.value.id}/counts`, {
-    method: 'POST', actor: counter, idempotencyKey: key(), body: { expected_version: 1, lines: [
+  const raceInputs = [
+    { receipt: raceReceiptA.value, requestKey: key(), body: { expected_version: 1, lines: [
       { item_id: raceItemA.value.id, counted_quantity: '2.00', accepted_quantity: '2.00', held_quantity: '0.00', rejected_quantity: '0.00' },
       { item_id: raceItemB.value.id, counted_quantity: '3.00', accepted_quantity: '3.00', held_quantity: '0.00', rejected_quantity: '0.00' },
-    ] },
-  });
-  expectSuccess(raceCountA);
-  const raceCountB = await call(logisticsUrl, `donation-receipts/${raceReceiptB.value.id}/counts`, {
-    method: 'POST', actor: counter, idempotencyKey: key(), body: { expected_version: 1, lines: [
+    ] } },
+    { receipt: raceReceiptB.value, requestKey: key(), body: { expected_version: 1, lines: [
       { item_id: raceItemB.value.id, counted_quantity: '5.00', accepted_quantity: '5.00', held_quantity: '0.00', rejected_quantity: '0.00' },
       { item_id: raceItemA.value.id, counted_quantity: '7.00', accepted_quantity: '7.00', held_quantity: '0.00', rejected_quantity: '0.00' },
-    ] },
-  });
-  expectSuccess(raceCountB);
-  for (const receipt of [raceReceiptA.value, raceReceiptB.value]) {
-    const approval = await call(logisticsUrl, `donation-receipts/${receipt.id}/review`, {
-      method: 'POST', actor: reviewer, idempotencyKey: key(),
-      body: { expected_version: 2, count_revision: 1, declaration_revision: 1, decision: 'APPROVE' },
-    });
-    expectSuccess(approval);
-  }
+    ] } },
+  ];
   const emptyRaceBalances = await logisticsDb.query(
     'SELECT item_id FROM stock_balance WHERE warehouse_id=$1 AND item_id=ANY($2::uuid[])',
     [raceWarehouse.value.id, [raceItemA.value.id, raceItemB.value.id]],
   );
   assert.equal(emptyRaceBalances.rowCount, 0, 'race starts without stock_balance rows');
-  const racePosts = await Promise.all([raceReceiptA, raceReceiptB].map(({ value: receipt }) => call(
-    logisticsUrl, `donation-receipts/${receipt.id}/post`, {
-      method: 'POST', actor: reviewer, idempotencyKey: key(), body: { expected_version: 3 },
-    },
-  )));
+  const countAndPost = ({ receipt, requestKey, body }) => call(logisticsUrl, `donation-receipts/${receipt.id}/counts`, {
+    method: 'POST', actor: reviewer, idempotencyKey: requestKey, body,
+  });
+  const racePosts = await Promise.all(raceInputs.map(countAndPost));
   for (const result of racePosts) {
     expectSuccess(result);
     assert.equal(result.value.delivery.status, 'POSTED');
+    assert.equal(result.value.count.posted_on_count, true);
+    assert.equal(result.value.review, null);
+    assert.equal(result.value.version, 2);
   }
+  const replayedCount = await countAndPost(raceInputs[0]);
+  expectSuccess(replayedCount);
+  assert.equal(replayedCount.headers.get('idempotent-replay'), 'true');
+  expectVietnameseError(await countAndPost({ ...raceInputs[0], requestKey: key() }), 409, 'VERSION_CONFLICT');
+  const directDispute = await call(logisticsUrl, `public/donations/${raceDeliveryA.value.id}/disputes`, {
+    method: 'POST', actor: donor, idempotencyKey: key(), body: { reason: 'Tôi đề nghị đếm lại vật phẩm.' },
+  });
+  expectSuccess(directDispute, 201);
+  const allowRecountBody = { decision: 'ALLOW_RECOUNT', resolution_note: 'Cho phép đếm lại.' };
+  expectVietnameseError(await call(logisticsUrl, `donation-disputes/${directDispute.value.id}/resolve`, {
+    method: 'POST', actor: reviewer, idempotencyKey: key(), body: allowRecountBody,
+  }), 403, 'SELF_REVIEW_FORBIDDEN');
+  expectSuccess(await call(logisticsUrl, `donation-disputes/${directDispute.value.id}/resolve`, {
+    method: 'POST', actor: disputeResolver, idempotencyKey: key(), body: allowRecountBody,
+  }));
+  expectVietnameseError(await call(logisticsUrl, `donation-disputes/${directDispute.value.id}/recount`, {
+    method: 'POST', actor: disputeResolver, idempotencyKey: key(), body: { lines: raceInputs[0].body.lines },
+  }), 403, 'DISPUTE_CONFLICT_OF_INTEREST');
   const raceLedger = await logisticsDb.query(
     `SELECT sm.receipt_id,b.item_id,count(*)::int AS movement_count,COALESCE(sum(sm.delta_on_hand),0)::text AS quantity
        FROM stock_movement sm JOIN stock_balance b ON b.id=sm.balance_id
@@ -430,7 +438,27 @@ try {
   assert.equal(raceOnHand.get(raceItemA.value.id), '9.000');
   assert.equal(raceOnHand.get(raceItemB.value.id), '8.000');
 
-  console.log('PASS Logistics T13 revisions, independent review, exact-once posting, opposite-order stock race, held release, notices and dispute resolution');
+  const recount = await call(logisticsUrl, `donation-disputes/${directDispute.value.id}/recount`, {
+    method: 'POST', actor: counter, idempotencyKey: key(), body: { lines: [
+      { ...raceInputs[0].body.lines[0], counted_quantity: '1.00', accepted_quantity: '1.00' },
+      raceInputs[0].body.lines[1],
+    ] },
+  });
+  expectSuccess(recount);
+  assert.equal(recount.value.status, 'RESOLVED');
+  assert.equal(recount.value.recount_matched, false);
+  const adjusted = await logisticsDb.query(
+    'SELECT on_hand::text AS on_hand FROM stock_balance WHERE warehouse_id=$1 AND item_id=$2',
+    [raceWarehouse.value.id, raceItemA.value.id],
+  );
+  assert.equal(adjusted.rows[0].on_hand, '8.000');
+  const trackedDirect = await call(logisticsUrl, `public/donations/${raceDeliveryA.value.id}`, { actor: donor });
+  expectSuccess(trackedDirect);
+  assert.deepEqual(Object.keys(trackedDirect.value.receipt.lines[0]).sort(), [
+    'accepted_quantity', 'condition_note', 'counted_quantity', 'declared_quantity', 'held_quantity', 'item_id', 'rejected_quantity',
+  ]);
+
+  console.log('PASS Logistics T13 revisions, reviewer count and exact-once posting, opposite-order stock race, held release, notices and dispute independence');
 } finally {
   await Promise.all([logisticsDb.end(), identityDb.end()]);
 }

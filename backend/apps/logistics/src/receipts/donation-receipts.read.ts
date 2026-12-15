@@ -13,6 +13,7 @@ interface ReceiptRow extends Record<string, unknown> {
   count_revision: number | null;
   declaration_revision: number | null;
   count_note: string | null;
+  posted_on_count: boolean | null;
 }
 
 const lineSql = `
@@ -46,7 +47,8 @@ export async function readReceiptView(query: Queryable, id: string): Promise<{
             d.campaign_id,w.name AS warehouse_name,
             (SELECT max(revision) FROM receipt_count WHERE receipt_id=r.id) AS count_revision,
             (SELECT max(revision) FROM donation_declaration WHERE delivery_id=r.delivery_id) AS declaration_revision,
-            (SELECT note FROM receipt_count WHERE receipt_id=r.id ORDER BY revision DESC LIMIT 1) AS count_note
+            (SELECT note FROM receipt_count WHERE receipt_id=r.id ORDER BY revision DESC LIMIT 1) AS count_note,
+            (SELECT posted_on_count FROM receipt_count WHERE receipt_id=r.id ORDER BY revision DESC LIMIT 1) AS posted_on_count
        FROM donation_receipt r JOIN donation_delivery dd ON dd.id=r.delivery_id
        JOIN donation_drive d ON d.id=dd.drive_id JOIN warehouse w ON w.id=r.warehouse_id WHERE r.id=$1`,
     [id],
@@ -58,7 +60,7 @@ export async function readReceiptView(query: Queryable, id: string): Promise<{
     query, id, Number(receipt.count_revision), Number(receipt.declaration_revision),
   );
   const {
-    campaign_id, count_revision: countRevision, declaration_revision: declarationRevision, count_note: countNote,
+    campaign_id, count_revision: countRevision, declaration_revision: declarationRevision, count_note: countNote, posted_on_count,
     ...value
   } = receipt;
   return {
@@ -80,6 +82,7 @@ export async function readReceiptView(query: Queryable, id: string): Promise<{
         revision: Number(countRevision),
         declaration_revision: Number(declarationRevision),
         note: countNote,
+        posted_on_count: Boolean(posted_on_count),
         lines,
       },
       review,

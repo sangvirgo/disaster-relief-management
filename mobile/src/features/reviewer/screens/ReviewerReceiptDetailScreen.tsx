@@ -21,7 +21,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   CheckCircle2,
-  EyeOff,
   PackageCheck,
   ShieldAlert,
   User,
@@ -251,9 +250,11 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       setShowHeldEditor(false);
       Alert.alert(
         'Đã lưu kết quả kiểm đếm',
-        updated.delivery.status === 'PENDING_REVIEW'
-          ? 'Biên nhận đã chuyển sang trạng thái Chờ duyệt độc lập để người duyệt thứ hai xác nhận.'
-          : 'Kết quả kiểm đếm bổ sung đã được ghi nhận và đang chờ người duyệt khác xác nhận.',
+        updated.count?.posted_on_count
+          ? 'Phần hàng tiếp nhận đã được ghi vào kho.'
+          : updated.delivery.status === 'POSTED'
+            ? 'Đã lưu yêu cầu nhập bổ sung hàng tạm giữ. Phần bổ sung đang chờ duyệt.'
+            : 'Biên nhận đang chờ duyệt.',
       );
     } catch (err) {
       if (receipt?.delivery.status === 'POSTED' && isApiErrorCode(err, 'STATE_TRANSITION_INVALID')) {
@@ -264,36 +265,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       } else {
         await handleMutationError(err, 'Không thể lưu kiểm đếm');
       }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleConfirmCount = async (lines: ReceiptCountLinePayload[]) => {
-    if (!receipt || !receipt.count) return;
-    setSubmitting(true);
-    try {
-      const updated = await LogisticsApi.confirmReceiptCount(receipt.id, {
-        expected_version: receipt.version,
-        count_revision: receipt.count.revision,
-        declaration_revision: receipt.count.declaration_revision,
-        lines,
-      });
-      await syncReceiptAfterMutation(updated);
-      if (updated.confirmation?.matched) {
-        Alert.alert(
-          'Khớp hoàn toàn · Đã ghi sổ kho',
-          'Hai lần kiểm đếm độc lập trùng khớp. Hệ thống đã tự động duyệt biên nhận và cộng hàng tiếp nhận vào tồn kho.',
-        );
-      } else {
-        const diffCount = updated.confirmation?.mismatched_items?.length ?? 0;
-        Alert.alert(
-          'Số liệu không khớp · Cần đếm lại',
-          `Hai lần kiểm đếm độc lập không khớp ở ${diffCount} vật phẩm. Biên nhận đã được chuyển về trạng thái Đang kiểm đếm để đếm lại.`,
-        );
-      }
-    } catch (err) {
-      await handleMutationError(err, 'Không thể gửi xác nhận độc lập');
     } finally {
       setSubmitting(false);
     }
@@ -443,11 +414,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const count = receipt?.count ?? null;
   const review = receipt?.review ?? null;
   const isCountAuthor = Boolean(count?.is_count_author);
-  const isOwnCount = Boolean(count?.is_own_count);
-  const isBlindMode = Boolean(
-    status === 'PENDING_REVIEW' && count && !review && !isOwnCount,
-  );
-  const canConfirmBlind = Boolean(isBlindMode && !isCountAuthor);
   const driveItemIds = useMemo(() => new Set(driveItems.map((item) => item.item_id)), [driveItems]);
   const hasHeldItems = Boolean(
     count?.lines?.some((line) => Number(line.held_quantity ?? 0) > 0),
@@ -469,7 +435,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   }, [count, driveItemIds]);
 
   const countInitialLines: EditableCountLine[] = useMemo(() => {
-    if (count && count.lines.length > 0 && !isBlindMode) {
+    if (count && count.lines.length > 0) {
       const mapped = count.lines
         .filter((line) => {
           const undeclared = line.declared_quantity == null || Number(line.declared_quantity) === 0;
@@ -517,33 +483,14 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       });
     }
     return [];
-  }, [catalogItems, count, driveItemIds, driveItems, isBlindMode]);
-
-  const confirmInitialLines: EditableCountLine[] = useMemo(() => {
-    if (!count) return [];
-    return count.lines
-      .filter((line) => line.has_count_line !== false)
-      .map((line) => ({
-        item_id: line.item_id,
-        item_name: line.item_name,
-        unit_name: line.unit_name,
-        unit_scale: Number(line.unit_scale ?? 0),
-        declared_quantity: null,
-        counted_quantity: '',
-        accepted_quantity: '',
-        held_quantity: '0',
-        rejected_quantity: '0',
-        condition_note: '',
-        expiry_date: '',
-      }));
-  }, [count]);
+  }, [catalogItems, count, driveItemIds, driveItems]);
 
   const canReviewExplicitly = Boolean(
     receipt &&
       count &&
       !isCountAuthor &&
       !review &&
-      (status === 'PENDING_REVIEW' || status === 'POSTED'),
+      (status === 'PENDING_REVIEW' || (status === 'POSTED' && !count.posted_on_count)),
   );
 
   const canPost = Boolean(receipt && status === 'APPROVED' && !isCountAuthor);
@@ -555,7 +502,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   );
   const canEditCount = Boolean(
     (!receipt && status === 'DECLARED' && deliveryIdParam && warehouseIdParam) ||
-      (receipt && status === 'COUNTING' && !isWaitingOriginalCounterRecount),
+      (receipt && ['COUNTING', 'PENDING_REVIEW'].includes(status) && !isWaitingOriginalCounterRecount),
   );
 
   const canAttachEvidence = ['DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROVED'].includes(status);
@@ -564,7 +511,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     receipt &&
       status === 'POSTED' &&
       hasHeldItems &&
-      Boolean(review) &&
+      Boolean(review || count?.posted_on_count) &&
       !canReviewExplicitly,
   );
 
@@ -733,29 +680,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Cảnh báo tách biệt quyền (người tự kiểm đếm không thể tự duyệt) */}
-          {status === 'PENDING_REVIEW' && isCountAuthor && (
-            <View style={styles.warningCard}>
-              <ShieldAlert size={20} color={THEME.colors.warning.dark} />
-              <Text style={styles.warningText}>
-                Bạn đã tham gia kiểm đếm biên nhận này. Biên nhận đang chờ một người duyệt khác xác nhận độc lập; bạn không thể tự xác nhận, từ chối hoặc duyệt lượt kiểm đếm này.
-              </Text>
-            </View>
-          )}
-
-          {/* Thông báo kiểm đếm mù (blind count) cho người duyệt thứ 2 */}
-          {isBlindMode && (
-            <View style={styles.blindCard}>
-              <EyeOff size={18} color="#7C3AED" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.blindTitle}>Chế độ xác nhận độc lập (ẩn số liệu lần 1)</Text>
-                <Text style={styles.blindBody}>
-                  Số liệu kiểm đếm lần 1 được ẩn để đảm bảo tính khách quan. Hãy tự kiểm đếm và nhập lại bên dưới.
-                </Text>
-              </View>
-            </View>
-          )}
-
           {/* Thông báo khi phiếu đang chờ người kiểm đếm lần 1 đếm lại (người đã duyệt không thể tự đếm lại) */}
           {isWaitingOriginalCounterRecount && (
             <View style={styles.warningCard}>
@@ -767,7 +691,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
           )}
 
           {/* Bảng kết quả kiểm đếm hiện tại (ẩn khi đang mở form nhập kiểm đếm để tránh lặp 2 lần) */}
-          {count && !isBlindMode && !canEditCount && (() => {
+          {count && !canEditCount && (() => {
             const totalItems = visibleCountLines.length;
             const heldItemsCount = visibleCountLines.filter((l) => Number(l.held_quantity ?? 0) > 0).length;
             const rejectedItemsCount = visibleCountLines.filter((l) => Number(l.rejected_quantity ?? 0) > 0).length;
@@ -788,7 +712,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                   </View>
                 </View>
 
-                {status === 'POSTED' && !review && (
+                {status === 'POSTED' && !review && !count.posted_on_count && (
                   <Text style={styles.inlineWarning}>
                     Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; phần tiếp nhận mới chưa được cộng vào tồn kho.
                   </Text>
@@ -983,28 +907,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             />
           )}
 
-          {/* Form xác nhận độc lập lần 2 (blind count) khi PENDING_REVIEW */}
-          {receipt && canConfirmBlind && (
-            <ReceiptCountEditor
-              key={`confirm-${receipt.id}-v${receipt.version}`}
-              mode="confirm"
-              initialLines={confirmInitialLines}
-              catalogItems={catalogItems}
-              driveItemIds={driveItemIds}
-              submitting={submitting}
-              onSubmit={handleConfirmCount}
-            />
-          )}
-
-          {receipt && isBlindMode && !canConfirmBlind && (
-            <View style={styles.warningCard}>
-              <ShieldAlert size={20} color={THEME.colors.warning.dark} />
-              <Text style={styles.warningText}>
-                Biên nhận đang chờ người duyệt độc lập đối soát. Tài khoản đã từng tham gia kiểm đếm biên nhận này không thể tự đối soát hoặc duyệt.
-              </Text>
-            </View>
-          )}
-
           {/* Hành động duyệt thủ công (Từ chối / Yêu cầu đếm lại / Duyệt bổ sung) */}
           {canReviewExplicitly && (
             <View style={styles.card}>
@@ -1012,7 +914,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               <Text style={styles.cardSubtext}>
                 {status === 'POSTED'
                   ? 'Duyệt, từ chối hoặc yêu cầu đếm lại cho lần cập nhật hàng tạm giữ hiện tại.'
-                  : 'Nếu không xác nhận khớp số liệu, bạn có thể từ chối biên nhận hoặc yêu cầu kiểm đếm lại.'}
+                  : 'Bạn có thể từ chối biên nhận hoặc yêu cầu kiểm đếm lại nếu hàng chưa đủ điều kiện nhập kho.'}
               </Text>
               <TouchableOpacity
                 style={styles.secondaryDangerBtn}
@@ -1603,25 +1505,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.warning.dark,
     lineHeight: 19,
     fontWeight: '500',
-  },
-  blindCard: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: '#F3E8FF',
-    borderRadius: 16,
-    padding: 13,
-    marginBottom: 12,
-  },
-  blindTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#7C3AED',
-  },
-  blindBody: {
-    fontSize: 12.5,
-    color: '#5B21B6',
-    marginTop: 3,
-    lineHeight: 18,
   },
   sectionHeading: {
     fontSize: 15,

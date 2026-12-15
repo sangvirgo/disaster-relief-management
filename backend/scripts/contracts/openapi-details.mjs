@@ -987,10 +987,9 @@ const receiptLineSchema = object({
   condition_note: nullableValue(text), expiry_date: { type: 'string', format: 'date' }, flags: array(text),
   unit_scale: integer(), has_count_line: boolean(),
 });
-const receiptCountSchema = object({ revision: integer(), declaration_revision: integer(), note: nullableValue(text), lines: array(receiptLineSchema) });
-const blindReceiptCountSchema = object({
-  revision: integer(), declaration_revision: integer(), is_own_count: boolean(), is_count_author: boolean(),
-  lines: item({ item_id: id, item_name: text, unit_name: text, unit_scale: integer(), has_count_line: boolean() }),
+const receiptCountSchema = object({
+  revision: integer(), declaration_revision: integer(), note: nullableValue(text), lines: array(receiptLineSchema),
+  posted_on_count: { ...boolean(), description: 'The initial receipt was posted when this count was saved by a reviewer.' },
 });
 const receiptViewSchema = object({
   id, delivery_id: id, warehouse_id: id, version, created_at: dateTime, public_code: text,
@@ -1127,7 +1126,7 @@ const sharedLogisticsResponses = {
     status: text, version, receipt_id: nullableValue(id), created_at: dateTime,
   }),
   logisticsDonationReceiptsReceipt: object({ ...receiptViewSchema.properties,
-    count: { anyOf: [object({ ...receiptCountSchema.properties, is_own_count: boolean(), is_count_author: boolean() }), blindReceiptCountSchema, { type: 'null' }] },
+    count: nullableValue(object({ ...receiptCountSchema.properties, is_own_count: boolean(), is_count_author: boolean() })),
     generated_at: dateTime }),
   logisticsDonationReceiptsDisputes: page({
     id, delivery_id: id, status: text, opened_by_kind: text, reason: text, resolution_note: nullableValue(text),
@@ -1365,8 +1364,8 @@ const routeErrorCodes = {
   logisticsDonationsClaim: ['ALREADY_CLAIMED', 'DONATION_SECRET_INVALID'],
   logisticsDonationsOpenDispute: ['DONATION_SECRET_INVALID', 'DISPUTE_LIMIT_REACHED'],
   logisticsDonationReceiptsCreate: ['STATE_TRANSITION_INVALID'],
-  logisticsDonationReceiptsCount: ['QUANTITY_SCALE_INVALID', 'COUNT_SPLIT_MISMATCH', 'STALE_REVISION', 'VERSION_CONFLICT'],
-  logisticsDonationReceiptsReview: ['SELF_REVIEW_FORBIDDEN', 'STALE_REVISION', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],
+  logisticsDonationReceiptsCount: ['QUANTITY_SCALE_INVALID', 'COUNT_SPLIT_MISMATCH', 'STALE_REVISION', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],
+  logisticsDonationReceiptsReview: ['SELF_REVIEW_FORBIDDEN', 'STALE_REVISION', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'ALREADY_POSTED'],
   logisticsDonationReceiptsPost: ['RECEIPT_NOT_APPROVED', 'ALREADY_POSTED', 'VERSION_CONFLICT'],
   logisticsDonationReceiptsReleaseHeld: ['STALE_REVISION', 'RECEIPT_NOT_APPROVED', 'VERSION_CONFLICT'],
   logisticsDonationReceiptsResolveDispute: ['DISPUTE_CONFLICT_OF_INTEREST', 'STATE_TRANSITION_INVALID'],

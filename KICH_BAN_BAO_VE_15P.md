@@ -80,7 +80,7 @@ Nếu chậm hơn 1 phút ở mốc 6:30: bỏ D5, rút D4 còn phần tính tuy
 
 **Slide 11, Vòng đời (30 giây).** "SOS có 9 trạng thái chính. Các trạng thái Đã giao đội và Đang cứu hộ không do ai bấm tay mà suy ra từ nhiệm vụ của đội. Nhiệm vụ có 5 bước từ Đề nghị đến Hoàn thành. Mọi chuyển trạng thái được ghi vào bảng sự kiện chỉ ghi thêm, có trigger chặn sửa và xóa."
 
-**Slide 12, Vật tư (20 giây).** "Hàng quyên góp chỉ vào kho sau khi kiểm đếm thực tế và người thứ hai duyệt. Đội dùng ứng dụng gửi yêu cầu, kho giữ hàng và cấp mã 6 số để giao. Sổ kho chỉ ghi thêm, không sửa số dư trực tiếp."
+**Slide 12, Vật tư (20 giây).** "Người duyệt kiểm đếm thực tế rồi lưu. Phần tiếp nhận vào kho ngay. Nếu có khiếu nại, người khác được phân công đếm lại. Đội cứu trợ dùng ứng dụng gửi yêu cầu, kho giữ hàng và cấp mã sáu số để giao."
 
 **Slide 13, Giám sát (20 giây).** "Trong chiến dịch có bản đồ điểm nóng, vị trí đội, radar mưa, cảnh báo bão và cảnh báo thiếu hàng. Đóng chiến dịch phải ghi lý do, có báo cáo đối soát và nhật ký kiểm toán."
 
