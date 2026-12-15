@@ -28,6 +28,9 @@ import { toast } from '../../components/toast';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { DonationContributions } from './DonationContributions';
 import { getPhoneFormatError, normalizePhone } from './contactPhone';
+import { ListFilters } from '../../components/ui/ListFilters';
+import { AuditDateRangePicker, filterDayIso, type DateRangeValue } from '../admin/AuditDateRangePicker';
+import '../admin/admin-audit.css';
 
 type DriveItem = {
   item_id: string;
@@ -151,8 +154,19 @@ export function Donations({ user }: { user: Me | null }) {
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const drivePages = useCursorPages<Drive>('logistics', position
-    ? `/public/donation-drives?lat=${position.lat.toFixed(5)}&lng=${position.lng.toFixed(5)}` : '/public/donation-drives', LIST_PAGE_SIZE);
+  const [driveSearch, setDriveSearch] = useState('');
+  const [driveDateDraft, setDriveDateDraft] = useState<DateRangeValue>({ from: '', to: '' });
+  const [driveDates, setDriveDates] = useState<DateRangeValue>({ from: '', to: '' });
+  const driveParams = new URLSearchParams();
+  if (position) {
+    driveParams.set('lat', position.lat.toFixed(5));
+    driveParams.set('lng', position.lng.toFixed(5));
+  }
+  if (driveSearch) driveParams.set('q', driveSearch);
+  if (driveDates.from) driveParams.set('from', filterDayIso(driveDates.from));
+  if (driveDates.to) driveParams.set('to', filterDayIso(driveDates.to, true));
+  const drivePages = useCursorPages<Drive>('logistics', driveParams.size
+    ? `/public/donation-drives?${driveParams}` : '/public/donation-drives', LIST_PAGE_SIZE);
   const drives = drivePages.items;
   const nearest = position ? drives.find((drive) => typeof drive.distance_m === 'number' && !driveUnavailable(drive)) : undefined;
   const mapDrives: MapDrive[] = useMemo(() => drives.flatMap((drive) => {
@@ -186,7 +200,6 @@ export function Donations({ user }: { user: Me | null }) {
   const [createdCapabilityMessage, setCreatedCapabilityMessage] = useState('');
   useEffect(() => { if (created) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' })); }, [created]);
   const [trackId, setTrackId] = useState('');
-  const trackIdInput = useRef<HTMLInputElement>(null);
   const [ownedSearch, setOwnedSearch] = useState('');
   const [ownedSearchTerm, setOwnedSearchTerm] = useState('');
   const [ownedStatus, setOwnedStatus] = useState('');
@@ -560,7 +573,7 @@ export function Donations({ user }: { user: Me | null }) {
           {ownedError && <p className="notice error" role="alert">{ownedError}</p>}
           {!ownedLoading && !ownedError && ownedFor === accountKey && !ownedDonations.length && <div className="donation-history-empty">
             {ownedSearchTerm || ownedStatus ? <><p>Không tìm thấy phiếu quyên góp phù hợp.</p><button type="button" className="button secondary" onClick={() => { setOwnedSearch(''); setOwnedSearchTerm(''); setOwnedStatus(''); }}>Xóa bộ lọc</button></>
-              : <><p>Chưa có phiếu quyên góp nào gắn với tài khoản này.</p><button type="button" className="button secondary" onClick={() => trackIdInput.current?.focus()}>Tra cứu phiếu đã có</button></>}
+              : <p>Chưa có phiếu quyên góp nào gắn với tài khoản này.</p>}
           </div>}
           {ownedFor === accountKey && ownedDonations.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table">
             <thead><tr><th scope="col">Mã phiếu</th><th scope="col">Đợt quyên góp</th><th scope="col">Trạng thái</th><th scope="col">Tạo lúc</th><th scope="col">Thao tác</th></tr></thead>
@@ -573,12 +586,11 @@ export function Donations({ user }: { user: Me | null }) {
         </section>}
         <section className="card donation-lookup-card">
           <h2>Tra cứu đóng góp</h2>
-          <p>Nhập mã tra cứu đóng góp để xem tiến độ. Bạn có thể xem tiến độ mà không cần đăng nhập.</p>
+          <p>{user ? 'Nếu đã đóng góp khi chưa đăng nhập, nhập mã tra cứu để xem tiến độ.' : 'Nhập mã tra cứu đóng góp để xem tiến độ. Bạn có thể xem tiến độ mà không cần đăng nhập.'}</p>
           <form className="form-stack" onSubmit={track} noValidate>
             <label>
               <span>Mã tra cứu đóng góp <span className="required-mark" aria-hidden="true">*</span></span>
               <input
-                ref={trackIdInput}
                 aria-label="Mã tra cứu đóng góp"
                 required
                 disabled={loading}
@@ -797,17 +809,27 @@ export function Donations({ user }: { user: Me | null }) {
     <div className="donation-layout">
       <section className="card">
         <h2>Các đợt quyên góp</h2>
+        <ListFilters search={driveSearch} onSearch={setDriveSearch} searchLabel="Tìm đợt quyên góp"
+          searchPlaceholder="Tên đợt, mô tả hoặc điểm nhận" loading={drivePages.loading}
+          extraActive={Boolean(driveDates.from || driveDates.to)}
+          onClear={() => { setDriveDateDraft({ from: '', to: '' }); setDriveDates({ from: '', to: '' }); }}>
+          <div className="campaign-date-filter">
+            <AuditDateRangePicker value={driveDateDraft} onChange={setDriveDateDraft} />
+            <button type="button" className="button secondary" disabled={drivePages.loading || !driveDateDraft.from}
+              onClick={() => setDriveDates(driveDateDraft)}>Lọc ngày mở</button>
+          </div>
+        </ListFilters>
         <section className="donation-nearest"><h3 className="section-heading">Tìm đợt gần tôi</h3>
           {position
             ? <button type="button" className="button secondary" onClick={() => setPosition(null)}>Bỏ sắp xếp theo vị trí</button>
             : <button type="button" className="button secondary" disabled={locating} onClick={locateMe}>{locating ? 'Đang lấy vị trí…' : 'Dùng vị trí của tôi'}</button>}
           {locationError && <p className="notice warning" role="alert">{locationError}</p>}
           {position && nearest && <p className="notice" role="status">
-            Đợt gần bạn nhất: <strong>{nearest.title}</strong> · {nearest.intake_location?.warehouse_name} · cách khoảng {distanceLabel(nearest.distance_m!)}.{' '}
+            Đợt gần bạn nhất trên trang này: <strong>{nearest.title}</strong> · {nearest.intake_location?.warehouse_name} · cách khoảng {distanceLabel(nearest.distance_m!)}.{' '}
             <button type="button" className="button" onClick={() => choose(nearest.id, true)}>Khai báo cho đợt này</button>
           </p>}
           {mapDrives.length > 0 && <DriveNearbyMap drives={mapDrives} position={position} focusId={nearest?.id} selectedId={selected?.id ?? null} onSelect={(id) => void choose(id)} />}
-          {position && !drivePages.loading && drives.length > 0 && !nearest && <p className="muted">Các kho nhận hàng chưa công khai vị trí nên chưa tính được khoảng cách. Vui lòng chọn đợt trong danh sách.</p>}
+          {position && !drivePages.loading && drives.length > 0 && !nearest && <p className="muted">Chưa tìm được đợt đang nhận vật phẩm có vị trí công khai trong kết quả này.</p>}
         </section>
         {(loading || drivePages.loading) && <p role="status">Đang tải…</p>}
         {(error || drivePages.error) && (
@@ -816,7 +838,7 @@ export function Donations({ user }: { user: Me | null }) {
           </p>
         )}
         {!drivePages.loading && !drivePages.error && !drives.length && (
-          <div className="empty">Hiện chưa có đợt quyên góp đang mở.</div>
+          <div className="empty">{driveSearch || driveDates.from || driveDates.to ? 'Không tìm thấy đợt quyên góp phù hợp với bộ lọc.' : 'Hiện chưa có đợt quyên góp đang mở.'}</div>
         )}
         {drives.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, -1]} className="workspace-table donation-drives-table">
           <thead><tr><th scope="col">Đợt quyên góp</th><th scope="col">Điểm nhận</th><th scope="col">Tiến độ</th><th scope="col">Hạn nhận</th><th scope="col">Thao tác</th></tr></thead>

@@ -27,7 +27,7 @@ import { useUrlRecord } from '../../app/useUrlRecord';
 import { canNavigateAway } from '../../app/navigationGuard';
 import { assetViews, reportViews, reviewViews } from '../../app/routeViews';
 import { ListFilters } from '../../components/ui/ListFilters';
-import { AuditDateRangePicker, type DateRangeValue } from '../admin/AuditDateRangePicker';
+import { AuditDateRangePicker, filterDayIso, type DateRangeValue } from '../admin/AuditDateRangePicker';
 import '../admin/admin-audit.css';
 import { DriveDonors, DriveStatusActions } from './DriveDetailParts';
 import './report-toolbar.css';
@@ -95,10 +95,6 @@ const headings: Record<string, string> = {
   reports: 'Báo cáo vận hành',
 };
 const string = (value: unknown) => (typeof value === 'string' ? value : '');
-function filterDayIso(day: string, after = false): string {
-  const [year, month, date] = day.split('-').map(Number);
-  return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
-}
 function driveTime(value: unknown): string {
   const date = new Date(String(value));
   if (!Number.isFinite(date.getTime())) return 'Chưa đặt';

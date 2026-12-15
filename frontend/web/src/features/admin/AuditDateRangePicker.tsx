@@ -2,6 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 export type DateRangeValue = { from: string; to: string };
 
+export function filterDayIso(day: string, after = false): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + (after ? 1 : 0)).toISOString();
+}
+
 type Props = {
   value: DateRangeValue;
   disabled?: boolean;

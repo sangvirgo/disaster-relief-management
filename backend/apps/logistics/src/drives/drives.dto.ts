@@ -24,7 +24,7 @@ export class DrivePageQueryDto {
   @IsOptional() @IsIn(['DRAFT', 'OPEN', 'PAUSED', 'CLOSED'])
   status?: 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';
 
-  /** Matches the drive title, description or intake warehouse name (staff list only). */
+  /** Matches the drive title, description or intake warehouse name. */
   @SearchTerm()
   q?: string;
 

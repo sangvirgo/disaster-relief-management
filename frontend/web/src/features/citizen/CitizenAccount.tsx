@@ -8,8 +8,7 @@ import { fetchAll } from '../../api/fetchAll';
 import { allowedPages, allowedWorkspaces, workspaceLabels } from '../../app/catalog';
 import { displayHandle, displayUsername, label, requestStatusLabel, timeLabel } from '../../i18n/labels';
 import { rescueProgressMessage, type RescueProgress } from './rescueProgress';
-import { Dropdown } from '../../components/ui/Dropdown';
-import { normalizeTrackingCode } from './trackingInput';
+import { ListFilters } from '../../components/ui/ListFilters';
 import { watchTracking } from './watchTracking';
 
 type OwnedRequest = {
@@ -51,9 +50,7 @@ export function CitizenRequests({
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchError, setSearchError] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
@@ -97,48 +94,25 @@ export function CitizenRequests({
     setRevision((value) => value + 1);
   }
 
-  function submitSearch(event: React.FormEvent) {
-    event.preventDefault();
-    const nextTerm = search.trim().toUpperCase();
-    if (nextTerm && !/^[0-9A-HJKMNP-TV-Z]{10}$/.test(nextTerm)) {
-      setSearchError('Mã SOS cần gồm 10 ký tự hợp lệ.');
-      return;
-    }
-    setSearchError('');
+  function resetResults() {
     setItems([]);
     setNext('');
     setCursor('');
-    if (nextTerm === searchTerm) setRevision((value) => value + 1);
-    else setSearchTerm(nextTerm);
   }
 
   return (
     <section className="card account-requests">
-      <form className="account-request-search" onSubmit={submitSearch} role="search">
-        <label htmlFor="account-request-search-input">Tìm SOS theo mã SOS</label>
-        <div className="account-request-search-row">
-          <input id="account-request-search-input" type="search" value={search}
-            onChange={(event) => { setSearch(normalizeTrackingCode(event.target.value)); setSearchError(''); }} placeholder="Nhập mã SOS" autoComplete="off" aria-invalid={Boolean(searchError)} />
-          <button type="submit" className="button secondary" disabled={loading}>Tìm kiếm</button>
-          <span className="filter-bar__select" data-static-label>
-            <Dropdown value={statusFilter} aria-label="Lọc theo trạng thái SOS"
-              onChange={(event) => { setItems([]); setNext(''); setCursor(''); setStatusFilter(event.target.value); }}>
-              <option value="">Tất cả trạng thái</option>
-              {CITIZEN_REQUEST_STATUSES.map((status) => <option key={status} value={status}>{requestStatusLabel(status)}</option>)}
-            </Dropdown>
-          </span>
-          {(searchTerm || statusFilter) && <button type="button" className="button secondary" disabled={loading}
-            onClick={() => { setSearch(''); setItems([]); setNext(''); setCursor(''); setSearchTerm(''); setStatusFilter(''); }}>Xóa lọc</button>}
-          <button className="button secondary refresh-action" type="button" onClick={refresh} disabled={loading}>Làm mới</button>
-        </div>
-        {searchError && <small className="field-error" role="alert">{searchError}</small>}
-      </form>
+      <ListFilters search={searchTerm} onSearch={(value) => { resetResults(); setSearchTerm(value); }}
+        searchLabel="Tìm SOS theo mã" searchPlaceholder="Mã SOS" maxLength={32} loading={loading}
+        status={statusFilter} statuses={CITIZEN_REQUEST_STATUSES.map((status) => [status, requestStatusLabel(status)] as const)}
+        statusLabel="Lọc theo trạng thái SOS" onStatus={(value) => { resetResults(); setStatusFilter(value); }}
+        actions={<button className="button secondary refresh-action" type="button" onClick={refresh} disabled={loading}>Làm mới</button>} />
       <p className="muted">Chọn một yêu cầu để xem tiến độ. Những SOS đã gắn với tài khoản không cần nhập mã.</p>
       {loading && <p role="status">Đang tải yêu cầu…</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {!loading && !error && !items.length && (
         <div className="empty">
-          {searchTerm ? <><p>Không tìm thấy SOS phù hợp với mã đã nhập.</p><button className="button secondary" type="button" onClick={() => { setSearch(''); setSearchTerm(''); }}>Xóa từ khóa tìm kiếm</button></>
+          {searchTerm || statusFilter ? <p>Không tìm thấy SOS phù hợp với bộ lọc.</p>
             : <><p>Bạn chưa có yêu cầu SOS nào gắn với tài khoản.</p>{onNewSos && <button className="button" type="button" onClick={onNewSos}>Gửi yêu cầu SOS</button>}</>}
         </div>
       )}

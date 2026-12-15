@@ -413,8 +413,8 @@ export function SosForm({
       setError('');
       pending.current = null;
     }} noValidate>
-      {restored && <div className="notice warning" role="status">
-        <strong>Đã khôi phục bản nháp chưa gửi.</strong> Kiểm tra lại tình huống và vị trí trước khi gửi.
+      {restored && <div className="notice warning sos-draft-banner">
+        <span role="status"><strong>Đã khôi phục bản nháp chưa gửi.</strong> Kiểm tra lại tình huống và vị trí trước khi gửi.</span>
         <button type="button" className="button secondary" onClick={discardDraft}>Bỏ bản nháp</button>
       </div>}
       <div className="sos-layout">

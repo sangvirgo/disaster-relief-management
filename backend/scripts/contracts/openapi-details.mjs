@@ -1191,7 +1191,7 @@ const logisticsQueries = {
   logisticsAuditList: ['entity_type', 'entity_id', 'cursor', 'limit'],
   logisticsCatalogItemTypes: ['cursor', 'limit'], logisticsCatalogUnits: ['cursor', 'limit'],
   logisticsCatalogItems: ['type', 'status', 'query', 'cursor', 'limit'], logisticsAssetsWarehouses: ['status', 'q', 'cursor', 'limit'],
-  logisticsDrivesList: ['status', 'q', 'cursor', 'limit'], logisticsDrivesPublicList: ['lat', 'lng', 'cursor', 'limit'],
+  logisticsDrivesList: ['status', 'q', 'cursor', 'limit'], logisticsDrivesPublicList: ['q', 'from', 'to', 'lat', 'lng', 'cursor', 'limit'],
   logisticsDrivesPublicContributions: ['cursor', 'limit'],
   logisticsSupplyGapsList: ['status', 'warehouse_id', 'q', 'cursor', 'limit'],
   logisticsSupplyRequestsForMission: ['mission_id', 'request_id', 'cursor', 'limit'], logisticsSupplyRequestsSuggestion: ['mission_id', 'request_id'],
@@ -1229,6 +1229,9 @@ const logisticsQuerySchemas = {
     stated_categories: { type: 'string', pattern: '^(WATER|FOOD)(,(WATER|FOOD))*$', description: 'Comma-separated categories stated by the reporter.' },
   },
   logisticsDrivesPublicList: {
+    q: { type: 'string', maxLength: 100, description: 'Case-insensitive substring of the drive title, description, or intake warehouse name.' },
+    from: { ...dateTime, description: 'Inclusive lower bound for opens_at.' },
+    to: { ...dateTime, description: 'Exclusive upper bound for opens_at.' },
     lat: { type: 'number', minimum: -90, maximum: 90, description: 'Caller latitude; with lng, orders drives nearest first.' },
     lng: { type: 'number', minimum: -180, maximum: 180, description: 'Caller longitude; with lat, orders drives nearest first.' },
   },

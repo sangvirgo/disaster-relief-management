@@ -46,6 +46,22 @@ function validCursor(cursor: ReturnType<typeof decodeKeysetCursor>): boolean {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(cursor.id);
 }
 
+function driveFilterKeys({ q, from, to }: DrivePageQueryDto) {
+  return { ...(q ? { q } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
+function driveFilterSql(query: DrivePageQueryDto, values: unknown[]): string[] {
+  const conditions: string[] = [];
+  if (query.from) conditions.push(`d.opens_at >= $${values.push(query.from)}::timestamptz`);
+  if (query.to) conditions.push(`d.opens_at < $${values.push(query.to)}::timestamptz`);
+  const pattern = searchPattern(query.q);
+  if (pattern) {
+    const parameter = `$${values.push(pattern)}`;
+    conditions.push(`(d.title ILIKE ${parameter} ESCAPE '!' OR d.description ILIKE ${parameter} ESCAPE '!' OR w.name ILIKE ${parameter} ESCAPE '!')`);
+  }
+  return conditions;
+}
+
 function publicDrive(row: PublicDriveRow, items: DriveItemRow[]): Record<string, unknown> {
   const location = (row.location_public || row.drive_located) && row.longitude !== null && row.longitude !== undefined &&
     row.latitude !== null && row.latitude !== undefined
@@ -76,14 +92,17 @@ export class DriveQueriesService {
 
   /** Nearest-first listing for a donor who shared a position. Warehouses that hide their location sort last, with no distance. */
   private async publicNearest(query: DrivePageQueryDto, lat: number, lng: number): Promise<Record<string, unknown>> {
-    const filters = { route: 'logistics.public-donation-drives.nearest', lat: lat.toFixed(4), lng: lng.toFixed(4) };
+    const filters = { route: 'logistics.public-donation-drives.nearest', lat: lat.toFixed(4), lng: lng.toFixed(4), ...driveFilterKeys(query) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !(cursor.sort.length === 1 && typeof cursor.sort[0] === 'string' && /^\d{1,13}$/u.test(cursor.sort[0]) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(cursor.id))) {
       throw new AppError('CURSOR_INVALID', { status: 400 });
     }
     const values: unknown[] = [lng, lat];
-    const after = cursor ? (values.push(cursor.sort[0], cursor.id), `WHERE (q.sort_key,q.id)>($3::bigint,$4::uuid)`) : '';
+    const conditions = [...publicDriveConditions, ...driveFilterSql(query, values)];
+    const after = cursor
+      ? `WHERE (q.sort_key,q.id)>($${values.push(cursor.sort[0])}::bigint,$${values.push(cursor.id)}::uuid)`
+      : '';
     const limit = query.limit ?? 50;
     values.push(limit + 1);
     const rows = await this.dataSource.query(
@@ -94,7 +113,7 @@ export class DriveQueriesService {
                 COALESCE(CASE WHEN d.location IS NOT NULL OR (w.location_public AND w.location IS NOT NULL)
                      THEN round(ST_Distance(COALESCE(d.location, w.location), ST_SetSRID(ST_MakePoint($1,$2),4326)::geography))::bigint END, 9999999999999) AS sort_key
            FROM donation_drive d JOIN warehouse w ON w.id=d.intake_warehouse_id
-          WHERE d.status='OPEN' AND (d.closes_at IS NULL OR d.closes_at > now())
+          WHERE ${conditions.join(' AND ')}
        ) q ${after} ORDER BY q.sort_key,q.id LIMIT $${values.length}`,
       values,
     ) as Array<PublicDriveRow & { sort_key: string }>;
@@ -112,17 +131,20 @@ export class DriveQueriesService {
 
   async publicList(query: DrivePageQueryDto): Promise<Record<string, unknown>> {
     if (query.lat !== undefined && query.lng !== undefined) return this.publicNearest(query, query.lat, query.lng);
-    const filters = { route: 'logistics.public-donation-drives' };
+    const filters = { route: 'logistics.public-donation-drives', ...driveFilterKeys(query) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
-    const after = cursor ? (values.push(cursor.sort[0], cursor.id), 'AND (d.created_at,d.id)<($1::timestamptz,$2::uuid)') : '';
+    const conditions = [...publicDriveConditions, ...driveFilterSql(query, values)];
+    if (cursor) {
+      conditions.push(`(d.created_at,d.id)<($${values.push(cursor.sort[0])}::timestamptz,$${values.push(cursor.id)}::uuid)`);
+    }
     const limit = query.limit ?? 50;
     values.push(limit + 1);
     const rows = await this.dataSource.query(
       `SELECT ${publicDriveColumns}
          FROM donation_drive d JOIN warehouse w ON w.id=d.intake_warehouse_id
-        WHERE d.status='OPEN' AND (d.closes_at IS NULL OR d.closes_at > now()) ${after}
+        WHERE ${conditions.join(' AND ')}
         ORDER BY d.created_at DESC,d.id DESC LIMIT $${values.length}`,
       values,
     ) as PublicDriveRow[];
@@ -203,7 +225,7 @@ export class DriveQueriesService {
     const session = await this.sessions.require(request);
     const permissions: Permission[] = ['DONATION_DRIVE_MANAGE', 'DONATION_INTAKE', 'DONATION_REVIEW'];
     const filters = { route: 'logistics.donation-drives', user_id: session.userId, grants: session.grants, status: query.status ?? null,
-      ...(query.q ? { q: query.q } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}) };
+      ...driveFilterKeys(query) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
     if (cursor && !validCursor(cursor)) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
@@ -213,13 +235,7 @@ export class DriveQueriesService {
       values.push(query.status);
       conditions.push(`d.status=$${values.length}`);
     }
-    if (query.from) conditions.push(`d.opens_at >= $${values.push(query.from)}::timestamptz`);
-    if (query.to) conditions.push(`d.opens_at < $${values.push(query.to)}::timestamptz`);
-    const pattern = searchPattern(query.q);
-    if (pattern) {
-      const parameter = `$${values.push(pattern)}`;
-      conditions.push(`(d.title ILIKE ${parameter} ESCAPE '!' OR d.description ILIKE ${parameter} ESCAPE '!' OR w.name ILIKE ${parameter} ESCAPE '!')`);
-    }
+    conditions.push(...driveFilterSql(query, values));
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);
       conditions.push(`(d.created_at,d.id)<($${values.length - 1}::timestamptz,$${values.length}::uuid)`);
@@ -293,6 +309,7 @@ export class DriveQueriesService {
   }
 }
 
+const publicDriveConditions = ["d.status='OPEN'", '(d.closes_at IS NULL OR d.closes_at > now())'];
 const publicDriveColumns = `d.id,d.campaign_status,d.campaign_status_at,d.status,d.title,d.description,d.opens_at,d.closes_at,d.created_at,
   to_char(d.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
   w.name AS warehouse_name,COALESCE(d.location_note,w.address_note) AS address_note,w.location_public,(d.location IS NOT NULL) AS drive_located,

@@ -80,4 +80,32 @@ describe('Logistics donation drive queries', () => {
     expect(String(query.mock.calls[0]?.[0])).toContain('d.location_note');
     expect(result).toMatchObject({ intake_location: { address_note: 'Trước cổng chợ', location: { type: 'Point', coordinates: [106.69, 10.78] } } });
   });
+
+  it.each([{}, { lat: 10.8, lng: 106.7 }])('binds public search and date filters to the cursor with position %j', async (position) => {
+    const options = { ...position, q: 'Nước 100%', from: '2026-10-12', to: '2026-10-13', limit: 1 };
+    const sort = '2026-10-12T12:00:00.000000Z';
+    const drive = {
+      id: driveId, status: 'OPEN', title: 'Nước 100%', opens_at: '2026-10-12', closes_at: null,
+      created_at: sort, cursor_created_at: sort, sort_key: '1250',
+    };
+    const query = jest.fn(async (sql: string, _values: unknown[]) => sql.includes('FROM donation_drive d')
+      ? [drive, { ...drive, id: '55555555-5555-4555-8555-555555555555' }] : []);
+    const service = new DriveQueriesService({ query } as never, {} as never);
+    const first = await service.publicList(options);
+    expect(first.more).toBe(true);
+    const cursor = first.cursor as string;
+    await service.publicList({ ...options, cursor });
+
+    const nearest = 'lat' in position;
+    const [sql, parameters] = query.mock.calls[2]!;
+    const offset = nearest ? 2 : 0;
+    expect(sql).toContain(`d.opens_at >= $${offset + 1}::timestamptz`);
+    expect(sql).toContain(`d.opens_at < $${offset + 2}::timestamptz`);
+    expect(sql).toContain(`w.name ILIKE $${offset + 3} ESCAPE '!'`);
+    expect(sql).toContain(nearest ? '(q.sort_key,q.id)>($6::bigint,$7::uuid)' : '(d.created_at,d.id)<($4::timestamptz,$5::uuid)');
+    expect(parameters).toEqual([
+      ...(nearest ? [106.7, 10.8] : []), options.from, options.to, '%Nước 100!%%', nearest ? '1250' : sort, driveId, 2,
+    ]);
+    await expect(service.publicList({ ...options, q: 'Gạo', cursor })).rejects.toMatchObject({ code: 'CURSOR_INVALID' });
+  });
 });

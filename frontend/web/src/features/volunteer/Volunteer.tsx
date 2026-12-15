@@ -8,7 +8,7 @@ import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
 import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
 import { hasVolunteerTeam, MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
 import { api, ApiError, newCommandKey } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
@@ -130,6 +130,12 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
   const pendingReads = useRef(new Set<string>());
   const [readingIds, setReadingIds] = useState<string[]>([]);
   const [invitationBusyId, setInvitationBusyId] = useState('');
+
+  useEffect(() => {
+    const resetPage = () => setCursor('');
+    window.addEventListener('popstate', resetPage);
+    return () => window.removeEventListener('popstate', resetPage);
+  }, [setCursor]);
 
   useEffect(() => {
     let live = true;
@@ -260,15 +266,15 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
 
   return (
     <section className="card volunteer-notices">
-      <Tabs items={[{ id: 'unread', label: 'Chưa đọc' }, { id: 'read', label: 'Đã đọc' }, { id: 'all', label: 'Tất cả' }]}
-        value={filter} onChange={value => { setFilter(value as typeof filter); setCursor(''); }} ariaLabel="Trạng thái đọc" idBase="notice-read" />
       <ListFilters search={noticeSearch} onSearch={(value) => { setNoticeSearch(value); setCursor(''); }} searchLabel="Tìm thông báo theo mã SOS"
         searchPlaceholder="Mã SOS liên quan" loading={loading || markingAll || readingIds.length > 0}
+        status={filter === 'all' ? '' : filter} statusLabel="Trạng thái đọc" allLabel="Tất cả trạng thái"
+        statuses={[['unread', 'Chưa đọc'], ['read', 'Đã đọc']]}
+        onStatus={(value) => { setFilter(value === 'read' || value === 'unread' ? value : 'all'); setCursor(''); }}
         actions={unreadCount > 0 && <Button type="button" variant="secondary" size="sm"
           loading={markingAll} disabled={loading || readingIds.length > 0} onClick={markAllRead}>
           {markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}
         </Button>} />
-      <div role="tabpanel" id="notice-read-tabpanel" aria-labelledby={`notice-read-tab-${filter}`}>
       {error && (
         <p role="alert" className="notice error">
           {error}
@@ -280,11 +286,9 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
       )}
       {items.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 1, 3]} className="workspace-table notice-table">
         <thead><tr><th scope="col">Thông báo</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm</th><th scope="col">Thao tác</th></tr></thead>
-        <tbody>{items.map((item, index) => {
+        <tbody>{items.map((item) => {
           const destination = noticeDestination(item);
-          return <Fragment key={item.id}>
-          {filter === 'all' && (index === 0 || Boolean(items[index - 1].read_at) !== Boolean(item.read_at)) && <tr><th colSpan={4} scope="colgroup">{item.read_at ? 'Đã đọc trên trang này' : 'Chưa đọc trên trang này'}</th></tr>}
-          <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
+          return <tr className={item.read_at ? '' : 'workspace-table__unread'} key={item.id}>
           <th scope="row">{noticeTitle(item.notice_type, typeof item.payload.text_code === 'string' ? item.payload.text_code : undefined)}
             <small>{noticeSubtitle(item.payload, missionCode)}</small></th>
           <td><span className={`notice-read-status ${item.read_at ? 'notice-read-status--read' : 'notice-read-status--unread'}`}>{item.read_at ? 'Đã đọc' : 'Chưa đọc'}</span></td>
@@ -303,10 +307,9 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
             {destination && <button type="button" className="button secondary" disabled={markingAll || readingIds.includes(item.id)} onClick={() => void openNotice(item, destination.open)}>{destination.label}</button>}
             {!destination && !item.read_at && item.notice_type !== 'TEAM_INVITATION' && <button type="button" className="button secondary" disabled={loading || markingAll || readingIds.includes(item.id)} onClick={() => markRead(item.id)}>Đánh dấu đã đọc</button>}
           </div></td>
-        </tr></Fragment>; })}</tbody>
+        </tr>; })}</tbody>
       </ResponsiveTable></div>}
       <ListNav page={pageIndex} hasNext={Boolean(next)} loading={loading || markingAll || readingIds.length > 0} onPrev={prevPage} onNext={() => next && setCursor(next)} count={items.length} noun="thông báo" />
-      </div>
     </section>
   );
 }

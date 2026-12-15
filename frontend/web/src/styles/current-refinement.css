@@ -277,7 +277,6 @@ dialog.record-detail-dialog.campaign-management-dialog:not(.detail-surface--cont
 .donation-lookup-card > .form-stack > .button { justify-self: start; }
 .campaign-date-filter { display: flex; align-items: center; gap: 8px; flex: 1 1 310px; min-width: 0; }
 .campaign-date-filter .admin-audit-range-picker { flex: 1 1 auto; min-width: 0; }
-.campaign-date-filter .admin-audit-range { min-height: 54px; }
 .campaign-date-filter > .button { min-height: 40px; white-space: nowrap; }
 @media (max-width: 640px) { .campaign-date-filter { flex-basis: 100%; } }
 @media (max-width: 719px) {

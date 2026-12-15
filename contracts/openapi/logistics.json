@@ -8948,6 +8948,36 @@
         "x-c48-contract-source": "docs/backend/04-logistics-api.md",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Case-insensitive substring of the drive title, description, or intake warehouse name."
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive lower bound for opens_at."
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive upper bound for opens_at."
+            }
+          },
+          {
             "name": "lat",
             "in": "query",
             "required": false,

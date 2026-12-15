@@ -16,6 +16,17 @@
 .filter-bar .filter-search input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
 .filter-bar .filter-search button { flex: 0 0 auto; min-height: 32px; padding: 4px 14px; white-space: nowrap; }
 .list-filters .filter-bar__select { flex: 0 1 220px; }
+.list-filters .filter-bar__select .ui-dropdown__trigger { min-height: 40px; }
+.list-filters .campaign-date-filter { min-width: min(100%, 310px); }
+.list-filters .admin-audit-range {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px;
+  border-radius: 999px;
+}
+.list-filters .admin-audit-range__label { display: none; }
+.list-filters .admin-audit-range__icon { flex: 0 0 18px; }
+.list-filters .admin-audit-range__value {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600;
+}
 /* Caller-owned segmented filters (e.g. mission status) share the search row instead of adding their own vertical padding. */
 .list-filters .segmented { flex: 0 1 auto; margin: 0; padding: 3px; }
 
@@ -29,6 +40,4 @@
   .list-filters .campaign-date-filter > .button { width: 100%; }
   .list-filters .admin-audit-calendar { box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px; }
   .list-filters .admin-audit-range-picker { flex: 1 1 100%; width: 100%; }
-  .list-filters .admin-audit-range { min-height: 58px; padding: 8px 12px; }
-  .list-filters .admin-audit-range__value { white-space: normal; overflow: visible; font-size: 14px; line-height: 1.4; }
 }

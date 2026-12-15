@@ -4844,6 +4844,9 @@ export interface operations {
     logisticsDrivesPublicList: {
         parameters: {
             query?: {
+                q?: string;
+                from?: string;
+                to?: string;
                 lat?: number;
                 lng?: number;
                 cursor?: string;

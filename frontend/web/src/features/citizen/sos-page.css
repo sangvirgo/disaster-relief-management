@@ -1,3 +1,10 @@
+.sos-draft-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .sos-form {
   width: 100%;
   max-width: none;
