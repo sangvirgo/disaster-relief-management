@@ -11,7 +11,6 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
-import { AnimeHeroBanner } from '../../../components/common/AnimeHeroBanner';
 import {
   DateRangeFilter,
   EMPTY_DATE_RANGE,
@@ -156,6 +155,8 @@ export const CampaignsScreen: React.FC = () => {
           style={{ flex: 1 }}
           data={filteredCampaigns}
           keyExtractor={(camp) => camp.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.colors.primary.main]} />}
           onEndReached={() => {
             if (!loadMoreError) loadMore();
@@ -163,13 +164,14 @@ export const CampaignsScreen: React.FC = () => {
           onEndReachedThreshold={0.4}
           ListHeaderComponent={
             <>
-              <AnimeHeroBanner
-                image={require('../../../../assets/illustrations/campaign-community.jpg')}
-                badge="CỘNG ĐỒNG CHUNG TAY"
-                title="Chiến dịch cứu nạn & tiếp tế toàn dân"
-                subtitle="Theo dõi các điểm nóng thiên tai đang được triển khai lực lượng cứu hộ và nhu yếu phẩm."
-                tone="sky"
-              >
+              <View style={styles.summaryBanner}>
+                <View style={styles.summaryBadge}>
+                  <Text style={styles.summaryBadgeText}>CỘNG ĐỒNG CHUNG TAY</Text>
+                </View>
+                <Text style={styles.summaryTitle}>Chiến dịch cứu nạn & tiếp tế toàn dân</Text>
+                <Text style={styles.summarySubtitle}>
+                  Theo dõi các điểm nóng thiên tai đang được triển khai lực lượng cứu hộ và nhu yếu phẩm.
+                </Text>
                 <TouchableOpacity
                   style={styles.donationDrivesBtn}
                   onPress={() => router.push('/donations')}
@@ -178,7 +180,7 @@ export const CampaignsScreen: React.FC = () => {
                   <HeartHandshake size={16} color={THEME.colors.primary.main} />
                   <Text style={styles.donationDrivesText}>Xem các đợt tiếp nhận hiện vật</Text>
                 </TouchableOpacity>
-              </AnimeHeroBanner>
+              </View>
 
               <SearchFilterBar
                 value={searchText}
@@ -377,6 +379,41 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.primary.main,
     marginLeft: 7,
+  },
+  summaryBanner: {
+    backgroundColor: THEME.colors.primary.bg,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+  },
+  summaryBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary.border,
+  },
+  summaryBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: THEME.colors.primary.main,
+    letterSpacing: 0.4,
+  },
+  summaryTitle: {
+    fontSize: THEME.typography.fontSizes.base,
+    fontWeight: '800',
+    color: THEME.colors.text.primary,
+  },
+  summarySubtitle: {
+    fontSize: THEME.typography.fontSizes.xs + 1,
+    color: THEME.colors.text.secondary,
+    lineHeight: 19,
+    marginTop: 4,
   },
   campaignCard: {
     backgroundColor: THEME.colors.surface.card,

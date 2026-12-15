@@ -954,8 +954,8 @@ export const TeamDashboardScreen: React.FC = () => {
             <ScrollView
               style={styles.profileFormScroll}
               contentContainerStyle={styles.profileFormContent}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
             >
               <CompactTextInput

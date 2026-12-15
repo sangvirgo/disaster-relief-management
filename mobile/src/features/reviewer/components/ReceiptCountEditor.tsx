@@ -715,8 +715,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
             <ScrollView
               style={styles.pickerList}
               contentContainerStyle={styles.pickerListContent}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator
             >
               {availableCatalog.length === 0 ? (

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
 import { useRouter } from 'expo-router';
-import { goBackOrHome } from '../../../navigation/back';
+import { goBackOrHome, resetToRoute } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
@@ -82,7 +82,7 @@ export const LoginScreen: React.FC = () => {
       await login(trimmedUsername, password);
       const authState = useAuthStore.getState();
       if (authState.user?.must_change_password) {
-        router.replace('/change-password');
+        resetToRoute(router, '/change-password');
         return;
       }
       const mobileActor = await resolveMobileActor();
@@ -101,9 +101,9 @@ export const LoginScreen: React.FC = () => {
         return;
       }
       if (mobileActor === 'team') {
-        router.replace('/team');
+        resetToRoute(router, '/team');
       } else if (mobileActor === 'reviewer') {
-        router.replace('/reviewer');
+        resetToRoute(router, '/reviewer');
       } else {
         goBackOrHome(router);
       }
@@ -132,13 +132,13 @@ export const LoginScreen: React.FC = () => {
       await loginWithGoogle(result.idToken);
       const authState = useAuthStore.getState();
       if (authState.user?.must_change_password) {
-        router.replace('/change-password');
+        resetToRoute(router, '/change-password');
         return;
       }
       const mobileActor = await resolveMobileActor();
       if (mobileActor === 'unavailable') return;
-      if (mobileActor === 'team') router.replace('/team');
-      else if (mobileActor === 'reviewer') router.replace('/reviewer');
+      if (mobileActor === 'team') resetToRoute(router, '/team');
+      else if (mobileActor === 'reviewer') resetToRoute(router, '/reviewer');
       else if (mobileActor === 'citizen') goBackOrHome(router);
       else {
         try {

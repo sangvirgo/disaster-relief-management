@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -34,6 +35,7 @@ import {
   TRACKING_CODE_MAX_LENGTH,
 } from '../../../utils/formValidation';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
+import { resetToRoute } from '../../../navigation/back';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { WeatherLocationForecast } from '../../../types/api';
@@ -57,10 +59,12 @@ export const EmergencyHomeScreen: React.FC = () => {
   const [showHotlineModal, setShowHotlineModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [teamMembershipUserId, setTeamMembershipUserId] = useState<string | null>(null);
+  const [teamCheckedUserId, setTeamCheckedUserId] = useState<string | null>(null);
 
   const {
     user,
     isAuthenticated,
+    isLoading: authLoading,
     logout,
     getUserRoleName,
     isCitizen,
@@ -128,7 +132,7 @@ export const EmergencyHomeScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isAuthenticated || isVolunteerOrLeader() || !user?.id) return;
+    if (!isAuthenticated || isVolunteerOrLeader() || isReviewer() || !user?.id) return;
     let isCurrentUser = true;
     void ResponseApi.getMyTeams(user.id, 1)
       .then(({ items }) => {
@@ -136,26 +140,43 @@ export const EmergencyHomeScreen: React.FC = () => {
       })
       .catch(() => {
         if (isCurrentUser) setTeamMembershipUserId(null);
+      })
+      .finally(() => {
+        if (isCurrentUser) setTeamCheckedUserId(user.id);
       });
     return () => {
       isCurrentUser = false;
     };
-  }, [isAuthenticated, isVolunteerOrLeader, user?.id]);
+  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id]);
+
+  const isTeamOrReviewerRole =
+    isAuthenticated &&
+    Boolean(user) &&
+    (isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id);
+
+  const isCheckingRoleRedirect =
+    authLoading ||
+    (isAuthenticated &&
+      Boolean(user?.id) &&
+      !user?.must_change_password &&
+      !isVolunteerOrLeader() &&
+      !isReviewer() &&
+      teamCheckedUserId !== user?.id);
 
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
+    if (authLoading || !isAuthenticated || !user) return;
     if (user.must_change_password) {
-      router.replace('/change-password');
+      resetToRoute(router, '/change-password');
       return;
     }
     if (isVolunteerOrLeader() || teamMembershipUserId === user.id) {
-      router.replace('/team');
+      resetToRoute(router, '/team');
       return;
     }
     if (isReviewer()) {
-      router.replace('/reviewer');
+      resetToRoute(router, '/reviewer');
     }
-  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, router, teamMembershipUserId, user]);
+  }, [authLoading, isAuthenticated, isReviewer, isVolunteerOrLeader, router, teamMembershipUserId, user]);
 
   const handleTrackSubmit = () => {
     const code = trackingCode.trim().toUpperCase();
@@ -195,6 +216,15 @@ export const EmergencyHomeScreen: React.FC = () => {
       Alert.alert('Không thể mở trình gọi điện', `Vui lòng gọi trực tiếp số ${number} trên thiết bị của bạn.`);
     });
   };
+
+  if (isCheckingRoleRedirect || isTeamOrReviewerRole) {
+    return (
+      <View style={styles.redirectScreen}>
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={THEME.colors.primary.main} />
+      </View>
+    );
+  }
 
   if (isAuthenticated && user?.must_change_password) {
     return (
@@ -263,6 +293,7 @@ export const EmergencyHomeScreen: React.FC = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -750,5 +781,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: THEME.typography.fontSizes.sm,
     fontWeight: '800',
+  },
+  redirectScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.colors.surface.background,
   },
 });

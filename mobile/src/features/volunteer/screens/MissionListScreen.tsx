@@ -2,7 +2,6 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   TouchableOpacity,
   FlatList,
@@ -11,7 +10,6 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { goBackOrHome } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import {
   DateRangeFilter,
@@ -246,7 +244,6 @@ export const MissionListScreen: React.FC = () => {
       title="Danh Sách Nhiệm Vụ"
       subtitle="Nhiệm vụ được giao cho đội của bạn"
       scrollable={false}
-      onBack={() => goBackOrHome(router)}
     >
       {/* CÁC TAB PHÂN LOẠI */}
       <View style={styles.tabContainer}>
@@ -337,11 +334,7 @@ export const MissionListScreen: React.FC = () => {
         </View>
       ) : filteredMissions.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Image
-            source={require('../../../../assets/illustrations/team-rescue.jpg')}
-            style={styles.emptyArt}
-            resizeMode="cover"
-          />
+          <Inbox size={44} color={THEME.colors.text.muted} />
           <Text style={styles.emptyTitle}>{hasTeam === false ? 'Bạn chưa tham gia đội cứu hộ' : 'Chưa có nhiệm vụ nào'}</Text>
           <Text style={styles.emptySubtitle}>
             {hasTeam === false
@@ -367,6 +360,8 @@ export const MissionListScreen: React.FC = () => {
           renderItem={renderMissionItem}
           contentContainerStyle={{ paddingBottom: 20 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

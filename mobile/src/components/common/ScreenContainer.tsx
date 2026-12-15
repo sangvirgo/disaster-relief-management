@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   RefreshControlProps,
@@ -10,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -75,27 +77,29 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
       <StatusBar style="dark" />
 
       {(title || onBack || headerRight || showLogo) && (
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {onBack && (
-              <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Quay lại" style={styles.backButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <ChevronLeft size={26} color={THEME.colors.text.primary} />
-              </TouchableOpacity>
-            )}
-            {showLogo && (
-              <Image
-                source={require('../../../assets/reliva-logo.png')}
-                style={styles.headerLogo}
-                resizeMode="contain"
-              />
-            )}
-            <View style={styles.titleBlock}>
-              {title && <Text style={styles.title}>{title}</Text>}
-              {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              {onBack && (
+                <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Quay lại" style={styles.backButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <ChevronLeft size={26} color={THEME.colors.text.primary} />
+                </TouchableOpacity>
+              )}
+              {showLogo && (
+                <Image
+                  source={require('../../../assets/reliva-logo.png')}
+                  style={styles.headerLogo}
+                  resizeMode="contain"
+                />
+              )}
+              <View style={styles.titleBlock}>
+                {title && <Text style={styles.title}>{title}</Text>}
+                {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+              </View>
             </View>
+            {headerRight && <View style={styles.headerRight}>{headerRight}</View>}
           </View>
-          {headerRight && <View style={styles.headerRight}>{headerRight}</View>}
-        </View>
+        </TouchableWithoutFeedback>
       )}
 
       <Animated.View
@@ -125,17 +129,19 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
               }}
               scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets={true}
               refreshControl={refreshControl}
             >
               {children}
             </ScrollView>
           ) : (
-            <View style={styles.content}>
-              {children}
-            </View>
+            <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+              <View style={styles.content}>
+                {children}
+              </View>
+            </TouchableWithoutFeedback>
           )}
         </KeyboardAvoidingView>
       </Animated.View>

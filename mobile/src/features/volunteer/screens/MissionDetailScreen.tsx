@@ -1094,8 +1094,8 @@ export const MissionDetailScreen: React.FC = () => {
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
           <View style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}>
@@ -1202,8 +1202,8 @@ export const MissionDetailScreen: React.FC = () => {
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
           <View style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}>

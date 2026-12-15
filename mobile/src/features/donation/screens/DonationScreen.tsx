@@ -17,9 +17,8 @@ import {
   Linking,
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { goBackOrHome } from '../../../navigation/back';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import * as Haptics from 'expo-haptics';
@@ -187,7 +186,6 @@ const getDriveAvailability = (drive: DonationDrive, now = Date.now()): DriveAvai
 };
 
 export const DonationScreen: React.FC = () => {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const declareModalScrollRef = useRef<ScrollViewRef>(null);
   const declareModalScrollOffsetRef = useRef(0);
@@ -1473,7 +1471,6 @@ export const DonationScreen: React.FC = () => {
   return (
     <ScreenContainer
       title="Quyên Góp Cứu Trợ"
-      onBack={() => goBackOrHome(router)}
       refreshControl={
         <RefreshControl
           refreshing={refreshingScreen}
@@ -2074,8 +2071,8 @@ export const DonationScreen: React.FC = () => {
               declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
             }}
             scrollEventThrottle={16}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.modalTitle}>{revision ? 'Sửa bản khai quyên góp' : 'ỦNG HỘ VẬT PHẨM'}</Text>
@@ -2295,8 +2292,8 @@ export const DonationScreen: React.FC = () => {
               styles.inputModalSheetContent,
               { paddingBottom: Math.max(insets.bottom, 16) + 12 },
             ]}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             <Text style={[styles.modalTitle, { color: THEME.colors.warning.main }]}>

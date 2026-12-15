@@ -1157,8 +1157,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
             <ScrollView
               style={{ flexGrow: 0, maxHeight: 360 }}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
               <Text style={styles.modalFieldLabel}>Chọn quyết định:</Text>
               <View style={styles.decisionRow}>
@@ -1293,8 +1293,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
             <ScrollView
               style={{ flexGrow: 0, maxHeight: 320 }}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
               <CompactTextInput
                 label="Lý do nhập bổ sung"

@@ -15,9 +15,8 @@ import {
   Switch,
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { goBackOrHome } from '../../../navigation/back';
 import { consumeTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -120,7 +119,6 @@ function booleanForChoice(choice: OptionalBooleanChoice): boolean | undefined {
 }
 
 export const SOSTrackingScreen: React.FC = () => {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const supplementScrollRef = useRef<ScrollViewRef>(null);
   const supplementScrollOffsetRef = useRef(0);
@@ -838,7 +836,6 @@ export const SOSTrackingScreen: React.FC = () => {
     <ScreenContainer
       title="Tiến Độ Cứu Hộ"
       subtitle={data ? `Mã: ${data.tracking_code}` : 'Tra cứu tiến độ xử lý bằng mã SOS'}
-      onBack={() => goBackOrHome(router)}
       refreshControl={
         data ? (
           <RefreshControl
@@ -1203,8 +1200,8 @@ export const SOSTrackingScreen: React.FC = () => {
                 supplementScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
               }}
               scrollEventThrottle={16}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
             >
               <View style={styles.formCard}>

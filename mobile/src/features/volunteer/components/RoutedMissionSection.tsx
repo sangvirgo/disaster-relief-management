@@ -1814,7 +1814,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
-            keyboardShouldPersistTaps="always"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
           >
             <View style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}>
               <Text

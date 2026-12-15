@@ -51,10 +51,12 @@ export const AppBottomNav: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [teamMemberUserId, setTeamMemberUserId] = useState<string | null>(null);
+  const [teamCheckedUserId, setTeamCheckedUserId] = useState<string | null>(null);
 
   const {
     user,
     isAuthenticated,
+    isLoading,
     logout,
     getUserRoleName,
     isVolunteerOrLeader,
@@ -72,6 +74,9 @@ export const AppBottomNav: React.FC = () => {
       })
       .catch(() => {
         if (active) setTeamMemberUserId(null);
+      })
+      .finally(() => {
+        if (active) setTeamCheckedUserId(user.id);
       });
     return () => {
       active = false;
@@ -79,12 +84,20 @@ export const AppBottomNav: React.FC = () => {
   }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id]);
 
   const normalizedPath = pathname === '' ? '/' : pathname.replace(/\/+$/, '') || '/';
-  const visible = shouldShowBottomNav(normalizedPath) && !(isAuthenticated && user?.must_change_password);
-
-  if (!visible) return null;
-
   const isTeamRole = isAuthenticated && (isVolunteerOrLeader() || teamMemberUserId === user?.id);
   const isReviewerRole = isAuthenticated && !isTeamRole && isReviewer();
+  const isRedirectingFromHome =
+    normalizedPath === '/' &&
+    (isLoading ||
+      isTeamRole ||
+      isReviewerRole ||
+      (isAuthenticated && !isVolunteerOrLeader() && !isReviewer() && Boolean(user?.id) && teamCheckedUserId !== user?.id));
+  const visible =
+    shouldShowBottomNav(normalizedPath) &&
+    !(isAuthenticated && user?.must_change_password) &&
+    !isRedirectingFromHome;
+
+  if (!visible) return null;
 
   const tabs: NavTabItem[] = isTeamRole
     ? [

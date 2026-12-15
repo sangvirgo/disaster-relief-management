@@ -375,6 +375,8 @@ export const MyRequestsScreen: React.FC = () => {
           ) : undefined}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -419,8 +421,8 @@ export const MyRequestsScreen: React.FC = () => {
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
-            keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
           <View style={styles.modalCard}>

@@ -2,7 +2,6 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -38,6 +37,8 @@ export const NoticesScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const refreshMe = useAuthStore((s) => s.refreshMe);
+  const isVolunteerOrLeader = useAuthStore((s) => s.isVolunteerOrLeader);
+  const isReviewer = useAuthStore((s) => s.isReviewer);
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -197,7 +198,7 @@ export const NoticesScreen: React.FC = () => {
     <ScreenContainer
       title="Thông Báo Khẩn"
       subtitle="Từ Ban Chỉ Huy Điều Phối Cứu Trợ"
-      onBack={() => goBackOrHome(router)}
+      onBack={!isVolunteerOrLeader() && !isReviewer() && router.canGoBack() ? () => goBackOrHome(router) : undefined}
       scrollable={false}
       headerRight={
         <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
@@ -263,11 +264,7 @@ export const NoticesScreen: React.FC = () => {
         </View>
       ) : visibleNotices.length === 0 && !hasMore && !loadMoreError ? (
         <View style={styles.emptyCard}>
-          <Image
-            source={require('../../../../assets/illustrations/campaign-community.jpg')}
-            style={styles.emptyArt}
-            resizeMode="cover"
-          />
+          <Bell size={44} color={THEME.colors.text.muted} />
           <Text style={styles.emptyTitle}>Chưa có thông báo phù hợp</Text>
           <Text style={styles.emptySubtitle}>
             Các cập nhật về hồ sơ cứu trợ và nhiệm vụ của đội sẽ hiển thị tại đây.
@@ -277,6 +274,8 @@ export const NoticesScreen: React.FC = () => {
         <FlatList
           style={{ flex: 1 }}
           data={visibleNotices}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           ListEmptyComponent={hasMore ? (
             <Text style={styles.emptySubtitle}>Chưa có thông báo phù hợp trong các trang đã tải. Hãy tải thêm để xem thông báo cũ hơn.</Text>
           ) : undefined}

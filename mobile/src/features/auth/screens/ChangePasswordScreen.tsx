@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
 import { useRouter } from 'expo-router';
-import { goBackOrHome } from '../../../navigation/back';
+import { getRoleHomeRoute, goBackOrHome, resetToRoute } from '../../../navigation/back';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
@@ -110,7 +110,12 @@ export const ChangePasswordScreen: React.FC = () => {
       if (refreshMe) {
         await refreshMe();
       }
-      goBackOrHome(router);
+      const roleHome = getRoleHomeRoute();
+      if (roleHome !== '/') {
+        resetToRoute(router, roleHome);
+      } else {
+        goBackOrHome(router);
+      }
     } catch (err: any) {
       Alert.alert(
         'Lỗi đổi mật khẩu',
@@ -126,7 +131,11 @@ export const ChangePasswordScreen: React.FC = () => {
     Boolean(newPasswordError(newPassword)) || Boolean(confirmPasswordError(confirmPassword));
 
   return (
-      <ScreenContainer title="Đổi Mật Khẩu" onBack={() => goBackOrHome(router)} scrollable={true}>
+      <ScreenContainer
+        title="Đổi Mật Khẩu"
+        onBack={user?.must_change_password ? undefined : () => goBackOrHome(router)}
+        scrollable={true}
+      >
       {/* CẢNH BÁO ĐỔI MẬT KHẨU MẶC ĐỊNH NẾU CÓ */}
       {user?.must_change_password && (
         <View style={styles.warningBanner}>

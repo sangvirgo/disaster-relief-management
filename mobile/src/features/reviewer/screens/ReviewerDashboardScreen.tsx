@@ -406,7 +406,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
 
   if (!isAuthenticated || !isReviewer()) {
     return (
-      <ScreenContainer title="Người duyệt quyên góp" onBack={() => router.replace('/')}>
+      <ScreenContainer title="Người duyệt quyên góp">
         <View style={styles.guardCard}>
           <ShieldCheck size={34} color={THEME.colors.warning.main} />
           <Text style={styles.guardTitle}>Khu vực dành cho Người duyệt</Text>
@@ -834,8 +834,8 @@ export const ReviewerDashboardScreen: React.FC = () => {
 
             <ScrollView
               style={{ flexGrow: 0, maxHeight: 360 }}
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
               {resolvingDispute && (
                 <View style={styles.modalSummaryBox}>
@@ -947,8 +947,8 @@ export const ReviewerDashboardScreen: React.FC = () => {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
             <ScrollView
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.recountScrollContent,
