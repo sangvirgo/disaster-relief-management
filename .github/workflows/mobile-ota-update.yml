@@ -1,10 +1,9 @@
 name: mobile-ota-update
 on:
   workflow_dispatch:
-  # Enable automatic publishing after Step 6 (OTA-capable IPA verified on a physical iPhone):
-  # push:
-  #   branches: [main]
-  #   paths: ['mobile/**']
+  push:
+    branches: [main]
+    paths: ['mobile/**']
 
 permissions:
   contents: read
