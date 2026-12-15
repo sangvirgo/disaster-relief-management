@@ -29,12 +29,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run lint
       - run: npx tsc --noEmit
-      - name: Publish compatible iOS update
+      - name: Publish compatible iOS and Android OTA update
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EAS_VERSION: ${{ vars.EAS_CLI_VERSION }}
         run: |
           test -n "$EXPO_TOKEN" && test -n "$EAS_VERSION" || exit 1
-          npx --yes "eas-cli@$EAS_VERSION" update --platform ios \
+          npx --yes "eas-cli@$EAS_VERSION" update --platform all \
             --channel production --environment production \
             --message "$GITHUB_SHA" --non-interactive

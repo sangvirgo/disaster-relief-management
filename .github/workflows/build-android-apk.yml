@@ -1,0 +1,64 @@
+# Standalone Android Release APK with Expo Updates (OTA) enabled.
+# Triggers automatically once when this workflow file changes on main, or manually via workflow_dispatch.
+name: build-android-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-android-apk.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_API_BASE_URL: https://${{ vars.APP_HOSTNAME }}/api/v1
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '931472875683-m4i5lcddv4s9orbv9fonaao13dloe17h.apps.googleusercontent.com' }}
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '931472875683-el1hv2vot9hi7vk0rm33sfkrd2ah2avj.apps.googleusercontent.com' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Check API hostname
+        env:
+          APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}
+        run: test -n "$APP_HOSTNAME" || { echo "Repository variable APP_HOSTNAME is not set"; exit 1; }
+      - run: npm install --no-audit --no-fund
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --clean
+      - name: Verify Expo Updates config in AndroidManifest.xml
+        run: |
+          grep -q "EXPO_UPDATE_URL" android/app/src/main/AndroidManifest.xml
+          grep -q "EXPO_RUNTIME_VERSION" android/app/src/main/AndroidManifest.xml
+          grep -q "production" android/app/src/main/AndroidManifest.xml
+      - name: Build standalone Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Reliva-android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reliva-android-apk
+          path: mobile/Reliva-android.apk
+          if-no-files-found: error
+          retention-days: 7
