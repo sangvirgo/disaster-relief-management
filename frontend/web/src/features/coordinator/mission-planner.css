@@ -223,60 +223,23 @@ dialog.record-detail-dialog.routed-mission-dialog { width: min(1180px, calc(100v
   padding: 1rem;
 }
 
-.route-wait__eye {
-  display: grid;
-  place-items: center;
-  width: 6.25rem;
-  height: 3.75rem;
-  border: 3px solid #211416;
-  border-radius: 65% 15% 65% 15% / 80% 25% 80% 25%;
-  background: #fff4f4;
-}
-
-.route-wait__eyes {
-  display: flex;
-  gap: 1.75rem;
-}
-
-/* The second eye mirrors the outline of the first; both irises spin the same way. */
-.route-wait__eye:last-child {
-  border-radius: 15% 65% 15% 65% / 25% 80% 25% 80%;
-}
-
-.route-wait__iris {
-  position: relative;
-  width: 3.2rem;
+.route-wait__spinner {
+  width: 3rem;
   aspect-ratio: 1;
-  border: 2px solid #211416;
+  border: 4px solid #dbe6ff;
+  border-top-color: #2563eb;
   border-radius: 50%;
-  background: radial-gradient(circle, #211416 13%, #da2128 15% 39%, #73101d 40% 43%, #da2128 44% 69%, #73101d 100%);
-  animation: route-wait-spin 1.6s linear infinite;
+  animation: route-wait-spin .8s linear infinite;
 }
 
-.route-wait__iris i {
-  position: absolute;
-  inset: 8% 42% 8%;
-}
-
-.route-wait__iris i:nth-child(2) { transform: rotate(120deg); }
-.route-wait__iris i:nth-child(3) { transform: rotate(240deg); }
-
-.route-wait__iris i::before {
-  content: '';
-  display: block;
-  width: .55rem;
-  height: .7rem;
-  border-radius: 80% 25% 65% 40%;
-  background: #211416;
-  transform: rotate(-40deg);
-}
+.route-wait p { margin: .75rem 0 0; color: #475569; font-weight: 600; }
 
 @keyframes route-wait-spin {
   to { transform: rotate(1turn); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .route-wait__iris { animation: none; }
+  .route-wait__spinner { animation-duration: 2.4s; }
 }
 
 .mission-route-panel {
