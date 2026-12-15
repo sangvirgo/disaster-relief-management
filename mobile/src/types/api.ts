@@ -167,6 +167,7 @@ export interface RequestTrackingDetail {
   current_reporter_declared_danger?: boolean;
   current_needs_rescue?: boolean;
   current_needs_relief_supplies?: boolean;
+  supply_pending?: boolean;
   current_location?: GeoLocation;
   /** The reporter's own READY files, newest first (at most 6). */
   evidence?: RequestEvidenceReference[];
@@ -253,6 +254,11 @@ export interface MissionRouteStop {
   work_cycle?: number;
   request_status?: RequestStatus | null;
   request_work_cycle?: number | null;
+  deferred_supply?: boolean;
+  followup_status?: MissionStatus | null;
+  supply_pending?: boolean | null;
+  delivery_only?: boolean;
+  needs_rescue?: boolean;
   sequence: number;
   kind: MissionStopKind;
   location: { latitude: number; longitude: number };
@@ -600,6 +606,16 @@ export type DonationDeliveryStatus =
   | 'REJECTED'
   | 'CANCELLED';
 
+export interface DonationRecountLine {
+  item_id: string;
+  item_name: string;
+  unit_name: string;
+  counted_quantity: string;
+  accepted_quantity: string;
+  original_quantity: string;
+  booked_quantity: string;
+}
+
 export interface DonationTrackingDetail {
   id: string;
   public_code: string;
@@ -619,6 +635,7 @@ export interface DonationTrackingDetail {
   };
   receipt?: {
     count_revision: number;
+    recount?: DonationRecountLine[];
     lines: {
       item_id?: string;
       item_name?: string;
@@ -816,6 +833,8 @@ export interface DonationReceiptDetail {
     lines: DonationReceiptLine[];
   } | null;
   review: DonationReceiptReview | null;
+  recount?: DonationRecountLine[];
+  can_release_held?: boolean;
   confirmation?: {
     matched: boolean;
     posted: boolean;

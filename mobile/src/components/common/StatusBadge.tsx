@@ -8,9 +8,10 @@ interface StatusBadgeProps {
   status?: RequestStatus;
   missionStatus?: MissionStatus;
   priority?: PriorityLevel;
+  labelOverride?: string;
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, missionStatus, priority }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, missionStatus, priority, labelOverride }) => {
   let label = '';
   let color = THEME.colors.text.secondary;
   let bg = THEME.colors.surface.border;
@@ -34,7 +35,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, missionStatus,
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[styles.text, { color }]} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.text, { color }]} numberOfLines={1}>{labelOverride ?? label}</Text>
     </View>
   );
 };

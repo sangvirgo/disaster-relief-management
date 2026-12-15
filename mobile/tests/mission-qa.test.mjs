@@ -4,8 +4,25 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
+import { routeStopTask } from '../src/features/volunteer/utils/routeStopTask.ts';
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('routed stops distinguish rescue-first work, partial delivery and follow-up in the same cycle', () => {
+  const stop = { kind: 'SOS', deferred_supply: true, work_cycle: 2, request_work_cycle: 2 };
+  assert.equal(routeStopTask({ ...stop, status: 'PENDING' }, false), 'Cứu người trước · giao hàng sau');
+  assert.equal(routeStopTask({ ...stop, status: 'COMPLETED' }, false), 'Đã cứu hộ · Chờ giao bổ sung');
+  assert.equal(routeStopTask({
+    ...stop, status: 'COMPLETED', delivery_only: true, followup_status: 'ON_SCENE',
+  }, true), 'Đã giao một phần · Đang giao bổ sung');
+  assert.equal(routeStopTask({
+    ...stop, status: 'COMPLETED', followup_status: 'COMPLETED', supply_pending: false,
+  }, false), 'Đã cứu hộ · Đã giao bổ sung');
+  assert.equal(routeStopTask({
+    ...stop, status: 'COMPLETED', request_work_cycle: 3, followup_status: 'COMPLETED', supply_pending: false,
+  }, false), 'Đã cứu hộ · Chu kỳ trước');
+  assert.equal(routeStopTask({ kind: 'SOS', delivery_only: true, status: 'PENDING' }, true), 'Giao hàng bổ sung');
+});
 
 test('completion continues after optional evidence fails and warns about the unsent file', () => {
   const screen = source('../src/features/volunteer/screens/MissionDetailScreen.tsx');

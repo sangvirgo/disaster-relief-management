@@ -55,6 +55,9 @@ import {
 } from '../../../types/api';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { formatViDateTime, getDeliveryStatusMeta } from '../reviewerLabels';
+import { formatDonationQuantity } from '../../donation/donationQuantity';
+import { buildDisputeRecountLines } from '../disputeRecount';
+import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 
 type ReviewerTab = 'deliveries' | 'disputes';
 
@@ -149,7 +152,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       }
       try {
         const page = await LogisticsApi.getDonationDeliveries({
-          limit: 20,
+          limit: MOBILE_PAGE_SIZE,
           ...(q.trim() ? { q: q.trim().slice(0, 100) } : {}),
           ...(status ? { status } : {}),
           ...(from ? { from } : {}),
@@ -186,7 +189,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       }
       try {
         const page = await LogisticsApi.getDonationDisputes({
-          limit: 20,
+          limit: MOBILE_PAGE_SIZE,
           ...(q.trim() ? { q: q.trim().slice(0, 100) } : {}),
           ...(status ? { status } : {}),
           ...(from ? { from } : {}),
@@ -331,7 +334,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       Alert.alert(
         resolveDecision === 'ALLOW_RECOUNT' ? 'Đã cho phép đếm lại' : 'Đã giải quyết khiếu nại',
         resolveDecision === 'ALLOW_RECOUNT'
-          ? 'Khiếu nại chuyển sang chờ đếm lại. Một người duyệt khác (không liên quan và khác người vừa cho phép) sẽ đếm lại một lần; kết quả đếm lại là chốt cuối cùng và tự động điều chỉnh tồn kho đã ghi sổ.'
+          ? 'Khiếu nại chuyển sang chờ đếm lại. Một người duyệt độc lập khác sẽ đếm một lần. Kết quả đó là số chốt để cập nhật tồn kho và xác định các khoản kho cần đối soát.'
           : 'Kết quả xử lý đã được ghi nhận và thông báo tới người quyên góp.',
       );
       await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
@@ -346,89 +349,22 @@ export const ReviewerDashboardScreen: React.FC = () => {
     if (item.status !== 'RECOUNT_ALLOWED' || item.recount_allowed_by_me) return;
     setRecountLoading(true);
     try {
-      const [drive, catalog, publicDetail] = await Promise.all([
-        LogisticsApi.getDonationDriveDetail(item.drive_id).catch(() => null),
+      const [deliveryPage, catalog] = await Promise.all([
+        LogisticsApi.getDonationDeliveries({ q: item.public_code, limit: 5 }),
         LogisticsApi.getCatalogItems().catch(() => [] as CatalogItemOption[]),
-        LogisticsApi.trackDonation(item.delivery_id).catch(() => null),
       ]);
+      const receiptId = deliveryPage.items.find(delivery => delivery.id === item.delivery_id)?.receipt_id;
+      if (!receiptId) {
+        Alert.alert('Chưa tải được biên nhận', 'Vui lòng tải lại khiếu nại để lấy đầy đủ danh sách vật phẩm.');
+        return;
+      }
+      const receipt = await LogisticsApi.getDonationReceipt(receiptId);
+      if (!receipt.count?.lines.length) {
+        Alert.alert('Chưa tải được vật phẩm', 'Vui lòng tải lại biên nhận trước khi đếm lại.');
+        return;
+      }
       setRecountCatalog(catalog);
-
-      const driveItems = drive?.items ?? [];
-      const declaredItemIds = new Set(
-        (publicDetail?.declaration?.lines ?? [])
-          .map((line) => line.item_id)
-          .filter((id): id is string => Boolean(id)),
-      );
-
-      // Ưu tiên điền sẵn đúng các vật phẩm người quyên góp đã khai báo (ẩn số lượng cũ để đảm bảo đếm lại độc lập),
-      // khớp với Web; nếu không đọc được bản khai thì lấy theo biên nhận hiện tại hoặc danh sách vật phẩm của đợt.
-      let initialLines: EditableCountLine[] = [];
-      if (declaredItemIds.size > 0) {
-        initialLines = Array.from(declaredItemIds).map((itemId) => {
-          const driveItem = driveItems.find((d) => d.item_id === itemId);
-          const declLine = publicDetail?.declaration?.lines?.find((l) => l.item_id === itemId);
-          const matched = catalog.find((c) => c.id === itemId);
-          return {
-            item_id: itemId,
-            item_name: driveItem?.item_name || driveItem?.name || declLine?.item_name || matched?.name || 'Vật phẩm',
-            unit_name: driveItem?.unit_name || declLine?.unit_name || matched?.unit?.display_name || 'đơn vị',
-            unit_scale: Number(driveItem?.scale ?? matched?.unit?.scale ?? 0),
-            declared_quantity: null,
-            counted_quantity: '',
-            accepted_quantity: '',
-            held_quantity: '0',
-            rejected_quantity: '0',
-            condition_note: '',
-            expiry_date: '',
-          };
-        });
-      }
-
-      if (initialLines.length === 0) {
-        try {
-          const deliveryPage = await LogisticsApi.getDonationDeliveries({ q: item.public_code, limit: 5 });
-          const delivery = deliveryPage.items.find((d) => d.id === item.delivery_id);
-          if (delivery?.receipt_id) {
-            const receiptDetail = await LogisticsApi.getDonationReceipt(delivery.receipt_id);
-            initialLines = (receiptDetail.count?.lines ?? []).map((line) => ({
-              item_id: line.item_id,
-              item_name: line.item_name || 'Vật phẩm',
-              unit_name: line.unit_name || 'đơn vị',
-              unit_scale: Number(line.unit_scale ?? 0),
-              declared_quantity: null,
-              counted_quantity: '',
-              accepted_quantity: '',
-              held_quantity: '0',
-              rejected_quantity: '0',
-              condition_note: '',
-              expiry_date: '',
-            }));
-          }
-        } catch {
-          // Tiếp tục fallback sang danh sách vật phẩm của đợt nếu có.
-        }
-      }
-
-      if (initialLines.length === 0 && driveItems.length > 0) {
-        initialLines = driveItems.map((driveItem) => {
-          const matched = catalog.find((c) => c.id === driveItem.item_id);
-          return {
-            item_id: driveItem.item_id,
-            item_name: driveItem.item_name || driveItem.name || matched?.name || 'Vật phẩm',
-            unit_name: driveItem.unit_name || matched?.unit?.display_name || 'đơn vị',
-            unit_scale: Number(driveItem.scale ?? matched?.unit?.scale ?? 0),
-            declared_quantity: null,
-            counted_quantity: '',
-            accepted_quantity: '',
-            held_quantity: '0',
-            rejected_quantity: '0',
-            condition_note: '',
-            expiry_date: '',
-          };
-        });
-      }
-
-      setRecountLines(initialLines);
+      setRecountLines(buildDisputeRecountLines(receipt.count.lines));
       setRecountingDispute(item);
     } catch (err) {
       Alert.alert('Không thể mở form đếm lại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
@@ -443,14 +379,19 @@ export const ReviewerDashboardScreen: React.FC = () => {
     try {
       const result = await LogisticsApi.recountDonationDispute(recountingDispute.id, { lines, ...(note ? { note } : {}) });
       setRecountingDispute(null);
+      setDisputes(current => current.map(item => item.id === result.id ? { ...item, ...result } : item));
+      setDisputeStatus(result.status);
       Alert.alert(
         'Đã ghi nhận kết quả đếm lại',
         result.resolution_note?.trim()
           || (result.recount_matched
             ? 'Số liệu đếm lại trùng khớp với kết quả đã ghi sổ. Khiếu nại đã được đóng.'
-            : 'Đã ghi nhận kết quả đếm lại và điều chỉnh tồn kho theo số liệu chốt cuối cùng. Khiếu nại đã được đóng.'),
+            : 'Đã ghi nhận chênh lệch và đóng khiếu nại. Xem số đã ghi sổ và số chốt tiếp nhận trong chi tiết biên nhận.'),
       );
-      await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
+      await Promise.all([
+        loadDashboard(),
+        loadDeliveries({ reset: true }),
+      ]);
     } catch (err) {
       Alert.alert('Không thể gửi kết quả đếm lại', getApiErrorMessage(err, 'Vui lòng thử lại.'));
     } finally {
@@ -633,7 +574,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
                       const prefix = item.accepted_items?.length ? 'Đã nhập' : 'Khai báo';
                       const text = summaryItems
                         .slice(0, 3)
-                        .map((entry) => `${entry.item_name} (${entry.quantity} ${entry.unit_name})`)
+                        .map((entry) => `${entry.item_name} (${formatDonationQuantity(entry.quantity)} ${entry.unit_name})`)
                         .join(', ');
                       const suffix = summaryItems.length > 3 ? ` +${summaryItems.length - 3}` : '';
                       return (
@@ -666,22 +607,13 @@ export const ReviewerDashboardScreen: React.FC = () => {
                 );
               })}
 
-              {deliveryMore && (
-                <TouchableOpacity
-                  style={styles.loadMoreBtn}
-                  onPress={() => {
-                    void loadDeliveries({ reset: false, cursor: deliveryCursor });
-                  }}
-                  disabled={loadingMoreDeliveries}
-                  activeOpacity={0.8}
-                >
-                  {loadingMoreDeliveries ? (
-                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                  ) : (
-                    <Text style={styles.loadMoreText}>Tải thêm biên nhận</Text>
-                  )}
-                </TouchableOpacity>
-              )}
+              <ListPaginationFooter
+                hasMore={deliveryMore && Boolean(deliveryCursor)}
+                loadingMore={loadingMoreDeliveries}
+                itemCount={visibleDeliveries.length}
+                noun="biên nhận"
+                onLoadMore={() => void loadDeliveries({ reset: false, cursor: deliveryCursor })}
+              />
             </>
           )}
         </View>
@@ -822,22 +754,13 @@ export const ReviewerDashboardScreen: React.FC = () => {
                 );
               })}
 
-              {disputeMore && (
-                <TouchableOpacity
-                  style={styles.loadMoreBtn}
-                  onPress={() => {
-                    void loadDisputes({ reset: false, cursor: disputeCursor });
-                  }}
-                  disabled={loadingMoreDisputes}
-                  activeOpacity={0.8}
-                >
-                  {loadingMoreDisputes ? (
-                    <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                  ) : (
-                    <Text style={styles.loadMoreText}>Tải thêm khiếu nại</Text>
-                  )}
-                </TouchableOpacity>
-              )}
+              <ListPaginationFooter
+                hasMore={disputeMore && Boolean(disputeCursor)}
+                loadingMore={loadingMoreDisputes}
+                itemCount={visibleDisputes.length}
+                noun="khiếu nại"
+                onLoadMore={() => void loadDisputes({ reset: false, cursor: disputeCursor })}
+              />
             </>
           )}
         </View>
@@ -1501,21 +1424,6 @@ const styles = StyleSheet.create({
   resolveBtnText: {
     color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '700',
-  },
-  loadMoreBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary.main,
-    paddingVertical: 11,
-    alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 16,
-  },
-  loadMoreText: {
-    color: THEME.colors.primary.main,
-    fontSize: 13.5,
     fontWeight: '700',
   },
   guardCard: {

@@ -1,4 +1,6 @@
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
+import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/common/ListNav';
+import { routeStopTask } from '../utils/routeStopTask';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -303,6 +305,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const currentStop: MissionRouteStop | undefined = view?.stops.find(
     (stop) => !DONE_STOP_STATUSES.includes(stop.status),
   );
+  const itineraryNav = useCursorNav(view?.stops.length ?? 0);
 
   const canManageRoute = Boolean(view?.can_manage) && !view?.on_behalf && !isTerminal;
   const routeReady = view?.route_state === 'READY';
@@ -441,18 +444,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         danger: true,
       });
     } else if (mode === 'COMPLETE_STOP') {
-      const isWarehouse = currentStop?.kind === 'WAREHOUSE';
+      const deliveryOnly = currentStop?.delivery_only;
       setNoteModal({
         mode,
         stopId: currentStop?.id,
-        title: isWarehouse ? 'Xác nhận đã nhận hàng tại kho' : 'Hoàn thành điểm SOS',
-        subtitle: isWarehouse
-          ? 'Ghi chú ngắn về hàng đã nhận tại kho (không bắt buộc):'
-          : 'Mô tả kết quả cứu hộ/hỗ trợ tại điểm SOS này (không bắt buộc — nếu để trống sẽ gửi ghi chú mặc định):',
-        placeholder: isWarehouse
-          ? 'Ví dụ: Đã nhận đủ hàng cứu trợ theo phiếu (không bắt buộc)...'
-          : 'Mặc định: Đã hỗ trợ xong tại điểm.',
-        submitLabel: isWarehouse ? 'Xác nhận & chuyển điểm' : 'Hoàn thành SOS này',
+        title: deliveryOnly ? 'Hoàn thành giao bổ sung' : 'Hoàn thành tại điểm SOS',
+        subtitle: 'Ghi kết quả thực tế tại điểm để điều phối viên tiếp tục xử lý hồ sơ.',
+        placeholder: deliveryOnly ? 'Ghi kết quả giao bổ sung' : 'Ghi kết quả cứu hộ hoặc hỗ trợ',
+        submitLabel: 'Lưu kết quả',
       });
     } else if (mode === 'DELIVER_SUPPLY' && supplyReceipt) {
       setNoteModal({
@@ -504,8 +503,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       return;
     }
     const text = noteValue.trim();
-    const allowEmptyNote = noteModal.mode === 'COMPLETE_STOP';
-    if (!text && !allowEmptyNote) {
+    if (!text) {
       setNoteError('Vui lòng nhập nội dung ghi chú / lý do.');
       return;
     }
@@ -518,12 +516,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     if (noteModal.mode === 'DECLINE') {
       await executeRouteAction('DECLINE', { note: text });
     } else if (noteModal.mode === 'COMPLETE_STOP' && currentStop) {
-      const stopNote =
-        text || (currentStop.kind === 'SOS' ? 'Đã hỗ trợ xong tại điểm.' : '');
-      await executeRouteAction('COMPLETE_STOP', {
-        stopId: currentStop.id,
-        ...(stopNote ? { note: stopNote } : {}),
-      });
+      await executeRouteAction('COMPLETE_STOP', { stopId: currentStop.id, note: text });
     } else if (noteModal.mode === 'FAIL_STOP' && currentStop) {
       await executeRouteAction('FAIL_STOP', { stopId: currentStop.id, note: text });
     } else if (noteModal.mode === 'DELIVER_SUPPLY' && noteModal.supplyReceipt) {
@@ -619,16 +612,19 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       receiptCoversTarget(receipt, target.request_id)),
   );
   const currentTargetId = currentStop?.request_id;
-  const mustDeliverAtCurrentStop = currentStop?.kind === 'SOS' &&
-    plannedTargets.some(target => target.request_id === currentTargetId) &&
-    !view?.stops.some(stop => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED');
+  const warehouseFailed = Boolean(view?.stops.some(stop => stop.kind === 'WAREHOUSE' && stop.status === 'FAILED'));
+  const currentStopHasPlannedDelivery = currentStop?.kind === 'SOS' &&
+    plannedTargets.some(target => target.request_id === currentTargetId);
+  const deliveryBlockedBySkippedWarehouse =
+    currentStopHasPlannedDelivery && warehouseFailed && currentStop?.needs_rescue === false;
+  const mustDeliverAtCurrentStop = currentStopHasPlannedDelivery && !warehouseFailed;
   const currentDeliveryComplete = Boolean(currentTargetId && supplies.some(receipt =>
     receipt.status === 'HANDED_OVER' && receipt.routed_delivery &&
     receiptCoversTarget(receipt, currentTargetId) && isTargetDelivered(receipt, currentTargetId),
   ));
   const canCompleteStop = currentStop?.kind === 'WAREHOUSE'
     ? Boolean(supplyPage && pickupComplete)
-    : !mustDeliverAtCurrentStop || Boolean(supplyPage && currentDeliveryComplete);
+    : !deliveryBlockedBySkippedWarehouse && (!mustDeliverAtCurrentStop || Boolean(supplyPage && currentDeliveryComplete));
   const canSkipWarehouse = Boolean(supplyPage && !nextSupplyCursor && !hasOpenPickup && !hasUnsettledPickup);
 
   const loadOlderSupply = async () => {
@@ -687,9 +683,10 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     Boolean(currentSosUndeliveredReceipt && currentStop?.status === 'ON_SCENE');
 
   const openSupplyRequestModal = async () => {
-    if (!eligibleSupplyTargets.length) return;
+    if (supplyDraftLoading || !eligibleSupplyTargets.length || eligibleSupplyTargets.length !== plannedTargets.length) return;
     setSupplyModalOpen(true);
     setSupplyDraftLoading(true);
+    setSupplyDraftLines([]);
     setSupplyDraftError('');
     setSupplyToast('');
     try {
@@ -714,7 +711,11 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   };
 
   const submitRouteSupplyRequests = async () => {
-    if (!supplyPlan || busy) return;
+    if (busy) return;
+    if (!supplyPlan || !eligibleSupplyTargets.length || eligibleSupplyTargets.length !== plannedTargets.length) {
+      setSupplyDraftError('Lịch lấy hàng đã thay đổi. Hãy đóng biểu mẫu và mở lại để tải danh sách mới.');
+      return;
+    }
     const normalizedLines = supplyDraftLines.map((line) => ({
       ...line,
       normalized: normalizeQuantityInput(line.quantity),
@@ -727,8 +728,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       return;
     }
 
+    const targetIds = new Set(eligibleSupplyTargets.map(target => target.request_id));
     const wantedLines = normalizedLines
-      .filter((line) => line.normalized !== '' && Number(line.normalized) > 0)
+      .filter((line) => targetIds.has(line.request_id) && line.normalized !== '' && Number(line.normalized) > 0)
       .map(({ request_id, item_id, normalized }) => ({
         request_id,
         item_id,
@@ -818,6 +820,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   );
 
   const displayedRoute = view.route || view.initial_route;
+  const taskAt = (stop: MissionRouteStop) => routeStopTask(stop, Boolean(
+    !selfSupplied && (view.initial_route ?? view.route)?.supply_plan?.targets.some(target => target.request_id === stop.request_id),
+  ));
   const distanceKm = displayedRoute ? (displayedRoute.distance_m / 1000).toFixed(1) : null;
   const durationMin = displayedRoute ? Math.ceil(displayedRoute.duration_s / 60) : null;
 
@@ -1039,6 +1044,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
           {/* Thông tin phụ 1 dòng */}
           <View style={styles.metaChipRow}>
+            <Text style={styles.roleNoticeText}>{taskAt(currentStop)}</Text>
             {currentStop.kind === 'SOS' && currentStop.people_affected != null && (
               <View style={styles.metaChip}>
                 <Users size={13} color={THEME.colors.text.secondary} />
@@ -1240,19 +1246,27 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                           (busy || uploadBusy || !canCompleteStop) && { opacity: 0.55 },
                         ]}
                         disabled={busy || uploadBusy || !canCompleteStop}
-                        onPress={() => openNoteModal('COMPLETE_STOP')}
+                        onPress={() => {
+                          if (currentStop.kind === 'WAREHOUSE') {
+                            void executeRouteAction('COMPLETE_STOP', { stopId: currentStop.id });
+                          } else {
+                            openNoteModal('COMPLETE_STOP');
+                          }
+                        }}
                       >
                         <CheckCircle2 size={18} color="#FFFFFF" />
                         <Text style={styles.primaryActionText}>
                           {currentStop.kind === 'WAREHOUSE'
                             ? 'Đã nhận hàng tại kho, chuyển điểm'
-                            : 'Hoàn thành SOS này'}
+                            : currentStop.delivery_only ? 'Hoàn thành giao bổ sung' : 'Hoàn thành tại điểm SOS'}
                         </Text>
                       </TouchableOpacity>
                     )}
                     {currentStop.status === 'ON_SCENE' && !canCompleteStop && (
                       <Text style={styles.roleNoticeText}>
-                        {!supplyPage
+                        {deliveryBlockedBySkippedWarehouse
+                          ? 'Chưa nhận được hàng. Hãy báo không hoàn thành điểm để điều phối lại.'
+                          : !supplyPage
                           ? 'Đang chờ dữ liệu phiếu hàng. Vui lòng thử lại.'
                           : currentStop.kind === 'WAREHOUSE'
                             ? 'Kho cần bàn giao đủ hàng trước khi đội chuyển điểm.'
@@ -1304,9 +1318,9 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       {/* 4. NỘI DUNG TAB: LỊCH TRÌNH (DANH SÁCH THU GỌN, CHẠM ĐỂ MỞ CHI TIẾT) */}
       {effectiveTab === 'itinerary' && (
         <View style={styles.listCard}>
-          {view.stops.map((stop, idx) => {
+          {view.stops.slice(itineraryNav.offset, itineraryNav.offset + LIST_PAGE_SIZE).map((stop, idx) => {
             const stopStatusInfo = MISSION_STOP_STATUS_LABELS[stop.status] || {
-              label: stop.status,
+              label: 'Chưa rõ trạng thái',
               color: '#475569',
               bg: '#F1F5F9',
             };
@@ -1315,7 +1329,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               : null;
             const isCurrent = !isTerminal && currentStop?.id === stop.id;
             const isExpanded = expandedStopId === stop.id;
-            const isLast = idx === view.stops.length - 1;
+            const isLast = itineraryNav.offset + idx === view.stops.length - 1;
 
             return (
               <View
@@ -1374,6 +1388,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         </Text>
                       )}
                     </View>
+                    <Text style={styles.stopRowSub}>{taskAt(stop)}</Text>
                     {stop.outcome_note ? (
                       <Text style={styles.stopRowSub} numberOfLines={1}>
                         {stop.outcome_note}
@@ -1448,6 +1463,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
               </View>
             );
           })}
+          <ListNav {...itineraryNav} />
         </View>
       )}
 

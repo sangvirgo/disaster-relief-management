@@ -15,6 +15,7 @@ import {
 import { Alert } from '../../../components/common/AppAlert';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
+import { ReceiptRecount } from '../../donation/components/ReceiptRecount';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -547,18 +548,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
   const canPost = Boolean(receipt && status === 'APPROVED' && !isCountAuthor);
 
-  const isInitialAutoPostReview =
-    review?.reason?.trim() === 'Hai lần kiểm đếm độc lập trùng khớp; đã duyệt và ghi sổ.';
-
-  const canReleaseHeld = Boolean(
-    receipt &&
-      status === 'POSTED' &&
-      count &&
-      count.revision > 1 &&
-      review?.decision === 'APPROVE' &&
-      !isInitialAutoPostReview &&
-      !isCountAuthor,
-  );
+  const canReleaseHeld = receipt?.can_release_held === true;
 
   const isWaitingOriginalCounterRecount = Boolean(
     receipt && status === 'COUNTING' && review?.decision === 'REQUEST_RECOUNT' && !isCountAuthor,
@@ -977,6 +967,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
               </View>
             );
           })()}
+
+          {receipt?.recount?.length ? <ReceiptRecount key={receipt.id} lines={receipt.recount} /> : null}
 
           {/* Form kiểm đếm lần 1 (kể cả khi DECLARED chưa tạo biên nhận) hoặc kiểm đếm lại khi COUNTING */}
           {canEditCount && (

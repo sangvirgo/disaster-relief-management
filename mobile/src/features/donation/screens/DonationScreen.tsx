@@ -55,6 +55,8 @@ import { useAuthStore } from '../../../store/authStore';
 import { type ScrollViewRef, useKeyboardAutoScroll } from '../../../hooks/useKeyboardHeight';
 import { THEME } from '../../../constants/theme';
 import { getPhoneFormatError, isValidPhone, isValidTrackingSecret, normalizePhone } from '../../../utils/formValidation';
+import { formatDonationQuantity as formatNumberVN, normalizeDonationQuantity } from '../donationQuantity';
+import { ReceiptRecount } from '../components/ReceiptRecount';
 import {
   HeartHandshake,
   Package,
@@ -75,16 +77,6 @@ import {
   MessageSquareWarning,
   BarChart3,
 } from 'lucide-react-native';
-
-const normalizeDonationQuantity = (value: string): string => {
-  const trimmed = value.trim().replace(',', '.');
-  if (!trimmed) return '';
-  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
-  const [rawWhole, rawFraction = ''] = trimmed.split('.');
-  const whole = rawWhole.replace(/^0+(?=\d)/, '');
-  const fraction = rawFraction.replace(/0+$/, '');
-  return fraction ? `${whole}.${fraction}` : whole;
-};
 
 const quantityError = (value: string, maxScale = 3): string | undefined => {
   const quantity = normalizeDonationQuantity(value);
@@ -259,6 +251,7 @@ export const DonationScreen: React.FC = () => {
   const [loadingMoreMyDonations, setLoadingMoreMyDonations] = useState<boolean>(false);
   const [searchCode, setSearchCode] = useState<string>('');
   const [trackingLoading, setTrackingLoading] = useState<boolean>(false);
+  const trackingRequest = useRef(0);
   const [trackingResult, setTrackingResult] = useState<DonationTrackingDetail | null>(null);
   const [trackingError, setTrackingError] = useState<string | null>(null);
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
@@ -492,7 +485,7 @@ export const DonationScreen: React.FC = () => {
       setPendingDonationCommand(pending);
       setDonorName(pending.payload.donor_name);
       setDonorPhone(pending.payload.donor_phone);
-      setQuantities(Object.fromEntries(pending.payload.lines.map((line) => [line.item_id, line.declared_quantity])));
+      setQuantities(Object.fromEntries(pending.payload.lines.map(line => [line.item_id, normalizeDonationQuantity(line.declared_quantity)])));
       let knownDrive: DonationDrive | null = null;
       try {
         knownDrive = await LogisticsApi.getDonationDriveDetail(pending.driveId);
@@ -893,10 +886,14 @@ export const DonationScreen: React.FC = () => {
     }
     setTrackingCodeError(undefined);
 
+    const request = ++trackingRequest.current;
     setTrackingLoading(true);
     setTrackingError(null);
-    setTrackingResult(null);
-    setTrackingCapabilityAvailable(false);
+    const refreshingReceipt = trackingResult?.id === query;
+    if (!refreshingReceipt) {
+      setTrackingResult(null);
+      setTrackingCapabilityAvailable(false);
+    }
     try {
       let resolvedId = query;
       let secret = targetSecret || undefined;
@@ -919,10 +916,11 @@ export const DonationScreen: React.FC = () => {
       if (secret && !isValidTrackingSecret(secret)) secret = undefined;
 
       const res = await LogisticsApi.trackDonation(resolvedId, secret);
+      if (request !== trackingRequest.current) return;
       setTrackingResult(res);
-      setTrackingCapabilityAvailable(Boolean(secret));
+      setTrackingCapabilityAvailable(Boolean(secret && res.can_manage));
       setSearchCode(res.id);
-      if (secret) {
+      if (secret && res.can_manage) {
         try {
           await StorageService.saveDonationReceipt({ id: res.id, public_code: res.public_code, secret });
           await loadRecentReceipts();
@@ -930,14 +928,17 @@ export const DonationScreen: React.FC = () => {
           // Keep the API result visible even if secure local persistence is unavailable.
         }
       }
-    } catch (err: any) {
-      setTrackingError(err?.message === 'DONATION_RECOVERY_REQUIRED'
+    } catch (err) {
+      if (request !== trackingRequest.current) return;
+      setTrackingError(err instanceof Error && err.message === 'DONATION_RECOVERY_REQUIRED'
         ? 'Mã công khai cần được liên kết bằng mã khôi phục do kho tiếp nhận cấp.'
         : getApiErrorMessage(err, 'Không tìm thấy biên nhận quyên góp. Vui lòng kiểm tra lại mã hoặc thử lại sau.'));
-      setTrackingResult(null);
-      setTrackingCapabilityAvailable(false);
+      if (!refreshingReceipt || isApiErrorCode(err, 'NOT_FOUND', 'FORBIDDEN')) {
+        setTrackingResult(null);
+        setTrackingCapabilityAvailable(false);
+      }
     } finally {
-      setTrackingLoading(false);
+      if (request === trackingRequest.current) setTrackingLoading(false);
     }
   };
 
@@ -974,7 +975,7 @@ export const DonationScreen: React.FC = () => {
       }] : []);
       const driveItems = drive?.items ?? [];
       setQuantities(Object.fromEntries(detail.declaration.lines.flatMap((line) =>
-        line.item_id ? [[line.item_id, line.declared_quantity]] : [],
+        line.item_id ? [[line.item_id, normalizeDonationQuantity(line.declared_quantity)]] : [],
       )));
       setPublicDisplayName(Boolean(detail.declaration.public_display_name));
       setDonationFormErrors({});
@@ -1161,16 +1162,6 @@ export const DonationScreen: React.FC = () => {
     }
   };
 
-  const formatNumberVN = (val: number | string | undefined | null): string => {
-    if (val === undefined || val === null || val === '') return '0';
-    const raw = String(val).trim();
-    const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
-    if (!match) return raw;
-    const integer = match[1].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const fraction = match[2]?.replace(/0+$/, '');
-    return fraction ? `${integer},${fraction}` : integer;
-  };
-
   const copyDonationCode = async (code: string) => {
     try {
       await Clipboard.setStringAsync(code);
@@ -1228,7 +1219,7 @@ export const DonationScreen: React.FC = () => {
     ...serverAttachments,
     ...(savedTrackingReceipt?.evidence ?? []).filter((item) => !serverAttachmentIds.has(item.id)),
   ];
-  const canManageTrackingResult = Boolean(trackingResult?.can_manage || trackingCapabilityAvailable);
+  const canManageTrackingResult = trackingResult?.can_manage === true;
   const canUploadTrackingEvidence = canManageTrackingResult;
   const hasPositiveQuantity = Object.values(quantities).some((value) => isPositiveQuantity(value));
   const hasInvalidQuantity = Object.entries(quantities).some(([itemId, value]) => {
@@ -1472,6 +1463,7 @@ export const DonationScreen: React.FC = () => {
       await Promise.all([
         fetchDrives(),
         loadRecentReceipts(),
+        activeTab === 'TRACKING' && trackingResult && !trackingLoading ? handleTrackDonation(trackingResult.id) : undefined,
       ]);
     } finally {
       setRefreshingScreen(false);
@@ -1635,6 +1627,8 @@ export const DonationScreen: React.FC = () => {
                 value={searchCode}
                 maxLength={37}
                 onChangeText={(value) => {
+                  trackingRequest.current++;
+                  setTrackingLoading(false);
                   setSearchCode(value);
                   setTrackingCodeError(donationQueryError(value));
                   setTrackingResult(null);
@@ -1856,8 +1850,13 @@ export const DonationScreen: React.FC = () => {
               </View>
 
               {/* BẢNG ĐỐI CHIẾU KIỂM ĐẾM CHI TIẾT */}
+              {trackingResult.receipt?.recount?.length ? (
+                <ReceiptRecount key={trackingResult.id} lines={trackingResult.receipt.recount} />
+              ) : null}
               <View style={styles.linesCard}>
-                <Text style={styles.linesSectionTitle}>CHI TIẾT KIỂM ĐẾM TỪNG LOẠI HIỆN VẬT</Text>
+                <Text style={styles.linesSectionTitle}>
+                  {trackingResult.receipt?.recount?.length ? 'BIÊN NHẬN BAN ĐẦU' : 'CHI TIẾT KIỂM ĐẾM TỪNG LOẠI HIỆN VẬT'}
+                </Text>
 
                 {trackingResult.receipt &&
                 trackingResult.receipt.lines &&
@@ -1892,7 +1891,7 @@ export const DonationScreen: React.FC = () => {
                             </Text>
                           </View>
                           <View style={styles.lineStatItem}>
-                            <Text style={styles.lineStatLabel}>Nhập kho:</Text>
+                            <Text style={styles.lineStatLabel}>Tiếp nhận:</Text>
                             <Text style={[styles.lineStatVal, { color: THEME.colors.success.main }]}>
                               {line.accepted_quantity != null ? formatNumberVN(line.accepted_quantity) : '--'}
                             </Text>
@@ -2038,6 +2037,7 @@ export const DonationScreen: React.FC = () => {
                 <TouchableOpacity
                   style={styles.recheckBtn}
                   onPress={() => handleTrackDonation(trackingResult.id)}
+                  disabled={trackingLoading}
                   activeOpacity={0.8}
                 >
                   <RefreshCw size={16} color={THEME.colors.primary.main} />

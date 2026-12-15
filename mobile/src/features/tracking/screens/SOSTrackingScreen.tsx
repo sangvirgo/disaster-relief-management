@@ -936,10 +936,21 @@ export const SOSTrackingScreen: React.FC = () => {
 
             <View style={styles.statusRow}>
               <Text style={styles.statusHeaderLabel}>Trạng thái hiện tại:</Text>
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} labelOverride={data.supply_pending && data.status === 'TRIAGED' ? 'Chờ giao bổ sung' : undefined} />
             </View>
 
-            {data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
+            {data.supply_pending ? (
+              <View style={styles.duplicateBox}>
+                <Text style={styles.duplicateTitle}>
+                  {data.status === 'IN_PROGRESS' ? 'Đội đang giao hàng bổ sung'
+                    : data.status === 'DISPATCHED' ? 'Đang điều phối đội giao hàng bổ sung'
+                    : 'Đang chờ giao hàng bổ sung'}
+                </Text>
+                <Text style={styles.duplicateText}>
+                  Hồ sơ vẫn mở. Nếu bạn đã di chuyển, hãy cập nhật vị trí nhận hàng.
+                </Text>
+              </View>
+            ) : data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
               <View style={styles.duplicateBox}>
                 <Text style={styles.duplicateTitle}>TIẾN ĐỘ ĐỘI CỨU HỘ:</Text>
                 <Text style={styles.duplicateText}>

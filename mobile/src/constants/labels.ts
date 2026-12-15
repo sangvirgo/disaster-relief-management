@@ -289,6 +289,10 @@ export function formatNoticeDisplay(notice: any): {
   const trackingCode = typeof payload.tracking_code === 'string' ? payload.tracking_code : '';
 
   const NOTICES_MAP: Record<string, { title: string; message: string; isUrgent?: boolean }> = {
+    MISSION_DECLINED: {
+      title: 'Đội đã từ chối nhiệm vụ',
+      message: 'Điều phối viên có thể phân công lại nhiệm vụ.',
+    },
     REPORTER_SAFE: {
       title: 'Người báo xác nhận đã an toàn',
       message: 'Hãy kiểm tra trạng thái nhiệm vụ trước khi tiếp tục di chuyển.',

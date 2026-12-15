@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { THEME } from '../../constants/theme';
 
-export const MOBILE_PAGE_SIZE = 20;
+export { LIST_PAGE_SIZE as MOBILE_PAGE_SIZE } from './ListNav';
 
 interface ListPaginationFooterProps {
   hasMore: boolean;
