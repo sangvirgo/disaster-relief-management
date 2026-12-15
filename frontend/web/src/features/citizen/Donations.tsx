@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../../api/useVisibleRefresh';
 import { ReceiptRecount, type RecountLine } from '../../components/ReceiptRecount';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { clearDonationCapability, readDonationCapability, resumeDeclaration, saveDonationCapability, type PendingDeclaration } from './donationSubmission';
@@ -263,6 +264,24 @@ export function Donations({ user }: { user: Me | null }) {
   const accountKey = user?.id ?? 'guest';
   useEffect(() => { setOwnedCursor(''); }, [accountKey, ownedSearchTerm, ownedStatus, setOwnedCursor]);
 
+  const [outdated, setOutdated] = useState(false);
+  const trackedId = trackingFor === accountKey && (view === 'donation' || showCreatedTracking) ? tracking?.id : undefined;
+  useVisibleRefresh(
+    trackedId && !loading ? accountKey + ':' + trackedId : null,
+    () => api<Tracking>('logistics', '/public/donations/' + encodeURIComponent(trackedId!), {
+      credentials: guestCredentials, headers: verifiedSecret ? { 'X-Donation-Secret': verifiedSecret } : {},
+    }),
+    next => {
+      if (next.id !== trackedId) return;
+      setOutdated(false);
+      if (next.status !== tracking?.status || next.receipt?.count_revision !== tracking?.receipt?.count_revision ||
+          JSON.stringify(next.receipt?.recount) !== JSON.stringify(tracking?.receipt?.recount)) {
+        setOwnedRevision(value => value + 1);
+      }
+      setTracking(next);
+    },
+    () => setOutdated(true),
+  );
   const previousAccountKey = useRef(accountKey);
   useEffect(() => {
     if (previousAccountKey.current === accountKey) return;
@@ -437,6 +456,7 @@ export function Donations({ user }: { user: Me | null }) {
   }
   async function lookupDonation(idValue: string, secretValue: string) {
     const version = ++lookupVersion.current;
+    setOutdated(false);
     const id = idValue.trim();
     let secret = secretValue.trim();
     if (!secret) {
@@ -626,6 +646,9 @@ export function Donations({ user }: { user: Me | null }) {
               <div><h2>Chi tiết đóng góp</h2><p>Mã phiếu đọc cho nhân viên kho <strong>{tracking.public_code}</strong></p></div>
               <StatusBadge status={tracking.status} />
             </div>
+            {outdated && <p role="status">Chưa cập nhật được phiếu. Dữ liệu đang hiển thị có thể đã thay đổi.</p>}
+            <button type="button" className="button secondary" disabled={loading}
+              onClick={() => void lookupDonation(tracking.id, verifiedSecret)}>Làm mới phiếu</button>
             <DonationLookupCode key={tracking.id} id={tracking.id} />
             <h3>Vật phẩm đã khai báo</h3>
             <div className="donation-declaration-table">

@@ -184,6 +184,7 @@ function page(rows: Array<Record<string, unknown> & TimeRow>, limit: number, fil
   const more = rows.length > limit;
   const last = items.at(-1);
   return {
+    positions: items.map(item => ({ at: item.cursor_at, cursor: encodeKeysetCursor([item.cursor_at], item.id, filters) })),
     items: items.map(({ cursor_at: _cursorAt, donor_phone: phone, ...row }) => ({
       ...row,
       ...(phone === undefined ? {} : { donor_phone: maskDonorPhone(String(phone)) }),

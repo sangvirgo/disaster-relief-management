@@ -137,7 +137,7 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 | Đăng nhập bị giới hạn | Dùng các tab đã đăng nhập sẵn; chờ 1 phút |
 | Đội trưởng không thấy đội | Dùng `doitruong1` (Đội xuồng cứu hộ 1) hoặc `doitruong5` (Cơ động Bắc) |
 
-Gộp nhóm SOS phải cùng chiến dịch và loại sự cố, hai SOS bất kỳ cách nhau tối đa 10 km đường chim bay (`C48_ROUTING_GROUP_DIAMETER_M`, từ 2026-12-13) và 15 km đường bộ, mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`GHEPDN0001` là P1; đừng gộp thêm P1).
+Gộp nhóm SOS phải cùng chiến dịch và loại sự cố, hai SOS bất kỳ cách nhau tối đa 8 km đường chim bay theo mặc định (`C48_ROUTING_GROUP_DIAMETER_M`), mỗi nhiệm vụ tối đa 5 SOS và chỉ một SOS P1 (`GHEPDN0001` là P1; đừng gộp thêm P1).
 
 # 6. Lỗi đã biết và cách né
 
@@ -217,7 +217,7 @@ Miền Trung: mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, 
 
 Bộ câu hỏi phản biện chi tiết theo từng luồng, kèm câu trả lời và chỗ code, nằm ở [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
 
-Phần này tóm tắt những chỗ dễ bị hỏi sâu, kèm file code để mở khi hội đồng muốn xem. Số liệu lấy từ code ngày 2026-12-15 (commit `096c57e`). Luật tính tuyến đầy đủ (tiếng Anh) nằm ở `docs/rule-routing.md`; riêng giới hạn 2 km trong tài liệu đó đã cũ, code hiện dùng 10 km.
+Phần này tóm tắt những chỗ dễ bị hỏi sâu, kèm file code để mở khi hội đồng muốn xem. Số liệu lấy từ code ngày 2026-12-15 (commit `096c57e`). Luật tính tuyến đầy đủ (tiếng Anh) nằm ở `docs/rule-routing.md`.
 
 **Câu trả lời gốc cho mọi câu hỏi "hệ thống có tự quyết không?":** không. Con người xác minh, chọn mức ưu tiên, chọn đội và chọn nhóm SOS. AI và các công thức chỉ đưa ra gợi ý hoặc sắp xếp thứ tự trong phạm vi người điều phối đã chọn.
 
@@ -290,8 +290,8 @@ Code: `response/src/missions/route-optimizer.ts` (`optimizeRoute`, `compareRoute
 **Giới hạn của một tuyến:**
 - 1–5 SOS, cùng chiến dịch và cùng loại sự cố, nhiều nhất 1 điểm kho.
 - Nhiều nhất **1 SOS P1**; vi phạm trả `409 ROUTE_GROUP_P1_LIMIT`.
-- Hai SOS bất kỳ cách nhau tối đa **10 km** đường chim bay (công thức haversine, `groupDiameterM`) và **15 km** đường bộ theo cả hai chiều.
-- Tổng quãng đường tối đa **50 km**; kho phải nằm trong bán kính **30 km**.
+- Hai SOS bất kỳ cách nhau tối đa **8 km** đường chim bay theo mặc định (công thức haversine, `groupDiameterM`).
+- Từng chặng được chọn phải đi được. Không giới hạn tổng quãng đường. Kho phải nằm trong bán kính **30 km** của yêu cầu hàng đầu tiên.
 - Mỗi điểm phải cách đường ô tô tối đa **1,5 km**, nếu không sẽ báo `ROUTE_POINT_UNREACHABLE`. Đoạn cuối được coi là đi bộ hoặc đi xuồng.
 
 **Dữ liệu đường đi:** OSRM `table` trả ma trận thời gian và quãng đường lái xe có hướng (đường một chiều không bị coi là hai chiều), bắt đầu từ **vị trí hiện tại của đội**. OSRM `route` vẽ đường theo thứ tự đã chọn. Mặc định gọi `https://router.project-osrm.org` (máy chủ công cộng, không cần khóa), đổi được bằng `C48_ROUTING_URL`. Code tự giãn cách khoảng 1,1 giây giữa hai lần gọi, thời gian chờ tối đa 20 giây.

@@ -101,7 +101,7 @@ function SupplyLines({ lines }: { lines: NonNullable<Supply['lines']> }) {
     {Number(line.reserved_quantity) > 0 && <strong>{amount(line.reserved_quantity)} {line.unit_name}</strong>}
     {Number(line.shortfall_quantity) > 0
       ? <em data-short>Thiếu {amount(line.shortfall_quantity)} {line.unit_name}</em>
-      : <em>Đủ</em>}
+      : <em>Đủ theo phiếu</em>}
   </li>)}</ul>;
 }
 
@@ -388,7 +388,7 @@ export function RoutedMissionPanel({
       </header>
       {view.on_behalf && (view.team?.contact_phone || view.team?.leader_phone) && (
         <div className="mission-team-call">
-          {!terminal && <span>Nếu đội chưa phản hồi, hãy gọi để xác minh tiến độ.</span>}
+          {view.status === 'OFFERED' && <span>Nếu đội chưa phản hồi, hãy gọi để xác minh tiến độ.</span>}
           {view.team.contact_phone && view.team.contact_phone !== view.team.leader_phone &&
             <a href={`tel:${view.team.contact_phone}`}>Gọi đội <strong>{view.team.contact_phone}</strong></a>}
           {view.team.leader_phone &&

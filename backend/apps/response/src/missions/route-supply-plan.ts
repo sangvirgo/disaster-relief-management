@@ -76,12 +76,9 @@ export async function planVisits(requests: RequestPoint[], stock: Inventory | nu
         if (error instanceof Error && error.message === 'ROUTE_NOT_FOUND') continue;
         throw error;
       }
-      // A goods-only visit must not select a token item from a nearby store when
-      // another reachable store can fulfil the entire basket at equal urgent ETA.
-      const short = points.some(p => p.needsPickup && !p.needs_rescue && p.coverage! < 1);
-      const bestShort = best?.stops.some(p => p.needsPickup && !p.needs_rescue && p.coverage! < 1);
-      if (best && (result.p1_arrival_s - best.result.p1_arrival_s ||
-          Number(short) - Number(bestShort) || compareRoutes(result, best.result)) >= 0) continue;
+      // Coverage is an estimate until the leader confirms quantities. The existing
+      // wait cost already charges for missing goods and the detour via this warehouse.
+      if (best && compareRoutes(result, best.result) >= 0) continue;
       const stops = result.order.map(index => points[index]!);
       const supplyPlan = w ? selectStock(stock, w.id, targets.map(t => t.request_id)) : null;
       best = { result, stops, supplyPlan };

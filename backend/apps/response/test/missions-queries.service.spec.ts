@@ -38,6 +38,14 @@ const coordinatorGrant = {
 };
 
 describe('MissionsQueriesService can_manage_mission', () => {
+  it('orders all missions newest first before pagination and uses stop priorities', async () => {
+    const queryLog: Array<[string, unknown[]]> = [];
+    await build({ queryLog, teams: [{ team_id: ledTeamId }] }).mine({ limit: 10 }, request);
+    const sql = queryLog.find(([text]) => text.includes('FROM mission m'))?.[0];
+    expect(sql).toContain('ORDER BY m.created_at DESC,m.id DESC LIMIT');
+    expect(sql).toContain('(m.created_at,m.id)<');
+    expect(sql).toContain('SELECT st.priority FROM mission_stop');
+  });
   it('returns mission-scoped external-team contact to engaged sub-coordinators without global TEAM_READ', async () => {
     const row = { ...missionRow(missionId, ledTeamId, 'ACTIVE', 'COORDINATOR'), campaign_id: 'campaign-a', external_contact_note: 'Liên hệ qua bộ đàm' };
     const grant = { role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: 'campaign-a', engaged: true };

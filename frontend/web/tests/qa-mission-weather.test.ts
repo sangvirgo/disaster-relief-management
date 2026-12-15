@@ -32,7 +32,8 @@ test('volunteer mission badge checks membership before requesting missions', () 
 test('volunteer team readiness uses the team busy flag without loading mission history', () => {
   const volunteer = source('../src/features/volunteer/Volunteer.tsx');
   assert.doesNotMatch(volunteer, /fetchAll<Mission>/);
-  assert.match(volunteer, /selectedTeam\.busy \? <p className="notice warning"/);
+  assert.match(volunteer, /selectedTeamCanBeManaged && selectedTeam\.busy && <p[^>]+>Đội đang có nhiệm vụ/);
+  assert.match(volunteer, /selectedTeam\.status === 'ACTIVE' && !selectedTeam\.busy && \([\s\S]*?toggleTeamAvailability\(selectedTeam\)/);
 });
 
 test('web delivery forms mark the note as required and explain when it is needed', () => {

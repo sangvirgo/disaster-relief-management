@@ -18,6 +18,7 @@ import { ReceiptCountForm } from './ReceiptCountForm';
 import { toast } from '../../components/toast';
 import { receiptReviewState } from './receiptReviewState';
 import { donationDisputeView } from './donationDisputeState';
+import { mergeReview } from './mergeReview';
 import { operationRecordKey } from './recordKey';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Tabs } from '../../components/ui/Tabs';
@@ -43,6 +44,7 @@ type Row = Record<string, unknown> & {
 };
 
 type List = {
+  positions?: { at: string; cursor: string }[];
   items?: Row[];
   cursor?: string | null;
   next_cursor?: string | null;
@@ -431,15 +433,8 @@ export function Operations({ page, user }: { page: string; user: Me }) {
           needReceipts ? api<List>('logistics', `/donation-deliveries?${receiptParams}`) : Promise.resolve<List>({ items: [] }),
           needDisputes ? api<List>('logistics', `/donation-disputes?${disputeParams}`) : Promise.resolve<List>({ items: [] }),
         ]);
-        const merged: Row[] = [
-          ...(receiptRes.items || []).map((item): Row => ({ ...item, _recordKind: 'receipt' })),
-          ...(disputeRes.items || []).map((item): Row => ({ ...item, _recordKind: 'dispute' })),
-        ].sort((a, b) => Date.parse(string(b.created_at || b.opened_at)) - Date.parse(string(a.created_at || a.opened_at)));
-        const nextR = receiptRes.next_cursor || (receiptRes.more ? receiptRes.cursor || null : null);
-        const nextD = disputeRes.next_cursor || (disputeRes.more ? disputeRes.cursor || null : null);
         return {
-          items: merged,
-          nextCursor: nextR || nextD ? JSON.stringify({ r: nextR, d: nextD }) : null,
+          ...mergeReview<Row>(receiptRes, disputeRes, parsedCursor, LIST_PAGE_SIZE),
           generatedAt: receiptRes.generated_at || disputeRes.generated_at || '',
         };
       }

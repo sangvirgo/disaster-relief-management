@@ -96,8 +96,8 @@ export function ItemCatalogPage({ user }: { user: Me }) {
     </section>
 
     {pages.loading && !pages.items.length && <Skeleton rows={5} label="Đang tải danh mục vật phẩm…" />}
-    {!pages.loading && !pages.error && !pages.items.length && (search || status ? <EmptyState title="Không có vật phẩm phù hợp" description="Không có vật phẩm nào khớp với bộ lọc hiện tại." /> : <EmptyState title="Chưa có vật phẩm" description="Danh mục vật phẩm chưa có dòng nào." />)}
-    {pages.items.length > 0 && <section className="card catalog-items__table-card">
+    {!pages.loading && !pages.error && pages.page === 0 && !pages.items.length && (search || status ? <EmptyState title="Không có vật phẩm phù hợp" description="Không có vật phẩm nào khớp với bộ lọc hiện tại." /> : <EmptyState title="Chưa có vật phẩm" description="Danh mục vật phẩm chưa có dòng nào." />)}
+    {(pages.items.length > 0 || pages.page > 0) && <section className="card catalog-items__table-card">
       <div className="operations-table-scroll" role="region" aria-label="Bảng vật phẩm" tabIndex={0}>
         <ResponsiveTable compact={[0, 4, -1]} className="operations-record-table catalog-items__table">
           <thead><tr><th scope="col">Vật phẩm</th><th scope="col">Nhóm hàng</th><th scope="col">Đơn vị</th><th scope="col">Từ khóa</th><th scope="col">Trạng thái</th><th scope="col">Ngày tạo</th><th scope="col" aria-label="Tùy chọn"></th></tr></thead>
@@ -114,6 +114,7 @@ export function ItemCatalogPage({ user }: { user: Me }) {
           </tr>)}</tbody>
         </ResponsiveTable>
       </div>
+      {!pages.loading && !pages.items.length && <p>Trang này không còn vật phẩm. Hãy quay về trang trước.</p>}
       <nav className="catalog-items__pager" aria-label="Phân trang vật phẩm">
         <span>Trang {pages.page + 1}</span>
         <Button variant="secondary" size="sm" disabled={pages.loading || pages.page === 0} onClick={pages.prev}>‹ Trang trước</Button>

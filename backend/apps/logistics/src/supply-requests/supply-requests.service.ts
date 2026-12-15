@@ -47,7 +47,7 @@ interface CommitmentTotals {
  *
  * create  — the team leader (or a coordinator on behalf) lists goods; the system confirms the SOS needs, picks one
  *           warehouse, reserves what it holds and gives a six-digit pickup code. No approval step.
- * handOver — warehouse staff type the team's code; the reserved goods are issued and counted as delivered to the SOS.
+ * handOver — warehouse staff type the team's code; the reserved goods are issued. Delivery is recorded at the SOS.
  * cancel  — the team, the coordinator or the warehouse cancels an open request; the reservation is released.
  * Expiry is handled by SupplyRequestExpiryService.
  */
@@ -197,7 +197,7 @@ export class SupplyRequestsService {
           targetOrder.indexOf(left.request_id) - targetOrder.indexOf(right.request_id) || left.item_id.localeCompare(right.item_id))) {
           const targetCycle = cycles.get(line.request_id);
           if (!targetCycle) throw new AppError('SUPPLY_TARGET_REQUIRED', { status: 409 });
-          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id, targetAdmissions.get(line.request_id)!);
+          const needId = await this.confirmNeed(manager, targetCycle.id, line, session.userId, id, targetAdmissions.get(line.request_id)!, !onBehalf);
           const reserve = shares.get(line)!;
           const commitmentId = reserve > 0n
             ? await this.reserve(manager, needId, line.item_id, warehouse.id, decimalFromUnits(reserve, line.scale), session.userId)
@@ -385,6 +385,7 @@ export class SupplyRequestsService {
     actorId: string,
     supplyRequestId: string,
     facts: CapFacts,
+    confirmedByLeader: boolean,
   ): Promise<string> {
     const rows = await manager.query(
       `SELECT id,item_id,requested_quantity::text,status,source,version,
@@ -410,7 +411,9 @@ export class SupplyRequestsService {
     const totals = await this.commitmentTotals(manager, need.id, line.scale);
     const requested = quantityUnits(need.requested_quantity, line.scale);
     const floor = totals.delivered + totals.reserved + totals.unsettled + line.units;
-    const next = requested > floor ? requested : floor;
+    // A leader confirms the remaining quantity, not a partial draw against an estimate.
+    // Retain all previously delivered, held and outstanding issues in the cycle total.
+    const next = confirmedByLeader || floor > requested ? floor : requested;
     if (next > requested) await assertNeedQuantityCap(manager, line.item_id, decimalFromUnits(next, line.scale), facts, need.estimated_quantity);
     if (next === requested && need.source !== 'ESTIMATED') return need.id;
     const before = await readNeed(manager, need.id);

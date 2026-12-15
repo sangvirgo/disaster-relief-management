@@ -1,3 +1,4 @@
+import { recountAdjustmentIds } from '../receipts/receipt-settlement';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -181,12 +182,13 @@ export class DriveQueriesService {
       `WITH contribution_lines AS (
          SELECT dd.id,dd.donor_name,declaration.public_display_name,
                 i.id AS item_id,i.name AS item_name,u.display_name AS unit_name,
-                SUM(sm.delta_on_hand)::text AS accepted_quantity,MAX(sm.created_at) AS posted_at
+                SUM(sm.delta_on_hand)::text AS accepted_quantity,MAX(sm.created_at) FILTER (WHERE sm.receipt_id=r.id) AS posted_at
            FROM donation_delivery dd
            JOIN LATERAL (SELECT public_display_name FROM donation_declaration
                           WHERE delivery_id=dd.id ORDER BY revision DESC LIMIT 1) declaration ON true
            JOIN donation_receipt r ON r.delivery_id=dd.id
-           JOIN stock_movement sm ON sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+           JOIN stock_movement sm ON ((sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE'))
+             OR sm.adjustment_id IN (${recountAdjustmentIds('r.id')}))
            JOIN stock_balance sb ON sb.id=sm.balance_id
            JOIN item i ON i.id=sb.item_id
            JOIN unit u ON u.code=i.unit_code
@@ -297,7 +299,8 @@ export class DriveQueriesService {
          JOIN unit u ON u.code=i.unit_code
          LEFT JOIN donation_delivery dd ON dd.drive_id=di.drive_id
          LEFT JOIN donation_receipt r ON r.delivery_id=dd.id
-         LEFT JOIN stock_movement sm ON sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
+         LEFT JOIN stock_movement sm ON ((sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE'))
+             OR sm.adjustment_id IN (${recountAdjustmentIds('r.id')}))
            AND EXISTS (SELECT 1 FROM stock_balance sb WHERE sb.id=sm.balance_id AND sb.item_id=di.item_id)
         WHERE di.drive_id=ANY($1::uuid[])
         GROUP BY di.drive_id,di.item_id,i.name,t.display_name,u.code,u.display_name,u.scale,di.target_quantity,di.acceptance_note

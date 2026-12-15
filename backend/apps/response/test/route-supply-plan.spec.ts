@@ -51,9 +51,14 @@ describe('V2 pickup and rescue planning', () => {
     const plan = await planVisits([{ ...aid, priority: 'P1' }, rescue], stock(['C'], warehouse(300)), false, table);
     expect(plan.stops.map(p => p.id)).toEqual(['B','W300','C']);
   });
-  it('prefers a warehouse covering aggregate demand to a nearer partial one', async () => {
+  it('takes partial stock when the complete warehouse imposes a long detour', async () => {
     const plan = await planVisits([aid, sos('D', 360, 'P2', false)], stock(['C','D'], warehouse(30, 2), warehouse(1700)), false, table);
-    expect(plan.supplyPlan?.warehouse.id).toBe('W1700');
+    expect(plan.supplyPlan?.warehouse.id).toBe('W30');
+    expect(plan.stops.filter(p => p.needsPickup).map(p => p.coverage)).toEqual([0.5, 0.5]);
+  });
+  it('takes complete stock when the extra time is less than the shortage cost', async () => {
+    const plan = await planVisits([aid, sos('D', 360, 'P2', false)], stock(['C','D'], warehouse(30, 2), warehouse(400)), false, table);
+    expect(plan.supplyPlan?.warehouse.id).toBe('W400');
     expect(plan.supplyPlan?.warehouse).not.toHaveProperty('available');
   });
   it('does not create an empty goods-only trip', async () => {

@@ -106,32 +106,12 @@ describe('bounded, priority-aware road routing', () => {
       ),
     ).toThrow('ROUTE_NOT_FOUND');
   });
-  it('rejects an excessive directed pair distance and respects the total road bound', () => {
-    const points = [point('a'), point('b')];
-    expect(optimizeRoute(points, matrix([
-      [0, 1, 1],
-      [1, 0, 727],
-      [1, 1500, 0],
-    ])).order).toEqual([0, 1]);
-    expect(() =>
-      optimizeRoute(
-        points,
-        matrix([
-          [0, 1, 1],
-          [1, 0, 727],
-          [1, 1501, 0],
-        ]),
-      ),
-    ).toThrow('ROUTE_GROUP_TOO_WIDE');
-    expect(() =>
-      optimizeRoute(
-        [point('a')],
-        matrix([
-          [0, 100],
-          [100, 0],
-        ]),
-        500,
-      ),
-    ).toThrow('ROUTE_NOT_FOUND');
+  it('ignores an unused one-way gap and accepts long road detours', () => {
+    const points = [point('a','P1'), point('b')];
+    const plan = optimizeRoute(points, matrix([[0, 100, 1], [null, 0, 5100], [null, null, 0]]));
+    expect(plan.order).toEqual([0, 1]);
+    expect(plan.distance_m).toBe(52000);
+    expect(() => optimizeRoute(points, matrix([[0, 1, 1], [1, 0, null], [1, 1, 0]])))
+      .toThrow('ROUTE_NOT_FOUND');
   });
 });

@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../../api/useVisibleRefresh';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { Button } from '../../components/ui/Button';
 import { BackLink } from '../../components/BackLink';
@@ -428,6 +429,29 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
     setEvidencePending(false);
     setEvidenceUnsent(false);
   }, [missionId]);
+
+  useVisibleRefresh(
+    !busy && !loading && !missionId && (isTeam || noTeam === true) && !listSearch && !cursor
+      ? [currentUserId, page, selectedTeam?.id, revision].join(':') : null,
+    () => api<{ items: Team[] }>('response', '/teams?' + new URLSearchParams({
+      limit: String(LIST_PAGE_SIZE), member_user_id: currentUserId,
+    })),
+    ({ items: teams }) => {
+      const current = teams.find(team => team.id === selectedTeam?.id);
+      if (selectedTeam && !current) {
+        if (sharingTeamId === selectedTeam.id) onToggleSharing?.(selectedTeam.id);
+        setSelectedTeam(null);
+        setAddMemberOpen(false);
+        setCanManageTeam(false);
+        setManageableTeamIds(new Set());
+        setTeamPoint(null);
+      }
+      if (noTeam !== !teams.length || (selectedTeam && !current) ||
+          (current && current.version !== selectedTeam?.version)) {
+        setRevision(value => value + 1);
+      }
+    },
+  );
 
   // Load list of missions or teams
   useEffect(() => {
@@ -1031,7 +1055,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
               <thead>
                 <tr>
                   <th scope="col">Mã nhiệm vụ</th>
-                  <th scope="col">Mức ưu tiên</th>
+                  <th scope="col" title="Mức cao nhất trong các điểm SOS còn lại. Khi kết thúc, dùng mức cao nhất của cả tuyến.">Ưu tiên nhiệm vụ</th>
                   <th scope="col">Nhiệm vụ</th>
                   <th scope="col">Đội cứu hộ</th>
                   <th scope="col">Trạng thái</th>
@@ -1054,7 +1078,8 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     <td>
                       <strong>{mission.category ? label(mission.category) : 'Chưa có loại sự cố'}</strong>
                       {mission.mission_kind && <small className="mission-table-kind">{label(mission.mission_kind)}</small>}
-                      {(mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
+                      {mission.mission_kind !== 'DELIVERY' && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) &&
+                        (mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
                     </td>
                     <td><span className="mission-table-team">{mission.team.name}</span></td>
                     <td className="mission-status-cell"><span className={`chip mission-status mission-status-${mission.status.toLowerCase()}`}>{label(mission.status)}</span></td>
@@ -1100,14 +1125,14 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                       </span>
                       {selectedTeamCanBeManaged && <div className="team-header-actions">
                         <span className="chip team-leader-badge">Bạn đang quản lý đội này</span>
-                      {selectedTeam.status === 'ACTIVE' && selectedTeam.availability === 'AVAILABLE' && (
+                      {selectedTeam.status === 'ACTIVE' && !selectedTeam.busy && (
                         <button
                           type="button"
-                          className="button danger team-header-pause"
+                          className={selectedTeam.availability === 'AVAILABLE' ? 'button danger team-header-pause' : 'button primary'}
                           disabled={busy || teamLoading}
                           onClick={() => toggleTeamAvailability(selectedTeam)}
                         >
-                          Chuyển sang Tạm ngưng
+                          {selectedTeam.availability === 'AVAILABLE' ? 'Chuyển sang Tạm ngưng' : 'Chuyển sang Sẵn sàng'}
                         </button>
                       )}
                       </div>}
@@ -1167,11 +1192,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   )}
                   {teamDetailTab === 'overview' && (
                     <div className="volunteer-team-panel-content">
-                      {selectedTeamCanBeManaged && selectedTeam.status === 'ACTIVE' && selectedTeam.availability !== 'AVAILABLE' && (
-                        selectedTeam.busy ? <p className="notice warning">Đội còn nhiệm vụ đang hoạt động hoặc chờ nhận. Hãy xử lý nhiệm vụ đó trước.</p>
-                          : <button type="button" className="button primary" disabled={busy || teamLoading}
-                            onClick={() => toggleTeamAvailability(selectedTeam)}>Chuyển sang Sẵn sàng</button>
-                      )}
+                      {selectedTeamCanBeManaged && selectedTeam.busy && <p className="muted team-availability-help">Đội đang có nhiệm vụ. Hãy hoàn thành nhiệm vụ trước khi thay đổi trạng thái.</p>}
                       {!selectedTeamCanBeManaged && <p className="muted">Chỉ trưởng đội mới có thể thay đổi trạng thái sẵn sàng.</p>}
                     </div>
                   )}
@@ -1183,7 +1204,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                       </div>
                       {selectedTeamCanBeManaged && selectedTeam.reporting_mode === 'APP' && selectedTeam.status === 'ACTIVE' ? <>
                         {onToggleSharing && <div className="team-sharing-control">
-                          <div className="team-sharing-control__intro"><strong>{sharingTeamId === selectedTeam.id ? 'Đang chia sẻ GPS' : 'Chia sẻ GPS tự động'}</strong><small>Gửi mỗi 2 phút khi bật và giữ tab này mở. Có thể dừng bất kỳ lúc nào.</small></div>
+                          <div className="team-sharing-control__intro"><strong>{sharingTeamId === selectedTeam.id ? 'Đã bật tự động cập nhật GPS' : 'Chia sẻ GPS tự động'}</strong><small>Gửi mỗi 2 phút khi bật và giữ tab này mở. Có thể dừng bất kỳ lúc nào.</small></div>
                           <button type="button" className={`button ${sharingTeamId === selectedTeam.id ? 'secondary' : ''}`}
                             onClick={() => onToggleSharing(selectedTeam.id)}>
                             {sharingTeamId === selectedTeam.id ? 'Dừng chia sẻ vị trí' : 'Bắt đầu chia sẻ vị trí'}

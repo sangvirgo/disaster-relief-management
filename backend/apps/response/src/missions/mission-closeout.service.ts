@@ -32,7 +32,7 @@ export class MissionCloseoutService {
         return `${hash.slice(0,8)}-${hash.slice(8,12)}-5${hash.slice(13,16)}-8${hash.slice(17,20)}-${hash.slice(20,32)}`;
       };
       try {
-        let [row] = await this.db.query('SELECT id,status,version,work_cycle FROM assistance_request WHERE id=$1', [requestId]);
+        let [row] = await this.db.query('SELECT id,status,version,work_cycle,needs_rescue FROM assistance_request WHERE id=$1', [requestId]);
         if (!row || Number(row.work_cycle) !== Number(stop.work_cycle))
           throw new AppError('VERSION_CONFLICT', { status: 409 });
         if (stop.deferred_supply && !['CLOSED', 'RESOLVED', 'RESOLVING'].includes(row.status)) {
@@ -41,11 +41,13 @@ export class MissionCloseoutService {
           continue;
         }
         if (!['CLOSED', 'RESOLVED', 'RESOLVING'].includes(row.status)) {
+          // A follow-up delivery can belong to either a rescue or a goods-only SOS.
+          const basis = row.needs_rescue === false ? 'SUPPLY_ONLY' : 'RESCUE_COMPLETED';
           await this.resolutions.resolve(requestId, {
-            expected_version: Number(row.version), outcome_basis: 'RESCUE_COMPLETED',
+            expected_version: Number(row.version), outcome_basis: basis,
             resolution_reason: 'Điều phối viên kết thúc xử lý nhiệm vụ, xác nhận kết quả tại SOS: ' + (stop.outcome_note || 'Đã hoàn thành hỗ trợ.'),
             close_after_resolution: true,
-          }, commandKey('resolve:RESCUE_COMPLETED'), request);
+          }, commandKey('resolve:' + basis), request);
           [row] = await this.db.query('SELECT id,status,version,work_cycle FROM assistance_request WHERE id=$1', [requestId]);
         }
         if (row.status === 'RESOLVED') {

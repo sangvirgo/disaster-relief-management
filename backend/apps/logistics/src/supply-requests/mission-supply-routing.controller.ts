@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { adoptCycleCampaigns } from '../fulfillment-cycles/cycle-campaign-adoption';
 import {extractNeedLines} from '../need-extraction/need-extraction.logic';
 import {loadExtractionCatalog,loadExtractionNorms} from '../need-extraction/need-extraction.repository';
 import {lockCycle,persistEstimateBatch} from '../needs/need-estimate-batch';
@@ -56,7 +57,7 @@ export class MissionSupplyRoutingController {
           });
         }
       }
-      const rows = (await this.db.query(
+      const loadNeeds = async () => (await this.db.query(
         `SELECT n.item_id,n.source,u.scale,(n.requested_quantity-coalesce(sum(cm.delivered_quantity),0)
           -coalesce(sum(cm.quantity-cm.released_quantity-cm.issued_quantity),0))::text AS quantity
         FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id JOIN item i ON i.id=n.item_id JOIN unit u ON u.code=i.unit_code
@@ -65,6 +66,12 @@ export class MissionSupplyRoutingController {
         GROUP BY n.id,u.code ORDER BY n.item_id`,
         [target.request_id, target.work_cycle, dto.campaign_id],
       )) as { item_id: string; source: string; scale: number; quantity: string }[];
+      let rows = await loadNeeds();
+      // A proposal may predate campaign attachment. Apply the same guarded adoption as
+      // lockCycle before the background sweep has had a chance to copy the campaign.
+      if (!rows.length && await adoptCycleCampaigns(this.db, [{ ...target, campaign_id: dto.campaign_id }])) {
+        rows = await loadNeeds();
+      }
       if (!rows.length)
         throw new AppError('SUPPLY_NEEDS_UNCONFIRMED', {
           status: 409,

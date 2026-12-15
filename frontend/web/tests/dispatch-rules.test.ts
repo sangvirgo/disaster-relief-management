@@ -32,8 +32,13 @@ test('detects completed missions in the current cycle so a failed earlier missio
 
 test('blocks a clearly too wide pair', () => {
   const at = (latitude: number) => ({ approx_location: { latitude, longitude: 106.7 } });
-  assert.equal(tooFarToGroup([at(10.77)], at(10.785)), false);
-  assert.equal(tooFarToGroup([at(10.755), at(10.77)], at(10.785)), true);
+  assert.equal(tooFarToGroup([at(10.77)], at(10.785), 2000), false);
+  assert.equal(tooFarToGroup([at(10.755), at(10.77)], at(10.785), 2000), true);
+});
+
+test('uses the API diameter even if the anchor has no rounded coordinates', () => {
+  assert.equal(tooFarToGroup([{}], { distance_m: 8001 }, 8000), true);
+  assert.equal(tooFarToGroup([{}], { distance_m: 8001 }, 10000), false);
 });
 
 test('quick fill skips additional P1 stops and can still fill non-P1 slots', () => {

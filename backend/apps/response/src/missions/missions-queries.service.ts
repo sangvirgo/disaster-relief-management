@@ -46,6 +46,12 @@ interface MissionRow extends Record<string, unknown> {
   fallback_beneficiary_contact_phone?: string | null;
 }
 
+// Keep the request's original priority in its history. The mission badge follows
+// the highest-priority outstanding visit, falling back to the original route after completion.
+const missionPrioritySql = `COALESCE((SELECT st.priority FROM mission_stop st
+  WHERE st.mission_id=m.id AND st.kind='SOS' AND st.priority IS NOT NULL
+  ORDER BY (st.status IN ('COMPLETED','FAILED','CANCELLED')), st.priority, st.sequence LIMIT 1), r.priority)`;
+
 function missionView(row: MissionRow, includeContacts: boolean, canManageMission: boolean): Record<string, unknown> {
   const facts = asObject(row.approved_facts);
   const people = facts.people_affected ?? row.fallback_people_affected;
@@ -183,13 +189,11 @@ export class MissionsQueriesService {
     const filters = filtersHash(session.grants, session.userId, query, 'missions/mine');
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     const limit = query.limit ?? 50;
-    const newestFirst = query.view === 'history';
-    const cursorOp = newestFirst ? '<' : '>';
-    const orderSql = newestFirst ? 'm.created_at DESC,m.id DESC' : 'm.created_at,m.id';
+    // Sort before pagination so newly offered work stays on the first page.
     const rows = await this.dataSource.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,r.priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,${missionPrioritySql} AS priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
@@ -208,12 +212,12 @@ export class MissionsQueriesService {
            AND current_event.request_id=m.request_id AND r.work_cycle=m.work_cycle
          JOIN team_member tm ON tm.team_id=m.team_id AND tm.user_id=$1 AND tm.left_at IS NULL
         WHERE m.team_id=ANY($2::uuid[])
-          AND ($3::timestamptz IS NULL OR (m.created_at,m.id)${cursorOp}($3::timestamptz,$4::uuid))
+          AND ($3::timestamptz IS NULL OR (m.created_at,m.id)<($3::timestamptz,$4::uuid))
           AND ($6::text[] IS NULL OR m.status=ANY($6::text[]))
           AND ($7::text IS NULL OR r.tracking_code ILIKE $7 ESCAPE '!' OR t.name ILIKE $7 ESCAPE '!' OR m.id::text ILIKE $7 ESCAPE '!')
           AND ($8::timestamptz IS NULL OR m.created_at >= $8::timestamptz)
           AND ($9::timestamptz IS NULL OR m.created_at < $9::timestamptz)
-        ORDER BY ${orderSql} LIMIT $5`,
+        ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
       [session.userId, teamIds, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1,
         query.status ? [query.status] : query.view && query.view !== 'all' ? [...MISSION_VIEW_STATUSES[query.view]] : null,
         searchPattern(query.q), query.from ?? null, query.to ?? null],
@@ -326,7 +330,7 @@ export class MissionsQueriesService {
     const rows = await queryable.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,r.priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,${missionPrioritySql} AS priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,

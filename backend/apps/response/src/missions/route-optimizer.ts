@@ -33,7 +33,7 @@ export function groupDiameterM(points: Pick<RoutePoint, 'latitude' | 'longitude'
 }
 
 /** Matrix index 0 is the actual team origin; stops are indices 1..n. Never symmetrize one-way roads. */
-export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRouteM = 50_000, maxPairRoadM = 15_000) {
+export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix) {
   if (
     points.filter((p) => p.kind === 'SOS').length > 5 ||
     points.filter((p) => p.kind === 'WAREHOUSE').length > 1 ||
@@ -42,13 +42,7 @@ export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRoute
     (points.some((p) => p.needsPickup) && !points.some((p) => p.kind === 'WAREHOUSE'))
   )
     throw new Error('ROUTE_GROUP_INVALID');
-  for (let i = 0; i < points.length; i++)
-    for (let j = i + 1; j < points.length; j++) {
-      if (points[i]!.kind !== 'SOS' || points[j]!.kind !== 'SOS') continue;
-      const forward = matrix.distances[i + 1]?.[j + 1];
-      const backward = matrix.distances[j + 1]?.[i + 1];
-      if (forward == null || backward == null || Math.max(forward, backward) > maxPairRoadM) throw new Error('ROUTE_GROUP_TOO_WIDE');
-    }
+  // Only a leg actually used by this permutation must be reachable.
   let best: RouteResult | undefined;
   const warehouse = points.findIndex(p => p.kind === 'WAREHOUSE');
   const urgent = (p: RoutePoint) => p.kind === 'SOS' && p.needs_rescue !== false &&
@@ -75,7 +69,7 @@ export function optimizeRoute(points: RoutePoint[], matrix: RoadMatrix, maxRoute
       const travel = matrix.durations[from]?.[index + 1];
       const metres = matrix.distances[from]?.[index + 1];
       if (travel == null || metres == null || !Number.isFinite(travel) || !Number.isFinite(metres) ||
-        travel < 0 || metres < 0 || distance + metres > maxRouteM) continue;
+        travel < 0 || metres < 0) continue;
       const arrival = duration + travel;
       const weight = ({ P1: 8, P2: 4, P3: 2, P4: 1 }[point.priority ?? ''] ?? 1)
         * Math.sqrt(Math.max(1, point.people_affected ?? 1));

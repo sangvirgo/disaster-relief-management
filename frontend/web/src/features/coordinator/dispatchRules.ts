@@ -27,9 +27,10 @@ export function blockedBySecondP1(group: Prioritized[], candidate: Prioritized) 
 }
 
 // Suggestion coordinates are rounded to three decimals, so allow for that error; the server remains authoritative.
-const MAX_APPROX_PAIR_M = 2_000 + 160;
+const ROUNDING_MARGIN_M = 160;
 
-export function tooFarToGroup(selected: { approx_location?: Point }[], candidate: { approx_location?: Point }): boolean {
+export function tooFarToGroup(selected: { approx_location?: Point }[], candidate: { approx_location?: Point; distance_m?: number }, limitM: number): boolean {
+  if (candidate.distance_m != null && candidate.distance_m > limitM) return true;
   const to = candidate.approx_location;
   if (!to) return false;
   const rad = Math.PI / 180;
@@ -38,6 +39,6 @@ export function tooFarToGroup(selected: { approx_location?: Point }[], candidate
     const h =
       Math.sin(((to.latitude - from.latitude) * rad) / 2) ** 2 +
       Math.cos(from.latitude * rad) * Math.cos(to.latitude * rad) * Math.sin(((to.longitude - from.longitude) * rad) / 2) ** 2;
-    return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h))) > MAX_APPROX_PAIR_M;
+    return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h))) > limitM + ROUNDING_MARGIN_M;
   });
 }

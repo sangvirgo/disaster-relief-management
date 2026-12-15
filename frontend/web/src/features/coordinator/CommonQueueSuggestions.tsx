@@ -1,7 +1,8 @@
+import { DetailSurface } from '../../components/DetailSurface';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { LocationPicker } from '../../maps/LocationPicker';
 import { Dropdown } from '../../components/ui/Dropdown';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Pager } from '../../components/ui/Pager';
@@ -101,6 +102,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
   const [search, setSearch] = useState('');
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [clusterCursor, setClusterCursor, previousClusters, clusterPage] = useCursorNav<string>('');
+  const [comparisonId, setComparisonId] = useState<string | null>(null);
   const [choice, setChoice] = useState<Record<string, string>>({});
   useEffect(() => { setClusterCursor(''); }, [revision, filter, search, setClusterCursor]);
   const [mapFocus, setMapFocus] = useState<{ id: string; nonce: number } | null>(null);
@@ -111,6 +113,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
   const [searchPoint, setSearchPoint] = useState<{ lat: number; lng: number; nonce: number } | null>(null);
   const [draftCenter, setDraftCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [draftRadius, setDraftRadius] = useState(NEW_CAMPAIGN_RADIUS_M);
+  const draftNameInput = useRef<HTMLInputElement>(null);
   const [draftName, setDraftName] = useState('');
   const [pendingAdjustment, setPendingAdjustment] = useState(false);
 
@@ -284,6 +287,13 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
     setError(''); setMessage('');
     setAreaAnimation({ kind: 'draft', name, center: position, fromRadiusM: 0, toRadiusM: radiusM, nonce: Date.now() });
   }
+  function createAtSos(item: SuggestionRequest) {
+    startCreateAt(`SOS ${item.tracking_code}`, item.location);
+    requestAnimationFrame(() => {
+      draftNameInput.current?.focus({ preventScroll: true });
+      draftNameInput.current?.scrollIntoView({ block: 'center' });
+    });
+  }
   function startAdjust(id: string) {
     const campaign = data?.campaigns.find((item) => item.id === id);
     if (!campaign) { setEditMode(null); return; }
@@ -344,6 +354,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
 
   if (loading && !data) return <p role="status">Đang tải bản đồ chiến dịch…</p>;
   const requests = data?.requests ?? [];
+  const comparison = requests.find(item => item.id === comparisonId);
 
   return (
     <section className="card common-queue-suggestions">
@@ -410,7 +421,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
                 : 'Kéo ✥ để di chuyển, kéo ↔ để đổi bán kính.'}
             </p>
             {editMode.kind === 'create' && <label>Tên chiến dịch
-              <input value={draftName} maxLength={200} onChange={(event) => setDraftName(event.target.value)} placeholder="Ví dụ: Cứu trợ lũ Hải Phòng" />
+              <input ref={draftNameInput} value={draftName} maxLength={200} onChange={(event) => setDraftName(event.target.value)} placeholder="Ví dụ: Cứu trợ lũ Hải Phòng" />
             </label>}
             {editMode.kind === 'adjust' && <label>Bán kính (m)
               <input type="number" min={500} max={MAX_RADIUS_M} step={500} value={draftRadius}
@@ -486,18 +497,17 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             ))}
           </div>
         </ListFilters>
-        {data && ((data.supply_need_total ?? 0) > 0 || conflictsOnPage.length > 0) && <div className="notice" role="status">
-          <p>Gắn SOS vào chiến dịch theo gợi ý bên dưới.
-            {(data.supply_need_total ?? 0) > 0 && <> Có {data.supply_need_total} SOS cần hàng.</>}
-            {conflictsOnPage.length > 0 && <> Có {conflictsOnPage.length} SOS trùng vùng trên trang này.</>}
-          </p>
-          {conflictsOnPage.length > 1 && <section><h3 className="section-heading">Gắn nhanh SOS trùng vùng</h3>
-            <p>Mỗi SOS sẽ được gắn vào chiến dịch có tâm gần nhất trong các vùng trùng.</p>
-            <button type="button" className="button secondary" disabled={busy} onClick={() => void attachConflictsBySuggestion()}>Gắn {conflictsOnPage.length} SOS theo gợi ý</button>
-          </section>}
+        {data && ((data.supply_need_total ?? 0) > 0 || conflictsOnPage.length > 0) && <div className="suggestion-summary">
+          <div role="status">
+            {(data.supply_need_total ?? 0) > 0 && <span>Toàn bộ hàng đợi có <strong>{data.supply_need_total} SOS</strong> cần hàng.</span>}
+            {conflictsOnPage.length > 0 && <span><strong>{conflictsOnPage.length} SOS</strong> trùng vùng trên trang này.</span>}
+          </div>
+          {conflictsOnPage.length > 1 && <button type="button" className="button secondary" disabled={busy}
+            title="Gắn từng SOS vào chiến dịch có tâm gần nhất trong các vùng trùng"
+            onClick={() => void attachConflictsBySuggestion()}>Gắn {conflictsOnPage.length} SOS vào vùng gần nhất</button>}
         </div>}
-        {data && requests.length === 0 && <p className="empty">Không còn SOS nào cần quyết định chiến dịch.</p>}
-        {requests.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 4]} className="workspace-table suggestion-table">
+        {data && requests.length === 0 && <p className="empty">{search || filter ? 'Không có SOS phù hợp. Hãy thử xóa bộ lọc.' : 'Không còn SOS nào cần quyết định chiến dịch.'}</p>}
+        {requests.length > 0 && <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 4]} className="workspace-table suggestion-table">
         <thead><tr><th scope="col">Mã SOS</th><th scope="col">Ưu tiên</th><th scope="col">Tình trạng vùng</th><th scope="col">Chiến dịch gần nhất</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{requests.map((item) => {
           const nearest = item.nearest_campaign;
@@ -512,43 +522,79 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
           };
           const options = [...attachTargets].sort((a, b) =>
             Number(candidates.has(b.id)) - Number(candidates.has(a.id)) || distance(a.id) - distance(b.id));
-          const savedTarget = choice[item.id] ?? options[0]?.id ?? '';
-          const visibleOptions = options;
-          const selectedTarget = visibleOptions.some((target) => target.id === savedTarget) ? savedTarget : '';
+          const selectedTarget = options.find(target => target.id === choice[item.id]) ?? options[0];
+          const comparisonCount = item.campaign_match_state === 'CONFLICT' ? rankCandidates(item).length : 0;
           return <tr className={highlight === item.id ? 'is-highlighted' : ''} key={item.id} id={`sos-suggestion-${item.id}`}>
             <th scope="row"><button type="button" className="suggestion-code-link" title="Xem vị trí SOS trên bản đồ"
               onClick={() => { setSelectedCampaignId(null); cancelEdit(); setHighlight(item.id); setConflictFocus(item.campaign_match_state === 'CONFLICT' ? item.candidate_campaign_ids : null); setMapFocus({ id: item.id, nonce: Date.now() }); }}>{item.tracking_code}</button>
+              <span className="suggestion-mobile-state">
+                {item.priority && <strong>{item.priority} · </strong>}
+                {STATE_VI[item.campaign_match_state] ?? 'Cần phân vùng'}
+              </span>
             </th>
-            <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null} /></td>
+            <td>{item.priority ? <PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4'} /> : <span className="muted">—</span>}</td>
             <td><div className="suggestion-table__tags">
               <Badge tone={item.campaign_match_state === 'CONFLICT' ? 'danger' : 'warning'} kind="meta">{STATE_VI[item.campaign_match_state] ?? 'Cần phân vùng'}</Badge>
               {item.needs_relief_supplies && <Badge tone="info" kind="meta">Cần hàng cứu trợ</Badge>}
             </div></td>
-            <td className="suggestion-table__nearest"><strong>{nearest?.name || 'Chưa có chiến dịch'}</strong>
+            <td className="suggestion-table__nearest"><strong title={nearest?.name}>{nearest?.name || 'Chưa có chiến dịch'}</strong>
               {nearest && <small>Cách {km(nearest.distance_m)} km</small>}
-              {item.campaign_match_state === 'CONFLICT' && rankCandidates(item).length > 0 && <details className="suggestion-comparison"><summary>So sánh {candidates.size} vùng</summary>
-                <div className="workspace-table-scroll"><ResponsiveTable compact={[0, 2, 5]} className="workspace-table"><thead><tr><th>Chiến dịch</th><th>Km</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead><tbody>
-                {rankCandidates(item).map((candidate,index) => { const load=loadById.get(candidate.id); return <tr key={candidate.id}>
-                  <th scope="row">{targetName(candidate.id)}{index === 0 && <small>Gợi ý · tâm gần nhất</small>}</th><td>{Number.isFinite(candidate.distance) ? km(candidate.distance) : '—'}</td><td>{load?.open ?? '—'}</td><td>{load?.coordinators ?? '—'}</td><td className={load?.overdue ? 'field-error' : ''}>{load?.overdue ?? '—'}</td>
-                  <td><button type="button" className="button secondary" disabled={busy} onClick={() => void attach(item,candidate.id)}>Gắn vào đây</button></td>
-                </tr>; })}</tbody></ResponsiveTable></div>
-              </details>}
+              {comparisonCount > 1 && <button type="button" className="suggestion-compare-link"
+                aria-haspopup="dialog" onClick={() => setComparisonId(item.id)}>So sánh {comparisonCount} vùng</button>}
+              {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy}
+                className="suggestion-compare-link" aria-label={`Mở rộng vùng ${nearest.name} đến ${km(nearest.suggested_radius_m)} km`}
+                onClick={() => void expandArea(nearestCampaign, nearest.suggested_radius_m)}>
+                Mở rộng đến {km(nearest.suggested_radius_m)} km
+              </button>}
             </td>
             <td className="suggestion-table__actions">
-              {selectedTarget && <button type="button" className="button primary" disabled={busy} onClick={() => void attach(item, selectedTarget)}>Gắn vào {targetName(selectedTarget)}</button>}
-              {!selectedTarget && <span className="muted">Chưa có chiến dịch để gắn.</span>}
-              <section className="suggestion-table__alternatives"><h3 className="section-heading">Khác</h3>
-                <label>Chọn chiến dịch khác
-                  <Dropdown aria-label={`Chiến dịch để gắn ${item.tracking_code}`} value={selectedTarget} disabled={busy} onChange={event => setChoice(current => ({ ...current, [item.id]: event.target.value }))}>
-                    <option value="">Chọn chiến dịch…</option>{visibleOptions.map(target => <option key={target.id} value={target.id}>{candidates.has(target.id) ? 'Trong vùng · ' : ''}{target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}</option>)}
+              <div className="suggestion-table__attach">
+                {selectedTarget ? <>
+                  <Dropdown title={selectedTarget.name} aria-label={`Chiến dịch để gắn ${item.tracking_code}, đang chọn ${selectedTarget.name}`}
+                    value={selectedTarget.id} disabled={busy}
+                    onChange={event => setChoice(current => ({ ...current, [item.id]: event.target.value }))}>
+                    {options.map(target => <option key={target.id} value={target.id}>
+                      {target.name}{Number.isFinite(distance(target.id)) ? ` · ${km(distance(target.id))} km` : ''}{candidates.has(target.id) ? ' · Trong vùng' : ''}
+                    </option>)}
                   </Dropdown>
-                </label>
-                <button type="button" disabled={busy} onClick={() => startCreateAt(`SOS ${item.tracking_code}`, item.location)}>Tạo chiến dịch tại đây</button>
-                {canExpand && nearestCampaign && nearest && <button type="button" disabled={busy} onClick={() => void expandArea(nearestCampaign, nearest.suggested_radius_m)}>Mở rộng vùng {nearest.name} đến {km(nearest.suggested_radius_m)} km</button>}
-              </section>
+                  <button type="button" className="button primary" disabled={busy}
+                    title={`Gắn vào ${selectedTarget.name}`} aria-label={`Gắn SOS ${item.tracking_code} vào ${selectedTarget.name}`}
+                    onClick={() => void attach(item, selectedTarget.id)}>Gắn</button>
+                </> : <span className="muted">Chưa có chiến dịch để gắn.</span>}
+                <button type="button" className="button secondary suggestion-create" disabled={busy}
+                  aria-label={`Tạo chiến dịch tại đây cho SOS ${item.tracking_code}`}
+                  onClick={() => createAtSos(item)}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                  Tạo chiến dịch tại đây
+                </button>
+              </div>
             </td>
           </tr>;
         })}</tbody></ResponsiveTable></div>}
+        {comparison && <DetailSurface modal open scrollBody className="suggestion-comparison"
+          heading={`So sánh vùng cho SOS ${comparison.tracking_code}`} onClose={() => setComparisonId(null)}>
+          <div className="workspace-table-scroll">
+            <ResponsiveTable compact={[0, 1, 5]} className="workspace-table">
+              <thead><tr><th>Chiến dịch</th><th>Khoảng cách</th><th>SOS mở</th><th>Điều phối</th><th>Quá hạn</th><th>Thao tác</th></tr></thead>
+              <tbody>{rankCandidates(comparison).map((candidate, index) => {
+                const load = loadById.get(candidate.id);
+                return <tr key={candidate.id}>
+                  <th scope="row">{targetName(candidate.id)}
+                    {index === 0 && Number.isFinite(candidate.distance) && <small>Tâm gần nhất</small>}
+                  </th>
+                  <td>{Number.isFinite(candidate.distance) ? `${km(candidate.distance)} km` : '—'}</td>
+                  <td>{load?.open ?? '—'}</td>
+                  <td>{load?.coordinators ?? '—'}</td>
+                  <td className={load?.overdue ? 'suggestion-overdue' : ''}>{load?.overdue ?? '—'}</td>
+                  <td><button type="button" className="button secondary" disabled={busy}
+                    onClick={() => { setComparisonId(null); void attach(comparison, candidate.id); }}>Gắn vào đây</button></td>
+                </tr>;
+              })}</tbody>
+            </ResponsiveTable>
+          </div>
+        </DetailSurface>}
         <Pager page={pageIndex} hasNext={Boolean(data?.more)} loading={loading || busy} onPrev={prevPage}
           onNext={() => data?.cursor && setCursor(data.cursor)} count={requests.length} noun="SOS" />
       </div>

@@ -249,7 +249,7 @@ export function TrackingActions({
   }
   async function reportOutcome(outcome: ReporterOutcome) {
     // "Đã an toàn" closes the SOS at once, so one accidental tap must not stop the rescue.
-    if (outcome === 'SAFE' && !await confirmAction('Xác nhận bạn đã an toàn? SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.')) return;
+    if (outcome === 'SAFE' && !await confirmAction('Xác nhận bạn đã an toàn? SOS sẽ được đóng ngay. Nhiệm vụ cứu hộ và giao hàng còn lại sẽ dừng, hàng đang giữ sẽ được trả về kho.')) return;
     setBusy(true);
     setOutcomeError('');
     try {

@@ -265,7 +265,13 @@ export class RequestResolutionService {
         LIMIT 1`, [requestId],
     ) as unknown[];
     const missionRows = await manager.query(
-      `SELECT m.status,m.version,m.mission_kind,
+      `SELECT m.status,m.version,
+              CASE WHEN m.is_routed AND EXISTS (
+                SELECT 1 FROM mission route
+                 LEFT JOIN mission_route_revision initial ON initial.mission_id=route.id AND initial.revision=1
+                 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(initial.plan,route.route_plan)->'stops') visit
+                 WHERE route.id=m.id AND visit->>'id'=m.request_id::text AND visit->>'needs_rescue'='false'
+              ) THEN 'DELIVERY' ELSE m.mission_kind END AS mission_kind,
               (CASE WHEN m.is_routed THEN m.stop_outcome_note IS NOT NULL ELSE (EXISTS (SELECT 1 FROM mission_event me WHERE me.mission_id=m.id AND me.to_status='COMPLETED' AND me.outcome_note IS NOT NULL)
                 OR EXISTS (SELECT 1 FROM evidence_metadata em WHERE em.mission_id=m.id AND em.state='READY')) END) AS has_outcome_evidence,
               EXISTS (SELECT 1 FROM request_event review WHERE review.request_id=m.request_id
@@ -279,6 +285,11 @@ export class RequestResolutionService {
       hasOutcomeEvidence: mission.has_outcome_evidence,
       failureReviewed: mission.failure_reviewed,
     }));
+    const completed = missions.filter(m => m.status === 'COMPLETED');
+    if (!automatic && basis === 'RESCUE_COMPLETED' && completed.length > 0 &&
+        completed.every(m => m.missionKind === 'DELIVERY')) {
+      throw new AppError('RESOLUTION_BASIS_INVALID', { status: 409 });
+    }
     assertResolutionReady({ basis, reason, hasPendingSupplement: pendingSupplements.length > 0, missions, needs });
 
     const intents = await manager.query(

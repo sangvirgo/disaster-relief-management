@@ -122,7 +122,7 @@ export class CatalogService {
     }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);
-      conditions.push(`(i.created_at, i.id) < ($${values.length - 1}::timestamptz, $${values.length}::uuid)`);
+      conditions.push(`(date_trunc('milliseconds',i.created_at), i.id) < ($${values.length - 1}::timestamptz, $${values.length}::uuid)`);
     }
     const limit = Math.min(query.limit ?? 50, 100);
     values.push(limit + 1);
@@ -131,7 +131,7 @@ export class CatalogService {
               u.display_name AS unit_name, u.scale, i.name, i.status, i.version, i.created_at, i.aliases
          FROM item i JOIN item_type t ON t.code = i.item_type_code JOIN unit u ON u.code = i.unit_code
         ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
-        ORDER BY i.created_at DESC, i.id DESC LIMIT $${values.length}`,
+        ORDER BY date_trunc('milliseconds',i.created_at) DESC, i.id DESC LIMIT $${values.length}`,
       values,
     ) as ItemRow[];
     const items = rows.slice(0, limit);
