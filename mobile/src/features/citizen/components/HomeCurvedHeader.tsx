@@ -71,11 +71,11 @@ export const HomeCurvedHeader: React.FC<HomeCurvedHeaderProps> = ({
           onPress={onPressHotline}
           activeOpacity={0.9}
           accessibilityRole="button"
-          accessibilityLabel="Mở đường dây nóng cứu nạn quốc gia 112, 113, 114, 115"
+          accessibilityLabel="Mở đường dây nóng cứu nạn 113"
         >
           <View style={styles.hotlineRingOuter}>
             <View style={styles.hotlineRingInner}>
-              <Text style={styles.hotlineNumber}>112</Text>
+              <Text style={styles.hotlineNumber}>113</Text>
             </View>
           </View>
 
@@ -84,7 +84,7 @@ export const HomeCurvedHeader: React.FC<HomeCurvedHeaderProps> = ({
             <View style={styles.heroMetaRow}>
               <View style={styles.heroMetaItem}>
                 <PhoneCall size={12} color={THEME.colors.emergency.main} strokeWidth={2.4} />
-                <Text style={styles.heroMetaText}>113 · 114 · 115</Text>
+                <Text style={styles.heroMetaText}>113</Text>
               </View>
               <View style={styles.metaSeparatorDot} />
               <View style={styles.heroMetaItem}>

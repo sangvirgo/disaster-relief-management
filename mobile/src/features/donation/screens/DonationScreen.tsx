@@ -2056,7 +2056,7 @@ export const DonationScreen: React.FC = () => {
         onRequestClose={closeDeclaration}
       >
         <KeyboardAvoidingView
-          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={0}
         >
@@ -2065,14 +2065,14 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 14 },
+              { paddingBottom: Math.max(insets.bottom, 16) + 14 + modalKeyboardOffset },
             ]}
             onScroll={(event) => {
               declareModalScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
             }}
             scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.modalTitle}>{revision ? 'Sửa bản khai quyên góp' : 'ỦNG HỘ VẬT PHẨM'}</Text>
@@ -2282,7 +2282,7 @@ export const DonationScreen: React.FC = () => {
       {/* MODAL MỞ KHIẾU NẠI KIỂM ĐẾM */}
       <Modal visible={showDisputeModal} transparent={true} animationType="slide" onRequestClose={() => { if (!isSubmittingDispute) setShowDisputeModal(false); }}>
         <KeyboardAvoidingView
-          style={[styles.modalOverlay, modalKeyboardOffset > 0 ? { paddingBottom: modalKeyboardOffset } : null]}
+          style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={0}
         >
@@ -2290,10 +2290,10 @@ export const DonationScreen: React.FC = () => {
             style={styles.inputModalSheet}
             contentContainerStyle={[
               styles.inputModalSheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 + modalKeyboardOffset },
             ]}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
             <Text style={[styles.modalTitle, { color: THEME.colors.warning.main }]}>

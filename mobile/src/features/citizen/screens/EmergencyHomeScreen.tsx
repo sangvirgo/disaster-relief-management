@@ -43,10 +43,7 @@ import { formatUserDisplayName } from '../../../constants/labels';
 import { HomeCurvedHeader } from '../components/HomeCurvedHeader';
 
 const HOTLINES = [
-  { number: '112', label: 'Tìm kiếm cứu nạn & thiên tai', desc: 'Tổng đài ứng cứu sự cố, bão lũ quốc gia' },
   { number: '113', label: 'Công an khẩn cấp', desc: 'An ninh trật tự, hỗ trợ khẩn cấp tại chỗ' },
-  { number: '114', label: 'Cứu hỏa & cứu nạn cứu hộ', desc: 'Cháy nổ, mắc kẹt, sập công trình' },
-  { number: '115', label: 'Cấp cứu y tế', desc: 'Chấn thương, cấp cứu ngoại viện' },
 ];
 
 export const EmergencyHomeScreen: React.FC = () => {
