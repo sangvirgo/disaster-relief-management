@@ -242,6 +242,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
         setReceiptId(targetReceipt.id);
         setReceipt(targetReceipt);
       }
+      const wasPosted = receipt?.delivery.status === 'POSTED';
       const updated = await LogisticsApi.recordReceiptCount(targetReceipt.id, {
         expected_version: Number(targetReceipt.version),
         lines,
@@ -250,20 +251,19 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       await syncReceiptAfterMutation(updated, true);
       setShowHeldEditor(false);
       Alert.alert(
-        'Đã lưu kết quả kiểm đếm',
-        updated.delivery.status === 'PENDING_REVIEW'
-          ? 'Biên nhận đã chuyển sang trạng thái Chờ duyệt độc lập để người duyệt thứ hai xác nhận.'
-          : 'Kết quả kiểm đếm bổ sung đã được ghi nhận và đang chờ người duyệt khác xác nhận.',
+        updated.delivery.status === 'REJECTED'
+          ? 'Đã từ chối tiếp nhận'
+          : wasPosted
+            ? 'Đã nhập bổ sung hàng tạm giữ'
+            : 'Đã kiểm đếm và nhập kho',
+        updated.delivery.status === 'REJECTED'
+          ? 'Toàn bộ hàng quyên góp không đạt điều kiện tiếp nhận và đã được chuyển sang trạng thái Đã từ chối.'
+          : wasPosted
+            ? 'Phần hàng tạm giữ chuyển sang tiếp nhận đã được cộng vào tồn kho.'
+            : 'Kết quả kiểm đếm đã được ghi nhận và số hàng tiếp nhận đã cộng vào tồn kho.',
       );
     } catch (err) {
-      if (receipt?.delivery.status === 'POSTED' && isApiErrorCode(err, 'STATE_TRANSITION_INVALID')) {
-        Alert.alert(
-          'Không thể tự kiểm đếm bổ sung',
-          'Tài khoản đã duyệt biên nhận này không được phép đồng thời kiểm đếm bổ sung (nguyên tắc tách biệt người kiểm đếm và người duyệt). Vui lòng dùng tài khoản người kiểm đếm ban đầu để chuyển hàng tạm giữ sang tiếp nhận, sau đó tài khoản duyệt sẽ phê duyệt và nhập kho bổ sung.',
-        );
-      } else {
-        await handleMutationError(err, 'Không thể lưu kiểm đếm');
-      }
+      await handleMutationError(err, 'Không thể lưu kiểm đếm');
     } finally {
       setSubmitting(false);
     }
@@ -543,7 +543,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       count &&
       !isCountAuthor &&
       !review &&
-      (status === 'PENDING_REVIEW' || status === 'POSTED'),
+      status === 'PENDING_REVIEW',
   );
 
   const canPost = Boolean(receipt && status === 'APPROVED' && !isCountAuthor);
@@ -563,9 +563,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const canStartHeldReleaseCount = Boolean(
     receipt &&
       status === 'POSTED' &&
-      hasHeldItems &&
-      Boolean(review) &&
-      !canReviewExplicitly,
+      hasHeldItems,
   );
 
   if (!isAuthenticated || !isReviewer()) {
@@ -581,7 +579,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   return (
     <ScreenContainer
       title={receipt?.public_code || firstParam(params.publicCode) || 'Biên nhận quyên góp'}
-      subtitle="Kiểm đếm & Duyệt độc lập"
+      subtitle="Kiểm đếm & Nhập kho"
       onBack={() => router.back()}
       scrollable
       refreshControl={
@@ -787,12 +785,6 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                     <Text style={styles.countMetaPillText}>{totalItems} vật phẩm</Text>
                   </View>
                 </View>
-
-                {status === 'POSTED' && !review && (
-                  <Text style={styles.inlineWarning}>
-                    Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; phần tiếp nhận mới chưa được cộng vào tồn kho.
-                  </Text>
-                )}
 
                 {count.note ? (
                   <View style={styles.countNoteBox}>
@@ -1072,17 +1064,9 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Chuyển hàng tạm giữ sang tiếp nhận khi POSTED, còn held_quantity > 0 và không có lượt bổ sung đang chờ */}
+          {/* Chuyển hàng tạm giữ sang tiếp nhận khi POSTED và còn held_quantity > 0 */}
           {canStartHeldReleaseCount && (
             <View style={{ marginBottom: 14, gap: 10 }}>
-              {!isCountAuthor && (
-                <View style={styles.warningCard}>
-                  <ShieldAlert size={18} color={THEME.colors.warning.dark} />
-                  <Text style={styles.warningText}>
-                    Nguyên tắc độc lập: người đã duyệt biên nhận này không thể tự lập lượt kiểm đếm bổ sung. Hãy dùng tài khoản người kiểm đếm ban đầu để chuyển hàng tạm giữ sang tiếp nhận, rồi dùng tài khoản duyệt để phê duyệt và nhập kho bổ sung.
-                  </Text>
-                </View>
-              )}
               {!showHeldEditor ? (
                 <TouchableOpacity
                   style={styles.outlineBtn}

@@ -56,7 +56,7 @@ export function ReceiptCountForm({
   confirm?: { countRevision: number; declarationRevision: number };
   /** Single independent recount allowed by a resolved-for-recount dispute: no second confirmation is needed. */
   recount?: { disputeId: string };
-  onSuccess: (result?: { confirmation?: { matched: boolean; posted?: boolean; mismatched_items: string[] } }) => void;
+  onSuccess: (result?: { delivery?: { status?: string }; confirmation?: { matched: boolean; posted?: boolean; mismatched_items: string[] } }) => void;
 }) {
   const draftScope = { userId, deliveryId, version, mode: confirm ? 'confirm' : recount ? 'recount' : heldRelease ? 'release' : 'count', countRevision: confirm?.countRevision, declarationRevision: confirm?.declarationRevision };
   const [restored, setRestored] = useState(() => readCountDraft(draftScope));
@@ -228,7 +228,7 @@ export function ReceiptCountForm({
         (entryKey, patch) => setEvidence(current => current.map(entry => entry.key === entryKey ? { ...entry, ...patch } : entry)),
       );
       if (failed) throw new Error(`${failed} tệp chưa tải lên được. Kết quả kiểm đếm chưa gửi. Hãy kiểm tra lỗi từng tệp rồi bấm gửi lại; tệp đã tải thành công sẽ được giữ nguyên.`);
-      const result = await api<{ confirmation?: { matched: boolean; mismatched_items: string[] } }>('logistics', recount
+      const result = await api<{ delivery?: { status?: string }; confirmation?: { matched: boolean; mismatched_items: string[] } }>('logistics', recount
         ? `/donation-disputes/${encodeURIComponent(recount.disputeId)}/recount`
         : `/donation-receipts/${encodeURIComponent(targetReceipt)}/${confirm ? 'confirmations' : 'counts'}`, {
         method: 'POST',
@@ -302,12 +302,12 @@ export function ReceiptCountForm({
       </div>}
       {!restored && dirty && draftSaved && <small className="muted" role="status">Đã lưu bản nháp trong phiên trình duyệt này, giữ 30 phút sau khi rời biểu mẫu. Kết quả chưa được gửi.</small>}
       <header className="count-form__intro">
-        <h3>{heldRelease ? 'Kiểm tra lại hàng tạm giữ' : recount ? 'Đếm lại theo khiếu nại' : confirm ? 'Xác nhận kiểm đếm độc lập' : 'Nhập kết quả kiểm đếm'}</h3>
+        <h3>{heldRelease ? 'Nhập bổ sung hàng tạm giữ' : recount ? 'Đếm lại theo khiếu nại' : confirm ? 'Xác nhận kiểm đếm độc lập' : 'Kiểm đếm và nhập kho'}</h3>
         <p>{recount
           ? 'Chỉ cần một người đếm lại hàng thực tế, không cần đếm lần hai. Số của các lần đếm trước được ẩn để bạn đếm độc lập; kết quả được đối chiếu và ghi vào hồ sơ khiếu nại.'
           : confirm
           ? 'Tự đếm hàng thực tế rồi nhập số đếm được. Số của lần đếm trước được ẩn để bạn đếm độc lập. Nếu khớp, biên nhận được duyệt và ghi vào tồn kho ngay.'
-          : heldRelease ? 'Chỉ tăng phần tiếp nhận và giảm tương ứng phần tạm giữ.' : 'Nhập số lượng đếm được cho từng vật phẩm.'}</p>
+          : heldRelease ? 'Chỉ tăng phần tiếp nhận và giảm tương ứng phần tạm giữ; số hàng chuyển sang tiếp nhận sẽ được cộng vào tồn kho ngay.' : 'Nhập số lượng thực tế cho từng vật phẩm. Khi xác nhận, số hàng tiếp nhận sẽ được ghi nhận vào tồn kho ngay.'}</p>
       </header>
       {driveLoading && <p role="status" className="muted">Đang tải vật phẩm của đợt quyên góp…</p>}
       {itemsError && <p className="notice error" role="alert">{itemsError}</p>}
@@ -444,7 +444,7 @@ export function ReceiptCountForm({
       {error && <p className="notice error" role="alert">{error}</p>}
       {!driveLoading && hasInvalidFields && dirty && <p className="field-error" role="status">Chưa thể gửi: {[...new Set(Object.values(fieldErrors))].join(' ')}</p>}
       <div className="count-form__footer"><button className="button count-form__submit" disabled={busy || driveLoading || !driveItems.length || hasInvalidFields}>
-        {busy ? 'Đang gửi…' : recount ? 'Gửi kết quả đếm lại' : confirm ? 'Gửi xác nhận kiểm đếm' : 'Gửi kết quả đếm'}
+        {busy ? 'Đang gửi…' : recount ? 'Gửi kết quả đếm lại' : confirm ? 'Gửi xác nhận kiểm đếm' : heldRelease ? 'Xác nhận nhập kho bổ sung' : 'Xác nhận kiểm đếm và nhập kho'}
       </button></div>
       </fieldset>
     </form>

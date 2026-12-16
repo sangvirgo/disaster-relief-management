@@ -58,8 +58,6 @@ const allReviewStatuses = ['', 'DECLARED', 'COUNTING', 'PENDING_REVIEW', 'APPROV
 const receiptStatusOptions = [
   ['DECLARED', 'Đã khai báo'],
   ['COUNTING', 'Đang kiểm đếm'],
-  ['PENDING_REVIEW', 'Chờ duyệt kiểm đếm'],
-  ['APPROVED', 'Đã duyệt'],
   ['POSTED', 'Đã ghi sổ'],
   ['REJECTED', 'Bị từ chối'],
 ] as const;
@@ -517,13 +515,16 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       <CommandForm key={spec.path + String(spec.version ?? '')} spec={spec} onSuccess={() => done()} onStale={() => setRevision((value) => value + 1)} />
     );
   }
-  function counted(result?: { confirmation?: { matched: boolean; posted?: boolean } }) {
+  function counted(result?: { delivery?: { status?: string }; confirmation?: { matched: boolean; posted?: boolean } }) {
     const confirmation = result?.confirmation;
-    setWorkflowNextQueue(confirmation ? confirmation.matched ? null : 'COUNTING' : 'PENDING_REVIEW');
+    const nextStatus = result?.delivery?.status;
+    setWorkflowNextQueue(confirmation ? (confirmation.matched ? null : 'COUNTING') : null);
     setWorkflowNotice(confirmation
       ? confirmation.matched ? confirmation.posted ? 'Hai lượt kiểm đếm khớp nhau. Biên nhận đã ghi sổ kho.' : 'Hai lượt kiểm đếm khớp nhau. Kiểm tra trạng thái biên nhận để theo dõi ghi sổ.'
         : 'Hai lượt kiểm đếm chưa khớp. Hàng chưa được ghi sổ; mở mục “Cần đếm lại” để xử lý.'
-      : 'Đã gửi kết quả kiểm đếm. Cần người thứ hai kiểm đếm độc lập trước khi ghi sổ.');
+      : nextStatus === 'REJECTED'
+        ? 'Đã kiểm đếm và từ chối tiếp nhận toàn bộ hàng quyên góp (không nhập kho).'
+        : 'Đã kiểm đếm và ghi nhận vào tồn kho thành công.');
     done();
   }
   const id = detail?.id;
@@ -1138,7 +1139,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
 
             {count && receiptReview.showCountResult && (
               <div className="candidate">
-                {status === 'POSTED' && !detail.review && <p className="notice warning" role="status">Phiếu đã ghi sổ trước đó. Lần kiểm đếm bổ sung này đang chờ duyệt độc lập; số tiếp nhận mới chưa được cộng vào tồn kho.</p>}
                 <h3>{recount.length ? 'Biên nhận ban đầu' : ownPendingCount && status === 'PENDING_REVIEW' ? 'Kết quả bạn đã kiểm đếm · chờ người thứ hai xác nhận' : ['APPROVED', 'POSTED'].includes(status) ? 'Kết quả kiểm đếm' : `Kết quả kiểm đếm lần ${quantity(count.revision)}`}</h3>
                 {Boolean(count.note) && <p><strong>Ghi chú kiểm đếm:</strong> {string(count.note)}</p>}
                 {Array.isArray(count.lines) && count.lines.length > 0 ? (
@@ -1286,10 +1286,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 receiptId &&
                 count &&
                 version != null &&
-                (['PENDING_REVIEW', 'APPROVED'].includes(status) || (status === 'POSTED' && !detail.review)) &&
+                ['PENDING_REVIEW', 'APPROVED'].includes(status) &&
                 rights.has('REVIEWER') && !(status === 'PENDING_REVIEW' && countedBefore) && (
                   <>
-                    {(status === 'PENDING_REVIEW' || status === 'POSTED') && <section><h3 className="section-heading">{status === 'POSTED' ? 'Duyệt phần hàng tiếp nhận bổ sung' : 'Từ chối hoặc yêu cầu đếm lại'}</h3>{command({
+                    {status === 'PENDING_REVIEW' && <section><h3 className="section-heading">Từ chối hoặc yêu cầu đếm lại</h3>{command({
                       title: 'Duyệt kiểm đếm',
                       hideTitle: true,
                       service: 'logistics',
@@ -1302,7 +1302,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                           type: 'select',
                           required: true,
                           options: [
-                            ...(status === 'PENDING_REVIEW' ? [] : [['APPROVE', 'Duyệt']]),
                             ['REJECT', 'Từ chối'],
                             ['REQUEST_RECOUNT', 'Yêu cầu đếm lại'],
                           ].map(([value, title]) => ({ value, label: title })),
@@ -1325,14 +1324,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                       })}
                   </>
                 )}
-              {page === 'review' && receiptId && status === 'POSTED' && count && detail.can_release_held === true &&
-                (detail.review as Row | null)?.decision === 'APPROVE' && rights.has('REVIEWER') &&
-                <section><h3 className="section-heading">Nhập bổ sung hàng tạm giữ đã được duyệt</h3>{command({
-                  title: 'Nhập kho phần hàng được duyệt bổ sung', service: 'logistics',
-                  path: `/donation-receipts/${receiptId}/release-held`, version,
-                  fields: [{ name: 'reason', label: 'Lý do nhập bổ sung', type: 'textarea', required: true, maxLength: 1000 }],
-                  build: values => ({ count_revision: count.revision, declaration_revision: count.declaration_revision, reason: values.reason }),
-                })}</section>}
             </div>
             </div>
           </>

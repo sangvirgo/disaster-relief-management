@@ -173,10 +173,66 @@ export class DonationReceiptsService {
               line.rejected_quantity, line.condition_note, line.expiry_date ?? null],
           );
         }
-        await this.advanceReceiptVersion(manager, id, dto.expected_version);
-        if (current.delivery_status !== 'POSTED') await this.setDeliveryStatus(manager, current.delivery_id, 'PENDING_REVIEW');
-        await this.audit(manager, session.userId, 'DONATION_COUNT_RECORDED', 'donation_receipt', id,
-          { version: Number(current.version), delivery_status: current.delivery_status }, { version: Number(current.version) + 1, count_revision: revision });
+        if (current.delivery_status === 'POSTED') {
+          const posted = await this.postedQuantities(manager, id);
+          const deltas = lines.flatMap((line) => {
+            const scale = currentScales.get(line.item_id)!;
+            const amount = receiptQuantityUnits(line.accepted_quantity, scale) -
+              receiptQuantityUnits(posted.get(line.item_id) ?? '0', scale);
+            if (amount < 0n) throw new AppError('VALIDATION_FAILED', { status: 400 });
+            return amount > 0n ? [{ item_id: line.item_id, amount: decimalFromUnits(amount, scale), unit_scale: scale }] : [];
+          });
+          if (deltas.length) {
+            await this.postAccepted(manager, id, current.warehouse_id, deltas, session.userId, revision, note, true);
+          }
+          await this.advanceReceiptVersion(manager, id, dto.expected_version);
+          await this.audit(manager, session.userId, 'DONATION_COUNT_RECORDED', 'donation_receipt', id,
+            { version: Number(current.version), delivery_status: current.delivery_status }, { version: Number(current.version) + 1, count_revision: revision });
+          if (deltas.length) {
+            await this.audit(manager, session.userId, 'DONATION_HELD_RELEASED', 'donation_receipt', id,
+              { version: Number(current.version) }, { version: Number(current.version) + 1, count_revision: revision }, note);
+            await this.notifyDonor(manager, current.donor_user_id, id, revision, 'DONATION_HELD_RELEASED',
+              'Hàng được giữ lại đã được kiểm tra và ghi nhận bổ sung vào kho.');
+          }
+        } else {
+          const hasAccepted = lines.some((line) => receiptQuantityUnits(line.accepted_quantity, currentScales.get(line.item_id)!) > 0n);
+          const hasHeld = lines.some((line) => receiptQuantityUnits(line.held_quantity, currentScales.get(line.item_id)!) > 0n);
+          const hasRejected = lines.some((line) => receiptQuantityUnits(line.rejected_quantity, currentScales.get(line.item_id)!) > 0n);
+          const allRejected = !hasAccepted && !hasHeld && hasRejected;
+          const declarationRows = await manager.query(
+            'SELECT max(revision)::int AS declaration FROM donation_declaration WHERE delivery_id=$1',
+            [current.delivery_id],
+          ) as Array<{ declaration: number | null }>;
+          const declarationRevision = Number(declarationRows[0]?.declaration ?? 1);
+          if (allRejected) {
+            await this.setDeliveryStatus(manager, current.delivery_id, 'REJECTED');
+            await this.advanceReceiptVersion(manager, id, dto.expected_version);
+            await this.notifyReceiptDifference(manager, current, revision, declarationRevision);
+            await this.notifyDonor(manager, current.donor_user_id, id, 1, 'DONATION_RECEIPT_REJECTED',
+              'Hàng quyên góp không đạt điều kiện tiếp nhận và đã bị từ chối.');
+            await this.audit(manager, session.userId, 'DONATION_COUNT_RECORDED', 'donation_receipt', id,
+              { version: Number(current.version), delivery_status: current.delivery_status },
+              { version: Number(current.version) + 1, count_revision: revision, delivery_status: 'REJECTED' }, note);
+          } else {
+            const acceptedForPost = lines.map((line) => ({
+              item_id: line.item_id,
+              accepted_quantity: line.accepted_quantity,
+              unit_scale: currentScales.get(line.item_id)!,
+            }));
+            await this.postAccepted(manager, id, current.warehouse_id, acceptedForPost, session.userId, revision);
+            await this.setDeliveryStatus(manager, current.delivery_id, 'POSTED');
+            await this.advanceReceiptVersion(manager, id, dto.expected_version);
+            await this.notifyReceiptDifference(manager, current, revision, declarationRevision);
+            await this.notifyDonor(manager, current.donor_user_id, id, 1, 'DONATION_RECEIPT_POSTED',
+              'Hàng quyên góp đã được kiểm đếm và ghi nhận vào kho.');
+            await this.audit(manager, session.userId, 'DONATION_COUNT_RECORDED', 'donation_receipt', id,
+              { version: Number(current.version), delivery_status: current.delivery_status },
+              { version: Number(current.version) + 1, count_revision: revision, delivery_status: 'POSTED' }, note);
+            await this.audit(manager, session.userId, 'DONATION_RECEIPT_POSTED', 'donation_receipt', id,
+              { version: Number(current.version), delivery_status: current.delivery_status },
+              { version: Number(current.version) + 1, count_revision: revision });
+          }
+        }
         return { status: 200, value: (await readReceiptView(manager, id)).value, resource: { type: 'donation_receipt', id } };
       },
       replay: async (manager, resource) => this.replayReceipt(manager, resource),
@@ -702,6 +758,7 @@ export class DonationReceiptsService {
     const amounts = lines.map((line) => ({
       item_id: line.item_id, quantity: line.amount ?? line.accepted_quantity!, unit_scale: line.unit_scale,
     })).filter((line) => receiptQuantityUnits(line.quantity, line.unit_scale) > 0n);
+    if (!amounts.length) return;
     amounts.sort((a, b) => a.item_id.localeCompare(b.item_id));
     for (const line of amounts) {
       await manager.query(

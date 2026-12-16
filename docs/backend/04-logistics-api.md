@@ -60,7 +60,9 @@ Public contribution list: `GET /public/donation-drives/{id}/contributions?cursor
 
 Errors: `DRIVE_NOT_OPEN`, `ITEM_NOT_ON_DRIVE`, `DONATION_SECRET_INVALID` 400, `DONATION_SECRET_IN_USE` 409 (generic), `DECLARATION_LOCKED`, `ALREADY_CLAIMED`.
 
-## 4. Receipt: count → independent review → post once
+## 4. Receipt: single-person count & post (user decision 2026-12-16; dispute recount stays independent)
+
+> **2026-12-16:** One authorized staff member (`DONATION_INTAKE` or `DONATION_REVIEW`) counts and posts accepted quantities immediately in `POST /donation-receipts/{id}/counts` (migration `AllowSinglePersonReceiptPosting1797286400000` updates `check_receipt_posting()`). Initial counts transition the delivery straight to `POSTED` (or `REJECTED` when all counted goods are rejected with zero accepted/held). Held-release revisions on a `POSTED` receipt also post positive deltas immediately as `RECEIPT_HELD_RELEASE`. The legacy `/confirmations`, `/review`, `/post` and `/release-held` endpoints remain only for any pre-existing `PENDING_REVIEW`/`APPROVED` rows. Dispute handling and independent recounts are unchanged: the person who counted and posted the receipt is barred from seeing, resolving, or recounting its disputes (`involvedInDeliverySql`).
 
 | Method & path | Perm | Behaviour |
 |---|---|---|

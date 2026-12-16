@@ -65,8 +65,6 @@ const DELIVERY_STATUS_OPTIONS = [
   { label: 'Tất cả trạng thái', value: '' },
   { label: 'Chờ tiếp nhận', value: 'DECLARED' },
   { label: 'Đang kiểm đếm', value: 'COUNTING' },
-  { label: 'Chờ duyệt độc lập', value: 'PENDING_REVIEW' },
-  { label: 'Đã duyệt · Chờ ghi sổ', value: 'APPROVED' },
   { label: 'Đã ghi sổ kho', value: 'POSTED' },
   { label: 'Đã từ chối', value: 'REJECTED' },
   { label: 'Đã hủy', value: 'CANCELLED' },
@@ -411,7 +409,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
           <ShieldCheck size={34} color={THEME.colors.warning.main} />
           <Text style={styles.guardTitle}>Khu vực dành cho Người duyệt</Text>
           <Text style={styles.guardBody}>
-            Vui lòng đăng nhập bằng tài khoản có vai trò Người duyệt (REVIEWER) để kiểm đếm, xác nhận độc lập và xử lý khiếu nại quyên góp.
+            Vui lòng đăng nhập bằng tài khoản có vai trò Người duyệt (REVIEWER) để kiểm đếm nhập kho và xử lý khiếu nại quyên góp.
           </Text>
           <TouchableOpacity
             style={styles.guardButton}

@@ -80,7 +80,7 @@ export class OperationsDashboardService {
       const byStatus = counts(deliveries);
       out.intake = {
         deliveries_by_status: byStatus,
-        awaiting_count_or_review: n(byStatus.DECLARED) + n(byStatus.PENDING_REVIEW),
+        awaiting_count_or_review: n(byStatus.DECLARED) + n(byStatus.COUNTING) + n(byStatus.PENDING_REVIEW),
         pending_review: n(byStatus.PENDING_REVIEW),
         open_disputes: n(openDisputes[0]?.total),
         drives_by_status: counts(drives),

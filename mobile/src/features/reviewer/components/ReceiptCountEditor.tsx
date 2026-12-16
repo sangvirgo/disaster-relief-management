@@ -320,8 +320,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       : mode === 'confirm'
       ? 'Xác nhận kiểm đếm độc lập (Lần 2)'
       : mode === 'held-release'
-        ? 'Chuyển hàng tạm giữ sang tiếp nhận'
-        : 'Ghi nhận số liệu kiểm đếm';
+        ? 'Nhập bổ sung hàng tạm giữ'
+        : 'Kiểm đếm và nhập kho';
 
   const subtitle =
     mode === 'recount'
@@ -329,8 +329,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       : mode === 'confirm'
       ? 'Nhập lại số lượng thực tế bạn tự đếm. Trùng khớp lần 1 sẽ tự động duyệt và ghi sổ kho.'
       : mode === 'held-release'
-        ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận để gửi duyệt bổ sung.'
-        : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối.\nNhập Kiểm đếm sẽ tự điền Tiếp nhận.';
+        ? 'Chuyển phần hàng tạm giữ đủ điều kiện sang Tiếp nhận để ghi nhận bổ sung vào tồn kho ngay.'
+        : 'Kiểm đếm = Tiếp nhận + Tạm giữ + Từ chối.\nKhi xác nhận, số hàng tiếp nhận sẽ được ghi nhận vào tồn kho ngay.';
 
   const submitLabel =
     mode === 'recount'
@@ -338,8 +338,8 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
       : mode === 'confirm'
       ? 'Gửi xác nhận độc lập'
       : mode === 'held-release'
-        ? 'Gửi kiểm đếm bổ sung'
-        : 'Lưu kết quả kiểm đếm';
+        ? 'Xác nhận nhập kho bổ sung'
+        : 'Xác nhận kiểm đếm và nhập kho';
 
   return (
     <View style={styles.container}>

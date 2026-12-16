@@ -15,6 +15,6 @@ export function heldReleaseErrors(lines: ReleaseLine[], previous: ReleaseLine[])
       errors[`${index}.held_quantity`] = 'Chỉ được chuyển phần tạm giữ sang tiếp nhận; không được tăng số tạm giữ.';
     increased ||= accepted > oldAccepted;
   });
-  if (!increased) errors.note = 'Cần chuyển ít nhất một phần hàng tạm giữ sang tiếp nhận trước khi gửi duyệt bổ sung.';
+  if (!increased) errors.note = 'Cần chuyển ít nhất một phần hàng tạm giữ sang tiếp nhận trước khi nhập kho bổ sung.';
   return errors;
 }
