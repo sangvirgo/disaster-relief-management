@@ -431,6 +431,8 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
             background-color: #f1f5f9;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           }
+          html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+          input, textarea { -webkit-user-select: text; user-select: text; }
           .custom-pin {
             width: 34px;
             height: 34px;

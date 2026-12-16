@@ -1,5 +1,7 @@
 # Kịch bản bảo vệ 15 phút: slide + demo Mobile và Web
 
+Bản demo 20 phút không slide: [KICH_BAN_DEMO_20P.md](KICH_BAN_DEMO_20P.md).
+
 Đi kèm slide `Reliva.pptx` (bản Canva 15/12/2026, 18 trang) và [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md). Câu hỏi khó: [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
 
 Ý tưởng: **một SOS chạy trọn từ đầu tới cuối trước mặt hội đồng**. Người dân gửi trên điện thoại, tick cả **cứu hộ** lẫn **cần hàng cứu trợ**. Điều phối xác minh trên Web, hệ thống **tách thành 2 SOS**: SOS cứu hộ giữ mã cũ, phần hàng sang một SOS cứu trợ mới có mã riêng. Đội trưởng nhận SOS cứu hộ và báo tiến độ trên điện thoại khác, người dân thấy tiến độ và mã SOS cứu trợ trên máy của mình. Sau đó trình diễn gộp tuyến cứu hộ (không ghé kho) trên Web.

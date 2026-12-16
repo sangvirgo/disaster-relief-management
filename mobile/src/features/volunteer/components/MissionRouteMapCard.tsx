@@ -76,6 +76,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F1F5F9; }
+    html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     .stop-pin {
       width: 28px; height: 28px; border-radius: 14px;
       color: #fff; font-weight: 800; font-size: 12px;

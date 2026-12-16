@@ -281,6 +281,32 @@
   font-family: var(--font-family) !important;
 }
 
+/* Dragging the map across its overlays (weather chips, legend, attribution) must not highlight text. */
+.leaflet-container,
+:has(> .leaflet-container),
+.campaign-area-map-shell,
+.location-map-wrap,
+.hotspots__map,
+.weather-bar,
+.weather-storms,
+.weather-legends,
+.weather-note {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.leaflet-container input,
+.leaflet-container textarea,
+.leaflet-popup-content,
+.campaign-area-map-shell input,
+.campaign-area-map-shell textarea,
+.location-map-wrap input,
+.location-map-wrap textarea,
+:has(> .leaflet-container) input,
+:has(> .leaflet-container) textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .location-google-pin {
   position: absolute;
   width: 36px;
