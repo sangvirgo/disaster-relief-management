@@ -450,9 +450,9 @@ export class SupplyRequestsService {
     actorId: string,
   ): Promise<string> {
     const balances = await manager.query(
-      `SELECT b.id,(b.on_hand-b.reserved)::text AS available,($3::numeric)::text AS wanted,i.name,lower(i.unit_code) AS unit,
+      `SELECT b.id,(b.on_hand-b.reserved)::text AS available,($3::numeric)::text AS wanted,i.name,u.display_name AS unit,
               w.name AS warehouse,($3::numeric>b.on_hand-b.reserved) AS short
-         FROM item i JOIN warehouse w ON w.id=$1
+         FROM item i JOIN unit u ON u.code=i.unit_code JOIN warehouse w ON w.id=$1
          LEFT JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=i.id WHERE i.id=$2`,
       [warehouseId, itemId, quantity],
     ) as Array<{ id: string | null; available: string | null; wanted: string; name: string; unit: string; warehouse: string; short: boolean | null }>;

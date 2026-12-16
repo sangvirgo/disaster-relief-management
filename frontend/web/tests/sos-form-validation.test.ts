@@ -24,7 +24,7 @@ test('the SOS receipt passes its tracking code to the guest tracking screen', ()
   assert.match(app, /if \(!initialCode\.trim\(\)\) return;[\s\S]*?headers: \{ 'X-Tracking-Code': credentials.code \}/);
 });
 
-test('SOS phone errors stay with the inputs and submit stays visible at all widths', () => {
+test('SOS phone errors stay with the inputs and submit never floats over the fields', () => {
   const form = readFileSync(new URL('../src/features/citizen/SosForm.tsx', import.meta.url), 'utf8');
   for (const field of ['phone', 'beneficiaryPhone', 'alternatePhone']) {
     assert.ok(form.includes(`{fieldMessage('${field}')}`));
@@ -33,6 +33,7 @@ test('SOS phone errors stay with the inputs and submit stays visible at all widt
   assert.doesNotMatch(form, /sos-error-summary|Các mục cần kiểm tra/);
   assert.doesNotMatch(form, /sos-submit-hint/);
   const sosCss = readFileSync(new URL('../src/features/citizen/sos-page.css', import.meta.url), 'utf8');
-  assert.match(sosCss, /\.sos-form \.sos-submit-bar \{[^}]*position: sticky;[^}]*bottom: max\(12px, env\(safe-area-inset-bottom\)\)/);
-  assert.doesNotMatch(sosCss, /\.sos-submit-bar[^{}]*\{[^}]*position:\s*fixed/);
+  assert.doesNotMatch(sosCss, /\.sos-submit-bar[^{]*\{[^}]*position:\s*(fixed|sticky|absolute)/);
+  assert.ok(form.indexOf('data-sos-field="phone"') < form.indexOf('className="sos-submit-bar"'));
+  assert.doesNotMatch(form, /Bạn chọn cả hai|tách thành 2 SOS/);
 });

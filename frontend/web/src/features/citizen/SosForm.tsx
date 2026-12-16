@@ -202,7 +202,9 @@ export function SosForm({
       if (error) errors[field] = error;
     }
     const lon = Number(longitude), lat = Number(latitude);
-    if (!longitude || !latitude) errors.location = 'Vui lòng chọn vị trí cần hỗ trợ trên bản đồ hoặc bấm GPS của tôi.';
+    if (!longitude || !latitude) errors.location = mode === 'PROXY'
+      ? 'Chọn địa chỉ hoặc đặt ghim tại nơi người thân cần hỗ trợ.'
+      : 'Vui lòng chọn vị trí cần hỗ trợ trên bản đồ hoặc bấm GPS của tôi.';
     else if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90)
       errors.location = 'Vị trí cần hỗ trợ không hợp lệ.';
     if (people && Number(people) < 0) errors.people = 'Số người không được là số âm.';
@@ -445,7 +447,7 @@ export function SosForm({
             <h2 id="sos-situation-title" className="visually-hidden">Tình huống</h2>
             {user && (
               <fieldset className="sos-request-mode">
-                <legend>Yêu cầu này là</legend>
+                <legend>Bạn gửi SOS cho ai?</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -455,7 +457,7 @@ export function SosForm({
                       pending.current = null;
                     }}
                   />
-                  <span><strong>Cho chính tôi</strong><small>Tôi đang ở nơi cần cứu nạn</small></span>
+                  <span><strong>Chính tôi</strong><small>Tôi ở hiện trường</small></span>
                 </label>
                 <label className="radio">
                   <input
@@ -470,7 +472,7 @@ export function SosForm({
                       pending.current = null;
                     }}
                   />
-                  <span><strong>Cho người thân</strong><small>Tôi không ở đó</small></span>
+                  <span><strong>Người thân</strong><small>Tôi không ở đó</small></span>
                 </label>
               </fieldset>
             )}
@@ -498,7 +500,7 @@ export function SosForm({
               </label>
             <label className="sos-danger-check">
               <span className="sos-danger-symbol" aria-hidden="true">!</span>
-              <span className="sos-danger-copy"><strong>Có dấu hiệu nguy hiểm tính mạng?</strong><small>Đánh dấu theo thông tin bạn biết.</small></span>
+              <span className="sos-danger-copy"><strong>Có ai đang bị đe dọa tính mạng?</strong></span>
               <input
                 type="checkbox"
                 checked={danger}
@@ -509,7 +511,7 @@ export function SosForm({
               />
             </label>
             <fieldset className="sos-needs" aria-invalid={fieldInvalid('needs')}>
-              <legend>Nhu cầu cần hỗ trợ <span className="required-mark" aria-hidden="true">*</span></legend>
+              <legend>Bạn cần hỗ trợ gì? <span className="required-mark" aria-hidden="true">*</span></legend>
               <label className="radio">
                 <input
                   type="checkbox"
@@ -520,7 +522,7 @@ export function SosForm({
                     pending.current = null;
                   }}
                 />{' '}
-                Cần đội đến cứu hộ tại hiện trường
+                Đội cứu hộ đến tận nơi
               </label>
               <label className="radio">
                 <input
@@ -532,27 +534,8 @@ export function SosForm({
                     pending.current = null;
                   }}
                 />{' '}
-                Cần hàng cứu trợ (lương thực, nước uống, vật dụng)
+                Nhu yếu phẩm
               </label>
-              {needsRescue && needsRelief && <p className="sos-field-help" role="status">Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng, một SOS cứu hộ và một SOS cứu trợ nhu yếu phẩm. Bạn theo dõi được cả hai trong mục SOS của tôi.</p>}
-              {needsRelief && <label className="sos-relief-items">
-                Vật phẩm cần hỗ trợ
-                <textarea
-                  data-sos-field="reliefItems"
-                  rows={2}
-                  maxLength={501}
-                  value={reliefItems}
-                  aria-invalid={fieldInvalid('reliefItems')}
-                  aria-describedby="sos-relief-items-help"
-                  onChange={(event) => { setReliefItems(event.target.value); pending.current = null; }}
-                  placeholder="Ví dụ: nước uống, lương thực, thuốc, chăn màn…"
-                />
-                <small id="sos-relief-items-help" className="sos-field-help">
-                  Chỉ cần ghi tên vật phẩm, ví dụ: nước uống, mì tôm, thuốc. Không cần ghi số lượng.
-                </small>
-                <small className={`sos-char-count${reliefItems.trim().length > 500 ? ' is-over' : ''}`}>{reliefItems.trim().length}/500 ký tự</small>
-                {fieldMessage('reliefItems')}
-              </label>}
               {fieldMessage('needs')}
             </fieldset>
             <label>
@@ -573,9 +556,27 @@ export function SosForm({
               {description && <small className="sos-char-count">{description.trim().length.toLocaleString('vi-VN')}/2.000 ký tự</small>}
               {fieldMessage('description')}
             </label>
-          </Card>
-          <Card className="sos-step-card" aria-labelledby="sos-contact-title">
-            <h2 id="sos-contact-title" className="visually-hidden">Người liên hệ</h2>
+            {needsRelief && <label className="sos-relief-items">
+              Vật phẩm cần hỗ trợ
+              <textarea
+                data-sos-field="reliefItems"
+                rows={2}
+                maxLength={501}
+                value={reliefItems}
+                aria-invalid={fieldInvalid('reliefItems')}
+                aria-describedby="sos-relief-items-help"
+                onChange={(event) => { setReliefItems(event.target.value); pending.current = null; }}
+                placeholder="Ví dụ: nước uống, mì gói, chăn, thuốc"
+              />
+              <small id="sos-relief-items-help" className={reliefItems ? 'visually-hidden' : 'sos-field-help'}>
+                Ví dụ: nước uống, mì gói, chăn.
+              </small>
+              {reliefItems.length > 0 && <small className={`sos-char-count${reliefItems.trim().length > 500 ? ' is-over' : ''}`}>{reliefItems.trim().length}/500 ký tự</small>}
+              {!description.trim() && reliefItems.trim().length >= 50 && (
+                <small className="sos-field-help" role="status">Nếu có người gặp nguy hiểm, hãy mô tả tình hình ở ô phía trên.</small>
+              )}
+              {fieldMessage('reliefItems')}
+            </label>}
             <label key={mode}>
               {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
               {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
@@ -598,7 +599,7 @@ export function SosForm({
             </label>
           </Card>
           <section className="sos-optional">
-            <h3 className="section-heading">Tên, số người và minh chứng <span>Không bắt buộc</span></h3>
+            <h3 className="section-heading">Thông tin bổ sung <span>Không bắt buộc</span></h3>
             <div className="sos-optional-content">
               <label>
                 Họ tên người báo
@@ -680,7 +681,7 @@ export function SosForm({
                 </div>
               </div>
               <label className="sos-upload-field">
-                Ảnh hoặc video hiện trường (không bắt buộc, tối đa 5 tệp)
+                Ảnh hoặc video hiện trường (tối đa 5 tệp)
                 <span className="sos-upload-control">
                   <input type="file" multiple accept="image/jpeg,image/png,video/mp4"
                     onChange={(e) => {
@@ -697,7 +698,7 @@ export function SosForm({
                 </span>
                 {fileMessage && <span className="sos-field-error" role="alert">{fileMessage}</span>}
               </label>
-              <SelectedFiles files={files} onRemove={(index) => { setFiles((current) => current.filter((_, position) => position !== index)); setFileMessage(''); }} />
+              {files.length > 0 && <SelectedFiles files={files} onRemove={(index) => { setFiles((current) => current.filter((_, position) => position !== index)); setFileMessage(''); }} />}
             </div>
           </section>
           {mode === 'PROXY' && (
@@ -759,18 +760,18 @@ export function SosForm({
           {error && (
             <p role="alert" className="notice error">{error}</p>
           )}
+          <div className="sos-submit-bar">
+            <Button
+              type="submit"
+              variant="emergency"
+              size="lg"
+              disabled={busy || Object.keys(clientErrors).length > 0}
+              loading={busy}
+            >
+              {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
+            </Button>
+          </div>
         </div>
-      </div>
-      <div className="sos-submit-bar">
-        <Button
-          type="submit"
-          variant="emergency"
-          size="lg"
-          disabled={busy || Object.keys(clientErrors).length > 0}
-          loading={busy}
-        >
-          {busy ? 'Đang gửi…' : 'Gửi yêu cầu SOS'}
-        </Button>
       </div>
     </form>
   );

@@ -1985,7 +1985,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <span aria-current={dispatchStep === 'team' ? 'step' : undefined}><b>2</b> Chọn đội</span>
                     </nav>
                     <MissionPlanner key={detail.id} anchor={detail} deliveryPriority={pendingDelivery ? deliveryPriority : undefined}
-                      step={dispatchStep} revision={detailRevision}
+                      step={dispatchStep} revision={dispatchStep === 'sos' ? revision : detailRevision}
                       onContinue={() => changeDispatchStep('team')} onEditSos={() => changeDispatchStep('sos')} candidates={candidates?.items ?? null}
                       onOffered={done} onRouteChange={setRoutePick} onStale={refreshAfterConflict} />
                   </>}

@@ -11,8 +11,8 @@ export interface CapFacts { people_affected: number | null; children_count: numb
  * so the message can say how much more may still be requested.
  */
 export async function assertNeedQuantityCap(manager: Pick<EntityManager, 'query'>, itemId: string, quantity: string, facts: CapFacts, savedEstimate?: string | null, alreadyUnits = 0n): Promise<void> {
-  const [item] = await manager.query('SELECT i.item_type_code,i.unit_code,u.scale,i.name FROM item i JOIN unit u ON u.code=i.unit_code WHERE i.id=$1', [itemId]) as
-    Array<{ name: string; item_type_code: string; unit_code: string; scale: number }>;
+  const [item] = await manager.query('SELECT i.item_type_code,i.unit_code,u.scale,i.name,u.display_name AS unit_name FROM item i JOIN unit u ON u.code=i.unit_code WHERE i.id=$1', [itemId]) as
+    Array<{ name: string; item_type_code: string; unit_code: string; unit_name: string; scale: number }>;
   if (!item) throw new AppError('ITEM_NOT_ACTIVE', { status: 409 });
   const scale = Number(item.scale);
   const norms = await manager.query(`SELECT n.* FROM need_norm n JOIN item d ON d.id=n.default_item_id
@@ -40,7 +40,7 @@ export async function assertNeedQuantityCap(manager: Pick<EntityManager, 'query'
     const remainingUnits = limit > alreadyUnits ? limit - alreadyUnits : 0n;
     const remaining = decimalFromUnits(remainingUnits, scale);
     const show = (units: bigint) => trimTrailingFractionZeros(decimalFromUnits(units, scale));
-    const unit = item.unit_code.toLowerCase();
+    const unit = item.unit_name;
     const prefix = `${item.name}: vượt mức tối đa cho SOS này (gấp 3 lần định mức theo số người), tối đa ${show(limit)} ${unit}.`;
     const userMessage = alreadyUnits > 0n
       ? `${prefix} Đã cấp hoặc đang giữ ${show(alreadyUnits)} ${unit}, chỉ còn xin thêm được ${show(remainingUnits)} ${unit}.`

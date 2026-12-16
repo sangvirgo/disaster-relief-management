@@ -1,3 +1,4 @@
+import { campaignMapPoints, type MapPoint } from './campaignMapPoints';
 import { DetailSurface } from '../../components/DetailSurface';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { LocationPicker } from '../../maps/LocationPicker';
@@ -33,9 +34,6 @@ type SuggestionRequest = {
   candidate_campaign_ids: string[];
   needs_relief_supplies?: boolean;
   nearest_campaign: NearestCampaign | null;
-};
-type MapPoint = {
-  id: string; tracking_code: string; priority: string | null; campaign_match_state: string; location: LatLng;
 };
 type SuggestionCluster = {
   id: string; request_ids: string[]; count: number; center: LatLng; suggested_radius_m: number; highest_priority: string | null;
@@ -134,55 +132,14 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
     return () => { live = false; };
   }, [revision, filter, search, cursor]);
 
-  // Open SOS already attached to a campaign (blue dots on the overview map).
   useEffect(() => {
     let live = true;
-    const load = async () => {
-      const points: MapPoint[] = [];
-      for (const state of ['AUTO_ATTACHED', 'MANUAL']) {
-        let next = '';
-        let pages = 0;
-        do {
-          const params = new URLSearchParams({ campaign_match_state: state, limit: '100' });
-          if (next) params.set('cursor', next);
-          const page = await api<{ items: Array<{ id: string; tracking_code: string; status: string; priority: string | null;
-            campaign_id?: string | null; approx_location?: { latitude: number; longitude: number } | null }>; more: boolean; cursor?: string }>('response', `/requests?${params}`);
-          points.push(...page.items.filter((item) => item.campaign_id && item.approx_location
-            && !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(item.status)).map((item) => ({
-            id: item.id, tracking_code: item.tracking_code, priority: item.priority, campaign_match_state: 'CAMPAIGN', location: item.approx_location!,
-          })));
-          next = page.more ? page.cursor ?? '' : '';
-          pages += 1;
-        } while (next && pages < 5);
-      }
-      if (live) setAttachedPoints(points);
-    };
-    void load().catch(() => { if (live) setAttachedPoints([]); });
-    return () => { live = false; };
-  }, [revision]);
-
-  useEffect(() => {
-    if (!selectedCampaignId) { setCampaignRequests([]); return; }
-    let live = true;
-    setCampaignRequests([]);
-    const load = async () => {
-      const points: MapPoint[] = [];
-      for (const lane of ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW']) {
-        let next = '';
-        do {
-          const params = new URLSearchParams({ campaign_id: selectedCampaignId, review_lane: lane, limit: '100' });
-          if (next) params.set('cursor', next);
-          const page = await api<{ items: Array<{ id: string; tracking_code: string; status: string; priority: string | null;
-            approx_location?: { latitude: number; longitude: number } | null }>; more: boolean; cursor?: string }>('response', `/requests?${params}`);
-          points.push(...page.items.filter((item) => !['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(item.status)
-            && item.approx_location).map((item) => ({ id: item.id, tracking_code: item.tracking_code,
-            priority: item.priority, campaign_match_state: 'CAMPAIGN', location: item.approx_location! })));
-          next = page.more ? page.cursor ?? '' : '';
-        } while (next && points.length < 1000);
-      }
-      if (live) setCampaignRequests(points);
-    };
-    void load().catch((cause) => { if (live) setError(messageOf(cause)); });
+    if (selectedCampaignId) setCampaignRequests([]);
+    void campaignMapPoints(selectedCampaignId, params => api('response', '/requests?' + params), () => live)
+      .then(points => {
+        if (live) (selectedCampaignId ? setCampaignRequests : setAttachedPoints)(points);
+      })
+      .catch(cause => { if (live) setError(messageOf(cause)); });
     return () => { live = false; };
   }, [selectedCampaignId, revision]);
 
@@ -441,7 +398,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
             </div>}
           </div>}
         </>}
-        requests={selectedCampaignId ? campaignRequests : [...(data?.map_points ?? []), ...attachedPoints]}
+        requests={selectedCampaignId ? campaignRequests : [...new Map([...(data?.map_points ?? []), ...attachedPoints].map(point => [point.id, point])).values()]}
         campaigns={data?.campaigns ?? []}
         animation={areaAnimation}
         onAnimationComplete={finishAreaAnimation}

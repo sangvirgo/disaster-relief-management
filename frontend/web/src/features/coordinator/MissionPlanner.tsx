@@ -173,7 +173,7 @@ export function MissionPlanner<T extends RouteTeam>({
     return () => {
       live = false;
     };
-  }, [anchor.id, anchor.campaign_id, cursor, refresh, step, grouping]);
+  }, [anchor.id, anchor.campaign_id, cursor, refresh, revision, step, grouping]);
   useEffect(() => {
     let live = true;
     const load = () => {
@@ -364,6 +364,8 @@ export function MissionPlanner<T extends RouteTeam>({
       )}
       <div className="mission-planner__quick">
         <span className="muted">Bấm vào dòng để chọn hoặc bỏ chọn.</span>
+        <button type="button" className="button secondary small" disabled={busy || loading}
+          onClick={() => setRefresh(value => value + 1)}>Làm mới SOS gần đây</button>
         <button type="button" className="button secondary small" disabled={busy || !canFill}
           onClick={() => setSelected(fillNearest)}>Chọn nhanh SOS gần nhất</button>
         <button type="button" className="button secondary small" disabled={busy || selected.length < 2}

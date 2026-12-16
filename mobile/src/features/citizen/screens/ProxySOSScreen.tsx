@@ -904,9 +904,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           }} />
         </View>
         <FormFieldError message={formErrors.needs} />
-        {needsRescue && needsRelief ? (
-          <Text style={styles.fieldHint}>Bạn chọn cả hai: điều phối viên sẽ tách thành 2 SOS riêng, một SOS cứu hộ và một SOS cứu trợ nhu yếu phẩm. Bạn theo dõi được cả hai trong mục SOS của tôi.</Text>
-        ) : null}
 
         {needsRelief ? (
           <View style={styles.inputGroup}>

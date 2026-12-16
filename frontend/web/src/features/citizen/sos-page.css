@@ -35,9 +35,9 @@
 }
 @media (min-width: 1080px) {
   .sos-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  /* Left card stretches to the height of the right column; the map fills whatever is left under the search box. */
-  .sos-col-map { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
-  .sos-location-card { display: flex; flex-direction: column; }
+  /* Keep the map in view while the longer report column scrolls. */
+  .sos-col-map { align-self: start; position: sticky; top: 76px; }
+  .sos-location-card { display: flex; flex-direction: column; min-height: clamp(540px, 70vh, 780px); }
   .sos-form .location-picker { display: flex; flex: 1; flex-direction: column; margin: 0; }
   .sos-form .location-map-panel { display: flex; flex: 1; flex-direction: column; }
   .sos-form .location-map-wrap { flex: 1; height: auto; min-height: 420px; }
@@ -76,7 +76,6 @@
 .sos-people-counts__total { width: 100%; }
 .sos-demographic-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .sos-form fieldset.sos-request-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; background: transparent; }
-.sos-request-mode legend { padding: 0 0 8px; font-weight: 650; }
 .sos-request-mode .radio { display: flex; align-items: center; min-width: 0; min-height: 62px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-surface-border); border-radius: var(--radius-sm); background: #fff; cursor: pointer; }
 .sos-request-mode .radio:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); }
 .sos-request-mode .radio > span { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
@@ -85,9 +84,9 @@
 .sos-form .location-picker > .button { display: none; }
 .sos-form .location-map-panel { margin-top: 0; }
 .sos-form fieldset.sos-needs { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; background: transparent; }
-.sos-needs legend { padding: 0 0 var(--space-2); font-weight: 650; }
-.sos-needs .sos-relief-items { display: grid; gap: var(--space-2); margin-top: var(--space-2); font-weight: 600; }
-.sos-needs .sos-relief-items textarea { width: 100%; min-height: 88px; resize: vertical; font-weight: 400; }
+.sos-form fieldset:is(.sos-request-mode, .sos-needs) legend { padding: 0 0 var(--space-2); font-weight: 650; }
+.sos-form .sos-relief-items { margin: 0; }
+.sos-form .sos-relief-items textarea { width: 100%; min-height: 64px; resize: vertical; font-weight: 400; }
 .sos-needs .radio {
   min-height: 48px;
   padding: var(--space-2) var(--space-3);
@@ -128,8 +127,8 @@
 .sos-danger-symbol { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-emergency); color: #fff; font-size: 16px; font-weight: 800; }
 .sos-danger-copy { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
 .sos-danger-copy strong { font-size: 14px; }
-.sos-danger-copy small { font-size: 12px; font-weight: 400; }
-@media (max-width: 440px) { .sos-form fieldset.sos-request-mode { grid-template-columns: minmax(0, 1fr); } .sos-request-mode .radio { min-height: 48px; } }
+
+@media (max-width: 359px) { .sos-form fieldset.sos-request-mode { grid-template-columns: minmax(0, 1fr); } }
 .sos-weather-banner.card {
   display: flex;
   align-items: flex-start;
@@ -247,15 +246,11 @@
   scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 .sos-form .sos-submit-bar {
-  position: sticky;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 20;
   display: grid;
-  justify-items: center;
-  pointer-events: none;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .sos-col-map { isolation: isolate; }
-.sos-submit-bar .ui-button { width: min(100%, 440px); pointer-events: auto; }
+.sos-form .sos-submit-bar .ui-button { width: 100%; }
 .sos-form .sos-submit-bar .ui-button:disabled {
   /* Match the old 50% tint without showing scrolled text through the button. */
   --sos-disabled-bg: color-mix(in srgb, var(--color-emergency) 50%, white);
@@ -320,5 +315,27 @@
   .sos-form div.location-map-wrap > .location-locate-button:hover { background: var(--color-primary-dark, #1659ad); }
   .sos-form .sos-weather-banner { padding: var(--space-3); }
   .sos-form .sos-weather-banner .sos-weather-body > p { margin-block: 2px; }
-  .sos-form .sos-submit-bar .ui-button { width: 100%; }
+
+}
+.sos-form .sos-step-card { gap: 14px; container-type: inline-size; }
+.sos-form .location-map-wrap { container-type: inline-size; }
+.sos-form .sos-weather-forecast > summary { cursor: pointer; font-weight: 600; color: var(--color-primary-dark); }
+.sos-col-map:has(.sos-weather-forecast[open]) { position: static; }
+@container (max-width: 455px) {
+  .sos-form .location-map-wrap:has(.weather-legend[aria-label="Chú giải cường độ mưa"]) .location-weather-overlay {
+    left: 10px;
+    width: min(210px, calc(100% - 20px));
+    bottom: 80px;
+  }
+  .sos-form .location-map-wrap .weather-bar { flex-wrap: wrap; }
+}
+@container (max-width: 275px) {
+  .sos-form fieldset.sos-request-mode { grid-template-columns: minmax(0, 1fr); }
+}
+.sos-form .sos-request-mode .radio { padding: 8px; gap: 6px; }
+.sos-form .sos-request-mode .radio strong { font-size: 14px; }
+.sos-form .sos-danger-copy { text-wrap: balance; }
+.sos-form .sos-col-form { gap: 16px; }
+@media (max-height: 820px) {
+  .sos-col-map { position: static; }
 }

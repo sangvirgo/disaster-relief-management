@@ -11,6 +11,7 @@ type Tracking = {
   tracking_code: string; status: string; received_at: string; timeline: Event[];
   current_description?: string | null; rejection_reason?: string; duplicate_of_code?: string; rescue_progress?: RescueProgress;
   original_description?: string | null;
+  current_needs_rescue?: boolean;
   current_needs_relief_supplies?: boolean;
   supply_pending?: boolean;
   assigned_team?: { name: string; contact_phone: string | null };
@@ -43,6 +44,13 @@ const NEXT_STEP: Record<string, string> = {
   CANCELLED: 'Yêu cầu đã được hủy.',
 };
 
+const RELIEF_NEXT_STEP: Record<string, string> = {
+  VERIFIED: 'Nhu cầu cứu trợ đã được xác minh. Điều phối viên sẽ xác định mức ưu tiên giao hàng.',
+  TRIAGED: 'Yêu cầu cứu trợ đang chờ phân công đội giao hàng.',
+  DISPATCHED: 'Đã phân công đội giao hàng cứu trợ. Hãy giữ điện thoại để đội có thể liên hệ.',
+  IN_PROGRESS: 'Đội đang xử lý yêu cầu giao hàng cứu trợ. Hãy cập nhật nếu vị trí nhận hàng thay đổi.',
+};
+
 export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 'Quay lại danh sách' }: {
   data: Tracking;
   onBack?: () => void;
@@ -56,10 +64,11 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
   const stopped = STOPPED.includes(data.status);
   const current = data.status === 'TRIAGED' ? 3 : STEPS.findIndex((step) => step.statuses.includes(data.status));
   const visibleCurrent = data.rescue_progress?.completed && current >= 3 ? Math.max(current, 3) : current;
+  const reliefOnly = data.current_needs_relief_supplies === true && data.current_needs_rescue === false;
   const pendingSupply = data.supply_pending && data.status === 'TRIAGED';
   const progress = pendingSupply ? 'Đang chờ giao hàng bổ sung'
     : data.supply_pending && data.status === 'IN_PROGRESS' ? 'Đội đang giao hàng bổ sung'
-    : rescueProgressMessage(data.status, data.rescue_progress);
+    : reliefOnly ? null : rescueProgressMessage(data.status, data.rescue_progress);
   const nextStep = pendingSupply
     ? 'Hồ sơ vẫn mở. Nếu bạn đã di chuyển, hãy cập nhật vị trí nhận hàng.'
     : progress ? (data.rescue_progress!.active > 0
@@ -67,7 +76,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
     : 'Điều phối viên đang đối chiếu kết quả trước khi kết thúc SOS.')
     : data.status === 'CLOSED' && data.current_needs_relief_supplies === false
       ? 'Điều phối viên đã kết thúc xử lý hồ sơ. Nếu vẫn còn nhu cầu hỗ trợ, hãy gửi SOS mới và nêu phần còn thiếu.'
-      : NEXT_STEP[data.status];
+      : (reliefOnly && RELIEF_NEXT_STEP[data.status]) || NEXT_STEP[data.status];
   const eventRank: Record<string, number> = {
     REQUEST_VERIFYING: 1, REQUEST_VERIFIED: 2, REQUEST_TRIAGED: 3, PRIORITY_CHANGED: 3,
     REQUEST_RESOLVED: 4, REQUEST_CLOSED: 5,
@@ -98,7 +107,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
       {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
         aria-current={index === visibleCurrent ? 'step' : undefined}>
         <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? '✓' : index + 1}</span>
-        <span>{index === 3 && data.supply_pending ? 'Giao bổ sung' : step.title}</span>
+        <span>{index === 3 && data.supply_pending ? 'Giao bổ sung' : index === 3 && reliefOnly ? 'Giao hàng cứu trợ' : step.title}</span>
       </li>)}
     </ol>}
 
