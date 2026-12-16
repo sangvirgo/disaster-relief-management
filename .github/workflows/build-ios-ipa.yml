@@ -3,6 +3,9 @@ name: build-ios-ipa
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-ios-ipa.yml']
 
 permissions:
   contents: read
@@ -18,6 +21,8 @@ jobs:
     env:
       # Inlined into the JS bundle at build time; release builds reject non-HTTPS URLs.
       EXPO_PUBLIC_API_BASE_URL: https://${{ vars.APP_HOSTNAME }}/api/v1
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '931472875683-m4i5lcddv4s9orbv9fonaao13dloe17h.apps.googleusercontent.com' }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '931472875683-vag4n7n3olg9q42fkuk4hg1a0pqkv4cd.apps.googleusercontent.com' }}
       # Compile Expo iOS modules from source to avoid DYLD symbol mismatch between precompiled XCFrameworks.
       EXPO_USE_PRECOMPILED_MODULES: '0'
     defaults:
@@ -38,6 +43,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Generate the native iOS project (runs pod install)
         run: npx expo prebuild --platform ios --clean
+      - name: Verify Google iOS URL scheme in Info.plist
+        run: grep -q "com.googleusercontent.apps." ios/*/Info.plist && ! grep -q "ios-client-id-not-configured" ios/*/Info.plist
       - name: Build Release without code signing
         run: |
           xcodebuild -version
