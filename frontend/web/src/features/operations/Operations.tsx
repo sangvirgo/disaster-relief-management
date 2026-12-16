@@ -880,7 +880,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
               <section className="dispute-detail__resolve" aria-label="Giải quyết khiếu nại">
                 <div className="dispute-detail__resolve-head">
                   <h3>Giải quyết khiếu nại</h3>
-                  <p>Chỉ người chưa từng đếm, duyệt hoặc ghi sổ quyên góp này mới xử lý được. Chọn đã giải quyết xong, hoặc cho phép đếm lại: một người khác (không phải người cho phép) đếm lại một lần, số đếm lại là số chính thức và tồn kho được điều chỉnh theo.</p>
+                  <p>Chỉ người chưa từng đếm, duyệt hoặc ghi sổ quyên góp này mới xử lý được. Chọn đã giải quyết xong, hoặc cho phép đếm lại: người duyệt độc lập (kể cả người cho phép) đếm lại một lần, số đếm lại là số chính thức và tồn kho được điều chỉnh theo.</p>
                 </div>
                 <CommandForm key={`resolve-dispute-${id}`} spec={{
                   title: 'Xác nhận giải quyết',

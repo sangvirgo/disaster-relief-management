@@ -325,7 +325,7 @@ export const ReceiptCountEditor: React.FC<ReceiptCountEditorProps> = ({
 
   const subtitle =
     mode === 'recount'
-      ? 'Người đếm lại phải khác người đã cho phép đếm lại và không cần đếm lần hai. Kết quả đếm lại là chốt cuối cùng và tự động điều chỉnh tồn kho đã ghi sổ.'
+      ? 'Chỉ cần một người duyệt độc lập (không tham gia kiểm đếm ban đầu) đếm lại một lần. Kết quả đếm lại là chốt cuối cùng và tự động điều chỉnh tồn kho đã ghi sổ.'
       : mode === 'confirm'
       ? 'Nhập lại số lượng thực tế bạn tự đếm. Trùng khớp lần 1 sẽ tự động duyệt và ghi sổ kho.'
       : mode === 'held-release'

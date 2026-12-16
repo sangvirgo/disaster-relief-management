@@ -5,42 +5,50 @@ const disputeId = '66666666-6666-4666-8666-666666666666';
 const deliveryId = '44444444-4444-4444-8444-444444444444';
 const itemId = '33333333-3333-4333-8333-333333333333';
 const reviewerId = 'reviewer-allow';
-const independentReviewerMessage = 'Bạn đã cho phép kiểm đếm lại nên không thể tự thực hiện lượt đếm này. Vui lòng nhờ một người độc lập khác.';
 
-test('the reviewer who allowed a recount receives the specific conflict explanation', async () => {
-  const query = jest.fn(async (sql: string) => {
+test('an independent reviewer who allowed a recount can also perform the recount', async () => {
+  const executedSql: Array<{ sql: string; params: unknown[] }> = [];
+  const queryImpl = async (sql: string, params: unknown[] = []) => {
+    executedSql.push({ sql, params });
     if (sql.includes('FROM donation_dispute dis JOIN donation_delivery')) {
       return [{ id: disputeId, status: 'RECOUNT_ALLOWED', delivery_id: deliveryId, campaign_id: null, donor_user_id: null }];
     }
     if (sql.includes('SELECT i.id,u.scale')) return [{ id: itemId, scale: 0 }];
     if (sql.includes('AS involved')) return [{ involved: false }];
     if (sql.includes('SELECT recount_allowed_by_user_id')) return [{ recount_allowed_by_user_id: reviewerId }];
+    if (sql.includes('SELECT id FROM donation_receipt WHERE delivery_id=$1')) return [{ id: receiptId }];
+    if (sql.includes('SELECT max(revision)::int AS revision FROM receipt_count')) return [{ revision: 1 }];
+    if (sql.includes('FROM receipt_count_line rcl JOIN item i')) {
+      return [{
+        item_id: itemId, counted_quantity: '1', accepted_quantity: '1', held_quantity: '0', rejected_quantity: '0',
+        expiry_date: null, condition_note: null, unit_scale: 0, declared_quantity: null, has_count_line: true,
+      }];
+    }
+    if (sql.includes('UPDATE donation_dispute SET status=\'RESOLVED\'')) {
+      return [[{
+        id: disputeId, status: 'RESOLVED', delivery_id: deliveryId, resolution_note: params[1],
+        opened_at: '2026-12-16T01:00:00.000Z', resolved_at: '2026-12-16T02:00:00.000Z', recount_matched: true,
+      }], 1];
+    }
     return [];
-  });
-  const dataSource = { query };
-  const manager = {
-    query: jest.fn(async (sql: string) => {
-      if (sql.includes('FROM donation_dispute dis JOIN donation_delivery')) {
-        return [{ id: disputeId, status: 'RECOUNT_ALLOWED', delivery_id: deliveryId, campaign_id: null, donor_user_id: null }];
-      }
-      if (sql.includes('AS involved')) return [{ involved: false }];
-      if (sql.includes('SELECT recount_allowed_by_user_id')) return [{ recount_allowed_by_user_id: reviewerId }];
-      return [];
-    }),
   };
+  const dataSource = { query: jest.fn(queryImpl) };
+  const manager = { query: jest.fn(queryImpl) };
   const idempotency = {
-    execute: async (_source: unknown, options: { execute: (manager: never) => Promise<unknown> }) => options.execute(manager as never),
+    execute: async (_source: unknown, options: { execute: (m: never) => Promise<unknown> }) => ({
+      replay: false,
+      value: (await options.execute(manager as never) as { value: unknown }).value,
+    }),
   };
   const sessions = { require: jest.fn(async () => ({ userId: reviewerId, grants: [{ role_code: 'REVIEWER', scope_type: 'SYSTEM' }] })) };
   const service = new DonationReceiptsService(dataSource as never, idempotency as never, sessions as never);
 
-  await expect(service.recountDispute(disputeId, {
+  const result = await service.recountDispute(disputeId, {
     lines: [{ item_id: itemId, counted_quantity: '1', accepted_quantity: '1', held_quantity: '0', rejected_quantity: '0' }],
-  }, { idempotencyKey: 'recount-test' } as never)).rejects.toMatchObject({
-    code: 'DISPUTE_CONFLICT_OF_INTEREST',
-    status: 403,
-    userMessage: independentReviewerMessage,
-  });
+  }, { idempotencyKey: 'recount-test' } as never);
+
+  expect((result.value as { status: string; recount_matched: boolean }).status).toBe('RESOLVED');
+  expect((result.value as { status: string; recount_matched: boolean }).recount_matched).toBe(true);
 });
 
 const receiptId = '55555555-5555-4555-8555-555555555555';

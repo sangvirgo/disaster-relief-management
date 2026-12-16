@@ -10,8 +10,8 @@ export function donationDisputeView(input: {
   const recountAllowed = input.status === 'RECOUNT_ALLOWED';
   const note = input.resolutionNote || '';
   return {
-    showRecountForm: recountAllowed && input.canReview && !input.recountAllowedByCurrentUser,
-    showRecountBlockedNotice: recountAllowed && input.canReview && input.recountAllowedByCurrentUser,
+    showRecountForm: recountAllowed && input.canReview,
+    showRecountBlockedNotice: false,
     resolutionNoteLabel: recountAllowed ? 'Ghi chú cho lần đếm lại' : 'Kết quả đã xử lý',
     resolutionNote: recountAllowed && note === LEGACY_RECOUNT_NOTE ? PENDING_RECOUNT_NOTE : note,
   };

@@ -1,3 +1,4 @@
+import { AllowResolverSelfRecount1797372800000 } from './migrations/AllowResolverSelfRecount1797372800000';
 import { AllowSinglePersonReceiptPosting1797286400000 } from './migrations/AllowSinglePersonReceiptPosting1797286400000';
 import { GenericCatalogNorms1796947200000 } from './migrations/GenericCatalogNorms1796947200000';
 import { AddRoutedSupplyDelivery1796688000000 } from './migrations/AddRoutedSupplyDelivery1796688000000';
@@ -28,7 +29,7 @@ import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemU
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
 
-export default new DataSource(postgresOptions([AllowSinglePersonReceiptPosting1797286400000, GenericCatalogNorms1796947200000,AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
+export default new DataSource(postgresOptions([AllowResolverSelfRecount1797372800000, AllowSinglePersonReceiptPosting1797286400000, GenericCatalogNorms1796947200000,AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
   AddDisputeRecount1796860800000, AddRoutedSupplyReturn1796860800000,
   InitialLogistics1710000000000,
   RemoveRegionAttribution1794700800000,

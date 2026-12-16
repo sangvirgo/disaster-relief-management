@@ -332,7 +332,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       Alert.alert(
         resolveDecision === 'ALLOW_RECOUNT' ? 'Đã cho phép đếm lại' : 'Đã giải quyết khiếu nại',
         resolveDecision === 'ALLOW_RECOUNT'
-          ? 'Khiếu nại chuyển sang chờ đếm lại. Một người duyệt độc lập khác sẽ đếm một lần. Kết quả đó là số chốt để cập nhật tồn kho và xác định các khoản kho cần đối soát.'
+          ? 'Khiếu nại chuyển sang chờ đếm lại. Bạn hoặc một người duyệt độc lập khác có thể bấm Đếm lại ngay; kết quả đếm lại là số chốt để cập nhật tồn kho.'
           : 'Kết quả xử lý đã được ghi nhận và thông báo tới người quyên góp.',
       );
       await Promise.all([loadDashboard(), loadDisputes({ reset: true })]);
@@ -344,7 +344,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
   };
 
   const openRecount = async (item: DonationDisputeItem) => {
-    if (item.status !== 'RECOUNT_ALLOWED' || item.recount_allowed_by_me) return;
+    if (item.status !== 'RECOUNT_ALLOWED') return;
     setRecountLoading(true);
     try {
       const [deliveryPage, catalog] = await Promise.all([
@@ -372,7 +372,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
   };
 
   const handleRecountSubmit = async (lines: ReceiptCountLinePayload[], note?: string) => {
-    if (!recountingDispute || recountingDispute.recount_allowed_by_me || resolveBusy) return;
+    if (!recountingDispute || resolveBusy) return;
     setResolveBusy(true);
     try {
       const result = await LogisticsApi.recountDonationDispute(recountingDispute.id, { lines, ...(note ? { note } : {}) });
@@ -732,10 +732,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
                           <Text style={styles.resolveBtnText}>Xử lý khiếu nại</Text>
                         </TouchableOpacity>
                       )}
-                      {isRecount && item.recount_allowed_by_me && (
-                        <Text style={styles.timeText}>Cần người duyệt khác đếm lại.</Text>
-                      )}
-                      {isRecount && !item.recount_allowed_by_me && (
+                      {isRecount && (
                         <TouchableOpacity
                           style={[styles.resolveBtn, recountLoading && { opacity: 0.6 }]}
                           onPress={() => {

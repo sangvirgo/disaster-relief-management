@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { donationDisputeView } from '../src/features/operations/donationDisputeState.ts';
 
-test('the reviewer who allowed a recount sees why they cannot perform it and no resolved-result text', () => {
+test('the independent reviewer who allowed a recount can also perform the recount immediately', () => {
   const view = donationDisputeView({
     status: 'RECOUNT_ALLOWED',
     canReview: true,
@@ -11,8 +11,8 @@ test('the reviewer who allowed a recount sees why they cannot perform it and no 
   });
 
   assert.deepEqual(view, {
-    showRecountForm: false,
-    showRecountBlockedNotice: true,
+    showRecountForm: true,
+    showRecountBlockedNotice: false,
     resolutionNoteLabel: 'Ghi chú cho lần đếm lại',
     resolutionNote: 'Đã cho phép đếm lại; đang chờ một người độc lập thực hiện.',
   });
