@@ -4,8 +4,10 @@ import { Stack } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { AppBottomNav } from '../components/common/AppBottomNav';
 import { AppAlert } from '../components/common/AppAlert';
+import { useTeamGpsPublisher } from '../store/teamGps';
 
 export default function RootLayout() {
+  useTeamGpsPublisher();
   const restoreSession = useAuthStore((state) => state.restoreSession);
 
   useEffect(() => {

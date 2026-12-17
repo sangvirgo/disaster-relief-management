@@ -16,7 +16,7 @@ import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { NoticeBadge } from '../../../components/common/NoticeBadge';
 import { refreshUnreadCount, useUnreadCount } from '../../../store/noticeCount';
-import * as Location from 'expo-location';
+import { startTeamGps, stopTeamGps, useTeamGps } from '../../../store/teamGps';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { FormFieldError } from '../../../components/common/FormFieldError';
@@ -60,7 +60,7 @@ export const TeamDashboardScreen: React.FC = () => {
     isLoading: authLoading,
     isAuthenticated,
   } = useAuthStore();
-  const { location, refreshLocation } = useLocation();
+  const { location } = useLocation();
   const userId = user?.id;
   const unread = useUnreadCount(userId);
 
@@ -71,9 +71,11 @@ export const TeamDashboardScreen: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const hasLoadedOnce = useRef(false);
   const [isUpdatingPosition, setIsUpdatingPosition] = useState<boolean>(false);
-  const [isSharingPosition, setIsSharingPosition] = useState<boolean>(false);
-  const [sharingStatusMessage, setSharingStatusMessage] = useState<string | null>(null);
-  const gpsShareTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const gps = useTeamGps();
+  const isSharingPosition = Boolean(team && gps.sharing?.teamId === team.id && gps.sharing.userId === userId);
+  const sharingStatusMessage = isSharingPosition ? gps.error ?? (gps.fix?.captured_at
+    ? 'Đã gửi GPS lúc ' + new Date(gps.fix.captured_at).toLocaleTimeString('vi-VN') + ' · Cập nhật mỗi 20 giây khi mở ứng dụng.'
+    : 'Đang lấy vị trí GPS…') : null;
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
   const [updatingAvailability, setUpdatingAvailability] = useState(false);
   const updatingAvailabilityRef = useRef(false);
@@ -189,16 +191,14 @@ export const TeamDashboardScreen: React.FC = () => {
     setMembershipRole(role);
   }, []);
 
-  const recordTeamPositionLocally = useCallback((updatedLocation: GeoLocation) => {
-    setTeam((current) => current ? {
-      ...current,
-      position: {
-        location: { type: 'Point', coordinates: updatedLocation.coordinates },
-        age_s: 0,
-        accuracy_m: updatedLocation.accuracy_m ?? null,
-        source: updatedLocation.source,
-      },
-    } : current);
+  const positionRead = useRef(0);
+  const refreshTeamPosition = useCallback(async (teamId: string) => {
+    // A successful PUT may be suppressed or only refresh the stored timestamp.
+    const read = ++positionRead.current;
+    const detail = await ResponseApi.getTeamDetail(teamId);
+    if (positionRead.current !== read) return;
+    setTeam(current => current?.id === teamId ? { ...current, position: detail.position } : current);
+    return detail.position;
   }, []);
 
   useFocusEffect(
@@ -270,132 +270,30 @@ export const TeamDashboardScreen: React.FC = () => {
     }
   };
 
-  const stopGpsSharing = useCallback((showStoppedMessage = false) => {
-    if (gpsShareTimerRef.current) {
-      clearInterval(gpsShareTimerRef.current);
-      gpsShareTimerRef.current = null;
-    }
-    setIsSharingPosition(false);
-    setSharingStatusMessage(showStoppedMessage ? 'Đã ngừng phát tín hiệu GPS tự động.' : null);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (gpsShareTimerRef.current) {
-        clearInterval(gpsShareTimerRef.current);
-        gpsShareTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const sendLiveGpsOnce = useCallback(async (teamId: string, silent = false): Promise<boolean> => {
-    let nextLocation: GeoLocation | null = location;
-    const isFreshLocation = (loc: GeoLocation | null): boolean => {
-      if (!loc || loc.source !== 'GPS' || !loc.captured_at) return false;
-      const ageMs = Date.now() - Date.parse(loc.captured_at);
-      return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 60_000;
-    };
-
-    try {
-      const existingPerm = await Location.getForegroundPermissionsAsync();
-      const perm = existingPerm.status === 'granted'
-        ? existingPerm
-        : await Location.requestForegroundPermissionsAsync();
-
-      if (perm.status === 'granted') {
-        // Ưu tiên lấy nhanh vị trí đệm gần nhất (<= 60 giây) để tránh chờ khóa vệ tinh lâu.
-        const lastKnown = await Location.getLastKnownPositionAsync({
-          maxAge: 60_000,
-          requiredAccuracy: 250,
-        }).catch(() => null);
-
-        if (lastKnown?.coords) {
-          nextLocation = {
-            type: 'Point',
-            coordinates: [lastKnown.coords.longitude, lastKnown.coords.latitude],
-            source: 'GPS',
-            accuracy_m: typeof lastKnown.coords.accuracy === 'number' ? Math.round(lastKnown.coords.accuracy) : undefined,
-            captured_at: new Date(lastKnown.timestamp || Date.now()).toISOString(),
-          };
-        }
-
-        // Chỉ chờ GPS mới tối đa 3.5 giây nếu chưa có vị trí tươi (< 60 giây); hết giờ thì dùng vị trí đệm ngay.
-        if (!isFreshLocation(nextLocation)) {
-          const fresh = await Promise.race([
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
-          ]);
-          if (fresh?.coords) {
-            nextLocation = {
-              type: 'Point',
-              coordinates: [fresh.coords.longitude, fresh.coords.latitude],
-              source: 'GPS',
-              accuracy_m: typeof fresh.coords.accuracy === 'number' ? Math.round(fresh.coords.accuracy) : undefined,
-              captured_at: new Date(fresh.timestamp || Date.now()).toISOString(),
-            };
-          } else if (!nextLocation) {
-            const fallbackLow = await Promise.race([
-              Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }).catch(() => null),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-            ]);
-            if (fallbackLow?.coords) {
-              nextLocation = {
-                type: 'Point',
-                coordinates: [fallbackLow.coords.longitude, fallbackLow.coords.latitude],
-                source: 'GPS',
-                accuracy_m: typeof fallbackLow.coords.accuracy === 'number' ? Math.round(fallbackLow.coords.accuracy) : undefined,
-                captured_at: new Date(fallbackLow.timestamp || Date.now()).toISOString(),
-              };
-            }
+  useFocusEffect(useCallback(() => {
+    const unsubscribe = useTeamGps.subscribe((next, previous) => {
+      if (team && next.fix && next.fix !== previous.fix && next.sharing?.teamId === team.id &&
+        next.sharing.userId === userId) {
+        void refreshTeamPosition(team.id).catch(() => {
+          if (useTeamGps.getState().sharing === next.sharing) {
+            useTeamGps.setState({ error: 'Chưa tải được vị trí đã lưu của đội. Ứng dụng sẽ thử lại.' });
           }
-        }
+        });
       }
-    } catch {
-      // Fallback sang vị trí GPS gần nhất từ hook useLocation
-    }
+    });
+    return () => {
+      unsubscribe();
+      positionRead.current++;
+    };
+  }, [team, userId, refreshTeamPosition]));
 
-    if (!nextLocation) {
-      if (!silent) {
-        Alert.alert('Chưa có vị trí GPS', 'Đang cập nhật GPS, vui lòng thử lại sau vài giây hoặc ghim vị trí trên bản đồ.');
-        refreshLocation();
-      }
-      return false;
-    }
-
-    await ResponseApi.updateTeamPosition(teamId, nextLocation);
-    recordTeamPositionLocally(nextLocation);
-    const nowTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    setSharingStatusMessage(`Đã phát tín hiệu GPS lúc ${nowTime} · tự động cập nhật mỗi 2 phút khi giữ màn hình mở.`);
-    return true;
-  }, [location, recordTeamPositionLocally, refreshLocation]);
-
-  // Đội trưởng phát tín hiệu vị trí GPS di quân hiện tại của Đội (tự động gửi mỗi 2 phút cho đến khi bấm Ngừng)
   const handleBroadcastPosition = async () => {
     if (!isTeamLeader || !team) return;
-
     setIsUpdatingPosition(true);
     try {
-      const sent = await sendLiveGpsOnce(team.id, false);
-      if (!sent) return;
-      if (gpsShareTimerRef.current) clearInterval(gpsShareTimerRef.current);
-      setIsSharingPosition(true);
-      const activeTeamId = team.id;
-      gpsShareTimerRef.current = setInterval(() => {
-        void sendLiveGpsOnce(activeTeamId, true).catch(() => undefined);
-      }, 120_000);
-      Alert.alert(
-        'Đang phát tín hiệu GPS',
-        'Đã gửi tọa độ hiện tại của đội lên bản đồ điều phối và bật tự động cập nhật mỗi 2 phút. Bạn có thể bấm "Ngừng phát tín hiệu GPS" bất kỳ lúc nào.',
-      );
-    } catch (err: any) {
-      if (isApiErrorCode(err, 'FORBIDDEN')) {
-        Alert.alert(
-          'Chưa được phép cập nhật',
-          'Chỉ đội trưởng đang hoạt động hoặc điều phối viên có thẩm quyền mới được cập nhật vị trí đội.'
-        );
-      } else {
-        Alert.alert('Lỗi cập nhật', getApiErrorMessage(err, 'Không thể cập nhật vị trí.'));
-      }
+      await startTeamGps(team.id);
+    } catch {
+      Alert.alert('Không thể chia sẻ GPS', 'Vui lòng bật định vị và cho phép truy cập vị trí khi dùng ứng dụng.');
     } finally {
       setIsUpdatingPosition(false);
     }
@@ -416,8 +314,14 @@ export const TeamDashboardScreen: React.FC = () => {
       captured_at: new Date().toISOString(),
     };
     try {
+      if (isSharingPosition) stopTeamGps();
       await ResponseApi.updateTeamPosition(team.id, manualLocation, addressNote);
-      recordTeamPositionLocally(manualLocation);
+      const saved = await refreshTeamPosition(team.id).catch(() => null);
+      if (saved?.source !== 'MANUAL_PIN' || !saved.location || saved.location.coordinates[0] !== coordinates[0] ||
+        saved.location.coordinates[1] !== coordinates[1]) {
+        Alert.alert('Đã gửi vị trí', 'Chưa xác nhận được điểm ghim mới. Vui lòng tải lại vị trí đội để kiểm tra.');
+        return;
+      }
       if (detectedAddress?.trim()) {
         setTeamPositionAreaResult({
           coordinatesKey: `${coordinates[0]},${coordinates[1]}`,
@@ -492,7 +396,7 @@ export const TeamDashboardScreen: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    stopGpsSharing(false);
+    stopTeamGps();
     await logout();
     router.replace('/');
   };
@@ -811,7 +715,7 @@ export const TeamDashboardScreen: React.FC = () => {
           </View>
           <Text style={styles.cardDesc}>
             {isTeamLeader
-              ? 'Tọa độ đã ghi nhận chỉ hiển thị với điều phối viên. Đội trưởng có thể gửi GPS hiện tại hoặc ghim vị trí mới; ứng dụng không bật theo dõi nền.'
+              ? 'Khi bật chia sẻ, ứng dụng gửi vị trí đội mỗi 20 giây kể cả khi chuyển màn hình. Chia sẻ tạm dừng khi chạy nền và ngừng khi ghim vị trí thủ công.'
               : 'Tọa độ đội chỉ hiển thị với điều phối viên có thẩm quyền.'}
           </Text>
 
@@ -820,7 +724,7 @@ export const TeamDashboardScreen: React.FC = () => {
               {isSharingPosition ? (
                 <TouchableOpacity
                   style={styles.stopBeaconButton}
-                  onPress={() => stopGpsSharing(true)}
+                  onPress={stopTeamGps}
                   activeOpacity={0.85}
                 >
                   <Radio size={20} color="#FFFFFF" />
@@ -838,13 +742,13 @@ export const TeamDashboardScreen: React.FC = () => {
                   ) : (
                     <>
                       <Radio size={20} color="#FFFFFF" />
-                      <Text style={styles.beaconButtonText}>Phát tín hiệu GPS hiện tại</Text>
+                      <Text style={styles.beaconButtonText}>Bật chia sẻ GPS của đội</Text>
                     </>
                   )}
                 </TouchableOpacity>
               )}
               {sharingStatusMessage ? (
-                <Text style={[styles.memberNote, isSharingPosition && { color: THEME.colors.success.dark, fontStyle: 'normal', fontWeight: '600' }]}>
+                <Text style={[styles.memberNote, !gps.error && { color: THEME.colors.success.dark, fontStyle: 'normal', fontWeight: '600' }]}>
                   {sharingStatusMessage}
                 </Text>
               ) : null}

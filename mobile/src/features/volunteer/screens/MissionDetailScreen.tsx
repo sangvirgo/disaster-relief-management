@@ -682,6 +682,7 @@ export const MissionDetailScreen: React.FC = () => {
       {detailError && <Text style={styles.errorText} accessibilityLiveRegion="polite">{detailError}</Text>}
       {mission.is_routed ? (
         <RoutedMissionSection
+          key={mission.id}
           missionId={mission.id}
           anchorRequestId={mission.request_id}
           categoryLabel={categoryInfo.label}

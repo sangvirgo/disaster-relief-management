@@ -5,11 +5,22 @@ import { ChevronDown, ChevronUp, Map as MapIcon } from 'lucide-react-native';
 import { MissionRouteView } from '../../../types/api';
 import { MISSION_STOP_STATUS_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
+import { roadCoordinates } from '../utils/missionMap';
+
+const markerLabels = {
+  '#DC2626': 'Điểm hiện tại',
+  '#F59E0B': 'Chờ đến',
+  '#10B981': 'Hoàn thành',
+  '#64748B': 'Thất bại hoặc đã hủy',
+  '#2563EB': 'Kho hàng',
+  '#7C3AED': 'Vị trí đội',
+};
 
 interface MissionRouteMapCardProps {
   view: Pick<MissionRouteView, 'stops' | 'route' | 'team_position'>;
   currentStopId?: string | null;
   title?: string;
+  checkedAt?: number;
 }
 
 function formatDistanceKm(meters?: number): string {
@@ -27,26 +38,27 @@ function formatDurationMin(seconds?: number): string {
 export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   view,
   currentStopId,
+  checkedAt,
   title = 'Bản đồ tuyến đường SOS',
 }) => {
   const [expanded, setExpanded] = useState(true);
 
-  const mapHtml = useMemo(() => {
+  const { mapHtml, colors, hasRoad } = useMemo(() => {
     const stopsPayload = view.stops
       .filter((s) => Number.isFinite(s.location?.latitude) && Number.isFinite(s.location?.longitude))
       .map((s) => {
         const isActive = s.id === currentStopId;
         let bg = '#F59E0B'; // PENDING SOS
-        if (s.kind === 'WAREHOUSE') bg = '#2563EB';
-        else if (s.status === 'COMPLETED') bg = '#10B981';
+        if (s.status === 'COMPLETED') bg = '#10B981';
         else if (s.status === 'FAILED' || s.status === 'CANCELLED') bg = '#64748B';
         else if (isActive || s.status === 'EN_ROUTE' || s.status === 'ON_SCENE') bg = '#DC2626';
+        else if (s.kind === 'WAREHOUSE') bg = '#2563EB';
 
         const title =
           s.kind === 'WAREHOUSE'
             ? 'Kho lấy hàng cứu trợ'
             : s.tracking_code || `Điểm SOS #${s.sequence}`;
-        const statusLabel = MISSION_STOP_STATUS_LABELS[s.status]?.label || s.status;
+        const statusLabel = MISSION_STOP_STATUS_LABELS[s.status]?.label || 'Chưa rõ trạng thái';
 
         return {
           lat: s.location.latitude,
@@ -59,16 +71,15 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
         };
       });
 
-    const routeCoords: [number, number][] =
-      view.route?.geometry?.coordinates && view.route.geometry.coordinates.length >= 2
-        ? view.route.geometry.coordinates.map(([lng, lat]) => [lat, lng])
-        : stopsPayload.map((s) => [s.lat, s.lng]);
+    const routeCoords = roadCoordinates(view.route);
 
     const stopsJson = JSON.stringify(stopsPayload);
     const teamJson = JSON.stringify(view.team_position ? [view.team_position.latitude, view.team_position.longitude] : null);
     const routeJson = JSON.stringify(routeCoords);
 
-    return `<!DOCTYPE html>
+    const colors = new Set(stopsPayload.map(stop => stop.bg));
+    if (view.team_position) colors.add('#7C3AED');
+    const mapHtml = `<!DOCTYPE html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -122,7 +133,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
     if (team) {
       boundsPoints.push(team);
       L.circleMarker(team, { radius: 9, color: '#fff', weight: 3, fillColor: '#7C3AED', fillOpacity: 1 })
-        .bindTooltip('Đội đang ở đây', { permanent: true, direction: 'right' })
+        .bindTooltip('Vị trí đội đã báo', { permanent: true, direction: 'right' })
         .addTo(map);
     }
 
@@ -136,6 +147,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   </script>
 </body>
 </html>`;
+    return { mapHtml, colors, hasRoad: routeCoords.length > 0 };
   }, [currentStopId, view.route, view.stops, view.team_position]);
 
   if (!view.stops || view.stops.length === 0) return null;
@@ -143,6 +155,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   const distText = formatDistanceKm(view.route?.distance_m);
   const durText = formatDurationMin(view.route?.duration_s);
   const summaryText = [distText, durText].filter(Boolean).join(' · ');
+  const positionTime = view.team_position?.captured_at;
 
   return (
     <View style={styles.card}>
@@ -170,23 +183,22 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
       {expanded ? (
         <View style={styles.mapBox}>
           <MapFrame html={mapHtml} title="Bản đồ tuyến nhiệm vụ" style={styles.webview} />
+          {view.route && !hasRoad && (
+            <Text style={styles.mapNote}>Chưa có dữ liệu đường đi. Bản đồ chỉ hiển thị các vị trí.</Text>
+          )}
+          {positionTime && (
+            <Text style={styles.mapNote}>
+              Vị trí đội ghi nhận lúc {new Date(positionTime).toLocaleString('vi-VN')}
+              {checkedAt && checkedAt - Date.parse(positionTime) >= 1800000 ? ' · Đã quá 30 phút' : ''}
+            </Text>
+          )}
           <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: '#DC2626' }]} />
-              <Text style={styles.legendText}>Điểm hiện tại</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: '#F59E0B' }]} />
-              <Text style={styles.legendText}>Chờ đến</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: '#10B981' }]} />
-              <Text style={styles.legendText}>Hoàn thành</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: '#2563EB' }]} />
-              <Text style={styles.legendText}>Kho hàng</Text>
-            </View>
+            {Object.entries(markerLabels).map(([color, label]) => colors.has(color) && (
+              <View key={color} style={styles.legendItem}>
+                <View style={[styles.dot, { backgroundColor: color }]} />
+                <Text style={styles.legendText}>{label}</Text>
+              </View>
+            ))}
           </View>
         </View>
       ) : null}
@@ -213,6 +225,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     flex: 1,
@@ -237,6 +250,12 @@ const styles = StyleSheet.create({
   mapBox: {
     borderTopWidth: 1,
     borderTopColor: THEME.colors.surface.border,
+  },
+  mapNote: {
+    fontSize: 12,
+    color: THEME.colors.text.secondary,
+    marginHorizontal: 12,
+    marginVertical: 6,
   },
   webview: {
     width: '100%',

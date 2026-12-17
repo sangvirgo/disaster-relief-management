@@ -3,10 +3,13 @@ import { formatDonationQuantity as formatQuantity, normalizeDonationQuantity as 
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/common/ListNav';
 import { routeStopTask, stopCompletionTitle } from '../utils/routeStopTask';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { missionMap, pendingStop } from '../utils/missionMap';
+import { startTeamGps, stopTeamGps, useTeamGps } from '../../../store/teamGps';
 import { useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
+  AppState,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -72,7 +75,7 @@ const TERMINAL_MISSION_STATUSES = [
   'CANCELLED',
 ];
 
-const DONE_STOP_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED'];
+
 
 function canRequestRouteSupply(
   missionStatus: string,
@@ -151,6 +154,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
 
   const [view, setView] = useState<MissionRouteView | null>(null);
+  const [checkedAt, setCheckedAt] = useState<number>();
   const [supplies, setSupplies] = useState<SupplyTeamRequest[]>([]);
   const [supplyPage, setSupplyPage] = useState<MissionSupply | null>(null);
   const [olderSupplyCursor, setOlderSupplyCursor] = useState<string | null | undefined>(undefined);
@@ -189,29 +193,14 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   const [supplyToast, setSupplyToast] = useState('');
 
   const commandKeys = useRef(new Map<string, string>());
-  const snapshotGeneration = useRef(0);
+  const gps = useTeamGps();
+  const [startingGps, setStartingGps] = useState(false);
   const getCommandKey = (signature: string) => {
     if (!commandKeys.current.has(signature)) {
       commandKeys.current.set(signature, generateUUID());
     }
     return commandKeys.current.get(signature)!;
   };
-
-  const loadRouteSnapshot = useCallback(async () => {
-    const generation = ++snapshotGeneration.current;
-    const next = await ResponseApi.getMissionRoute(missionId);
-    let supply: MissionSupply | null = null;
-    if (!selfSupplied && (next.route?.supply_plan || next.initial_route?.supply_plan)) {
-      try {
-        supply = await LogisticsApi.getMissionSupply(missionId);
-      } catch {
-        // Keep the visible history and suspend supply-dependent actions.
-      }
-    } else {
-      supply = { items: [], can_request: false, can_settle: false };
-    }
-    return { next, supply, generation };
-  }, [missionId, selfSupplied]);
 
   const applySupplyPage = useCallback((page: MissionSupply | null, resetHistory = false) => {
     setSupplyPage(page);
@@ -227,66 +216,60 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     });
   }, []);
 
-  useEffect(() => {
-    let live = true;
-    void loadRouteSnapshot()
-      .then(({ next, supply, generation }) => {
-        if (!live || generation !== snapshotGeneration.current) return;
-        setView(next);
-        setLoadError('');
-        applySupplyPage(supply, true);
-        if (TERMINAL_MISSION_STATUSES.includes(next.status)) {
-          setActiveTab((prev) => (prev === 'action' ? 'itinerary' : prev));
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!live) return;
-        setLoadError(getApiErrorMessage(cause, 'Không thể tải tuyến nhiệm vụ.'));
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [applySupplyPage, loadRouteSnapshot, revision, refreshToken]);
-
   const isTerminal = view ? TERMINAL_MISSION_STATUSES.includes(view.status) : false;
-  const shouldPollRoute = view !== null && (!isTerminal || supplies.some((receipt) =>
-    receipt.returns?.some((entry) => entry.status === 'REQUESTED'),
-  ));
-
+  const refreshKey = [missionId, revision, refreshToken].join(':');
+  const lastRefreshKey = useRef('');
   useFocusEffect(useCallback(() => {
-    if (!shouldPollRoute) return;
     let live = true;
     let inFlight = false;
-    const timer = setInterval(async () => {
-      if (inFlight) return;
+    let poll = true;
+    const refresh = async () => {
+      if (!live || inFlight || !poll || AppState.currentState !== 'active') return;
       inFlight = true;
       try {
-        const { next, supply, generation } = await loadRouteSnapshot();
-        if (!live || generation !== snapshotGeneration.current) return;
+        const next = await ResponseApi.getMissionRoute(missionId);
+        if (!live) return;
+        const terminal = TERMINAL_MISSION_STATUSES.includes(next.status);
         setView(next);
+        setCheckedAt(Date.now());
         setLoadError('');
-        applySupplyPage(supply);
-      } catch (cause) {
-        if (live && isApiErrorCode(cause, 'FORBIDDEN', 'NOT_FOUND')) {
-          setView(null);
-          setLoadError(getApiErrorMessage(cause, 'Không thể tải tuyến nhiệm vụ.'));
+        if (terminal) setActiveTab(tab => tab === 'action' ? 'itinerary' : tab);
+
+        // Render the new route immediately, even if Logistics is slow.
+        let page: MissionSupply | null = { items: [], can_request: false, can_settle: false };
+        if (!selfSupplied && (next.route?.supply_plan || next.initial_route?.supply_plan)) {
+          page = await LogisticsApi.getMissionSupply(missionId).catch(() => null);
         }
+        if (!live) return;
+        applySupplyPage(page, lastRefreshKey.current !== refreshKey);
+        if (page) lastRefreshKey.current = refreshKey;
+        poll = !terminal || !page || page.items.some(receipt =>
+          receipt.returns?.some(entry => entry.status === 'REQUESTED'));
+      } catch (cause) {
+        if (!live) return;
+        if (isApiErrorCode(cause, 'FORBIDDEN', 'NOT_FOUND')) {
+          poll = false;
+          setView(null);
+        }
+        setLoadError(getApiErrorMessage(cause, 'Chưa cập nhật được tuyến nhiệm vụ.'));
       } finally {
         inFlight = false;
+        if (live) setLoading(false);
       }
-    }, 5000);
+    };
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
+    });
     return () => {
       live = false;
+      subscription.remove();
       clearInterval(timer);
     };
-  }, [applySupplyPage, loadRouteSnapshot, shouldPollRoute]));
+  }, [applySupplyPage, missionId, refreshKey, selfSupplied]));
 
-  const currentStop: MissionRouteStop | undefined = view?.stops.find(
-    (stop) => !DONE_STOP_STATUSES.includes(stop.status),
-  );
+  const currentStop = isTerminal ? undefined : view?.stops.find(pendingStop);
   const itineraryNav = useCursorNav(view?.stops.length ?? 0);
 
   const canManageRoute = Boolean(view?.can_manage) && !view?.on_behalf && !isTerminal;
@@ -801,12 +784,25 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
     view.stops.filter((s) => s.request_id).map((s) => [s.request_id!, s.tracking_code || 'SOS']),
   );
 
-  const displayedRoute = view.route || view.initial_route;
+  const mapView = missionMap(view, isTerminal);
+  const displayedRoute = mapView.route;
+  const sharingGps = gps.sharing?.teamId === view.team_id;
+  const toggleGps = async () => {
+    if (sharingGps) return stopTeamGps();
+    setStartingGps(true);
+    try {
+      await startTeamGps(view.team_id);
+    } catch {
+      Alert.alert('Không thể chia sẻ GPS', 'Vui lòng bật định vị và cho phép truy cập vị trí khi dùng ứng dụng.');
+    } finally {
+      setStartingGps(false);
+    }
+  };
   const taskAt = (stop: MissionRouteStop) => routeStopTask(stop, Boolean(
     !selfSupplied && (view.initial_route ?? view.route)?.supply_plan?.targets.some(target => target.request_id === stop.request_id),
   ));
-  const distanceKm = displayedRoute ? (displayedRoute.distance_m / 1000).toFixed(1) : null;
-  const durationMin = displayedRoute ? Math.ceil(displayedRoute.duration_s / 60) : null;
+  const distanceKm = displayedRoute ? (displayedRoute.distance_m / 1000).toFixed(1).replace('.', ',') : null;
+  const durationMin = displayedRoute ? Math.max(1, Math.round(displayedRoute.duration_s / 60)) : null;
 
   const effectiveTab: ActiveTab =
     activeTab === 'supply' && !supplyRows.length
@@ -923,7 +919,20 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       </View>
 
       {/* Bản đồ tuyến đường SOS (giống giao diện Web) */}
-      <MissionRouteMapCard view={view} currentStopId={currentStop?.id} />
+      {canManageRoute && (
+        <View style={styles.card}>
+          <TouchableOpacity style={styles.secondaryBtn} disabled={startingGps} onPress={toggleGps}>
+            <MapPin size={16} color={THEME.colors.primary.main} />
+            <Text style={styles.secondaryBtnText}>{sharingGps ? 'Ngừng chia sẻ GPS' : 'Bật chia sẻ GPS của đội'}</Text>
+          </TouchableOpacity>
+          <Text style={styles.mutedText}>
+            {sharingGps && gps.error ? gps.error : 'Vị trí được gửi mỗi 20 giây khi bật chia sẻ và ứng dụng đang mở.'}
+          </Text>
+        </View>
+      )}
+      <MissionRouteMapCard view={mapView} currentStopId={currentStop?.id} checkedAt={checkedAt}
+        title={isTerminal ? 'Tuyến đường ban đầu' : 'Bản đồ tuyến đường SOS'} />
+      {!isTerminal && !mapView.team_position && <Text style={styles.mutedText}>Chưa có vị trí đội trên bản đồ.</Text>}
 
       {/* 2. THANH CHUYỂN TAB GỌN GÀNG */}
       <View style={styles.tabBar}>
@@ -1045,10 +1054,11 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
           <View style={styles.quickActionRow}>
             <TouchableOpacity
               style={[styles.navBtn, { flex: 1 }]}
+              disabled={!routeReady}
               onPress={() => openGoogleMaps(currentStop.location.latitude, currentStop.location.longitude)}
             >
               <Navigation size={16} color="#FFFFFF" />
-              <Text style={styles.navBtnText}>Chỉ đường Maps</Text>
+              <Text style={styles.navBtnText}>{routeReady ? 'Chỉ đường đến điểm này' : 'Chờ tuyến mới'}</Text>
             </TouchableOpacity>
             {currentStop.reporter_contact_phone ? (
               <TouchableOpacity
