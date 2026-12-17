@@ -83,19 +83,57 @@
 /* The map is always shown on this page, so the show/hide toggle is dropped. */
 .sos-form .location-picker > .button { display: none; }
 .sos-form .location-map-panel { margin-top: 0; }
-.sos-form fieldset.sos-needs { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; background: transparent; }
-.sos-form fieldset:is(.sos-request-mode, .sos-needs) legend { padding: 0 0 var(--space-2); font-weight: 650; }
+.sos-form fieldset.sos-request-mode legend { padding: 0 0 var(--space-2); font-weight: 650; }
+.sos-form fieldset.sos-needs {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 20px;
+  background: #edf4ff;
+  border: 1px solid #b8cef1;
+  border-radius: var(--radius-md);
+}
+.sos-needs-heading h2 { margin: 0 0 4px; color: #143567; font-size: 1.25rem; line-height: 1.25; }
+.sos-needs-heading > span { color: #395579; font-size: 0.875rem; }
+.sos-needs > :is(.sos-field-error, .sos-relief-items) { grid-column: 1 / -1; }
+.sos-form fieldset.sos-needs[aria-invalid='true'] { border-color: var(--color-emergency); }
 .sos-form .sos-relief-items { margin: 0; }
 .sos-form .sos-relief-items textarea { width: 100%; min-height: 64px; resize: vertical; font-weight: 400; }
-.sos-needs .radio {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-surface-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-card);
+.sos-form .sos-need {
+  display: grid;
+  grid-template-columns: 32px 1fr 20px;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #9eb7dc;
+  border-radius: 10px;
+  background: white;
+  color: #163f80;
+  cursor: pointer;
 }
-.sos-needs .radio { margin: 0; }
-.sos-form .sos-needs .radio input[type='checkbox'],
+.sos-need svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.sos-need > span { display: grid; gap: 2px; line-height: 1.3; }
+.sos-need strong { font-size: 1.125rem; }
+.sos-need small { font-size: 0.875rem; font-weight: 400; color: inherit; }
+.sos-form .sos-need:hover { border-color: #194eac; }
+.sos-form .sos-need:has(input:checked) { background: #2056b4; border-color: #174597; color: white; }
+.sos-need input { accent-color: white; }
+.sos-need:focus-within { outline: 3px solid #0b367a; outline-offset: 3px; }
+@media (max-width: 960px) {
+  .sos-form fieldset.sos-needs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
+  .sos-needs-heading { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .sos-form fieldset.sos-needs { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .sos-form .sos-need { grid-template-columns: 26px 1fr 20px; padding: 9px 12px; }
+  .sos-need strong { font-size: 1rem; }
+}
+.sos-form .sos-need input[type='checkbox'],
 .sos-form .sos-danger-check input[type='checkbox'] {
   flex: 0 0 20px;
   width: 20px;
@@ -103,10 +141,6 @@
   min-height: 20px;
   margin: 0;
   padding: 0;
-}
-.sos-needs .radio:has(input:checked) {
-  border-color: var(--color-primary);
-  background: var(--color-primary-bg);
 }
 .sos-danger-check {
   display: grid;

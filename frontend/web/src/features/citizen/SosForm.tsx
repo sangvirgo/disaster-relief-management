@@ -419,6 +419,65 @@ export function SosForm({
         <span role="status"><strong>Đã khôi phục bản nháp chưa gửi.</strong> Kiểm tra lại tình huống và vị trí trước khi gửi.</span>
         <button type="button" className="button secondary" onClick={discardDraft}>Bỏ bản nháp</button>
       </div>}
+      <fieldset className="sos-needs" aria-labelledby="sos-needs-title" aria-describedby="sos-needs-hint" aria-invalid={fieldInvalid('needs')}>
+        <div className="sos-needs-heading">
+          <h2 id="sos-needs-title">Bạn cần hỗ trợ gì? <span className="required-mark" aria-hidden="true">*</span></h2>
+          <span id="sos-needs-hint">Chọn một hoặc cả hai nhu cầu.</span>
+        </div>
+        <label className="sos-need">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" />
+            <path d="m5 5 4.2 4.2M19 5l-4.2 4.2M5 19l4.2-4.2M19 19l-4.2-4.2" />
+          </svg>
+          <span><strong>Cứu hộ</strong><small>Đội cứu hộ đến tận nơi</small></span>
+          <input
+            type="checkbox"
+            data-sos-field="needs"
+            checked={needsRescue}
+            onChange={(e) => {
+              setNeedsRescue(e.target.checked);
+              pending.current = null;
+            }}
+          />
+        </label>
+        <label className="sos-need">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5V13" />
+          </svg>
+          <span><strong>Cứu trợ</strong><small>Gửi nhu yếu phẩm</small></span>
+          <input
+            type="checkbox"
+            data-sos-field="needs"
+            checked={needsRelief}
+            onChange={(e) => {
+              setNeedsRelief(e.target.checked);
+              pending.current = null;
+            }}
+          />
+        </label>
+        {fieldMessage('needs')}
+        {needsRelief && <label className="sos-relief-items">
+          Vật phẩm cần hỗ trợ
+          <textarea
+            data-sos-field="reliefItems"
+            rows={2}
+            maxLength={501}
+            value={reliefItems}
+            aria-invalid={fieldInvalid('reliefItems')}
+            aria-describedby="sos-relief-items-help"
+            onChange={(event) => { setReliefItems(event.target.value); pending.current = null; }}
+            placeholder="Ví dụ: nước uống, mì gói, chăn, thuốc"
+          />
+          <small id="sos-relief-items-help" className={reliefItems ? 'visually-hidden' : 'sos-field-help'}>
+            Ví dụ: nước uống, mì gói, chăn.
+          </small>
+          {reliefItems.length > 0 && <small className={`sos-char-count${reliefItems.trim().length > 500 ? ' is-over' : ''}`}>{reliefItems.trim().length}/500 ký tự</small>}
+          {!description.trim() && reliefItems.trim().length >= 50 && (
+            <small className="sos-field-help" role="status">Nếu có người gặp nguy hiểm, hãy mô tả tình hình trong mục “Mô tả tình hình”.</small>
+          )}
+          {fieldMessage('reliefItems')}
+        </label>}
+      </fieldset>
       <div className="sos-layout">
         <div className="sos-col-map">
           <Card className="sos-location-card" id="sos-location" aria-labelledby="sos-location-title" data-sos-field="location" tabIndex={-1}>
@@ -510,34 +569,6 @@ export function SosForm({
                 }}
               />
             </label>
-            <fieldset className="sos-needs" aria-invalid={fieldInvalid('needs')}>
-              <legend>Bạn cần hỗ trợ gì? <span className="required-mark" aria-hidden="true">*</span></legend>
-              <label className="radio">
-                <input
-                  type="checkbox"
-                  data-sos-field="needs"
-                  checked={needsRescue}
-                  onChange={(e) => {
-                    setNeedsRescue(e.target.checked);
-                    pending.current = null;
-                  }}
-                />{' '}
-                Đội cứu hộ đến tận nơi
-              </label>
-              <label className="radio">
-                <input
-                  type="checkbox"
-                  data-sos-field="needs"
-                  checked={needsRelief}
-                  onChange={(e) => {
-                    setNeedsRelief(e.target.checked);
-                    pending.current = null;
-                  }}
-                />{' '}
-                Nhu yếu phẩm
-              </label>
-              {fieldMessage('needs')}
-            </fieldset>
             <label>
               <span>Mô tả tình hình {descriptionRequired && <span className="required-mark" aria-hidden="true">*</span>}</span>
               <textarea
@@ -556,27 +587,7 @@ export function SosForm({
               {description && <small className="sos-char-count">{description.trim().length.toLocaleString('vi-VN')}/2.000 ký tự</small>}
               {fieldMessage('description')}
             </label>
-            {needsRelief && <label className="sos-relief-items">
-              Vật phẩm cần hỗ trợ
-              <textarea
-                data-sos-field="reliefItems"
-                rows={2}
-                maxLength={501}
-                value={reliefItems}
-                aria-invalid={fieldInvalid('reliefItems')}
-                aria-describedby="sos-relief-items-help"
-                onChange={(event) => { setReliefItems(event.target.value); pending.current = null; }}
-                placeholder="Ví dụ: nước uống, mì gói, chăn, thuốc"
-              />
-              <small id="sos-relief-items-help" className={reliefItems ? 'visually-hidden' : 'sos-field-help'}>
-                Ví dụ: nước uống, mì gói, chăn.
-              </small>
-              {reliefItems.length > 0 && <small className={`sos-char-count${reliefItems.trim().length > 500 ? ' is-over' : ''}`}>{reliefItems.trim().length}/500 ký tự</small>}
-              {!description.trim() && reliefItems.trim().length >= 50 && (
-                <small className="sos-field-help" role="status">Nếu có người gặp nguy hiểm, hãy mô tả tình hình ở ô phía trên.</small>
-              )}
-              {fieldMessage('reliefItems')}
-            </label>}
+
             <label key={mode}>
               {mode === 'PROXY' ? 'Số điện thoại người báo hộ' : 'Số điện thoại liên hệ'}
               {reporterPhoneRequired && <span className="required-mark" aria-hidden="true"> *</span>}
