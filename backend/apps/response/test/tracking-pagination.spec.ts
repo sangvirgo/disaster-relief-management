@@ -45,8 +45,24 @@ describe('reporter keyset pagination', () => {
     const view = await service.track('01HJKMNPQR', {} as never);
 
     expect(view.can_claim).toBe(canClaim);
+    expect(view).not.toHaveProperty('branch_progress');
     expect(view).not.toHaveProperty('reporter_user_id');
     expect(JSON.stringify(view)).not.toContain('someone-else');
+  });
+
+  it('shows relief updates under the public code without revealing branch identifiers', async () => {
+    const { service, access } = makeService([]);
+    const root = { id: requestId, tracking_code: '01HJKMNPQR', reporter_user_id: 'caller',
+      status: 'SUBMITTED', version: 1, received_at: publicTime, grouped: true, rescue_status: 'SUBMITTED' };
+    for (const relief_status of ['SUBMITTED', 'VERIFYING']) {
+      access.byTrackingCode.mockResolvedValue({ ...root, relief_status });
+      const view = await service.track(root.tracking_code, {} as never);
+      expect(view.branch_progress).toMatchObject({
+        rescue: { status: 'SUBMITTED' }, relief: { status: relief_status }, complete: false,
+      });
+      expect(view).not.toHaveProperty('split_requests');
+      expect(view).not.toHaveProperty('split_from');
+    }
   });
 
   it('keeps the original description separate from the latest report', async () => {
@@ -135,7 +151,8 @@ describe('reporter keyset pagination', () => {
     await service.mine({ q: '+84 (912) 345-678' }, {} as never);
 
     const [sql, values] = dataSource.query.mock.calls[0] as unknown as [string, unknown[]];
-    expect(sql).toContain('reporter_user_id = $1');
+    expect(sql).toContain('root.reporter_user_id=$1');
+    expect(sql).toContain('root.dispatch_code IS NULL OR root.split_from_request_id IS NULL');
     expect(sql).toMatch(/tracking_code ILIKE \$\d+.*OR reporter_contact_phone=\$\d+/s);
     expect(values[0]).toBe('reporter-1');
     expect(values).toContain('%+84 (912) 345-678%');

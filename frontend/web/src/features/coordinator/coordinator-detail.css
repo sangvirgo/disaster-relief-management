@@ -894,3 +894,27 @@ dialog.record-detail-dialog.sos-command-dialog--detach .command-form > .button:h
 .external-teams__table tbody tr:hover > * { background: #f8fbff; }
 .external-teams__table tbody tr.is-assignable > th:first-child { box-shadow: inset 3px 0 0 #16a34a; }
 
+
+/* A single bracket joins both codes without competing with the priority colours. */
+.sos-table tr:is([data-sos-group="first"], [data-sos-group="last"]) > td:first-child { position: relative; padding-inline-start: 30px; }
+.sos-table tr:is([data-sos-group="first"], [data-sos-group="last"]) > td:first-child::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 10px;
+  width: 10px;
+  border-inline-start: 2px solid var(--color-primary);
+}
+.sos-table tr[data-sos-group="first"] > td:first-child::before {
+  top: 50%; bottom: -1px; border-top: 2px solid var(--color-primary);
+}
+.sos-table tr[data-sos-group="last"] > td:first-child::before {
+  top: -1px; bottom: 50%; border-bottom: 2px solid var(--color-primary);
+}
+.sos-table tr[data-sos-group="first"] > td:first-child { border-bottom-color: transparent; }
+
+@media (max-width: 640px) {
+  .sos-table.responsive-table tr:is([data-sos-group="first"], [data-sos-group="last"]) > td:first-child::before { display: none; }
+  .sos-table.responsive-table tr:is([data-sos-group="first"], [data-sos-group="last"]) > td:first-child { border-inline-start: 3px solid var(--color-primary); }
+  .sos-table-scroll .sos-table.responsive-table > thead > tr > th:first-child { width: 63% !important; }
+  .sos-table.responsive-table .sos-table-open { white-space: normal; overflow-wrap: anywhere; }
+}

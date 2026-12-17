@@ -155,3 +155,53 @@
 }
 
 .tracking-outcome__recorded { margin: 0; color: var(--color-text-secondary); }
+
+.tracking-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 20px;
+  text-align: center;
+}
+.tracking-pair__half {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 16px;
+  padding-inline: 12px;
+}
+.tracking-pair__half + .tracking-pair__half { border-inline-start: 1px solid var(--color-surface-border); }
+.tracking-pair__half h3, .tracking-pair__half p { margin: 0; }
+.tracking-pair__half h3 { font-size: 17px; color: var(--color-text-primary); }
+.tracking-pair__half p { font-size: 15px; font-weight: 600; color: var(--color-primary-dark); }
+.tracking-pair .tracking-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+.tracking-pair .tracking-steps li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  font-size: 13px;
+}
+.tracking-pair .tracking-steps li:not(:first-child)::before { display: block; }
+.tracking-pair .tracking-steps__dot { width: 32px; height: 32px; font-size: 14px; }
+.tracking-pair [data-tone="complete"] .is-done::before,
+.tracking-pair [data-tone="complete"] .is-done .tracking-steps__dot { background: #047857; border-color: #047857; }
+.tracking-pair [data-tone="complete"] p { color: #047857; }
+.tracking-pair [data-tone="rejected"] p { color: #b91c1c; }
+.tracking-pair [data-tone="stopped"] p { color: var(--color-text-secondary); }
+@media (max-width: 900px) {
+  .tracking-pair { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .tracking-pair__half { padding-inline: 0; gap: 12px; }
+  .tracking-pair__half + .tracking-pair__half {
+    border-inline-start: none;
+    border-top: 1px solid var(--color-surface-border);
+    padding-top: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .tracking-pair .tracking-steps li { font-size: 12px; }
+  .tracking-pair .tracking-steps__dot { width: 26px; height: 26px; font-size: 12px; }
+  .tracking-pair .tracking-steps li::before { top: 12px; height: 2px; }
+}

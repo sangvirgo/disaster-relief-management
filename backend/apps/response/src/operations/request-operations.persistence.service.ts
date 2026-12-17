@@ -13,7 +13,7 @@ export class RequestOperationsPersistenceService {
     permission: Permission, lock = false,
   ): Promise<OperationRequestRow> {
     const rows = await queryable.query(
-      `SELECT id,tracking_code,tracking_secret_hash,reporter_user_id,reporter_name,reporter_contact_phone,source_ip_hash,report_mode,
+      `SELECT id,dispatch_code,COALESCE(dispatch_code,tracking_code) AS tracking_code,tracking_secret_hash,reporter_user_id,reporter_name,reporter_contact_phone,source_ip_hash,report_mode,
               status,version,review_lane,received_at,verifying_since,campaign_id,campaign_match_state,campaign_candidate_ids,description,
               reporter_declared_danger,needs_rescue,needs_relief_supplies,priority,priority_basis,work_cycle,canonical_request_id,attribution_locked_at,incident_category_code
          FROM assistance_request WHERE id=$1${lock ? ' FOR UPDATE' : ''}`,
@@ -54,7 +54,7 @@ export class RequestOperationsPersistenceService {
     await manager.query(
       `INSERT INTO notice (recipient_user_id,source_id,source_version,notice_type,payload)
        VALUES ($1,$2,$3,$4,jsonb_build_object('text_code',$5::text,'request_id',$2::uuid,
-         'tracking_code',(SELECT tracking_code FROM assistance_request WHERE id=$2::uuid))) ON CONFLICT DO NOTHING`,
+         'tracking_code',(SELECT CASE WHEN dispatch_code IS NULL THEN tracking_code ELSE split_part(dispatch_code,'-',1) END FROM assistance_request WHERE id=$2::uuid))) ON CONFLICT DO NOTHING`,
       [recipientId, requestId, version, type, textCode],
     );
   }

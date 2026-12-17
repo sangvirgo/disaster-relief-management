@@ -32,7 +32,7 @@ The project proposes a centralized information system through which stakeholders
 ### Objectives
 
 - Receive GPS-based SOS/relief requests and incident information; the outline also mentions photo/video evidence.
-  - *Project decision (2026-12-15), not part of the brief:* rescue (a team goes to the people) and relief (goods) are separate flows. A report may ask for both, but verification splits it into a rescue SOS and a child relief SOS, and routes never mix the two. See plan Section 29.
+  - *Project decision (2026-12-15), not part of the brief:* rescue (a team goes to the people) and relief (goods) are separate flows. Since 2026-12-17, intake splits a mixed report into rescue and relief work items under one public code, and routes never mix the two. See plan Section 29.
 - Help coordinators receive, verify, prioritize, and assign requests.
 - Help volunteers/rescue teams accept missions, update status, and report outcomes.
 - Manage warehouses, vehicles, relief points, and item distribution.

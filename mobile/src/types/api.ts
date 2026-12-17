@@ -136,7 +136,14 @@ export interface RequestTimelineEvent {
 export type ReporterOutcome = 'SENT_BY_MISTAKE' | 'SAFE';
 export type ReporterOutcomeEvent = 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE';
 
+interface BranchProgress {
+  status: RequestStatus;
+  stage: number;
+  label: string;
+}
+
 export interface RequestTrackingDetail {
+  branch_progress?: { rescue: BranchProgress; relief: BranchProgress; complete: boolean; summary: string };
   id: string;
   tracking_code: string;
   status: RequestStatus;

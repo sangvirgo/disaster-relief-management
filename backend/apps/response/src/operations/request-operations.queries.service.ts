@@ -100,7 +100,7 @@ export class RequestOperationsQueriesService {
     if (searchQuery?.trim()) {
       const search = requestSearchTerms(searchQuery);
       values.push(search.trackingCodePattern, search.reporterPhone);
-      conditions.push(`(r.tracking_code ILIKE $${values.length - 1} ESCAPE '!' OR r.reporter_contact_phone=$${values.length})`);
+      conditions.push(`(COALESCE(r.dispatch_code,r.tracking_code) ILIKE $${values.length - 1} ESCAPE '!' OR r.reporter_contact_phone=$${values.length})`);
     }
     if (query.unassigned === 'true') conditions.push("r.campaign_id IS NULL AND r.campaign_match_state IN ('UNMATCHED','CONFLICT')");
     if (query.campaign_match_state) add((index) => `r.campaign_match_state=$${index}`, query.campaign_match_state);
@@ -121,7 +121,7 @@ export class RequestOperationsQueriesService {
     conditions.push(`($${values.length - 1}::timestamptz IS NULL OR (r.received_at,r.id)<($${values.length - 1}::timestamptz,$${values.length}::uuid))`);
     values.push(limit + 1);
     const rows = await this.dataSource.query(
-      `SELECT r.id,r.tracking_code,r.status,r.priority,r.campaign_id,r.campaign_match_state,r.campaign_candidate_ids,
+      `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status,r.priority,r.campaign_id,r.campaign_match_state,r.campaign_candidate_ids,
               r.handled_by,r.handled_at,r.review_lane,r.report_mode,r.incident_category_code AS category,
               (SELECT jsonb_build_object('event_type',e.event_type,'occurred_at',e.occurred_at) FROM request_event e
                 WHERE e.request_id=r.id AND e.payload->>'work_cycle'=r.work_cycle::text
@@ -235,7 +235,11 @@ export class RequestOperationsQueriesService {
           WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id, row.work_cycle],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE request_id=$1 AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 6`, [row.id],
+        `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE request_id IN (
+           SELECT $1::uuid UNION ALL
+           SELECT p.id FROM assistance_request c JOIN assistance_request p ON p.id=c.split_from_request_id
+            WHERE c.id=$1 AND c.dispatch_code IS NOT NULL AND p.campaign_id IS NOT DISTINCT FROM c.campaign_id
+         ) AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 6`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       row.canonical_request_id ? this.scopedRequestSummary(row.canonical_request_id, session) : Promise.resolve([]),
       this.duplicatesPage(this.dataSource, row.id, undefined, 20, session),
@@ -373,7 +377,11 @@ export class RequestOperationsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at,
               to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
-         FROM evidence_metadata WHERE request_id=$1 AND state='READY'
+         FROM evidence_metadata WHERE request_id IN (
+           SELECT $1::uuid UNION ALL
+           SELECT p.id FROM assistance_request c JOIN assistance_request p ON p.id=c.split_from_request_id
+            WHERE c.id=$1 AND c.dispatch_code IS NOT NULL AND p.campaign_id IS NOT DISTINCT FROM c.campaign_id
+         ) AND state='READY'
           AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
         ORDER BY created_at DESC,id DESC LIMIT $4`,
       [requestId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],

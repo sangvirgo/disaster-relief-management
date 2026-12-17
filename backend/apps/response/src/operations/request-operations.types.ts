@@ -5,6 +5,7 @@ export interface RequestOperationsConfig {
 export interface OperationRequestRow {
   id: string;
   tracking_code: string;
+  dispatch_code?: string | null;
   tracking_secret_hash: string | null;
   reporter_user_id: string | null;
   reporter_name: string | null;

@@ -1716,6 +1716,7 @@ export function applyOpenApiDetails(document, service) {
     const splitNeed = { type: 'string', enum: ['RESCUE', 'RELIEF'] };
     const reporterSplitLink = object({ tracking_code: text, status: text, need: splitNeed }, ['tracking_code', 'status', 'need']);
     const staffSplitLink = object({ id, tracking_code: text, status: text, need: splitNeed }, ['id', 'tracking_code', 'status', 'need']);
+    const progressBranch = object({ status: text, stage: { type: 'integer', minimum: 0, maximum: 5 }, label: text }, ['status', 'stage', 'label']);
     const reporterTracking = document.components.schemas.ReporterTracking;
     if (reporterTracking) {
       reporterTracking.required = [...new Set([...(reporterTracking.required ?? []), 'can_claim', 'can_report_outcome'])];
@@ -1733,6 +1734,10 @@ export function applyOpenApiDetails(document, service) {
         current_reporter_declared_danger: boolean(),
         current_needs_rescue: boolean(),
         current_needs_relief_supplies: boolean(),
+        branch_progress: {
+          ...object({ rescue: progressBranch, relief: progressBranch, complete: boolean(), summary: text }, ['rescue', 'relief', 'complete', 'summary']),
+          description: 'Intake groups only. Independent milestones from 1 to 5, 0 for stopped or unavailable. No child identifiers.',
+        },
         current_location: { $ref: '#/components/schemas/RequestLocation' },
         split_from: { anyOf: [reporterSplitLink, { type: 'null' }], description: 'The SOS this one was split from when a coordinator separated rescue from relief.' },
         split_requests: { ...array(reporterSplitLink), description: 'SOS split from this one; each carries a single need.' },

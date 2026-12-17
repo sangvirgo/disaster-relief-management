@@ -97,8 +97,8 @@ describe('rescue and relief are separate SOS once verified', () => {
     expect(result.value).toMatchObject({ status: 'VERIFIED', split_request: { id: splitId, tracking_code: '01HJKMNPQS', need: 'RELIEF' } });
     const calls = manager.query.mock.calls;
     const child = calls.find(([sql]) => sql.includes('INSERT INTO assistance_request'));
-    expect(child?.[0]).toContain("'VERIFIED',p.id");
-    expect(child?.[1]).toEqual([requestId, expect.any(String), true]);
+    expect(child?.[0]).toContain('$4,p.id');
+    expect(child?.[1]).toEqual([requestId, expect.any(String), true, 'VERIFIED', false]);
     const dropped = calls.findIndex(([sql]) => sql.includes('SET needs_relief_supplies=CASE'));
     expect(dropped).toBeGreaterThan(-1);
     // The parent's approved snapshot is taken after the goods moved to the child.

@@ -1,3 +1,4 @@
+import { copyRequestBranch } from '../requests/request-branch';
 import type { EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { enqueueAiAdvisory } from '../ai/ai-advisory-input';
@@ -5,7 +6,7 @@ import { generateTrackingCode } from '../requests/request-intake.service';
 import type { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { approvedFacts } from './request-operations.verification.helpers';
 
-/** The part of an SOS that moves to its own child SOS. Rescue (life-threatening) and relief (goods) never share one SOS once verified. */
+/** The part of an SOS that moves to its own child SOS. Rescue and relief (goods) never share one SOS once verified. */
 export type SplitNeed = 'RESCUE' | 'RELIEF';
 
 export interface SplitBasis {
@@ -23,13 +24,13 @@ export interface SplitResult {
 const openStatuses = ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS', 'RESOLVING'];
 
 /**
- * Applies the needs a coordinator confirmed while verifying. Rescue means danger to life, so it also sets the declared
+ * Applies the needs a coordinator confirmed while verifying. Selecting rescue never sets the declared
  * danger flag. Returns the row's needs after the change; records a staff event only when something changed.
  */
 export async function correctRequestNeeds(
   manager: EntityManager,
   persistence: RequestOperationsPersistenceService,
-  row: { id: string; status: string; needs_rescue: boolean; needs_relief_supplies: boolean },
+  row: { id: string; dispatch_code?: string | null; status: string; needs_rescue: boolean; needs_relief_supplies: boolean },
   need: 'RESCUE' | 'RELIEF' | 'BOTH' | undefined,
   actorUserId: string,
 ): Promise<{ needs_rescue: boolean; needs_relief_supplies: boolean }> {
@@ -37,6 +38,9 @@ export async function correctRequestNeeds(
   if (!need) return current;
   const next = { needs_rescue: need !== 'RELIEF', needs_relief_supplies: need !== 'RESCUE' };
   if (next.needs_rescue === current.needs_rescue && next.needs_relief_supplies === current.needs_relief_supplies) return current;
+  if (row.dispatch_code) throw new AppError('STATE_TRANSITION_INVALID', {
+    status: 409, userMessage: 'SOS đã tách theo nhu cầu. Hãy xử lý từng nhánh riêng.',
+  });
   await manager.query(
     `UPDATE assistance_request SET needs_rescue=$2,needs_relief_supplies=$3,
             reporter_declared_danger=reporter_declared_danger AND $2,
@@ -86,35 +90,7 @@ export async function splitRequestNeed(
     return null;
   }
 
-  let child: { id: string; tracking_code: string; reporter_user_id: string | null } | undefined;
-  for (let attempt = 0; attempt < 5 && !child; attempt++) {
-    const rows = await manager.query(
-      `INSERT INTO assistance_request
-         (tracking_code,campaign_id,campaign_match_state,campaign_candidate_ids,incident_category_code,report_mode,reporter_user_id,
-          reporter_name,reporter_contact_phone,source_ip_hash,description,review_lane,reporter_declared_danger,needs_rescue,
-          needs_relief_supplies,relief_items_text,received_at,status,split_from_request_id)
-       SELECT $2,p.campaign_id,p.campaign_match_state,p.campaign_candidate_ids,p.incident_category_code,p.report_mode,p.reporter_user_id,
-              p.reporter_name,p.reporter_contact_phone,p.source_ip_hash,p.description,p.review_lane,
-              CASE WHEN $3::boolean THEN false ELSE p.reporter_declared_danger END,NOT $3::boolean,$3::boolean,
-              CASE WHEN $3::boolean THEN p.relief_items_text END,p.received_at,'VERIFIED',p.id
-         FROM assistance_request p WHERE p.id=$1
-       ON CONFLICT (tracking_code) DO NOTHING
-       RETURNING id,tracking_code,reporter_user_id`,
-      [parentId, generateTrackingCode(), moveRelief],
-    ) as Array<{ id: string; tracking_code: string; reporter_user_id: string | null }>;
-    child = rows[0];
-  }
-  if (!child) throw new AppError('INTERNAL_ERROR', { status: 500 });
-  await manager.query(
-    `INSERT INTO request_subject
-       (request_id,people_affected,children_count,elderly_count,location,location_source,location_accuracy_m,location_captured_at,
-        reporter_relationship,beneficiary_contact_phone,alternate_contact_name,alternate_contact_phone,information_source,
-        last_known_situation_at,contactability,household_reference_note)
-     SELECT $1,people_affected,children_count,elderly_count,location,location_source,location_accuracy_m,location_captured_at,
-            reporter_relationship,beneficiary_contact_phone,alternate_contact_name,alternate_contact_phone,information_source,
-            last_known_situation_at,contactability,household_reference_note
-       FROM request_subject WHERE request_id=$2`, [child.id, parentId],
-  );
+  const child = await copyRequestBranch(manager, parentId, moveRelief, false, generateTrackingCode);
   await dropMovedNeed();
   const [parent] = await manager.query('SELECT tracking_code FROM assistance_request WHERE id=$1', [parentId]) as Array<{ tracking_code: string }>;
   await persistence.insertEvent(manager, child.id, basis.reviewerUserId, 'REQUEST_SUBMITTED', 'REPORTER', null, 'SUBMITTED', null, {
@@ -145,7 +121,7 @@ export async function splitRequestNeed(
 export async function splitRequestView(manager: Pick<EntityManager, 'query'>, parentId: string): Promise<SplitResult | null> {
   const rows = await manager.query(
     `SELECT id,tracking_code,CASE WHEN needs_rescue THEN 'RESCUE' ELSE 'RELIEF' END AS need
-       FROM assistance_request WHERE split_from_request_id=$1 ORDER BY received_at,id LIMIT 1`, [parentId],
+       FROM assistance_request WHERE split_from_request_id=$1 AND dispatch_code IS NULL ORDER BY received_at,id LIMIT 1`, [parentId],
   ) as SplitResult[];
   return rows[0] ?? null;
 }
@@ -162,7 +138,7 @@ export async function splitLinks(
   queryable: Pick<EntityManager, 'query'>, requestId: string,
 ): Promise<{ split_from: SplitLink | null; split_requests: SplitLink[] }> {
   const rows = await queryable.query(
-    `SELECT l.id,l.tracking_code,l.status::text AS status,CASE WHEN l.needs_rescue THEN 'RESCUE' ELSE 'RELIEF' END AS need,
+    `SELECT l.id,COALESCE(l.dispatch_code,l.tracking_code) AS tracking_code,l.status::text AS status,CASE WHEN l.needs_rescue THEN 'RESCUE' ELSE 'RELIEF' END AS need,
             (l.id=r.split_from_request_id) AS is_parent
        FROM assistance_request r JOIN assistance_request l ON l.id=r.split_from_request_id OR l.split_from_request_id=r.id
       WHERE r.id=$1 ORDER BY l.received_at,l.id LIMIT 10`, [requestId],

@@ -301,7 +301,7 @@ export class CampaignCoordinationService {
       latitude: Number(item.latitude), longitude: Number(item.longitude),
     });
     const all = rows(await this.dataSource.query(
-      `SELECT r.id,r.tracking_code,r.priority,r.status,r.version,r.campaign_match_state,${lat} AS latitude,${lng} AS longitude
+      `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.priority,r.status,r.version,r.campaign_match_state,${lat} AS latitude,${lng} AS longitude
          FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
         WHERE ${baseWhere} ORDER BY r.received_at,r.id LIMIT 500`,
     ) as SqlRows<Record<string, unknown>>).map(toPoint);
@@ -319,7 +319,7 @@ export class CampaignCoordinationService {
     const values: unknown[] = [];
     const conditions = [baseWhere];
     if (query.match_state) { values.push(query.match_state); conditions.push(`r.campaign_match_state=$${values.length}`); }
-    if (pattern) { values.push(pattern); conditions.push(`r.tracking_code ILIKE $${values.length} ESCAPE '!'`); }
+    if (pattern) { values.push(pattern); conditions.push(`COALESCE(r.dispatch_code,r.tracking_code) ILIKE $${values.length} ESCAPE '!'`); }
     const countRows = await this.dataSource.query(
       `SELECT count(*)::int AS total FROM assistance_request r WHERE ${conditions.join(' AND ')}`, values,
     ) as Array<{ total: number }>;
@@ -334,7 +334,7 @@ export class CampaignCoordinationService {
     }
     values.push(limit + 1);
     const pageRows = rows(await this.dataSource.query(
-      `SELECT r.id,r.tracking_code,r.priority,r.status,r.version,r.campaign_match_state,r.campaign_candidate_ids,r.needs_relief_supplies,
+      `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.priority,r.status,r.version,r.campaign_match_state,r.campaign_candidate_ids,r.needs_relief_supplies,
               date_trunc('milliseconds',r.received_at) AS received_at,
               ${lat} AS latitude,${lng} AS longitude
          FROM assistance_request r JOIN request_subject s ON s.request_id=r.id

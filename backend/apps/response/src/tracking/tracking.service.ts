@@ -1,3 +1,5 @@
+import { branchProgress } from './branch-progress';
+import { reportJoinSql, reportStatusSql } from './report-status';
 import { pendingSupplySql } from '../missions/pending-supply';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -157,8 +159,12 @@ export class TrackingService {
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
                FROM mission_request_projection m WHERE m.request_id=assistance_request.id AND m.work_cycle=assistance_request.work_cycle) AS rescue_progress,
               to_char(received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at
-         FROM assistance_request
-        WHERE reporter_user_id = $1
+         FROM (SELECT root.id,root.tracking_code,root.received_at,root.work_cycle,root.incident_category_code,
+                      root.report_mode,root.reporter_contact_phone,${reportStatusSql} AS status
+                 ${reportJoinSql}
+                WHERE root.reporter_user_id=$1 AND (root.dispatch_code IS NULL OR root.split_from_request_id IS NULL)
+              ) assistance_request
+        WHERE true
           AND (($2::text IS NULL AND $3::text IS NULL) OR tracking_code ILIKE $2 ESCAPE '!' OR reporter_contact_phone=$3)
           AND ($4::timestamptz IS NULL OR (received_at, id) < ($4::timestamptz, $5::uuid))
           AND ($7::text IS NULL OR status=$7)
@@ -286,7 +292,7 @@ export class TrackingService {
           (![401, 503].includes(error.status ?? 0) && error.code !== 'PASSWORD_CHANGE_REQUIRED')) throw error;
     }
     const ownerId = session?.userId;
-    await this.access.forRequest(requestId, trackingCode, this.dataSource, false, ownerId);
+    const report = await this.access.forRequest(requestId, trackingCode, this.dataSource, false, ownerId);
     const eventType = reporterOutcomeEvents[dto.outcome];
     const result = await this.idempotency.execute<ReportOutcomeDto>(this.dataSource, {
       scopeKey: `response.requests.report-outcome:${requestId}`,
@@ -294,49 +300,54 @@ export class TrackingService {
       key,
       requestHash: canonicalRequestHash(dto),
       execute: async (manager) => {
-        const row = await this.access.forRequest(requestId, trackingCode, manager, true, ownerId);
-        if (!canReportOutcome(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-        // Repeating the same report must not alert the coordinators again.
-        // One outcome per work cycle: the coordinators act on the first report, so a different one is refused.
-        const previous = await latestReporterOutcome(manager, row.id, row.work_cycle);
-        if (previous?.event_type === eventType) {
-          return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'assistance_request', id: row.id } };
+        const root = await this.access.forRequest(requestId, trackingCode, manager, true, ownerId);
+        const children = root.grouped ? await manager.query(
+          'SELECT id,status,campaign_id,work_cycle FROM assistance_request WHERE split_from_request_id=$1 AND dispatch_code IS NOT NULL FOR UPDATE',
+          [root.id],
+        ) as Array<Pick<typeof root, 'id' | 'status' | 'campaign_id' | 'work_cycle'>> : [];
+        const active = [root, ...children].filter((branch) => canReportOutcome(branch.status));
+        if (!active.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        for (const row of active) {
+          // Repeating the same report must not alert the coordinators again.
+          // One outcome per work cycle: the coordinators act on the first report, so a different one is refused.
+          const previous = await latestReporterOutcome(manager, row.id, row.work_cycle);
+          if (previous?.event_type === eventType) continue;
+          if (previous) {
+            throw new AppError('REPORTER_OUTCOME_CONFLICT', {
+              status: 409,
+              userMessage: previous.event_type === 'REPORTER_SAFE'
+                ? 'Bạn đã báo "Đã an toàn" cho hồ sơ này. Không thể đổi sang "Tôi đã gửi nhầm"; điều phối viên sẽ kiểm tra thông tin.'
+                : 'Bạn đã báo "Tôi đã gửi nhầm" cho hồ sơ này. Không thể đổi sang "Đã an toàn"; điều phối viên sẽ kiểm tra thông tin.',
+            });
+          }
+          const grants = await this.sessions.requestCoordinatorGrants(row.campaign_id, manager);
+          const recipients = [...new Set(grants.filter((grant) => grantCovers(grant, row)).map((grant) => grant.user_id))];
+          // Leaders of APP teams still assigned to this SOS hear the outcome too; COORDINATOR-reported teams are not notified here.
+          const leaders = await manager.query(
+            `SELECT DISTINCT tm.user_id FROM mission_request_projection p
+               JOIN rescue_team t ON t.id=p.team_id AND t.reporting_mode='APP'
+               JOIN team_member tm ON tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL
+              WHERE p.request_id=$1 AND p.work_cycle=$2 AND p.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')`,
+            [row.id, row.work_cycle],
+          ) as Array<{ user_id: string }>;
+          for (const leader of leaders) if (!recipients.includes(leader.user_id)) recipients.push(leader.user_id);
+          const events = await manager.query(
+            `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, from_status, to_status, payload)
+             VALUES ($1,$2,$4,'REPORTER',$3,$3,jsonb_build_object('work_cycle',$5::int)) RETURNING id`,
+            [row.id, ownerId ?? null, row.status, eventType, row.work_cycle],
+          ) as Array<{ id: string }>;
+          const event = events[0];
+          if (!event) throw new AppError('INTERNAL_ERROR', { status: 500 });
+          if (recipients.length) {
+            await manager.query(
+              `INSERT INTO notice (source_id,source_version,recipient_user_id,notice_type,payload)
+               SELECT $1,1,recipient,'REQUEST_REPORTER_OUTCOME',jsonb_build_object('text_code',$2::text,'request_id',$3::uuid)
+                 FROM unnest($4::uuid[]) AS recipients(recipient)`,
+              [event.id, eventType, row.id, recipients],
+            );
+          }
         }
-        if (previous) {
-          throw new AppError('REPORTER_OUTCOME_CONFLICT', {
-            status: 409,
-            userMessage: previous.event_type === 'REPORTER_SAFE'
-              ? 'Bạn đã báo "Đã an toàn" cho hồ sơ này. Không thể đổi sang "Tôi đã gửi nhầm"; điều phối viên sẽ kiểm tra thông tin.'
-              : 'Bạn đã báo "Tôi đã gửi nhầm" cho hồ sơ này. Không thể đổi sang "Đã an toàn"; điều phối viên sẽ kiểm tra thông tin.',
-          });
-        }
-        const grants = await this.sessions.requestCoordinatorGrants(row.campaign_id, manager);
-        const recipients = [...new Set(grants.filter((grant) => grantCovers(grant, row)).map((grant) => grant.user_id))];
-        // Leaders of APP teams still assigned to this SOS hear the outcome too; COORDINATOR-reported teams are not notified here.
-        const leaders = await manager.query(
-          `SELECT DISTINCT tm.user_id FROM mission_request_projection p
-             JOIN rescue_team t ON t.id=p.team_id AND t.reporting_mode='APP'
-             JOIN team_member tm ON tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL
-            WHERE p.request_id=$1 AND p.work_cycle=$2 AND p.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')`,
-          [row.id, row.work_cycle],
-        ) as Array<{ user_id: string }>;
-        for (const leader of leaders) if (!recipients.includes(leader.user_id)) recipients.push(leader.user_id);
-        const events = await manager.query(
-          `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, from_status, to_status, payload)
-           VALUES ($1,$2,$4,'REPORTER',$3,$3,jsonb_build_object('work_cycle',$5::int)) RETURNING id`,
-          [row.id, ownerId ?? null, row.status, eventType, row.work_cycle],
-        ) as Array<{ id: string }>;
-        const event = events[0];
-        if (!event) throw new AppError('INTERNAL_ERROR', { status: 500 });
-        if (recipients.length) {
-          await manager.query(
-            `INSERT INTO notice (source_id,source_version,recipient_user_id,notice_type,payload)
-             SELECT $1,1,recipient,'REQUEST_REPORTER_OUTCOME',jsonb_build_object('text_code',$2::text,'request_id',$3::uuid)
-               FROM unnest($4::uuid[]) AS recipients(recipient)`,
-            [event.id, eventType, row.id, recipients],
-          );
-        }
-        return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'request_event', id: event.id } };
+        return { status: 201, value: { outcome: dto.outcome }, resource: { type: 'assistance_request', id: root.id } };
       },
       replay: async (manager) => {
         await this.access.forRequest(requestId, trackingCode, manager, false, ownerId);
@@ -345,8 +356,13 @@ export class TrackingService {
     });
     // "Đã an toàn" closes the SOS. The report is already saved, so a failure here only leaves it to the coordinators.
     if (dto.outcome === 'SAFE') {
-      try { await this.lifecycle.cancelForSafeReport(requestId); }
-      catch (error) { this.logger.warn(`Safe report close deferred (${error instanceof AppError ? error.code : 'UNEXPECTED'}) for request ${requestId}`); }
+      const children = report.grouped ? await this.dataSource.query(
+        'SELECT id FROM assistance_request WHERE split_from_request_id=$1 AND dispatch_code IS NOT NULL', [requestId],
+      ) as Array<{ id: string }> : [];
+      for (const { id } of [report, ...children]) {
+        try { await this.lifecycle.cancelForSafeReport(id); }
+        catch (error) { this.logger.warn(`Safe report close deferred (${error instanceof AppError ? error.code : 'UNEXPECTED'}) for request ${id}`); }
+      }
     }
     return result;
   }
@@ -365,7 +381,7 @@ export class TrackingService {
       execute: async (manager) => {
         const rows = await manager.query(
           `SELECT id, tracking_code, reporter_user_id, version
-             FROM assistance_request WHERE tracking_code=$1 FOR UPDATE`, [dto.tracking_code],
+             FROM assistance_request WHERE tracking_code=$1 AND (dispatch_code IS NULL OR split_from_request_id IS NULL) FOR UPDATE`, [dto.tracking_code],
         ) as Array<{ id: string; tracking_code: string; reporter_user_id: string | null; version: number }>;
         const row = rows[0];
         const codeMatches = trackingCodeMatches(row?.tracking_code ?? '0000000000', dto.tracking_code);
@@ -378,6 +394,10 @@ export class TrackingService {
         ) as [Array<{ id: string; tracking_code: string }>, number];
         const value = changedRows[0];
         if (!value) versionConflict(Number(row.version), Number(row.version));
+        await manager.query(
+          'UPDATE assistance_request SET reporter_user_id=$2 WHERE split_from_request_id=$1 AND dispatch_code IS NOT NULL AND reporter_user_id IS NULL',
+          [row.id, session.userId],
+        );
         await manager.query(
           `INSERT INTO request_event (request_id, actor_user_id, event_type, visibility, payload)
            VALUES ($1,$2,'REQUEST_CLAIMED','STAFF','{}')`, [row.id, session.userId],
@@ -511,7 +531,9 @@ export class TrackingService {
       current_reporter_declared_danger: row.reporter_declared_danger,
       current_needs_rescue: row.needs_rescue,
       current_needs_relief_supplies: row.needs_relief_supplies,
-      ...await reporterSplitLinks(this.dataSource, row.id),
+      ...(row.grouped && row.rescue_status && row.relief_status
+        ? { branch_progress: branchProgress(row.rescue_status, row.relief_status) }
+        : row.grouped ? {} : await reporterSplitLinks(this.dataSource, row.id)),
       ...(extra[0]?.supply_pending && ['TRIAGED','DISPATCHED','IN_PROGRESS'].includes(row.status) ? { supply_pending: true } : {}),
       ...(subject?.longitude != null && subject.latitude != null ? {
         current_location: {

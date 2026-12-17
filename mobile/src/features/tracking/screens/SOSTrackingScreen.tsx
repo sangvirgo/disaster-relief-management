@@ -949,10 +949,44 @@ export const SOSTrackingScreen: React.FC = () => {
 
             <View style={styles.statusRow}>
               <Text style={styles.statusHeaderLabel}>Trạng thái hiện tại:</Text>
-              <StatusBadge status={data.status} labelOverride={data.supply_pending && data.status === 'TRIAGED' ? 'Chờ giao bổ sung' : undefined} />
+              <StatusBadge status={data.status} labelOverride={data.branch_progress?.summary ?? (data.supply_pending && data.status === 'TRIAGED' ? 'Chờ giao bổ sung' : undefined)} />
             </View>
 
-            {data.current_needs_rescue || data.current_needs_relief_supplies ? (
+            {data.branch_progress ? (
+              <View style={styles.branchBar} accessibilityLiveRegion="polite">
+                {(['rescue', 'relief'] as const).map(need => {
+                  const { stage, label, status } = data.branch_progress![need];
+                  const title = need === 'rescue' ? 'Cứu hộ' : 'Cứu trợ';
+                  const steps = ['Tiếp nhận', 'Xác minh', need === 'rescue' ? 'Đội cứu hộ' : 'Giao hàng', 'Hoàn tất'];
+                  const done = stage === 5 ? 4 : stage >= 3 ? 2 : stage === 2 ? 1 : 0;
+                  const current = stage === 4 ? 3 : stage <= 2 ? stage : 0;
+                  const color = stage === 5 ? THEME.colors.success.dark : THEME.colors.primary.main;
+                  const caption = status === 'REJECTED' ? THEME.colors.emergency.dark : stage ? color : THEME.colors.text.secondary;
+                  return <View key={need} style={styles.branchHalf} accessible accessibilityLabel={`${title}, ${label}`}>
+                    <Text style={styles.branchTitle}>{title}</Text>
+                    <View style={styles.branchSteps}>
+                      {steps.map((step, index) => {
+                        const finished = index < done;
+                        const active = index + 1 === current;
+                        const line = THEME.colors.surface.divider;
+                        return <View key={step} style={styles.branchStep}>
+                          {index > 0 && <View style={[styles.branchLine, { left: 0, backgroundColor: finished || active ? color : line }]} />}
+                          {index < 3 && <View style={[styles.branchLine, { right: 0, backgroundColor: index + 1 < done || index + 2 === current ? color : line }]} />}
+                          <View style={[styles.branchDot, { borderColor: finished || active ? color : line,
+                            backgroundColor: finished ? color : THEME.colors.surface.card }]}>
+                            <Text style={[styles.branchNumber, { color: finished ? THEME.colors.text.inverse : active ? color : THEME.colors.text.secondary }]}>
+                              {finished ? '✓' : index + 1}
+                            </Text>
+                          </View>
+                          <Text style={[styles.branchText, active && styles.branchActive]}>{step}</Text>
+                        </View>;
+                      })}
+                    </View>
+                    <Text style={[styles.branchTitle, { color: caption }]}>{label}</Text>
+                  </View>;
+                })}
+              </View>
+            ) : data.current_needs_rescue || data.current_needs_relief_supplies ? (
               <View style={styles.statusRow}>
                 <Text style={styles.statusHeaderLabel}>Nhu cầu hiện tại</Text>
                 <Text style={styles.duplicateText}>{data.current_needs_rescue
@@ -971,7 +1005,7 @@ export const SOSTrackingScreen: React.FC = () => {
                   Hồ sơ vẫn mở. Nếu bạn đã di chuyển, hãy cập nhật vị trí nhận hàng.
                 </Text>
               </View>
-            ) : data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
+            ) : !data.branch_progress && data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
               <View style={styles.duplicateBox}>
                 <Text style={styles.duplicateTitle}>TIẾN ĐỘ CỦA ĐỘI</Text>
                 <Text style={styles.duplicateText}>
@@ -1583,6 +1617,16 @@ export const SOSTrackingScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  branchBar: { gap: 24, marginVertical: 16 },
+  branchHalf: { alignItems: 'center', gap: 10 },
+  branchSteps: { flexDirection: 'row', width: '100%' },
+  branchStep: { flex: 1, alignItems: 'center', gap: 6 },
+  branchDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  branchLine: { position: 'absolute', width: '50%', height: 2, top: 13 },
+  branchNumber: { fontSize: 13, fontWeight: '700' },
+  branchTitle: { fontSize: 15, fontWeight: '700', color: THEME.colors.text.primary, textAlign: 'center' },
+  branchText: { fontSize: 12, color: THEME.colors.text.secondary, textAlign: 'center' },
+  branchActive: { fontWeight: '700', color: THEME.colors.text.primary },
   lookupCenterWrap: {
     flex: 1,
     justifyContent: 'center',

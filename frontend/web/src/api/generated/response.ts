@@ -2304,6 +2304,21 @@ export interface components {
                 /** @enum {string} */
                 need: "RESCUE" | "RELIEF";
             }[];
+            /** @description Intake groups only. Independent milestones from 1 to 5, 0 for stopped or unavailable. No child identifiers. */
+            branch_progress?: {
+                rescue: {
+                    status: string;
+                    stage: number;
+                    label: string;
+                };
+                relief: {
+                    status: string;
+                    stage: number;
+                    label: string;
+                };
+                complete: boolean;
+                summary: string;
+            };
         };
         ReporterEventPage: {
             items: components["schemas"]["ReporterEvent"][];

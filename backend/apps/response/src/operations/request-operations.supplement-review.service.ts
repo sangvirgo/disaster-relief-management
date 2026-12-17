@@ -44,6 +44,11 @@ export class RequestOperationsSupplementReviewService {
         if (reviewed.length) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         await validateSourceRefs(manager, row, dto.source_refs, session);
         const reported = { ...asObject(asObject(supplement.payload).reported_facts) };
+        // A grouped report already has both work items. Never merge them through a supplement.
+        if (row.dispatch_code) {
+          delete reported.needs_rescue;
+          delete reported.needs_relief_supplies;
+        }
         // A verified SOS serves one need. A newly reported second need is accepted as its own child SOS.
         let splitNeed: SplitNeed | null = null;
         if (dto.decision === 'ACCEPT' && !unverifiedStatuses.has(row.status)) {

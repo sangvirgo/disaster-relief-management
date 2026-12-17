@@ -1,3 +1,4 @@
+import { splitAtIntake } from './request-branch';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -272,8 +273,8 @@ export class RequestIntakeService {
         const throttleRows = await manager.query(
           `WITH intake_time AS MATERIALIZED (SELECT clock_timestamp() AS at)
            SELECT intake_time.at AS received_at,
-                  (SELECT count(*) FROM assistance_request p WHERE $1::text IS NOT NULL AND p.reporter_contact_phone = $1 AND p.received_at >= intake_time.at - interval '1 minute') AS phone_count,
-                  (SELECT count(*) FROM assistance_request i WHERE i.source_ip_hash = $2 AND i.received_at >= intake_time.at - interval '1 minute') AS ip_count
+                  (SELECT count(*) FROM assistance_request p WHERE p.split_from_request_id IS NULL AND $1::text IS NOT NULL AND p.reporter_contact_phone = $1 AND p.received_at >= intake_time.at - interval '1 minute') AS phone_count,
+                  (SELECT count(*) FROM assistance_request i WHERE i.split_from_request_id IS NULL AND i.source_ip_hash = $2 AND i.received_at >= intake_time.at - interval '1 minute') AS ip_count
              FROM intake_time`,
           [phone, sourceIpHash],
         ) as Array<{ received_at: Date; phone_count: string; ip_count: string }>;
@@ -282,7 +283,7 @@ export class RequestIntakeService {
         if (!reporterUserId && Number(throttle.phone_count) >= 8) throw new AppError('SOS_RATE_CEILING', { status: 429,
           retryAfterSeconds: 60, userMessage: 'Số điện thoại này đã gửi nhiều SOS liên tiếp. Vui lòng theo dõi yêu cầu đã gửi hoặc thử lại sau một phút.' });
         const repeats = phone ? await manager.query(`SELECT 1 FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
-          WHERE r.reporter_contact_phone=$1 AND r.received_at>=clock_timestamp()-interval '3 minutes'
+          WHERE r.split_from_request_id IS NULL AND r.reporter_contact_phone=$1 AND r.received_at>=clock_timestamp()-interval '3 minutes'
             AND ST_DWithin(s.location,ST_SetSRID(ST_MakePoint($2,$3),4326)::geography,100) LIMIT 1`,
         [phone, location.coordinates[0], location.coordinates[1]]) as unknown[] : [];
         let proxyQuotaReached = false;
@@ -290,7 +291,7 @@ export class RequestIntakeService {
           const proxyCounts = await manager.query(
             `SELECT count(*) FILTER (WHERE status IN ('SUBMITTED','VERIFYING'))::int AS open_count,
                     count(*) FILTER (WHERE received_at >= $2::timestamptz - interval '24 hours')::int AS daily_count
-               FROM assistance_request WHERE report_mode='PROXY' AND reporter_user_id=$1`,
+               FROM assistance_request WHERE split_from_request_id IS NULL AND report_mode='PROXY' AND reporter_user_id=$1`,
             [reporterUserId, throttle.received_at],
           ) as Array<{ open_count: number; daily_count: number }>;
           const counts = proxyCounts[0];
@@ -341,6 +342,7 @@ export class RequestIntakeService {
         await applyAutomaticCampaignMatch(manager, {
           requestId: request.id, trackingCode: request.tracking_code, status: request.status, version: request.version,
         }, this.conflictNotifier);
+        if (needsRescue && needsReliefSupplies) await splitAtIntake(manager, request.id, generateTrackingCode);
         await enqueueAiAdvisory(manager, request.id);
         if (proxy) await this.recordProxyActivityFlag(manager, request.id, reporterUserId!, phone, throttle.received_at);
         const value = createdResponse(request);

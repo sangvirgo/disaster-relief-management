@@ -88,7 +88,7 @@ describe('coordinator queue order', () => {
     await service.queue({ q: '+84 (912) 345-678' } as never, {} as never);
 
     const [sql, values] = dataSource.query.mock.calls[0] as unknown as [string, unknown[]];
-    expect(sql).toMatch(/r\.tracking_code ILIKE \$\d+.*OR r\.reporter_contact_phone=\$\d+/s);
+    expect(sql).toMatch(/COALESCE\(r\.dispatch_code,r\.tracking_code\) ILIKE \$\d+.*OR r\.reporter_contact_phone=\$\d+/s);
     expect(values).toContain('%+84 (912) 345-678%');
     expect(values).toContain('+84912345678');
     expect(sql).toContain("'******'||right(r.reporter_contact_phone,4)");

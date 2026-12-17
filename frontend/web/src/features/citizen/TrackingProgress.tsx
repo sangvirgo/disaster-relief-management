@@ -1,3 +1,4 @@
+import type { components } from '../../api/generated/response';
 import { BackLink } from '../../components/BackLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
@@ -15,6 +16,7 @@ type Tracking = {
   current_needs_relief_supplies?: boolean;
   supply_pending?: boolean;
   assigned_team?: { name: string; contact_phone: string | null };
+  branch_progress?: components['schemas']['ReporterTracking']['branch_progress'];
   split_from?: SplitLink | null;
   split_requests?: SplitLink[];
 };
@@ -61,6 +63,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [data.tracking_code]);
+  const pair = data.branch_progress;
   const stopped = STOPPED.includes(data.status);
   const current = data.status === 'TRIAGED' ? 3 : STEPS.findIndex((step) => step.statuses.includes(data.status));
   const visibleCurrent = data.rescue_progress?.completed && current >= 3 ? Math.max(current, 3) : current;
@@ -98,12 +101,37 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
         </h2>
         <p className="muted">Tiếp nhận lúc {timeLabel(data.received_at)}</p>
       </div>
-      <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{pendingSupply ? 'Chờ giao bổ sung' : requestStatusLabel(data.status)}</span>
+      <span className={`chip request-status request-status--${requestStatusTone(data.status)}`}>{pair?.summary ?? (pendingSupply ? 'Chờ giao bổ sung' : requestStatusLabel(data.status))}</span>
       {actions}
     </header>
 
     {feedback}
-    {!stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
+    {pair ? <div className="tracking-pair" role="status" aria-live="polite" aria-atomic="true">
+      {(['rescue', 'relief'] as const).map(need => {
+        const { stage, label, status } = pair[need];
+        const title = need === 'rescue' ? 'Cứu hộ' : 'Cứu trợ';
+        const steps = ['Tiếp nhận', 'Xác minh', need === 'rescue' ? 'Đội cứu hộ' : 'Giao hàng', 'Hoàn tất'];
+        // Verification can finish before a team is assigned. Leave the third step pending in that gap.
+        const done = stage === 5 ? 4 : stage >= 3 ? 2 : stage === 2 ? 1 : 0;
+        const current = stage === 4 ? 3 : stage <= 2 ? stage : 0;
+        const tone = stage === 5 ? 'complete' : status === 'REJECTED' ? 'rejected' : !stage ? 'stopped' : 'active';
+        return <section key={need} className="tracking-pair__half" data-tone={tone} aria-label={title}>
+          <h3>{title}</h3>
+          <ol className="tracking-steps" aria-label={`Tiến trình ${title.toLowerCase()}`}>
+            {steps.map((text, index) => {
+              const finished = index < done;
+              const active = index + 1 === current;
+              return <li key={text} className={finished ? 'is-done' : active ? 'is-current' : ''}
+                aria-current={active ? 'step' : undefined}>
+                <span className="tracking-steps__dot" aria-hidden="true">{finished ? '✓' : index + 1}</span>
+                <span>{text}</span>
+              </li>;
+            })}
+          </ol>
+          <p>{label}</p>
+        </section>;
+      })}
+    </div> : !stopped && <ol className="tracking-steps" aria-label="Các bước xử lý">
       {STEPS.map((step, index) => <li key={step.title} className={index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? 'is-done' : index === visibleCurrent ? 'is-current' : ''}
         aria-current={index === visibleCurrent ? 'step' : undefined}>
         <span className="tracking-steps__dot" aria-hidden="true">{index < visibleCurrent || (index === visibleCurrent && ['RESOLVED', 'CLOSED'].includes(data.status)) ? '✓' : index + 1}</span>
@@ -111,7 +139,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
       </li>)}
     </ol>}
 
-    {(progress || NEXT_STEP[data.status]) && <div className="tracking-next" role="status">
+    {!pair && (progress || NEXT_STEP[data.status]) && <div className="tracking-next" role="status">
       <strong>{progress ?? 'Bước tiếp theo'}</strong>
       {nextStep && <p>{nextStep}</p>}
     </div>}
@@ -143,7 +171,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
         </>}
         {original && <section><h3 className="section-heading">Mô tả khi gửi SOS</h3><p>{original}</p></section>}
       </div>}
-      {latest && <div className="tracking-latest"><h3>Cập nhật mới nhất</h3><strong>{label(latest.public_text_code || latest.event_type)}</strong><time dateTime={latest.occurred_at}>{timeLabel(latest.occurred_at)}</time></div>}
+      {latest && <div className="tracking-latest"><h3>{pair ? 'Cập nhật cứu hộ' : 'Cập nhật mới nhất'}</h3><strong>{label(latest.public_text_code || latest.event_type)}</strong><time dateTime={latest.occurred_at}>{timeLabel(latest.occurred_at)}</time></div>}
     </div>
   </section>;
 }

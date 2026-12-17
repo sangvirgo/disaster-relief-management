@@ -22076,6 +22076,66 @@
               ]
             },
             "description": "SOS split from this one; each carries a single need."
+          },
+          "branch_progress": {
+            "type": "object",
+            "properties": {
+              "rescue": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "stage": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "stage",
+                  "label"
+                ]
+              },
+              "relief": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "stage": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "stage",
+                  "label"
+                ]
+              },
+              "complete": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rescue",
+              "relief",
+              "complete",
+              "summary"
+            ],
+            "description": "Intake groups only. Independent milestones from 1 to 5, 0 for stopped or unavailable. No child identifiers."
           }
         },
         "additionalProperties": false

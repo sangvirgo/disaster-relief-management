@@ -1,3 +1,4 @@
+import { groupQueuePage } from './queueGroups';
 import { SosMoreActions } from './SosMoreActions';
 import { confirmAction } from '../../components/confirmAction';
 import { toast } from '../../components/toast';
@@ -42,7 +43,6 @@ import { dispatchLeadContact } from './dispatchLeadContact';
 import { completedMissionNotice, rescueNeedLabel, resolutionBasisOptions } from './missionSummary';
 import type { Me } from '../../auth/session';
 import './coordinator-detail.css';
-
 type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' | 'needs_relief_supplies'> & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
   handled_by?: string | null;
@@ -120,7 +120,7 @@ function needKind(item: { supply_pending?: boolean; needs_rescue?: boolean | nul
   return rescue && relief ? 'BOTH' : relief ? 'RELIEF' : 'RESCUE';
 }
 const NEED_LABEL: Record<string, string> = { RESCUE: 'Cứu hộ', RELIEF: 'Cứu trợ', BOTH: 'Cả hai' };
-type Queue = { items: QueueItem[]; cursor?: string; more: boolean; generated_at: string };
+type Queue = { items: Array<QueueItem & { groupPosition?: string }>; cursor?: string; more: boolean; generated_at: string };
 type Event = {
   id: string;
   actor_user_id?: string | null;
@@ -846,7 +846,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           : await api<Queue>('response', `/requests?${params}`);
         if (!live) return;
         setError('');
-        setQueue({ ...value, items: value.items.filter((item) => !claimBlockedBy(item, currentUserId)) });
+        setQueue({ ...value, items: groupQueuePage(value.items.filter((item) => !claimBlockedBy(item, currentUserId))) });
       } catch (cause) {
         if (live) setError(cause instanceof Error ? cause.message : 'Không thể tải hàng đợi.');
       } finally {
@@ -1383,7 +1383,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {queue.items.length > 0 && <div className="sos-table-scroll" role="region" aria-label="Bảng danh sách SOS" tabIndex={0}>
               <ResponsiveTable compact={[0, 5]} className="sos-table">
                 <thead><tr><th scope="col">Mã SOS</th><th scope="col">Tín hiệu cần chú ý</th><th scope="col">Loại sự cố</th><th scope="col">Nhu cầu</th><th scope="col">Số người</th><th scope="col">Ưu tiên</th><th scope="col">Trạng thái</th><th scope="col">Tiếp nhận</th></tr></thead>
-                <tbody>{queue.items.map((item) => <tr key={item.id} className={selected === item.id ? 'is-selected' : ''}
+                <tbody>{queue.items.map((item) => <tr key={item.id} data-sos-group={item.groupPosition} className={selected === item.id ? 'is-selected' : ''}
                   onClick={() => openRequest(item.id)}>
                   <td><button type="button" className="sos-table-open" onClick={(event) => { event.stopPropagation(); openRequest(item.id); }}
                     aria-label={`Mở hồ sơ SOS ${item.tracking_code}`}>{item.tracking_code}</button></td>

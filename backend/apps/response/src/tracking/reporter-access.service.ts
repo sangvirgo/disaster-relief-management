@@ -1,3 +1,4 @@
+import { reportJoinSql, reportStatusSql } from './report-status';
 import { Injectable } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -7,6 +8,9 @@ import { AppError } from '@c48/technical/errors/errors';
 export interface ReporterRequestRow {
   id: string;
   tracking_code: string;
+  grouped?: boolean;
+  rescue_status?: string;
+  relief_status?: string | null;
   tracking_secret_hash?: string | null;
   reporter_user_id: string | null;
   status: string;
@@ -48,10 +52,12 @@ export class ReporterAccessService {
       throw new AppError('NOT_FOUND', { status: 404 });
     }
     const rows = await queryable.query(
-      `SELECT id, tracking_code, reporter_user_id, status, version, review_lane, received_at,
-              campaign_id, incident_category_code, description,
-              reporter_declared_danger,needs_rescue,needs_relief_supplies
-         FROM assistance_request WHERE tracking_code = $1`,
+      `SELECT root.id, root.tracking_code, root.reporter_user_id, ${reportStatusSql} AS status,
+              root.status AS rescue_status, relief.status AS relief_status,
+              root.version, root.review_lane, root.received_at, root.campaign_id, root.incident_category_code,
+              root.description, root.reporter_declared_danger, root.needs_rescue, relief.id IS NOT NULL AS grouped,
+              (root.needs_relief_supplies OR relief.id IS NOT NULL) AS needs_relief_supplies
+         ${reportJoinSql} WHERE root.tracking_code = $1 AND (root.dispatch_code IS NULL OR root.split_from_request_id IS NULL)`,
       [trackingCode],
     ) as ReporterRequestRow[];
     const row = rows[0];
@@ -68,9 +74,9 @@ export class ReporterAccessService {
     ownerId?: string,
   ): Promise<ReporterRequestRow & { work_cycle: number }> {
     const rows = await queryable.query(
-      `SELECT id, tracking_code, reporter_user_id, status, version, review_lane, received_at,
+      `SELECT id, tracking_code, dispatch_code IS NOT NULL AS grouped, reporter_user_id, status, version, review_lane, received_at,
               campaign_id, work_cycle, description, reporter_declared_danger,needs_rescue,needs_relief_supplies
-         FROM assistance_request WHERE id = $1${lock ? ' FOR UPDATE' : ''}`,
+         FROM assistance_request WHERE id = $1 AND (dispatch_code IS NULL OR split_from_request_id IS NULL)${lock ? ' FOR UPDATE' : ''}`,
       [requestId],
     ) as Array<ReporterRequestRow & { work_cycle: number }>;
     const row = rows[0];
