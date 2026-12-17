@@ -1,3 +1,4 @@
+import { formatDonationQuantity as formatQuantity, normalizeDonationQuantity as normalizeQuantityInput } from '../../donation/donationQuantity';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/common/ListNav';
 import { routeStopTask, stopCompletionTitle } from '../utils/routeStopTask';
@@ -88,26 +89,8 @@ function canRequestRouteSupply(
   );
 }
 
-function formatQuantity(value: string): string {
-  if (!/^\d+(?:\.\d+)?$/.test(value)) return value;
-  const [whole, fraction = ''] = value.split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const trimmed = fraction.replace(/0+$/, '');
-  return trimmed ? `${grouped},${trimmed}` : grouped;
-}
-
 const DECIMAL_QUANTITY_REGEX = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 const SUPPLY_REQUEST_MAX_LINES = 30;
-
-function normalizeQuantityInput(value: string): string {
-  const trimmed = value.trim().replace(',', '.');
-  if (!trimmed) return '';
-  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
-  const [rawWhole, rawFraction = ''] = trimmed.split('.');
-  const whole = rawWhole.replace(/^0+(?=\d)/, '');
-  const fraction = rawFraction.replace(/0+$/, '');
-  return fraction ? `${whole}.${fraction}` : whole;
-}
 
 function receiptCoversTarget(receipt: SupplyTeamRequest, requestId: string): boolean {
   if (receipt.lines?.length) {
@@ -698,7 +681,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
             item_id: line.item_id,
             item_name: line.item_name,
             unit_name: line.unit_name,
-            quantity: line.quantity,
+            quantity: normalizeQuantityInput(line.quantity),
           }));
         }),
       );

@@ -26,6 +26,7 @@ import {
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
+import { updateUnreadCount, useUnreadCount } from '../../../store/noticeCount';
 import { getApiErrorMessage } from '../../../api/client';
 import { useAuthStore } from '../../../store/authStore';
 import { NoticeItem } from '../../../types/api';
@@ -41,7 +42,8 @@ export const NoticesScreen: React.FC = () => {
   const isReviewer = useAuthStore((s) => s.isReviewer);
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [markingAllRead, setMarkingAllRead] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const userId = useAuthStore(state => state.user?.id);
+  const unreadCount = useUnreadCount(userId);
   const [revision, setRevision] = useState(0);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -86,7 +88,7 @@ export const NoticesScreen: React.FC = () => {
         : res.items || []);
       setCursor(res.cursor);
       setHasMore(res.more);
-      setUnreadCount(res.unread_count ?? 0);
+      updateUnreadCount(userId, res.unread_count ?? 0);
     } catch (error) {
       if (generation !== requestGeneration.current) return;
       const message = getApiErrorMessage(error, 'Không thể tải danh sách thông báo. Vui lòng thử lại.');
@@ -99,7 +101,7 @@ export const NoticesScreen: React.FC = () => {
         setLoadingMore(false);
       }
     }
-  }, [filterUnread, searchTerm]);
+  }, [filterUnread, searchTerm, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -125,7 +127,7 @@ export const NoticesScreen: React.FC = () => {
     setMarkingAllRead(true);
     try {
       await ResponseApi.markAllNoticesRead();
-      setUnreadCount(0);
+      updateUnreadCount(userId, 0);
       setRevision((value) => value + 1);
     } catch (error) {
       Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(error, 'Vui lòng thử lại.'));
@@ -185,7 +187,7 @@ export const NoticesScreen: React.FC = () => {
           : prev.map((item) => item.id === notice.id
             ? { ...item, read_at: readAt }
             : item));
-        setUnreadCount((count) => Math.max(0, count - 1));
+        updateUnreadCount(userId, count => Math.max(0, count - 1));
       } catch (error) {
         Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(error, 'Vui lòng thử lại.'));
       }

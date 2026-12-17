@@ -1,3 +1,4 @@
+import { formatDonationQuantity as formatQuantity, normalizeDonationQuantity as normalizeQuantityInput } from '../../donation/donationQuantity';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -52,14 +53,6 @@ type DraftLine = {
   quantity: string;
   basis?: SupplySuggestionLine['basis'];
 };
-
-function formatQuantity(value: string): string {
-  if (!/^\d+(?:\.\d+)?$/.test(value)) return value;
-  const [whole, fraction = ''] = value.split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const trimmed = fraction.replace(/0+$/, '');
-  return trimmed ? `${grouped},${trimmed}` : grouped;
-}
 
 function deadlineText(expiresAt: string): string {
   const left = Date.parse(expiresAt) - Date.now();
@@ -686,7 +679,7 @@ function RequestForm({
       ([suggestion, items]) => {
         if (!live) return;
         if (suggestion.status === 'fulfilled') {
-          setLines(suggestion.value.lines.map((line) => ({ ...line })));
+          setLines(suggestion.value.lines.map(line => ({ ...line, quantity: normalizeQuantityInput(line.quantity) })));
           setWarehousePreview(suggestion.value.warehouse_preview?.name ?? null);
         } else {
           setSuggestionUnavailable(true);
@@ -708,14 +701,7 @@ function RequestForm({
   }
 
   async function submit() {
-    const normalized = lines.map((line) => {
-      const trimmed = line.quantity.trim().replace(',', '.');
-      if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return { ...line, normalized: trimmed };
-      const [rawWhole, rawFraction = ''] = trimmed.split('.');
-      const whole = rawWhole.replace(/^0+(?=\d)/, '');
-      const fraction = rawFraction.replace(/0+$/, '');
-      return { ...line, normalized: fraction ? `${whole}.${fraction}` : whole };
-    });
+    const normalized = lines.map(line => ({ ...line, normalized: normalizeQuantityInput(line.quantity) }));
     const invalid = normalized.find(
       (line) => line.normalized !== '' && !/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(line.normalized),
     );

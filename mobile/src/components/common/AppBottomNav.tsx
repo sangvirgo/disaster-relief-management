@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { NoticeBadge } from './NoticeBadge';
+import { refreshUnreadCount, useUnreadCount } from '../../store/noticeCount';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -97,6 +99,25 @@ export const AppBottomNav: React.FC = () => {
     !(isAuthenticated && user?.must_change_password) &&
     !isRedirectingFromHome;
 
+  const noticeUserId = visible && (isTeamRole || isReviewerRole) ? user?.id : undefined;
+  const unread = useUnreadCount(noticeUserId);
+  useEffect(() => {
+    if (!noticeUserId) return;
+    const refresh = () => {
+      if (AppState.currentState === 'active') void refreshUnreadCount(noticeUserId);
+    };
+    // The notices screen already fetches the total on entry.
+    if (normalizedPath !== '/notices') refresh();
+    const timer = setInterval(refresh, 30000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void refreshUnreadCount(noticeUserId);
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [noticeUserId, normalizedPath]);
+
   if (!visible) return null;
 
   const tabs: NavTabItem[] = isTeamRole
@@ -154,7 +175,7 @@ export const AppBottomNav: React.FC = () => {
                 activeOpacity={0.75}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                accessibilityLabel={tab.label}
+                accessibilityLabel={tab.key === 'notices' && unread ? `Thông báo, ${unread} chưa đọc` : tab.label}
               >
                 <View style={[styles.iconPill, selected && styles.activeIconPill]}>
                   <IconComponent
@@ -162,6 +183,7 @@ export const AppBottomNav: React.FC = () => {
                     color={selected ? THEME.colors.primary.main : THEME.colors.text.secondary}
                     strokeWidth={selected ? 2.4 : 2}
                   />
+                  {tab.key === 'notices' && <NoticeBadge count={unread} />}
                 </View>
                 <Text style={[styles.tabLabel, selected && styles.tabLabelActive]} numberOfLines={1}>
                   {tab.label}

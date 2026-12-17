@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { NoticeBadge } from '../../../components/common/NoticeBadge';
+import { refreshUnreadCount, useUnreadCount } from '../../../store/noticeCount';
 import * as Location from 'expo-location';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
@@ -60,6 +62,7 @@ export const TeamDashboardScreen: React.FC = () => {
   } = useAuthStore();
   const { location, refreshLocation } = useLocation();
   const userId = user?.id;
+  const unread = useUnreadCount(userId);
 
   const [team, setTeam] = useState<RescueTeamDetail | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -217,6 +220,7 @@ export const TeamDashboardScreen: React.FC = () => {
   );
 
   const onRefreshTeam = async () => {
+    if (userId) void refreshUnreadCount(userId);
     setRefreshing(true);
     try {
       await loadTeamData();
@@ -645,6 +649,7 @@ export const TeamDashboardScreen: React.FC = () => {
             >
               <View style={[styles.activityIconBox, { backgroundColor: '#FEF3C7' }]}>
                 <Bell size={22} color={THEME.colors.warning.main} />
+                <NoticeBadge count={unread} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.activityTitle}>Bản Tin Chỉ Đạo Điều Phối</Text>
