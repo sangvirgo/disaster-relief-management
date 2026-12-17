@@ -8,7 +8,7 @@ import { useUnsavedWork } from '../../app/useUnsavedWork';
 import { TrackingTimeline } from './TrackingTimeline';
 import { TrackingProgress } from './TrackingProgress';
 import './tracking-workspace.css';
-import { evidenceFileError } from '../../i18n/evidence';
+import { reporterEvidenceQuota } from '../../i18n/evidence';
 import { SelectedFiles } from '../../components/ui/SelectedFiles';
 import type { components as ResponseComponents } from '../../api/generated/response';
 import { LocationPicker, type Point } from '../../maps/LocationPicker';
@@ -87,8 +87,8 @@ export function TrackingActions({
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsCapturedAt, setGpsCapturedAt] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const fileError = file ? evidenceFileError(file) : null;
   const [evidence, setEvidence] = useState<Evidence[]>(() => tracking.evidence ?? []);
+  const { fileError, full } = reporterEvidenceQuota(evidence, file);
   const missionEvidence = tracking.mission_evidence ?? [];
   const mediaCount = evidence.length + missionEvidence.length;
   const [message, setMessage] = useState('');
@@ -310,11 +310,11 @@ export function TrackingActions({
         {activity === 'history' && <TrackingTimeline requestId={tracking.id} code={code} initial={tracking.timeline} olderCursor={tracking.cursor} />}
         {activity === 'media' && (mediaCount ? <>
           {missionEvidence.length > 0 && <section>
-            <h3>Minh chứng nhiệm vụ</h3>
+            <h3>Minh chứng nhiệm vụ ({missionEvidence.length})</h3>
             <EvidenceGallery items={missionEvidence} requestOptions={{ headers: headers(code) }} />
           </section>}
           {evidence.length > 0 && <section>
-            <h3>Ảnh và video do người báo gửi</h3>
+            <h3>Ảnh và video do người báo gửi ({evidence.length})</h3>
             <EvidenceGallery items={evidence} requestOptions={{ headers: headers(code) }} />
           </section>}
         </> : <div className="tracking-media-empty"><p>Chưa có ảnh hoặc video hiện trường.</p>{tracking.can_supplement && <button type="button" className="button secondary" onClick={() => setUpdating(true)}>Bổ sung ảnh hoặc video</button>}</div>)}
@@ -442,8 +442,11 @@ export function TrackingActions({
               : <p>Chưa có ảnh hoặc video hiện trường.</p>}
           </section>
           <div className="tracking-evidence-section">
-            <h3>Bổ sung ảnh hoặc video</h3>
+            <h3>Bổ sung ảnh hoặc video · Người báo đã gửi {evidence.length}/5 tệp</h3>
+            <p>Người báo được gửi tối đa 5 tệp với tổng dung lượng 100 MB. Minh chứng của đội được tính riêng.</p>
+            {full && <p>Đã đạt giới hạn số tệp hoặc dung lượng của người báo.</p>}
             <MediaPicker aria-label="Chọn ảnh hoặc video bổ sung"
+                disabled={full || busy}
                 ref={fileInputRef}
                 accept="image/jpeg,image/png,video/mp4"
                 aria-invalid={Boolean(fileError)}

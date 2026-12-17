@@ -18,6 +18,13 @@ test('an acknowledged safe report reflects the current SOS status', () => {
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+test('mission files appear in the gallery but never consume reporter slots or bytes', () => {
+  const screen = source('../src/features/tracking/screens/SOSTrackingScreen.tsx');
+  assert.match(screen, /trackingEvidence = \[\.\.\.missionEvidence, \.\.\.uploadedEvidence\]/);
+  assert.match(screen, /evidenceCount = uploadedEvidence.length \+ selectedImages.length/);
+  assert.match(screen, /totalBytes = uploadedEvidence.reduce/);
+});
+
 test('linked SOS use the tracking lookup and isolate unsent evidence across codes', () => {
   const screen = source('../src/features/tracking/screens/SOSTrackingScreen.tsx');
   assert.match(screen, /fetchTrackingData\(link\.tracking_code\)/);

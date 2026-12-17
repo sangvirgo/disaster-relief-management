@@ -169,7 +169,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const [uploadedEvidence, setUploadedEvidence] = useState<RequestEvidenceReference[]>([]);
   const missionEvidence = data?.mission_evidence ?? [];
   const trackingEvidence = [...missionEvidence, ...uploadedEvidence];
-  const evidenceCount = trackingEvidence.length + selectedImages.length;
+  const evidenceCount = uploadedEvidence.length + selectedImages.length;
   const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
   const [openingEvidenceId, setOpeningEvidenceId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -211,7 +211,7 @@ export const SOSTrackingScreen: React.FC = () => {
     let oversizedCount = 0;
     let limitExceeded = false;
     let byteLimitExceeded = false;
-    let totalBytes = trackingEvidence.reduce((sum, item) => sum + item.size_bytes, 0) +
+    let totalBytes = uploadedEvidence.reduce((sum, item) => sum + item.size_bytes, 0) +
       selectedImages.reduce((sum, asset) => sum + (asset.fileSize ?? 0), 0);
 
     for (const asset of assets) {
@@ -242,7 +242,7 @@ export const SOSTrackingScreen: React.FC = () => {
       setSelectedImages((current) => {
         const currentUris = new Set(current.map((asset) => asset.uri));
         const newAssets = acceptedAssets.filter((asset) => !currentUris.has(asset.uri));
-        return [...current, ...newAssets].slice(0, MAX_EVIDENCE_FILES_PER_REQUEST);
+        return [...current, ...newAssets].slice(0, Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - uploadedEvidence.length));
       });
       if (!supplementNote.trim()) setSupplementError(undefined);
     }
@@ -250,8 +250,8 @@ export const SOSTrackingScreen: React.FC = () => {
     const warnings: string[] = [];
     if (unsupportedCount > 0) warnings.push(`${unsupportedCount} tệp không đúng định dạng JPEG, PNG hoặc MP4.`);
     if (oversizedCount > 0) warnings.push(`${oversizedCount} tệp vượt giới hạn dung lượng.`);
-    if (limitExceeded) warnings.push(`Mỗi hồ sơ chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp.`);
-    if (byteLimitExceeded) warnings.push('Tổng dung lượng minh chứng của một SOS không được vượt quá 100 MB.');
+    if (limitExceeded) warnings.push(`Người báo được gửi tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp cho mỗi SOS.`);
+    if (byteLimitExceeded) warnings.push('Tổng dung lượng tệp do người báo gửi cho mỗi SOS không được vượt quá 100 MB.');
     if (warnings.length > 0) {
       Alert.alert('Một số tệp chưa được thêm', warnings.join('\n'));
     }
@@ -260,7 +260,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const pickImage = async () => {
     const availableSlots = Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - evidenceCount);
     if (availableSlots <= 0) {
-      Alert.alert('Đã đủ số tệp', `Mỗi hồ sơ chỉ đính kèm tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp.`);
+      Alert.alert('Đã đủ số tệp', `Người báo được gửi tối đa ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp cho mỗi SOS.`);
       return;
     }
     try {
@@ -1138,6 +1138,9 @@ export const SOSTrackingScreen: React.FC = () => {
                 <ImageIcon size={18} color={THEME.colors.primary.main} />
                 <Text style={styles.uploadedImagesTitle}>ẢNH VÀ VIDEO ({trackingEvidence.length})</Text>
               </View>
+              <Text style={styles.uploadedEvidenceMeta}>
+                Người báo gửi {uploadedEvidence.length} tệp · Đội gửi {missionEvidence.length} tệp
+              </Text>
               <View style={styles.uploadedImagesList}>
                 {trackingEvidence.map((evidence, index) => {
                   const isVideo = evidence.detected_mime === 'video/mp4';
@@ -1419,7 +1422,7 @@ export const SOSTrackingScreen: React.FC = () => {
                   }
                   subLabel={
                     evidenceCount >= MAX_EVIDENCE_FILES_PER_REQUEST
-                      ? 'Hồ sơ đã đạt giới hạn tệp minh chứng'
+                      ? 'Đã đạt giới hạn tệp của người báo'
                       : `Còn thêm được ${Math.max(0, MAX_EVIDENCE_FILES_PER_REQUEST - evidenceCount)} tệp · Mở máy ảnh hoặc thư viện`
                   }
                   disabled={isSubmittingSupplement || evidenceCount >= MAX_EVIDENCE_FILES_PER_REQUEST}
@@ -1428,7 +1431,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 {(uploadedEvidence.length > 0 || selectedImages.length > 0) && (
                   <>
                     <Text style={styles.selectedEvidenceCount}>
-                      Tổng {evidenceCount}/{MAX_EVIDENCE_FILES_PER_REQUEST} tệp của hồ sơ
+                      Tệp của người báo (tối đa 100 MB). Minh chứng của đội được tính riêng.
                     </Text>
                     <ScrollView
                       horizontal

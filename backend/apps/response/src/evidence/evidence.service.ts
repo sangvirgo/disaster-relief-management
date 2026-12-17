@@ -209,7 +209,7 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
             ? await this.staffRequestRow(manager, owner.requestId, owner.session!, true)
             : await this.access.forRequest(owner.requestId, owner.trackingCode, manager, true);
           if (!uploadEligible(lockedOwner)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
-          await this.reserveQuota(manager, owner.requestId, quotaIpHash, declaredBytes);
+          await this.reserveQuota(manager, owner.requestId, quotaIpHash, declaredBytes, owner.missionId ? 'MISSION' : 'REQUEST');
           evidenceId = randomUUID();
           objectKey = evidenceKey(owner.requestId, evidenceId, owner.missionId);
           await manager.query(
@@ -374,11 +374,19 @@ export class EvidenceService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async reserveQuota(manager: EntityManager, requestId: string, sourceIpHash: string | null, declaredBytes: number): Promise<void> {
+  private async reserveQuota(
+    manager: EntityManager, requestId: string, sourceIpHash: string | null, declaredBytes: number,
+    scope: 'REQUEST' | 'MISSION',
+  ): Promise<void> {
+    // All teams share one mission allowance per SOS. A route belongs to the SOS at the stop, not its anchor.
+    const ownerFilter = scope === 'MISSION'
+      ? `(e.mission_stop_id IN (SELECT id FROM mission_stop WHERE request_id=$1 AND kind='SOS')
+          OR (e.mission_stop_id IS NULL AND e.mission_id IN (SELECT id FROM mission WHERE request_id=$1 AND NOT is_routed)))`
+      : 'e.request_id=$1';
     const ownerRows = await manager.query(
       `SELECT count(*)::int AS count,coalesce(sum(coalesce(size_bytes,declared_bytes)),0)::text AS used
          FROM evidence_metadata e
-        WHERE (e.request_id=$1 OR e.mission_stop_id IN (SELECT id FROM mission_stop WHERE request_id=$1) OR e.mission_id IN (SELECT id FROM mission WHERE request_id=$1 AND NOT is_routed))
+        WHERE ${ownerFilter}
           AND e.state IN ('PENDING','READY')`, [requestId],
     ) as Array<{ count: number; used: string }>;
     const owner = ownerRows[0];
