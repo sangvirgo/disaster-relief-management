@@ -43,6 +43,20 @@ function sessionFixture(adapter, refresh) {
   return module.exports;
 }
 
+test('Google email conflicts direct the user to password login without linking instructions', async () => {
+  const { apiClient } = sessionFixture(async config => {
+    throw new AxiosError('conflict', 'ERR_BAD_REQUEST', config, undefined, {
+      status: 409, data: { code: 'GOOGLE_ACCOUNT_LINK_REQUIRED', message: 'Liên kết Google' },
+    });
+  });
+  await assert.rejects(apiClient.post('/identity/auth/google', {}), error => {
+    assert.equal(error.code, 'GOOGLE_ACCOUNT_LINK_REQUIRED');
+    assert.match(error.message, /tên đăng nhập và mật khẩu/);
+    assert.doesNotMatch(error.message, /liên kết/i);
+    return true;
+  });
+});
+
 test('concurrent 401 responses share one rotation and keep their command keys', async () => {
   let refreshCount = 0;
   const attempts = [];

@@ -1,3 +1,4 @@
+import { SosEvidenceGallery } from '../../../components/common/SosEvidenceGallery';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNetInfo } from '@react-native-community/netinfo';
 import {
@@ -51,7 +52,6 @@ import {
   Flag,
   AlertTriangle,
   FileCheck,
-  ImageIcon,
   Video,
   X,
   Info,
@@ -129,6 +129,7 @@ export const MissionDetailScreen: React.FC = () => {
   const [loadingEvidence, setLoadingEvidence] = useState<boolean>(false);
 
   const handleViewEvidence = async (evidenceId: string, mimeType: string) => {
+    if (loadingEvidence) return;
     setLoadingEvidence(true);
     try {
       const res = await ResponseApi.getEvidenceDownloadUrl(evidenceId);
@@ -891,63 +892,14 @@ export const MissionDetailScreen: React.FC = () => {
         </View>
       )}
 
-      {/* 5b. ẢNH / VIDEO HIỆN TRƯỜNG TỪ NGƯỜI BÁO SOS (DÀNH CHO ĐỘI TRƯỞNG) */}
-      {requestEvidence.length > 0 && (
+      {(requestEvidence.length > 0 || evidence.length > 0) && (
         <View style={styles.card}>
-          <Text style={styles.cardSectionTitle}>ẢNH / VIDEO HIỆN TRƯỜNG SOS ({requestEvidence.length})</Text>
-          {loadingEvidence && (
-            <ActivityIndicator size="small" color={THEME.colors.primary.main} style={{ marginBottom: 8 }} />
-          )}
-          <View style={styles.evidenceGrid}>
-            {requestEvidence.map((ev) => (
-              <TouchableOpacity
-                key={ev.id}
-                style={styles.evidenceThumbCard}
-                onPress={() => handleViewEvidence(ev.id, ev.detected_mime)}
-                activeOpacity={0.8}
-              >
-                {ev.detected_mime === 'video/mp4'
-                  ? <Video size={22} color={THEME.colors.emergency.main} />
-                  : <ImageIcon size={22} color={THEME.colors.emergency.main} />}
-                <Text style={styles.evidenceThumbText} numberOfLines={1}>
-                  {ev.detected_mime.includes('video') ? 'Video hiện trường SOS' : 'Ảnh hiện trường SOS'}
-                </Text>
-                <Text style={styles.evidenceSizeText}>
-                  {(ev.size_bytes / (1024 * 1024)).toFixed(1)} MB · Chạm để xem
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* 6. MINH CHỨNG HIỆN TRƯỜNG ĐÃ TẢI LÊN */}
-      {evidence.length > 0 && (
-        <View style={styles.card}>
-          <Text style={styles.cardSectionTitle}>ẢNH / VIDEO MINH CHỨNG ({evidence.length})</Text>
-          {loadingEvidence && (
-            <ActivityIndicator size="small" color={THEME.colors.primary.main} style={{ marginBottom: 8 }} />
-          )}
-          <View style={styles.evidenceGrid}>
-            {evidence.map((ev) => (
-              <TouchableOpacity
-                key={ev.id}
-                style={styles.evidenceThumbCard}
-                onPress={() => handleViewEvidence(ev.id, ev.detected_mime)}
-                activeOpacity={0.8}
-              >
-                {ev.detected_mime === 'video/mp4'
-                  ? <Video size={22} color={THEME.colors.primary.main} />
-                  : <ImageIcon size={22} color={THEME.colors.primary.main} />}
-                <Text style={styles.evidenceThumbText} numberOfLines={1}>
-                  {ev.detected_mime.includes('video') ? 'Video minh chứng' : 'Ảnh minh chứng'}
-                </Text>
-                <Text style={styles.evidenceSizeText}>
-                  {(ev.size_bytes / (1024 * 1024)).toFixed(1)} MB · Chạm để xem
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Text style={styles.cardSectionTitle}>ẢNH VÀ VIDEO</Text>
+          <SosEvidenceGallery title="Hiện trường SOS" items={requestEvidence}
+            onOpen={item => handleViewEvidence(item.id, item.detected_mime)} />
+          <SosEvidenceGallery title="Minh chứng của đội" items={evidence}
+            onOpen={item => handleViewEvidence(item.id, item.detected_mime)} />
+          {loadingEvidence && <ActivityIndicator size="small" color={THEME.colors.primary.main} />}
         </View>
       )}
 
@@ -1261,6 +1213,7 @@ export const MissionDetailScreen: React.FC = () => {
         <View style={styles.previewModalOverlay}>
           <TouchableOpacity
             style={styles.previewModalClose}
+            accessibilityLabel="Đóng ảnh"
             onPress={() => setPreviewImageUri(null)}
           >
             <X size={24} color="#FFFFFF" />
@@ -1761,32 +1714,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.xs,
     color: THEME.colors.text.secondary,
     lineHeight: 18,
-  },
-  evidenceGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 6,
-  },
-  evidenceThumbCard: {
-    width: '48%',
-    backgroundColor: THEME.colors.surface.background,
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    alignItems: 'center',
-  },
-  evidenceThumbText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: THEME.colors.text.primary,
-    marginTop: 6,
-  },
-  evidenceSizeText: {
-    fontSize: 10,
-    color: THEME.colors.text.muted,
-    marginTop: 2,
   },
   previewModalOverlay: {
     flex: 1,

@@ -157,7 +157,7 @@ export const LoginScreen: React.FC = () => {
         ? err.message
         : getApiErrorMessage(err, 'Không thể đăng nhập bằng Google. Vui lòng thử lại.');
       if (isApiErrorCode(err, 'GOOGLE_ACCOUNT_LINK_REQUIRED')) {
-        Alert.alert('Tài khoản Google chưa được liên kết', errorMessage, [
+        Alert.alert('Email đã được sử dụng', errorMessage, [
           { text: 'Đóng', style: 'cancel' },
           { text: 'Chọn tài khoản khác', onPress: () => { void handleGoogleLogin(); } },
         ]);

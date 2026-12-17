@@ -20,6 +20,8 @@ const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('mission files appear in the gallery but never consume reporter slots or bytes', () => {
   const screen = source('../src/features/tracking/screens/SOSTrackingScreen.tsx');
+  assert.match(screen, /title="Người báo SOS" items=\{uploadedEvidence\}\s+trackingCode=\{data.tracking_code\}/);
+  assert.match(screen, /title="Minh chứng của đội" items=\{missionEvidence\}\s+trackingCode=\{data.tracking_code\}/);
   assert.match(screen, /trackingEvidence = \[\.\.\.missionEvidence, \.\.\.uploadedEvidence\]/);
   assert.match(screen, /evidenceCount = uploadedEvidence.length \+ selectedImages.length/);
   assert.match(screen, /totalBytes = uploadedEvidence.reduce/);

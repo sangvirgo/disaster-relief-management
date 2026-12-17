@@ -143,12 +143,4 @@ export const IdentityApi = {
       await clearNativeSession();
     }
   },
-
-  // Liên kết tài khoản Google cho phiên đang đăng nhập (POST /identity/auth/google/link)
-  async linkGoogle(idToken: string): Promise<{ linked: true }> {
-    const response = await apiClient.post<{ linked: true }>('/identity/auth/google/link', {
-      id_token: idToken,
-    });
-    return response.data;
-  },
 };

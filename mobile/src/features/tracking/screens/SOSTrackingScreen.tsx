@@ -1,3 +1,4 @@
+import { SosEvidenceGallery } from '../../../components/common/SosEvidenceGallery';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -428,10 +429,16 @@ export const SOSTrackingScreen: React.FC = () => {
         setPreviewImage(download.url);
       }
     } catch (error) {
+      if (lookup.current.code !== data.tracking_code) return;
       Alert.alert('Không thể mở tệp', getApiErrorMessage(error, 'Vui lòng thử lại sau.'));
     } finally {
       setOpeningEvidenceId(null);
     }
+  };
+
+  const handlePreviewError = () => {
+    setPreviewImage(null);
+    Alert.alert('Không tải được ảnh', 'Vui lòng kiểm tra kết nối rồi chạm lại vào ảnh để mở.');
   };
 
   const loadOlderEvents = async () => {
@@ -1138,44 +1145,11 @@ export const SOSTrackingScreen: React.FC = () => {
                 <ImageIcon size={18} color={THEME.colors.primary.main} />
                 <Text style={styles.uploadedImagesTitle}>ẢNH VÀ VIDEO ({trackingEvidence.length})</Text>
               </View>
-              <Text style={styles.uploadedEvidenceMeta}>
-                Người báo gửi {uploadedEvidence.length} tệp · Đội gửi {missionEvidence.length} tệp
-              </Text>
-              <View style={styles.uploadedImagesList}>
-                {trackingEvidence.map((evidence, index) => {
-                  const isVideo = evidence.detected_mime === 'video/mp4';
-                  const isOpening = openingEvidenceId === evidence.id;
-                  const source = index < missionEvidence.length ? 'minh chứng nhiệm vụ' : 'hiện trường do người báo gửi';
-                  return (
-                    <TouchableOpacity
-                      key={evidence.id}
-                      style={styles.uploadedEvidenceRow}
-                      onPress={() => void openUploadedEvidence(evidence)}
-                      disabled={openingEvidenceId !== null}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Mở ${isVideo ? 'video' : 'ảnh'} ${source}`}
-                    >
-                      {isOpening ? (
-                        <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-                      ) : isVideo ? (
-                        <Video size={20} color={THEME.colors.primary.main} />
-                      ) : (
-                        <ImageIcon size={20} color={THEME.colors.primary.main} />
-                      )}
-                      <View style={styles.uploadedEvidenceTextBlock}>
-                        <Text style={styles.uploadedEvidenceTitle}>
-                          {isVideo ? 'Video' : 'Ảnh'} {source}
-                        </Text>
-                        <Text style={styles.uploadedEvidenceMeta}>
-                          {new Date(evidence.created_at).toLocaleString('vi-VN')} · {(evidence.size_bytes / (1024 * 1024)).toFixed(1)} MB
-                        </Text>
-                      </View>
-                      <Text style={styles.uploadedEvidenceAction}>Mở</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <SosEvidenceGallery title="Người báo SOS" items={uploadedEvidence}
+                trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+              <SosEvidenceGallery title="Minh chứng của đội" items={missionEvidence}
+                trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+              {openingEvidenceId && <ActivityIndicator color={THEME.colors.primary.main} />}
             </View>
           )}
 
@@ -1543,6 +1517,7 @@ export const SOSTrackingScreen: React.FC = () => {
             <View style={styles.inlineImageViewerOverlay}>
               <TouchableOpacity
                 style={styles.closeImageBtn}
+                accessibilityLabel="Đóng ảnh"
                 onPress={() => setPreviewImage(null)}
                 activeOpacity={0.8}
               >
@@ -1550,6 +1525,7 @@ export const SOSTrackingScreen: React.FC = () => {
               </TouchableOpacity>
               <Image
                 source={{ uri: previewImage }}
+                onError={handlePreviewError}
                 style={styles.fullPreviewImage}
                 resizeMode="contain"
               />
@@ -1586,6 +1562,7 @@ export const SOSTrackingScreen: React.FC = () => {
         <View style={styles.imageViewerOverlay}>
           <TouchableOpacity
             style={styles.closeImageBtn}
+            accessibilityLabel="Đóng ảnh"
             onPress={() => setPreviewImage(null)}
             activeOpacity={0.8}
           >
@@ -1594,6 +1571,7 @@ export const SOSTrackingScreen: React.FC = () => {
           {previewImage && (
             <Image
               source={{ uri: previewImage }}
+              onError={handlePreviewError}
               style={styles.fullPreviewImage}
               resizeMode="contain"
             />
@@ -2197,7 +2175,6 @@ const styles = StyleSheet.create({
   uploadedImagesHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
   },
   uploadedImagesTitle: {
     marginLeft: 8,
@@ -2205,37 +2182,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: THEME.colors.text.primary,
     letterSpacing: 0.5,
-  },
-  uploadedImagesList: {
-    gap: 8,
-  },
-  uploadedEvidenceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    backgroundColor: THEME.colors.primary.bg,
-  },
-  uploadedEvidenceTextBlock: {
-    flex: 1,
-  },
-  uploadedEvidenceTitle: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: THEME.colors.text.primary,
-  },
-  uploadedEvidenceMeta: {
-    marginTop: 2,
-    fontSize: THEME.typography.fontSizes.xs,
-    color: THEME.colors.text.secondary,
-  },
-  uploadedEvidenceAction: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: THEME.colors.primary.main,
   },
   imageViewerOverlay: {
     flex: 1,

@@ -63,12 +63,9 @@ export class MobileApiError extends Error {
 }
 
 const codeMessages: Record<string, string> = {
-  GOOGLE_ACCOUNT_LINK_REQUIRED: 'Email Google này đã có tài khoản Reliva. Hãy đăng nhập bằng tài khoản hiện có, sau đó vào Cài đặt để liên kết Google.',
+  GOOGLE_ACCOUNT_LINK_REQUIRED: 'Email này đã được dùng cho một tài khoản Reliva. Hãy đăng nhập bằng tên đăng nhập và mật khẩu của tài khoản đó hoặc chọn tài khoản Google khác.',
   GOOGLE_LOGIN_UNAVAILABLE: 'Đăng nhập Google chưa được cấu hình. Vui lòng thử bằng tài khoản và mật khẩu.',
   GOOGLE_TOKEN_INVALID: 'Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
-  GOOGLE_IDENTITY_IN_USE: 'Tài khoản Google này đã được liên kết với người dùng khác.',
-  GOOGLE_ALREADY_LINKED: 'Tài khoản đã có một tài khoản Google được liên kết.',
-  SESSION_REAUTH_REQUIRED: 'Vui lòng đăng nhập lại trước khi liên kết Google.',
   USERNAME_TAKEN: 'Tên đăng nhập này đã có người sử dụng. Vui lòng chọn tên khác.',
   EMAIL_TAKEN: 'Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng địa chỉ email khác.',
   PASSWORD_WEAK: 'Mật khẩu chưa đủ mạnh. Vui lòng chọn mật khẩu khác theo yêu cầu.',
@@ -432,7 +429,7 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ApiErrorEnvelope>) => {
     const originalRequest = error.config as NativeRequestConfig | undefined;
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/login') ||
-      (originalRequest?.url?.includes('/auth/google') && !originalRequest?.url?.includes('/auth/google/link')) ||
+      originalRequest?.url?.endsWith('/auth/google') ||
       originalRequest?.url?.includes('/auth/refresh');
     const expiredSessionCode = error.response?.data?.code === 'SESSION_EXPIRED' ||
       error.response?.data?.code === 'UNAUTHENTICATED';

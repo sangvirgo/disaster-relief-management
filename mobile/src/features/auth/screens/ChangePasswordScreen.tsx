@@ -17,8 +17,7 @@ import { getApiErrorMessage } from '../../../api/client';
 import { useAuthStore } from '../../../store/authStore';
 import { THEME } from '../../../constants/theme';
 import { isCommonPassword } from '../../../utils/formValidation';
-import { GoogleAuthError, useGoogleAuth } from '../googleAuth';
-import { KeyRound, Lock, Eye, EyeOff, ShieldAlert, CheckCircle2, Link2 } from 'lucide-react-native';
+import { KeyRound, Lock, Eye, EyeOff, ShieldAlert, CheckCircle2 } from 'lucide-react-native';
 
 export const ChangePasswordScreen: React.FC = () => {
   const router = useRouter();
@@ -49,40 +48,6 @@ export const ChangePasswordScreen: React.FC = () => {
   const confirmPasswordError = (value: string, newValue = newPassword) => {
     if ([...value].length > 256) return 'Mật khẩu xác nhận không được vượt quá 256 ký tự.';
     return value && value !== newValue ? 'Mật khẩu xác nhận chưa khớp.' : undefined;
-  };
-
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const { googleReady, promptGoogle, googleConfigured, isExpoGo } = useGoogleAuth();
-
-  const handleLinkGoogle = async () => {
-    if (isExpoGo) {
-      Alert.alert(
-        'Liên kết Google cần bản phát triển',
-        'Hãy cài bản ứng dụng phát triển lên điện thoại rồi thử lại.',
-      );
-      return;
-    }
-    if (!googleConfigured) {
-      Alert.alert('Chưa cấu hình Google', 'Cần khai báo mã ứng dụng Google phù hợp với nền tảng trong mobile/.env.');
-      return;
-    }
-    setGoogleBusy(true);
-    try {
-      const result = await promptGoogle();
-      if (result.type !== 'success') return;
-      await IdentityApi.linkGoogle(result.idToken);
-      if (refreshMe) {
-        await refreshMe();
-      }
-      Alert.alert('Thành công', 'Đã liên kết tài khoản Google an toàn với tài khoản tác chiến của bạn.');
-    } catch (err: unknown) {
-      const errorMessage = err instanceof GoogleAuthError
-        ? err.message
-        : getApiErrorMessage(err, 'Không thể liên kết tài khoản Google. Tài khoản này có thể đã được sử dụng bởi người dùng khác.');
-      Alert.alert('Liên kết thất bại', errorMessage);
-    } finally {
-      setGoogleBusy(false);
-    }
   };
 
   const handleChangePassword = async () => {
@@ -294,32 +259,6 @@ export const ChangePasswordScreen: React.FC = () => {
           )}
         </TouchableOpacity>
       </View>
-
-      {/* LIÊN KẾT TÀI KHOẢN GOOGLE */}
-      <View style={[styles.card, { marginTop: 16 }]}>
-        <View style={styles.headerIconBox}>
-          <Link2 size={28} color={THEME.colors.primary.main} />
-        </View>
-        <Text style={styles.cardTitle}>LIÊN KẾT TÀI KHOẢN GOOGLE</Text>
-
-        <TouchableOpacity
-          style={[styles.googleButton, (googleBusy || !googleReady) && styles.submitButtonDisabled]}
-          onPress={handleLinkGoogle}
-          disabled={googleBusy || !googleReady}
-          activeOpacity={0.85}
-        >
-          {googleBusy ? (
-            <ActivityIndicator size="small" color={THEME.colors.text.primary} />
-          ) : (
-            <Text style={styles.googleButtonText}>Liên kết với tài khoản Google</Text>
-          )}
-        </TouchableOpacity>
-        {isExpoGo ? (
-          <Text style={styles.googleHint}>Liên kết Google cần bản ứng dụng phát triển; các chức năng khác vẫn dùng được trong Expo Go.</Text>
-        ) : !googleConfigured ? (
-          <Text style={styles.googleHint}>Google chưa được cấu hình cho ứng dụng này.</Text>
-        ) : null}
-      </View>
     </ScreenContainer>
   );
 };
@@ -427,26 +366,5 @@ const styles = StyleSheet.create({
   },
   submitButtonDisabled: {
     opacity: 0.6,
-  },
-  googleButton: {
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-    backgroundColor: THEME.colors.surface.background,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-  },
-  googleButtonText: {
-    color: THEME.colors.text.primary,
-    fontWeight: '700',
-    fontSize: THEME.typography.fontSizes.base,
-  },
-  googleHint: {
-    marginTop: 8,
-    textAlign: 'center',
-    color: THEME.colors.text.muted,
-    fontSize: 11,
   },
 });

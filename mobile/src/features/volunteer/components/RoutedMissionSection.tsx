@@ -1,3 +1,4 @@
+import { SosEvidenceGallery } from '../../../components/common/SosEvidenceGallery';
 import { formatDonationQuantity as formatQuantity, normalizeDonationQuantity as normalizeQuantityInput } from '../../donation/donationQuantity';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/common/ListNav';
@@ -30,7 +31,6 @@ import {
   ChevronUp,
   Copy,
   Flag,
-  Image as ImageIcon,
   Info,
   MapPin,
   Navigation,
@@ -39,7 +39,6 @@ import {
   RefreshCw,
   Truck,
   Users,
-  Video,
   XCircle,
 } from 'lucide-react-native';
 import { ResponseApi } from '../../../api/responseApi';
@@ -1096,7 +1095,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
             <View style={styles.compactEvidenceBar}>
               <View style={styles.rowBetween}>
                 <Text style={styles.subLabel}>
-                  Minh chứng ({currentStop.evidence?.length || 0})
+                  Ảnh và video
                 </Text>
                 <MediaPickerButton
                   variant="compact"
@@ -1113,46 +1112,12 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                   <Text style={styles.mutedText}>Đang tải lên minh chứng...</Text>
                 </View>
               )}
-              {((currentStop.evidence?.length ?? 0) > 0 || (currentStop.request_id === anchorRequestId && requestEvidence.length > 0)) && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8, paddingTop: 8 }}
-                >
-                  {(currentStop.evidence ?? []).map((ev) => (
-                    <TouchableOpacity
-                      key={ev.id}
-                      style={styles.evidenceChip}
-                      onPress={() => onViewEvidence(ev.id, ev.detected_mime)}
-                    >
-                      {ev.detected_mime === 'video/mp4' ? (
-                        <Video size={13} color={THEME.colors.primary.main} />
-                      ) : (
-                        <ImageIcon size={13} color={THEME.colors.primary.main} />
-                      )}
-                      <Text style={styles.evidenceChipText}>
-                        {ev.detected_mime === 'video/mp4' ? 'Video đội' : 'Ảnh đội'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                  {currentStop.request_id === anchorRequestId && requestEvidence.map((ev) => (
-                    <TouchableOpacity
-                      key={ev.id}
-                      style={[styles.evidenceChip, styles.evidenceChipSos]}
-                      onPress={() => onViewEvidence(ev.id, ev.detected_mime)}
-                    >
-                      {ev.detected_mime === 'video/mp4' ? (
-                        <Video size={13} color={THEME.colors.emergency.main} />
-                      ) : (
-                        <ImageIcon size={13} color={THEME.colors.emergency.main} />
-                      )}
-                      <Text style={[styles.evidenceChipText, { color: THEME.colors.emergency.main }]}>
-                        {ev.detected_mime === 'video/mp4' ? 'Video SOS' : 'Ảnh SOS'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+              {currentStop.request_id === anchorRequestId && (
+                <SosEvidenceGallery title="Hiện trường SOS" items={requestEvidence}
+                  onOpen={item => onViewEvidence(item.id, item.detected_mime)} />
               )}
+              <SosEvidenceGallery title="Minh chứng của đội" items={currentStop.evidence ?? []}
+                onOpen={item => onViewEvidence(item.id, item.detected_mime)} />
             </View>
           )}
 
@@ -1424,23 +1389,13 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                           <Text style={[styles.smallOutlineText, { color: '#16A34A' }]}>Gọi điện</Text>
                         </TouchableOpacity>
                       ) : null}
-                      {(stop.evidence ?? []).map((ev) => (
-                        <TouchableOpacity
-                          key={ev.id}
-                          style={styles.evidenceChip}
-                          onPress={() => onViewEvidence(ev.id, ev.detected_mime)}
-                        >
-                          {ev.detected_mime === 'video/mp4' ? (
-                            <Video size={13} color={THEME.colors.primary.main} />
-                          ) : (
-                            <ImageIcon size={13} color={THEME.colors.primary.main} />
-                          )}
-                          <Text style={styles.evidenceChipText}>
-                            {ev.detected_mime === 'video/mp4' ? 'Video' : 'Ảnh'}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
                     </View>
+                    {stop.request_id === anchorRequestId && (
+                      <SosEvidenceGallery title="Hiện trường SOS" items={requestEvidence}
+                        onOpen={item => onViewEvidence(item.id, item.detected_mime)} />
+                    )}
+                    <SosEvidenceGallery title="Minh chứng của đội" items={stop.evidence ?? []}
+                      onOpen={item => onViewEvidence(item.id, item.detected_mime)} />
                   </View>
                 )}
               </View>
@@ -2172,26 +2127,6 @@ const styles = StyleSheet.create({
   },
   smallOutlineText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: THEME.colors.primary.main,
-  },
-  evidenceChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  evidenceChipSos: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  evidenceChipText: {
-    fontSize: 11.5,
     fontWeight: '700',
     color: THEME.colors.primary.main,
   },
