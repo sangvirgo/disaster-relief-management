@@ -133,7 +133,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
     if (team) {
       boundsPoints.push(team);
       L.circleMarker(team, { radius: 9, color: '#fff', weight: 3, fillColor: '#7C3AED', fillOpacity: 1 })
-        .bindTooltip('Vị trí đội đã báo', { permanent: true, direction: 'right' })
+        .bindTooltip('Vị trí đội gần nhất', { permanent: true, direction: 'auto' })
         .addTo(map);
     }
 

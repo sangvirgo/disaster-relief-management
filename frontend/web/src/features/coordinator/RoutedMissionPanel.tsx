@@ -139,7 +139,10 @@ export function RoutedMissionPanel({
   };
   useEffect(() => {
     let live = true;
+    let loadingRoute = false;
     const load = async () => {
+      if (!live || loadingRoute) return;
+      loadingRoute = true;
       try {
         const next = await api<View>('response', `/missions/${missionId}/route`);
         if (live) { setView(next); setLoadError(''); }
@@ -152,6 +155,8 @@ export function RoutedMissionPanel({
         }
       } catch (cause) {
         if (live) setLoadError(cause instanceof Error ? cause.message : 'Chưa tải được nhiệm vụ.');
+      } finally {
+        loadingRoute = false;
       }
     };
     void load();
@@ -665,7 +670,7 @@ export function RoutedMissionPanel({
           </div>
           <MissionRouteMap route={mapRoute} teamPosition={terminal ? null : view.team_position} />
           {!terminal && <small className="muted">{view.team_position
-            ? `Vị trí đội cập nhật lúc ${timeLabel(view.team_position.captured_at)}.`
+            ? `Vị trí đội ghi nhận gần nhất lúc ${timeLabel(view.team_position.captured_at)}.`
             : 'Đội chưa gửi vị trí.'}</small>}
         </section>
       )}

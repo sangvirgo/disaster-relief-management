@@ -754,6 +754,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       : [];
     const stops = await this.db.query(
       `SELECT s.*,r.tracking_code,r.status AS request_status,r.work_cycle AS request_work_cycle,e.payload->'approved_facts' AS facts,
+      (SELECT max(ev.occurred_at) FROM mission_stop_event ev
+        WHERE ev.stop_id=s.id AND ev.to_status='ON_SCENE') AS arrived_at,
       (SELECT next.status FROM mission_request_projection next JOIN mission follow ON follow.id=next.id
         WHERE next.request_id=s.request_id AND next.work_cycle=s.work_cycle AND next.id<>s.mission_id
           AND next.created_at>=s.completed_at AND next.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE','COMPLETED')
@@ -769,12 +771,21 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       WHERE s.mission_id=$1 ORDER BY s.sequence`,
       [id],
     );
-    // The team's latest reported position, so the map follows the team and not only the planned origin.
+    // Resolve the marker for this mission only. Never overwrite the team's dispatch position.
     const [teamPosition] = await this.db.query(
       `SELECT ST_Y(location::geometry) AS latitude,ST_X(location::geometry) AS longitude,captured_at
        FROM team_position WHERE team_id=$1`,
       [mission.team_id],
     );
+    let mapPosition = teamPosition ?? null;
+    for (const stop of stops) {
+      // A failure or cancellation can happen before arrival. Neither proves the team got there.
+      const confirmedAt = stop.status === 'COMPLETED' ? stop.completed_at ?? stop.arrived_at : stop.arrived_at;
+      if (!confirmedAt || !Number.isFinite(stop.location?.latitude) || !Number.isFinite(stop.location?.longitude)) continue;
+      if (!mapPosition || new Date(confirmedAt).getTime() > new Date(mapPosition.captured_at).getTime()) {
+        mapPosition = { latitude: stop.location.latitude, longitude: stop.location.longitude, captured_at: confirmedAt };
+      }
+    }
     const [team] = await this.db.query(
       `SELECT t.name,${teamPhoneSql()} AS contact_phone,leader.user_id AS leader_id,leader.leader_phone
          FROM rescue_team t LEFT JOIN team_member leader
@@ -800,7 +811,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       can_closeout: canAccessRequest(session, 'REQUEST_RESOLVE', mission),
       on_behalf: members[0]?.member_role !== 'LEADER',
       team_id: mission.team_id,
-      team_position: teamPosition ?? null,
+      team_position: mapPosition,
       route: mission.route_plan,
       initial_route: initial?.plan ?? mission.route_plan,
       stops: stops.map((s: Record<string, unknown>) => {

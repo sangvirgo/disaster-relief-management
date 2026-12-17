@@ -73,7 +73,7 @@ export function MissionRouteMap({
         fillColor: '#059669',
         fillOpacity: 1,
       })
-        .bindTooltip('Xuất phát · vị trí đội', { permanent: true, direction: 'left' })
+        .bindTooltip('Điểm xuất phát', { permanent: true, direction: 'left' })
         .addTo(map);
     route.stops.forEach((point) => {
       const status = point.status === 'COMPLETED' ? ' · Hoàn thành' : point.status === 'FAILED' ? ' · Không hoàn thành' : point.status === 'CANCELLED' ? ' · Đã hủy' : point.current ? ' · Điểm tiếp theo' : '';
@@ -93,7 +93,7 @@ export function MissionRouteMap({
       L.circleMarker([teamPosition.latitude, teamPosition.longitude], {
         interactive: false, radius: 8, color: '#fff', weight: 3, fillColor: '#7c3aed', fillOpacity: 1,
       })
-        .bindTooltip('Đội đang ở đây', { permanent: true, direction: 'right' })
+        .bindTooltip('Vị trí đội ghi nhận gần nhất', { permanent: true, direction: 'right' })
         .addTo(map);
     const bounds = line ? line.getBounds() : L.latLngBounds([]);
     if (teamPosition) bounds.extend([teamPosition.latitude, teamPosition.longitude]);
