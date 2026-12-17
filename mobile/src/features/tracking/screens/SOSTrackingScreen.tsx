@@ -303,6 +303,13 @@ export const SOSTrackingScreen: React.FC = () => {
       setOlderEventsError(null);
     }
     if (changingRequest) {
+      setTrackingCode(normalizedCode);
+      setTrackingCodeError(undefined);
+      setSelectedImages([]);
+      setPreviewImage(null);
+      setPendingSupplementCommand(null);
+      setShowSupplementModal(false);
+      setShowSupplementLocationPicker(false);
       foregroundLookup.current = null;
       latestTimeline.current = '';
       loadedTimeline.current = { items: [], more: false };
@@ -318,7 +325,7 @@ export const SOSTrackingScreen: React.FC = () => {
     if (!normalizedCode) {
       setLoading(false);
       setData(null);
-      setErrorMsg('Vui lòng nhập mã tra cứu cứu trợ.');
+      setErrorMsg('Vui lòng nhập mã SOS.');
       return;
     }
     if (!isValidTrackingCode(normalizedCode)) {
@@ -384,7 +391,7 @@ export const SOSTrackingScreen: React.FC = () => {
         setLoading(false);
       }
     }
-  }, []);
+  }, [setPreviewImage, setSelectedImages, setPendingSupplementCommand, setShowSupplementModal, setShowSupplementLocationPicker]);
 
   const watchedCode = data?.tracking_code;
   useFocusEffect(useCallback(() => {
@@ -414,6 +421,7 @@ export const SOSTrackingScreen: React.FC = () => {
     setOpeningEvidenceId(evidence.id);
     try {
       const download = await ResponseApi.getEvidenceDownloadUrl(evidence.id, data.tracking_code);
+      if (lookup.current.code !== data.tracking_code) return;
       if (evidence.detected_mime === 'video/mp4') {
         await Linking.openURL(download.url);
       } else {
@@ -495,6 +503,7 @@ export const SOSTrackingScreen: React.FC = () => {
     setSupplementError(undefined);
     try {
       const pending = await StorageService.getPendingSupplement(data.id);
+      if (lookup.current.code !== data.tracking_code) return;
       if (pending) {
         const payload = pending.payload;
         setPendingSupplementCommand({
@@ -552,7 +561,7 @@ export const SOSTrackingScreen: React.FC = () => {
           for (const entry of entries) {
             if (entry) nextMap[entry[0]] = entry[1];
           }
-          if (Object.keys(nextMap).length > 0) {
+          if (lookup.current.code === data.tracking_code && Object.keys(nextMap).length > 0) {
             setEvidenceThumbUrls((prev) => ({ ...prev, ...nextMap }));
           }
         });
@@ -728,7 +737,7 @@ export const SOSTrackingScreen: React.FC = () => {
           : err instanceof Error && err.message === 'EVIDENCE_FILE_TOO_LARGE'
             ? 'Tệp vượt giới hạn tải lên: ảnh tối đa 10 MB, video MP4 tối đa 50 MB.'
             : isApiErrorCode(err, 'EVIDENCE_LIMIT_REACHED')
-              ? `Hồ sơ đã đạt giới hạn ${MAX_EVIDENCE_FILES_PER_REQUEST} tệp bằng chứng.`
+              ? 'Đã đạt giới hạn số tệp hoặc dung lượng tải lên. Vui lòng kiểm tra các tệp đã gửi.'
             : null;
       const failureMessage = localMessage || serverFieldMessage || getApiErrorMessage(err, 'Không thể gửi bổ sung thông tin.');
       if (updateSent || uploadedCount > 0) {
@@ -778,7 +787,7 @@ export const SOSTrackingScreen: React.FC = () => {
       // Confirm before changing a live SOS and prevent a second action while the dialog is open.
       if (outcome === 'SAFE' && !(await new Promise<boolean>((resolve) => Alert.alert(
         'Xác nhận đã an toàn',
-        'SOS sẽ được đóng ngay và đội cứu hộ sẽ không đến nữa.',
+        'SOS này sẽ đóng ngay và các nhiệm vụ của SOS này sẽ bị hủy. Các SOS khác vẫn giữ nguyên trạng thái.',
         [{ text: 'Quay lại', style: 'cancel', onPress: () => resolve(false) }, { text: 'Tôi đã an toàn', onPress: () => resolve(true) }],
         { cancelable: true, onDismiss: () => resolve(false) },
       )))) return;
@@ -834,7 +843,7 @@ export const SOSTrackingScreen: React.FC = () => {
 
   return (
     <ScreenContainer
-      title="Tiến Độ Cứu Hộ"
+      title="Tiến độ SOS"
       subtitle={data ? `Mã: ${data.tracking_code}` : 'Tra cứu tiến độ xử lý bằng mã SOS'}
       refreshControl={
         data ? (
@@ -854,7 +863,7 @@ export const SOSTrackingScreen: React.FC = () => {
       {!data && !loading ? (
         <View style={styles.lookupCenterWrap}>
         <View style={styles.lookupCard}>
-          <Text style={styles.lookupTitle}>Tra cứu yêu cầu cứu trợ</Text>
+          <Text style={styles.lookupTitle}>Tra cứu SOS</Text>
           {!isAuthenticated ? (
             <View style={styles.lookupNotice}>
               <Text style={styles.lookupNoticeText}>
@@ -904,7 +913,7 @@ export const SOSTrackingScreen: React.FC = () => {
       ) : loading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={THEME.colors.primary.main} />
-          <Text style={styles.loadingText}>Đang cập nhật tiến độ cứu hộ mới nhất...</Text>
+          <Text style={styles.loadingText}>Đang cập nhật tiến độ SOS…</Text>
         </View>
       ) : errorMsg ? (
         <View style={styles.errorCard}>
@@ -922,7 +931,7 @@ export const SOSTrackingScreen: React.FC = () => {
           <View style={styles.summaryCard}>
             <View style={styles.codeRow}>
               <View>
-                <Text style={styles.codeLabel}>MÃ TRA CỨU CỨU HỘ</Text>
+                <Text style={styles.codeLabel}>MÃ TRA CỨU SOS</Text>
                 <Text style={styles.codeValue}>{data.tracking_code}</Text>
               </View>
               <TouchableOpacity style={styles.copyBtn} onPress={copyCodeToClipboard}>
@@ -936,6 +945,14 @@ export const SOSTrackingScreen: React.FC = () => {
               <StatusBadge status={data.status} labelOverride={data.supply_pending && data.status === 'TRIAGED' ? 'Chờ giao bổ sung' : undefined} />
             </View>
 
+            {data.current_needs_rescue || data.current_needs_relief_supplies ? (
+              <View style={styles.statusRow}>
+                <Text style={styles.statusHeaderLabel}>Nhu cầu hiện tại</Text>
+                <Text style={styles.duplicateText}>{data.current_needs_rescue
+                  ? data.current_needs_relief_supplies ? 'Cứu hộ và cứu trợ' : 'Cứu hộ'
+                  : 'Cứu trợ'}</Text>
+              </View>
+            ) : null}
             {data.supply_pending ? (
               <View style={styles.duplicateBox}>
                 <Text style={styles.duplicateTitle}>
@@ -949,7 +966,7 @@ export const SOSTrackingScreen: React.FC = () => {
               </View>
             ) : data.rescue_progress && (data.rescue_progress.active > 0 || data.rescue_progress.completed > 0) && (
               <View style={styles.duplicateBox}>
-                <Text style={styles.duplicateTitle}>TIẾN ĐỘ ĐỘI CỨU HỘ:</Text>
+                <Text style={styles.duplicateTitle}>TIẾN ĐỘ CỦA ĐỘI</Text>
                 <Text style={styles.duplicateText}>
                   {data.rescue_progress.active > 0
                     ? `Đang có ${data.rescue_progress.active} đội đang xử lý`
@@ -964,12 +981,17 @@ export const SOSTrackingScreen: React.FC = () => {
 
             {data.split_from || data.split_requests?.length ? <View style={styles.duplicateBox}>
               <Text style={styles.duplicateTitle}>SOS liên quan</Text>
-              {data.split_from ? <Text style={styles.duplicateText}>
-                SOS này được tách từ SOS mã {data.split_from.tracking_code} ({REQUEST_STATUS_LABELS[data.split_from.status]?.label ?? 'Đang cập nhật'}).
-              </Text> : null}
-              {data.split_requests?.map((link) => <Text key={link.tracking_code} style={styles.duplicateText}>
-                {link.need === 'RELIEF' ? 'Phần cứu trợ nhu yếu phẩm' : 'Phần cứu hộ'} được xử lý ở SOS mã {link.tracking_code} ({REQUEST_STATUS_LABELS[link.status]?.label ?? 'Đang cập nhật'}).
-              </Text>)}
+              {[...(data.split_from ? [data.split_from] : []), ...(data.split_requests ?? [])].map(link => (
+                <TouchableOpacity key={link.tracking_code} accessibilityRole="button"
+                  style={styles.relatedRequest}
+                  disabled={loading || outcomeBusy || isSubmittingSupplement}
+                  onPress={() => void fetchTrackingData(link.tracking_code)}>
+                  <Text style={styles.duplicateText}>
+                    {link === data.split_from ? 'SOS gốc' : 'SOS đã tách'} · {link.need === 'RELIEF' ? 'Cứu trợ' : 'Cứu hộ'} · {REQUEST_STATUS_LABELS[link.status]?.label ?? 'Đang cập nhật'}
+                  </Text>
+                  <Text style={styles.copyBtnText}>Mở SOS {link.tracking_code}</Text>
+                </TouchableOpacity>
+              ))}
             </View> : null}
 
             {data.assigned_team && <View style={styles.duplicateBox}>
@@ -1092,7 +1114,7 @@ export const SOSTrackingScreen: React.FC = () => {
             ) : (
               <TimelineStep
                   title="Đã tiếp nhận yêu cầu"
-                  description="Hồ sơ cứu trợ đã được ghi nhận. Trạng thái hiện tại được hiển thị ở phía trên."
+                  description="SOS đã được ghi nhận. Trạng thái hiện tại được hiển thị ở phía trên."
                   timestamp={
                     data.received_at
                       ? `${String(new Date(data.received_at).getHours()).padStart(2, '0')}:${String(
@@ -1708,6 +1730,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: THEME.colors.emergency.main,
     marginTop: 2,
+  },
+  relatedRequest: {
+    marginTop: 8,
+    padding: 10,
+    gap: 6,
+    borderRadius: 8,
+    backgroundColor: THEME.colors.primary.bg,
   },
   duplicateBox: {
     backgroundColor: '#F8FAFC',

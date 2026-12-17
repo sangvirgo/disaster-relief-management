@@ -4,7 +4,17 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
-import { routeStopTask } from '../src/features/volunteer/utils/routeStopTask.ts';
+import { routeStopTask, stopCompletionTitle } from '../src/features/volunteer/utils/routeStopTask.ts';
+
+test('relief stops remain deliveries without a warehouse plan', () => {
+  const stop = { kind: 'SOS', needs_rescue: false, delivery_only: false };
+  assert.equal(routeStopTask(stop, false), 'Giao hàng');
+  assert.equal(routeStopTask(stop, true), 'Giao hàng');
+  assert.equal(stopCompletionTitle(stop), 'Hoàn thành giao hàng');
+  assert.equal(stopCompletionTitle({ ...stop, delivery_only: true }), 'Hoàn thành giao bổ sung');
+  assert.equal(routeStopTask({ ...stop, needs_rescue: true }, false), 'Cứu người');
+  assert.equal(routeStopTask({ ...stop, kind: 'WAREHOUSE' }, true), 'Lấy hàng');
+});
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

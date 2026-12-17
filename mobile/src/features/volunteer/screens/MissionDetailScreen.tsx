@@ -819,7 +819,7 @@ export const MissionDetailScreen: React.FC = () => {
               <View style={styles.contactRow}>
                 <View>
                   <Text style={styles.phoneText}>{reporterContactPhone}</Text>
-                  <Text style={styles.phoneLabel}>Số điện thoại người báo cứu hộ</Text>
+                  <Text style={styles.phoneLabel}>Số điện thoại người báo SOS</Text>
                 </View>
                 <TouchableOpacity style={styles.callBtn} onPress={callVictimPhone}>
                   <Phone size={18} color="#FFFFFF" />

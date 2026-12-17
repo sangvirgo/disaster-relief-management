@@ -1,5 +1,10 @@
 import type { MissionRouteStop } from '../../../types/api';
 
+export function stopCompletionTitle(stop?: MissionRouteStop | null): string {
+  if (stop?.delivery_only) return 'Hoàn thành giao bổ sung';
+  return stop?.needs_rescue === false ? 'Hoàn thành giao hàng' : 'Hoàn thành tại điểm SOS';
+}
+
 export function routeStopTask(stop: MissionRouteStop, plannedDelivery: boolean): string {
   if (stop.kind === 'WAREHOUSE') return 'Lấy hàng';
   if (stop.deferred_supply) {
@@ -19,6 +24,8 @@ export function routeStopTask(stop: MissionRouteStop, plannedDelivery: boolean):
     return completedTask + ' · Chờ giao bổ sung';
   }
   if (stop.delivery_only) return 'Giao hàng bổ sung';
+  // External teams carry their own goods and have no warehouse plan.
+  if (stop.needs_rescue === false) return 'Giao hàng';
   if (plannedDelivery) return stop.needs_rescue ? 'Cứu người và giao hàng' : 'Giao hàng';
   return stop.needs_rescue ? 'Cứu người' : 'Hỗ trợ tại điểm';
 }

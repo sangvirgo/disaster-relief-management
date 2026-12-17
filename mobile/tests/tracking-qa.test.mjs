@@ -18,6 +18,16 @@ test('an acknowledged safe report reflects the current SOS status', () => {
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+test('linked SOS use the tracking lookup and isolate unsent evidence across codes', () => {
+  const screen = source('../src/features/tracking/screens/SOSTrackingScreen.tsx');
+  assert.match(screen, /fetchTrackingData\(link\.tracking_code\)/);
+  const reset = screen.slice(screen.indexOf('if (changingRequest)'), screen.indexOf('if (!normalizedCode)'));
+  for (const statement of ['setSelectedImages([])', 'setPreviewImage(null)', 'setPendingSupplementCommand(null)', 'setUploadedEvidence([])']) {
+    assert.ok(reset.includes(statement), statement);
+  }
+  assert.match(screen, /getEvidenceDownloadUrl\(evidence.id, data.tracking_code\);\s*if \(lookup.current.code !== data.tracking_code\) return;/);
+});
+
 test('live tracking preserves older pages and deduplicates the overlap', () => {
   const event = (minute, event_type) => ({ event_type, public_text_code: event_type, occurred_at: `2026-12-13T04:${minute}:00Z` });
   const received = event('01', 'RECEIVED');

@@ -1,6 +1,6 @@
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/common/ListNav';
-import { routeStopTask } from '../utils/routeStopTask';
+import { routeStopTask, stopCompletionTitle } from '../utils/routeStopTask';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -444,13 +444,13 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
         danger: true,
       });
     } else if (mode === 'COMPLETE_STOP') {
-      const deliveryOnly = currentStop?.delivery_only;
       setNoteModal({
         mode,
         stopId: currentStop?.id,
-        title: deliveryOnly ? 'Hoàn thành giao bổ sung' : 'Hoàn thành tại điểm SOS',
+        title: stopCompletionTitle(currentStop),
         subtitle: 'Ghi kết quả thực tế tại điểm để điều phối viên tiếp tục xử lý hồ sơ.',
-        placeholder: deliveryOnly ? 'Ghi kết quả giao bổ sung' : 'Ghi kết quả cứu hộ hoặc hỗ trợ',
+        placeholder: currentStop?.delivery_only ? 'Ghi kết quả giao bổ sung'
+          : currentStop?.needs_rescue === false ? 'Ghi kết quả giao hàng' : 'Ghi kết quả cứu hộ hoặc hỗ trợ',
         submitLabel: 'Lưu kết quả',
       });
     } else if (mode === 'DELIVER_SUPPLY' && supplyReceipt) {
@@ -1258,7 +1258,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         <Text style={styles.primaryActionText}>
                           {currentStop.kind === 'WAREHOUSE'
                             ? 'Đã nhận hàng tại kho, chuyển điểm'
-                            : currentStop.delivery_only ? 'Hoàn thành giao bổ sung' : 'Hoàn thành tại điểm SOS'}
+                            : stopCompletionTitle(currentStop)}
                         </Text>
                       </TouchableOpacity>
                     )}
