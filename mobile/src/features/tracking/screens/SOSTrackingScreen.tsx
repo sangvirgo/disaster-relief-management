@@ -51,6 +51,7 @@ import {
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType, MAX_SOS_EVIDENCE_BYTES, MAX_SOS_EVIDENCE_FILES as MAX_EVIDENCE_FILES_PER_REQUEST } from '../../../utils/evidence';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { trackingOutcomeMessage } from '../trackingOutcomeMessage';
+import { reportActions } from '../reportActions';
 import { watchTracking } from '../watchTracking';
 import { mergeTimeline } from '../mergeTimeline';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
@@ -84,10 +85,6 @@ const REPORTER_UPDATE_FIELD_ALIASES: Record<string, string> = {
   needs_relief_supplies: 'supplementError',
   body: 'supplementError',
 };
-
-function isUnverifiedRequestStatus(status: string): boolean {
-  return status === 'SUBMITTED' || status === 'VERIFYING';
-}
 
 function optionalCountError(value: string, label: string, allowZero: boolean): string | undefined {
   const text = value.trim();
@@ -176,7 +173,8 @@ export const SOSTrackingScreen: React.FC = () => {
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const initialFetchStarted = useRef(false);
   const evidenceIdempotencyKeys = useRef(new Map<string, string>());
-  const isReportEditable = Boolean(data?.can_supplement || pendingSupplementCommand?.kind === 'REPORT_UPDATE');
+  const actions = data && reportActions(data);
+  const isReportEditable = Boolean(actions?.canUpdate || pendingSupplementCommand?.kind === 'REPORT_UPDATE');
   const currentDescription = data?.current_description?.trim() ?? '';
   const descriptionChanged = Boolean(supplementNote.trim() && supplementNote.trim() !== currentDescription);
   const referenceNote = householdReferenceNote.trim().normalize('NFC');
@@ -192,9 +190,9 @@ export const SOSTrackingScreen: React.FC = () => {
   const needsReliefValue = booleanForChoice(needsReliefChoice);
   const dangerChanged = dangerValue !== undefined &&
     (data?.current_reporter_declared_danger === undefined || dangerValue !== data.current_reporter_declared_danger);
-  const needsRescueChanged = needsRescueValue !== undefined &&
+  const needsRescueChanged = actions?.canChangeNeeds && needsRescueValue !== undefined &&
     (data?.current_needs_rescue === undefined || needsRescueValue !== data.current_needs_rescue);
-  const needsReliefChanged = needsReliefValue !== undefined &&
+  const needsReliefChanged = actions?.canChangeNeeds && needsReliefValue !== undefined &&
     (data?.current_needs_relief_supplies === undefined || needsReliefValue !== data.current_needs_relief_supplies);
   const locationChanged = Boolean(supplementLocation && !sameGeoLocation(supplementLocation, data?.current_location));
   const hasStructuredUpdate = Boolean(
@@ -515,7 +513,7 @@ export const SOSTrackingScreen: React.FC = () => {
         const payload = pending.payload;
         setPendingSupplementCommand({
           ...pending,
-          kind: pending.kind || (isUnverifiedRequestStatus(data.status) ? 'REPORT_UPDATE' : 'SUPPLEMENT'),
+          kind: pending.kind || reportActions(data).kind,
         });
         setSupplementNote(payload.description ?? data.current_description ?? '');
         setHouseholdReferenceNote(payload.household_reference_note ?? data.current_household_reference_note ?? '');
@@ -586,7 +584,7 @@ export const SOSTrackingScreen: React.FC = () => {
     }
     if (!data) return;
 
-    const kind = pendingSupplementCommand?.kind || (isUnverifiedRequestStatus(data.status) ? 'REPORT_UPDATE' : 'SUPPLEMENT');
+    const kind = pendingSupplementCommand?.kind || reportActions(data).kind;
     const peopleError = optionalCountError(supplementPeopleAffected, 'Số người bị ảnh hưởng', false);
     const childrenError = optionalCountError(supplementChildrenCount, 'Số trẻ em', true);
     const elderlyError = optionalCountError(supplementElderlyCount, 'Số người cao tuổi', true);
@@ -728,14 +726,15 @@ export const SOSTrackingScreen: React.FC = () => {
       const serverFieldMessage = serverFieldErrors.supplementError;
       if (serverFieldMessage) setSupplementError(serverFieldMessage);
 
-      if (isApiErrorCode(err, 'VERSION_CONFLICT', 'VALIDATION_FAILED')) {
+      if (isApiErrorCode(err, 'VERSION_CONFLICT', 'VALIDATION_FAILED', 'STATE_TRANSITION_INVALID')) {
         try {
           await StorageService.clearPendingSupplement(data.id);
           setPendingSupplementCommand(null);
         } catch {
           // The state changes only after local cleanup succeeds.
         }
-        if (isApiErrorCode(err, 'VERSION_CONFLICT')) await fetchTrackingData(data.tracking_code);
+        if (isApiErrorCode(err, 'STATE_TRANSITION_INVALID')) setShowSupplementModal(false);
+        if (isApiErrorCode(err, 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID')) await fetchTrackingData(data.tracking_code);
       }
       const localMessage = err instanceof Error && err.message === 'PENDING_SUPPLEMENT_MUST_BE_RESUMED'
         ? 'Có thông tin cập nhật trước đang chờ xác nhận. Hãy mở lại phần bổ sung và gửi nội dung đã lưu.'
@@ -794,7 +793,7 @@ export const SOSTrackingScreen: React.FC = () => {
       // Confirm before changing a live SOS and prevent a second action while the dialog is open.
       if (outcome === 'SAFE' && !(await new Promise<boolean>((resolve) => Alert.alert(
         'Xác nhận đã an toàn',
-        'SOS này sẽ đóng ngay và các nhiệm vụ của SOS này sẽ bị hủy. Các SOS khác vẫn giữ nguyên trạng thái.',
+        reportActions(data).safeWarning,
         [{ text: 'Quay lại', style: 'cancel', onPress: () => resolve(false) }, { text: 'Tôi đã an toàn', onPress: () => resolve(true) }],
         { cancelable: true, onDismiss: () => resolve(false) },
       )))) return;
@@ -1036,7 +1035,7 @@ export const SOSTrackingScreen: React.FC = () => {
             </View> : null}
 
             {data.assigned_team && <View style={styles.duplicateBox}>
-              <Text style={styles.duplicateTitle}>Đội đã nhận nhiệm vụ</Text>
+              <Text style={styles.duplicateTitle}>{data.branch_progress ? 'Đội đã nhận nhiệm vụ cứu hộ' : 'Đội đã nhận nhiệm vụ'}</Text>
               <Text style={styles.duplicateText}>{data.assigned_team.name}</Text>
               {data.assigned_team.contact_phone
                 ? <Text style={styles.copyBtnText} accessibilityRole="link" onPress={() => {
@@ -1052,7 +1051,7 @@ export const SOSTrackingScreen: React.FC = () => {
                 <Text style={styles.copyBtnText}>Báo gửi nhầm hoặc đã an toàn</Text>
               </TouchableOpacity>
               {outcomeExpanded && <>
-                <Text style={styles.duplicateText}>“Đã an toàn” sẽ đóng SOS ngay. “Gửi nhầm” sẽ được điều phối viên kiểm tra.</Text>
+                <Text style={styles.duplicateText}>{data.branch_progress ? 'Thông báo áp dụng cho cả cứu hộ và cứu trợ còn xử lý dưới mã này.' : '“Đã an toàn” sẽ đóng SOS ngay.'} “Gửi nhầm” sẽ được điều phối viên kiểm tra.</Text>
                 <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
                   onPress={() => void reportOutcome('SENT_BY_MISTAKE')}><Text style={styles.copyBtnText}>Tôi đã gửi nhầm</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
@@ -1098,7 +1097,7 @@ export const SOSTrackingScreen: React.FC = () => {
               <View style={styles.duplicateBox}>
                 <Text style={styles.duplicateTitle}>YÊU CẦU TRÙNG LẶP:</Text>
                 <Text style={styles.duplicateText}>
-                  Đã được gộp chung vào hồ sơ cứu nạn gốc số: {data.duplicate_of_code}
+                  Đã được gộp chung vào hồ sơ SOS gốc số: {data.duplicate_of_code}
                 </Text>
               </View>
             )}
@@ -1106,7 +1105,7 @@ export const SOSTrackingScreen: React.FC = () => {
 
           {/* DÒNG THỜI GIAN TIẾN TRÌNH CỨU HỘ (TIMELINE THỜI GIAN THỰC) */}
           <View style={styles.timelineCard}>
-            <Text style={styles.sectionTitle}>TIẾN TRÌNH ĐIỀU PHỐI & CỨU HỘ</Text>
+            <Text style={styles.sectionTitle}>{data.branch_progress ? 'LỊCH SỬ HỒ SƠ CỨU HỘ' : 'LỊCH SỬ XỬ LÝ SOS'}</Text>
 
             {eventsMore && (
               <ListPaginationFooter
@@ -1188,7 +1187,7 @@ export const SOSTrackingScreen: React.FC = () => {
           )}
 
           {/* NÚT BỔ SUNG THÔNG TIN HIỆN TRƯỜNG */}
-          {data.can_supplement && (
+          {actions?.canUpdate && (
             <TouchableOpacity
               style={styles.supplementBtn}
               onPress={() => void openSupplementModal()}
@@ -1224,7 +1223,7 @@ export const SOSTrackingScreen: React.FC = () => {
         <ScreenContainer
           title="Bổ sung hiện trường"
           subtitle={
-            data && isUnverifiedRequestStatus(data.status)
+            actions?.kind === 'REPORT_UPDATE'
               ? 'Thông tin hiện tại đã điền sẵn; chỉnh những mục cần cập nhật.'
               : 'Thông tin hiện tại đã điền sẵn; thay đổi mới sẽ được điều phối viên rà soát.'
           }
@@ -1321,25 +1320,29 @@ export const SOSTrackingScreen: React.FC = () => {
                         editable={!isSubmittingSupplement && !pendingSupplementCommand}
                       />
                     </View>
-                    {renderChoiceSwitch(
-                      'Cần đội cứu hộ',
-                      needsRescueChoice,
-                      setNeedsRescueChoice,
-                      AlertTriangle,
-                      THEME.colors.emergency.main,
-                    )}
-                    {renderChoiceSwitch(
-                      'Cần hàng cứu trợ',
-                      needsReliefChoice,
-                      setNeedsReliefChoice,
-                      AlertCircle,
-                      THEME.colors.primary.main,
-                    )}
-                    {needsReliefChoice === 'YES' ? (
-                      <Text style={styles.supplementLocationText}>
-                        Bạn có thể ghi cụ thể nhu yếu phẩm cần hỗ trợ (nước uống, lương thực, thuốc men...) trong phần Mô tả tình hình ở trên.
-                      </Text>
-                    ) : null}
+                    {data?.branch_progress ? (
+                      <Text style={styles.supplementLocationText}>Thông tin bổ sung chỉ áp dụng cho hồ sơ cứu hộ. Nếu cần thay đổi nhu cầu cứu trợ, hãy liên hệ điều phối viên.</Text>
+                    ) : <>
+                      {renderChoiceSwitch(
+                        'Cần đội cứu hộ',
+                        needsRescueChoice,
+                        setNeedsRescueChoice,
+                        AlertTriangle,
+                        THEME.colors.emergency.main,
+                      )}
+                      {renderChoiceSwitch(
+                        'Cần hàng cứu trợ',
+                        needsReliefChoice,
+                        setNeedsReliefChoice,
+                        AlertCircle,
+                        THEME.colors.primary.main,
+                      )}
+                      {needsReliefChoice === 'YES' ? (
+                        <Text style={styles.supplementLocationText}>
+                          Bạn có thể ghi cụ thể nhu yếu phẩm cần hỗ trợ (nước uống, lương thực, thuốc men...) trong phần Mô tả tình hình ở trên.
+                        </Text>
+                      ) : null}
+                    </>}
                   </>
                 ) : null}
                 {renderChoiceSwitch(

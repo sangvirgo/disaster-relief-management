@@ -39,7 +39,9 @@ export const MissionListScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const hasLoadedOnce = useRef(false);
+  const generation = useRef(0);
+  const fetching = useRef(false);
+  const lastQuery = useRef<string | undefined>(undefined);
   const hasAppendedPages = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
@@ -76,12 +78,15 @@ export const MissionListScreen: React.FC = () => {
       ];
 
   const fetchMissions = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
+    const request = ++generation.current;
+    fetching.current = true;
     setErrorMessage(null);
     setLoadMoreError(null);
     if (append) setLoadingMore(true);
     else if (!retainContent) setLoading(true);
     try {
       const isTeamMember = Boolean(userId && (await ResponseApi.getMyTeams(userId, 1)).items.length);
+      if (request !== generation.current) return;
       setHasTeam(isTeamMember);
       if (!isTeamMember) {
         setMissions([]);
@@ -97,6 +102,7 @@ export const MissionListScreen: React.FC = () => {
         from,
         to,
       });
+      if (request !== generation.current) return;
       if (append) {
         hasAppendedPages.current = true;
       } else {
@@ -108,13 +114,17 @@ export const MissionListScreen: React.FC = () => {
       setCursor(page.cursor);
       setHasMore(page.more);
     } catch (e) {
+      if (request !== generation.current) return;
       const message = getApiErrorMessage(e, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.');
       if (append) setLoadMoreError(message);
       else setErrorMessage(message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      if (request === generation.current) {
+        fetching.current = false;
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
   }, [dateRange, searchTerm, statusFilter, userId, viewForTab]);
 
@@ -126,17 +136,27 @@ export const MissionListScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      const retain = hasLoadedOnce.current;
-      hasLoadedOnce.current = true;
+      const query = JSON.stringify([userId, viewForTab, statusFilter, searchTerm, dateRange]);
+      const retain = lastQuery.current === query;
+      lastQuery.current = query;
+      if (!retain) {
+        setMissions([]);
+        setCursor(undefined);
+        setHasMore(false);
+        hasAppendedPages.current = false;
+      }
       void fetchMissions(undefined, false, retain);
 
       // Tự động làm mới nhẹ trang đầu mỗi 8 giây để nhiệm vụ mới giao xuất hiện ngay (khớp với Web).
       let live = true;
+      let polling = false;
       const timer = setInterval(() => {
-        if (!live || !userId || hasAppendedPages.current) return;
+        if (!live || polling || !userId || fetching.current || hasAppendedPages.current) return;
+        polling = true;
+        const request = ++generation.current;
         void ResponseApi.getMyTeams(userId, 1)
           .then(({ items }) => {
-            if (!live || hasAppendedPages.current) return;
+            if (!live || request !== generation.current || hasAppendedPages.current) return;
             setHasTeam(items.length > 0);
             if (!items.length) {
               setMissions([]);
@@ -154,15 +174,17 @@ export const MissionListScreen: React.FC = () => {
             });
           })
           .then((page) => {
-            if (!live || !page || hasAppendedPages.current) return;
+            if (!live || request !== generation.current || !page || hasAppendedPages.current) return;
             setMissions(page.items);
             setCursor(page.cursor);
             setHasMore(page.more);
           })
-          .catch(() => undefined);
+          .catch(() => undefined)
+          .finally(() => { polling = false; });
       }, 8000);
       return () => {
         live = false;
+        generation.current++;
         clearInterval(timer);
       };
     }, [dateRange, fetchMissions, searchTerm, statusFilter, userId, viewForTab]),

@@ -5,6 +5,33 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { trackingOutcomeMessage } from '../src/features/tracking/trackingOutcomeMessage.ts';
 import { mergeTimeline } from '../src/features/tracking/mergeTimeline.ts';
+import { reportActions } from '../src/features/tracking/reportActions.ts';
+
+test('UC-01 grouped updates follow the rescue root even when relief remains open', () => {
+  const report = {
+    can_supplement: true, status: 'IN_PROGRESS', version: 5,
+    branch_progress: { rescue: { status: 'SUBMITTED' }, relief: { status: 'IN_PROGRESS' } },
+  };
+  assert.equal(reportActions(report).kind, 'REPORT_UPDATE');
+  assert.equal(reportActions(report).canChangeNeeds, false);
+  assert.match(reportActions(report).safeWarning, /cứu hộ và cứu trợ/);
+  report.branch_progress.rescue.status = 'VERIFIED';
+  assert.equal(reportActions(report).kind, 'SUPPLEMENT');
+  assert.equal(reportActions(report).canUpdate, true);
+  for (const status of ['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'DUPLICATE', 'REJECTED']) {
+    report.branch_progress.rescue.status = status;
+    assert.equal(reportActions(report).canUpdate, false, status);
+  }
+});
+
+test('ordinary and legacy split reports keep their own needs and respect server permissions', () => {
+  const report = { status: 'VERIFYING', can_supplement: true, split_requests: [{ need: 'RELIEF' }] };
+  assert.equal(reportActions(report).canChangeNeeds, true);
+  assert.match(reportActions(report).safeWarning, /Các SOS khác vẫn giữ nguyên/);
+  report.can_supplement = false;
+  assert.equal(reportActions(report).canUpdate, false);
+  assert.equal(reportActions(report).canChangeNeeds, false);
+});
 
 test('an acknowledged safe report reflects the current SOS status', () => {
   assert.equal(

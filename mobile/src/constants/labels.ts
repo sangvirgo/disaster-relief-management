@@ -81,10 +81,10 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, { label: string; color
   REJECTED: { label: 'Từ chối tiếp nhận', color: '#DC2626', bg: '#FEF2F2' },
   DUPLICATE: { label: 'Yêu cầu trùng lặp', color: '#64748B', bg: '#F8FAFC' },
   TRIAGED: { label: 'Đã phân loại ưu tiên', color: '#7C3AED', bg: '#F5F3FF' },
-  DISPATCHED: { label: 'Đang điều phối đội cứu hộ', color: '#EA580C', bg: '#FFF7ED' },
-  IN_PROGRESS: { label: 'Đội cứu hộ đang ứng cứu', color: '#0284C7', bg: '#F0F9FF' },
-  RESOLVING: { label: 'Đang chốt nghiệm thu', color: '#059669', bg: '#ECFDF5' },
-  RESOLVED: { label: 'Cứu hộ hoàn tất thành công', color: '#16A34A', bg: '#DCFCE7' },
+  DISPATCHED: { label: 'Đã phân công đội hỗ trợ', color: '#EA580C', bg: '#FFF7ED' },
+  IN_PROGRESS: { label: 'Đang hỗ trợ', color: '#0284C7', bg: '#F0F9FF' },
+  RESOLVING: { label: 'Đang xác nhận kết quả', color: '#059669', bg: '#ECFDF5' },
+  RESOLVED: { label: 'Đã giải quyết', color: '#16A34A', bg: '#DCFCE7' },
   CLOSED: { label: 'Hồ sơ đã đóng', color: '#475569', bg: '#E2E8F0' },
   CANCELLED: { label: 'Đã hủy bỏ', color: '#94A3B8', bg: '#F1F5F9' },
 };
@@ -156,7 +156,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Hồ sơ đã được phê duyệt hợp lệ để lên phương án cứu trợ.',
   },
   REQUEST_TRIAGED: {
-    title: 'Đã xếp mức độ ưu tiên cứu hộ',
+    title: 'Đã xếp mức độ ưu tiên',
     desc: 'Trung tâm đã đánh giá độ khẩn và chuẩn bị chỉ định lực lượng ứng cứu.',
   },
   MISSION_DISPATCHED: {
@@ -164,7 +164,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Hồ sơ đã được chuyển đến bước điều phối. Theo dõi các cập nhật tiếp theo tại đây.',
   },
   MISSION_OFFERED: {
-    title: 'Đã gửi phân công cho đội cứu hộ',
+    title: 'Đã gửi phân công cho đội phụ trách',
     desc: 'Trung tâm điều phối đã phân công nhiệm vụ và đang chờ đội tiếp nhận.',
   },
   MISSION_ACCEPTED: {
@@ -220,8 +220,8 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Quy trình xử lý hồ sơ này đã kết thúc.',
   },
   SUPPLEMENT_RECEIVED: {
-    title: 'Đã ghi nhận thông tin & bằng chứng bổ sung',
-    desc: 'Điều phối viên và đội cứu nạn đã nhận được ghi chú/ảnh hiện trường mới.',
+    title: 'Đã nhận thông tin bổ sung',
+    desc: 'Hệ thống đã ghi nhận cập nhật của người báo SOS.',
   },
   REQUEST_DUPLICATED: {
     title: 'Gộp vào hồ sơ cứu nạn gốc',
@@ -328,12 +328,12 @@ export function formatNoticeDisplay(notice: any): {
       message: 'Điều phối viên đã liên kết tin báo này với hồ sơ cứu nạn liên quan. Hãy theo dõi tiến trình tại hồ sơ đang được xử lý.',
     },
     REQUEST_DISPATCHED: {
-      title: 'Đang Điều Phối Đội Cứu Nạn',
+      title: 'Đã phân công đội hỗ trợ',
       message: 'Hồ sơ đã được chuyển đến bước điều phối. Trung tâm sẽ cập nhật khi có thay đổi.',
       isUrgent: true,
     },
     REQUEST_IN_PROGRESS: {
-      title: 'Nhiệm Vụ Cứu Trợ Đang Được Triển Khai',
+      title: 'Đội đang triển khai nhiệm vụ',
       message: 'Hãy theo dõi trạng thái và giữ điện thoại sẵn sàng liên lạc.',
       isUrgent: true,
     },
@@ -342,8 +342,8 @@ export function formatNoticeDisplay(notice: any): {
       message: 'Xem thông tin kết quả được ghi nhận trong hồ sơ cứu trợ.',
     },
     REQUEST_CLOSED: {
-      title: 'Hồ Sơ Cứu Hộ Đã Đóng',
-      message: 'Hồ sơ yêu cầu cứu nạn của bạn đã kết thúc toàn bộ quy trình xử lý trên hệ thống.',
+      title: 'Hồ sơ SOS đã đóng',
+      message: 'Quy trình xử lý hồ sơ này đã kết thúc.',
     },
     REQUEST_CANCELLED: {
       title: 'Yêu Cầu Đã Được Hủy',

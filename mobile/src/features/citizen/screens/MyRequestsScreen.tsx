@@ -56,9 +56,9 @@ const REQUEST_STATUS_FILTERS: { label: string; value: RequestStatus | '' }[] = [
   { label: 'Đã xác minh', value: 'VERIFIED' },
   { label: 'Đã phân loại ưu tiên', value: 'TRIAGED' },
   { label: 'Đang điều phối', value: 'DISPATCHED' },
-  { label: 'Đang ứng cứu', value: 'IN_PROGRESS' },
-  { label: 'Đang chốt nghiệm thu', value: 'RESOLVING' },
-  { label: 'Cứu hộ hoàn tất', value: 'RESOLVED' },
+  { label: 'Đang hỗ trợ', value: 'IN_PROGRESS' },
+  { label: 'Đang xác nhận kết quả', value: 'RESOLVING' },
+  { label: 'Đã giải quyết', value: 'RESOLVED' },
   { label: 'Đã đóng', value: 'CLOSED' },
   { label: 'Từ chối tiếp nhận', value: 'REJECTED' },
   { label: 'Trùng lặp', value: 'DUPLICATE' },
@@ -236,7 +236,7 @@ export const MyRequestsScreen: React.FC = () => {
 
         {item.rescue_progress && (item.rescue_progress.active > 0 || item.rescue_progress.completed > 0) ? (
           <Text style={styles.progressSummaryText}>
-            {item.rescue_progress.active > 0 ? `Đang ứng cứu: ${item.rescue_progress.active} đội` : ''}
+            {item.rescue_progress.active > 0 ? `Đang hỗ trợ: ${item.rescue_progress.active} đội` : ''}
             {item.rescue_progress.active > 0 && item.rescue_progress.completed > 0 ? ' · ' : ''}
             {item.rescue_progress.completed > 0 ? `Hoàn thành: ${item.rescue_progress.completed}` : ''}
           </Text>

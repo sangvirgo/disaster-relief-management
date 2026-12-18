@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -65,6 +65,8 @@ const DELIVERY_STATUS_OPTIONS = [
   { label: 'Tất cả trạng thái', value: '' },
   { label: 'Chờ tiếp nhận', value: 'DECLARED' },
   { label: 'Đang kiểm đếm', value: 'COUNTING' },
+  { label: 'Chờ duyệt độc lập', value: 'PENDING_REVIEW' },
+  { label: 'Đã duyệt · Chờ ghi sổ', value: 'APPROVED' },
   { label: 'Đã ghi sổ kho', value: 'POSTED' },
   { label: 'Đã từ chối', value: 'REJECTED' },
   { label: 'Đã hủy', value: 'CANCELLED' },
@@ -135,9 +137,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
     }
   }, []);
 
+  const deliveryGeneration = useRef(0);
   const loadDeliveries = useCallback(
     async (opts?: { reset?: boolean; q?: string; status?: string; dateRange?: DateRangeFilter; cursor?: string }) => {
       const reset = opts?.reset ?? true;
+      const request = ++deliveryGeneration.current;
       const q = opts?.q ?? deliveryQuery;
       const status = (opts?.status ?? deliveryStatus) as DonationDeliveryStatus | '';
       const activeRange = opts?.dateRange ?? deliveryDateRange;
@@ -157,24 +161,30 @@ export const ReviewerDashboardScreen: React.FC = () => {
           ...(to ? { to } : {}),
           ...(!reset && opts?.cursor ? { cursor: opts.cursor } : {}),
         });
-        setDeliveries((prev) => (reset ? page.items : [...prev, ...page.items]));
+        if (request !== deliveryGeneration.current) return;
+        setDeliveries((prev) => reset ? page.items : [...prev, ...page.items.filter(item => !prev.some(row => row.id === item.id))]);
         setDeliveryMore(Boolean(page.more));
         setDeliveryCursor(page.cursor);
       } catch (err) {
+        if (request !== deliveryGeneration.current) return;
         const msg = getApiErrorMessage(err, 'Không thể tải danh sách biên nhận quyên góp.');
         if (reset) setDeliveryError(msg);
         else Alert.alert('Không thể tải thêm', msg);
       } finally {
-        setLoadingDeliveries(false);
-        setLoadingMoreDeliveries(false);
+        if (request === deliveryGeneration.current) {
+          setLoadingDeliveries(false);
+          setLoadingMoreDeliveries(false);
+        }
       }
     },
     [deliveryDateRange, deliveryQuery, deliveryStatus],
   );
 
+  const disputeGeneration = useRef(0);
   const loadDisputes = useCallback(
     async (opts?: { reset?: boolean; q?: string; status?: string; dateRange?: DateRangeFilter; cursor?: string }) => {
       const reset = opts?.reset ?? true;
+      const request = ++disputeGeneration.current;
       const q = opts?.q ?? disputeQuery;
       const status = (opts?.status ?? disputeStatus) as 'OPEN' | 'RECOUNT_ALLOWED' | 'RESOLVED' | '';
       const activeRange = opts?.dateRange ?? disputeDateRange;
@@ -194,16 +204,20 @@ export const ReviewerDashboardScreen: React.FC = () => {
           ...(to ? { to } : {}),
           ...(!reset && opts?.cursor ? { cursor: opts.cursor } : {}),
         });
-        setDisputes((prev) => (reset ? page.items : [...prev, ...page.items]));
+        if (request !== disputeGeneration.current) return;
+        setDisputes((prev) => reset ? page.items : [...prev, ...page.items.filter(item => !prev.some(row => row.id === item.id))]);
         setDisputeMore(Boolean(page.more));
         setDisputeCursor(page.cursor);
       } catch (err) {
+        if (request !== disputeGeneration.current) return;
         const msg = getApiErrorMessage(err, 'Không thể tải danh sách khiếu nại kiểm đếm.');
         if (reset) setDisputeError(msg);
         else Alert.alert('Không thể tải thêm', msg);
       } finally {
-        setLoadingDisputes(false);
-        setLoadingMoreDisputes(false);
+        if (request === disputeGeneration.current) {
+          setLoadingDisputes(false);
+          setLoadingMoreDisputes(false);
+        }
       }
     },
     [disputeDateRange, disputeQuery, disputeStatus],
@@ -255,7 +269,6 @@ export const ReviewerDashboardScreen: React.FC = () => {
         label,
         onRemove: () => {
           setDeliveryStatus('');
-          void loadDeliveries({ reset: true, status: '' });
         },
       });
     }
@@ -266,12 +279,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
         label: dateLabel,
         onRemove: () => {
           setDeliveryDateRange(EMPTY_DATE_RANGE);
-          void loadDeliveries({ reset: true, dateRange: EMPTY_DATE_RANGE });
         },
       });
     }
     return chips;
-  }, [deliveryDateRange, deliveryStatus, loadDeliveries]);
+  }, [deliveryDateRange, deliveryStatus]);
 
   const disputeActiveChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -282,7 +294,6 @@ export const ReviewerDashboardScreen: React.FC = () => {
         label,
         onRemove: () => {
           setDisputeStatus('');
-          void loadDisputes({ reset: true, status: '' });
         },
       });
     }
@@ -293,12 +304,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
         label: dateLabel,
         onRemove: () => {
           setDisputeDateRange(EMPTY_DATE_RANGE);
-          void loadDisputes({ reset: true, dateRange: EMPTY_DATE_RANGE });
         },
       });
     }
     return chips;
-  }, [disputeDateRange, disputeStatus, loadDisputes]);
+  }, [disputeDateRange, disputeStatus]);
 
   const handleOpenDelivery = (item: StaffDonationDelivery) => {
     router.push({
