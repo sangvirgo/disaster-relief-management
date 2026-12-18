@@ -2,23 +2,15 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MapFrame } from '../../../components/common/MapFrame';
 import { ChevronDown, ChevronUp, Map as MapIcon } from 'lucide-react-native';
-import { MissionRouteView } from '../../../types/api';
-import { MISSION_STOP_STATUS_LABELS } from '../../../constants/labels';
+import { MissionRouteView, MissionStatus } from '../../../types/api';
+import { MISSION_STATUS_LABELS, MISSION_STOP_STATUS_LABELS } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
-import { roadCoordinates } from '../utils/missionMap';
-
-const markerLabels = {
-  '#DC2626': 'Điểm hiện tại',
-  '#F59E0B': 'Chờ đến',
-  '#10B981': 'Hoàn thành',
-  '#64748B': 'Thất bại hoặc đã hủy',
-  '#2563EB': 'Kho hàng',
-  '#7C3AED': 'Vị trí đội',
-};
+import { markerColor, markerLabels, roadCoordinates } from '../utils/missionMap';
 
 interface MissionRouteMapCardProps {
   view: Pick<MissionRouteView, 'stops' | 'route' | 'team_position'>;
   currentStopId?: string | null;
+  singleStatus?: MissionStatus;
   title?: string;
   checkedAt?: number;
 }
@@ -38,6 +30,7 @@ function formatDurationMin(seconds?: number): string {
 export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   view,
   currentStopId,
+  singleStatus,
   checkedAt,
   title = 'Bản đồ tuyến đường SOS',
 }) => {
@@ -45,20 +38,18 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
 
   const { mapHtml, colors, hasRoad } = useMemo(() => {
     const stopsPayload = view.stops
-      .filter((s) => Number.isFinite(s.location?.latitude) && Number.isFinite(s.location?.longitude))
+      .filter((s) => Number.isFinite(s.location?.latitude) && Number.isFinite(s.location?.longitude)
+        && Math.abs(s.location.latitude) <= 90 && Math.abs(s.location.longitude) <= 180)
       .map((s) => {
-        const isActive = s.id === currentStopId;
-        let bg = '#F59E0B'; // PENDING SOS
-        if (s.status === 'COMPLETED') bg = '#10B981';
-        else if (s.status === 'FAILED' || s.status === 'CANCELLED') bg = '#64748B';
-        else if (isActive || s.status === 'EN_ROUTE' || s.status === 'ON_SCENE') bg = '#DC2626';
-        else if (s.kind === 'WAREHOUSE') bg = '#2563EB';
+        const bg = markerColor(s, currentStopId, singleStatus);
+        const isActive = bg === '#DC2626';
 
         const title =
           s.kind === 'WAREHOUSE'
             ? 'Kho lấy hàng cứu trợ'
             : s.tracking_code || `Điểm SOS #${s.sequence}`;
-        const statusLabel = MISSION_STOP_STATUS_LABELS[s.status]?.label || 'Chưa rõ trạng thái';
+        const statusLabel = singleStatus ? MISSION_STATUS_LABELS[singleStatus]?.label
+          : MISSION_STOP_STATUS_LABELS[s.status]?.label;
 
         return {
           lat: s.location.latitude,
@@ -67,17 +58,17 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
           bg,
           isActive,
           title,
-          statusLabel,
+          statusLabel: isActive ? markerLabels[bg] + ' · ' + statusLabel : statusLabel,
         };
       });
 
     const routeCoords = roadCoordinates(view.route);
 
-    const stopsJson = JSON.stringify(stopsPayload);
+    const stopsJson = JSON.stringify(stopsPayload).replaceAll('<', '\\u003c');
     const teamJson = JSON.stringify(view.team_position ? [view.team_position.latitude, view.team_position.longitude] : null);
     const routeJson = JSON.stringify(routeCoords);
 
-    const colors = new Set(stopsPayload.map(stop => stop.bg));
+    const colors = new Set<string>(stopsPayload.map(stop => stop.bg));
     if (view.team_position) colors.add('#7C3AED');
     const mapHtml = `<!DOCTYPE html>
 <html>
@@ -89,6 +80,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F1F5F9; }
     html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     .stop-pin {
+      box-sizing: border-box;
       width: 28px; height: 28px; border-radius: 14px;
       color: #fff; font-weight: 800; font-size: 12px;
       display: flex; align-items: center; justify-content: center;
@@ -107,7 +99,8 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
   <script>
     var stops = ${stopsJson};
     var routeCoords = ${routeJson};
-    var map = L.map('map', { zoomControl: true, attributionControl: false });
+    var map = L.map('map', { zoomControl: false, attributionControl: false });
+    L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(map);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
 
     var boundsPoints = [];
@@ -124,21 +117,33 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
         iconSize: s.isActive ? [32, 32] : [28, 28],
         iconAnchor: s.isActive ? [16, 16] : [14, 14]
       });
-      L.marker([s.lat, s.lng], { icon: icon })
-        .bindPopup('<strong>#' + s.seq + ' · ' + s.title + '</strong><br/>' + s.statusLabel)
+      var popup = document.createElement('div');
+      popup.textContent = '#' + s.seq + ' · ' + s.title + ' · ' + s.statusLabel;
+      L.marker([s.lat, s.lng], { icon: icon, title: popup.textContent, zIndexOffset: s.isActive ? 500 : 0 })
+        .bindPopup(popup)
         .addTo(map);
     });
 
     var team = ${teamJson};
     if (team) {
       boundsPoints.push(team);
-      L.circleMarker(team, { radius: 9, color: '#fff', weight: 3, fillColor: '#7C3AED', fillOpacity: 1 })
-        .bindTooltip('Vị trí đội gần nhất', { permanent: true, direction: 'auto' })
+      var atStop = stops.some(function(s) {
+        return s.lat === team[0] && s.lng === team[1];
+      });
+      // Raise the tip to the numbered pin's rim without changing coordinates.
+      var anchorY = atStop ? 54 : 40;
+      var teamIcon = L.divIcon({
+        className: '',
+        html: '<svg width="24" height="41" viewBox="0 0 24 41"><path fill="#7C3AED" stroke="white" stroke-width="2" d="M12 39 2 16a11 11 0 1 1 20 0Z"/><circle cx="12" cy="12" r="4" fill="white"/></svg>',
+        iconSize: [24, 41], iconAnchor: [12, anchorY], tooltipAnchor: [0, 12 - anchorY]
+      });
+      L.marker(team, { icon: teamIcon, title: 'Vị trí đội gần nhất', interactive: false, zIndexOffset: 1000 })
+        .bindTooltip('Vị trí đội gần nhất', { permanent: true, direction: 'auto', offset: [10, 0] })
         .addTo(map);
     }
 
     if (boundsPoints.length > 1) {
-      map.fitBounds(boundsPoints, { padding: [26, 26], maxZoom: 15 });
+      map.fitBounds(boundsPoints, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 26], maxZoom: 15 });
     } else if (boundsPoints.length === 1) {
       map.setView(boundsPoints[0], 15);
     } else {
@@ -148,7 +153,7 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
 </body>
 </html>`;
     return { mapHtml, colors, hasRoad: routeCoords.length > 0 };
-  }, [currentStopId, view.route, view.stops, view.team_position]);
+  }, [currentStopId, singleStatus, view.route, view.stops, view.team_position]);
 
   if (!view.stops || view.stops.length === 0) return null;
 
@@ -193,6 +198,12 @@ export const MissionRouteMapCard: React.FC<MissionRouteMapCardProps> = ({
             </Text>
           )}
           <View style={styles.legendRow}>
+            {hasRoad && (
+              <View style={styles.legendItem}>
+                <View style={styles.roadLine} />
+                <Text style={styles.legendText}>{currentStopId ? 'Tuyến còn lại' : 'Tuyến ban đầu'}</Text>
+              </View>
+            )}
             {Object.entries(markerLabels).map(([color, label]) => colors.has(color) && (
               <View key={color} style={styles.legendItem}>
                 <View style={[styles.dot, { backgroundColor: color }]} />
@@ -276,6 +287,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  roadLine: {
+    width: 18,
+    height: 3,
+    backgroundColor: '#2563EB',
   },
   dot: {
     width: 9,

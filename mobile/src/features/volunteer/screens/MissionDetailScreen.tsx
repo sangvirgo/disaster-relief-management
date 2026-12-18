@@ -700,6 +700,7 @@ export const MissionDetailScreen: React.FC = () => {
       {mission.location?.coordinates ? (
         <MissionRouteMapCard
           title="Bản đồ hiện trường"
+          singleStatus={mission.status}
           view={{ route: null, stops: [{
             id: mission.id, request_id: mission.request_id, sequence: 1, kind: 'SOS', status: 'PENDING',
             location: { longitude: mission.location.coordinates[0], latitude: mission.location.coordinates[1] },

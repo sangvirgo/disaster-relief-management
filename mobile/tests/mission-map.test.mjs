@@ -4,7 +4,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { create } from 'zustand';
-import { missionMap, roadCoordinates } from '../src/features/volunteer/utils/missionMap.ts';
+import { markerColor, markerLabels, missionMap, pendingStop, roadCoordinates } from '../src/features/volunteer/utils/missionMap.ts';
 
 const plan = coordinates => ({ geometry: { type: 'LineString', coordinates }, duration_s: 360, distance_m: 2100 });
 const position = { latitude: 10, longitude: 106, captured_at: new Date().toISOString() };
@@ -13,16 +13,32 @@ const view = {
   initial_route: plan([[106, 10], [106.1, 10.1], [106.2, 10.2]]),
   route: plan([[106.1, 10.1], [106.18, 10.15], [106.2, 10.2]]),
   team_position: position,
-  stops: ['COMPLETED', 'FAILED', 'CANCELLED', 'EN_ROUTE', 'PENDING'].map((status, i) => ({ status, sequence: i + 1 })),
+  stops: ['COMPLETED', 'FAILED', 'CANCELLED', 'EN_ROUTE', 'PENDING'].map((status, i) => ({ id: String(i + 1), status, sequence: i + 1 })),
 };
 
-test('live route uses remaining stops, original sequence numbers and actual road bends', () => {
+test('live route keeps all original pins but uses only the revised road', () => {
   const live = missionMap(view, false);
-  assert.deepEqual(live.stops.map(s => s.sequence), [4, 5]);
+  assert.deepEqual(live.stops.map(s => s.sequence), [1, 2, 3, 4, 5]);
+  assert.equal(live.stops.find(pendingStop).id, '4');
   assert.deepEqual(roadCoordinates(live.route), [[10.1, 106.1], [10.15, 106.18], [10.2, 106.2]]);
   assert.equal(live.team_position, position);
   const updated = missionMap({ ...view, team_position: { ...position, latitude: 11 } }, false);
   assert.equal(updated.team_position.latitude, 11);
+});
+
+test('UC-03 completion advances the target without hiding the confirmed team position or stop', () => {
+  const stops = view.stops.map(s => s.id === '4' ? { ...s, status: 'COMPLETED', location: position } : s);
+  const live = missionMap({ ...view, stops, route_state: 'COMPUTING' }, false);
+  const current = live.stops.find(pendingStop);
+  assert.equal(current.id, '5');
+  assert.equal(live.route, null);
+  assert.equal(live.team_position, live.stops[3].location);
+  assert.deepEqual(live.stops.map(s => markerLabels[markerColor(s, current.id)]),
+    ['Đã hoàn thành', 'Không hoàn thành', 'Đã hủy', 'Đã hoàn thành', 'Điểm hiện tại của tuyến']);
+  assert.equal(markerLabels[markerColor(current, '4')], 'Điểm chờ đến');
+  assert.equal(markerLabels[markerColor({ ...current, kind: 'WAREHOUSE' }, '4')], 'Kho chờ lấy hàng');
+  assert.equal(markerLabels[markerColor(current, undefined, 'COMPLETED')], 'Đã hoàn thành');
+  assert.equal(markerLabels[markerColor(current, undefined, 'DECLINED')], 'Đã từ chối');
 });
 
 test('pending or failed recalculation never displays the old road or estimates', () => {
