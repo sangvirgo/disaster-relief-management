@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
-import { aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
+import { P1_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
 import { advisoryCountsMatchInput } from './ai-advisory-grounding';
 import { ADVISORY_PROMPT_VERSION, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
@@ -17,7 +17,7 @@ import {
   compactOllamaInput, GEMINI_SYSTEM_INSTRUCTIONS, MAX_INDICATOR_LENGTH, MAX_INDICATORS, MAX_PRIORITY_REASON_LENGTH,
   MAX_PRIORITY_REASONS, OLLAMA_SYSTEM_INSTRUCTIONS,
 } from './ai-advisory-prompts';
-
+import { gradeRubric, rubricSchema } from './ai-rubric';
 interface AdvisoryJob {
   id: string;
   request_id: string;
@@ -55,7 +55,7 @@ const responseSchema = {
   type: 'OBJECT',
   properties: {
     summary: { type: 'STRING' },
-    suggested_priority: { type: 'STRING', nullable: true, enum: ['P1', 'P2', 'P3', 'P4'] },
+    rubric: rubricSchema,
     weather_impact: { type: 'STRING' },
     indicators: { type: 'ARRAY', items: { type: 'STRING' } },
     facts: {
@@ -69,11 +69,11 @@ const responseSchema = {
         needs_relief_supplies: { type: 'BOOLEAN' },
       },
     },
-    priority_score: { type: 'INTEGER', nullable: true },
+    // Priority and total are derived from the rubric, never sampled independently.
     priority_reasons: { type: 'ARRAY', items: { type: 'STRING' } },
     confidence: { type: 'NUMBER' },
   },
-  required: ['summary', 'suggested_priority', 'weather_impact', 'indicators', 'facts', 'priority_score', 'priority_reasons', 'confidence'],
+  required: ['summary', 'rubric', 'weather_impact', 'indicators', 'facts', 'priority_reasons', 'confidence'],
 };
 
 const OLLAMA_OUTPUT_TOKENS = 640;
@@ -86,7 +86,7 @@ const MAX_QUEUED_COMPARISONS = 500;
  * weather sentence is fixed when there is no forecast (see normalizeExtraction). Short lists end generation early.
  */
 function ollamaResponseSchema(hasWeather: boolean) {
-  const { suggested_priority: _label, weather_impact, ...shared } = responseSchema.properties;
+  const { weather_impact, ...shared } = responseSchema.properties;
   const properties = {
     ...shared,
     ...(hasWeather ? { weather_impact } : {}),
@@ -176,7 +176,7 @@ const NO_WEATHER_IMPACT = 'Chưa có dữ liệu thời tiết phù hợp.';
 function normalizeExtraction(value: unknown, text: string): unknown {
   const record = extractionRecord(value);
   if (!record) return value;
-  const result = { ...record };
+  const result = applyRubric(record, text);
   if (Array.isArray(result.indicators)) {
     result.indicators = result.indicators.map((indicator) => {
       if (typeof indicator !== 'string') return indicator;
@@ -199,7 +199,7 @@ function hasVietnameseText(value: string): boolean {
 function priorityForScore(score: unknown): 'P1' | 'P2' | 'P3' | 'P4' | null | undefined {
   if (score === null) return null;
   if (typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 100) return undefined;
-  if (score >= 70) return 'P1';
+  if (score >= P1_MIN_SCORE) return 'P1';
   if (score >= 45) return 'P2';
   if (score >= 20) return 'P3';
   return 'P4';
@@ -938,7 +938,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       status: errorCode ? 'FAILED' : 'COMPLETED',
       error_code: errorCode,
       latency_ms: latencyMs,
-      extracted_json: record ? projectExtraction(record, responseSchema) : null,
+      extracted_json: record ? projectExtraction(record, diagnosticSchema) : null,
       valid_extraction: valid,
       counts_match_input: countsMatch,
       has_vietnamese: vietnamese,
@@ -1124,4 +1124,33 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const record = extractionRecord(value);
     return record !== null && extractionFailures(record).length === 0;
   }
+}
+
+const diagnosticSchema = { ...responseSchema, properties: { ...responseSchema.properties,
+  priority_score: { type: 'INTEGER', nullable: true }, suggested_priority: { type: 'STRING', nullable: true },
+} };
+
+function applyRubric(record: Record<string, unknown>, text: string): Record<string, unknown> {
+  const input = JSON.parse(text) ?? {};
+  const grade = gradeRubric(record.rubric, input);
+  if (!grade || (Object.hasOwn(record, 'priority_score') && record.priority_score !== grade.score)) {
+    return { ...record, priority_score: undefined };
+  }
+  const result: Record<string, unknown> = { ...record, priority_score: grade.score, score_details: grade };
+  const forecast = input.weather;
+  const impact = result.weather_impact;
+  const unsupportedStorm = typeof impact === 'string' && /bão/iu.test(impact) &&
+    !forecast?.nearby_storm && !/bão/iu.test(input.sos?.description ?? '');
+  if (forecast?.period === 'next_24_hours' && forecast.stale === false && typeof impact === 'string' &&
+      (impact === NO_WEATHER_IMPACT || unsupportedStorm || /\b(?:WARNING|WATCH|SEVERE|HEAVY_RAIN|STRONG_WIND|THUNDERSTORM)\b/u.test(impact)) &&
+      Number.isFinite(forecast.rain_24h_mm) && !/24\s*(?:giờ|h)\s*qua/iu.test(impact)) {
+    result.weather_impact = `Dự báo 24 giờ tới có lượng mưa ${forecast.rain_24h_mm} mm. Chưa xác định được tác động cụ thể tại nơi báo tin.`;
+  }
+  if (grade.provisional && Array.isArray(record.priority_reasons)) {
+    result.priority_reasons = ['Điểm tạm tính từ dữ kiện hiện có. Cần xác minh tình trạng và khả năng tự thoát.'];
+  }
+  if (grade.score === null && Array.isArray(record.priority_reasons) && !record.priority_reasons.length) {
+    result.priority_reasons = ['Cần xác minh tình trạng hiện tại và khả năng tự thoát.'];
+  }
+  return result;
 }

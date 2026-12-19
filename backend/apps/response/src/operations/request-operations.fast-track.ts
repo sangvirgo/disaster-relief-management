@@ -76,7 +76,7 @@ export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
 
   const levels: Array<{ source: 'BACKEND_RULES' | 'AI'; level: RiskAttentionLevel }> = [];
   if (input.ruleAdvisory.level) levels.push({ source: 'BACKEND_RULES', level: input.ruleAdvisory.level });
-  const ai = input.aiAdvisory;
+  const ai = input.aiAdvisory?.provisional ? null : input.aiAdvisory;
   if (ai && ai.status === 'COMPLETED' && ai.review_status !== 'REJECTED' && ai.suggested_priority) {
     const level = (Object.keys(levelPriority) as RiskAttentionLevel[])
       .find((candidate) => levelPriority[candidate] === ai.suggested_priority);

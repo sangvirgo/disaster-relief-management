@@ -1,4 +1,4 @@
-import { riskAttentionLevel, type RiskAttentionLevel, type AiAssessmentFacts } from './ai-risk';
+import { P1_MIN_SCORE, riskAttentionLevel, type RiskAttentionLevel, type AiAssessmentFacts } from './ai-risk';
 import { isAiAdvisoryFresh } from './ai-advisory-input';
 
 const advisoryStatuses = ['QUEUED', 'PROCESSING', 'COMPLETED', 'SKIPPED', 'FAILED', 'STALE'] as const;
@@ -14,6 +14,7 @@ export interface AiPriorityAdvisory {
   source: 'GEMINI' | 'DEMO_FIXTURE';
   human_review_required: true;
   review_status: string | null;
+  provisional?: true;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -24,7 +25,7 @@ function asObject(value: unknown): Record<string, unknown> {
 
 export function currentAiAdvisory(value: Record<string, unknown> | undefined, facts: AiAssessmentFacts, workCycle: number): Record<string, unknown> | null {
   if (!value) return null;
-  if (isAiAdvisoryFresh(value, facts, workCycle)) return value;
+  if (isAiAdvisoryFresh(value, facts, workCycle)) return currentBands(value);
   return { ...value, status: 'STALE', extracted_json: null, risk_score: null, reason_codes: [] };
 }
 
@@ -51,6 +52,7 @@ export function aiPriorityAdvisory(value: unknown): AiPriorityAdvisory | null {
 
   return {
     status,
+    ...(validScore && asObject(extracted.score_details).provisional === true ? { provisional: true as const } : {}),
     suggested_priority: status === 'COMPLETED' && advisory.review_status !== 'REJECTED' &&
       ['P1', 'P2', 'P3', 'P4'].includes(String(extracted.suggested_priority))
       ? extracted.suggested_priority as 'P1' | 'P2' | 'P3' | 'P4' : null,
@@ -64,4 +66,19 @@ export function aiPriorityAdvisory(value: unknown): AiPriorityAdvisory | null {
     human_review_required: true,
     review_status: typeof advisory.review_status === 'string' ? advisory.review_status : null,
   };
+}
+
+// Adapt historical advice only for display and review. Never rewrite the stored decision.
+function currentBands(value: Record<string, unknown>): Record<string, unknown> {
+  const extracted = asObject(value.extracted_json);
+  const score = extracted.priority_score;
+  if (extracted.suggested_priority !== 'P1' || typeof score !== 'number' || !Number.isInteger(score)
+      || score < 70 || score >= P1_MIN_SCORE) return value;
+  const details = asObject(extracted.score_details);
+  const critical = asObject(details.breakdown).threat === 35;
+  const adjusted = critical ? P1_MIN_SCORE : score;
+  return { ...value, extracted_json: {
+    ...extracted, priority_score: adjusted, suggested_priority: critical ? 'P1' : 'P2',
+    ...(extracted.score_details ? { score_details: { ...details, score: adjusted } } : {}),
+  } };
 }

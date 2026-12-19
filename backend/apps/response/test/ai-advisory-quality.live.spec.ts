@@ -12,6 +12,7 @@ const cases = [
     total: 4, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P3', 'P4'], forbidden: /ôxy|máy thở|khó thở|mắc kẹt/iu },
   { id: 'rising-water', description: 'Nước vẫn đang dâng, lối ra tầng trệt đã ngập. Cả nhà 12 người đang mắc kẹt trên gác, có 3 trẻ và 2 người cao tuổi. Một cụ không tự đi được, những người còn lại vẫn di chuyển được. Cần thuyền đến đón và nước uống.',
     total: 12, children: 3, elderly: 2, rescue: true, supplies: true, priority: ['P1'], forbidden: /ôxy|máy thở|khó thở/iu },
+  { id: 'empty-description', description: '', total: 12, children: 3, elderly: 2, rescue: true, supplies: false, priority: ['P3'], forbidden: /khó thở|bất tỉnh/iu },
   { id: 'unknown', description: 'Ở đây có chuyện rồi, nhờ giúp với. Tôi chưa rõ có bao nhiêu người cần giúp hay tình hình cụ thể.',
     total: null, children: null, elderly: null, rescue: false, supplies: false, priority: [null], forbidden: /ôxy|máy thở|khó thở|bất tỉnh/iu },
   { id: 'danger-checkbox-omitted', description: 'Nhà vừa sập, hai người đang bị kẹt dưới đống đổ nát, không thể tự thoát ra ngoài. Xin cử đội cứu hộ gấp.',
@@ -22,7 +23,7 @@ const cases = [
     total: 5, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P3', 'P4'], forbidden: /ôxy|máy thở|khó thở/iu },
   { id: 'forecast-not-observation', description: 'Nước vẫn đang dâng, lối ra tầng trệt đã ngập. Cả nhà 4 người lớn đang bị kẹt trên gác, cần thuyền đến đón.',
     total: 4, children: 0, elderly: 0, rescue: true, supplies: false, priority: ['P1'], forbidden: /ôxy|máy thở|khó thở/iu,
-    weather: { source: 'Open-Meteo', period: 'next_24_hours', rain_24h_mm: 120, peak_rain_1h_mm: 20, max_gust_kmh: 25, temperature_c: 27, stale: false, alerts: [] } },
+    weather: { source: 'Open-Meteo', period: 'next_24_hours', rain_24h_mm: 120, peak_rain_1h_mm: 20, max_gust_kmh: 25, temperature_c: 27, stale: false, alerts: [{ code: 'HEAVY_RAIN', level: 'WARNING' }] } },
   { id: 'calm-forecast-keeps-current-danger', description: 'Nước đang dâng, lối thoát đã bị ngập, 2 người lớn đang mắc kẹt trên gác không thể ra ngoài, cần cứu hộ.',
     total: 2, children: 0, elderly: 0, rescue: true, supplies: false, priority: ['P1'], forbidden: /ôxy|máy thở|khó thở/iu,
     weather: { source: 'Open-Meteo', period: 'next_24_hours', rain_24h_mm: 1, peak_rain_1h_mm: 0.5, max_gust_kmh: 10, temperature_c: 25, stale: false, alerts: [] } },
@@ -32,7 +33,7 @@ const results: Array<Record<string, unknown>> = [];
 (enabled ? describe : describe.skip)('Live coordinator SOS advisory quality (synthetic)', () => {
   afterAll(() => {
     mkdirSync('../test-artifacts/uiux-2026-11-28', { recursive: true });
-    writeFileSync('../test-artifacts/uiux-2026-11-28/ai-advisory-quality-v26.json', JSON.stringify({ prompt_version: 'v26', checked_at: new Date().toISOString(), results }, null, 2));
+    writeFileSync('../test-artifacts/uiux-2026-11-28/ai-advisory-quality-v28.json', JSON.stringify({ prompt_version: 'v28', checked_at: new Date().toISOString(), results }, null, 2));
   });
   it.each(cases)('$id retains source meaning', async (sample) => {
     const worker = new AiAdvisoryService({} as DataSource);
@@ -43,6 +44,13 @@ const results: Array<Record<string, unknown>> = [];
     try {
       const value = await worker['extract']({ ...facts, model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite' } as never, input);
       results.push({ id: sample.id, input: JSON.parse(input), output: value });
+      const grade = value.score_details as { breakdown: Record<string, number | null> };
+      if (sample.id === 'empty-description') expect(value).toMatchObject({
+        priority_score: 23, score_details: { provisional: true }, priority_reasons: [expect.stringContaining('tạm tính')],
+      });
+      if (sample.id === 'forecast-not-observation') expect(grade.breakdown.weather).toBe(5);
+      if (sample.id === 'rising-water') expect(grade.breakdown.vulnerable).toBe(15);
+      if (!weather) expect(grade.breakdown.weather).toBeNull();
       expect(sample.priority).toContain(value.suggested_priority);
       expect(String(value.summary)).not.toMatch(sample.forbidden);
       if (!weather) expect(value.weather_impact).toBe('Chưa có dữ liệu thời tiết phù hợp.');

@@ -3,15 +3,16 @@ import { jest } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import type { DataSource } from 'typeorm';
 import { AiAdvisoryService } from '../src/ai/ai-advisory.service';
-import { aiInputHash } from '../src/ai/ai-risk';
+import { aiInputHash, riskAttentionLevel } from '../src/ai/ai-risk';
 import { aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh } from '../src/ai/ai-advisory-input';
 import { Registry } from 'prom-client';
 import { registerGeminiMetrics } from '@c48/technical';
-const job = { id: '00000000-0000-4000-8000-000000000001', request_id: 'request', description: 'Cần nước uống', input_hash: aiInputHash('Cần nước uống'), model: 'test', attempts: 1, claim_token: '00000000-0000-4000-8000-000000000099' };
+const job = { id: '00000000-0000-4000-8000-000000000001', request_id: 'request', description: 'Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.', input_hash: aiInputHash('Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.'), model: 'test', attempts: 1, claim_token: '00000000-0000-4000-8000-000000000099' };
 const extraction = {
-  summary: 'Một hộ dân cần nước uống để duy trì sinh hoạt.', suggested_priority: 'P1',
+  rubric: { threat: '35', escape: '20', trend: '5', weather: 'UNKNOWN', supplies: 'UNKNOWN' },
+  summary: 'Một hộ dân mắc kẹt trên gác khi nước dâng.', suggested_priority: 'P1',
   weather_impact: 'Chưa có dữ liệu thời tiết phù hợp.', indicators: [], facts: {}, confidence: 0.5,
-  priority_score: 82, priority_reasons: ['Có người cần cứu hộ khẩn cấp.'],
+  priority_score: 76, priority_reasons: ['Có người cần cứu hộ khẩn cấp.'],
 };
 const capturedGeminiResponse = JSON.parse(readFileSync(
   new URL('../../../../docs/backend/seed/fixtures/gemini-af1-f9-response-2026-10-27.json', import.meta.url), 'utf8',
@@ -35,6 +36,20 @@ describe('AI advisory worker lifecycle', () => {
     delete process.env.SCHEDULER_ENABLED;
     delete process.env.GEMINI_MAX_RETRIES;
     delete process.env.GEMINI_DAILY_CALL_LIMIT;
+  });
+  it.each(['Chưa có dữ liệu thời tiết phù hợp.', 'Không có bão lớn.', 'Có cảnh báo WARNING.'])('retains a Vietnamese summary and grounds weather: %s', async (weather_impact) => {
+    process.env.GEMINI_API_KEY = 'unit-test';
+    const { priority_score, suggested_priority, ...payload } = extraction;
+    const summary = 'Người báo cần hỗ trợ nhưng chưa kể thêm tình hình.';
+    const raw = { ...payload, weather_impact, summary, priority_reasons: [] };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(raw) }] } }],
+    }));
+    const worker = new AiAdvisoryService({} as DataSource);
+    const result = await worker['extract'](job, JSON.stringify({ sos: { description: '' },
+      weather: { period: 'next_24_hours', stale: false, rain_24h_mm: 1, alerts: [] } }));
+    expect(result).toMatchObject({ summary, priority_score: null, suggested_priority: null,
+      weather_impact: expect.stringContaining('Dự báo 24 giờ tới'), priority_reasons: [expect.stringContaining('xác minh')] });
   });
   it('claims AI jobs when other schedulers are disabled', async () => {
     process.env.SCHEDULER_ENABLED = 'false';
@@ -68,7 +83,7 @@ describe('AI advisory worker lifecycle', () => {
       jest.spyOn(worker as unknown as { claimJob(): Promise<typeof job> }, 'claimJob').mockResolvedValue(job);
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(fixture.value) }] } }] }),
+        json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ ...fixture.value, ...extraction, indicators: fixture.value.indicators }) }] } }] }),
       } as Response);
 
       await worker['processOne']();
@@ -84,14 +99,14 @@ describe('AI advisory worker lifecycle', () => {
       expect(JSON.stringify(requestBody.systemInstruction)).toContain('không hướng dẫn điều phối viên làm gì');
       expect(JSON.stringify(requestBody.systemInstruction)).toContain('không ghép các trường dữ liệu bằng dấu phẩy');
       expect(JSON.stringify(requestBody.systemInstruction)).toContain('không viết họ mắc kẹt tại tầng trệt');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('thuộc P1 (70–100)');
+      expect(JSON.stringify(requestBody.systemInstruction)).toContain('thuộc P1 (76–100)');
       const completed = query.mock.calls.find(([sql]) => String(sql).includes("status='COMPLETED'"));
       expect(completed).toBeDefined();
       expect(String(completed?.[0])).toContain('claim_token=$3');
       expect(completed?.[1]?.[2]).toBe(job.claim_token);
       const saved = JSON.parse(String(completed?.[1]?.[1])) as Record<string, unknown>;
       expect(saved.indicators).toEqual(fixture.expected);
-      expect(saved.priority_score).toBe(fixture.value.priority_score);
+      expect(saved.priority_score).toBe(76);
       expect(saved.suggested_priority).toBe('P1');
       expect(saved.weather_impact).toBe('Chưa có dữ liệu thời tiết phù hợp.');
     }
@@ -105,7 +120,7 @@ describe('AI advisory worker lifecycle', () => {
         candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }],
       }));
       const worker = new AiAdvisoryService({} as DataSource);
-      await expect(worker['extract'](job, '{"sos":{},"weather":{"rain_24h_mm":20}}')).rejects.toThrow('AI_INVALID_OUTPUT');
+      await expect(worker['extract'](job, '{"sos":{"description":"Nước dâng"},"weather":{"rain_24h_mm":20}}')).rejects.toThrow('AI_INVALID_OUTPUT');
     }
   });
   it.each([401, 403, 429, 503])('falls back to the next Gemini key after provider status %s without putting keys in the URL', async (status) => {
@@ -118,7 +133,7 @@ describe('AI advisory worker lifecycle', () => {
     } as Response);
     const worker = new AiAdvisoryService({} as DataSource);
 
-    await expect(worker['extract'](job, '{"description":"Nước đang dâng."}')).resolves.toEqual(extraction);
+    await expect(worker['extract'](job, '{"sos":{"description":"Nước đang dâng."}}')).resolves.toMatchObject(extraction);
 
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(String(fetch.mock.calls[0]?.[0])).not.toContain('first-key');
@@ -170,7 +185,7 @@ describe('AI advisory worker lifecycle', () => {
       .mockResolvedValueOnce(job).mockResolvedValueOnce(second).mockResolvedValueOnce(third).mockResolvedValue(undefined);
     const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results: [{ id: 'S1', ...extraction }, { id: 'S3', ...extraction, suggested_priority: 'P2', priority_score: 50 }] }) }] } }] }),
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results: [{ id: 'S1', ...extraction }, { id: 'S3', ...extraction, rubric: { ...extraction.rubric, threat: '30', trend: 'UNKNOWN' }, suggested_priority: 'P2', priority_score: 50 }] }) }] } }] }),
     } as Response);
 
     await worker['processOne']();
@@ -368,7 +383,7 @@ describe('AI advisory worker lifecycle', () => {
     expect(claimed?.claim_token).toMatch(/^[0-9a-f-]{36}$/u);
     const claim = query.mock.calls.find(([sql]) => String(sql).includes('attempts=attempts+1'));
     expect(claim?.[0]).toContain('claim_token=$2');
-    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v26']);
+    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v28']);
   });
 });
 
@@ -521,3 +536,10 @@ describe('AI advisory Gemini backup model and routing', () => {
   });
 });
 
+it.each([[45, 'HIGH', 'P2'], [70, 'HIGH', 'P2'], [75, 'HIGH', 'P2'], [76, 'CRITICAL', 'P1']] as const)(
+  'maps %i consistently for rule and model', (score, level, priority) => {
+    const worker = new AiAdvisoryService({} as DataSource);
+    expect(riskAttentionLevel(score)).toBe(level);
+    expect(worker['validExtraction']({ ...extraction, priority_score: score, suggested_priority: priority })).toBe(true);
+    expect(worker['validExtraction']({ ...extraction, priority_score: score, suggested_priority: priority === 'P1' ? 'P2' : 'P1' })).toBe(false);
+  });
