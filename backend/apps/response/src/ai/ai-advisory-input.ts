@@ -11,8 +11,13 @@ export interface StoredAssessmentFacts extends AiAssessmentFacts {
   longitude: number | null;
 }
 export const ADVISORY_PROMPT_VERSION = 'v29';
+export const RELIEF_PROMPT_VERSION = 'v30';
 
-export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: number, workCycle: number, promptVersion = ADVISORY_PROMPT_VERSION): string {
+export function advisoryPromptVersion(facts: AiAssessmentFacts): string {
+  return isRelief(facts) ? RELIEF_PROMPT_VERSION : ADVISORY_PROMPT_VERSION;
+}
+
+export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: number, workCycle: number, promptVersion = advisoryPromptVersion(facts)): string {
   return aiInputHash(JSON.stringify({
     schema_version: 'v7', prompt_version: promptVersion, request_version: Number(requestVersion), work_cycle: Number(workCycle),
     input_mode: 'SANITIZED_NARRATIVE',
@@ -54,6 +59,6 @@ export async function enqueueAiAdvisory(manager: Pick<EntityManager, 'query'>, r
     `INSERT INTO ai_advisory (request_id,request_version,input_hash,model,prompt_version,schema_version,risk_score,reason_codes)
      VALUES ($1,$2,$3,$4,$7,'v5',$5,$6) ON CONFLICT (request_id,input_hash) DO NOTHING`,
     [requestId, Number(facts.version), aiAssessmentHash(facts, facts.version, facts.workCycle),
-      process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite', risk.score, risk.reasonCodes, ADVISORY_PROMPT_VERSION],
+      process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite', risk.score, risk.reasonCodes, advisoryPromptVersion(facts)],
   );
 }

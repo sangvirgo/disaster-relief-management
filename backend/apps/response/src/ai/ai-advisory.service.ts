@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
 import { P1_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
 import { advisoryCountsMatchInput } from './ai-advisory-grounding';
-import { ADVISORY_PROMPT_VERSION, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
+import { ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
   geminiOutcomeForStatus, recordAiAdvisoryResult, recordGeminiAttempt, setAiFallbackConfigured, setGeminiCooldown, type AiAdvisorySource,
 } from '@c48/technical';
@@ -397,8 +397,13 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const rows = await this.dataSource.query(
         `SELECT r.id FROM assistance_request r
           WHERE r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING') AND r.review_lane='NORMAL'
-            AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.prompt_version=$1 AND a.status<>'SKIPPED')
-          ORDER BY r.received_at DESC LIMIT 10`, [ADVISORY_PROMPT_VERSION],
+            AND NOT EXISTS (
+              SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.status<>'SKIPPED'
+                AND a.prompt_version=CASE
+                  WHEN r.needs_relief_supplies AND NOT COALESCE(r.needs_rescue,false) THEN $2 ELSE $1
+                END
+            )
+          ORDER BY r.received_at DESC LIMIT 10`, [ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION],
       ) as Array<{ id: string }>;
       for (const row of rows) {
         await this.dataSource.transaction(async (manager) => {
@@ -688,7 +693,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const claimToken = randomUUID();
       await manager.query(
         "UPDATE ai_advisory SET status='PROCESSING',attempts=attempts+1,prompt_version=$4,lease_until=now()+($3 * interval '1 second'),claim_token=$2 WHERE id=$1 AND status='QUEUED'",
-        [job.id, claimToken, this.leaseSeconds(), ADVISORY_PROMPT_VERSION],
+        [job.id, claimToken, this.leaseSeconds(), advisoryPromptVersion(job)],
       );
       job.attempts = Number(job.attempts) + 1;
       job.claim_token = claimToken;

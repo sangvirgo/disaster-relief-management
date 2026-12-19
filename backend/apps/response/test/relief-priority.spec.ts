@@ -88,3 +88,29 @@ it('refreshes on new goods and excludes official priority and reporter danger', 
   expect(aiAssessmentHash(initial, 1, 1)).toBe(aiAssessmentHash(officialChanged, 1, 1));
   expect(aiAssessmentHash({ ...initial, reliefItemsText: 'nước' }, 1, 1)).not.toBe(aiAssessmentHash(initial, 1, 1));
 });
+
+it('leaves unrelated explicit material out of the advisory even if the model labels it as supplies', () => {
+  const name = 'con cu giả';
+  const text = `tôi cần 1 ${name} to`;
+  const request = reliefInput({ ...input, reliefItemsText: text });
+  const result = extractReliefAdvisory({
+    items: [{ ...item('HOUSEHOLD', 'DEPLETED'), name, evidence: text }],
+    supply_access: 'UNKNOWN', access_evidence: '',
+  }, request);
+  expect(result).toMatchObject({
+    suggested_priority: null,
+    relief_item_lines: [],
+    priority_reasons: ['Chưa xác định được nhu cầu hàng cứu trợ từ thông tin đã cung cấp.'],
+  });
+  expect(JSON.stringify(result)).not.toContain(name);
+});
+
+it('retains a valid item in an otherwise off-topic report', () => {
+  const request = reliefInput({ ...input, reliefItemsText: 'đồ chơi tình dục và 1 chai nước uống' });
+  const result = extractReliefAdvisory({
+    items: [],
+    supply_access: 'UNKNOWN', access_evidence: '',
+  }, request);
+  expect(result).toMatchObject({ suggested_priority: 'P3', relief_facts: { items: [{ name: 'nước uống', category: 'WATER' }] } });
+  expect(JSON.stringify(result)).not.toContain('đồ chơi tình dục');
+});

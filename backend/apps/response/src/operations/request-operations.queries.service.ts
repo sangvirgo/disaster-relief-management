@@ -315,9 +315,9 @@ export class RequestOperationsQueriesService {
       supply_pending: supplyFacts[0]?.supply_pending === true,
       ...(isRelief(assessmentFacts) ? {
         relief_items_text: row.relief_items_text ?? null,
-        relief_items: aiView?.relief
+        relief_items: (aiView?.relief
           ? (asObject(advisory?.extracted_json).relief_facts as ReliefFacts).items
-          : reliefRules(reliefInput(assessmentFacts)).items,
+          : reliefRules(reliefInput(assessmentFacts)).items).filter(item => item.category !== 'UNKNOWN'),
         relief_priority_reasons: (aiView?.relief ?? requestPriorityAdvisory.relief)?.reasons ?? [],
       } : {}),
       supply_categories: supplyFacts[0]

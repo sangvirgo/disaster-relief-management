@@ -255,7 +255,7 @@ A live Gemini run of R01–R14 and these 8 cases has not been done.
 
 ## 12. Implementation and rollout
 
-Response uses prompt v29 and input schema v7. Open requests with earlier advisories can be reassessed by the existing backfill. Verification accepts optional corrections to the description and goods text. Coordinators retain control of official priority and dispatch.
+Response uses rescue prompt v29, relief prompt v30 and input schema v7. Relief extraction omits off-topic content and displays unclassified items as an unresolved need without quoting them in advice. The original text remains visible in the scoped staff record. Open requests with earlier advisories can be reassessed by the existing backfill. Verification accepts optional corrections to the description and goods text. Coordinators retain control of official priority and dispatch.
 
 The Logistics migration `AddNeedExtractionRevision1797632000000` adds a nullable revision to the sweep log. Response sends an opaque revision derived from the approved report revision and current validated item lines. When it changes, the sweep may replace untouched estimates it generated previously. Coordinator-edited, confirmed and declared needs are preserved. The Logistics catalog, norms and stock remain in Logistics.
 

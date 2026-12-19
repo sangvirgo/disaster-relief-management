@@ -1105,6 +1105,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   function aiAdviceCard() {
     if (!detail) return null;
     const ai = detail.ai_priority_advisory;
+    const relief = needKind(detail) === 'RELIEF';
     const extracted = detail.ai_advisory?.extracted_json;
     const status = ai?.status ?? detail.ai_advisory?.status;
     const rejected = status === 'COMPLETED' && ai?.review_status === 'REJECTED';
@@ -1124,9 +1125,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
         </div>
         {done ? <>
-          <p className="sos-decision__meta">{ai.score != null ? <>Điểm nguy cơ <b>{ai.score}</b>/100</> : 'Chưa đủ thông tin để chấm điểm nguy cơ'}</p>
+          {ai.score != null && <p className="sos-decision__meta">{relief ? 'Điểm cứu trợ' : 'Điểm nguy cơ'} <b>{ai.score}</b>/100</p>}
+          {!relief && ai.score == null && <p className="sos-decision__meta">Chưa đủ thông tin để chấm điểm nguy cơ</p>}
           {extracted?.summary && <p className="sos-decision__ai-summary">{extracted.summary}</p>}
-          {ai.reasons.length > 0 && <p className="sos-decision__ai-summary muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
+          {!relief && ai.reasons.length > 0 && <p className="sos-decision__ai-summary muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
           {weather && <p className="sos-decision__ai-weather">
             <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weather}</span>
           </p>}
@@ -1141,6 +1143,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           <p className="sos-decision__ai-summary muted"><small>Tóm tắt do AI tạo có thể thiếu hoặc sai chi tiết. Đối chiếu thông tin người báo trước khi quyết định ưu tiên và giao đội.</small></p>
         </> : <p className="sos-decision__ai-summary muted">{emptyMessage}</p>}
         {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && aiResubmitAction(status)}
+        {relief && !!detail.relief_priority_reasons?.length && (
+          <div className="sos-decision__relief-reasons">
+            {detail.relief_priority_reasons.map((reason, index) => <p key={index}>{reason}</p>)}
+          </div>
+        )}
       </section>
     );
   }
@@ -1651,13 +1658,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 <h3 id="request-profile-heading">Thông tin hồ sơ SOS</h3>
               </div>
               <p className="sos-profile__description">{reliefDescription(detail.description).narrative || 'Chưa có mô tả tình huống.'}</p>
-              {needKind(detail) === 'RELIEF' && (detail.relief_items_text || !!detail.relief_items?.length || !!detail.relief_priority_reasons?.length) && (
-                <section aria-label="Hàng người dân yêu cầu">
-                  <h3>Hàng người dân yêu cầu</h3>
-                  {detail.relief_items_text && <p style={{ whiteSpace: 'pre-wrap' }}>{detail.relief_items_text}</p>}
-                  {!!detail.relief_items?.length && <p>Hàng nhận diện được: {detail.relief_items.map(item =>
-                    [item.quantity, item.unit, item.name].filter(Boolean).join(' ')).join(', ')}</p>}
-                  {detail.relief_priority_reasons?.map((reason, index) => <p key={index}>{reason}</p>)}
+              {needKind(detail) === 'RELIEF' && (detail.relief_items_text || !!detail.relief_items?.length) && (
+                <section className="sos-profile__relief" aria-labelledby="sos-relief-items-heading">
+                  <h3 id="sos-relief-items-heading">Hàng người dân yêu cầu</h3>
+                  {detail.relief_items_text && <p className="sos-profile__relief-quote">{detail.relief_items_text}</p>}
+                  {!!detail.relief_items?.length && <p className="muted">Hàng nhận diện được: {[...new Set(detail.relief_items.map(item => item.name))].join(', ')}</p>}
                 </section>
               )}
               {detail.priority_review_required && !['RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE'].includes(detail.status) &&
@@ -1708,6 +1713,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const verifyReliefFirst = needKind(detail) === 'RELIEF';
+              const visibleBlockers = verifyReliefFirst && ft.suggestion_confidence === 'LOW'
+                ? ft.blockers.filter(blocker => blocker !== 'INSUFFICIENT_DATA')
+                : ft.blockers;
               const rule = detail.priority_advisory;
               const rulePriority = needKind(detail) === 'RELIEF' ? null : ruleSuggestedPriority(rule?.level);
               const ai = detail.ai_priority_advisory;
@@ -1731,9 +1739,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {ft.reason_codes.map((code) => <li key={code}>{advisoryReasonLabels[code] ?? 'Có yếu tố cần chú ý'}</li>)}
                   </ul>
                 )}
-                {!ft.eligible && ft.blockers.length > 0 && (
+                {!ft.eligible && visibleBlockers.length > 0 && (
                   <ul className="sos-decision__chips sos-decision__chips--warn">
-                    {ft.blockers.slice(0, 1).map((code) => <li key={code}>{fastTrackBlockerLabels[code] ?? 'Cần điều phối viên kiểm tra thêm'}</li>)}
+                    {visibleBlockers.slice(0, 1).map((code) => <li key={code}>{fastTrackBlockerLabels[code] ?? 'Cần điều phối viên kiểm tra thêm'}</li>)}
                   </ul>
                 )}
                 {rulePriority && <p className="sos-decision__meta">
