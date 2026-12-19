@@ -6,13 +6,15 @@ const delivery = { campaign_id: 'c', needs_rescue: false, needs_relief_supplies:
 const rescue = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: false };
 const combined = { campaign_id: 'c', needs_rescue: true, needs_relief_supplies: true };
 
-test('routes every SOS in a campaign unless a single one is offered directly', () => {
+test('routes every SOS in a campaign regardless of need', () => {
   for (const sos of [delivery, rescue, combined]) {
-    assert.equal(usesRoute(sos, 1, false), true);
-    assert.equal(usesRoute(sos, 1, true), false);
-    assert.equal(usesRoute(sos, 2, true), true);
-    assert.equal(usesRoute({ ...sos, campaign_id: null }, 1, false), false);
+    assert.equal(usesRoute(sos), true);
   }
+});
+
+test('keeps direct dispatch available without a campaign', () => {
+  assert.equal(usesRoute({ campaign_id: null }), false);
+  assert.equal(usesRoute({}), false);
 });
 
 test('detects completed missions in the current cycle so a failed earlier mission cannot recommend another team', () => {

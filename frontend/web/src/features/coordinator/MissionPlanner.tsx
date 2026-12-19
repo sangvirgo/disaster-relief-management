@@ -152,7 +152,6 @@ export function MissionPlanner<T extends RouteTeam>({
   const [draftNext, setDraftNext] = useState('');
   useEffect(() => {
     setSelected([routeAnchor]);
-    setForceDirect(false);
     setTeamId('');
     setReason('');
     setCursor('');
@@ -203,8 +202,7 @@ export function MissionPlanner<T extends RouteTeam>({
       clearInterval(timer);
     };
   }, [anchor.id, draftCursor, refresh]);
-  const [forceDirect, setForceDirect] = useState(false);
-  const routed = usesRoute(anchor, selected.length, forceDirect);
+  const routed = usesRoute(anchor);
   const groupIds = selected.filter(sos => sos.id !== anchor.id).map(sos => sos.id).sort().join(',');
   const [groupTeams, setGroupTeams] = useState<{ ids: string; items: T[]; waiting: T[]; referenceId: string } | null>(null);
   const [groupError, setGroupError] = useState('');
@@ -337,18 +335,12 @@ export function MissionPlanner<T extends RouteTeam>({
         </label>
         <label className="dispatch-option">
           <input type="radio" name="dispatch-mode" checked={grouping} disabled={!anchor.campaign_id} onChange={() => {
-            setGrouping(true); setForceDirect(false); setTeamId(''); setReason(''); setError('');
+            setGrouping(true); setTeamId(''); setReason(''); setError('');
           }} />
           <span><strong>Gộp SOS vào một tuyến</strong><small>Một đội xử lý nhiều điểm gần nhau. Các điểm sau có thể chờ lâu hơn; hệ thống cần tính được tuyến trước khi giao.</small></span>
         </label>
       </fieldset>
       {!anchor.campaign_id && <p className="muted">SOS cần thuộc một chiến dịch để gộp tuyến.</p>}
-      {!grouping && anchor.campaign_id && !deliveryPriority && (
-        <label className="mission-planner__direct">
-          <input type="checkbox" checked={forceDirect} onChange={(e) => setForceDirect(e.target.checked)} />
-          Giao ngay, không tính tuyến (dùng khi không tính được tuyến)
-        </label>
-      )}
       {grouping && (
         <section className="dispatch-group">
           <h3>Chọn thêm SOS gần đây</h3>

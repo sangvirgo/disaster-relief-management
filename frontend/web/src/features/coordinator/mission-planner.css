@@ -112,11 +112,6 @@ dialog.record-detail-dialog.routed-mission-dialog { width: min(1180px, calc(100v
 }
 @media(max-width:600px){.mission-progress__heading{align-items:flex-start;flex-direction:column;}.mission-progress__legend{display:grid;grid-template-columns:1fr 1fr;}}
 
-.mission-planner__direct {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 /* Mission card: single and grouped missions share one look. */
 .mission-planner { box-shadow: 0 6px 20px #0f172a0a; }
 .mission-planner:empty { display: none; }
