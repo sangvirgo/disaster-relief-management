@@ -4,7 +4,7 @@ import type { DataSource } from 'typeorm';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { adoptCycleCampaigns } from '../fulfillment-cycles/cycle-campaign-adoption';
-import {extractNeedLines} from '../need-extraction/need-extraction.logic';
+import {mapReliefItemLines} from '../need-extraction/need-extraction.logic';
 import {loadExtractionCatalog,loadExtractionNorms} from '../need-extraction/need-extraction.repository';
 import {lockCycle,persistEstimateBatch} from '../needs/need-estimate-batch';
 import { AppError } from '@c48/technical/errors/errors';
@@ -48,7 +48,7 @@ export class MissionSupplyRoutingController {
         const [existing]=await this.db.query(`SELECT 1 FROM fulfillment_cycle c JOIN relief_need n ON n.cycle_id=c.id WHERE c.request_id=$1 AND c.work_cycle=$2 LIMIT 1`,[target.request_id,target.work_cycle]);
         if(!existing){
           const [catalog,norms]=await Promise.all([loadExtractionCatalog(this.db),loadExtractionNorms(this.db)]);
-          const extraction=await extractNeedLines({text:target.relief_items_text,catalog,norms},{gemini:null,takeGeminiQuota:async()=>false});
+          const extraction=mapReliefItemLines({text:target.relief_items_text,catalog,norms});
           await this.db.transaction(async manager=>{
             const admission={request_id:target.request_id,work_cycle:target.work_cycle,campaign_id:dto.campaign_id,people_affected:target.people_affected!,children_count:target.children_count ?? 0,elderly_count:target.elderly_count ?? 0};
             const cycle=await lockCycle(manager,admission);

@@ -4,6 +4,7 @@ import type { Grant } from '@c48/identity-contracts/permissions';
 import { requestScopeFilter } from '../requests/request-scope';
 import { riskAttentionLevel, scoreRequestRisk } from '../ai/ai-risk';
 import type { RiskAttentionLevel, RiskFacts } from '../ai/ai-risk';
+import { isRelief, reliefInput, reliefRules, scoreRelief } from '../ai/relief-priority';
 import type { AiPriorityAdvisory } from '../ai/ai-priority-advisory';
 
 export type FastTrackBlocker =
@@ -21,13 +22,13 @@ export interface RuleAdvisory extends Record<string, unknown> {
   reason_codes: string[];
   source: 'BACKEND_RULES';
   rules_version: string;
+  relief?: ReturnType<typeof scoreRelief>;
 }
 
 export interface FastTrackAssessment {
   eligible: boolean;
   blockers: FastTrackBlocker[];
-  /** Always present: a recommendation only. Whether it can be confirmed in one step is `eligible`. */
-  suggested_priority: 'P1' | 'P2' | 'P3' | 'P4';
+  suggested_priority: 'P1' | 'P2' | 'P3' | 'P4' | null;
   /** LOW = no scoring signal; shown as a provisional flag the coordinator must review. */
   suggestion_confidence: 'NORMAL' | 'LOW';
   suggested_priority_basis: 'COMPLETE' | 'INCOMPLETE_INFO';
@@ -51,6 +52,14 @@ const levelPriority: Record<RiskAttentionLevel, 'P1' | 'P2' | 'P3' | 'P4'> = {
 };
 
 export function ruleAdvisory(facts: RiskFacts): RuleAdvisory {
+  if (isRelief(facts)) {
+    const input = reliefInput(facts);
+    const relief = scoreRelief(reliefRules(input), input);
+    return {
+      outcome: relief.priority ? 'SUGGESTION' : 'INSUFFICIENT_DATA',
+      score: relief.score, level: relief.level, relief, reason_codes: [], source: 'BACKEND_RULES', rules_version: 'relief-v1',
+    };
+  }
   const risk = scoreRequestRisk(facts);
   return {
     outcome: risk.score === null ? 'INSUFFICIENT_DATA' : 'SUGGESTION',
@@ -73,6 +82,19 @@ export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
   if (input.reviewLane !== 'NORMAL') blockers.push('REVIEW_LANE');
   if (input.pendingSupplement) blockers.push('PENDING_SUPPLEMENT');
   if (input.possibleDuplicate) blockers.push('POSSIBLE_DUPLICATE');
+
+  if (input.ruleAdvisory.relief) {
+    const merged = input.aiAdvisory?.relief;
+    const relief = merged ?? input.ruleAdvisory.relief;
+    if (relief.insufficient) blockers.push('INSUFFICIENT_DATA');
+    return {
+      eligible: blockers.length === 0, blockers, suggested_priority: relief.priority,
+      suggestion_confidence: relief.priority ? 'NORMAL' : 'LOW',
+      suggested_priority_basis: relief.insufficient || input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
+      sources: relief.priority ? (merged ? ['BACKEND_RULES', 'AI'] : ['BACKEND_RULES']) : [],
+      reason_codes: [],
+    };
+  }
 
   const levels: Array<{ source: 'BACKEND_RULES' | 'AI'; level: RiskAttentionLevel }> = [];
   if (input.ruleAdvisory.level) levels.push({ source: 'BACKEND_RULES', level: input.ruleAdvisory.level });

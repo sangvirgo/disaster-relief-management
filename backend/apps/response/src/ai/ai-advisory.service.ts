@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
 import { P1_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
 import { advisoryCountsMatchInput } from './ai-advisory-grounding';
-import { ADVISORY_PROMPT_VERSION, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
+import { ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
   geminiOutcomeForStatus, recordAiAdvisoryResult, recordGeminiAttempt, setAiFallbackConfigured, setGeminiCooldown, type AiAdvisorySource,
 } from '@c48/technical';
@@ -17,6 +17,7 @@ import {
   compactOllamaInput, GEMINI_SYSTEM_INSTRUCTIONS, MAX_INDICATOR_LENGTH, MAX_INDICATORS, MAX_PRIORITY_REASON_LENGTH,
   MAX_PRIORITY_REASONS, OLLAMA_SYSTEM_INSTRUCTIONS,
 } from './ai-advisory-prompts';
+import { extractReliefAdvisory, isRelief, reliefInput, reliefPrompt, reliefSchema, validateRelief } from './relief-priority';
 import { gradeRubric, rubricSchema } from './ai-rubric';
 interface AdvisoryJob {
   id: string;
@@ -30,6 +31,7 @@ interface AdvisoryJob {
   model: string;
   incidentCategoryCode: string;
   description: string | null;
+  reliefItemsText?: string | null;
   peopleAffected: number | null;
   childrenCount: number | null;
   elderlyCount: number | null;
@@ -100,15 +102,24 @@ function advisoryPrompt(text: string): string {
   return `Dữ kiện SOS:\n${text}`;
 }
 
+function reliefFromText(text: string): ReturnType<typeof reliefInput> | undefined {
+  return (JSON.parse(text) as { relief?: ReturnType<typeof reliefInput> }).relief;
+}
+
 function geminiRequest(text: string): string {
+  const relief = reliefFromText(text);
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: GEMINI_SYSTEM_INSTRUCTIONS }] },
+    systemInstruction: { parts: [{ text: relief ? reliefPrompt : GEMINI_SYSTEM_INSTRUCTIONS }] },
     contents: [{ role: 'user', parts: [{ text: advisoryPrompt(text) }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema, temperature: 0, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: relief ? reliefSchema : responseSchema, temperature: 0, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS },
   });
 }
 
 function ollamaAdvisoryPrompt(text: string) {
+  if (reliefFromText(text)) return {
+    prompt: advisoryPrompt(text), systemPrompt: reliefPrompt,
+    responseSchema: reliefSchema, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS,
+  };
   return {
     prompt: advisoryPrompt(compactOllamaInput(text)), systemPrompt: OLLAMA_SYSTEM_INSTRUCTIONS,
     responseSchema: ollamaResponseSchema((JSON.parse(text) as { weather: unknown }).weather !== null), maxOutputTokens: OLLAMA_OUTPUT_TOKENS,
@@ -386,8 +397,13 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const rows = await this.dataSource.query(
         `SELECT r.id FROM assistance_request r
           WHERE r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING') AND r.review_lane='NORMAL'
-            AND NOT EXISTS (SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.status<>'SKIPPED')
-          ORDER BY r.received_at DESC LIMIT 10`,
+            AND NOT EXISTS (
+              SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.status<>'SKIPPED'
+                AND a.prompt_version=CASE
+                  WHEN r.needs_relief_supplies AND NOT COALESCE(r.needs_rescue,false) THEN $2 ELSE $1
+                END
+            )
+          ORDER BY r.received_at DESC LIMIT 10`, [ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION],
       ) as Array<{ id: string }>;
       for (const row of rows) {
         await this.dataSource.transaction(async (manager) => {
@@ -429,7 +445,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
             AND (r.status IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING')
               OR (NOT $1::boolean AND r.received_at<now()-interval '24 hours'
                 AND NOT EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id
-                  AND e.event_type IN ('REPORTER_SUPPLEMENT','SUPPLEMENT_REVIEW','REQUEST_REOPENED','AI_ADVISORY_REQUESTED')
+                  AND e.event_type IN ('REPORTER_SUPPLEMENT','SUPPLEMENT_REVIEW','REQUEST_VERIFIED','REQUEST_REOPENED','AI_ADVISORY_REQUESTED')
                   AND e.occurred_at>=now()-interval '24 hours')))`, [backfillEnabled()]);
     } catch {
       this.logger.warn('AI_ADVISORY_PRUNE_FAILED');
@@ -477,9 +493,9 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const first = await this.claimJob();
     if (!first) return [];
     const jobs = [first];
-    if (this.straightToFallback(jobs) || this.activeSettings?.shadow_enabled) return jobs;
+    if (isRelief(first) || this.straightToFallback(jobs) || this.activeSettings?.shadow_enabled) return jobs;
     while (jobs.length < batchSize()) {
-      const next = await this.claimJob(true);
+      const next = await this.claimJob(true, true);
       if (!next || jobs.some((job) => job.id === next.id)) break;
       jobs.push(next);
     }
@@ -493,8 +509,9 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
 
   private async runBatch(jobs: AdvisoryJob[], fallbackOnly = false): Promise<Array<Record<string, unknown> | Error>> {
     try {
-      const weathers = await Promise.all(jobs.map((job) => this.weatherContext(job)));
-      const texts = jobs.map((job, index) => JSON.stringify({ sos: buildAiAssessmentInput(job), weather: weathers[index] }));
+      const weathers = await Promise.all(jobs.map((job) => isRelief(job) ? null : this.weatherContext(job)));
+      const texts = jobs.map((job, index) => isRelief(job) ? JSON.stringify({ relief: reliefInput(job) })
+        : JSON.stringify({ sos: buildAiAssessmentInput(job), weather: weathers[index] }));
       const observations: Observation[] = [];
       const observe: ObserveExtraction | undefined = this.activeSettings?.shadow_enabled
         ? (observation) => { observations.push(observation); }
@@ -504,7 +521,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
         : jobs.length === 1
           ? [await this.extract(jobs[0]!, texts[0]!, observe)]
           : await this.extractBatch(jobs, texts);
-      if (this.consoleSettings && this.activeSettings?.shadow_enabled && this.comparisonRuns.size === 0) {
+      if (!isRelief(jobs[0]!) && this.consoleSettings && this.activeSettings?.shadow_enabled && this.comparisonRuns.size === 0) {
         const job = jobs[0]!;
         const source = values[0] && !(values[0] instanceof Error) ? sourceOf(values[0]) : 'none';
         const primary = this.activeSettings.provider === 'ollama' && source === 'ollama'
@@ -606,7 +623,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async claimJob(sharesProviderCall = false): Promise<AdvisoryJob | undefined> {
+  private async claimJob(sharesProviderCall = false, rescueOnly = false): Promise<AdvisoryJob | undefined> {
     return this.dataSource.transaction(async (manager) => {
       await manager.query(
         `UPDATE ai_advisory
@@ -622,10 +639,10 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const rows = await manager.query(
         `SELECT a.id,a.request_id,a.input_hash,a.attempts,a.model,a.request_version,r.work_cycle AS "workCycle",
                   (SELECT id FROM ai_advisory WHERE request_id=a.request_id ORDER BY created_at DESC,id DESC LIMIT 1) AS latest_id,
-                  r.incident_category_code AS "incidentCategoryCode",r.description,r.status AS "requestStatus",
+                  r.incident_category_code AS "incidentCategoryCode",r.description,r.relief_items_text AS "reliefItemsText",r.status AS "requestStatus",
                   r.received_at AS "receivedAt",
                   EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id
-                    AND e.event_type IN ('REPORTER_SUPPLEMENT','SUPPLEMENT_REVIEW','REQUEST_REOPENED','AI_ADVISORY_REQUESTED')
+                    AND e.event_type IN ('REPORTER_SUPPLEMENT','SUPPLEMENT_REVIEW','REQUEST_VERIFIED','REQUEST_REOPENED','AI_ADVISORY_REQUESTED')
                     AND e.occurred_at>=now()-interval '24 hours') AS "recentFactUpdate",
                   s.people_affected AS "peopleAffected",s.children_count AS "childrenCount",
                   s.elderly_count AS "elderlyCount",r.reporter_declared_danger AS "reporterDeclaredDanger",
@@ -633,7 +650,8 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
                   ST_Y(s.location::geometry) AS latitude,ST_X(s.location::geometry) AS longitude
            FROM ai_advisory a JOIN assistance_request r ON r.id=a.request_id
            JOIN request_subject s ON s.request_id=r.id
-          WHERE a.status='QUEUED' AND (a.lease_until IS NULL OR a.lease_until<=now())
+          WHERE a.status='QUEUED' ${rescueOnly ? 'AND (COALESCE(r.needs_rescue,false) OR NOT r.needs_relief_supplies)' : ''}
+            AND (a.lease_until IS NULL OR a.lease_until<=now())
           ORDER BY CASE WHEN r.received_at>=now()-interval '24 hours' THEN 0 ELSE 1 END,
                    a.created_at DESC,a.id DESC FOR UPDATE OF a SKIP LOCKED LIMIT 1`,
       ) as AdvisoryJob[];
@@ -675,7 +693,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const claimToken = randomUUID();
       await manager.query(
         "UPDATE ai_advisory SET status='PROCESSING',attempts=attempts+1,prompt_version=$4,lease_until=now()+($3 * interval '1 second'),claim_token=$2 WHERE id=$1 AND status='QUEUED'",
-        [job.id, claimToken, this.leaseSeconds(), ADVISORY_PROMPT_VERSION],
+        [job.id, claimToken, this.leaseSeconds(), advisoryPromptVersion(job)],
       );
       job.attempts = Number(job.attempts) + 1;
       job.claim_token = claimToken;
@@ -803,6 +821,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const advisory = history[0];
     const advisoryHash = advisory && isAiAdvisoryFresh(advisory, facts, facts.workCycle)
       ? advisory.input_hash : aiAssessmentHash(facts, facts.version, facts.workCycle);
+    if (isRelief(facts)) return { requestId, advisoryHash, text: JSON.stringify({ relief: reliefInput(facts) }) };
     const weather = await this.weatherContext(facts);
     return { requestId, advisoryHash, text: JSON.stringify({ sos: buildAiAssessmentInput(facts), weather }) };
   }
@@ -924,6 +943,22 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   private comparisonResult(candidate: ComparisonModel, text: string, latencyMs: number, value: unknown, details: {
     errorCode?: ComparisonError | undefined; reasons?: string[]; httpStatus?: number | null; timing?: OllamaTiming | undefined;
   } = {}) {
+    const relief = reliefFromText(text);
+    if (relief) {
+      const valid = validateRelief(value, relief) !== null;
+      return {
+        ...candidate, status: valid && !details.errorCode ? 'COMPLETED' : 'FAILED',
+        error_code: details.errorCode ?? (valid ? null : 'AI_INVALID_OUTPUT'), latency_ms: latencyMs,
+        extracted_json: valid ? extractReliefAdvisory(value, relief) : null,
+        valid_extraction: valid, counts_match_input: valid, has_vietnamese: valid,
+        failure_reasons: details.reasons ?? (valid ? [] : ['OUTPUT_SCHEMA']),
+        provider_http_status: details.httpStatus ?? null,
+        load_duration_ms: details.timing?.load_duration_ms ?? null,
+        prompt_eval_duration_ms: details.timing?.prompt_eval_duration_ms ?? null,
+        eval_duration_ms: details.timing?.eval_duration_ms ?? null,
+        input_counts: { people_affected: relief.people_affected, children_count: relief.children_count, elderly_count: relief.elderly_count },
+      };
+    }
     const record = extractionRecord(normalizeExtraction(value, text));
     const validation = record ? extractionFailures(record) : ['OUTPUT_OBJECT_REQUIRED'];
     const valid = validation.length === 0;
@@ -981,7 +1016,10 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const gemini = async (): Promise<Record<string, unknown>> => {
       const { value, model } = await this.withGeminiModels(job.model, async (model) => {
         const startedAt = performance.now();
-        const extracted = normalizeExtraction(await this.generate(model, body, 15_000), text);
+        const raw = await this.generate(model, body, 15_000);
+        const relief = reliefFromText(text);
+        if (relief) return extractReliefAdvisory(raw, relief);
+        const extracted = normalizeExtraction(raw, text);
         if (!this.validExtraction(extracted) || !advisoryCountsMatchInput(extracted, text)) throw new Error('AI_INVALID_OUTPUT');
         observe?.({ candidate: { provider: 'gemini', model }, latencyMs: Math.round(performance.now() - startedAt), value: extracted });
         return extracted;
@@ -1011,6 +1049,8 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       throw new Error(error instanceof OllamaCallError && error.kind === 'INVALID_OUTPUT' ? 'AI_INVALID_OUTPUT' : 'AI_PROVIDER_RETRYABLE:NETWORK');
     }
+    const relief = reliefFromText(text);
+    if (relief) return { ...extractReliefAdvisory(raw, relief), ai_source: 'FALLBACK' };
     const value = normalizeExtraction(raw, text);
     if (!this.validExtraction(value) || !advisoryCountsMatchInput(value, text)) throw new Error('AI_INVALID_OUTPUT');
     observe?.({ candidate: { provider: 'ollama', model: this.fallback.model }, latencyMs: Math.round(performance.now() - startedAt), value, ...(timing ? { timing } : {}) });

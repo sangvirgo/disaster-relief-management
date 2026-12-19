@@ -72,6 +72,7 @@ export class RequestOperationsSupplementReviewService {
              reporter_declared_danger=CASE WHEN $5::boolean THEN $6 ELSE reporter_declared_danger END,
              needs_rescue=CASE WHEN $9::boolean THEN $10::boolean ELSE needs_rescue END,
              needs_relief_supplies=CASE WHEN $11::boolean THEN $12::boolean ELSE needs_relief_supplies END,
+             relief_items_text=CASE WHEN $13::boolean AND (needs_relief_supplies OR ($11::boolean AND $12::boolean)) THEN $14 ELSE relief_items_text END,
              verification_revision=CASE WHEN $7::boolean THEN $8::uuid ELSE verification_revision END,
              version=version+1 WHERE id=$1 AND version=$2 RETURNING status,version,verification_revision`,
           [row.id, dto.expected_version,
@@ -79,14 +80,15 @@ export class RequestOperationsSupplementReviewService {
             dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'reporter_declared_danger'), reported.reporter_declared_danger ?? false,
             dto.decision === 'ACCEPT', reviewId,
             dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'needs_rescue'), reported.needs_rescue ?? false,
-            dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'needs_relief_supplies'), reported.needs_relief_supplies ?? false],
+            dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'needs_relief_supplies'), reported.needs_relief_supplies ?? false,
+            dto.decision === 'ACCEPT' && !splitNeed && Object.hasOwn(reported, 'relief_items_text'), reported.relief_items_text ?? null],
         ) as [Array<{ status: string; version: number; verification_revision: string | null }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
         const split = splitNeed ? await splitRequestNeed(manager, this.persistence, row.id, splitNeed, {
           basis: 'EVIDENCE_REVIEWED', reviewerUserId: session.userId,
           reliefItems: typeof reported.relief_items_text === 'string' ? reported.relief_items_text : null,
         }) : null;
-        if (dto.decision === 'ACCEPT' && assessmentFields.some((field) => Object.hasOwn(reported, field))) {
+        if (dto.decision === 'ACCEPT' && assessmentFields.some((field) => Object.hasOwn(reported, field) && (field !== 'relief_items_text' || row.needs_relief_supplies || reported.needs_relief_supplies))) {
           await enqueueAiAdvisory(manager, row.id);
         }
         await this.persistence.notifyReporter(manager, row.reporter_user_id, row.id, Number(updated[0]!.version), 'SUPPLEMENT_REVIEWED', `SUPPLEMENT_${dto.decision}`);

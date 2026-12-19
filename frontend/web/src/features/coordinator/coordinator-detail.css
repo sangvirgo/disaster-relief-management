@@ -38,6 +38,9 @@
 .sos-profile__badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .sos-profile__unprioritized { color: var(--color-text-muted); font: 500 var(--text-caption) var(--font-family); }
 .sos-profile__description { margin: 0 0 var(--space-3); line-height: 1.45; overflow-wrap: anywhere; }
+.sos-profile__relief { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-primary-border); }
+.sos-profile__relief p { margin: 0; overflow-wrap: anywhere; }
+.sos-profile__relief-quote { white-space: pre-wrap; line-height: 1.45; }
 .request-evidence-panel { margin: 0 0 var(--space-4); }
 .request-evidence-panel h3 { margin: 0 0 var(--space-2); }
 .request-evidence-panel__gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-3); }
@@ -458,6 +461,8 @@
 .sos-decision__ai[data-state='done'] .sos-decision__ai-status::before { background: #16a34a; }
 .sos-decision__ai[data-state='pending'] .sos-decision__ai-status::before { background: #f59e0b; }
 .sos-decision__ai-summary { margin: 0; font-size: 14px; line-height: 1.6; color: var(--color-text-primary); }
+.sos-decision__relief-reasons { display: grid; gap: var(--space-2); }
+.sos-decision__relief-reasons p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .sos-decision__ai-weather { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #eef6ff; font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
 .sos-decision__ai-weather strong { color: var(--color-text-primary); }
 .sos-decision .sos-decision__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

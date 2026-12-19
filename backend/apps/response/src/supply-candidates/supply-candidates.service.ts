@@ -3,6 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { currentAiAdvisory } from '../ai/ai-priority-advisory';
+import { aiInputHash } from '../ai/ai-risk';
 import { statedSupplyText } from '../requests/stated-supply-text';
 
 /** Verified-or-later, non-terminal statuses: the same set admission accepts. */
@@ -21,6 +23,10 @@ interface SupplyCandidateRow {
   elderly_count: number | null;
   relief_items_text: string | null;
   description: string | null;
+  incident_category_code?: string;
+  current_description?: string | null;
+  verification_revision?: string | null;
+  advisory?: Record<string, unknown> | null;
   verified_at: Date | string | null;
 }
 
@@ -42,6 +48,7 @@ export class SupplyCandidatesService {
     const values: unknown[] = [[...SUPPLY_CANDIDATE_STATUSES]];
     const conditions = [
       'r.needs_relief_supplies=true',
+      'NOT COALESCE(r.needs_rescue,false)',
       'r.status=ANY($1::text[])',
       `NOT EXISTS (SELECT 1 FROM request_event supplement WHERE supplement.request_id=r.id
           AND supplement.event_type='REPORTER_SUPPLEMENT' AND supplement.payload->>'pending_review'='true'
@@ -56,9 +63,16 @@ export class SupplyCandidatesService {
     const rows = await this.dataSource.query(
       `SELECT r.id AS request_id,r.work_cycle,r.campaign_id,r.status,
               s.people_affected,s.children_count,s.elderly_count,r.relief_items_text,approved.payload->'approved_facts'->>'description' AS description,
+              r.incident_category_code,r.description AS current_description,r.verification_revision,
+              to_jsonb(advisory) AS advisory,
               (SELECT MAX(e.occurred_at) FROM request_event e WHERE e.request_id=r.id AND e.event_type='REQUEST_VERIFIED') AS verified_at
          FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
          LEFT JOIN request_event approved ON approved.id=r.verification_revision AND approved.request_id=r.id
+         LEFT JOIN LATERAL (
+           SELECT request_version,input_hash,status,review_status,
+                  jsonb_build_object('relief_item_lines',extracted_json->'relief_item_lines') AS extracted_json
+             FROM ai_advisory WHERE request_id=r.id ORDER BY created_at DESC,id DESC LIMIT 1
+         ) advisory ON true
         WHERE ${conditions.join(' AND ')}
         ORDER BY r.id ASC LIMIT $${values.length}`,
       values,
@@ -75,6 +89,17 @@ export class SupplyCandidatesService {
 }
 
 function candidateView(row: SupplyCandidateRow): Record<string, unknown> {
+  const current = currentAiAdvisory(row.advisory ?? undefined, {
+    incidentCategoryCode: row.incident_category_code ?? '',
+    description: row.current_description ?? null,
+    reliefItemsText: row.relief_items_text,
+    peopleAffected: row.people_affected, childrenCount: row.children_count, elderlyCount: row.elderly_count,
+    needsRescue: false, needsReliefSupplies: true,
+  }, Number(row.work_cycle));
+  const extracted = current?.extracted_json as { relief_item_lines?: unknown[] } | null | undefined;
+  const lines = current?.status === 'COMPLETED' && current.review_status !== 'REJECTED'
+    ? extracted?.relief_item_lines ?? [] : [];
+  const text = statedSupplyText(row.relief_items_text, row.description);
   return {
     request_id: row.request_id,
     work_cycle: Number(row.work_cycle),
@@ -83,7 +108,11 @@ function candidateView(row: SupplyCandidateRow): Record<string, unknown> {
     people_affected: row.people_affected ?? null,
     children_count: row.children_count ?? null,
     elderly_count: row.elderly_count ?? null,
-    relief_items_text: statedSupplyText(row.relief_items_text, row.description),
+    relief_items_text: text,
+    ...(row.verification_revision ? {
+      item_lines: lines,
+      extraction_revision: aiInputHash(JSON.stringify([row.verification_revision, text, lines])),
+    } : {}),
     verified_at: row.verified_at ? new Date(row.verified_at).toISOString() : null,
   };
 }

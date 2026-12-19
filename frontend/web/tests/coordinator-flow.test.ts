@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeResolvedRequest, verifyAndPrioritize } from '../src/features/coordinator/verificationPriority.ts';
+import { closeResolvedRequest, verifyAndPrioritize, verifyRequest } from '../src/features/coordinator/verificationPriority.ts';
 import { waitForResolution } from '../src/features/coordinator/waitForResolution.ts';
 
 test('manual verification and priority use fresh versions at every stage', async () => {
@@ -14,6 +14,20 @@ test('manual verification and priority use fresh versions at every stage', async
   ]);
   assert.deepEqual(calls[3].body?.source_refs, { evidence_ids: ['image'] });
 });
+test('verification can finish before a coordinator chooses priority', async () => {
+  const states = [{ status: 'SUBMITTED', version: 3 }, { status: 'VERIFYING', version: 4 }, { status: 'VERIFIED', version: 5 }];
+  const commands: Array<[string, Record<string, unknown>]> = [];
+  const result = await verifyRequest(async <T>(path: string, body?: Record<string, unknown>) => {
+    if (body) { commands.push([path, body]); return {} as T; }
+    return states.shift() as T;
+  }, 'relief', { basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu vị trí và nhu cầu cứu trợ.' });
+  assert.equal(result.status, 'VERIFIED');
+  assert.deepEqual(commands, [
+    ['/requests/relief/start-verification', { expected_version: 3 }],
+    ['/requests/relief/verify', { expected_version: 4, basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu vị trí và nhu cầu cứu trợ.' }],
+  ]);
+});
+
 test('retry after successful verification sends only triage', async () => {
   const commands: string[] = [];
   await verifyAndPrioritize(async <T>(path: string, body?: Record<string, unknown>) => {

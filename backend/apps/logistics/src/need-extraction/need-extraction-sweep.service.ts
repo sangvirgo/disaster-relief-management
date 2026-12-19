@@ -1,17 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
-import { getGeminiApiKeys } from '@c48/technical/ai/gemini-api-keys';
-import { callGeminiJson } from '@c48/technical/ai/gemini-json-client';
 import {
   LogisticsResponseSupplyCandidatesClient, SupplyCandidate, SupplyCandidatePage,
 } from '../integrations/response/response-supply-candidates.client';
-import { EstimateFacts, persistEstimateBatch } from '../needs/need-estimate-batch';
+import { EstimateFacts, lockCycle, persistEstimateBatch } from '../needs/need-estimate-batch';
 import { adoptCycleCampaigns } from '../fulfillment-cycles/cycle-campaign-adoption';
-import { ExtractionDependencies, extractNeedLines } from './need-extraction.logic';
+import { mapReliefItemLines } from './need-extraction.logic';
+import { readNeed, writeNeedAudit } from '../needs/needs.helpers';
 import {
-  cycleHasNeeds, loadExtractionCatalog, loadExtractionNorms, processedKeys, ProcessedStatus, recordProcessed, takeDailyGeminiCall,
+  cycleHasNeeds, loadExtractionCatalog, loadExtractionNorms, processedKeys, ProcessedStatus, recordProcessed,
 } from './need-extraction.repository';
 import type { ExtractionCatalogItem, ExtractionNorm } from './need-extraction.types';
 
@@ -38,38 +37,6 @@ export type CandidateOutcome = ProcessedStatus | 'ERROR';
 export function needExtractionCallLimit(env: Record<string, string | undefined> = process.env): number {
   const parsed = Number(env.GEMINI_DAILY_CALL_LIMIT ?? '0');
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
-}
-
-/** Gemini is optional here: no key, or an invalid key setting, means the alias and default-bundle fallbacks run. */
-export function needExtractionGemini(env: Record<string, string | undefined> = process.env): ExtractionDependencies['gemini'] {
-  let apiKeys: string[];
-  try {
-    apiKeys = getGeminiApiKeys(env);
-  } catch {
-    return null;
-  }
-  if (apiKeys.length === 0) return null;
-  const model = env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
-  const backup = env.GEMINI_BACKUP_MODEL?.trim();
-  const models = backup && backup !== model ? [model, backup] : [model];
-  return {
-    model,
-    // The backup model (separate per-model quota) answers when the primary model fails for any reason.
-    call: async (prompt, responseSchema) => {
-      let lastError: unknown;
-      for (const current of models) {
-        try {
-          return await callGeminiJson({
-            model: current, apiKeys, prompt, responseSchema,
-            timeoutMs: 15_000, deadlineMs: Date.now() + 25_000, maxOutputTokens: 1024,
-          });
-        } catch (error) {
-          lastError = error;
-        }
-      }
-      throw lastError;
-    },
-  };
 }
 
 function candidateKey(candidate: Pick<SupplyCandidate, 'request_id' | 'work_cycle'>): string {
@@ -101,7 +68,7 @@ export class NeedExtractionSweepService {
     private readonly candidates: LogisticsResponseSupplyCandidatesClient,
   ) {}
 
-  async runOnce(env: Record<string, string | undefined> = process.env): Promise<NeedExtractionRunSummary> {
+  async runOnce(): Promise<NeedExtractionRunSummary> {
     const summary: NeedExtractionRunSummary = { attempted: 0, created: 0, noLines: 0, skipped: 0, failed: 0, errors: 0, adopted: 0 };
     let catalog: ExtractionCatalogItem[];
     let norms: ExtractionNorm[];
@@ -112,13 +79,6 @@ export class NeedExtractionSweepService {
       this.logger.warn('NEED_EXTRACTION_CATALOG_FAILED');
       return summary;
     }
-    const limit = needExtractionCallLimit(env);
-    const deps: ExtractionDependencies = {
-      gemini: needExtractionGemini(env),
-      takeGeminiQuota: () => takeDailyGeminiCall(this.dataSource, limit),
-      onGeminiSkipped: (code) => this.logger.warn(code),
-    };
-
     let cursor: string | null = null;
     for (let page = 0; page < NEED_EXTRACTION_MAX_PAGES && summary.attempted < NEED_EXTRACTION_MAX_PER_RUN; page++) {
       let result: SupplyCandidatePage;
@@ -134,7 +94,7 @@ export class NeedExtractionSweepService {
         if (summary.attempted >= NEED_EXTRACTION_MAX_PER_RUN) break;
         if (known.has(candidateKey(candidate))) continue;
         summary.attempted++;
-        const outcome = await this.processCandidate(candidate, catalog, norms, deps);
+        const outcome = await this.processCandidate(candidate, catalog, norms);
         if (outcome === 'CREATED') summary.created++;
         else if (outcome === 'NO_LINES') summary.noLines++;
         else if (outcome === 'SKIPPED') summary.skipped++;
@@ -175,25 +135,28 @@ export class NeedExtractionSweepService {
     candidate: SupplyCandidate,
     catalog: readonly ExtractionCatalogItem[],
     norms: readonly ExtractionNorm[],
-    deps: ExtractionDependencies,
   ): Promise<CandidateOutcome> {
-    const { request_id: requestId, work_cycle: workCycle } = candidate;
+    const { request_id: requestId, work_cycle: workCycle, extraction_revision: revision } = candidate;
     try {
       if (candidate.people_affected === null) {
-        await recordProcessed(this.dataSource, { requestId, workCycle, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_PEOPLE_MISSING' });
+        await recordProcessed(this.dataSource, { requestId, workCycle, revision, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_PEOPLE_MISSING' });
         return 'SKIPPED';
       }
-      if (await cycleHasNeeds(this.dataSource, requestId, workCycle)) {
-        await recordProcessed(this.dataSource, { requestId, workCycle, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_LINE_EXISTS' });
+      if (!revision && await cycleHasNeeds(this.dataSource, requestId, workCycle)) {
+        await recordProcessed(this.dataSource, { requestId, workCycle, revision, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_LINE_EXISTS' });
         return 'SKIPPED';
       }
 
-      // Gemini (network) runs outside any database transaction.
-      const extraction = await extractNeedLines({ text: candidate.relief_items_text, catalog, norms }, deps);
+      const extraction = mapReliefItemLines({ text: candidate.relief_items_text, itemLines: candidate.item_lines, catalog, norms });
       try {
         return await this.dataSource.transaction(async (manager) => {
-          if (await cycleHasNeeds(manager, requestId, workCycle)) {
-            await recordProcessed(manager, { requestId, workCycle, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_LINE_EXISTS' });
+          const cycle = revision ? await lockCycle(manager, factsOf(candidate)) : null;
+          if (cycle && (await processedKeys(manager, [candidate])).has(candidateKey(candidate))) return 'SKIPPED';
+          const hasNeeds = cycle
+            ? await this.preserveOrReplaceExisting(manager, cycle.id)
+            : await cycleHasNeeds(manager, requestId, workCycle);
+          if (hasNeeds) {
+            await recordProcessed(manager, { requestId, workCycle, revision, status: 'SKIPPED', source: null, lineCount: 0, errorCode: 'NEED_LINE_EXISTS' });
             return 'SKIPPED' as const;
           }
           const batch = await persistEstimateBatch(manager, {
@@ -204,7 +167,7 @@ export class NeedExtractionSweepService {
           });
           const status: ProcessedStatus = batch.ids.length > 0 ? 'CREATED' : 'NO_LINES';
           await recordProcessed(manager, {
-            requestId, workCycle, status, source: extraction.basis.source, lineCount: batch.ids.length, errorCode: null,
+            requestId, workCycle, revision, status, source: extraction.basis.source, lineCount: batch.ids.length, errorCode: null,
           });
           return status;
         });
@@ -213,7 +176,7 @@ export class NeedExtractionSweepService {
         // A stable business or state code is recorded and not retried automatically (no endless retries).
         this.logger.warn('NEED_EXTRACTION_FAILED', `code:${error.code}`);
         await recordProcessed(this.dataSource, {
-          requestId, workCycle, status: 'FAILED', source: extraction.basis.source, lineCount: 0, errorCode: error.code,
+          requestId, workCycle, revision, status: 'FAILED', source: extraction.basis.source, lineCount: 0, errorCode: error.code,
         });
         return 'FAILED';
       }
@@ -221,5 +184,23 @@ export class NeedExtractionSweepService {
       this.logger.warn('NEED_EXTRACTION_CANDIDATE_ERROR');
       return 'ERROR';
     }
+  }
+
+  /** Refresh only untouched estimates owned by the sweep. Confirmed and manually edited needs remain authoritative. */
+  private async preserveOrReplaceExisting(manager: EntityManager, cycleId: string): Promise<boolean> {
+    const needs = await manager.query(
+      `SELECT id,source,version,estimate_basis->'extraction' IS NOT NULL AS from_sweep
+         FROM relief_need WHERE cycle_id=$1 AND status<>'CANCELLED' ORDER BY id FOR UPDATE`, [cycleId],
+    ) as Array<{ id: string; source: string; version: number; from_sweep: boolean }>;
+    if (needs.some(need => need.source !== 'ESTIMATED' || !need.from_sweep || Number(need.version) !== 1)) return true;
+    for (const need of needs) {
+      const before = await readNeed(manager, need.id);
+      await manager.query(
+        `UPDATE relief_need SET cancelled_remaining=requested_quantity,status='CANCELLED',version=version+1 WHERE id=$1`, [need.id],
+      );
+      await writeNeedAudit(manager, null, 'NEED_CANCELLED', need.id, before, await readNeed(manager, need.id),
+        'Thông tin cứu trợ đã cập nhật.');
+    }
+    return false;
   }
 }

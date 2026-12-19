@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { jest } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import type { DataSource } from 'typeorm';
+import { reliefInput } from '../src/ai/relief-priority';
 import { AiAdvisoryService } from '../src/ai/ai-advisory.service';
 import { aiInputHash, riskAttentionLevel } from '../src/ai/ai-risk';
 import { aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh } from '../src/ai/ai-advisory-input';
@@ -9,7 +10,7 @@ import { Registry } from 'prom-client';
 import { registerGeminiMetrics } from '@c48/technical';
 const job = { id: '00000000-0000-4000-8000-000000000001', request_id: 'request', description: 'Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.', input_hash: aiInputHash('Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.'), model: 'test', attempts: 1, claim_token: '00000000-0000-4000-8000-000000000099' };
 const extraction = {
-  rubric: { threat: '35', escape: '20', trend: '5', weather: 'UNKNOWN', supplies: 'UNKNOWN' },
+  rubric: { threat: '35', escape: '20', trend: '5', weather: 'UNKNOWN' },
   summary: 'Một hộ dân mắc kẹt trên gác khi nước dâng.', suggested_priority: 'P1',
   weather_impact: 'Chưa có dữ liệu thời tiết phù hợp.', indicators: [], facts: {}, confidence: 0.5,
   priority_score: 76, priority_reasons: ['Có người cần cứu hộ khẩn cấp.'],
@@ -383,7 +384,7 @@ describe('AI advisory worker lifecycle', () => {
     expect(claimed?.claim_token).toMatch(/^[0-9a-f-]{36}$/u);
     const claim = query.mock.calls.find(([sql]) => String(sql).includes('attempts=attempts+1'));
     expect(claim?.[0]).toContain('claim_token=$2');
-    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v28']);
+    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v29']);
   });
 });
 
@@ -396,10 +397,11 @@ describe('AI advisory local fallback (Ollama)', () => {
     process.env.OLLAMA_BASE_URL = 'http://ollama:11434';
     process.env.OLLAMA_MODEL = 'qwen3.5:0.8b-q8_0';
     process.env.AI_FALLBACK_HEDGE_MS = '0';
+    process.env.GEMINI_MODEL = job.model;
   });
   afterEach(() => {
     jest.restoreAllMocks();
-    for (const name of ['GEMINI_API_KEY', 'OLLAMA_BASE_URL', 'OLLAMA_MODEL', 'AI_FALLBACK_HEDGE_MS']) delete process.env[name];
+    for (const name of ['GEMINI_API_KEY', 'OLLAMA_BASE_URL', 'OLLAMA_MODEL', 'AI_FALLBACK_HEDGE_MS', 'GEMINI_MODEL']) delete process.env[name];
   });
 
   it('saves the fallback answer with its model when Gemini is rate-limited, then serves from the fallback during the cooldown', async () => {
@@ -422,6 +424,26 @@ describe('AI advisory local fallback (Ollama)', () => {
     expect(claim).toHaveBeenLastCalledWith(true); // no Gemini call reserved against the daily cap
     expect(fetch.mock.calls.some(([url]) => geminiUrl(url))).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses one relief schema for Gemini and the fallback, and rejects malformed fallback facts', async () => {
+    const report = { ...job, needsRescue: false, needsReliefSupplies: true, reliefItemsText: 'gạo',
+      description: 'Đã hết gạo. Tiếp tế bình thường.', peopleAffected: 4, childrenCount: 0, elderlyCount: 0 };
+    const worker = new AiAdvisoryService({} as DataSource);
+    const facts = {
+      items: [{ name: 'gạo', category: 'FOOD', shortage: 'DEPLETED', evidence: 'Đã hết gạo.',
+        quantity: '', unit: '', supply_access: 'UNKNOWN', access_evidence: '' }],
+      supply_access: 'NORMAL', access_evidence: 'Tiếp tế bình thường.',
+    };
+    const text = JSON.stringify({ relief: reliefInput(report) });
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      geminiUrl(url) ? new Response(null, { status: 503 }) : ollamaReply(facts));
+    const result = await worker['extract'](report as never, text);
+    expect(result).toMatchObject({ ai_source: 'FALLBACK', suggested_priority: 'P2', relief_item_lines: [{ name: 'gạo' }] });
+    expect(fetch.mock.calls.filter(([url]) => geminiUrl(url))).toHaveLength(1);
+    expect(fetch.mock.calls.find(([url]) => !geminiUrl(url))?.[1]?.body).not.toContain('reporter_declared_danger');
+    fetch.mockResolvedValue(ollamaReply({ items: 'invalid' }));
+    await expect(worker['fallbackExtract'](text)).rejects.toThrow('AI_INVALID_OUTPUT');
   });
 
   it('keeps the Gemini answer and stores no fallback model when Gemini succeeds', async () => {

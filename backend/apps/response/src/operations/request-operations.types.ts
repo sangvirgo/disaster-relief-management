@@ -21,6 +21,7 @@ export interface OperationRequestRow {
   campaign_match_state: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids: string[] | null;
   description: string | null;
+  relief_items_text?: string | null;
   incident_category_code: string;
   reporter_declared_danger: boolean;
   needs_rescue: boolean;

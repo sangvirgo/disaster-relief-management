@@ -17106,6 +17106,36 @@
                               }
                             ]
                           },
+                          "item_lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "category": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "string"
+                                },
+                                "unit": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "category",
+                                "quantity",
+                                "unit"
+                              ]
+                            }
+                          },
+                          "extraction_revision": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
                           "verified_at": {
                             "anyOf": [
                               {
@@ -22783,6 +22813,16 @@
           },
           "needs_relief_supplies": {
             "type": "boolean"
+          },
+          "relief_items_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -23721,6 +23761,64 @@
                 "type": "null"
               }
             ]
+          },
+          "relief_items_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relief_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "shortage": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "supply_access": {
+                  "type": "string"
+                },
+                "access_evidence": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "category",
+                "shortage",
+                "evidence",
+                "quantity",
+                "unit",
+                "supply_access",
+                "access_evidence"
+              ]
+            }
+          },
+          "relief_priority_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -23896,6 +23994,28 @@
               }
             },
             "additionalProperties": false
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relief_items_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

@@ -39,25 +39,32 @@ export async function takeDailyGeminiCall(dataSource: Pick<DataSource, 'query'>,
 
 export async function processedKeys(
   manager: Pick<EntityManager, 'query'>,
-  pairs: ReadonlyArray<{ request_id: string; work_cycle: number }>,
+  pairs: ReadonlyArray<{ request_id: string; work_cycle: number; extraction_revision?: string }>,
 ): Promise<Set<string>> {
   if (pairs.length === 0) return new Set();
   const rows = await manager.query(
     `SELECT l.request_id,l.work_cycle FROM need_extraction_log l
-      WHERE (l.request_id,l.work_cycle) IN (SELECT * FROM unnest($1::uuid[], $2::int[]))`,
-    [pairs.map((pair) => pair.request_id), pairs.map((pair) => pair.work_cycle)],
-  ) as Array<{ request_id: string; work_cycle: number }>;
+      JOIN unnest($1::uuid[], $2::int[], $3::text[]) AS candidate(request_id,work_cycle,revision)
+        ON candidate.request_id=l.request_id AND candidate.work_cycle=l.work_cycle
+      WHERE candidate.revision IS NULL OR l.extraction_revision=candidate.revision`,
+    [pairs.map((pair) => pair.request_id), pairs.map((pair) => pair.work_cycle), pairs.map((pair) => pair.extraction_revision ?? null)],
+  ) as Array<{ request_id: string; work_cycle: number; extraction_revision?: string }>;
   return new Set(rows.map((row) => `${row.request_id}:${Number(row.work_cycle)}`));
 }
 
 export async function recordProcessed(
   manager: Pick<EntityManager, 'query'>,
-  input: { requestId: string; workCycle: number; status: ProcessedStatus; source: string | null; lineCount: number; errorCode: string | null },
+  input: { requestId: string; workCycle: number; status: ProcessedStatus; source: string | null; lineCount: number; errorCode: string | null; revision?: string | undefined },
 ): Promise<void> {
   await manager.query(
-    `INSERT INTO need_extraction_log (request_id,work_cycle,status,source,line_count,error_code)
-     VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (request_id,work_cycle) DO NOTHING`,
-    [input.requestId, input.workCycle, input.status, input.source, input.lineCount, input.errorCode],
+    `INSERT INTO need_extraction_log (request_id,work_cycle,status,source,line_count,error_code,extraction_revision)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)
+     ON CONFLICT (request_id,work_cycle) DO UPDATE
+        SET status=EXCLUDED.status,source=EXCLUDED.source,line_count=EXCLUDED.line_count,
+            error_code=EXCLUDED.error_code,extraction_revision=EXCLUDED.extraction_revision,processed_at=now()
+      WHERE EXCLUDED.extraction_revision IS NOT NULL
+        AND need_extraction_log.extraction_revision IS DISTINCT FROM EXCLUDED.extraction_revision`,
+    [input.requestId, input.workCycle, input.status, input.source, input.lineCount, input.errorCode, input.revision ?? null],
   );
 }
 

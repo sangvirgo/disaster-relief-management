@@ -5,6 +5,13 @@ import { LogisticsIdentityService } from '../../auth/logistics-identity.service'
 import { LOGISTICS_RESPONSE_CLIENT } from './response-campaign.client';
 
 /** Projection of Response GET /internal/requests/supply-candidates. Read-only: the scan sets no lock and no version. */
+export interface ReliefItemLine {
+  name: string;
+  category: string;
+  quantity: string;
+  unit: string;
+}
+
 export interface SupplyCandidate {
   request_id: string;
   work_cycle: number;
@@ -14,6 +21,8 @@ export interface SupplyCandidate {
   children_count: number | null;
   elderly_count: number | null;
   relief_items_text: string | null;
+  item_lines?: ReliefItemLine[];
+  extraction_revision?: string;
   verified_at: string | null;
 }
 
@@ -46,7 +55,20 @@ function candidateValue(value: unknown): SupplyCandidate {
       !(row.verified_at === null || typeof row.verified_at === 'string')) {
     throw unavailable();
   }
+  const lines = row.item_lines;
+  const revision = row.extraction_revision;
+  if (revision !== undefined && (typeof revision !== 'string' || !/^[0-9a-f]{64}$/u.test(revision))) throw unavailable();
+  if (lines !== undefined && (!Array.isArray(lines) || lines.length > 12 || !lines.every((line: unknown) => {
+    if (line === null || typeof line !== 'object') return false;
+    const item = line as Record<string, unknown>;
+    return typeof item.name === 'string' && item.name.length > 0 && item.name.length <= 120 &&
+      typeof item.category === 'string' && ['WATER','MEDICINE','FOOD','INFANT_FOOD','SHELTER','HYGIENE','HOUSEHOLD','UNKNOWN'].includes(item.category) &&
+      typeof item.quantity === 'string' && item.quantity.length <= 30 &&
+      typeof item.unit === 'string' && item.unit.length <= 30;
+  }))) throw unavailable();
   return {
+    ...(revision === undefined ? {} : { extraction_revision: revision }),
+    ...(lines === undefined ? {} : { item_lines: lines as ReliefItemLine[] }),
     request_id: row.request_id,
     work_cycle: row.work_cycle,
     campaign_id: row.campaign_id as string | null,

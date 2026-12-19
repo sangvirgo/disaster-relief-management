@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export interface RiskFacts {
+  reliefItemsText?: string | null | undefined;
   description?: string | null;
   reporterDeclaredDanger?: boolean;
   peopleAffected?: number | null;

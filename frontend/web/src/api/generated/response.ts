@@ -2453,6 +2453,7 @@ export interface components {
             campaign_candidate_ids: string[] | null;
             needs_rescue: boolean;
             needs_relief_supplies: boolean;
+            relief_items_text?: string | null;
         };
         RequestQueuePage: {
             items: components["schemas"]["RequestQueueItem"][];
@@ -2643,6 +2644,18 @@ export interface components {
                 /** Format: date-time */
                 occurred_at: string;
             } | null;
+            relief_items_text?: string | null;
+            relief_items?: {
+                name: string;
+                category: string;
+                shortage: string;
+                evidence: string;
+                quantity: string;
+                unit: string;
+                supply_access: string;
+                access_evidence: string;
+            }[];
+            relief_priority_reasons?: string[];
         } & {
             [key: string]: unknown;
         };
@@ -2689,6 +2702,8 @@ export interface components {
                 evidence_ids?: string[];
                 request_ids?: string[];
             };
+            description?: string | null;
+            relief_items_text?: string | null;
         };
         RejectRequest: {
             expected_version: number;
@@ -9721,6 +9736,13 @@ export interface operations {
                             children_count: number | null;
                             elderly_count: number | null;
                             relief_items_text: string | null;
+                            item_lines?: {
+                                name: string;
+                                category: string;
+                                quantity: string;
+                                unit: string;
+                            }[];
+                            extraction_revision?: string;
                             verified_at: string | null;
                         }[];
                         more: boolean;

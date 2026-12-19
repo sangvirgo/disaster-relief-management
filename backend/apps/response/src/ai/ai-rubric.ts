@@ -6,7 +6,6 @@ const levels = {
   escape: { '0': 'tự thoát an toàn', '5': 'đi lại khó', '10': 'cần hỗ trợ', '15': 'cô lập', '20': 'không còn lối thoát' },
   trend: { '0': 'ổn định hoặc đã giảm', '5': 'đang xấu đi', '10': 'xấu đi nhanh' },
   weather: { '0': 'không liên quan hoặc không cảnh báo', '2': 'WATCH liên quan', '5': 'WARNING hoặc SEVERE liên quan' },
-  supplies: { '0': 'đã đủ', '2': 'thiếu một phần', '5': 'hết nhu yếu phẩm thiết yếu' },
 };
 type Key = keyof typeof levels;
 const keys = Object.keys(levels) as Key[];
@@ -48,13 +47,13 @@ export function gradeRubric(value: unknown, input: Input) {
   const children = sos?.children_count;
   const elderly = sos?.elderly_count;
   const known = (children ?? 0) + (elderly ?? 0);
-  const vulnerable = known >= 4 ? 15 : known >= 2 ? 10 : known === 1 ? 5
+  const vulnerable = known >= 4 ? 20 : known >= 2 ? 13 : known === 1 ? 7
     : children == null || elderly == null ? null : 0;
   const scale = !total ? null : total <= 2 ? 2 : total <= 5 ? 4 : total <= 10 ? 6 : total <= 20 ? 8 : 10;
   const breakdown = { ...parts, vulnerable, scale };
   const subtotal = Object.values(breakdown).reduce<number>((sum, score) => sum + (score ?? 0), 0);
   // A headcount, a forecast or a report of stability alone cannot establish urgency.
-  const supported = [parts.threat, parts.escape, parts.trend, parts.supplies].some(score => score !== null && score > 0)
+  const supported = [parts.threat, parts.escape, parts.trend].some(score => score !== null && score > 0)
     || (parts.threat === 0 && parts.escape === 0 && parts.trend === 0);
   const provisional = !supported && (scale !== null || (vulnerable ?? 0) > 0);
   const score = !supported && !provisional ? null : parts.threat === 35 ? Math.max(P1_MIN_SCORE, subtotal) : subtotal;

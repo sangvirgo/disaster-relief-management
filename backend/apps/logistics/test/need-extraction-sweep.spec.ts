@@ -164,7 +164,7 @@ describe('NeedExtractionSweepService', () => {
     const client = candidatesClient([pageOf([candidate(1)])]);
     const sweep = new NeedExtractionSweepService(dataSource, client as never);
 
-    const summary = await sweep.runOnce({});
+    const summary = await sweep.runOnce();
 
     expect(summary).toMatchObject({ attempted: 1, created: 1, failed: 0, errors: 0 });
     expect(state.logged).toEqual([expect.objectContaining({ status: 'CREATED', source: 'ALIAS', error_code: null })]);
@@ -178,7 +178,7 @@ describe('NeedExtractionSweepService', () => {
     const state = freshState();
     const { dataSource } = fakeDatabase(state);
     const client = candidatesClient([pageOf([candidate(1)])]);
-    await new NeedExtractionSweepService(dataSource, client as never).runOnce({});
+    await new NeedExtractionSweepService(dataSource, client as never).runOnce();
 
     expect(client.admit).not.toHaveBeenCalled();
     expect(state.audits.length).toBeGreaterThan(0);
@@ -195,7 +195,7 @@ describe('NeedExtractionSweepService', () => {
     const items = Array.from({ length: 25 }, (_, index) => candidate(index + 1));
     const sweep = new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never);
 
-    const summary = await sweep.runOnce({});
+    const summary = await sweep.runOnce();
 
     expect(NEED_EXTRACTION_MAX_PER_RUN).toBe(20);
     expect(summary.attempted).toBe(20);
@@ -208,10 +208,10 @@ describe('NeedExtractionSweepService', () => {
     const { dataSource } = fakeDatabase(state);
     const items = [candidate(1), candidate(2)];
     const sweep = new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never);
-    await sweep.runOnce({});
+    await sweep.runOnce();
     const insertsAfterFirstRun = state.inserts.length;
 
-    const second = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce({});
+    const second = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce();
 
     expect(second.attempted).toBe(0);
     expect(state.inserts.length).toBe(insertsAfterFirstRun);
@@ -221,11 +221,11 @@ describe('NeedExtractionSweepService', () => {
     const state = freshState({ norms: [] });
     const { dataSource } = fakeDatabase(state);
     const items = [candidate(1)];
-    const first = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce({});
+    const first = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce();
     expect(first).toMatchObject({ attempted: 1, noLines: 1 });
     expect(state.logged).toEqual([expect.objectContaining({ status: 'NO_LINES' })]);
 
-    const second = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce({});
+    const second = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce();
     expect(second.attempted).toBe(0);
   });
 
@@ -233,7 +233,7 @@ describe('NeedExtractionSweepService', () => {
     const state = freshState({ failOn: new Set([uuidFor(1)]) });
     const { dataSource } = fakeDatabase(state);
     const items = [candidate(1), candidate(2), candidate(3)];
-    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce({});
+    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf(items)]) as never).runOnce();
 
     expect(summary).toMatchObject({ attempted: 3, created: 2, errors: 1 });
     expect(state.logged.map((row) => row.request_id).sort()).toEqual([uuidFor(2), uuidFor(3)]);
@@ -244,7 +244,7 @@ describe('NeedExtractionSweepService', () => {
     const { dataSource } = fakeDatabase(state);
     const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([
       pageOf([candidate(1, { people_affected: null })]),
-    ]) as never).runOnce({});
+    ]) as never).runOnce();
     expect(summary.skipped).toBe(1);
     expect(state.logged).toEqual([expect.objectContaining({ status: 'SKIPPED', error_code: 'NEED_PEOPLE_MISSING' })]);
   });
@@ -252,7 +252,7 @@ describe('NeedExtractionSweepService', () => {
   it('skips a request whose cycle already has a need line and records that decision', async () => {
     const state = freshState({ cycleNeeds: new Set([`${uuidFor(1)}:1`]) });
     const { dataSource } = fakeDatabase(state);
-    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1)])]) as never).runOnce({});
+    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1)])]) as never).runOnce();
     expect(summary.skipped).toBe(1);
     expect(state.inserts).toHaveLength(0);
     expect(state.logged).toEqual([expect.objectContaining({ status: 'SKIPPED', error_code: 'NEED_LINE_EXISTS' })]);
@@ -262,51 +262,26 @@ describe('NeedExtractionSweepService', () => {
     const state = freshState();
     const { dataSource } = fakeDatabase(state);
     const client = { list: jest.fn(async () => { throw new Error('RESPONSE_UNAVAILABLE'); }), admit: jest.fn() };
-    const summary = await new NeedExtractionSweepService(dataSource, client as never).runOnce({});
+    const summary = await new NeedExtractionSweepService(dataSource, client as never).runOnce();
     expect(summary).toMatchObject({ attempted: 0, created: 0 });
   });
 
-  it('uses Gemini through the enum-constrained call when a key is configured, and records source GEMINI with the model', async () => {
+  it('uses Response item lines and does not call Gemini', async () => {
     const state = freshState();
     const { dataSource } = fakeDatabase(state);
-    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ item_ids: [riceId, 'hacked'], unmatched_terms: [] }) }] } }] }),
-    } as unknown as Response);
-    const sweep = new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1, { relief_items_text: 'cần thực phẩm nấu cơm' })])]) as never);
-
-    const summary = await sweep.runOnce({ GEMINI_API_KEYS: '["test-key"]', GEMINI_MODEL: 'test-model', GEMINI_DAILY_CALL_LIMIT: '10' });
-
-    expect(summary.created).toBe(1);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(String((fetchSpy.mock.calls[0]![1] as RequestInit).body)) as {
-      generationConfig: { responseSchema: { properties: { item_ids: { items: { enum: string[] } } } } };
-    };
-    expect(body.generationConfig.responseSchema.properties.item_ids.items.enum).toEqual([waterId, riceId]);
-    expect(state.inserts[0]!.basis).toMatchObject({ extraction: { source: 'GEMINI', model: 'test-model' } });
-  });
-
-  it('does not call Gemini when the daily quota is exhausted, and uses the alias fallback', async () => {
-    const state = freshState({ quotaAllowed: false });
-    const { dataSource } = fakeDatabase(state);
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
-    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1)])]) as never).runOnce({
-      GEMINI_API_KEYS: '["test-key"]', GEMINI_DAILY_CALL_LIMIT: '1',
-    });
+    const item = candidate(1, { relief_items_text: 'cần thực phẩm nấu cơm',
+      item_lines: [{ name: 'Gạo', category: 'FOOD', quantity: '', unit: '' }] });
+    const summary = await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([item])]) as never).runOnce();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(summary.created).toBe(1);
     expect(state.inserts[0]!.basis).toMatchObject({ extraction: { source: 'ALIAS' } });
   });
 
-  it('uses the default bundle with no Gemini key and an empty text', async () => {
+  it('uses the default bundle for empty text', async () => {
     const state = freshState();
     const { dataSource } = fakeDatabase(state);
-    const fetchSpy = jest.spyOn(globalThis, 'fetch');
-    await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1, { relief_items_text: null })])]) as never).runOnce({
-      GEMINI_API_KEYS: '["test-key"]',
-    });
-    expect(fetchSpy).not.toHaveBeenCalled();
+    await new NeedExtractionSweepService(dataSource, candidatesClient([pageOf([candidate(1, { relief_items_text: null })])]) as never).runOnce();
     expect(state.inserts[0]!.basis).toMatchObject({ extraction: { source: 'DEFAULT_BUNDLE', reason_codes: ['DEFAULT_BUNDLE_USED'] } });
   });
 

@@ -9,7 +9,7 @@ const extraction = {
   weather_impact: 'Chưa có dữ liệu thời tiết phù hợp.',
   suggested_priority: 'P3',
   priority_score: 24,
-  rubric: { threat: '10', escape: '10', trend: 'UNKNOWN', weather: 'UNKNOWN', supplies: 'UNKNOWN' },
+  rubric: { threat: '10', escape: '10', trend: 'UNKNOWN', weather: 'UNKNOWN' },
   indicators: ['Đang đi'],
   priority_reasons: ['Gia đình cần được sơ tán'],
   facts: { people_affected: 3 },

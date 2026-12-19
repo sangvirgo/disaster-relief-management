@@ -1,3 +1,4 @@
+import { AddNeedExtractionRevision1797632000000 } from './migrations/AddNeedExtractionRevision1797632000000';
 import { AllowResolverSelfRecount1797372800000 } from './migrations/AllowResolverSelfRecount1797372800000';
 import { AllowSinglePersonReceiptPosting1797286400000 } from './migrations/AllowSinglePersonReceiptPosting1797286400000';
 import { GenericCatalogNorms1796947200000 } from './migrations/GenericCatalogNorms1796947200000';
@@ -51,4 +52,5 @@ export default new DataSource(postgresOptions([AllowResolverSelfRecount179737280
   ReplaceDistributionWithSupplyRequests1796515200000,
   UsePackagedItemUnits1796601600000,
   AddPublicDonationAttribution1796601600001,
+  AddNeedExtractionRevision1797632000000,
 ], 'logistics'));
