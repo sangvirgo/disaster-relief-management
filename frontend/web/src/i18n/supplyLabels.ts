@@ -112,6 +112,12 @@ export const normCategoryLabels: Record<string, string> = {
   FOOD: 'Thực phẩm',
   BLANKET: 'Chăn',
   MEDICINE: 'Thuốc hoặc vật tư y tế',
+  INSTANT_NOODLES: 'Mì gói',
+  BOTTLED_WATER: 'Nước đóng chai',
+  INFANT_MILK: 'Sữa trẻ em',
+  HYGIENE: 'Vệ sinh cá nhân',
+  CLOTHING: 'Quần áo',
+  ESSENTIALS: 'Đồ dùng thiết yếu',
 };
 
 export const normItemTypeLabels: Record<string, string> = {
@@ -119,6 +125,10 @@ export const normItemTypeLabels: Record<string, string> = {
   LUONG_THUC: 'Lương thực',
   CHAN_MEN: 'Chăn màn',
   Y_TE: 'Y tế',
+  SUA_TRE_EM: 'Sữa trẻ em',
+  VE_SINH: 'Vệ sinh cá nhân',
+  QUAN_AO: 'Quần áo',
+  DO_DUNG: 'Đồ dùng thiết yếu',
 };
 
 export const normBasisLabels: Record<string, string> = {

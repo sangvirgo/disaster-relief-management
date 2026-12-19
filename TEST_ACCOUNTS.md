@@ -82,7 +82,7 @@ Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Phần chữ đầu 
 | `APPHN00001`, `00002` | Hà Nội | Đã xác định ưu tiên P2 | Giao **đội dùng app** `doitruong3` (C) |
 | `APPHN00003` | Hà Nội | Đã tiếp nhận | Xác minh và giao đội **ngay trong lúc demo** |
 | `TACHDN0001`, `00002` | Đà Nẵng · Tiếp tế vùng duyên hải Đà Nẵng | Đã tiếp nhận, cần **cả cứu hộ và hàng** | **Tách cứu hộ / cứu trợ** (B2): xác minh → SOS giữ phần cứu hộ, phần hàng thành một SOS cứu trợ con đã xác minh có mã mới |
-| `TACHHN0001` | Hà Nội | Đã tiếp nhận, cần cả hai | Dự phòng tách |
+| `TACHHN0001` | Hà Nội | Đã tách sẵn khi tiếp nhận (seed 2026-12-19): `TACHHN0001-1` cứu hộ, `TACHHN0001-2` cứu trợ (mã con `TACHHN0001CT`) | Mẫu SOS đã tách lúc gửi; cụm miền Trung `DANANG0008`, `QBNH000008`, `HATNH00008`, `QNGA000008`, `QNHN000008`, `HVE0000008` cũng tách như vậy |
 | `C48DEM0006` → `C48DEM0016` | seed gốc (Hà Nội) | `0006` đang thực hiện (cứu hộ), `0016` đã xác minh (cứu trợ) | Mẫu SOS **đã tách sẵn**: xem dòng "Tách từ" / "Đã tách ra" |
 | `DANANG0019`–`0021` | Đà Nẵng (khu khác đổi phần chữ: `QBNH` Quảng Bình, `HATNH` Hà Tĩnh, `QNGA` Quảng Ngãi, `QNHN` Quy Nhơn, `HVE` Huế) | Đã tiếp nhận | Nhóm trùng "kẹt trên mái nhà cạnh chợ" của bộ seed miền Trung |
 | `C48SEED0011` | | Đang xác minh | Đánh dấu trùng với `HATNH00010` (dự phòng D) |

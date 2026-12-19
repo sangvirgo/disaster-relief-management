@@ -220,6 +220,8 @@ try {
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
+  await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-goods-catalog-logistics.sql'));
+  process.stdout.write('Ensured the wider relief goods catalog and its demo stock.\n');
   const shortageRequest = await clients.get('response').query(`
     SELECT 1 FROM assistance_request
      WHERE id = '00000000-0000-4000-8000-00000000f022' AND tracking_code = 'DANANG0022'
@@ -232,6 +234,9 @@ try {
   }
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-citizen1-demo-response.sql'));
   process.stdout.write('Ensured nguoidan1 demo SOS (see TEST_ACCOUNTS.md).\n');
+  // Before the AI samples, so the relief children split off here also get sample advice.
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-split-sos-response.sql'));
+  process.stdout.write('Split seeded rescue-and-goods SOS into rescue and relief SOS.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-history-response.sql'));

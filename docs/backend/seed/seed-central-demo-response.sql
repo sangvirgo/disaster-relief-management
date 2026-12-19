@@ -11,7 +11,7 @@ INSERT INTO central_hub VALUES
   (5, 'QNHN', 'Quy Nhơn',   '00000000-0000-4000-8000-0000000000cc', 109.2120, 13.7790),
   (6, 'HVE', 'Huế',        NULL,                                   107.5900, 16.4640);  -- campaign paused: direct dispatch only
 
--- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped (a verified SOS is rescue or relief, never both); 8 is unverified and asks for both, so verifying it splits the goods into a relief SOS; 19-21 are one incident reported three times.
+-- Kept small on purpose: dozens of pins in one area made the map lag. Slots 1-5 sit within about 1 km of the hub so they can be grouped (a verified SOS is rescue or relief, never both); 8 is unverified and asks for both, so seed-split-sos-response.sql splits it at intake into a rescue SOS (-1) and a relief SOS (-2); 19-21 are one incident reported three times.
 CREATE TEMP TABLE central_case (slot int PRIMARY KEY, category text, status text, priority text, rescue boolean, goods boolean,
   dlon float8, dlat float8, people int, note text) ON COMMIT DROP;
 INSERT INTO central_case VALUES
