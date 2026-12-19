@@ -1,4 +1,4 @@
-import { checkedRoad, rescueOrder, withWindow } from '../src/missions/rescue-order';
+import { acceptRescueStops, checkedRoad, rescueOrder, withWindow } from '../src/missions/rescue-order';
 import { optimizeRoute, type RoadMatrix, type RoutePoint } from '../src/missions/route-optimizer';
 
 function rescue(id: string, priority: string, danger = false): RoutePoint {
@@ -26,7 +26,7 @@ describe('rescue windows on directed roads', () => {
     expect(optimizeRoute([a,b],matrix,false).order).toEqual([1,0]);
   });
   it('keeps a declaration inside its window when chaining P2 would make it late', () => {
-    const r = rescueOrder([a,{...a,id:'x'},b],line(10,20,500),true,0);
+    const r = rescueOrder([a,{...a,id:'x'},rescue('urgent','P2',true)],line(10,20,500),true,0);
     expect(r.order.indexOf(2)).toBeLessThan(2);
   });
   it('rejects a detour despite a much shorter return', () => {
@@ -103,5 +103,34 @@ describe('full road confirmation', () => {
       const groups = order.map(p=>p.priority==='P1'?0:p.priority==='P2'||p.reporter_declared_danger?1:2);
       if (groups.some((g,j)=>j>0 && g<groups[j-1]!)) throw Error('band crossing');
     }
+  });
+});
+
+describe('acceptance clock', () => {
+  const start = 8 * 3600000;
+  it.each([['P1',0,0],['P2',5,3],['P3',10,5],['P4',15,5]] as const)(
+    '%s starts its ordinary and danger windows on acceptance', (priority, ordinary, danger) => {
+      for (const flag of [false,true]) {
+        const draft = withWindow(rescue('s',priority,flag),60,start-300000);
+        const [stop] = acceptRescueStops([draft],[{duration:60}],start);
+        expect(stop?.rescue_window).toEqual({accepted_ms:start,direct_ms:start+60000,
+          due_ms:start+(1+(flag ? danger : ordinary))*60000});
+        expect(stop?.arrival_ms).toBe(start+60000);
+        expect(acceptRescueStops([stop!],[],start+500000)[0]?.rescue_window).toEqual(stop?.rescue_window);
+      }
+    });
+  it('keeps the 08:20 target at 08:05 and visits C after P3', () => {
+    const matrix = line(120,240,540,600);
+    const draft = rescueOrder([d,rescue('e','P4'),rescue('f','P4'),c],matrix,true,start-300000);
+    expect(draft.order).toEqual([0,1,2,3]);
+    const stops = acceptRescueStops(draft.rescueStops!,[120,120,300,60].map(duration=>({duration})),start);
+    const now = start+5*60000;
+    const next = rescueOrder(stops,matrix,true,now);
+    expect(next.order).toEqual([0,1,3,2]);
+    expect(next.rescueStops![2]?.rescue_window?.due_ms).toBe(start+20*60000);
+    const eta = (points: RoutePoint[], legs: number[]) =>
+      acceptRescueStops(points,legs.map(duration=>({duration})),now).map(s=>(s.arrival_ms!-start)/60000);
+    expect(eta(stops,[120,120,300,60])).toEqual([7,11,18,21]);
+    expect(eta(next.rescueStops!,[120,120,360,60])).toEqual([7,11,19,22]);
   });
 });

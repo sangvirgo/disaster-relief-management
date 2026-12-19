@@ -10,13 +10,14 @@ This section supersedes the urgent set and weighted wait rules below for pure re
 
 | Demo setting | Default seconds |
 | --- | ---: |
-| C48_RESCUE_DANGER_S | 180 |
+| C48_RESCUE_DANGER_S (P2) | 180 |
+| C48_RESCUE_DANGER_P34_S (P3 or P4) | 300 |
 | C48_RESCUE_P2_S | 300 |
 | C48_RESCUE_P3_S | 600 |
 | C48_RESCUE_P4_S | 900 |
 | C48_RESCUE_STOP_S | 120 |
 
-These configurable assumptions are not measured service times or safety targets. A draft projects direct arrival from the planning instant and the directed OSRM matrix. If a direct cell is absent the reachable cumulative drive is used. A stop's soft due time is direct arrival plus its allowance. P1 gets no allowance. Persist Unix milliseconds in route stops as rescue_window.direct_ms and rescue_window.due_ms. received_ms anchors total wait, arrival_ms is a forecast for that route calculation. Old rows need not contain these fields. A new assignment in the same work cycle reads the earliest committed window from mission plans or initial revisions. An unoffered preview does not commit deadlines.
+These configurable assumptions are not measured service times or safety targets. A draft projects direct arrival from the planning instant and the directed OSRM matrix. If a direct cell is absent the reachable cumulative drive is used. A stop's soft due time is direct arrival plus its allowance. P1 gets no allowance. Persist Unix milliseconds in route stops as rescue_window.direct_ms and rescue_window.due_ms. received_ms anchors total wait, arrival_ms is a forecast for that route calculation. Old rows need not contain these fields. A new assignment in the same work cycle reads the earliest committed window from mission plans or initial revisions. Drafts and unaccepted offers carry preview_travel_ms. Only ACCEPT fixes accepted_ms and computes direct_ms = accepted_ms + preview_travel_ms, then due_ms = direct_ms + allowance in milliseconds. The preview marker is removed in the same transaction. Declined previews are ignored. Previously committed or unmarked legacy windows stay fixed.
 
 For each band in order minimize maximum declared-danger lateness, maximum lateness, sum of lateness, maximum wait since receipt, sum of waits and sum of protected arrivals. Break ties by driving time, metres and IDs. For a proposed departure from strict order, compare the two full OSRM routes and fall back to strict if protected driving arrivals slip by over 0.1 s or the proposal no longer improves the score. The matrix search is exhaustive within bands, full route validation is limited to the two finalists. A missed target is shown in the Web forecast, not grounds for abandoning service.
 

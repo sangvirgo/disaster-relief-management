@@ -20,13 +20,13 @@ function compare(a: number[], b: number[]) {
   return 0;
 }
 
-export type RescueWindow = { direct_ms: number; due_ms: number };
+export type RescueWindow = { direct_ms: number; due_ms: number; preview_travel_ms?: number; accepted_ms?: number };
 export function withWindow(p: RoutePoint, travel: number, now: number): RoutePoint {
-  const allowance = [0, seconds('C48_RESCUE_DANGER_S', 180), seconds('C48_RESCUE_P2_S', 300),
+  const allowance = [0, dangerAllowance(p), seconds('C48_RESCUE_P2_S', 300),
     seconds('C48_RESCUE_P3_S', 600), seconds('C48_RESCUE_P4_S', 900)][rank(p)]!;
   const direct = p.rescue_window?.direct_ms ?? now + Math.round(travel * 1000);
   const due = Math.min(p.rescue_window?.due_ms ?? Infinity, direct + allowance * 1000);
-  return { ...p, rescue_window: { direct_ms: direct, due_ms: due } };
+  return { ...p, rescue_window: { ...(p.rescue_window ?? { preview_travel_ms: direct - now }), direct_ms: direct, due_ms: due } };
 }
 
 // Compare within each operational band before considering the next one.
@@ -146,4 +146,22 @@ export async function checkedRoad<T extends { legs: unknown }>(
     if (!(error instanceof Error) || !['ROUTE_NOT_FOUND','ROUTE_POINT_UNREACHABLE','ROUTING_UNAVAILABLE'].includes(error.message)) throw error;
   }
   return { chosen: baseline, road: direct };
+}
+
+function dangerAllowance(p: RoutePoint) {
+  return p.priority === 'P3' || p.priority === 'P4'
+    ? seconds('C48_RESCUE_DANGER_P34_S', 300)
+    : seconds('C48_RESCUE_DANGER_S', 180);
+}
+
+// Only fresh previews move. A reassigned SOS may already have an earlier
+// accepted window in the same work cycle. Legacy windows stay fixed too.
+export function acceptRescueStops(stops: RoutePoint[], legs: unknown, accepted: number) {
+  const anchored = stops.map(p => {
+    const travel = p.rescue_window?.preview_travel_ms;
+    if (travel == null) return p;
+    const { direct_ms, due_ms } = withWindow({ ...p, rescue_window: null }, travel / 1000, accepted).rescue_window!;
+    return { ...p, rescue_window: { accepted_ms: accepted, direct_ms, due_ms } };
+  });
+  return arrivalForecast(anchored, legs, accepted);
 }

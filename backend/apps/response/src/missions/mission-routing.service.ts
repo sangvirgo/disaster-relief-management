@@ -25,7 +25,7 @@ import { RoadRouter } from './road-router';
 import { groupDiameterM, type RoutePoint } from './route-optimizer';
 import type { DraftPageDto, MissionDraftDto, RouteActionDto } from './mission-routing.dto';
 import { teamPhoneSql } from '../teams/teams.helpers';
-import { arrivalForecast, checkedRoad, withWindow } from './rescue-order';
+import { acceptRescueStops, arrivalForecast, checkedRoad, withWindow } from './rescue-order';
 type Snapshot = RoutePoint & {
   people_affected?: number | undefined;
   children_count?: number | undefined;
@@ -209,7 +209,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
        LEFT JOIN mission_route_revision rev ON rev.mission_id=m.id AND rev.revision=1
        CROSS JOIN LATERAL jsonb_array_elements(coalesce(rev.plan,m.route_plan)->'stops') v
        WHERE ms.request_id=r.id AND ms.work_cycle=r.work_cycle AND v->>'id'=r.id::text
-         AND v->'rescue_window'->>'due_ms' IS NOT NULL
+         AND v->'rescue_window'->>'due_ms' IS NOT NULL AND v->'rescue_window'->>'preview_travel_ms' IS NULL
        ORDER BY (v->'rescue_window'->>'due_ms')::bigint LIMIT 1) AS rescue_window,
       ${pendingSupplySql} AS delivery_only,
       EXISTS(SELECT 1 FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
@@ -1019,6 +1019,11 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           await manager.query('UPDATE mission SET status=$2,version=version+1 WHERE id=$1 RETURNING id,status,version', [id, next]),
         );
         if (dto.action === 'ACCEPT') {
+          const plan = mission.route_plan as Plan | null;
+          if (plan?.stops.some(s => s.rescue_window?.preview_travel_ms != null)) {
+            const anchored = acceptRescueStops(plan.stops, plan.legs, Date.now());
+            await manager.query('UPDATE mission SET route_plan=$2::jsonb WHERE id=$1', [id, JSON.stringify({ ...plan, stops: anchored })]);
+          }
           if (stops.length > 1 && mission.route_plan?.stops?.every((s: RoutePoint) => s.rescue_window))
             await this.replanner.enqueue(manager, id);
           const acceptRecipients = new Set<string>();
