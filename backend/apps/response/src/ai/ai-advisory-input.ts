@@ -10,7 +10,7 @@ export interface StoredAssessmentFacts extends AiAssessmentFacts {
   latitude: number | null;
   longitude: number | null;
 }
-export const ADVISORY_PROMPT_VERSION = 'v29';
+export const ADVISORY_PROMPT_VERSION = 'v32';
 export const RELIEF_PROMPT_VERSION = 'v30';
 
 export function advisoryPromptVersion(facts: AiAssessmentFacts): string {

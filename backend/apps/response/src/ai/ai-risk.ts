@@ -79,10 +79,11 @@ export function scoreRequestRisk(facts: RiskFacts): { score: number | null; reas
 
 export type RiskAttentionLevel = 'CRITICAL' | 'HIGH' | 'ELEVATED' | 'STANDARD';
 export const P1_MIN_SCORE = 76;
+export const P2_MIN_SCORE = 45;
 export function riskAttentionLevel(score: number | null): RiskAttentionLevel | null {
   if (score === null) return null;
   if (score >= P1_MIN_SCORE) return 'CRITICAL';
-  if (score >= 45) return 'HIGH';
+  if (score >= P2_MIN_SCORE) return 'HIGH';
   if (score >= 20) return 'ELEVATED';
   return 'STANDARD';
 }

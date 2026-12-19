@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
-import { P1_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
+import { P1_MIN_SCORE, P2_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
 import { advisoryCountsMatchInput } from './ai-advisory-grounding';
 import { ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
@@ -211,7 +211,7 @@ function priorityForScore(score: unknown): 'P1' | 'P2' | 'P3' | 'P4' | null | un
   if (score === null) return null;
   if (typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 100) return undefined;
   if (score >= P1_MIN_SCORE) return 'P1';
-  if (score >= 45) return 'P2';
+  if (score >= P2_MIN_SCORE) return 'P2';
   if (score >= 20) return 'P3';
   return 'P4';
 }
@@ -1187,7 +1187,14 @@ function applyRubric(record: Record<string, unknown>, text: string): Record<stri
     result.weather_impact = `Dự báo 24 giờ tới có lượng mưa ${forecast.rain_24h_mm} mm. Chưa xác định được tác động cụ thể tại nơi báo tin.`;
   }
   if (grade.provisional && Array.isArray(record.priority_reasons)) {
-    result.priority_reasons = ['Điểm tạm tính từ dữ kiện hiện có. Cần xác minh tình trạng và khả năng tự thoát.'];
+    const reason = grade.conflictingUrgency
+      ? 'Điểm tạm tính. Các dấu hiệu nguy kịch chưa nhất quán. Cần xác minh ngay tình trạng của người gặp nạn.'
+      : grade.context === 'SITE_ONLY'
+        ? 'Điểm tạm tính theo hiện trường. Cần xác minh ngay còn ai trong vùng nguy hiểm và họ có thể tự thoát không.'
+        : 'Điểm tạm tính. Cần xác minh tình trạng và khả năng tự thoát.';
+    result.priority_reasons = [grade.borderline
+      ? 'Điểm tạm tính. Hiện trường có nguy cơ diễn biến xấu và chưa rõ vị trí người. Ưu tiên xác minh ngay.'
+      : reason];
   }
   if (grade.score === null && Array.isArray(record.priority_reasons) && !record.priority_reasons.length) {
     result.priority_reasons = ['Cần xác minh tình trạng hiện tại và khả năng tự thoát.'];

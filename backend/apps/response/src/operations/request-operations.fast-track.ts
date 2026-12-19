@@ -116,14 +116,20 @@ export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
   // the provisional flag is P3 (never silently P4) and marked LOW confidence.
   const urgent = Boolean(input.declaredDanger) || input.ruleAdvisory.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED');
   const base = best ? levelPriority[best.level] : 'P3';
-  const suggested = urgent && Number(base.slice(1)) > 2 ? 'P2' : base;
+  // A provisional signal may raise verification urgency, never authorize a shortcut.
+  const pending = input.aiAdvisory;
+  const review = pending?.provisional && pending.status === 'COMPLETED' && pending.review_status !== 'REJECTED'
+    ? pending.suggested_priority : null;
+  const needsVerification = (review === 'P1' || review === 'P2') && Number(review.slice(1)) < Number(base.slice(1));
+  if (needsVerification && !blockers.includes('INSUFFICIENT_DATA')) blockers.push('INSUFFICIENT_DATA');
+  const suggested = needsVerification ? review : urgent && Number(base.slice(1)) > 2 ? 'P2' : base;
   return {
     eligible: blockers.length === 0,
     blockers,
     suggested_priority: suggested,
-    suggestion_confidence: best ? 'NORMAL' : 'LOW',
-    suggested_priority_basis: input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
-    sources: [...new Set(levels.map((item) => item.source))],
+    suggestion_confidence: best && !needsVerification ? 'NORMAL' : 'LOW',
+    suggested_priority_basis: needsVerification || input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
+    sources: [...levels.map(item => item.source), ...(needsVerification ? ['AI' as const] : [])],
     reason_codes: input.ruleAdvisory.reason_codes,
   };
 }
