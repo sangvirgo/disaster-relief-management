@@ -1,31 +1,58 @@
 # Proposal: score relief SOS priority independently of rescue
 
-**Status** · Proposal for the Reliva demo, not implemented. Weights and cases are test material, not validated for field triage. Revised 2026-12-19 after a code review of the first draft (changes listed in section 9).
+**Status** · Agreed design for the Reliva demo, not implemented (2026-12-19). Weights and cases are test material, not validated for field triage. The first draft was revised after a code review; section 10 lists what changed.
 
-**Decision summary**
+## Agreed decisions (2026-12-19)
 
-- After the intake split (`request-branch.ts`), each branch is assessed with the rubric for its own need. A relief branch is never scored by the rescue rules or the rescue rubric.
-- The AI extracts facts (items, shortage, supply access, evidence). The backend validates them and computes the score. The coordinator still sets the official priority. AI never sets a priority or dispatches.
-- The citizen flow is unchanged. Coordinators additionally see the citizen's own item text (`relief_items_text`) verbatim in the queue and the SOS detail, because today it is stored but never shown.
-- An incomplete relief report still gets a floor suggestion, but cannot be fast-tracked.
+| # | Decision |
+|---|---|
+| D1 | After the intake split (`request-branch.ts`), each branch is assessed only with the rules and rubric for its own need. A relief branch never passes through `scoreRequestRisk`, the rescue AI rubric or the rescue "more urgent wins" merge. |
+| D2 | **Rescue:** the rubric's `supplies` item (0/2/5) is removed for every rescue branch. Its 5 points move into *vulnerable people*, which becomes 0 / 7 / 13 / 20 (was 0 / 5 / 10 / 15). *Scale* (2–10) is unchanged. The threat, escape, trend and weather items, the keyword rules, the merge and the bands are unchanged. |
+| D3 | **Relief:** an independent per-item rubric (section 3). Scale stays a criterion. In R10 against R11, the larger group may outrank a smaller group missing a more critical item. The formula stays as written. |
+| D4 | **One AI call per relief branch.** Response makes a single call at intake that returns both the priority facts and the raw item lines. Logistics no longer calls Gemini for need extraction. It maps those item lines to its catalog with the alias table and the default bundle (section 5). |
+| D5 | **Missing facts:** suggest the floor level and block fast-track when missing facts could raise it (section 4). |
+| D6 | **Display only:** coordinators see the citizen's verbatim `relief_items_text` in the queue and the SOS detail. No citizen form change, and no new dialog or button. |
+| D7 | The AI extracts facts. The backend validates them and computes the score. The coordinator sets the official priority. The AI never sets a priority or dispatches. |
+| D8 | This document is kept in English only. |
 
 ## 1. Why the current scoring fails for relief
 
 A relief child inherits the parent's `description`. Three things then score it as if it were the rescue branch:
 
-1. **Rules engine.** `scoreRequestRisk` (`ai-risk.ts`) scans the description. "sập nhà … mắc kẹt" adds 80 (`CATASTROPHIC_TRAPPING`), and flooding or being trapped adds 25.
+1. **Rules engine.** `scoreRequestRisk` (`ai-risk.ts`) scans the description. "sập nhà … mắc kẹt" adds 80 (`CATASTROPHIC_TRAPPING`); flooding or being trapped adds 25.
 2. **AI rubric.** `ai-rubric.ts` scores threat, escape, trend and weather. Shortage is worth at most 5 points.
-3. **Merge.** `assessFastTrack` keeps the more urgent of the rules and AI levels, so the inherited rescue signal always wins.
+3. **Merge.** `assessFastTrack` keeps the more urgent of the rule level and the AI level, so the inherited rescue signal always wins.
 
-Result: blankets for people trapped by smoke are suggested P1, while three days without water scores P2. In the offline benchmark (section 7.2), the relief branch matched the expected priority in 4 of 8 cases with today's scoring.
+As a result, blankets for people trapped by smoke are suggested P1, while three days without water scores P2. In the offline benchmark (section 8), relief matched the expected level in 4 of 8 cases under the current scoring.
 
 The relief branch also loses the citizen's words. `relief_items_text` is copied to the child, but:
 
 - the queue API does not return it;
-- the detail only exposes `supply_categories` (`WATER` or `FOOD`);
-- the AI input (`loadAssessmentFacts`) does not include it.
+- the detail exposes only `supply_categories` (`WATER` or `FOOD`);
+- `loadAssessmentFacts` does not pass it to the AI.
 
-## 2. What a relief branch reads
+## 2. Rescue rubric change (D2)
+
+| Item | Current | Agreed |
+|---|---|---|
+| `supplies` | 0 / 2 / 5 | Removed. Shortage is scored on the relief branch. |
+| Vulnerable people (children + elderly: 1 / 2–3 / ≥4) | 5 / 10 / 15 | **7 / 13 / 20** |
+| Scale | 2 / 4 / 6 / 8 / 10 | Unchanged |
+| Threat, escape, trend, weather, P1 floor at threat 35 | — | Unchanged |
+
+The maximum total stays 100. In `gradeRubric`, `supplies` leaves the rubric keys, the schema and the prompt for rescue branches. `supported` then checks threat, escape and trend only.
+
+Tests to update:
+
+- `ai-rubric.spec.ts`;
+- `ai-advisory-quality.live.spec.ts` (`rising-water` expects `vulnerable` 20 instead of 15);
+- the `ai-advisory.service.spec.ts` fixtures that score supplies.
+
+Bump the prompt version so old results are recognised as made with the previous prompt.
+
+## 3. Relief input and rubric
+
+### 3.1 Input
 
 | Field | Use |
 |---|---|
@@ -35,31 +62,15 @@ The relief branch also loses the citizen's words. `relief_items_text` is copied 
 | `people_affected`, `children_count`, `elderly_count` | Stored counts. Unknown stays unknown. |
 | `needs_rescue`, `needs_relief_supplies` | Select the rubric and the prompt. |
 
-Do not send: phone numbers, tracking codes, exact coordinates, the rescue branch's P, its AI result, or `reporter_declared_danger`. A relief child never carries that flag. PII is stripped from both text fields with the existing `sanitizeAiDescription`.
+Do not send:
 
-### Extracted facts (internal schema)
+- phone numbers, tracking codes or exact coordinates;
+- the rescue branch's P or its AI result;
+- `reporter_declared_danger` (a relief child never carries it).
 
-```json
-{
-  "items": [
-    { "name": "Mì tôm", "category": "FOOD", "shortage": "DEPLETED", "evidence": "Đã hết mì tôm." },
-    { "name": "nước uống", "category": "WATER", "shortage": "LOW", "evidence": "Nước uống còn đủ 2 ngày." }
-  ],
-  "supply_access": "NORMAL",
-  "access_evidence": "Đường tiếp tế bình thường."
-}
-```
+Strip PII from both text fields with `sanitizeAiDescription`.
 
-- `category`: `WATER | MEDICINE | FOOD | INFANT_FOOD | SHELTER | HYGIENE | HOUSEHOLD | UNKNOWN`. `WATER` and `FOOD` reuse the existing `StatedSupplyCategory` codes.
-- `shortage`: `DEPLETED | UNDER_24H | SHORT | SUFFICIENT_RESERVE | UNKNOWN`.
-- `supply_access`: `ISOLATED | DISRUPTED | DIFFICULT | NORMAL | UNKNOWN`.
-- Each `evidence` value must be a substring of the sanitized text, otherwise that fact is treated as `UNKNOWN`.
-- Negation and timing:
-  - "chưa hết nước" is not `DEPLETED`.
-  - "hôm qua hết, hôm nay đã được tiếp tế" uses the current state.
-  - Never infer what remains from the requested quantity.
-
-## 3. Relief rubric
+### 3.2 Rubric
 
 Score each item i as **Sᵢ = min(100, Aᵢ + Bᵢ + C + D + E)**. If access applies to one item only, add C to that item only. The SOS score is the highest Sᵢ. Item scores are never summed.
 
@@ -83,56 +94,82 @@ Score each item i as **Sᵢ = min(100, Aᵢ + Bᵢ + C + D + E)**. If access app
 
 Bands are the same as for rescue: **76–100 P1 · 45–75 P2 · 20–44 P3 · 0–19 P4**.
 
-**Reserve exception.** P4 is suggested only when every requested item is a confirmed reserve and nothing in the report contradicts that. Items are scored independently: when water is a reserve and rice is depleted, the rice score decides.
+**Reserve exception.** P4 is suggested only when every requested item is a confirmed reserve and nothing contradicts that. Items are scored independently: if water is a reserve and rice is depleted, the rice score decides.
 
 **Unknown items.** Goods whose use cannot be determined get `UNKNOWN` and need coordinator review. They are never scored as household items. Stock levels and warehouse distance belong to Logistics supply planning, not to priority.
 
-## 4. Missing facts: floor suggestion, no fast-track
+## 4. Missing facts (D5)
 
-Citizens usually write only the goods, for example "1 kí gạo". Shortage and access are then unknown. The first draft returned "Chưa đủ dữ kiện chọn P" whenever a missing fact could change the band. In the benchmark, that would have hidden the suggestion on half the relief SOS, including this one.
-
-Revised rule (the coordinator UI already has these chips):
-
-1. Compute the score twice, filling every missing fact with its lowest valid value (min) and its highest (max). An unknown B counts as `SHORT` (10) at minimum: a request implies at least a partial shortage, unless the text says the goods are a reserve.
-2. If no item has a known category, set `suggestion_confidence = LOW` ("Chưa đủ dữ kiện chọn P") and suggest nothing.
+1. Compute the score twice: once with every missing fact at its lowest valid value (min), once at its highest (max). An unknown B counts as `SHORT` (10) at minimum, because a request implies at least a partial shortage unless the text says it is a reserve.
+2. If no item has a known category, set `suggestion_confidence = LOW` ("Chưa đủ dữ kiện chọn P") and make no suggestion.
 3. Otherwise suggest the band of the min score ("Gợi ý P…").
-4. If the max score lands in a higher band, set the fast-track blocker `INSUFFICIENT_DATA` ("Cần rà soát kỹ"). The explanation says what would raise it, for example "Có thể lên P1 nếu xác nhận bị cô lập."
-5. If one item already reaches P1 with complete evidence, another item's unknowns do not block it.
+4. If the max score falls in a higher band, add the fast-track blocker `INSUFFICIENT_DATA` ("Cần rà soát kỹ"). The explanation names what would raise the level, for example "Có thể lên P1 nếu xác nhận bị cô lập."
+5. If one item already reaches P1 with complete evidence, unknowns on another item do not block it.
 
-Example: "1 kí gạo", 3 adults, access unknown. Min = 25 + 10 + 0 + 0 + 0 = 35, so the suggestion is P3. Max = 25 + 30 + 20 = 75, so the result is P3 with "Cần rà soát kỹ".
+Example: "1 kí gạo", 3 adults, access unknown. Min = 25 + 10 + 0 + 0 + 0 = 35 (P3), max = 25 + 30 + 20 = 75 (P2). Result: P3 with "Cần rà soát kỹ".
 
-## 5. Pipeline
+## 5. One AI call for priority and items (D4)
 
-1. **Rules.** `scoreRequestRisk` and its v3 rule advisory run only on rescue branches. A relief branch gets a relief rule pass instead: it reuses `statedSupplyTerms` and the shortage and decline markers in `stated-supply-categories.ts`, and outputs facts in the section 2 schema.
-2. **AI.** The relief prompt extracts facts only. The backend validates the structure, the enum values and the evidence substrings. Model-set scores or priorities are ignored. Ollama output passes the same validation and is stored as a fallback result.
-3. **Merge per fact.** A fact found by both rules and AI is counted once. The AI may fill a fact the rules left unknown. If the rules and the AI conflict on a fact, it is unknown and the report needs review. The higher value is never chosen to settle a conflict. This replaces the "AI may only raise the level" merge for relief branches; rescue keeps that merge.
-4. **Score** per section 3 and section 4. Write the result to the existing advisory and fast-track fields so the queue, the detail and fast-track show the same result. Never write the official priority.
-5. **Rescue branch.** When a branch has `needs_relief_supplies = false`, the rescue rubric's `supplies` item is set to `null` (not scored). The relief branch scores goods now, so counting them on rescue too would count them twice.
+### 5.1 Today
 
-   Side effect: in the benchmark, the newborn case drops from 49 to 44 (P2 to P3). Fix: count an infant (or a sick person who needs medicine) as vulnerable on the rescue branch. This needs a rescue rubric change agreed with whoever owns `ai-rubric.ts`.
+| Step | Service | When | Input |
+|---|---|---|---|
+| Priority advisory | Response | At intake (`SUBMITTED`) | Description and counts |
+| Need extraction | Logistics (`need-extraction-sweep.service.ts`) | After verification (`VERIFIED`, `TRIAGED`, `DISPATCHED`, `IN_PROGRESS`) | `relief_items_text` or the approved description, plus the Logistics catalog and norms |
 
-## 6. Re-assessment and cost
+A both-needs report therefore costs three model calls: rescue, relief priority, and need extraction. Both relief calls read the same text.
 
-- Add `relief_items_text` to `assessmentFields` and to the hash input in `aiAssessmentHash`. A supplement that changes only the goods then re-runs the relief branch.
-- Adding the field changes every hash, so all existing advisories become stale once. Relief results from the old shared scorer are discarded. A priority already confirmed by a coordinator is never overwritten.
-- An official-P change alone triggers no AI call.
+### 5.2 Agreed flow
 
-| Case | Rescue call | Relief call | Logistics extraction (existing) |
+1. **Response, at intake:** one relief call with one structured schema. It returns:
+   - the priority facts (section 3);
+   - the item lines: name as written, category, quantity and unit text as written, and evidence;
+   - access facts.
+
+   The backend validates the schema, the enums and the evidence substrings. Ollama output passes the same validation and is labelled as a fallback.
+2. **Merge with the relief rules.** A relief rule pass reuses `statedSupplyTerms` and the shortage and decline markers in `stated-supply-categories.ts`.
+   - A fact found by both the rules and the AI is counted once.
+   - The AI may fill a fact the rules left unknown.
+   - If the two conflict on a fact, it becomes unknown and needs review. The higher value is never chosen.
+3. **Score** with sections 3 and 4. Write the result to the existing advisory and fast-track fields, so the queue, the detail and the verify form show the same result. Never write the official priority.
+4. **Handover to Logistics.** The validated item lines are stored with the advisory and returned by the existing supply-candidates integration (`supply-candidates.service.ts` → `response-supply-candidates.client.ts`) for the branch's `work_cycle`. Logistics reads no Response table, and Response never reads the Logistics catalog.
+5. **Logistics, after verification:** the sweep takes the item lines and maps them to catalog items with the alias table and the norms. Unmatched or ambiguous lines fall back to the default bundle, which is today's no-Gemini path. The sweep stops calling Gemini, so `takeDailyGeminiCall` is no longer used for need extraction. Quantities follow the existing norms. Supply requests still need human confirmation as today.
+6. **Re-run.** If the coordinator corrects the description, the needs or the goods while verifying, or an accepted supplement changes them, the relief branch is assessed once more. Logistics uses the item lines for the current `work_cycle` and verification revision.
+
+### 5.3 Calls per report
+
+| Case | Rescue call | Relief call (priority + items) | Logistics Gemini |
 |---|---:|---:|---:|
 | Rescue only | 1 | 0 | 0 |
-| Relief only | 0 | 1 | 1 |
-| Both needs | 1 | 1 | 1 |
-| Goods edited | 0 | 1 | 1 |
+| Relief only | 0 | 1 | 0 |
+| Both needs | 1 | 1 | 0 |
+| Goods edited or corrected at verification | 0 | 1 | 0 |
+| Official P changed only | 0 | 0 | 0 |
 
-The first draft omitted the Logistics need-extraction sweep (`need-extraction-sweep.service.ts`). It already sends `relief_items_text` to Gemini to map catalog items, and it shares the daily Gemini quota.
+The table assumes the first call succeeds. A retry or an Ollama fallback adds calls. No cost or latency has been measured.
 
-**Open:** merging the two extractions. Response would own the priority facts and Logistics the catalog mapping, and both read the same text. Keeping them separate respects the database ownership boundary but doubles the cost per relief SOS. No cost or latency has been measured.
+**Trade-off accepted.** Today Gemini sees the Logistics catalog. Matching by alias is weaker for unusual item names, which then fall back to the default bundle more often. The catalog and norms stay inside Logistics, which keeps the database ownership boundary.
 
-## 7. Test cases
+### 5.4 Freshness
 
-### 7.1 Rubric cases
+- Add `relief_items_text` to `assessmentFields` and to the `aiAssessmentHash` input. A supplement that changes only the goods then re-runs the relief branch.
+- Adding the field changes every hash once, so existing advisories become stale. Old shared-scorer results on relief branches are discarded.
+- A priority already confirmed by a coordinator is never overwritten.
 
-All cases are synthetic. Default: 4 adults with normal access, unless the row says otherwise. Expected results, not measurements.
+## 6. UI (D6)
+
+| Place | Change |
+|---|---|
+| Citizen Web and Mobile | None. |
+| Coordinator queue | A relief row shows the first ~40 characters of `relief_items_text` under the "Cứu trợ" chip, with the full text on hover. The existing suggestion chips stay ("Gợi ý P…", "Chưa đủ dữ kiện chọn P", "Cần rà soát kỹ"). |
+| SOS detail | A "Hàng người dân yêu cầu" block shows the verbatim text and the extracted items. The explanation names each item's shortage and access evidence, and what is still missing. |
+| Verify and dispatch | Unchanged. |
+
+API: add `relief_items_text` to the queue item and the request detail for relief branches. It uses the same read permission as `description`.
+
+## 7. Rubric test cases
+
+All cases are synthetic. Default: 4 adults and normal access, unless the row says otherwise. Expected results, not measurements.
 
 | ID | Facts | A + B + C + D + E | Expected |
 |---|---|---|---|
@@ -141,66 +178,76 @@ All cases are synthetic. Default: 4 adults with normal access, unless the row sa
 | R03 | Water left for 2 days | 30 + 10 + 0 + 0 + 0 = 40 | P3 |
 | R04 | Reserve blankets | 15 + 0 + 0 + 0 + 0 = 15 | P4 |
 | R05 | Water for a week, reserve only | 30 | P4 (reserve exception) |
-| R06 | "Nhà bị ngập", noodles and water, nothing else | min 40, max 80 | P3, blocked from fast-track |
+| R06 | "Nhà bị ngập", noodles and water, nothing else | min 40, max 80 | P3, fast-track blocked |
 | R07 | Rice depleted, water 2 days | Rice 55, water 40 | P2 (rice) |
 | R08 | R03 + "sập nhà, mắc kẹt" | 40 | Still P3; the rescue branch carries the threat |
-| R09 | Water depleted, access unknown | min 60, max 80 | P2, blocked from fast-track |
-| R10 | Water depleted, route disrupted | 30 + 30 + 15 + 0 + 0 = 75 | P2 (see open question) |
-| R11 | Noodles depleted, route disrupted, 10 people | 25 + 30 + 15 + 0 + 6 = 76 | P1 |
-| R12 | "1 kí gạo", 3 adults, nothing else | min 35, max 75 | P3, blocked from fast-track |
+| R09 | Water depleted, access unknown | min 60, max 80 | P2, fast-track blocked |
+| R10 | Water depleted, route disrupted | 30 + 30 + 15 + 0 + 0 = 75 | P2 (kept, D3) |
+| R11 | Noodles depleted, route disrupted, 10 people | 25 + 30 + 15 + 0 + 6 = 76 | P1 (kept, D3) |
+| R12 | "1 kí gạo", 3 adults, nothing else | min 35, max 75 | P3, fast-track blocked |
 | R13 | Infant formula depleted, normal access, 5 people | 30 + 30 + 0 + 5 + 3 = 68 | P2 |
 | R14 | Item category unknown | — | LOW, no suggestion |
 
 Also test:
 
-- the boundary pairs 19/20, 44/45 and 75/76;
+- the boundary pairs 19/20, 44/45 and 75/76, for relief and for the new rescue vulnerable weights;
 - that changing only the rescue P leaves the relief result unchanged;
-- that editing only the goods refreshes the relief result;
+- that editing only the goods refreshes the relief result and the Logistics item lines;
 - a Gemini failure, an Ollama structure error and negated facts;
-- that the label is the same in the queue, the detail and the verify form.
+- that Logistics maps item lines without calling Gemini and falls back to the default bundle for unknown names;
+- that the queue, the detail and the verify form show the same label.
 
-**Open policy question (R10 against R11).** Depleted water with a disrupted route is P2 for 4 adults, but depleted noodles with a disrupted route is P1 for 10 people. Scale outweighs the item. Options: keep it, or set a P1 floor for depleted `WATER` or `MEDICINE` combined with `DISRUPTED` or worse access.
+## 8. Offline benchmark (2026-12-19)
 
-### 7.2 Offline benchmark (2026-12-19)
+The benchmark has 8 synthetic SOS with both needs. Rubric selections and relief facts were labelled by hand, so it tests the formulas, not the model. It made no AI calls and no database writes. The expected levels are the reviewer's judgement.
 
-The benchmark has 8 synthetic SOS with both needs. Rubric selections were labelled by hand, so it tests the formula, not the model. It made no AI calls and no database writes.
+| Case | Rescue: expected | Current | Agreed (D2) | Relief: expected | Agreed (sections 3–4) |
+|---|---|---|---|---|---|
+| Roof, rising water, + 1 kg rice | P1 | 83 P1 | 84 P1 | P2/P3 | 48–88 → P2, blocked |
+| Road cut, no water 3 days, 2 children + 2 elderly | P2/P3 | 51 P2 | 51 P2 | P1 | 88 → P1 |
+| Insulin running out, isolated | P2 | 52 P2 | 49 P2 | P1/P2 | 75 → P2 |
+| Trapped by smoke, + blankets | P1 | 76 P1 | 76 P1 | P4 | 25–65 → **P3**, blocked |
+| Shelter, food for tonight, 20 people | P3 | 30 P3 | 28 P3 | P3 | 45–85 → **P2**, blocked |
+| Newborn, formula out | P2 | 49 P2 | 46 P2 | P1/P2 | 68–88 → P2, blocked |
+| House collapsed, 2 trapped, + water | P1 | 76 P1 | 76 P1 | P3 | 40–80 → P3, blocked |
+| Safe house, 1 kg rice | P4 | 6 P4 | 4 P4 | P3/P4 | 35–55 → P3, blocked |
+| **In expected range** | | 8/8 | **8/8** | | **6/8** (current scoring: 4/8) |
 
-| Formula | Rescue in expected range | Relief in expected range |
-|---|---:|---:|
-| Current shared rubric | 8/8 | 4/8 |
-| Split (an earlier relief weight set, not section 3; rescue without `supplies`) | 7/8 | 8/8 |
+Findings:
 
-The relief benchmark should be rerun with the section 3 weights before implementation. The one rescue miss is the newborn case (44, one point under P2). It is handled in step 5 of section 5.
+- With the D2 weights the newborn case stays at P2 (46). Removing `supplies` without moving the points would have given 44 (P3).
+- Both relief misses come from the D5 floor ("unknown B counts as SHORT"):
+  - blankets for 4 people get P3 instead of P4;
+  - dinner for 20 sheltered people gets P2 instead of P3.
+
+  Both are blocked from fast-track, so a coordinator reviews them.
+- 6 of 8 relief branches are blocked from fast-track, because citizens rarely state supply access.
 
 A live Gemini run of R01–R14 and these 8 cases has not been done.
 
-## 8. UI changes (display only)
+## 9. Open questions
 
-| Place | Change |
-|---|---|
-| Citizen Web and Mobile | None. |
-| Coordinator queue | A relief row shows the first ~40 characters of `relief_items_text` under the "Cứu trợ" chip, with the full text on hover. Suggestion chips stay as they are today. |
-| SOS detail | A "Hàng người dân yêu cầu" block shows the verbatim text next to the recognised categories. The explanation names each item's shortage and access evidence, and what is still missing. |
-| Verify and dispatch | Unchanged. No score table, no new dialog, no new button. |
+1. **Relief D.** Keep the flat +5 for children and +5 for elderly, or switch to a count-based scale like rescue?
+2. **D5 floor for low-criticality goods.** Should an unknown shortage on shelter, hygiene or household items count as 0 instead of 10, so that blankets can be P4? Section 8 shows the effect.
+3. **Fast-track blocking rate.** If most relief branches end up blocked in the demo, consider an `UNKNOWN` access default taken from campaign-level isolation data. No such data exists today.
 
-API: add `relief_items_text` to the queue item and the request detail for relief branches. The read permission is the same as for `description`.
+## 10. Changes from the first draft
 
-## 9. Changes from the first draft
+1. Names the rules engine and the max-merge as the cause of the P1 suggestion on relief children (section 1).
+2. Replaces "no suggestion when a fact is unknown" with a floor suggestion that blocks fast-track (D5).
+3. Rescue: removes `supplies` and moves its 5 points into vulnerable people (D2).
+4. Merges relief priority and item extraction into one Response call. Logistics need extraction stops calling Gemini (D4).
+5. Aligns the category codes with `StatedSupplyCategory` and moves infant formula to 30.
+6. Shows the citizen's goods text to coordinators (D6).
+7. Adds cases R12–R14, keeps R10/R11 by decision (D3) and adds the benchmark.
 
-1. Section 1: names the rules engine and the max-merge as the cause of the P1 suggestion on relief children. Swapping the AI rubric alone would not fix it.
-2. Section 4: replaces "no suggestion when a fact is unknown" with a floor suggestion that is blocked from fast-track, so typical goods-only reports still get a P.
-3. Section 5: removes the `supplies` item from the rescue branch and records the resulting newborn regression.
-4. Section 6: adds the existing Logistics Gemini extraction to the cost table.
-5. Section 2: aligns the category codes with `StatedSupplyCategory`. Section 3: moves infant formula from 25 (food) to 30, with water and medicine.
-6. Section 8: shows the citizen's goods text to coordinators, which the first draft's "keep the UI unchanged" left hidden.
-7. Section 7: adds cases R12–R14, the open R10/R11 question and the benchmark results.
-
-## 10. Code touch points
+## 11. Code touch points
 
 - `backend/apps/response/src/requests/request-branch.ts`, `request-intake.service.ts`: the split and the per-branch advisory queue.
-- `backend/apps/response/src/ai/ai-risk.ts`, `ai-rubric.ts`, `ai-advisory-input.ts`, `ai-advisory-prompts.ts`: per-need rules, rubric, input, hash and prompt.
-- `backend/apps/response/src/operations/request-operations.fast-track.ts`: the per-need merge and the floor and blocker rule.
-- `backend/apps/response/src/operations/request-operations.queries.service.ts`: `relief_items_text` in the queue and the detail.
+- `backend/apps/response/src/ai/ai-rubric.ts`, `ai-risk.ts`, `ai-advisory-input.ts`, `ai-advisory-prompts.ts`, `ai-advisory.service.ts`: the per-need rubric, rules, input, hash, prompt and schema.
+- `backend/apps/response/src/operations/request-operations.fast-track.ts`: the per-need merge, the floor and the blocker.
+- `backend/apps/response/src/operations/request-operations.queries.service.ts`: `relief_items_text` and the item lines in the queue and the detail.
+- `backend/apps/response/src/supply-candidates/supply-candidates.service.ts`, `backend/apps/logistics/src/integrations/response/response-supply-candidates.client.ts`: the item-line handover.
+- `backend/apps/logistics/src/need-extraction/need-extraction-sweep.service.ts`: alias mapping without Gemini.
 - `backend/packages/technical/src/text/stated-supply-categories.ts`: the relief rule pass.
 - `frontend/web/src/features/coordinator/Coordinator.tsx`: the goods text in the queue row and the detail.
-- `backend/apps/logistics/src/need-extraction/need-extraction-sweep.service.ts`: the shared quota and the open merge question.
