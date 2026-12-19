@@ -9,6 +9,7 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { requestSearchTerms } from '../requests/request-search';
 import { AppError } from '@c48/technical/errors/errors';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/pagination/keyset';
+import { isRelief, reliefInput, reliefRules, type ReliefFacts } from '../ai/relief-priority';
 import { aiPriorityAdvisory, currentAiAdvisory } from '../ai/ai-priority-advisory';
 import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory as priorityAdvisory } from './request-operations.fast-track';
 import { hasPendingSupplement } from './request-operations.verification.helpers';
@@ -31,6 +32,7 @@ type ScoredQueueRow = QueueRow & {
   handled_by: string | null;
   handled_at: Date | string | null;
   description: string | null;
+  relief_items_text?: string | null;
   children_count: number | null;
   elderly_count: number | null;
   needs_rescue: boolean;
@@ -127,7 +129,7 @@ export class RequestOperationsQueriesService {
                 WHERE e.request_id=r.id AND e.payload->>'work_cycle'=r.work_cycle::text
                   AND e.event_type IN ('REPORTER_SAFE','REPORTER_SENT_BY_MISTAKE')
                 ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS reporter_outcome_json,
-              r.description,r.needs_rescue,r.needs_relief_supplies,r.work_cycle,${pending} AS supply_pending,
+              r.description,r.relief_items_text,r.needs_rescue,r.needs_relief_supplies,r.work_cycle,${pending} AS supply_pending,
               s.people_affected,s.children_count,s.elderly_count,r.received_at,
               to_char(r.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at,
               r.reporter_declared_danger AS declared_danger,${overdue} AS overdue,
@@ -153,6 +155,7 @@ export class RequestOperationsQueriesService {
       const facts = {
         incidentCategoryCode: row.category,
         description: row.description,
+        reliefItemsText: row.relief_items_text,
         reporterDeclaredDanger: row.declared_danger,
         peopleAffected: countOrNull(row.people_affected),
         childrenCount: countOrNull(row.children_count),
@@ -176,6 +179,7 @@ export class RequestOperationsQueriesService {
         handled_by_name: row.handled_by && !isTerminalRequestStatus(row.status) ? holderNames.get(row.handled_by) ?? null : null,
         review_lane: row.review_lane, category: row.category, people_affected: row.people_affected,
         needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
+        ...(isRelief(facts) ? { relief_items_text: row.relief_items_text ?? null } : {}),
         ...(row.supply_pending ? { supply_pending: true } : {}),
         ...(row.reporter_outcome_json ? { reporter_outcome: { event_type: row.reporter_outcome_json.event_type, occurred_at: toIso(row.reporter_outcome_json.occurred_at) } } : {}),
         received_at: toIso(row.received_at), declared_danger: row.declared_danger,
@@ -260,6 +264,7 @@ export class RequestOperationsQueriesService {
     const assessmentFacts = {
       incidentCategoryCode: row.incident_category_code,
       description: row.description,
+      reliefItemsText: row.relief_items_text,
       reporterDeclaredDanger: row.reporter_declared_danger,
       peopleAffected: countOrNull(subject.people_affected),
       childrenCount: countOrNull(subject.children_count),
@@ -305,12 +310,20 @@ export class RequestOperationsQueriesService {
       status: row.status, version: Number(row.version), work_cycle: Number(row.work_cycle),
       priority: row.priority, priority_basis: row.priority_basis, review_lane: row.review_lane,
       category: row.incident_category_code, description: row.description,
+      reliefItemsText: row.relief_items_text,
         campaign_id: row.campaign_id, campaign_match_state: row.campaign_match_state,
         campaign_candidate_ids: row.campaign_candidate_ids, received_at: toIso(row.received_at),
       declared_danger: row.reporter_declared_danger,
       needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
       ...await splitLinks(this.dataSource, row.id),
       supply_pending: supplyFacts[0]?.supply_pending === true,
+      ...(isRelief(assessmentFacts) ? {
+        relief_items_text: row.relief_items_text ?? null,
+        relief_items: aiView?.relief
+          ? (asObject(advisory?.extracted_json).relief_facts as ReliefFacts).items
+          : reliefRules(reliefInput(assessmentFacts)).items,
+        relief_priority_reasons: (aiView?.relief ?? requestPriorityAdvisory.relief)?.reasons ?? [],
+      } : {}),
       supply_categories: supplyFacts[0]
         ? statedSupplyCategoriesForRequest(supplyFacts[0].relief_items_text, supplyFacts[0].description) : [],
       priority_advisory: requestPriorityAdvisory,

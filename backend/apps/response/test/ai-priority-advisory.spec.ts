@@ -58,11 +58,11 @@ describe('AI priority advisory view', () => {
   });
 });
 
-it('projects v27 P1 scores without losing a critical floor or changing stored data', async () => {
+it('projects historical P1 score bands for a current advisory without losing a critical floor or changing stored data', async () => {
   const { aiAssessmentHash } = await import('../src/ai/ai-advisory-input');
   const facts = { incidentCategoryCode: 'FLOOD' };
   for (const threat of [30, 35]) {
-    const stored = { request_version: 1, input_hash: aiAssessmentHash(facts, 1, 1, 'v27'), status: 'COMPLETED',
+    const stored = { request_version: 1, input_hash: aiAssessmentHash(facts, 1, 1), status: 'COMPLETED',
       extracted_json: { suggested_priority: 'P1', priority_score: 75, score_details: { score: 75, breakdown: { threat } } } };
     expect(aiPriorityAdvisory(currentAiAdvisory(stored, facts, 1))).toMatchObject(threat === 35
       ? { score: 76, suggested_priority: 'P1' } : { score: 75, suggested_priority: 'P2' });

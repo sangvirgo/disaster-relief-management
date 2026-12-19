@@ -509,6 +509,8 @@ const responseDetails = {
         children_count: { anyOf: [integer(), { type: 'null' }] },
         elderly_count: { anyOf: [integer(), { type: 'null' }] },
         relief_items_text: { anyOf: [{ type: 'string', maxLength: 500 }, { type: 'null' }] },
+        item_lines: item({ name: text, category: text, quantity: text, unit: text }, ['name', 'category', 'quantity', 'unit']),
+        extraction_revision: { type: 'string', pattern: '^[0-9a-f]{64}$' },
         verified_at: { anyOf: [dateTime, { type: 'null' }] },
       }, ['request_id', 'work_cycle', 'campaign_id', 'status', 'people_affected', 'children_count', 'elderly_count', 'relief_items_text', 'verified_at']),
       more: boolean(),
@@ -1772,11 +1774,17 @@ export function applyOpenApiDetails(document, service) {
       authorityReferral.required = [...new Set([...(authorityReferral.required ?? []), 'expected_version'])];
       authorityReferral.properties.expected_version = { type: 'integer', minimum: 1 };
     }
+    const verifyRequest = document.components.schemas.VerifyRequest;
+    if (verifyRequest) {
+      verifyRequest.properties.description = nullableValue({ type: 'string', maxLength: 2000 });
+      verifyRequest.properties.relief_items_text = nullableValue({ type: 'string', maxLength: 500 });
+    }
     const queueItem = document.components.schemas.RequestQueueItem;
     if (queueItem) {
       queueItem.required = [...new Set([...(queueItem.required ?? []), 'campaign_id', 'campaign_match_state', 'campaign_candidate_ids', 'priority_advisory', 'ai_priority_advisory', 'handled_by', 'handled_at', 'handled_by_name', 'needs_rescue', 'needs_relief_supplies'])];
       queueItem.properties = {
         ...queueItem.properties,
+        relief_items_text: nullableValue(text),
         campaign_id: nullableValue(id),
         campaign_match_state: { type: 'string', enum: ['UNMATCHED', 'AUTO_ATTACHED', 'CONFLICT', 'MANUAL'] },
         campaign_candidate_ids: nullableValue(array(id)),
@@ -1810,6 +1818,12 @@ export function applyOpenApiDetails(document, service) {
         declared_danger: boolean(),
         needs_rescue: boolean(),
         needs_relief_supplies: boolean(),
+        relief_items_text: nullableValue(text),
+        relief_items: array(object({
+          name: text, category: text, shortage: text, evidence: text,
+          quantity: text, unit: text, supply_access: text, access_evidence: text,
+        }, ['name', 'category', 'shortage', 'evidence', 'quantity', 'unit', 'supply_access', 'access_evidence'])),
+        relief_priority_reasons: array(text),
         supply_categories: { type: 'array', items: { type: 'string', enum: ['WATER', 'FOOD'] } },
         split_from: { anyOf: [staffSplitLink, { type: 'null' }], description: 'The SOS this one was split from at verification.' },
         split_requests: { ...array(staffSplitLink), description: 'SOS split from this one at verification: a verified SOS serves either rescue or relief.' },

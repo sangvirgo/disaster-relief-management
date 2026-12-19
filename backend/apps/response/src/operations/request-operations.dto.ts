@@ -135,6 +135,12 @@ export class VerifyRequestDto extends RequestVersionDto {
   /** The needs the coordinator confirmed, when they differ from the report. BOTH still splits into two SOS. */
   @IsOptional() @IsIn(['RESCUE', 'RELIEF', 'BOTH'])
   declare need?: 'RESCUE' | 'RELIEF' | 'BOTH';
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  declare description?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(500)
+  declare relief_items_text?: string | null;
 }
 
 export class ConcurRequestDto extends RequestVersionDto {

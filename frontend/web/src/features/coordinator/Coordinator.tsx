@@ -70,12 +70,13 @@ type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' 
     rules_version: string;
   };
   ai_priority_advisory?: AiPriorityAdvisory | null;
+  relief_items_text?: string | null;
   fast_track?: FastTrack;
 };
 type FastTrack = {
   eligible: boolean;
   blockers: string[];
-  suggested_priority: 'P1' | 'P2' | 'P3' | 'P4';
+  suggested_priority: 'P1' | 'P2' | 'P3' | 'P4' | null;
   suggestion_confidence?: 'NORMAL' | 'LOW';
   suggested_priority_basis: 'COMPLETE' | 'INCOMPLETE_INFO';
   sources: Array<'BACKEND_RULES' | 'AI'>;
@@ -146,6 +147,9 @@ type Detail = QueueItem & {
   work_cycle?: number;
   description?: string | null;
   supply_pending?: boolean;
+  relief_items_text?: string | null;
+  relief_items?: Array<{ name: string; quantity: string; unit: string }>;
+  relief_priority_reasons?: string[];
   supply_categories?: Array<'WATER' | 'FOOD'>;
   report_mode: string;
   campaign_id?: string | null;
@@ -1414,7 +1418,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <span className="muted">Đánh giá: {advisoryScoreLabel(item.priority_advisory.score, item.priority_advisory.level)}</span>}
                     {!showDanger(item) && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
                   </div></td>
-                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span></td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
+                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span>
+                    {item.relief_items_text && <div className="muted" title={item.relief_items_text}>
+                      {[...item.relief_items_text].length > 40 ? `${[...item.relief_items_text].slice(0, 40).join('')}…` : item.relief_items_text}
+                    </div>}
+                  </td><td>{item.people_affected == null ? 'Chưa rõ' : item.people_affected}</td>
                   <td><PriorityBadge priority={item.priority as 'P1' | 'P2' | 'P3' | 'P4' | null | undefined} /></td>
                   <td>{item.supply_pending && item.status === 'TRIAGED' ? <span className="chip chip--review">Chờ giao bổ sung</span> : <StatusBadge status={item.status} context="sos" />}</td><td><time dateTime={item.received_at}>{timeLabel(item.received_at)}</time></td>
                 </tr>)}</tbody>
@@ -1643,6 +1651,15 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 <h3 id="request-profile-heading">Thông tin hồ sơ SOS</h3>
               </div>
               <p className="sos-profile__description">{reliefDescription(detail.description).narrative || 'Chưa có mô tả tình huống.'}</p>
+              {needKind(detail) === 'RELIEF' && (detail.relief_items_text || !!detail.relief_items?.length || !!detail.relief_priority_reasons?.length) && (
+                <section aria-label="Hàng người dân yêu cầu">
+                  <h3>Hàng người dân yêu cầu</h3>
+                  {detail.relief_items_text && <p style={{ whiteSpace: 'pre-wrap' }}>{detail.relief_items_text}</p>}
+                  {!!detail.relief_items?.length && <p>Hàng nhận diện được: {detail.relief_items.map(item =>
+                    [item.quantity, item.unit, item.name].filter(Boolean).join(' ')).join(', ')}</p>}
+                  {detail.relief_priority_reasons?.map((reason, index) => <p key={index}>{reason}</p>)}
+                </section>
+              )}
               {detail.priority_review_required && !['RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE'].includes(detail.status) &&
                 <p className="notice warning" role="status">Cần rà soát lại ưu tiên: thông tin số người hoặc nhu cầu vừa được bổ sung.</p>}
               {previousApprovedSituation && <section className="tracking-situation">
@@ -1691,18 +1708,18 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const rule = detail.priority_advisory;
-              const rulePriority = ruleSuggestedPriority(rule?.level);
+              const rulePriority = needKind(detail) === 'RELIEF' ? null : ruleSuggestedPriority(rule?.level);
               const ai = detail.ai_priority_advisory;
               const aiDone = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
               const aiStatus = ai?.status ?? detail.ai_advisory?.status;
               const urgentMedicalReview = ft.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED');
-              const hasPrioritySuggestion = ft.suggestion_confidence !== 'LOW' && ft.sources.length > 0;
+              const suggestedPriority = ft.suggestion_confidence !== 'LOW' && ft.sources.length > 0 ? ft.suggested_priority : null;
               return (
               <section className="sos-decision" data-tone={ft.eligible ? 'ready' : 'review'} aria-label="Quyết định xử lý">
                 <div className="sos-decision__head">
                   <div>
-                    <p className="sos-decision__eyebrow">{hasPrioritySuggestion ? 'Mức ưu tiên gợi ý để xử lý' : 'Chưa đủ căn cứ gợi ý mức ưu tiên'}</p>
-                    {hasPrioritySuggestion && <p className="sos-decision__priority"><PriorityBadge priority={ft.suggested_priority} /> <span>{priorityMeaning[ft.suggested_priority].split(' · ')[1]}</span></p>}
+                    <p className="sos-decision__eyebrow">{suggestedPriority ? 'Mức ưu tiên gợi ý để xử lý' : 'Chưa đủ căn cứ gợi ý mức ưu tiên'}</p>
+                    {suggestedPriority && <p className="sos-decision__priority"><PriorityBadge priority={suggestedPriority} /> <span>{priorityMeaning[suggestedPriority].split(' · ')[1]}</span></p>}
                   </div>
                   {ft.sources.length > 0 && <p className="sos-decision__basis">
                     {ft.sources.includes('AI') ? 'Tổng hợp quy tắc và AI' : 'Quy tắc nghiệp vụ'}
@@ -1737,7 +1754,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={hasPrioritySuggestion ? ft.suggested_priority : undefined}
+                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined}
                       need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}

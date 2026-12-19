@@ -107,7 +107,7 @@ export async function approvedFacts(
   manager: EntityManager, requestId: string, reported?: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const rows = await manager.query(
-    `SELECT r.report_mode,r.description,r.reporter_name,r.reporter_contact_phone,r.reporter_declared_danger,r.needs_rescue,r.needs_relief_supplies,
+    `SELECT r.report_mode,r.description,r.relief_items_text,r.reporter_name,r.reporter_contact_phone,r.reporter_declared_danger,r.needs_rescue,r.needs_relief_supplies,
             r.campaign_id,r.incident_category_code,s.people_affected,s.children_count,s.elderly_count,s.location_source,
             s.location_accuracy_m,s.location_captured_at,ST_X(s.location::geometry) AS longitude,
             ST_Y(s.location::geometry) AS latitude,s.reporter_relationship,s.beneficiary_contact_phone,
@@ -119,7 +119,7 @@ export async function approvedFacts(
   if (!row) throw new AppError('INTERNAL_ERROR', { status: 500 });
   const facts: Record<string, unknown> = {
     report_mode: row.report_mode, incident_category_code: row.incident_category_code,
-    description: row.description, reporter_name: row.reporter_name, reporter_contact_phone: row.reporter_contact_phone,
+    description: row.description, relief_items_text: row.relief_items_text ?? null, reporter_name: row.reporter_name, reporter_contact_phone: row.reporter_contact_phone,
     reporter_declared_danger: row.reporter_declared_danger, needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
     campaign_id: row.campaign_id, people_affected: row.people_affected, children_count: row.children_count, elderly_count: row.elderly_count,
     location: { type: 'Point', coordinates: [Number(row.longitude), Number(row.latitude)], source: row.location_source,
@@ -131,7 +131,7 @@ export async function approvedFacts(
     contactability: row.contactability, household_reference_note: row.household_reference_note,
   };
   if (reported) {
-    for (const field of ['description', 'reporter_declared_danger', 'needs_rescue', 'needs_relief_supplies', 'people_affected', 'children_count', 'elderly_count', 'household_reference_note']) {
+    for (const field of ['description', 'relief_items_text', 'reporter_declared_danger', 'needs_rescue', 'needs_relief_supplies', 'people_affected', 'children_count', 'elderly_count', 'household_reference_note']) {
       if (Object.hasOwn(reported, field)) facts[field] = reported[field];
     }
     if (reported.location !== undefined) facts.location = reported.location;

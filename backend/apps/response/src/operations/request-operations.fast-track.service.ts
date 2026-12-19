@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import { AppError } from '@c48/technical/errors/errors';
 import type { IdempotentResult } from '@c48/technical/idempotency/idempotency';
+import { enqueueAiAdvisory } from '../ai/ai-advisory-input';
 import { aiPriorityAdvisory, currentAiAdvisory } from '../ai/ai-priority-advisory';
 import { ReporterSessionService } from '../requests/reporter-session';
 import type { FastTrackRequestDto } from './request-operations.dto';
@@ -44,7 +45,7 @@ export class RequestOperationsFastTrackService {
         if (!subject) throw new AppError('INTERNAL_ERROR', { status: 500 });
         const count = (value: unknown) => (value == null ? null : Number(value));
         const facts = {
-          incidentCategoryCode: row.incident_category_code, description: row.description,
+          incidentCategoryCode: row.incident_category_code, description: row.description, reliefItemsText: row.relief_items_text,
           reporterDeclaredDanger: row.reporter_declared_danger, peopleAffected: count(subject.people_affected),
           childrenCount: count(subject.children_count), elderlyCount: count(subject.elderly_count),
           needsRescue: row.needs_rescue, needsReliefSupplies: row.needs_relief_supplies,
@@ -62,7 +63,7 @@ export class RequestOperationsFastTrackService {
           pendingSupplement: await hasPendingSupplement(manager, row.id),
           possibleDuplicate: await hasPossibleDuplicate(manager, row.id, session.grants),
         });
-        if (!assessment.eligible) {
+        if (!assessment.eligible || !assessment.suggested_priority) {
           throw new AppError('FAST_TRACK_NOT_ELIGIBLE', { status: 409, details: { blockers: assessment.blockers } });
         }
         if (assessment.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED') && !note) {
@@ -112,6 +113,7 @@ export class RequestOperationsFastTrackService {
         ) as [Array<{ id: string; status: string; version: number; priority: string; priority_basis: string; verification_revision: string }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
         const next = updated[0]!;
+        if (split) await enqueueAiAdvisory(manager, row.id);
         await this.persistence.notifyReporter(manager, row.reporter_user_id, row.id, Number(next.version), 'REQUEST_STATUS_CHANGED', 'REQUEST_TRIAGED');
         return {
           status: 200,

@@ -232,7 +232,7 @@ export class TrackingService {
             throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
               userMessage: 'Không thể bỏ nhu cầu hiện có hoặc thêm lại nhu cầu đã tách.' });
         }
-        if (dto.relief_items_text != null && (!dto.needs_relief_supplies || row.needs_relief_supplies))
+        if (dto.relief_items_text != null && !(dto.needs_relief_supplies ?? row.needs_relief_supplies))
           throw invalidField('relief_items_text', 'VALIDATION_FAILED');
         const nextNeedsRescue = dto.needs_rescue ?? row.needs_rescue;
         const nextNeedsRelief = dto.needs_relief_supplies ?? row.needs_relief_supplies;

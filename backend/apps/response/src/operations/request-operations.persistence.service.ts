@@ -14,7 +14,7 @@ export class RequestOperationsPersistenceService {
   ): Promise<OperationRequestRow> {
     const rows = await queryable.query(
       `SELECT id,dispatch_code,COALESCE(dispatch_code,tracking_code) AS tracking_code,tracking_secret_hash,reporter_user_id,reporter_name,reporter_contact_phone,source_ip_hash,report_mode,
-              status,version,review_lane,received_at,verifying_since,campaign_id,campaign_match_state,campaign_candidate_ids,description,
+              status,version,review_lane,received_at,verifying_since,campaign_id,campaign_match_state,campaign_candidate_ids,description,relief_items_text,
               reporter_declared_danger,needs_rescue,needs_relief_supplies,priority,priority_basis,work_cycle,canonical_request_id,attribution_locked_at,incident_category_code
          FROM assistance_request WHERE id=$1${lock ? ' FOR UPDATE' : ''}`,
       [requestId],

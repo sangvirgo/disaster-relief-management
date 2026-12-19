@@ -27,9 +27,9 @@ describe('advisory input identity and review', () => {
     expect(isAiAdvisoryFresh({ input_hash: a, request_version: 4 }, facts, 2)).toBe(false);
   });
 
-  it('keeps an advisory made with an earlier prompt version while the facts are unchanged', () => {
+  it('marks an advisory made with an earlier rubric stale', () => {
     const older = { input_hash: aiAssessmentHash(facts, 4, 1, 'v23'), request_version: 4 };
-    expect(isAiAdvisoryFresh(older, facts, 1)).toBe(true);
+    expect(isAiAdvisoryFresh(older, facts, 1)).toBe(false);
     expect(isAiAdvisoryFresh(older, { ...facts, peopleAffected: 20 }, 1)).toBe(false);
   });
 
@@ -43,7 +43,7 @@ describe('advisory input identity and review', () => {
     await enqueueAiAdvisory({ query } as never, 'request');
     expect(query.mock.calls[1]?.[0]).toContain('INSERT INTO ai_advisory');
     expect(query.mock.calls[1]?.[0]).toContain("$7,'v5'");
-    expect((query.mock.calls[1] as unknown as [string, unknown[]])[1][6]).toBe('v28');
+    expect((query.mock.calls[1] as unknown as [string, unknown[]])[1][6]).toBe('v29');
     expect((query.mock.calls[1] as unknown as [string, unknown[]])[1].slice(0, 3)).toEqual(['request', 4, aiAssessmentHash(facts, 4, 1)]);
   });
 

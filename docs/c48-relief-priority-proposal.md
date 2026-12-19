@@ -1,6 +1,6 @@
 # Proposal: score relief SOS priority independently of rescue
 
-**Status** · Agreed design for the Reliva demo, not implemented (2026-12-19). Weights and cases are test material, not validated for field triage. The first draft was revised after a code review; section 10 lists what changed.
+**Status** · Applied in the Reliva demo implementation (2026-12-19). Weights and cases are test material, not validated for field triage. The first draft was revised after a code review; section 10 lists what changed.
 
 ## Agreed decisions (2026-12-19)
 
@@ -251,3 +251,12 @@ A live Gemini run of R01–R14 and these 8 cases has not been done.
 - `backend/apps/logistics/src/need-extraction/need-extraction-sweep.service.ts`: alias mapping without Gemini.
 - `backend/packages/technical/src/text/stated-supply-categories.ts`: the relief rule pass.
 - `frontend/web/src/features/coordinator/Coordinator.tsx`: the goods text in the queue row and the detail.
+
+
+## 12. Implementation and rollout
+
+Response uses prompt v29 and input schema v7. Open requests with earlier advisories can be reassessed by the existing backfill. Verification accepts optional corrections to the description and goods text. Coordinators retain control of official priority and dispatch.
+
+The Logistics migration `AddNeedExtractionRevision1797632000000` adds a nullable revision to the sweep log. Response sends an opaque revision derived from the approved report revision and current validated item lines. When it changes, the sweep may replace untouched estimates it generated previously. Coordinator-edited, confirmed and declared needs are preserved. The Logistics catalog, norms and stock remain in Logistics.
+
+The R01–R14 scoring cases use synthetic facts. A live model benchmark and field validation remain outstanding.

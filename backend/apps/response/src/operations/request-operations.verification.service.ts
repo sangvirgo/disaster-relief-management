@@ -14,6 +14,7 @@ import { RequestOperationsPersistenceService } from './request-operations.persis
 import { hasPendingSupplement, latestMaterialFactEventId, validConcurrence, validateSourceRefs, approvedFacts as loadApprovedFacts } from './request-operations.verification.helpers';
 import type { OperationRequestRow } from './request-operations.types';
 import { assertRequestPermission, canAccessRequest } from '../requests/request-scope';
+import { enqueueAiAdvisory } from '../ai/ai-advisory-input';
 import { correctRequestNeeds, hasBothNeeds, splitRequestNeed, splitRequestView } from './request-need-split';
 @Injectable()
 export class RequestOperationsVerificationService {
@@ -113,6 +114,13 @@ export class RequestOperationsVerificationService {
         }
         // Rescue and relief are separate flows: a report that asks for both keeps the rescue part and the goods move to a child SOS.
         const needs = await correctRequestNeeds(manager, this.persistence, row, dto.need, session.userId);
+        const description = dto.description === undefined ? row.description : dto.description;
+        const goods = needs.needs_relief_supplies ? (dto.relief_items_text === undefined ? row.relief_items_text : dto.relief_items_text) : null;
+        const textChanged = description !== row.description || (goods ?? null) !== (row.relief_items_text ?? null);
+        if (textChanged) {
+          await manager.query('UPDATE assistance_request SET description=$2,relief_items_text=$3 WHERE id=$1',
+            [row.id, description, goods ?? null]);
+        }
         const split = hasBothNeeds(needs)
           ? await splitRequestNeed(manager, this.persistence, row.id, 'RELIEF', { basis: dto.basis, reviewerUserId: session.userId, concurringUserId })
           : null;
@@ -135,6 +143,9 @@ export class RequestOperationsVerificationService {
           [row.id, dto.expected_version, eventId],
         ) as [Array<{ id: string; status: string; version: number; verification_revision: string }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
+        if (textChanged || split || needs.needs_rescue !== row.needs_rescue || needs.needs_relief_supplies !== row.needs_relief_supplies) {
+          await enqueueAiAdvisory(manager, row.id);
+        }
         await this.persistence.notifyReporter(manager, row.reporter_user_id, row.id, Number(updated[0]!.version), 'REQUEST_STATUS_CHANGED', 'REQUEST_VERIFIED');
         return { status: 200, value: { id: row.id, status: updated[0]!.status, version: Number(updated[0]!.version), verification_revision: updated[0]!.verification_revision, decision_id: decision.id, ...(split ? { split_request: split } : {}) }, resource: { type: 'verification_decision', id: decision.id } };
       },

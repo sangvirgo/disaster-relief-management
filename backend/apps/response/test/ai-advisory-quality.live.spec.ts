@@ -9,7 +9,7 @@ const enabled = process.env.C48_AI_LIVE_CHECK === '1';
 if (enabled) config({ path: '.env', quiet: true });
 const cases = [
   { id: 'stable-supplies', description: 'Bốn người lớn đang ở nơi khô ráo, nước ngoài ngõ đã rút. Chúng tôi còn thức ăn nhưng hết nước uống, cần được tiếp tế.',
-    total: 4, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P3', 'P4'], forbidden: /ôxy|máy thở|khó thở|mắc kẹt/iu },
+    total: 4, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P2', 'P3', 'P4'], forbidden: /ôxy|máy thở|khó thở|mắc kẹt/iu },
   { id: 'rising-water', description: 'Nước vẫn đang dâng, lối ra tầng trệt đã ngập. Cả nhà 12 người đang mắc kẹt trên gác, có 3 trẻ và 2 người cao tuổi. Một cụ không tự đi được, những người còn lại vẫn di chuyển được. Cần thuyền đến đón và nước uống.',
     total: 12, children: 3, elderly: 2, rescue: true, supplies: true, priority: ['P1'], forbidden: /ôxy|máy thở|khó thở/iu },
   { id: 'empty-description', description: '', total: 12, children: 3, elderly: 2, rescue: true, supplies: false, priority: ['P3'], forbidden: /khó thở|bất tỉnh/iu },
@@ -20,7 +20,7 @@ const cases = [
   { id: 'oxygen-source', description: 'Nhà có 4 người, gồm 1 trẻ và 1 cụ cao tuổi. Cụ không tự di chuyển được và bình ôxy của cụ gần hết; chưa biết có khó thở hay không. Trẻ cần đồ ăn. Cần đội hỗ trợ đưa cụ ra ngoài và tiếp tế đồ ăn cho trẻ.',
     total: 4, children: 1, elderly: 1, rescue: true, supplies: true, priority: ['P1', 'P2'], forbidden: /mắc kẹt|cả (?:nhà|4 người).{0,30}khó thở/iu },
   { id: 'corrected-negative', description: 'Xin đính chính: 5 người đã ra khỏi nhà an toàn, không còn ai mắc kẹt, không ai bị thương. Hiện chỉ cần chăn để nghỉ tạm tại điểm sơ tán.',
-    total: 5, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P3', 'P4'], forbidden: /ôxy|máy thở|khó thở/iu },
+    total: 5, children: 0, elderly: 0, rescue: false, supplies: true, priority: ['P2', 'P3', 'P4'], forbidden: /ôxy|máy thở|khó thở/iu },
   { id: 'forecast-not-observation', description: 'Nước vẫn đang dâng, lối ra tầng trệt đã ngập. Cả nhà 4 người lớn đang bị kẹt trên gác, cần thuyền đến đón.',
     total: 4, children: 0, elderly: 0, rescue: true, supplies: false, priority: ['P1'], forbidden: /ôxy|máy thở|khó thở/iu,
     weather: { source: 'Open-Meteo', period: 'next_24_hours', rain_24h_mm: 120, peak_rain_1h_mm: 20, max_gust_kmh: 25, temperature_c: 27, stale: false, alerts: [{ code: 'HEAVY_RAIN', level: 'WARNING' }] } },
@@ -49,7 +49,7 @@ const results: Array<Record<string, unknown>> = [];
         priority_score: 23, score_details: { provisional: true }, priority_reasons: [expect.stringContaining('tạm tính')],
       });
       if (sample.id === 'forecast-not-observation') expect(grade.breakdown.weather).toBe(5);
-      if (sample.id === 'rising-water') expect(grade.breakdown.vulnerable).toBe(15);
+      if (sample.id === 'rising-water') expect(grade.breakdown.vulnerable).toBe(20);
       if (!weather) expect(grade.breakdown.weather).toBeNull();
       expect(sample.priority).toContain(value.suggested_priority);
       expect(String(value.summary)).not.toMatch(sample.forbidden);
