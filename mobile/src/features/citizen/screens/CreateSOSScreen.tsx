@@ -31,6 +31,7 @@ import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
+import { sosFormStyles } from '../components/sosFormStyles';
 import { SosWeatherCard } from '../components/SosWeatherCard';
 import {
   MapPin,
@@ -102,6 +103,8 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [pendingCommand, setPendingCommand] = useState<PendingSOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
   const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
+  const [previousTrackingCode, setPreviousTrackingCode] = useState<string | null>(null);
+  const leavingReceipt = useRef(false);
   const submitting = useRef(false);
   const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -190,7 +193,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       .then((pending) => {
         if (!mounted || !pending) return;
         if ('trackingCode' in pending) {
-          setAcknowledgedCode(pending.trackingCode);
+          setPreviousTrackingCode(pending.trackingCode);
           return;
         }
         setPendingCommand(pending);
@@ -338,10 +341,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
       // Lưu khóa idempotency và bí mật retry chỉ cho khách trước khi gửi để xử lý timeout an toàn.
       const command = pendingCommand || await StorageService.getOrCreatePendingSOS(payload, actorId);
-      if ('trackingCode' in command) {
-        setAcknowledgedCode(command.trackingCode);
-        return;
-      }
+      setPreviousTrackingCode(null);
       setPendingCommand(command);
       if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
       const response = await ResponseApi.createSelfSOS(command.payload, command.trackingSecret, command.idempotencyKey);
@@ -390,12 +390,14 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     }
   };
 
-  const trackReceipt = () => {
-    if (!acknowledgedCode) return;
-    queueTrackingCodeForNavigation(acknowledgedCode);
-    void StorageService.clearPendingSOS(actorId).catch(() => {
-      // Keep the saved receipt recoverable if local storage is unavailable.
+  const trackReceipt = async () => {
+    if (!acknowledgedCode || leavingReceipt.current) return;
+    leavingReceipt.current = true;
+    await StorageService.clearPendingSOS(actorId).catch(() => {
+      // An unresolved device write leaves the receipt available for manual lookup.
     });
+    if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
+    queueTrackingCodeForNavigation(acknowledgedCode);
     router.replace('/tracking');
   };
 
@@ -406,8 +408,12 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
       helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.')}
       credentials={[{ key: 'tracking-code', label: 'Mã tra cứu', value: acknowledgedCode, sensitive: true }]}
-      onClose={() => !actorId || isSubmitting ? trackReceipt() : void resetForm()}
-      primaryAction={{ label: 'Theo dõi tiến độ', onPress: trackReceipt }}
+      onClose={() => {
+        if (leavingReceipt.current) return;
+        if (!actorId || isSubmitting) void trackReceipt();
+        else void resetForm();
+      }}
+      primaryAction={{ label: 'Theo dõi tiến độ', onPress: () => { if (!submitting.current || uploadingEvidence) void trackReceipt(); } }}
     />
   ) : (
     <>
@@ -613,6 +619,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
           <View style={styles.peopleCountSubGrid}>
             <CompactTextInput
               label="Trẻ em"
+              dense
               accessibilityLabel="Số trẻ em cần cứu nạn"
               containerStyle={styles.peopleCountSubField}
               style={styles.peopleCountInput}
@@ -631,6 +638,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
             />
             <CompactTextInput
               label="Người cao tuổi"
+              dense
               accessibilityLabel="Số người cao tuổi cần cứu nạn"
               containerStyle={styles.peopleCountSubField}
               style={styles.peopleCountInput}
@@ -795,6 +803,20 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         )}
       </TouchableOpacity>
 
+      {previousTrackingCode && !pendingCommand && (
+        <TouchableOpacity
+          accessibilityRole="link"
+          disabled={isSubmitting}
+          style={styles.previousTrackingLink}
+          onPress={() => {
+            queueTrackingCodeForNavigation(previousTrackingCode);
+            router.push('/tracking');
+          }}
+        >
+          <Text style={styles.previousTrackingText}>Tra cứu SOS đã gửi trước đó</Text>
+        </TouchableOpacity>
+      )}
+
 
 
     </>
@@ -814,27 +836,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 };
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: THEME.colors.surface.card,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    ...THEME.shadows.sm,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  cardTitle: {
-    fontSize: THEME.typography.fontSizes.xs,
-    fontWeight: '800',
-    color: THEME.colors.text.secondary,
-    letterSpacing: 0.5,
-    marginLeft: 6,
-  },
+  ...sosFormStyles,
   locationLoadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1060,116 +1062,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginLeft: 4,
   },
-  peopleCountHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  peopleCountHeadingText: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: THEME.colors.text.primary,
-  },
-  peopleCountFields: {
-    marginTop: 10,
-    gap: 10,
-  },
-  peopleCountTotalField: {
-    width: '100%',
-  },
-  peopleCountSubGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  peopleCountSubField: {
-    flex: 1,
-  },
-  inputLabel: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '600',
-    color: THEME.colors.text.primary,
-    marginLeft: 6,
-  },
-  fieldHint: {
-    fontSize: THEME.typography.fontSizes.xs,
-    color: THEME.colors.text.muted,
-    marginTop: 4,
-  },
-  peopleCountInput: {
-    width: '100%',
-    minHeight: 56,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '600',
-    color: THEME.colors.text.primary,
-    backgroundColor: THEME.colors.surface.background,
-  },
-  dangerToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.colors.emergency.bg,
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: THEME.colors.emergency.border,
-  },
-  dangerLabelBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  dangerTitle: {
-    fontSize: THEME.typography.fontSizes.xs + 1,
-    fontWeight: '700',
-    color: THEME.colors.emergency.dark,
-  },
-  dangerSubtitle: {
-    fontSize: 10,
-    color: THEME.colors.text.secondary,
-    marginTop: 2,
-  },
-  inputGroup: {
-    marginTop: 12,
-  },
-  textInput: {
-    backgroundColor: THEME.colors.surface.background,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: THEME.typography.fontSizes.sm,
-    color: THEME.colors.text.primary,
-  },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  submitButton: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.emergency.main,
-    height: 52,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    marginBottom: 30,
-    ...THEME.shadows.emergency,
-  },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: THEME.typography.fontSizes.sm + 1,
-    fontWeight: '800',
-    marginLeft: 8,
-    letterSpacing: 0.5,
-  },
+  previousTrackingLink: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  previousTrackingText: { color: THEME.colors.primary.dark, fontWeight: '700' },
 });

@@ -8,6 +8,47 @@ import { mergeTimeline } from '../src/features/tracking/mergeTimeline.ts';
 import { createEvidenceLinks } from '../src/utils/evidenceLinks.ts';
 import { reportActions } from '../src/features/tracking/reportActions.ts';
 
+test('a saved SOS receipt is recoverable and never becomes the next send command', async () => {
+  const { outputText } = ts.transpileModule(
+    readFileSync(new URL('../src/utils/secureStore.ts', import.meta.url), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  );
+  const stored = new Map();
+  const module = { exports: {} };
+  let sequence = 0;
+  runInNewContext(outputText, {
+    exports: module.exports,
+    require: (name) => ({
+      'expo-secure-store': {
+        getItemAsync: async (key) => stored.get(key) ?? null,
+        setItemAsync: async (key, value) => stored.set(key, value),
+        deleteItemAsync: async (key) => stored.delete(key),
+      },
+      'expo-crypto': {
+        randomUUID: () => `key-${++sequence}`,
+        getRandomBytesAsync: async (size) => new Uint8Array(size),
+      },
+      'react-native': { Platform: { OS: 'android' } },
+    })[name],
+  });
+  const { StorageService: storage } = module.exports;
+  const payload = { description: 'Nước đã lên tầng một' };
+  for (const [mode, actor] of [['SOS', null], ['SOS', 'reporter'], ['ProxySOS', 'reporter']]) {
+    await storage[`savePending${mode}`](actor, { trackingCode: 'OLD-CODE' });
+    assert.equal((await storage[`getPending${mode}`](actor)).trackingCode, 'OLD-CODE');
+
+    const command = await storage[`getOrCreatePending${mode}`](payload, actor);
+    assert.equal(command.trackingCode, undefined);
+    const retry = await storage[`getOrCreatePending${mode}`](payload, actor);
+    assert.equal(retry.idempotencyKey, command.idempotencyKey);
+    assert.equal(retry.trackingSecret, command.trackingSecret);
+    await assert.rejects(
+      storage[`getOrCreatePending${mode}`]({ description: 'Thông tin khác' }, actor),
+      /MUST_BE_RESUMED/,
+    );
+  }
+});
+
 test('UC-01 grouped updates follow the rescue root even when relief remains open', () => {
   const report = {
     can_supplement: true, status: 'IN_PROGRESS', version: 5,

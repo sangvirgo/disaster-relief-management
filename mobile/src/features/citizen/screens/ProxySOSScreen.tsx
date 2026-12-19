@@ -22,7 +22,7 @@ import type { SingleChoiceOption } from '../../../components/common/SingleChoice
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { useAuthStore } from '../../../store/authStore';
-import { INCIDENT_CATEGORIES, CONTACTABILITY_LABELS } from '../../../constants/labels';
+import { INCIDENT_CATEGORIES } from '../../../constants/labels';
 import { IncidentCategoryCode, CreateProxySOSPayload, GeoLocation } from '../../../types/api';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -32,9 +32,13 @@ import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidati
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
+import { sosFormStyles } from '../components/sosFormStyles';
 import { SosWeatherCard } from '../components/SosWeatherCard';
 import {
   Users,
+  AlertTriangle,
+  FileText,
+  Phone,
   MapPin,
   Send,
   AlertCircle,
@@ -46,6 +50,12 @@ import {
   Check,
   X,
 } from 'lucide-react-native';
+
+const CONTACT_OPTIONS = {
+  REACHABLE: 'Liên lạc được',
+  UNREACHABLE: 'Mất sóng / hết pin',
+  UNKNOWN: 'Chưa rõ',
+} as const;
 
 type SituationPickerMode = 'date' | 'time';
 
@@ -124,6 +134,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [pendingCommand, setPendingCommand] = useState<PendingProxySOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
   const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
+  const [previousTrackingCode, setPreviousTrackingCode] = useState<string | null>(null);
+  const leavingReceipt = useRef(false);
   const submitting = useRef(false);
   const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -196,7 +208,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       .then((pending) => {
         if (!mounted || !pending) return;
         if ('trackingCode' in pending) {
-          setAcknowledgedCode(pending.trackingCode);
+          setPreviousTrackingCode(pending.trackingCode);
           return;
         }
         setPendingCommand(pending);
@@ -430,10 +442,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       };
 
       const command = pendingCommand || await StorageService.getOrCreatePendingProxySOS(payload, actorId);
-      if ('trackingCode' in command) {
-        setAcknowledgedCode(command.trackingCode);
-        return;
-      }
+      setPreviousTrackingCode(null);
       setPendingCommand(command);
       if (useAuthStore.getState().user?.id !== actorId) return;
       const response = await ResponseApi.createProxySOS(command.payload, command.idempotencyKey);
@@ -481,12 +490,14 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     }
   };
 
-  const trackReceipt = () => {
-    if (!acknowledgedCode) return;
-    queueTrackingCodeForNavigation(acknowledgedCode);
-    void StorageService.clearPendingProxySOS(actorId).catch(() => {
-      // Keep the saved receipt recoverable if local storage is unavailable.
+  const trackReceipt = async () => {
+    if (!acknowledgedCode || leavingReceipt.current) return;
+    leavingReceipt.current = true;
+    await StorageService.clearPendingProxySOS(actorId).catch(() => {
+      // An unresolved device write leaves the receipt available for manual lookup.
     });
+    if ((useAuthStore.getState().user?.id ?? null) !== actorId) return;
+    queueTrackingCodeForNavigation(acknowledgedCode);
     router.replace('/tracking');
   };
 
@@ -497,8 +508,12 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
       helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.')}
       credentials={[{ key: 'tracking-code', label: 'Mã tra cứu', value: acknowledgedCode, sensitive: true }]}
-      onClose={() => isSubmitting ? trackReceipt() : void resetForm()}
-      primaryAction={{ label: 'Theo dõi tiến độ', onPress: trackReceipt }}
+      onClose={() => {
+        if (leavingReceipt.current) return;
+        if (isSubmitting) void trackReceipt();
+        else void resetForm();
+      }}
+      primaryAction={{ label: 'Theo dõi tiến độ', onPress: () => { if (!submitting.current || uploadingEvidence) void trackReceipt(); } }}
     />
   ) : (
     <>
@@ -524,23 +539,20 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       ) : null}
 
       <View pointerEvents={pendingCommand || restoringPending ? 'none' : 'auto'}>
-      <View style={styles.noticeBox}>
-        <Clock size={18} color={THEME.colors.primary.main} />
-        <Text style={styles.noticeText}>
-          Lưu ý: Tọa độ cứu hộ phải là vị trí của HỘ GIA ĐÌNH NGƯỜI THÂN đang gặp nạn, không phải vị trí hiện tại của bạn.
-        </Text>
-      </View>
-
       {/* 1. VỊ TRÍ HỘ GIA ĐÌNH GẶP NẠN */}
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <MapPin size={20} color={THEME.colors.primary.main} />
-          <Text style={styles.cardTitle}>VỊ TRÍ HỘ GIA ĐÌNH NẠN NHÂN <RequiredAsterisk /></Text>
-          <View style={styles.sourceBadge}>
-            <Text style={styles.sourceBadgeText}>Ghim bản đồ</Text>
-          </View>
+          <MapPin size={20} color={THEME.colors.emergency.main} />
+          <Text style={styles.cardTitle}>VỊ TRÍ NGƯỜI THÂN <RequiredAsterisk /></Text>
         </View>
 
+        <Text style={styles.locationHint}>Ghim nơi người thân đang gặp nạn.</Text>
+        {householdLocation && (
+          <View style={styles.selectedCoordsBox}>
+            <Check size={16} color={THEME.colors.success.dark} />
+            <Text style={styles.selectedCoordsText}>Đã xác nhận vị trí trên bản đồ</Text>
+          </View>
+        )}
         {/* Nút mở bản đồ ghim vị trí */}
         <TouchableOpacity
           style={styles.openMapBtn}
@@ -549,18 +561,11 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             setIsMapModalVisible(true);
           }}
           activeOpacity={0.85}
+          accessibilityRole="button"
         >
-          <Map size={18} color="#FFFFFF" />
-          <Text style={styles.openMapBtnText}>Ghim vị trí trên bản đồ tương tác</Text>
+          <Map size={18} color={THEME.colors.emergency.main} />
+          <Text style={styles.openMapBtnText}>{householdLocation ? 'Đổi vị trí đã ghim' : 'Ghim vị trí trên bản đồ'}</Text>
         </TouchableOpacity>
-
-        {/* Khung hiển thị trạng thái vị trí đã ghim */}
-        <View style={styles.selectedCoordsBox}>
-          <Text style={styles.selectedCoordsTitle}>Vị trí hộ gia đình:</Text>
-          <Text style={styles.selectedCoordsText}>
-            {householdLocation ? 'Đã xác nhận vị trí trên bản đồ' : 'Chưa xác nhận vị trí hộ gia đình'}
-          </Text>
-        </View>
 
         <View style={styles.inputGroup}>
           <CompactTextInput
@@ -704,16 +709,187 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         />
       </View>
 
-      {/* 3. MỐI QUAN HỆ & TÌNH TRẠNG LIÊN LẠC */}
+      {/* 3. MÔ TẢ HIỆN TRƯỜNG */}
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <Users size={20} color={THEME.colors.primary.main} />
-          <Text style={styles.cardTitle}>THÔNG TIN NGƯỜI THÂN</Text>
+          <FileText size={18} color={THEME.colors.text.secondary} />
+          <Text style={styles.cardTitle}>MÔ TẢ CHI TIẾT HIỆN TRƯỜNG</Text>
+        </View>
+        <CompactTextInput
+          label="Tình hình hiện tại"
+          accessibilityLabel="Mô tả chi tiết hiện trường"
+          style={[styles.textInput, styles.textArea]}
+          placeholder="Ví dụ: Nước đã lên tới tầng một, gia đình đang mắc kẹt trên tầng hai. Tin nhận lúc 14 giờ."
+          placeholderTextColor={THEME.colors.text.muted}
+          value={description}
+          onChangeText={(value) => {
+            setDescription(value);
+            setFormErrors((current) => ({ ...current, description: descriptionError(value) }));
+          }}
+          onBlur={() => {
+            setFormErrors((current) => ({ ...current, description: descriptionError(description) }));
+          }}
+          multiline={true}
+          numberOfLines={4}
+          maxLength={2001}
+        />
+        <FormFieldError message={formErrors.description} />
+      </View>
+
+      {/* SỐ NGƯỜI VÀ NHU CẦU HỖ TRỢ */}
+      <View style={styles.card}>
+        <View style={styles.peopleCountHeading}>
+          <Users size={18} color={THEME.colors.text.secondary} />
+          <Text style={styles.peopleCountHeadingText}>Số người cần hỗ trợ</Text>
+        </View>
+        <View style={styles.peopleCountFields}>
+          <CompactTextInput
+            label="Tổng số người"
+            accessibilityLabel="Tổng số người cần hỗ trợ"
+            containerStyle={styles.peopleCountTotalField}
+            style={styles.peopleCountInput}
+            value={peopleAffected}
+            onChangeText={(value) => {
+              setPeopleAffected(value);
+              setFormErrors((current) => ({
+                ...current,
+                peopleAffected: headcountError(value),
+                vulnerableCounts: vulnerableCountsError(childrenCount, elderlyCount, value),
+              }));
+            }}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder="Chưa rõ"
+            placeholderTextColor={THEME.colors.text.muted}
+          />
+          <View style={styles.peopleCountSubGrid}>
+            <CompactTextInput
+              label="Trẻ em"
+              dense
+              accessibilityLabel="Số trẻ em cần hỗ trợ"
+              containerStyle={styles.peopleCountSubField}
+              style={styles.peopleCountInput}
+              value={childrenCount}
+              onChangeText={(value) => {
+                setChildrenCount(value);
+                setFormErrors((current) => ({
+                  ...current,
+                  vulnerableCounts: vulnerableCountsError(value, elderlyCount, peopleAffected),
+                }));
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="Chưa rõ"
+              placeholderTextColor={THEME.colors.text.muted}
+            />
+            <CompactTextInput
+              label="Người cao tuổi"
+              dense
+              accessibilityLabel="Số người cao tuổi cần hỗ trợ"
+              containerStyle={styles.peopleCountSubField}
+              style={styles.peopleCountInput}
+              value={elderlyCount}
+              onChangeText={(value) => {
+                setElderlyCount(value);
+                setFormErrors((current) => ({
+                  ...current,
+                  vulnerableCounts: vulnerableCountsError(childrenCount, value, peopleAffected),
+                }));
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="Chưa rõ"
+              placeholderTextColor={THEME.colors.text.muted}
+            />
+          </View>
+        </View>
+        <FormFieldError message={formErrors.peopleAffected} />
+        <FormFieldError message={formErrors.vulnerableCounts} />
+
+        <Text style={styles.inputLabel}>Chọn ít nhất một nhu cầu hỗ trợ <RequiredAsterisk /></Text>
+        <View style={styles.dangerToggleRow}>
+          <View style={styles.dangerLabelBox}>
+            <AlertTriangle size={20} color={THEME.colors.emergency.main} />
+            <View style={{ marginLeft: 8, flex: 1 }}>
+              <Text style={styles.dangerTitle}>Cần đội cứu hộ</Text>
+            </View>
+          </View>
+          <Switch value={needsRescue} onValueChange={(value) => {
+            setNeedsRescue(value);
+            setFormErrors((current) => ({
+              ...current,
+              needs: !value && !needsRelief ? 'Chọn ít nhất một nhu cầu hỗ trợ.' : undefined,
+            }));
+          }} />
+        </View>
+
+        <View style={styles.dangerToggleRow}>
+          <View style={styles.dangerLabelBox}>
+            <AlertCircle size={20} color={THEME.colors.primary.main} />
+            <View style={{ marginLeft: 8, flex: 1 }}>
+              <Text style={styles.dangerTitle}>Cần hàng cứu trợ</Text>
+            </View>
+          </View>
+          <Switch value={needsRelief} onValueChange={(value) => {
+            setNeedsRelief(value);
+            setFormErrors((current) => ({
+              ...current,
+              needs: !value && !needsRescue ? 'Chọn ít nhất một nhu cầu hỗ trợ.' : undefined,
+            }));
+          }} />
+        </View>
+        <FormFieldError message={formErrors.needs} />
+
+        {needsRelief ? (
+          <View style={styles.inputGroup}>
+            <CompactTextInput
+              label="Nhu yếu phẩm cần hỗ trợ"
+              style={[styles.textInput, styles.textArea]}
+              value={reliefItemsText}
+              onChangeText={(value) => {
+                setReliefItemsText(value);
+                setFormErrors((current) => ({ ...current, reliefItemsText: reliefItemsError(value) }));
+              }}
+              placeholder="Ví dụ: nước sạch, thức ăn, thuốc men"
+              placeholderTextColor={THEME.colors.text.muted}
+              maxLength={501}
+              multiline
+              numberOfLines={3}
+              editable={!pendingCommand && !restoringPending}
+            />
+            <FormFieldError message={formErrors.reliefItemsText} />
+            <Text style={styles.fieldHint}>Chỉ mô tả loại hàng cần thiết; không nhập số lượng hàng hóa.</Text>
+          </View>
+        ) : null}
+
+        {/* Nút bật cờ nguy hiểm tính mạng */}
+        <View style={styles.dangerToggleRow}>
+          <View style={styles.dangerLabelBox}>
+            <AlertTriangle size={20} color={THEME.colors.emergency.main} />
+            <View style={{ marginLeft: 8, flex: 1 }}>
+              <Text style={styles.dangerTitle}>Nguy cơ đe dọa tính mạng tức thời</Text>
+              <Text style={styles.dangerSubtitle}>Nước dâng nóc nhà, chấn thương nặng, sạt lở sát vách</Text>
+            </View>
+          </View>
+          <Switch
+            value={declaredDanger}
+            onValueChange={setDeclaredDanger}
+            trackColor={{ false: '#CBD5E1', true: THEME.colors.emergency.light }}
+            thumbColor={declaredDanger ? THEME.colors.emergency.main : '#FFFFFF'}
+          />
+        </View>
+      </View>
+
+      {/* NGUỒN TIN VÀ MỐI QUAN HỆ */}
+      <View style={styles.card}>
+        <View style={styles.cardHeaderRow}>
+          <Clock size={18} color={THEME.colors.text.secondary} />
+          <Text style={styles.cardTitle}>NGUỒN TIN VÀ MỐI QUAN HỆ</Text>
         </View>
 
         <View style={styles.inputGroup}>
           <CompactTextInput
-            label="Mối quan hệ với người cần hỗ trợ (nếu biết)"
+            label="Mối quan hệ (nếu biết)"
             style={styles.textInput}
             value={relationship}
             onChangeText={(value) => {
@@ -729,7 +905,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
         <View style={styles.inputGroup}>
           <CompactTextInput
-            label="Nguồn nhận thông tin (nếu biết)"
+            label="Nguồn thông tin (nếu biết)"
             style={styles.textInput}
             value={informationSource}
             onChangeText={(value) => {
@@ -793,118 +969,13 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <FormFieldError message={formErrors.lastKnownSituationAt} />
         </View>
 
-        <View style={styles.inputGroup}>
-          <CompactTextInput
-            label="Số người dự kiến trong nhà"
-            style={styles.textInput}
-            value={peopleAffected}
-            onChangeText={(value) => {
-              setPeopleAffected(value);
-              setFormErrors((current) => ({
-                ...current,
-                peopleAffected: headcountError(value),
-                vulnerableCounts: vulnerableCountsError(childrenCount, elderlyCount, value),
-              }));
-            }}
-            placeholder="Để trống nếu chưa rõ"
-            placeholderTextColor={THEME.colors.text.muted}
-            keyboardType="number-pad"
-            maxLength={6}
-          />
-          <FormFieldError message={formErrors.peopleAffected} />
-        </View>
+      </View>
 
-        <View style={styles.inputGroup}>
-          <CompactTextInput
-            label="Trẻ em"
-            style={styles.textInput}
-            value={childrenCount}
-            onChangeText={(value) => {
-              setChildrenCount(value);
-              setFormErrors((current) => ({
-                ...current,
-                vulnerableCounts: vulnerableCountsError(value, elderlyCount, peopleAffected),
-              }));
-            }}
-            placeholder="Để trống nếu chưa rõ"
-            placeholderTextColor={THEME.colors.text.muted}
-            keyboardType="number-pad"
-            maxLength={6}
-          />
+      <View style={styles.card}>
+        <View style={styles.cardHeaderRow}>
+          <Phone size={18} color={THEME.colors.text.secondary} />
+          <Text style={styles.cardTitle}>THÔNG TIN LIÊN LẠC</Text>
         </View>
-
-        <View style={styles.inputGroup}>
-          <CompactTextInput
-            label="Người cao tuổi"
-            style={styles.textInput}
-            value={elderlyCount}
-            onChangeText={(value) => {
-              setElderlyCount(value);
-              setFormErrors((current) => ({
-                ...current,
-                vulnerableCounts: vulnerableCountsError(childrenCount, value, peopleAffected),
-              }));
-            }}
-            placeholder="Để trống nếu chưa rõ"
-            placeholderTextColor={THEME.colors.text.muted}
-            keyboardType="number-pad"
-            maxLength={6}
-          />
-          <FormFieldError message={formErrors.vulnerableCounts} />
-        </View>
-
-        <Text style={styles.inputLabel}>Chọn ít nhất một nhu cầu hỗ trợ <RequiredAsterisk /></Text>
-        <View style={styles.switchRow}>
-          <Text style={styles.inputLabel}>Có nguy cơ đe dọa tính mạng</Text>
-          <Switch value={declaredDanger} onValueChange={setDeclaredDanger} />
-        </View>
-        <View style={styles.switchRow}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={styles.inputLabel}>Cần đội cứu hộ</Text>
-          </View>
-          <Switch value={needsRescue} onValueChange={(value) => {
-            setNeedsRescue(value);
-            setFormErrors((current) => ({
-              ...current,
-              needs: !value && !needsRelief ? 'Chọn ít nhất một nhu cầu hỗ trợ.' : undefined,
-            }));
-          }} />
-        </View>
-        <View style={styles.switchRow}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={styles.inputLabel}>Cần hàng cứu trợ</Text>
-          </View>
-          <Switch value={needsRelief} onValueChange={(value) => {
-            setNeedsRelief(value);
-            setFormErrors((current) => ({
-              ...current,
-              needs: !value && !needsRescue ? 'Chọn ít nhất một nhu cầu hỗ trợ.' : undefined,
-            }));
-          }} />
-        </View>
-        <FormFieldError message={formErrors.needs} />
-
-        {needsRelief ? (
-          <View style={styles.inputGroup}>
-            <CompactTextInput
-              label="Nhu yếu phẩm cần hỗ trợ"
-              style={[styles.textInput, styles.textArea]}
-              value={reliefItemsText}
-              onChangeText={(value) => {
-                setReliefItemsText(value);
-                setFormErrors((current) => ({ ...current, reliefItemsText: reliefItemsError(value) }));
-              }}
-              placeholder="Ví dụ: nước sạch, thức ăn, thuốc men"
-              placeholderTextColor={THEME.colors.text.muted}
-              maxLength={501}
-              multiline
-              numberOfLines={3}
-              editable={!pendingCommand && !restoringPending}
-            />
-            <FormFieldError message={formErrors.reliefItemsText} />
-            <Text style={styles.fieldHint}>Chỉ mô tả loại hàng cần thiết; không nhập số lượng hàng hóa.</Text>
-          </View>
-        ) : null}
 
         <View style={styles.inputGroup}>
           <CompactTextInput
@@ -933,6 +1004,26 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           />
           <FormFieldError message={formErrors.reporterPhone} />
           <Text style={styles.fieldHint}>Điều phối viên có thể gọi số này để xác minh thông tin.</Text>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={styles.contactabilityTitle}>Liên lạc được với người thân?</Text>
+          <View style={styles.contactOptionRow} accessibilityRole="radiogroup">
+            {(['REACHABLE', 'UNREACHABLE', 'UNKNOWN'] as const).map((option) => (
+              <TouchableOpacity
+                key={option}
+                accessibilityRole="radio"
+                aria-checked={contactability === option}
+                disabled={Boolean(pendingCommand) || restoringPending}
+                style={[styles.contactOptBtn, contactability === option && styles.contactOptBtnActive]}
+                onPress={() => setContactability(option)}
+              >
+                <Text style={[styles.contactOptText, contactability === option && styles.contactOptTextActive]}>
+                  {CONTACT_OPTIONS[option]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         <View style={styles.inputGroup}>
@@ -973,7 +1064,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           />
           <FormFieldError message={formErrors.alternateContactName} />
           <CompactTextInput
-            label="Số điện thoại người liên hệ dự phòng"
+            label="Số điện thoại dự phòng"
             style={[styles.textInput, { marginTop: 8 }]}
             placeholder="Số điện thoại người liên hệ dự phòng"
             placeholderTextColor={THEME.colors.text.muted}
@@ -994,45 +1085,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <FormFieldError message={formErrors.alternateContactPhone} />
         </View>
 
-        <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Khả năng liên lạc hiện tại:</Text>
-          <View style={styles.contactOptionRow}>
-            {(['REACHABLE', 'UNREACHABLE', 'UNKNOWN'] as const).map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                style={[styles.contactOptBtn, contactability === opt && styles.contactOptBtnActive]}
-                onPress={() => setContactability(opt)}
-              >
-                <Text style={[styles.contactOptText, contactability === opt && styles.contactOptTextActive]}>
-                  {CONTACTABILITY_LABELS[opt]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      </View>
 
-      {/* 3. MÔ TẢ TÌNH HÌNH */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>MÔ TẢ CHI TIẾT HIỆN TRƯỜNG</Text>
-        <CompactTextInput
-          label="Mô tả chi tiết hiện trường"
-          style={[styles.textInput, styles.textArea]}
-          placeholder="Mô tả đặc điểm ngôi nhà, dấu hiệu nhận biết, lương thực còn lại..."
-          placeholderTextColor={THEME.colors.text.muted}
-          value={description}
-          onChangeText={(value) => {
-            setDescription(value);
-            setFormErrors((current) => ({ ...current, description: descriptionError(value) }));
-          }}
-          onBlur={() => {
-            setFormErrors((current) => ({ ...current, description: descriptionError(description) }));
-          }}
-          multiline={true}
-          numberOfLines={4}
-          maxLength={2001}
-        />
-        <FormFieldError message={formErrors.description} />
       </View>
 
       </View>
@@ -1052,10 +1105,24 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         ) : (
           <>
             <Send size={20} color="#FFFFFF" />
-            <Text style={styles.submitButtonText}>GỬI YÊU CẦU CỨU HỘ NGƯỜI THÂN</Text>
+            <Text style={styles.submitButtonText}>GỬI YÊU CẦU BÁO HỘ</Text>
           </>
         )}
       </TouchableOpacity>
+
+      {previousTrackingCode && !pendingCommand && (
+        <TouchableOpacity
+          accessibilityRole="link"
+          disabled={isSubmitting}
+          style={styles.previousTrackingLink}
+          onPress={() => {
+            queueTrackingCodeForNavigation(previousTrackingCode);
+            router.push('/tracking');
+          }}
+        >
+          <Text style={styles.previousTrackingText}>Tra cứu SOS đã gửi trước đó</Text>
+        </TouchableOpacity>
+      )}
 
 
     </>
@@ -1075,23 +1142,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 };
 
 const styles = StyleSheet.create({
-  noticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.primary.bg,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary.border,
-  },
-  noticeText: {
-    fontSize: 11,
-    color: THEME.colors.primary.dark,
-    marginLeft: 8,
-    flex: 1,
-    lineHeight: 16,
-  },
+  ...sosFormStyles,
   pendingBanner: {
     backgroundColor: '#FEF3C7',
     borderRadius: 12,
@@ -1134,93 +1185,36 @@ const styles = StyleSheet.create({
     color: THEME.colors.emergency.main,
     marginLeft: 6,
   },
-  card: {
-    backgroundColor: THEME.colors.surface.card,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    ...THEME.shadows.sm,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  cardTitle: {
-    fontSize: THEME.typography.fontSizes.xs,
-    fontWeight: '800',
-    color: THEME.colors.text.secondary,
-    letterSpacing: 0.5,
-    marginLeft: 6,
-  },
-  sourceBadge: {
-    marginLeft: 'auto',
-    backgroundColor: THEME.colors.primary.bg,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary.border,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  sourceBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: THEME.colors.primary.main,
-  },
+  locationHint: { color: THEME.colors.text.secondary, fontSize: THEME.typography.fontSizes.xs },
   openMapBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.colors.primary.main,
-    paddingVertical: 11,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    marginTop: 6,
-    marginBottom: 10,
-    ...THEME.shadows.sm,
-  },
-  openMapBtnText: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginLeft: 8,
-  },
-  selectedCoordsBox: {
-    backgroundColor: THEME.colors.surface.background,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 4,
-  },
-  selectedCoordsTitle: {
-    fontSize: 11,
-    color: THEME.colors.text.secondary,
-    fontWeight: '600',
-  },
-  selectedCoordsText: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: THEME.colors.text.primary,
-    marginTop: 2,
-  },
-  inputGroup: {
+    gap: 8,
     marginTop: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.emergency.border,
+    backgroundColor: THEME.colors.emergency.bg,
   },
-  inputLabel: {
-    fontSize: THEME.typography.fontSizes.xs + 1,
-    fontWeight: '600',
-    color: THEME.colors.text.primary,
-    marginBottom: 6,
+  openMapBtnText: { color: THEME.colors.emergency.dark, fontWeight: '700', fontSize: 13, flexShrink: 1 },
+  selectedCoordsBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, marginTop: 10,
+    borderRadius: 8, backgroundColor: THEME.colors.success.bg,
   },
-  fieldHint: {
-    color: THEME.colors.text.muted,
-    fontSize: THEME.typography.fontSizes.xs,
-    lineHeight: 17,
-    marginTop: 6,
+  selectedCoordsText: { color: THEME.colors.success.dark, fontSize: 12, fontWeight: '600', flex: 1 },
+  contactabilityTitle: { color: THEME.colors.text.primary, fontWeight: '700', marginBottom: 6 },
+  contactOptionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  contactOptBtn: {
+    minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6,
+    borderRadius: 8, borderWidth: 1, borderColor: THEME.colors.surface.border,
+    backgroundColor: THEME.colors.surface.background,
   },
+  contactOptBtnActive: { backgroundColor: THEME.colors.primary.bg, borderColor: THEME.colors.primary.main },
+  contactOptText: { fontSize: 12, color: THEME.colors.text.secondary },
+  contactOptTextActive: { color: THEME.colors.primary.dark, fontWeight: '700' },
   situationDateButton: {
     minHeight: 58,
     flexDirection: 'row',
@@ -1390,74 +1384,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginLeft: 7,
   },
-  textInput: {
-    backgroundColor: THEME.colors.surface.background,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: THEME.typography.fontSizes.sm,
-    color: THEME.colors.text.primary,
-  },
-  coordRow: {
-    flexDirection: 'row',
-    marginTop: 10,
-  },
-  contactOptionRow: {
-    marginTop: 4,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-  },
-  contactOptBtn: {
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-    backgroundColor: THEME.colors.surface.background,
-    marginBottom: 6,
-  },
-  contactOptBtnActive: {
-    backgroundColor: THEME.colors.primary.bg,
-    borderColor: THEME.colors.primary.main,
-  },
-  contactOptText: {
-    fontSize: THEME.typography.fontSizes.xs,
-    color: THEME.colors.text.secondary,
-  },
-  contactOptTextActive: {
-    color: THEME.colors.primary.main,
-    fontWeight: '700',
-  },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-    marginTop: 6,
-  },
-  submitButton: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.primary.main,
-    height: 52,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    marginBottom: 30,
-    ...THEME.shadows.md,
-  },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: THEME.typography.fontSizes.sm + 1,
-    fontWeight: '800',
-    marginLeft: 8,
-  },
+  previousTrackingLink: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  previousTrackingText: { color: THEME.colors.primary.dark, fontWeight: '700' },
   authRequiredCard: {
     backgroundColor: THEME.colors.surface.card,
     borderRadius: 16,

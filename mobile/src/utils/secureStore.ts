@@ -343,10 +343,9 @@ export const StorageService = {
     return legacy;
   },
 
-  async getOrCreatePendingSOS(payload: CreateSOSPayload, actorId: string | null): Promise<PendingSOSCommand | SOSAcknowledgement> {
+  async getOrCreatePendingSOS(payload: CreateSOSPayload, actorId: string | null): Promise<PendingSOSCommand> {
     const existing = await this.getPendingSOS(actorId);
-    if (existing) {
-      if ('trackingCode' in existing) return existing;
+    if (existing && !('trackingCode' in existing)) {
       if (!samePayload(existing.payload, payload)) {
         throw new Error('PENDING_SOS_MUST_BE_RESUMED');
       }
@@ -373,10 +372,9 @@ export const StorageService = {
     await saveSecureJson(pendingActorKey(KEYS.PENDING_PROXY_SOS, actorId), command);
   },
 
-  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload, actorId: string): Promise<PendingProxySOSCommand | SOSAcknowledgement> {
+  async getOrCreatePendingProxySOS(payload: CreateProxySOSPayload, actorId: string): Promise<PendingProxySOSCommand> {
     const existing = await this.getPendingProxySOS(actorId);
-    if (existing) {
-      if ('trackingCode' in existing) return existing;
+    if (existing && !('trackingCode' in existing)) {
       if (!samePayload(existing.payload, payload)) throw new Error('PENDING_PROXY_SOS_MUST_BE_RESUMED');
       return existing;
     }
