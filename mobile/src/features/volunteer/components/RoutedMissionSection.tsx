@@ -169,7 +169,6 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('action');
   const [expandedStopId, setExpandedStopId] = useState<string | null>(null);
-  const [descExpanded, setDescExpanded] = useState(false);
 
   const [noteModal, setNoteModal] = useState<{
     mode: 'DECLINE' | 'COMPLETE_STOP' | 'FAIL_STOP' | 'DELIVER_SUPPLY' | 'RETURN_SUPPLY' | 'CANCEL_SUPPLY';
@@ -935,39 +934,45 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
       {!isTerminal && !mapView.team_position && <Text style={styles.mutedText}>Chưa có vị trí đội trên bản đồ.</Text>}
 
       {/* 2. THANH CHUYỂN TAB GỌN GÀNG */}
-      <View style={styles.tabBar}>
-        {!isTerminal && (
+      {isTerminal && !supplyRows.length ? (
+        <Text accessibilityRole="header" style={styles.itineraryHeading}>
+          Lịch trình ({view.stops.length})
+        </Text>
+      ) : (
+        <View style={styles.tabBar}>
+          {!isTerminal && (
+            <TouchableOpacity
+              style={[styles.tabBtn, effectiveTab === 'action' && styles.tabBtnActive]}
+              onPress={() => setActiveTab('action')}
+            >
+              <Text style={[styles.tabText, effectiveTab === 'action' && styles.tabTextActive]}>
+                Tác chiến
+              </Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
-            style={[styles.tabBtn, effectiveTab === 'action' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('action')}
+            style={[styles.tabBtn, effectiveTab === 'itinerary' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('itinerary')}
           >
-            <Text style={[styles.tabText, effectiveTab === 'action' && styles.tabTextActive]}>
-              Tác chiến
+            <Text style={[styles.tabText, effectiveTab === 'itinerary' && styles.tabTextActive]}>
+              Lịch trình ({view.stops.length})
             </Text>
           </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={[styles.tabBtn, effectiveTab === 'itinerary' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('itinerary')}
-        >
-          <Text style={[styles.tabText, effectiveTab === 'itinerary' && styles.tabTextActive]}>
-            Lịch trình ({view.stops.length})
-          </Text>
-        </TouchableOpacity>
-        {supplyRows.length > 0 && (
-          <TouchableOpacity
-            style={[styles.tabBtn, effectiveTab === 'supply' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('supply')}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Text style={[styles.tabText, effectiveTab === 'supply' && styles.tabTextActive]}>
-                Hàng hóa ({supplyRows.length})
-              </Text>
-              {hasPendingSupplyAction && <View style={styles.tabDot} />}
-            </View>
-          </TouchableOpacity>
-        )}
-      </View>
+          {supplyRows.length > 0 && (
+            <TouchableOpacity
+              style={[styles.tabBtn, effectiveTab === 'supply' && styles.tabBtnActive]}
+              onPress={() => setActiveTab('supply')}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Text style={[styles.tabText, effectiveTab === 'supply' && styles.tabTextActive]}>
+                  Hàng hóa ({supplyRows.length})
+                </Text>
+                {hasPendingSupplyAction && <View style={styles.tabDot} />}
+              </View>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* 3. NỘI DUNG TAB: TÁC CHIẾN (ĐIỂM HIỆN TẠI) */}
       {effectiveTab === 'action' && currentStop && !isTerminal && (
@@ -1021,16 +1026,8 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
             </View>
           </View>
 
-          {/* Mô tả gọn có thể mở rộng */}
           {currentStop.description ? (
-            <TouchableOpacity activeOpacity={0.8} onPress={() => setDescExpanded((v) => !v)}>
-              <Text style={styles.stopDesc} numberOfLines={descExpanded ? undefined : 3}>
-                {currentStop.description}
-              </Text>
-              {currentStop.description.length > 110 && (
-                <Text style={styles.expandLink}>{descExpanded ? 'Thu gọn' : 'Xem thêm'}</Text>
-              )}
-            </TouchableOpacity>
+            <Text style={styles.stopDesc}>{currentStop.description}</Text>
           ) : null}
 
           {/* Thông tin phụ 1 dòng */}
@@ -2033,11 +2030,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 10,
   },
-  expandLink: {
-    fontSize: 12.5,
+  itineraryHeading: {
+    fontSize: 16,
     fontWeight: '700',
-    color: THEME.colors.primary.main,
-    marginTop: 2,
+    color: THEME.colors.text.primary,
   },
   metaChipRow: {
     flexDirection: 'row',

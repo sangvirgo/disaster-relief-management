@@ -24,7 +24,6 @@ import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal'
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { TeamMembersSection } from '../components/TeamMembersSection';
 import { useAuthStore } from '../../../store/authStore';
-import { useLocation } from '../../../hooks/useLocation';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { GeoLocation, RescueTeamDetail, Mission, TeamSkillOption } from '../../../types/api';
@@ -60,7 +59,6 @@ export const TeamDashboardScreen: React.FC = () => {
     isLoading: authLoading,
     isAuthenticated,
   } = useAuthStore();
-  const { location } = useLocation();
   const userId = user?.id;
   const unread = useUnreadCount(userId);
 
@@ -69,7 +67,9 @@ export const TeamDashboardScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const hasLoadedOnce = useRef(false);
+  const loadGeneration = useRef(0);
+  const [loadedFor, setLoadedFor] = useState<string>();
+  const [rosterRevision, setRosterRevision] = useState(0);
   const [isUpdatingPosition, setIsUpdatingPosition] = useState<boolean>(false);
   const gps = useTeamGps();
   const isSharingPosition = Boolean(team && gps.sharing?.teamId === team.id && gps.sharing.userId === userId);
@@ -139,51 +139,42 @@ export const TeamDashboardScreen: React.FC = () => {
 
   const loadTeamData = useCallback(async () => {
     if (!userId) return;
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setLoadError(null);
     try {
-      const [teamsPage, skillsResult] = await Promise.all([
-        ResponseApi.getMyTeams(userId),
+      const [{ items: [firstTeam] }, skills] = await Promise.all([
+        ResponseApi.getMyTeams(userId, 1),
         ResponseApi.getTeamSkills().catch(() => ({ items: [] as TeamSkillOption[] })),
       ]);
-      setTeamSkills(skillsResult.items);
-      const teamsData = teamsPage.items;
-      // GET /missions/mine chỉ áp dụng cho tài khoản đã thuộc ít nhất một đội.
-      // Tải riêng view 'new', 'active', 'history' để tránh mất nhiệm vụ mới khi đội có >50 nhiệm vụ cũ.
-      const missionsData = teamsData.length > 0
-        ? await Promise.all([
-          ResponseApi.getMyMissions(50, undefined, { view: 'new' }),
-          ResponseApi.getMyMissions(50, undefined, { view: 'active' }),
-          ResponseApi.getMyMissions(50, undefined, { view: 'history' }),
-        ]).then(([newPage, activePage, historyPage]) => {
-          const merged = [...newPage.items, ...activePage.items, ...historyPage.items];
-          return merged.filter((m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx);
-        })
-        : [];
-
-      if (teamsData.length > 0) {
-        const firstTeam = teamsData[0];
-        setMembershipRole('UNKNOWN');
-        setTeam(firstTeam);
-        setIsAvailable(firstTeam.availability === 'AVAILABLE');
-
-        // Lấy chi tiết kỹ năng và cấu hình đội từ GET /response/teams/:id
-        try {
-          const detail = await ResponseApi.getTeamDetail(firstTeam.id);
-          if (detail) {
-            setTeam(detail);
-          }
-        } catch {
-          // Giữ nguyên firstTeam nếu API chi tiết không hỗ trợ
+      if (generation !== loadGeneration.current) return;
+      // Only team members can read missions. Fetch independent views and detail together.
+      const [detail, ...pages] = firstTeam ? await Promise.all([
+        ResponseApi.getTeamDetail(firstTeam.id).catch(() => firstTeam),
+        ResponseApi.getMyMissions(50, undefined, { view: 'new' }),
+        ResponseApi.getMyMissions(50, undefined, { view: 'active' }),
+        ResponseApi.getMyMissions(50, undefined, { view: 'history' }),
+      ] as const) : [null] as const;
+      if (generation !== loadGeneration.current) return;
+      const unique = new Map<string, Mission>();
+      for (const page of pages) {
+        for (const mission of page.items) {
+          if (!unique.has(mission.id)) unique.set(mission.id, mission);
         }
-      } else {
-        setTeam(null);
       }
-      setMissions(missionsData);
+      setTeamSkills(skills.items);
+      setTeam(detail);
+      setMembershipRole('UNKNOWN');
+      setRosterRevision(generation);
+      setIsAvailable(detail?.availability === 'AVAILABLE');
+      setMissions([...unique.values()]);
+      setLoadedFor(userId);
     } catch (e) {
-      setLoadError(getApiErrorMessage(e, 'Không thể tải thông tin đội và nhiệm vụ. Vui lòng thử lại.'));
+      if (generation === loadGeneration.current) {
+        setLoadError(getApiErrorMessage(e, 'Không thể tải thông tin đội và nhiệm vụ. Vui lòng thử lại.'));
+      }
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }, [userId]);
 
@@ -212,10 +203,8 @@ export const TeamDashboardScreen: React.FC = () => {
         router.replace('/change-password');
         return;
       }
-      if (!hasLoadedOnce.current) {
-        hasLoadedOnce.current = true;
-      }
       void loadTeamData();
+      return () => { loadGeneration.current++; };
     }, [authLoading, isAuthenticated, loadTeamData, router, user?.must_change_password]),
   );
 
@@ -401,7 +390,15 @@ export const TeamDashboardScreen: React.FC = () => {
     router.replace('/');
   };
 
-  if (loading) {
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={() => { void onRefreshTeam(); }}
+      colors={[THEME.colors.primary.main]}
+    />
+  );
+
+  if (!userId || (loadedFor !== userId && (loading || !loadError))) {
     return (
       <ScreenContainer title="Không Gian Tác Chiến">
         <View style={styles.centerLoading}>
@@ -433,23 +430,13 @@ export const TeamDashboardScreen: React.FC = () => {
       <ScreenContainer
         title="Đội Cứu Hộ"
         subtitle={`Xin chào, ${formatUserDisplayName(user, 'Bạn')}`}
-        scrollable={false}
+        refreshControl={refreshControl}
         headerRight={
           <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
             <LogOut size={20} color={THEME.colors.emergency.main} />
           </TouchableOpacity>
         }
       >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => { void onRefreshTeam(); }}
-              colors={[THEME.colors.primary.main]}
-            />
-          }
-        >
           {/* Thẻ định danh Tình nguyện viên */}
           <View style={styles.volunteerCard}>
             <View style={styles.volunteerHeaderRow}>
@@ -564,7 +551,6 @@ export const TeamDashboardScreen: React.FC = () => {
               <ChevronRight size={18} color={THEME.colors.text.muted} />
             </TouchableOpacity>
           </View>
-        </ScrollView>
       </ScreenContainer>
     );
   }
@@ -580,23 +566,13 @@ export const TeamDashboardScreen: React.FC = () => {
     <ScreenContainer
       title="Bảng Tác Chiến Đội Cứu Hộ"
       subtitle={`Xin chào, ${formatUserDisplayName(user, 'Đồng chí')}`}
-      scrollable={false}
+      refreshControl={refreshControl}
       headerRight={
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
           <LogOut size={20} color={THEME.colors.emergency.main} />
         </TouchableOpacity>
       }
     >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => { void onRefreshTeam(); }}
-            colors={[THEME.colors.primary.main]}
-          />
-        }
-      >
         {/* 1. THÔNG TIN ĐỘI & VAI TRÒ TÁC CHIẾN */}
         <View style={styles.teamCard}>
           <View style={styles.teamPlainHeader}>
@@ -700,7 +676,7 @@ export const TeamDashboardScreen: React.FC = () => {
           </View>
         ) : null}
         <TeamMembersSection
-          key={team.id}
+          key={team.id + '-' + rosterRevision}
           teamId={team.id}
           currentUserId={user?.id}
           currentUserRole={teamRole}
@@ -852,9 +828,8 @@ export const TeamDashboardScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-      </ScrollView>
 
-      <Modal visible={showTeamProfileModal} transparent animationType="fade" onRequestClose={() => setShowTeamProfileModal(false)}>
+      {showTeamProfileModal && <Modal visible transparent animationType="fade" onRequestClose={() => setShowTeamProfileModal(false)}>
         <View style={styles.modalOverlay}>
           <KeyboardAvoidingView style={styles.profileModalBox} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
             <View style={styles.modalHeaderRow}>
@@ -927,10 +902,10 @@ export const TeamDashboardScreen: React.FC = () => {
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
-      </Modal>
+      </Modal>}
       <LocationPickerModal
         visible={showPositionPicker}
-        initialCoordinates={location?.coordinates}
+        initialCoordinates={teamCoordinates}
         title="Ghim vị trí đội cứu hộ"
         confirmButtonText="Cập nhật vị trí đội"
         onClose={() => setShowPositionPicker(false)}

@@ -166,6 +166,8 @@ export const SOSTrackingScreen: React.FC = () => {
   const [isSubmittingSupplement, setIsSubmittingSupplement] = useState<boolean>(false);
   const [uploadedEvidence, setUploadedEvidence] = useState<RequestEvidenceReference[]>([]);
   const missionEvidence = data?.mission_evidence ?? [];
+  const [evidenceTab, setEvidenceTab] = useState<'reporter' | 'team' | null>(null);
+  const activeEvidenceTab = evidenceTab ?? (uploadedEvidence.length ? 'reporter' : 'team');
   const trackingEvidence = [...missionEvidence, ...uploadedEvidence];
   const evidenceCount = uploadedEvidence.length + selectedImages.length;
   const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
@@ -314,6 +316,7 @@ export const SOSTrackingScreen: React.FC = () => {
       loadedTimeline.current = { items: [], more: false };
       setData(null);
       setUploadedEvidence([]);
+      setEvidenceTab(null);
       setEventsCursor(undefined);
       setEventsMore(false);
       setOutcomeError(null);
@@ -1048,7 +1051,7 @@ export const SOSTrackingScreen: React.FC = () => {
             {data.can_report_outcome && !recordedOutcome && <View style={styles.duplicateBox}>
               <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: outcomeExpanded }}
                 disabled={outcomeBusy} onPress={() => setOutcomeExpanded(!outcomeExpanded)}>
-                <Text style={styles.copyBtnText}>Báo gửi nhầm hoặc đã an toàn</Text>
+                <Text style={[styles.copyBtnText, styles.outcomeTitle]}>Báo gửi nhầm hoặc đã an toàn</Text>
               </TouchableOpacity>
               {outcomeExpanded && <>
                 <Text style={styles.duplicateText}>{data.branch_progress ? 'Thông báo áp dụng cho cả cứu hộ và cứu trợ còn xử lý dưới mã này.' : '“Đã an toàn” sẽ đóng SOS ngay.'} “Gửi nhầm” sẽ được điều phối viên kiểm tra.</Text>
@@ -1178,10 +1181,30 @@ export const SOSTrackingScreen: React.FC = () => {
                 <ImageIcon size={18} color={THEME.colors.primary.main} />
                 <Text style={styles.uploadedImagesTitle}>ẢNH VÀ VIDEO ({trackingEvidence.length})</Text>
               </View>
-              <SosEvidenceGallery title="Người báo SOS" items={uploadedEvidence}
-                trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
-              <SosEvidenceGallery title="Minh chứng của đội" items={missionEvidence}
-                trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+              <View style={styles.evidenceTabs} accessibilityRole="tablist">
+                {(['reporter', 'team'] as const).map((tab) => {
+                  const selected = tab === activeEvidenceTab;
+                  const label = tab === 'reporter'
+                    ? `Người báo SOS (${uploadedEvidence.length})`
+                    : `Minh chứng đội (${missionEvidence.length})`;
+                  return (
+                    <TouchableOpacity key={tab} accessibilityRole="tab" accessibilityState={{ selected }}
+                      style={[styles.evidenceTab, selected && styles.evidenceTabActive]}
+                      onPress={() => setEvidenceTab(tab)}>
+                      <Text style={[styles.evidenceTabLabel, selected && styles.evidenceTabSelected]}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {activeEvidenceTab === 'reporter' ? (
+                uploadedEvidence.length ? (
+                  <SosEvidenceGallery hideTitle title="Người báo SOS" items={uploadedEvidence}
+                    trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+                ) : <Text style={styles.duplicateText}>Người báo chưa gửi ảnh hoặc video.</Text>
+              ) : missionEvidence.length ? (
+                <SosEvidenceGallery hideTitle title="Minh chứng của đội" items={missionEvidence}
+                  trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+              ) : <Text style={styles.duplicateText}>Đội chưa gửi ảnh hoặc video.</Text>}
               {openingEvidenceId && <ActivityIndicator color={THEME.colors.primary.main} />}
             </View>
           )}
@@ -1720,6 +1743,7 @@ const styles = StyleSheet.create({
   },
   copyBtn: {
     flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: THEME.colors.primary.bg,
     paddingHorizontal: 12,
@@ -2219,6 +2243,18 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.surface.border,
     ...THEME.shadows.sm,
   },
+  outcomeTitle: { textAlign: 'center', marginLeft: 0, paddingVertical: 4 },
+  evidenceTabs: {
+    flexDirection: 'row', marginTop: 10, padding: 3, gap: 3,
+    borderRadius: 12, backgroundColor: '#E2E8F0',
+  },
+  evidenceTab: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40,
+    paddingVertical: 8, paddingHorizontal: 4, borderRadius: 9,
+  },
+  evidenceTabActive: { backgroundColor: THEME.colors.surface.card, ...THEME.shadows.sm },
+  evidenceTabLabel: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: THEME.colors.text.secondary },
+  evidenceTabSelected: { color: THEME.colors.primary.main },
   uploadedImagesHeader: {
     flexDirection: 'row',
     alignItems: 'center',

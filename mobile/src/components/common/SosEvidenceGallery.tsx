@@ -7,6 +7,7 @@ import type { MissionEvidenceItem } from '../../types/api';
 
 interface GalleryProps<T extends MissionEvidenceItem> {
   title: string;
+  hideTitle?: boolean;
   items: readonly T[];
   trackingCode?: string;
   onOpen: (item: T) => void;
@@ -60,11 +61,11 @@ function EvidenceTile<T extends MissionEvidenceItem>({ item, label, trackingCode
   );
 }
 
-export function SosEvidenceGallery<T extends MissionEvidenceItem>({ title, items, trackingCode, onOpen }: GalleryProps<T>) {
+export function SosEvidenceGallery<T extends MissionEvidenceItem>({ title, hideTitle, items, trackingCode, onOpen }: GalleryProps<T>) {
   if (!items.length) return null;
   return (
     <View style={styles.group}>
-      <Text style={styles.title}>{title} ({items.length})</Text>
+      {!hideTitle && <Text style={styles.title}>{title} ({items.length})</Text>}
       <ScrollView horizontal contentContainerStyle={styles.row} showsHorizontalScrollIndicator={false}>
         {items.map((item, index) => (
           <EvidenceTile key={item.id} item={item} label={`${index + 1}, ${title}`} trackingCode={trackingCode} onOpen={onOpen} />

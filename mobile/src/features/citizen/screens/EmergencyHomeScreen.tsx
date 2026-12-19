@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -128,7 +128,7 @@ export const EmergencyHomeScreen: React.FC = () => {
     }
   };
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!isAuthenticated || isVolunteerOrLeader() || isReviewer() || !user?.id) return;
     let isCurrentUser = true;
     void ResponseApi.getMyTeams(user.id, 1)
@@ -144,7 +144,7 @@ export const EmergencyHomeScreen: React.FC = () => {
     return () => {
       isCurrentUser = false;
     };
-  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id]);
+  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user]));
 
   const isTeamOrReviewerRole =
     isAuthenticated &&
@@ -160,7 +160,8 @@ export const EmergencyHomeScreen: React.FC = () => {
       !isReviewer() &&
       teamCheckedUserId !== user?.id);
 
-  useEffect(() => {
+  // Login owns navigation while the home screen is underneath it.
+  useFocusEffect(useCallback(() => {
     if (authLoading || !isAuthenticated || !user) return;
     if (user.must_change_password) {
       resetToRoute(router, '/change-password');
@@ -173,7 +174,7 @@ export const EmergencyHomeScreen: React.FC = () => {
     if (isReviewer()) {
       resetToRoute(router, '/reviewer');
     }
-  }, [authLoading, isAuthenticated, isReviewer, isVolunteerOrLeader, router, teamMembershipUserId, user]);
+  }, [authLoading, isAuthenticated, isReviewer, isVolunteerOrLeader, router, teamMembershipUserId, user]));
 
   const handleTrackSubmit = () => {
     const code = trackingCode.trim().toUpperCase();

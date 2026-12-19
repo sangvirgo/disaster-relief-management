@@ -102,7 +102,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [pendingCommand, setPendingCommand] = useState<PendingSOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
   const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
-  const [showReceipt, setShowReceipt] = useState(false);
   const submitting = useRef(false);
   const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -192,7 +191,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         if (!mounted || !pending) return;
         if ('trackingCode' in pending) {
           setAcknowledgedCode(pending.trackingCode);
-          setShowReceipt(true);
           return;
         }
         setPendingCommand(pending);
@@ -249,7 +247,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     if (submitting.current) return;
     submitting.current = true;
     setIsSubmitting(true);
-    if (acknowledgedCode) setShowReceipt(false);
     try {
       await StorageService.clearPendingSOS(actorId);
       setPendingCommand(null);
@@ -343,7 +340,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       const command = pendingCommand || await StorageService.getOrCreatePendingSOS(payload, actorId);
       if ('trackingCode' in command) {
         setAcknowledgedCode(command.trackingCode);
-        setShowReceipt(true);
         return;
       }
       setPendingCommand(command);
@@ -352,12 +348,11 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
       const acknowledged = { trackingCode: response.tracking_code };
       setPendingCommand(null);
-      setAcknowledgedCode(acknowledged.trackingCode);
-      setShowReceipt(true);
       setUploadingEvidence(selectedEvidence.length > 0);
       await StorageService.savePendingSOS(actorId, acknowledged).catch(() => {
         setEvidenceWarning('Hãy sao chép mã ngay vì thiết bị chưa lưu được mã tra cứu.');
       });
+      setAcknowledgedCode(acknowledged.trackingCode);
       const warning = await uploadSosEvidence(response, selectedEvidence);
       if (warning) setEvidenceWarning((current) => [current, warning].filter(Boolean).join(' '));
       setSelectedEvidence([]);
@@ -395,41 +390,25 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     }
   };
 
+  const trackReceipt = () => {
+    if (!acknowledgedCode) return;
+    queueTrackingCodeForNavigation(acknowledgedCode);
+    void StorageService.clearPendingSOS(actorId).catch(() => {
+      // Keep the saved receipt recoverable if local storage is unavailable.
+    });
+    router.replace('/tracking');
+  };
+
   const content = acknowledgedCode ? (
-    <>
-      <View style={styles.pendingBanner}>
-        <Text style={styles.pendingBannerTitle}>Đã tiếp nhận SOS</Text>
-        <Text selectable style={styles.pendingBannerDesc}>Mã tra cứu: {acknowledgedCode}</Text>
-        {evidenceWarning ? <Text style={styles.pendingBannerDesc}>{evidenceWarning}</Text> : null}
-        <TouchableOpacity accessibilityRole="button" onPress={() => setShowReceipt(true)}>
-          <Text style={styles.discardPendingText}>Xem và sao chép mã tra cứu</Text>
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity accessibilityRole="button" style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} disabled={isSubmitting} onPress={() => void resetForm()}>
-        <Text style={styles.submitButtonText}>Soạn SOS mới</Text>
-      </TouchableOpacity>
-      {showReceipt ? (
-        <CopyableInfoModal
-          visible
-          title="Đã gửi yêu cầu cứu nạn"
-          description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
-          helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.')}
-          credentials={[
-            { key: 'tracking-code', label: 'Mã tra cứu', value: acknowledgedCode },
-          ]}
-          onClose={() => setShowReceipt(false)}
-          primaryAction={{
-            label: 'Theo dõi tiến độ',
-            onPress: () => {
-              const trackingCode = acknowledgedCode;
-              setShowReceipt(false);
-              queueTrackingCodeForNavigation(trackingCode);
-              router.replace('/tracking');
-            },
-          }}
-        />
-      ) : null}
-    </>
+    <CopyableInfoModal
+      visible
+      title="Đã gửi yêu cầu cứu nạn"
+      description="Máy chủ đã ghi nhận yêu cầu. Điều phối viên sẽ xác minh thông tin trước khi điều phối lực lượng."
+      helperText={evidenceWarning || (uploadingEvidence ? 'Đang tải minh chứng. Bạn có thể lưu mã tra cứu ngay.' : 'Hãy lưu mã tra cứu để xem tiến độ và bổ sung thông tin sau này.')}
+      credentials={[{ key: 'tracking-code', label: 'Mã tra cứu', value: acknowledgedCode, sensitive: true }]}
+      onClose={() => !actorId || isSubmitting ? trackReceipt() : void resetForm()}
+      primaryAction={{ label: 'Theo dõi tiến độ', onPress: trackReceipt }}
+    />
   ) : (
     <>
       {/* Cảnh báo khi có bản lưu pending từ lần gửi trước */}
