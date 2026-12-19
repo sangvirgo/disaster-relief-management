@@ -54,13 +54,15 @@ export class NoticesService {
     const rows = await this.dataSource.query(
       `SELECT id,notice_type,payload,created_at,read_at,
               to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              (SELECT r.tracking_code FROM assistance_request r
+              (SELECT CASE WHEN r.dispatch_code IS NULL THEN r.tracking_code
+                           WHEN r.reporter_user_id=notice.recipient_user_id THEN split_part(r.dispatch_code,'-',1)
+                           ELSE r.dispatch_code END FROM assistance_request r
                 LEFT JOIN mission m ON m.request_id=r.id AND m.id::text=notice.payload->>'mission_id'
-                WHERE r.id::text=notice.payload->>'request_id' OR m.id IS NOT NULL
+                WHERE r.id::text=notice.payload->>'request_id' OR (notice.payload->>'request_id' IS NULL AND m.id IS NOT NULL)
                 LIMIT 1) AS resolved_tracking_code,
               (SELECT r.incident_category_code FROM assistance_request r
                 LEFT JOIN mission m ON m.request_id=r.id AND m.id::text=notice.payload->>'mission_id'
-                WHERE r.id::text=notice.payload->>'request_id' OR m.id IS NOT NULL
+                WHERE r.id::text=notice.payload->>'request_id' OR (notice.payload->>'request_id' IS NULL AND m.id IS NOT NULL)
                 LIMIT 1) AS resolved_category_code
          FROM notice
         WHERE recipient_user_id=$1${unreadClause}
@@ -69,7 +71,7 @@ export class NoticesService {
                 SELECT 1 FROM assistance_request r
                  LEFT JOIN mission m ON m.request_id=r.id AND m.id::text=notice.payload->>'mission_id'
                  WHERE (r.id::text=notice.payload->>'request_id' OR m.id IS NOT NULL)
-                   AND r.tracking_code ILIKE $5 ESCAPE '!'))
+                   AND COALESCE(r.dispatch_code,r.tracking_code) ILIKE $5 ESCAPE '!'))
         ORDER BY created_at DESC,id DESC LIMIT $4`,
       [session.userId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1, searchPattern(query.q)],
     ) as NoticeRow[];
@@ -82,7 +84,7 @@ export class NoticesService {
       items: page.map((row) => {
         const enrichedPayload: Record<string, unknown> = {
           ...row.payload,
-          ...(row.resolved_tracking_code && !row.payload.tracking_code ? { tracking_code: row.resolved_tracking_code } : {}),
+          ...(row.resolved_tracking_code ? { tracking_code: row.resolved_tracking_code } : {}),
           ...(row.resolved_category_code && !row.payload.incident_category_code ? { incident_category_code: row.resolved_category_code } : {}),
         };
         return {

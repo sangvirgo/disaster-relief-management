@@ -131,6 +131,7 @@ type Event = {
 type SplitLink = { id: string; tracking_code: string; status: string; need: 'RESCUE' | 'RELIEF' };
 const SPLIT_NEED_LABEL: Record<SplitLink['need'], string> = { RESCUE: 'SOS cứu hộ', RELIEF: 'SOS cứu trợ' };
 type Detail = QueueItem & {
+  current_referral?: { id: string; occurred_at: string } | null;
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
   priority_review_required?: boolean;
   campaign_match_state?: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
@@ -967,9 +968,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           setUpdateMessage('Đã ghi nhận chuyển cơ quan. SOS cần được xác minh và đặt ưu tiên trước khi kết thúc.');
           return;
         }
+        if (!current.current_referral) {
+          setUpdateMessage('Cần ghi nhận chuyển cơ quan trong đợt xử lý hiện tại trước khi kết thúc.');
+          return;
+        }
         const resolution = await api<{ operation_id: string }>('response', `/requests/${requestId}/resolve`, {
           method: 'POST', idempotencyKey: newCommandKey(),
-          body: { expected_version: current.version, outcome_basis: 'NO_ACTION_REQUIRED',
+          body: { expected_version: current.version, outcome_basis: 'NO_ACTION_REQUIRED', referral_event_id: current.current_referral.id,
             resolution_reason: 'Đã chuyển thông tin cho cơ quan chức năng tiếp nhận; Reliva không tiếp tục điều đội hoặc cấp phát cho yêu cầu này.' },
         });
         for (let attempt = 0; attempt < 6; attempt++) {
@@ -1491,7 +1496,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 warning: 'Bạn có chắc muốn từ chối yêu cầu này? Lý do sẽ được lưu trong lịch sử.',
                 fields: [{ name: 'reason', label: 'Lý do', type: 'textarea', required: true, maxLength: 1000 }],
               })}
-              {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (detail.timeline.items.some(event => event.event_type === 'AUTHORITY_REFERRED')
+              {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && (detail.current_referral
                 ? <button type="button" role="menuitem" disabled={referralBusy} onClick={referralDone}>{referralBusy ? 'Đang hoàn tất…' : 'Hoàn tất chuyển giao'}</button>
                 :
                 extraAction({
@@ -1817,9 +1822,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   location={detail.subject.location?.coordinates} candidateIds={detail.campaign_candidate_ids}
                   onSuccess={done} onStale={refreshAfterConflict} />
               </div>}
-              {detail.timeline.items.some((event) => event.event_type === 'AUTHORITY_REFERRED') && (
+              {detail.current_referral && (
                 <p className="notice sos-referral-status" role="status">
-                  Đã ghi nhận chuyển cơ quan chức năng lúc {timeLabel(detail.timeline.items.find((event) => event.event_type === 'AUTHORITY_REFERRED')!.occurred_at)}. Xem chi tiết trong tab Lịch sử.
+                  Đã ghi nhận chuyển cơ quan chức năng lúc {timeLabel(detail.current_referral.occurred_at)}. Xem chi tiết trong tab Lịch sử.
                 </p>
               )}
               </div>

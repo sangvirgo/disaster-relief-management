@@ -515,6 +515,10 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       <CommandForm key={spec.path + String(spec.version ?? '')} spec={spec} onSuccess={() => done()} onStale={() => setRevision((value) => value + 1)} />
     );
   }
+  function reloadReceipt() {
+    setWorkflowNotice('Phiếu đã được cập nhật ở phiên khác. Hãy kiểm tra số lượng mới nhất trước khi thao tác tiếp.');
+    done();
+  }
   function counted(result?: { delivery?: { status?: string }; confirmation?: { matched: boolean; posted?: boolean } }) {
     const confirmation = result?.confirmation;
     const nextStatus = result?.delivery?.status;
@@ -524,7 +528,9 @@ export function Operations({ page, user }: { page: string; user: Me }) {
         : 'Hai lượt kiểm đếm chưa khớp. Hàng chưa được ghi sổ; mở mục “Cần đếm lại” để xử lý.'
       : nextStatus === 'REJECTED'
         ? 'Đã kiểm đếm và từ chối tiếp nhận toàn bộ hàng quyên góp (không nhập kho).'
-        : 'Đã kiểm đếm và ghi nhận vào tồn kho thành công.');
+        : nextStatus === 'POSTED' ? 'Đã kiểm đếm và ghi nhận vào tồn kho thành công.'
+        : nextStatus === 'PENDING_REVIEW' ? 'Đã kiểm đếm. Biên nhận đang chờ duyệt, hàng chưa được nhập kho.'
+        : 'Chưa xác nhận được việc nhập kho. Vui lòng xem trạng thái biên nhận.');
     done();
   }
   const id = detail?.id;
@@ -851,9 +857,6 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                 <span className="dispute-detail__eyebrow">{disputeView.resolutionNoteLabel}</span>
                 <p className="dispute-detail__body">{disputeView.resolutionNote}</p>
               </section>
-            )}
-            {id && disputeView.showRecountBlockedNotice && (
-              <p className="notice warning" role="status">Bạn đã cho phép kiểm đếm lại nên không thể tự thực hiện lượt đếm này. Vui lòng nhờ một người độc lập khác.</p>
             )}
             {id && disputeView.showRecountForm && (
               <section className="dispute-detail__resolve" aria-label="Đếm lại theo khiếu nại">
@@ -1223,7 +1226,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                   driveTitle={string(selected.drive_title)}
                   version={0}
                   existing={null}
-                  onSuccess={counted}
+                  onConflict={reloadReceipt} onSuccess={counted}
                 />
               )}
               {waitingOriginalCounterRecount && receiptId && (
@@ -1257,7 +1260,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                         }[];
                       } | null
                     }
-                    onSuccess={counted}
+                    onConflict={reloadReceipt} onSuccess={counted}
                   />
                   </CountDisclosure>
                 )}
@@ -1279,7 +1282,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
                       unit: { display_name: itemUnitName(line.item_id, line.unit_name), scale: Number(line.unit_scale ?? 0) },
                     })) : []}
                     confirm={{ countRevision: Number(count.revision), declarationRevision: Number(count.declaration_revision) }}
-                    onSuccess={counted}
+                    onConflict={reloadReceipt} onSuccess={counted}
                   />
                 )}
               {page === 'review' &&

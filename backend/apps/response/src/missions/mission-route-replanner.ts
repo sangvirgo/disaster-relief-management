@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import type { DataSource, EntityManager } from 'typeorm';
 import { RoadRouter } from './road-router';
+import { checkedRoad, arrivalForecast } from './rescue-order';
 import { optimizeRoute, type RoutePoint } from './route-optimizer';
 import { finishedStop, routedOutcome } from './mission-route-state';
 
@@ -98,9 +99,14 @@ export class MissionRouteReplanner {
       // Preserve an already started leg; after a failed stop every remaining stop is PENDING.
       const pinned = active.some((s) => ['EN_ROUTE', 'ON_SCENE'].includes(s.status));
       const normalCompletion = served && !stops.some(s => ['FAILED', 'CANCELLED'].includes(s.status));
-      const order = pinned || normalCompletion ? points.map((_, i) => i) : optimizeRoute(points, await this.roads.matrix([origin, ...points])).order;
-      const ordered = order.map((i) => active[i]!);
-      const road = await this.roads.route([origin, ...order.map((i) => points[i]!)]);
+      // Only pending pure rescue routes with persisted windows can be
+      // re-optimized after a normal completion. Keep legacy and pickup flows intact.
+      const timed = points.every(p => p.needs_rescue && p.rescue_window && !p.needsPickup && !p.deferred_supply);
+      const refresh = !pinned && points.length > 1 && (timed || !normalCompletion);
+      const result = refresh ? optimizeRoute(points, await this.roads.matrix([origin, ...points]), timed) : null;
+      const proposed = result?.rescueStops ?? result?.order.map(i => points[i]!) ?? points;
+      const { chosen, road } = await checkedRoad(proposed, result?.baseline, path => this.roads.route([origin, ...path]));
+      const ordered = chosen.map(p => active[points.findIndex(q => q.id === p.id)]!);
       await this.db.transaction(async (manager) => {
         await manager.query('SELECT id FROM assistance_request WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE', [
           stops.flatMap((s) => (s.request_id ? [s.request_id] : [])),
@@ -139,7 +145,7 @@ export class MissionRouteReplanner {
           origin,
           calculated_at: new Date().toISOString(),
           supply_plan: mission.route_plan.supply_plan ? { ...mission.route_plan.supply_plan, targets } : null,
-          stops: order.map((index, i) => ({ ...points[index]!, sequence: done.length + i + 1 })),
+          stops: arrivalForecast(chosen, road.legs).map((point, i) => ({ ...point, sequence: done.length + i + 1 })),
         };
         await manager.query(`INSERT INTO mission_route_revision(mission_id,revision,plan) VALUES($1,$2,$3::jsonb)`, [
           mission.id,

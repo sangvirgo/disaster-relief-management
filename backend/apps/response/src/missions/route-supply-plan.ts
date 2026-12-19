@@ -79,7 +79,7 @@ export async function planVisits(requests: RequestPoint[], stock: Inventory | nu
       // Coverage is an estimate until the leader confirms quantities. The existing
       // wait cost already charges for missing goods and the detour via this warehouse.
       if (best && compareRoutes(result, best.result) >= 0) continue;
-      const stops = result.order.map(index => points[index]!);
+      const stops = result.rescueStops ?? result.order.map(index => points[index]!);
       const supplyPlan = w ? selectStock(stock, w.id, targets.map(t => t.request_id)) : null;
       best = { result, stops, supplyPlan };
     }

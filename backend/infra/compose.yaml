@@ -186,6 +186,11 @@ services:
       NODE_ENV: '${NODE_ENV:-development}'
       PORT: "3002"
       DATABASE_URL: 'postgresql://response_app_login:${RESPONSE_APP_PASSWORD}@postgres:5432/c48_response'
+      C48_RESCUE_DANGER_S: '${C48_RESCUE_DANGER_S:-180}'
+      C48_RESCUE_P2_S: '${C48_RESCUE_P2_S:-300}'
+      C48_RESCUE_P3_S: '${C48_RESCUE_P3_S:-600}'
+      C48_RESCUE_P4_S: '${C48_RESCUE_P4_S:-900}'
+      C48_RESCUE_STOP_S: '${C48_RESCUE_STOP_S:-120}'
       C48_DEMO_KEEP_TEAM_POSITIONS: '${C48_DEMO_KEEP_TEAM_POSITIONS:-on}'
       DB_POOL_MAX: '${RESPONSE_DB_POOL_MAX:-30}'
       DB_LOCK_TIMEOUT_MS: "3000"

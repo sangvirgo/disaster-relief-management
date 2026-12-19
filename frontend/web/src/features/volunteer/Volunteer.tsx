@@ -7,7 +7,7 @@ import { RoutedMissionPanel } from '../coordinator/RoutedMissionPanel';
 import { missionCode } from '../coordinator/missionCode';
 import { noticeSubtitle, noticeTitle } from './noticeDisplay';
 import { MissionQuickActions } from './MissionQuickActions';
-import { NOTICES_UPDATED } from '../../app/useUnreadNoticeCount';
+import { NOTICES_UPDATED, useAccountChanges } from '../../app/useUnreadNoticeCount';
 import { hasVolunteerTeam, MISSIONS_UPDATED } from '../../app/useVolunteerMissionCount';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EvidenceGallery } from '../../components/EvidenceGallery';
@@ -126,6 +126,7 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
   const activeFilter = useRef(filter);
   activeFilter.current = filter;
   const [revision, setRevision] = useState(0);
+  useAccountChanges(setRevision);
   const [markingAll, setMarkingAll] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const pendingReads = useRef(new Set<string>());
@@ -142,7 +143,6 @@ export function Notices({ onOpenMission, onOpenRequest, onTrackCode, onRoleGrant
     let live = true;
     setLoading(true);
     setError('');
-    if (!cursor) setItems([]);
     const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
     if (filter !== 'all') params.set('unread', filter === 'unread' ? 'true' : 'false');
@@ -376,6 +376,8 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
   // Team management state
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [teamSelectionRevision, setTeamSelectionRevision] = useState(0);
+  const [teamRevision, refreshTeam] = useState(0);
+  useAccountChanges(refreshTeam);
   const [teamLoading, setTeamLoading] = useState(false);
   const [canManageTeam, setCanManageTeam] = useState(false);
   const [manageableTeamIds, setManageableTeamIds] = useState<Set<string>>(new Set());
@@ -414,7 +416,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
       }
     }).finally(() => { if (live) setTeamLoading(false); });
     return () => { live = false; };
-  }, [isTeam, selectedTeam?.id, revision, teamSelectionRevision]);
+  }, [isTeam, selectedTeam?.id, revision, teamSelectionRevision, teamRevision]);
 
   const commandKeyRef = useRef<string | null>(null);
   useEffect(() => {

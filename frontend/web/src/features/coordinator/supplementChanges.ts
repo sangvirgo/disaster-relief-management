@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   reporter_declared_danger: 'Có nguy hiểm tính mạng',
   needs_rescue: 'Cần đội cứu hộ',
   needs_relief_supplies: 'Cần hàng cứu trợ',
+  relief_items_text: 'Vật phẩm cần bổ sung',
 };
 
 function record(value: unknown): Record<string, unknown> {

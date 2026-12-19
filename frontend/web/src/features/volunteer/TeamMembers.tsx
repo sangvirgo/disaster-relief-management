@@ -1,3 +1,4 @@
+import { useAccountChanges } from '../../app/useUnreadNoticeCount';
 import { normalizeTeamPhone, validTeamPhone } from '../teams/teamPhone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -39,6 +40,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
   const [error, setError] = useState('');
   const [searchError, setSearchError] = useState('');
   const [revision, setRevision] = useState(0);
+  useAccountChanges(setRevision);
   const pendingAdd = useRef<{ userId: string; key: string } | null>(null);
   const pendingLeaderTransfer = useRef<{ userId: string; version: number; key: string } | null>(null);
   const searchGeneration = useRef(0);
@@ -150,7 +152,7 @@ export function TeamMembers({ teamId, onManageChange, addOpen, onOpenAdd, onClos
       if (searchDebounce.current === timer) searchDebounce.current = null;
       searchGeneration.current += 1;
     };
-  }, [teamId, searchTerm, addOpen, candidateCursor]);
+  }, [teamId, searchTerm, addOpen, candidateCursor, revision]);
 
   function closeAddDialog(force = false) {
     if (busyId && !force) return;

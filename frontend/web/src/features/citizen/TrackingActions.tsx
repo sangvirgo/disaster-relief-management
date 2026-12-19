@@ -102,6 +102,14 @@ export function TrackingActions({
   const [claimUnavailable, setClaimUnavailable] = useState(false);
   const [supplementTouched, setSupplementTouched] = useState<Record<string, boolean>>({});
   const [supplementAttempted, setSupplementAttempted] = useState(false);
+  const [addNeed, setAddNeed] = useState(false);
+  const [goods, setGoods] = useState('');
+  const missing = tracking.current_needs_rescue && !tracking.current_needs_relief_supplies ? 'RELIEF'
+    : tracking.current_needs_relief_supplies && !tracking.current_needs_rescue ? 'RESCUE' : null;
+  const canAddNeed = missing && !tracking.branch_progress &&
+    ![tracking.split_from, ...(tracking.split_requests ?? [])].some(link =>
+      link?.need === missing && !['CLOSED', 'CANCELLED', 'REJECTED'].includes(link.status));
+  const adding = Boolean(canAddNeed && addNeed);
   const supplementKey = useRef<string | null>(null);
   const outcomeKeys = useRef<Partial<Record<ReporterOutcome, string>>>({});
   const fileKey = useRef<string | null>(null);
@@ -128,7 +136,7 @@ export function TrackingActions({
   const elderlyChanged = countChanged(elderly, baseline.elderly);
   const dangerChanged = danger !== baseline.danger;
   const changedPoint = trackingLocationChanged(supplementPoint, baseline.location) ? supplementPoint : null;
-  const hasSupplementChanges = descriptionChanged || peopleChanged || childrenChanged || elderlyChanged || dangerChanged || Boolean(changedPoint);
+  const hasSupplementChanges = adding || descriptionChanged || peopleChanged || childrenChanged || elderlyChanged || dangerChanged || Boolean(changedPoint);
   const hasSubmission = hasSupplementChanges || Boolean(file);
   const supplementInvalid = Boolean(descriptionError || peopleError || childrenError || elderlyError || vulnerableTotalError);
   useUnsavedWork(hasSubmission, 'Có thông tin SOS chưa gửi. Rời trang có thể làm mất nội dung này. Bạn vẫn muốn rời đi?');
@@ -148,6 +156,10 @@ export function TrackingActions({
           idempotencyKey: supplementKey.current,
           body: {
             expected_version: tracking.version,
+            ...(adding && missing === 'RESCUE' ? { needs_rescue: true } : {}),
+            ...(adding && missing === 'RELIEF' ? {
+              needs_relief_supplies: true, ...(goods.trim() ? { relief_items_text: goods.trim() } : {}),
+            } : {}),
             ...(descriptionChanged ? { description: description.trim() } : {}),
             ...(peopleChanged ? { people_affected: nextPeople } : {}),
             ...(childrenChanged ? { children_count: nextChildren } : {}),
@@ -161,6 +173,8 @@ export function TrackingActions({
           },
         });
         informationSaved = true;
+        setAddNeed(false);
+        setGoods('');
         supplementKey.current = null;
         setBaseline({
           description: descriptionChanged ? description.trim() : baseline.description,
@@ -322,6 +336,18 @@ export function TrackingActions({
       {updating && <DetailSurface modal open heading="Cập nhật tình hình" label="Bổ sung thông tin SOS" className="tracking-update-dialog" canClose={() => !busy} onClose={() => setUpdating(false)}>
       {tracking.can_supplement ? (
         <form className="form-stack tracking-update-form" onSubmit={supplement} noValidate>
+          {canAddNeed && <>
+            <label><input type="checkbox" checked={addNeed} onChange={event => {
+              setAddNeed(event.target.checked);
+              supplementKey.current = null;
+            }} /> {missing === 'RELIEF' ? 'Cần thêm nhu yếu phẩm' : 'Cần thêm đội cứu hộ'}</label>
+            {adding && missing === 'RELIEF' && <label>Vật phẩm và số lượng cần thêm
+              <textarea maxLength={500} value={goods} onChange={event => {
+                setGoods(event.target.value);
+                supplementKey.current = null;
+              }} />
+            </label>}
+          </>}
           <div className="tracking-update-fields">
           <fieldset disabled={busy}>
           <label>

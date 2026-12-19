@@ -82,7 +82,10 @@ export class RequestOperationsSupplementReviewService {
             dto.decision === 'ACCEPT' && Object.hasOwn(reported, 'needs_relief_supplies'), reported.needs_relief_supplies ?? false],
         ) as [Array<{ status: string; version: number; verification_revision: string | null }>, number];
         if (!updated[0]) checkVersion(Number(row.version), dto.expected_version);
-        const split = splitNeed ? await splitRequestNeed(manager, this.persistence, row.id, splitNeed, { basis: 'EVIDENCE_REVIEWED', reviewerUserId: session.userId }) : null;
+        const split = splitNeed ? await splitRequestNeed(manager, this.persistence, row.id, splitNeed, {
+          basis: 'EVIDENCE_REVIEWED', reviewerUserId: session.userId,
+          reliefItems: typeof reported.relief_items_text === 'string' ? reported.relief_items_text : null,
+        }) : null;
         if (dto.decision === 'ACCEPT' && assessmentFields.some((field) => Object.hasOwn(reported, field))) {
           await enqueueAiAdvisory(manager, row.id);
         }

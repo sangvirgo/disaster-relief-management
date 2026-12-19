@@ -1,7 +1,7 @@
 import { itemUnitName } from '../../i18n/units';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, newCommandKey, upload } from '../../api/client';
+import { api, ApiError, newCommandKey, upload } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
 import { loadStaffDrive } from '../../api/staffDrive';
 import { useUnsavedWork } from '../../app/useUnsavedWork';
@@ -38,6 +38,7 @@ export function ReceiptCountForm({
   heldRelease = false,
   confirm,
   recount,
+  onConflict,
   onSuccess,
 }: {
   userId: string;
@@ -56,6 +57,7 @@ export function ReceiptCountForm({
   confirm?: { countRevision: number; declarationRevision: number };
   /** Single independent recount allowed by a resolved-for-recount dispute: no second confirmation is needed. */
   recount?: { disputeId: string };
+  onConflict?: () => void;
   onSuccess: (result?: { delivery?: { status?: string }; confirmation?: { matched: boolean; posted?: boolean; mismatched_items: string[] } }) => void;
 }) {
   const draftScope = { userId, deliveryId, version, mode: confirm ? 'confirm' : recount ? 'recount' : heldRelease ? 'release' : 'count', countRevision: confirm?.countRevision, declarationRevision: confirm?.declarationRevision };
@@ -253,6 +255,12 @@ export function ReceiptCountForm({
       setDirty(false);
       onSuccess(result);
     } catch (cause) {
+      if (onConflict && cause instanceof ApiError && cause.status === 409 &&
+          ['VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'].includes(cause.code)) {
+        key.current = null;
+        onConflict();
+        return;
+      }
       setError(cause instanceof Error ? cause.message : 'Chưa xác nhận được kết quả kiểm đếm.');
     } finally {
       setBusy(false);

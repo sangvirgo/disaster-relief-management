@@ -73,6 +73,9 @@ export class SupplementRequestDto {
 
   @IsOptional() @IsBoolean()
   declare needs_relief_supplies?: boolean;
+
+  @IsOptional() @IsString() @MaxLength(500) @Matches(/\S/u)
+  declare relief_items_text?: string;
 }
 
 export class RevokeTrackingSecretDto {

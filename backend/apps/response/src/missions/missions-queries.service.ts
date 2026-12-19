@@ -193,7 +193,7 @@ export class MissionsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,${missionPrioritySql} AS priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,${missionPrioritySql} AS priority,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
@@ -214,7 +214,7 @@ export class MissionsQueriesService {
         WHERE m.team_id=ANY($2::uuid[])
           AND ($3::timestamptz IS NULL OR (m.created_at,m.id)<($3::timestamptz,$4::uuid))
           AND ($6::text[] IS NULL OR m.status=ANY($6::text[]))
-          AND ($7::text IS NULL OR r.tracking_code ILIKE $7 ESCAPE '!' OR t.name ILIKE $7 ESCAPE '!' OR m.id::text ILIKE $7 ESCAPE '!')
+          AND ($7::text IS NULL OR COALESCE(r.dispatch_code,r.tracking_code) ILIKE $7 ESCAPE '!' OR t.name ILIKE $7 ESCAPE '!' OR m.id::text ILIKE $7 ESCAPE '!')
           AND ($8::timestamptz IS NULL OR m.created_at >= $8::timestamptz)
           AND ($9::timestamptz IS NULL OR m.created_at < $9::timestamptz)
         ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
@@ -330,7 +330,7 @@ export class MissionsQueriesService {
     const rows = await queryable.query(
       `SELECT m.is_routed,m.id,m.request_id,m.team_id,t.name AS team_name,t.status AS team_status,t.reporting_mode AS team_reporting_mode,t.external_contact_note,m.work_cycle,m.status,m.mission_kind,m.version,m.created_at,
               to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
-              r.campaign_id,${missionPrioritySql} AS priority,r.tracking_code,e.payload->'approved_facts' AS approved_facts,
+              r.campaign_id,${missionPrioritySql} AS priority,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,e.payload->'approved_facts' AS approved_facts,
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,

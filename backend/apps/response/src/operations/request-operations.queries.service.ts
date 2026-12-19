@@ -280,19 +280,25 @@ export class RequestOperationsQueriesService {
       rejected_request_ids: asObject(event.payload).rejected_request_ids ?? [],
     }));
     const [claim] = await this.dataSource.query(
-      `SELECT handled_by,handled_at,EXISTS (
+      `SELECT handled_by,handled_at,
+        (SELECT jsonb_build_object('id',e.id,'occurred_at',e.occurred_at)
+           FROM request_event e WHERE e.request_id=$1 AND e.event_type='AUTHORITY_REFERRED'
+             AND COALESCE((e.payload->>'work_cycle')::int,1)=assistance_request.work_cycle
+           ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS current_referral,
+        EXISTS (
         SELECT 1 FROM request_event e WHERE e.request_id=$1 AND e.event_type='SUPPLEMENT_REVIEW'
           AND e.payload->>'priority_review_required'='true' AND e.occurred_at > COALESCE((
             SELECT max(p.occurred_at) FROM request_event p WHERE p.request_id=$1
               AND p.event_type IN ('REQUEST_TRIAGED','PRIORITY_CHANGED','PRIORITY_REDUCED')), '-infinity'::timestamptz)
       ) AS priority_review_required FROM assistance_request WHERE id=$1`, [row.id],
-    ) as Array<{ handled_by: string | null; handled_at: Date | string | null; priority_review_required?: boolean }>;
+    ) as Array<{ handled_by: string | null; handled_at: Date | string | null; current_referral?: { id: string; occurred_at: string } | null; priority_review_required?: boolean }>;
     const terminal = isTerminalRequestStatus(row.status);
     const holderName = claim?.handled_by && !terminal ? (await this.holderNames([claim.handled_by])).get(claim.handled_by) ?? null : null;
     return {
       handled_by: terminal ? null : claim?.handled_by ?? null,
       handled_at: terminal || !claim?.handled_at ? null : toIso(claim.handled_at),
       handled_by_name: holderName,
+      current_referral: claim?.current_referral ?? null,
       priority_review_required: claim?.priority_review_required === true,
       ...(reporterOutcome ? { reporter_outcome: { event_type: reporterOutcome.event_type, occurred_at: toIso(reporterOutcome.occurred_at) } } : {}),
       id: row.id, tracking_code: row.tracking_code, report_mode: row.report_mode,
@@ -436,7 +442,7 @@ export class RequestOperationsQueriesService {
          AND (target.source_ip_hash IS NULL OR candidate.source_ip_hash IS DISTINCT FROM target.source_ip_hash)`
       : '';
     const rows = await this.dataSource.query(
-      `SELECT candidate.id,candidate.tracking_code,candidate.status,candidate.review_lane,candidate.received_at,
+      `SELECT candidate.id,COALESCE(candidate.dispatch_code,candidate.tracking_code) AS tracking_code,candidate.status,candidate.review_lane,candidate.received_at,
               candidate.incident_category_code AS category,
               round(ST_Distance(subject.location,other.location)::numeric,1)::float8 AS distance_m
          FROM assistance_request target JOIN request_subject subject ON subject.request_id=target.id
@@ -455,7 +461,7 @@ export class RequestOperationsQueriesService {
 
   private async scopedRequestSummary(requestId: string, session: ReporterSession): Promise<Array<Record<string, unknown>>> {
     const rows = await this.dataSource.query(
-      `SELECT id,tracking_code,status,campaign_id FROM assistance_request WHERE id=$1`, [requestId],
+      `SELECT id,COALESCE(dispatch_code,tracking_code) AS tracking_code,status,campaign_id FROM assistance_request WHERE id=$1`, [requestId],
     ) as Array<Record<string, unknown> & { campaign_id: string | null }>;
     const row = rows[0];
     if (!row) return [];
@@ -551,7 +557,7 @@ export class RequestOperationsQueriesService {
     const cursorTimeIndex = values.length + 1;
     values.push(cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1);
     const rows = await queryable.query(
-      `SELECT child.id,child.tracking_code,child.status,child.received_at,
+      `SELECT child.id,COALESCE(child.dispatch_code,child.tracking_code) AS tracking_code,child.status,child.received_at,
               to_char(child.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_received_at
          FROM assistance_request child WHERE child.canonical_request_id=$1 AND ${scope}
           AND ($${cursorTimeIndex}::timestamptz IS NULL OR (child.received_at,child.id)>($${cursorTimeIndex}::timestamptz,$${cursorTimeIndex + 1}::uuid))

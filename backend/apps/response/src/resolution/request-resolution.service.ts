@@ -106,7 +106,7 @@ export class RequestResolutionService {
       key,
       requestHash,
       execute: async (manager) => {
-        const outcome = await this.createResolutionIntent(manager, requestId, dto.expected_version, reason, dto.outcome_basis, needs, session, dto.close_after_resolution);
+        const outcome = await this.createResolutionIntent(manager, requestId, dto.expected_version, reason, dto.outcome_basis, needs, session, dto.close_after_resolution, false, dto.referral_event_id);
         return outcome;
       },
       replay: async (_manager, resource) => {
@@ -230,6 +230,7 @@ export class RequestResolutionService {
     session: ReporterSession,
     closeAfterResolution = false,
     automatic = false,
+    referralEventId?: string,
   ): Promise<IdempotentOutcome<Record<string, unknown>>> {
     const rows = await manager.query(
       `SELECT id,status,version,work_cycle,campaign_id,reporter_user_id,logistics_admitted_at
@@ -238,6 +239,14 @@ export class RequestResolutionService {
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     assertRequestPermission(session, 'REQUEST_RESOLVE', row);
+    if (referralEventId) {
+      const referral = await manager.query(
+        `SELECT 1 FROM request_event WHERE id=$1 AND request_id=$2 AND event_type='AUTHORITY_REFERRED'
+          AND COALESCE((payload->>'work_cycle')::int,1)=$3`, [referralEventId, requestId, row.work_cycle],
+      ) as unknown[];
+      if (basis !== 'NO_ACTION_REQUIRED' || !referral.length)
+        throw new AppError('RESOLUTION_BASIS_INVALID', { status: 409, userMessage: 'Lần chuyển giao không thuộc đợt xử lý hiện tại.' });
+    }
     if (!resolvableStatuses.includes(row.status)) {
       const referrals = basis === 'NO_ACTION_REQUIRED' && ['VERIFYING', 'VERIFIED'].includes(row.status)
         ? await manager.query("SELECT 1 FROM request_event WHERE request_id=$1 AND event_type='AUTHORITY_REFERRED' AND COALESCE((payload->>'work_cycle')::int,1)=$2 LIMIT 1", [requestId, row.work_cycle]) as unknown[]

@@ -43,8 +43,8 @@ describe('V2 pickup and rescue planning', () => {
       sos('D', 210, 'P1', true, false)], null, false, table);
     expect(plan.stops.map(p => p.id)).toEqual(['A','D','B']);
   });
-  it('treats declared danger as urgent for a rescue', async () => {
-    const plan = await planVisits([{ ...rescue, reporter_declared_danger: true }, sos('D', 1, 'P2', true, false)], null, false, table);
+  it('protects declared danger when P2 would require a detour', async () => {
+    const plan = await planVisits([{ ...rescue, reporter_declared_danger: true }, sos('D', -1, 'P2', true, false)], null, false, table);
     expect(plan.stops[0]?.id).toBe('B');
   });
   it('allows a nearby rescue before a goods-only P1', async () => {

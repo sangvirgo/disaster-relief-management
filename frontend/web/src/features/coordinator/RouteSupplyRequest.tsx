@@ -29,7 +29,10 @@ export function RouteSupplyRequest({missionId,warehouseId,targets,names,onSent}:
       if (lines.some(line => Number(line.quantity) > 1000)) throw new Error('Mỗi vật phẩm cho một SOS chỉ được yêu cầu tối đa 1.000 đơn vị.');
       const body={mission_id:missionId,warehouse_id:warehouseId,lines:lines.filter(l=>Number(l.quantity)>0).map(({request_id,item_id,quantity})=>({request_id,item_id,quantity}))};
       const hash=JSON.stringify(body);if(!keys.current.has(hash))keys.current.set(hash,newCommandKey());
-      await api('logistics','/supply-requests',{method:'POST',body,idempotencyKey:keys.current.get(hash)!});
+      const result=await api<{status:string}>('logistics','/supply-requests',{method:'POST',body,idempotencyKey:keys.current.get(hash)!});
+      // Only an ambiguous failure may retry this command. A new slip can have identical lines.
+      keys.current.clear();
+      if(result.status==='CANCELLED')throw new Error('Phiếu trước đã hủy. Vui lòng gửi lại để tạo phiếu mới.');
       setOpen(false);onSent();
     }catch(c){setError(c instanceof Error?c.message:'Chưa gửi được yêu cầu hàng.');}
     finally{setBusy(false);}

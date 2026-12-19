@@ -3,6 +3,7 @@ export function watchTracking<T>(
   read: () => Promise<T>,
   apply: (result: T) => void,
   trackingCode?: string,
+  streamPath = '/api/v1/response/requests/track/updates',
 ) {
   let active = true;
   let connection: AbortController | undefined;
@@ -44,7 +45,7 @@ export function watchTracking<T>(
     const controller = new AbortController();
     connection = controller;
     try {
-      const response = await fetch('/api/v1/response/requests/track/updates', {
+      const response = await fetch(streamPath, {
         headers: {
           Accept: 'text/event-stream',
           ...(trackingCode ? { 'X-Tracking-Code': trackingCode } : {}),

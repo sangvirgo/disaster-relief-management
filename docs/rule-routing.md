@@ -4,6 +4,24 @@
 
 > **Update 2026-12-15 — rescue and relief are separate flows (user rule).** A verified SOS serves exactly one need: verifying a report that asks for rescue and goods keeps the rescue on that SOS and moves the goods to a verified child relief SOS (`split_from_request_id`). A route never mixes the two (`409 ROUTE_NEEDS_MIXED`, `assertSingleNeedGroup`), and the nearby-SOS list only offers SOS with the same need. A rescue route therefore has no warehouse stop; a relief route keeps exactly one pickup. New missions are `RESCUE` or `DELIVERY`, never `COMBINED`. Everything below about **mixed** stops (rescue with deferred goods, the `4t + 900g` weight, "warehouse serving an urgent rescue", T34, T41 deferred closeout, Q7) applies only to legacy `COMBINED` missions created before this date. Declared danger stays a separate reporter flag, so a rescue route still mixes urgent (P1 or declared danger) and ordinary stops and the urgent-arrival criterion applies as before.
 
+## Local rescue windows experiment · 2026-12-18
+
+This section supersedes the urgent set and weighted wait rules below for pure rescue. Delivery and legacy mixed planning retain the previous evaluation. P1 must be first. Next come declared danger and P2 together, then ordinary P3 and P4. Enumerate all orders inside these bands (at most 120). An ordinary P2 may precede a declared-danger rescue, and P4 may precede P3, only when the entire early run to the next protected stop costs at most 0.1 s more driving than going directly. No fixed stop count applies within the five-SOS limit.
+
+| Demo setting | Default seconds |
+| --- | ---: |
+| C48_RESCUE_DANGER_S | 180 |
+| C48_RESCUE_P2_S | 300 |
+| C48_RESCUE_P3_S | 600 |
+| C48_RESCUE_P4_S | 900 |
+| C48_RESCUE_STOP_S | 120 |
+
+These configurable assumptions are not measured service times or safety targets. A draft projects direct arrival from the planning instant and the directed OSRM matrix. If a direct cell is absent the reachable cumulative drive is used. A stop's soft due time is direct arrival plus its allowance. P1 gets no allowance. Persist Unix milliseconds in route stops as rescue_window.direct_ms and rescue_window.due_ms. received_ms anchors total wait, arrival_ms is a forecast for that route calculation. Old rows need not contain these fields. A new assignment in the same work cycle reads the earliest committed window from mission plans or initial revisions. An unoffered preview does not commit deadlines.
+
+For each band in order minimize maximum declared-danger lateness, maximum lateness, sum of lateness, maximum wait since receipt, sum of waits and sum of protected arrivals. Break ties by driving time, metres and IDs. For a proposed departure from strict order, compare the two full OSRM routes and fall back to strict if protected driving arrivals slip by over 0.1 s or the proposal no longer improves the score. The matrix search is exhaustive within bands, full route validation is limited to the two finalists. A missed target is shown in the Web forecast, not grounds for abandoning service.
+
+Acceptance and completed, failed or cancelled stops can trigger a new forecast for remaining multi-stop timed routes. A leg in progress stays pinned. Replanning uses current time plus only future service intervals. A changed origin never extends the stored window. The timing model uses the priority and danger snapshot of the mission, not live retriage. See rescue-order.spec.ts and mission-route-recovery.spec.ts.
+
 ## V2 governing rules
 
 This section supersedes conflicting assumptions in the archived proposal below. Coordinator choices determine team, group and priority. The solver only sequences and allocates work within that choice. These demo heuristics have no clinical validation.

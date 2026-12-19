@@ -13,6 +13,7 @@ export interface SplitBasis {
   basis: string;
   reviewerUserId: string;
   concurringUserId?: string | null;
+  reliefItems?: string | null;
 }
 
 export interface SplitResult {
@@ -91,6 +92,9 @@ export async function splitRequestNeed(
   }
 
   const child = await copyRequestBranch(manager, parentId, moveRelief, false, generateTrackingCode);
+  if (moveRelief && basis.reliefItems?.trim()) {
+    await manager.query('UPDATE assistance_request SET relief_items_text=$2 WHERE id=$1', [child.id, basis.reliefItems.trim()]);
+  }
   await dropMovedNeed();
   const [parent] = await manager.query('SELECT tracking_code FROM assistance_request WHERE id=$1', [parentId]) as Array<{ tracking_code: string }>;
   await persistence.insertEvent(manager, child.id, basis.reviewerUserId, 'REQUEST_SUBMITTED', 'REPORTER', null, 'SUBMITTED', null, {

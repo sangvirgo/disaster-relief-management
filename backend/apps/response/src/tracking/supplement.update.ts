@@ -46,6 +46,7 @@ export function unverifiedRequestAssignments(
   }
   if (Object.hasOwn(dto, 'needs_rescue')) set('needs_rescue', dto.needs_rescue, '::boolean');
   if (Object.hasOwn(dto, 'needs_relief_supplies')) set('needs_relief_supplies', dto.needs_relief_supplies, '::boolean');
+  if (dto.relief_items_text) set('relief_items_text', dto.relief_items_text.trim());
   return { sets, values };
 }
 

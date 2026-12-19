@@ -10017,6 +10017,11 @@
                       "SUPPLY_ONLY",
                       "NO_ACTION_REQUIRED"
                     ]
+                  },
+                  "referral_event_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Reference to the authority referral in this work cycle for handover completion."
                   }
                 },
                 "required": [
@@ -21053,6 +21058,83 @@
           }
         ]
       }
+    },
+    "/notices/updates": {
+      "get": {
+        "operationId": "noticeUpdates",
+        "summary": "Stream account changes",
+        "description": "Authenticated account-only notice and team membership invalidation. Re-read the relevant pages on ready and changed.",
+        "responses": {
+          "200": {
+            "description": "SSE data frames containing ready or changed. No record content.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/03-response-api.md",
+        "x-c48-controller-source": "backend/apps/response/src/notices/notices.controller.ts#NoticesController.updates",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -21764,6 +21846,12 @@
           },
           "needs_relief_supplies": {
             "type": "boolean"
+          },
+          "relief_items_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Items requested when adding relief."
           }
         },
         "additionalProperties": false
@@ -23609,6 +23697,30 @@
               ]
             },
             "description": "SOS split from this one at verification: a verified SOS serves either rescue or relief."
+          },
+          "current_referral": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": true

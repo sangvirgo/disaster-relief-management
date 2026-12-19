@@ -3,6 +3,8 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLengt
 import type { ResolutionOutcomeBasis } from '../integrations/logistics/logistics-cycle.client';
 
 export class ResolveRequestDto {
+  @IsOptional() @IsUUID()
+  referral_event_id?: string;
   @IsOptional() @IsBoolean()
   close_after_resolution?: boolean;
   @Type(() => Number) @IsInt() @Min(1)

@@ -44,6 +44,7 @@ export type RoutePick<T> = { items: T[] | null; waiting: T[]; groupIds: string; 
 const invalidP1Draft = (draft: PreparedMission) => draft.status === 'READY' &&
   draft.requests.filter(request => request.priority === 'P1').length > 1;
 
+import { RescueTimingNote, type RescueTiming } from './RescueTimingNote';
 export type PreparedMission = {
   id: string;
   status: string;
@@ -58,7 +59,7 @@ export type PreparedMission = {
   requests: { id: string; tracking_code: string; priority: string }[];
   route?: {
     geometry: GeoJSON.LineString;
-    stops: {
+    stops: (RescueTiming & {
       id: string;
       kind: string;
       sequence: number;
@@ -67,12 +68,16 @@ export type PreparedMission = {
       priority?: string;
       latitude: number;
       longitude: number;
-    }[];
+    })[];
     distance_m: number;
     duration_s: number;
     calculated_at: string;
   } | null;
 };
+function staleRoute(draft: PreparedMission) {
+  return draft.status === 'READY' && !draft.auto_offer && !!draft.route &&
+    !(Date.now() - Date.parse(draft.route.calculated_at) < 15 * 60_000);
+}
 const stateLabel: Record<string, string> = {
   QUEUED: 'Chờ tính tuyến',
   COMPUTING: 'Đang tính tuyến',
@@ -466,10 +471,10 @@ export function MissionPlanner<T extends RouteTeam>({
                   <tr key={d.id}>
                     <th scope="row" title={`Mã nhiệm vụ đầy đủ: ${d.id}`}>{missionCode(d.id)}</th>
                     <td>{d.requests.length}</td>
-                    <td>{invalidP1Draft(d) ? 'Cần chọn lại nhóm' : d.status === 'QUEUED' && d.error_code ? 'Đang thử lại tính tuyến' : stateLabel[d.status]}</td>
+                    <td>{invalidP1Draft(d) ? 'Cần chọn lại nhóm' : d.status === 'READY' ? 'Đã tính tuyến' : d.status === 'QUEUED' && d.error_code ? 'Đang thử lại tính tuyến' : stateLabel[d.status]}</td>
                     <td>
                       <button className="button secondary small" onClick={() => setDraftId(d.id)}>
-                        {d.status === 'READY' && !invalidP1Draft(d) ? 'Mở để giao' : 'Xem'}
+                        {d.status === 'READY' && !invalidP1Draft(d) ? 'Kiểm tra tuyến' : 'Xem'}
                       </button>
                     </td>
                   </tr>
@@ -774,6 +779,17 @@ export function PreparedMissionDialog({
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [invalidated, setInvalidated] = useState(false);
+  const [, updateForecast] = useState(0);
+  const stale = draft && (invalidated || staleRoute(draft));
+  useEffect(() => {
+    if (draft?.status !== 'READY' || !draft.route || draft.auto_offer || stale) return;
+    const expiry = Date.parse(draft.route.calculated_at) + 15 * 60_000;
+    const timer = window.setTimeout(() => setInvalidated(true), Math.max(0, expiry - Date.now()));
+    const tick = window.setInterval(() => updateForecast(n => n + 1), 30_000);
+    return () => { window.clearTimeout(timer); window.clearInterval(tick); };
+  }, [draft, stale]);
   const openedMission = useRef('');
   const refreshedConflict = useRef('');
   useEffect(() => {
@@ -796,7 +812,7 @@ export function PreparedMissionDialog({
     };
     void load();
     return () => { live = false; clearTimeout(timer); };
-  }, [id]);
+  }, [id, revision]);
   function openMission(missionId: string) {
     onOffered();
     const url = new URL(location.href);
@@ -821,24 +837,32 @@ export function PreparedMissionDialog({
     onStale?.();
   }, [draft, onStale]);
 
-  async function act(kind: 'offer') {
+  async function act(kind: 'offer' | 'retry') {
     if (!draft || busy) return;
     setBusy(true);
     setError('');
     try {
       const signature = `${id}:${draft.version}:${kind}`;
       if (attempt.current?.signature !== signature) attempt.current = { signature, key: newCommandKey() };
-      const result=await api<{id?:string}>('response', `/mission-drafts/${id}/${kind}`,  {
+      const result=await api<{id?:string}>('response', `/mission-drafts/${id}/${kind === 'retry' ? 'retry-route' : kind}`,  {
         method: 'POST',
         body: { expected_version: draft.version },
         idempotencyKey: attempt.current.key,
       });
+      if (kind === 'retry') {
+        setDraft(null);
+        setInvalidated(false);
+        setRevision(v => v + 1);
+        return;
+      }
       toast.success('Đã giao nhiệm vụ cho đội.');
       if (result.id) openMission(result.id);
       else onOffered();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa thực hiện được thao tác.');
-      if (dispatchConflict(cause)) onStale?.();
+      if (cause instanceof ApiError && cause.code === 'ROUTE_STALE') setInvalidated(true);
+      else if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') setRevision(v => v + 1);
+      else if (dispatchConflict(cause)) onStale?.();
     } finally {
       setBusy(false);
     }
@@ -855,7 +879,7 @@ export function PreparedMissionDialog({
       {draft && (
         <>
           <p role="status">
-            <strong>{invalidP1Draft(draft) ? 'Cần chọn lại nhóm' : draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
+            <strong>{invalidP1Draft(draft) ? 'Cần chọn lại nhóm' : stale ? 'Cần tính lại tuyến' : draft.auto_offer && draft.status === 'READY' ? 'Đang giao nhiệm vụ' : stateLabel[draft.status]}</strong> · {draft.requests.length} SOS
           </p>
           {invalidP1Draft(draft) && <p role="alert" className="notice warning">{errors.ROUTE_GROUP_P1_LIMIT}</p>}
           {draft.status === 'FAILED' && (<>
@@ -883,9 +907,17 @@ export function PreparedMissionDialog({
                 <strong>Cứu người trước</strong> · Giao hàng sau cho {draft.route.stops.filter(s => s.deferred_supply).map(s => s.tracking_code).join(', ')}.
               </p>}
               <DetailRecordTable recordKey={draft.id} columns={['Mã SOS', 'Mức ưu tiên']} compact={[0, 1]} noun="SOS"
-                empty="Chưa có SOS." rows={draft.requests.map(request => ({ id: request.id, cells: [request.tracking_code, request.priority || '—'] }))} />
+                empty="Chưa có SOS." rows={draft.requests.map(request => {
+                  const stop = draft.route?.stops.find(s => s.id === request.id);
+                  return { id: request.id, sequence: stop?.sequence ?? 0, cells: [
+                    <div className="mission-stop-contact">{stop ? stop.sequence + '. ' : ''}{request.tracking_code}
+                      {!stale && <RescueTimingNote stop={stop} previewAt={draft.route?.calculated_at} />}
+                    </div>, request.priority || '—',
+                  ] };
+                }).sort((a, b) => a.sequence - b.sequence)} />
+            {draft.route && <p>Tuyến tính lúc {new Date(draft.route.calculated_at).toLocaleString('vi-VN')}. {stale ? 'Tuyến đã cũ hoặc dữ liệu đã thay đổi. Hãy tính lại trước khi giao.' : 'Thời gian đến từng điểm gồm cả thời gian dừng dự kiến ở các điểm trước.'}</p>}
             </section>
-            {draft.route && <section className="mission-route-map mission-map-details">
+            {!stale && draft.route && <section className="mission-route-map mission-map-details">
               <h4>Bản đồ tuyến dự kiến</h4>
               <p className="muted">
                 {(draft.route.distance_m / 1000).toLocaleString('vi-VN', {
@@ -901,7 +933,9 @@ export function PreparedMissionDialog({
           </div>
           </div>
           <div className="prepared-mission-actions">
-          {draft.status === 'READY' && !draft.auto_offer && !invalidP1Draft(draft) && (
+          {['READY', 'FAILED'].includes(draft.status) && !draft.auto_offer && !invalidP1Draft(draft) &&
+            <button type="button" className="button secondary" disabled={busy} onClick={() => void act('retry')}>Tính lại tuyến</button>}
+          {!stale && draft.status === 'READY' && !draft.auto_offer && !invalidP1Draft(draft) && (
             <button
               type="button"
               className="button primary"

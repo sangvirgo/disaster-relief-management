@@ -2124,6 +2124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notices/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream account changes
+         * @description Authenticated account-only notice and team membership invalidation. Re-read the relevant pages on ready and changed.
+         */
+        get: operations["noticeUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2226,6 +2246,8 @@ export interface components {
             reporter_declared_danger?: boolean;
             needs_rescue?: boolean;
             needs_relief_supplies?: boolean;
+            /** @description Items requested when adding relief. */
+            relief_items_text?: string;
         };
         ReporterEvent: {
             event_type: string;
@@ -2615,6 +2637,12 @@ export interface components {
                 /** @enum {string} */
                 need: "RESCUE" | "RELIEF";
             }[];
+            current_referral?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurred_at: string;
+            } | null;
         } & {
             [key: string]: unknown;
         };
@@ -7142,6 +7170,11 @@ export interface operations {
                     close_after_resolution?: boolean;
                     /** @enum {string} */
                     outcome_basis: "RESCUE_COMPLETED" | "SUPPLY_ONLY" | "NO_ACTION_REQUIRED";
+                    /**
+                     * Format: uuid
+                     * @description Reference to the authority referral in this work cycle for handover completion.
+                     */
+                    referral_event_id?: string;
                 };
             };
         };
@@ -11024,6 +11057,44 @@ export interface operations {
         };
     };
     responseTrackingUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSE data frames containing ready or changed. No record content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    noticeUpdates: {
         parameters: {
             query?: never;
             header?: never;

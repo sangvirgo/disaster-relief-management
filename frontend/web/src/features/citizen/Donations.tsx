@@ -168,7 +168,20 @@ export function Donations({ user }: { user: Me | null }) {
   if (driveDates.to) driveParams.set('to', filterDayIso(driveDates.to, true));
   const drivePages = useCursorPages<Drive>('logistics', driveParams.size
     ? `/public/donation-drives?${driveParams}` : '/public/donation-drives', LIST_PAGE_SIZE);
+  const [selected, setSelected] = useState<Drive | null>(null);
   const drives = drivePages.items;
+  useEffect(() => {
+    if (view !== 'drives' || selected) return;
+    const refresh = () => { if (!document.hidden) drivePages.refreshPage(); };
+    const timer = window.setInterval(refresh, 5000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [view, selected, drivePages.refreshPage]);
   const nearest = position ? drives.find((drive) => typeof drive.distance_m === 'number' && !driveUnavailable(drive)) : undefined;
   const mapDrives: MapDrive[] = useMemo(() => drives.flatMap((drive) => {
     const coordinates = drive.intake_location?.location?.coordinates;
@@ -184,7 +197,7 @@ export function Donations({ user }: { user: Me | null }) {
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
     );
   }
-  const [selected, setSelected] = useState<Drive | null>(null);
+
   useModalScrollLock(Boolean(selected && showDeclaration));
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [declarationFiles, setDeclarationFiles] = useState<File[]>([]);
@@ -386,7 +399,11 @@ export function Donations({ user }: { user: Me | null }) {
       if (user) setDonorName(user.display_name);
       setShareNamePublicly(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không thể mở đợt quyên góp.');
+      if (cause instanceof ApiError && cause.status === 404) {
+        setSelected(null);
+        drivePages.reload();
+        setError('Đợt này đã ngừng nhận hàng. Vui lòng chọn đợt khác.');
+      } else setError(cause instanceof Error ? cause.message : 'Không thể mở đợt quyên góp.');
     } finally {
       setLoading(false);
     }
@@ -670,7 +687,7 @@ export function Donations({ user }: { user: Me | null }) {
                 <p>Mã phiếu: {tracking.public_code}</p>
                 {['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && (
                   <p className="notice" role="status">
-                    Kho đang kiểm đếm và đối soát độc lập. Số lượng chính thức sẽ hiển thị sau khi xác nhận hoàn tất.
+                    Kho đang xử lý biên nhận. Số lượng chính thức sẽ hiển thị sau khi xác nhận hoàn tất.
                   </p>
                 )}
                 {!['COUNTING', 'PENDING_REVIEW'].includes(tracking.status) && <>
@@ -796,7 +813,7 @@ export function Donations({ user }: { user: Me | null }) {
           {createdCapabilityMessage && <small role="status">{createdCapabilityMessage}</small>}
         </div>}
         <p>
-          Trạng thái: {label(created.status)}. Vật phẩm chỉ được ghi vào tồn kho sau hai lượt kiểm đếm độc lập của kiểm duyệt viên.
+          Trạng thái: {label(created.status)}. Kho ghi nhận số lượng được chấp nhận ngay khi nhân viên xác nhận kiểm đếm.
         </p>
         <p className="donation-confirmation-evidence-note">Bạn có thể đính kèm ảnh khi khai báo. Nếu cần bổ sung ảnh hoặc video bàn giao sau khi gửi, hãy mở phiếu trong mục “Theo dõi đóng góp”.</p>
         <div style={{ marginTop: '1rem' }}>
@@ -1027,8 +1044,7 @@ export function Donations({ user }: { user: Me | null }) {
               </fieldset>
               {declarationSaved && <p role="status" className="notice">Bản khai đã lưu. Bạn có thể thử gửi tiếp các tệp còn lại, hoặc đóng để xem phiếu.</p>}
               <p className="notice">
-                Bản khai ghi số lượng bạn mang đến, chưa cộng vào tồn kho. Nhân viên kiểm đếm thực tế, người thứ hai kiểm đếm độc lập rồi
-                mới ghi sổ kho.
+                Bản khai ghi số lượng bạn mang đến, chưa cộng vào tồn kho. Khi nhân viên xác nhận kiểm đếm, số hàng được chấp nhận sẽ được cộng vào tồn kho.
               </p>
               <button
                 className="button"

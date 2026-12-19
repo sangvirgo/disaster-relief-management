@@ -15,6 +15,6 @@ import { TrackingStream } from './tracking-stream';
     TrackingService,
     TrackingStream,
   ],
-  exports: [ReporterAccessService, TrackingService],
+  exports: [ReporterAccessService, TrackingService, TrackingStream],
 })
 export class TrackingModule {}

@@ -39,6 +39,7 @@ type Stop = {
   reporter_contact_phone?: string | null;
   location: { latitude: number; longitude: number };
 };
+import { RescueTimingNote, type RescueTiming } from './RescueTimingNote';
 type View = {
   initial_route?: View['route'];
   route_state: string;
@@ -57,7 +58,7 @@ type View = {
   route: {
     origin?: { latitude: number; longitude: number };
     geometry: GeoJSON.LineString;
-    stops: { latitude: number; longitude: number; sequence: number; kind: string }[];
+    stops: (RescueTiming & { latitude: number; longitude: number; sequence: number; kind: string })[];
     distance_m: number;
     duration_s: number;
     supply_plan?: {
@@ -649,7 +650,7 @@ export function RoutedMissionPanel({
                   {!readySupply && !pickupComplete && current.status === 'PENDING' && <p className="muted">Chỉ bỏ qua được khi đội đã xuất phát đến kho.</p>}
                   <div className="routed-mission-actions">
                     {!pickupComplete && !readySupply && ['EN_ROUTE', 'ON_SCENE'].includes(current.status) && (
-                      <button type="button" className="button secondary" disabled={blocked || !note.trim()} onClick={() => void act('FAIL_STOP')}>Bỏ qua lấy hàng, tiếp tục cứu hộ</button>
+                      <button type="button" className="button secondary" disabled={blocked || !note.trim()} onClick={() => void act('FAIL_STOP')}>Báo không lấy được hàng tại kho</button>
                     )}
                     {view.can_cancel && <button type="button" className="button danger" disabled={busy || uploadBusy || !note.trim()} onClick={() => void act('CANCEL')}>Dừng nhiệm vụ</button>}
                   </div>
@@ -712,7 +713,10 @@ export function RoutedMissionPanel({
           id: s.id,
           cells: [
             s.sequence,
-            s.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : <div className="mission-stop-contact"><strong>{s.tracking_code || 'SOS'}</strong><span>{taskAt(s)}</span></div>,
+            s.kind === 'WAREHOUSE' ? 'Kho lấy hàng' : <div className="mission-stop-contact"><strong>{s.tracking_code || 'SOS'}</strong><span>{taskAt(s)}</span>
+              {routeReady && !terminal && s.status === 'PENDING' &&
+                <RescueTimingNote stop={view.route.stops.find(p => p.id === s.request_id)} />}
+            </div>,
             s.priority || '—',
             <span className="stop-state" data-status={s.status}>{labels[s.status]}</span>,
             s.kind === 'SOS' ? <div className="mission-stop-contact">

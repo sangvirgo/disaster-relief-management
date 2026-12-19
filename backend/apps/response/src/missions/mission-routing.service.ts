@@ -25,7 +25,7 @@ import { RoadRouter } from './road-router';
 import { groupDiameterM, type RoutePoint } from './route-optimizer';
 import type { DraftPageDto, MissionDraftDto, RouteActionDto } from './mission-routing.dto';
 import { teamPhoneSql } from '../teams/teams.helpers';
-
+import { arrivalForecast, checkedRoad, withWindow } from './rescue-order';
 type Snapshot = RoutePoint & {
   people_affected?: number | undefined;
   children_count?: number | undefined;
@@ -142,7 +142,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     const idIndex = values.push(cursor?.id ?? null);
     const maxIndex = values.push((query.limit ?? 20) + 1);
     const rows = (await this.db.query(
-      `WITH candidates AS (SELECT r.id,r.tracking_code,r.status,r.priority,r.version,r.incident_category_code AS category,
+      `WITH candidates AS (SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status,r.priority,r.version,r.incident_category_code AS category,
         s.people_affected,r.handled_by,r.handled_at,
         round(ST_Distance(s.location,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography)::numeric,1)::float8 AS distance_m,
         round(ST_Y(s.location::geometry)::numeric,3)::float8 AS latitude,
@@ -181,7 +181,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
 
   private async readSource(id: string, session: ReporterSession): Promise<Snapshot> {
     const rows = (await this.db.query(
-      `SELECT r.id,r.tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
+      `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
       r.verification_revision,r.needs_rescue,r.needs_relief_supplies,r.incident_category_code AS category,
       ST_Y(s.location::geometry) AS latitude,ST_X(s.location::geometry) AS longitude
       FROM assistance_request r JOIN request_subject s ON s.request_id=r.id WHERE r.id=$1`,
@@ -201,9 +201,16 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
     lock = false,
   ) {
     const rows = (await manager.query(
-      `SELECT r.id,r.tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
+      `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status,r.priority,r.version,r.campaign_id,r.work_cycle,
       r.verification_revision,r.needs_rescue,r.needs_relief_supplies,r.incident_category_code AS category,
       e.payload->'approved_facts' AS facts,r.relief_items_text,r.reporter_declared_danger,
+      (extract(epoch from r.received_at)*1000)::float8 AS received_ms,
+      (SELECT v->'rescue_window' FROM mission_stop ms JOIN mission m ON m.id=ms.mission_id
+       LEFT JOIN mission_route_revision rev ON rev.mission_id=m.id AND rev.revision=1
+       CROSS JOIN LATERAL jsonb_array_elements(coalesce(rev.plan,m.route_plan)->'stops') v
+       WHERE ms.request_id=r.id AND ms.work_cycle=r.work_cycle AND v->>'id'=r.id::text
+         AND v->'rescue_window'->>'due_ms' IS NOT NULL
+       ORDER BY (v->'rescue_window'->>'due_ms')::bigint LIMIT 1) AS rescue_window,
       ${pendingSupplySql} AS delivery_only,
       EXISTS(SELECT 1 FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
         AND m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')) AS assigned,
@@ -462,10 +469,13 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
               !['SUPPLY_NO_STOCK', 'SUPPLY_NEEDS_UNCONFIRMED'].includes(error.message)) throw error;
         }
       }
-      const { stops, supplyPlan } = await planVisits(requests, stock, external,
+      const { stops, supplyPlan, result } = await planVisits(requests, stock, external,
         points => this.router.matrix([row!.input.origin, ...points]));
-      const ordered = stops.map((p, index) => ({ ...p, sequence: index + 1 }));
-      const road = await this.router.route([row.input.origin, ...ordered]);
+      const { chosen, road } = await checkedRoad(stops, result.baseline, path => this.router.route([row!.input.origin, ...path]));
+      const ordered = arrivalForecast(chosen, road.legs).map((p, index) => ({
+        ...(chosen.length === 1 && p.needs_rescue ? withWindow(p, Number(road.duration_s), Date.now()) : p),
+        sequence: index + 1,
+      }));
       const plan = { ...road, stops: ordered, calculated_at: new Date().toISOString(), origin: row.input.origin, supply_plan: supplyPlan };
       const readyVersion = await this.db.transaction(async (manager) => {
         const updated = returnedRows<{ id: string; version: number }>(
@@ -753,7 +763,7 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
       ? await this.db.query('SELECT plan FROM mission_route_revision WHERE mission_id=$1 AND revision=1', [id])
       : [];
     const stops = await this.db.query(
-      `SELECT s.*,r.tracking_code,r.status AS request_status,r.work_cycle AS request_work_cycle,e.payload->'approved_facts' AS facts,
+      `SELECT s.*,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status AS request_status,r.work_cycle AS request_work_cycle,e.payload->'approved_facts' AS facts,
       (SELECT max(ev.occurred_at) FROM mission_stop_event ev
         WHERE ev.stop_id=s.id AND ev.to_status='ON_SCENE') AS arrived_at,
       (SELECT next.status FROM mission_request_projection next JOIN mission follow ON follow.id=next.id
@@ -1009,6 +1019,8 @@ export class MissionRoutingService implements OnModuleInit, OnModuleDestroy {
           await manager.query('UPDATE mission SET status=$2,version=version+1 WHERE id=$1 RETURNING id,status,version', [id, next]),
         );
         if (dto.action === 'ACCEPT') {
+          if (stops.length > 1 && mission.route_plan?.stops?.every((s: RoutePoint) => s.rescue_window))
+            await this.replanner.enqueue(manager, id);
           const acceptRecipients = new Set<string>();
           const members = await manager.query(
             `SELECT user_id FROM team_member WHERE team_id=$1 AND left_at IS NULL`,

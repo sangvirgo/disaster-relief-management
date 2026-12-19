@@ -225,6 +225,15 @@ export class TrackingService {
         const before = subjectRows[0];
         if (!before) throw new AppError('INTERNAL_ERROR', { status: 500 });
         const verified = !unverifiedStatuses.has(row.status);
+        // A supplementary need is additive. A grouped intake already has both branches.
+        if (dto.needs_rescue !== undefined || dto.needs_relief_supplies !== undefined) {
+          if (row.grouped || (row.needs_rescue && dto.needs_rescue === false) ||
+              (row.needs_relief_supplies && dto.needs_relief_supplies === false))
+            throw new AppError('STATE_TRANSITION_INVALID', { status: 409,
+              userMessage: 'Không thể bỏ nhu cầu hiện có hoặc thêm lại nhu cầu đã tách.' });
+        }
+        if (dto.relief_items_text != null && (!dto.needs_relief_supplies || row.needs_relief_supplies))
+          throw invalidField('relief_items_text', 'VALIDATION_FAILED');
         const nextNeedsRescue = dto.needs_rescue ?? row.needs_rescue;
         const nextNeedsRelief = dto.needs_relief_supplies ?? row.needs_relief_supplies;
         if (!nextNeedsRescue && !nextNeedsRelief) throw invalidField('needs_rescue', 'AT_LEAST_ONE_NEED_REQUIRED');
