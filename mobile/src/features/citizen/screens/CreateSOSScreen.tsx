@@ -27,11 +27,11 @@ import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../
 import { PendingSOSCommand, StorageService } from '../../../utils/secureStore';
 import { THEME } from '../../../constants/theme';
 import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
-import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
 import { sosFormStyles } from '../components/sosFormStyles';
+import { SosLocationSummary, type ConfirmedPinAddress } from '../components/SosLocationSummary';
 import { SosWeatherCard } from '../components/SosWeatherCard';
 import {
   MapPin,
@@ -40,7 +40,6 @@ import {
   Send,
   RefreshCw,
   Map,
-  Compass,
   Trash2,
   AlertCircle,
 } from 'lucide-react-native';
@@ -96,10 +95,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isMapModalVisible, setIsMapModalVisible] = useState<boolean>(false);
   const [locationNote, setLocationNote] = useState<string>('');
-  const [locationAreaResult, setLocationAreaResult] = useState<{
-    coordinatesKey: string;
-    address: string | null;
-  } | null>(null);
+  const [confirmedPinAddress, setConfirmedPinAddress] = useState<ConfirmedPinAddress | null>(null);
   const [pendingCommand, setPendingCommand] = useState<PendingSOSCommand | null>(null);
   const [restoringPending, setRestoringPending] = useState<boolean>(true);
   const [acknowledgedCode, setAcknowledgedCode] = useState<string | null>(null);
@@ -109,41 +105,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [evidenceWarning, setEvidenceWarning] = useState('');
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
-
-  const longitude = location?.coordinates[0] ?? null;
-  const latitude = location?.coordinates[1] ?? null;
-  const coordinatesKey = longitude === null || latitude === null
-    ? null
-    : `${longitude},${latitude}`;
-
-  useEffect(() => {
-    if (
-      coordinatesKey === null ||
-      longitude === null ||
-      latitude === null ||
-      locationAreaResult?.coordinatesKey === coordinatesKey
-    ) return;
-
-    let isCurrentLocation = true;
-    void reverseGeocodeCoordinates(longitude, latitude)
-      .then((address) => {
-        if (isCurrentLocation) setLocationAreaResult({ coordinatesKey, address });
-      })
-      .catch(() => {
-        if (isCurrentLocation) setLocationAreaResult({ coordinatesKey, address: null });
-      });
-
-    return () => {
-      isCurrentLocation = false;
-    };
-  }, [coordinatesKey, latitude, locationAreaResult?.coordinatesKey, longitude]);
-
-  const isResolvingLocationArea = Boolean(
-    coordinatesKey && locationAreaResult?.coordinatesKey !== coordinatesKey,
-  );
-  const locationArea = locationAreaResult?.coordinatesKey === coordinatesKey
-    ? locationAreaResult.address
-    : null;
 
   const headcountError = (value: string) => {
     if (value.length > 5) return 'Số người cần cứu nạn không được vượt quá 5 ký tự.';
@@ -226,9 +187,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     detectedAddress?: string,
   ) => {
     setManualLocation(coords[0], coords[1]);
-    if (detectedAddress) {
-      setLocationAreaResult({ coordinatesKey: `${coords[0]},${coords[1]}`, address: detectedAddress });
-    }
+    setConfirmedPinAddress(detectedAddress ? { coordinates: coords, label: detectedAddress } : null);
     const nextLocationNote = note ?? '';
     setLocationNote(nextLocationNote);
     setFormErrors((current) => ({
@@ -266,6 +225,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       setReporterPhone('');
       setDescription('');
       setLocationNote('');
+      setConfirmedPinAddress(null);
       refreshLocation();
       setSelectedEvidence([]);
       setEvidenceWarning('');
@@ -482,46 +442,12 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
             </TouchableOpacity>
           </View>
         ) : location ? (
-          <View style={styles.locationInfoBox}>
-            <View style={styles.locationAreaRow}>
-              {isResolvingLocationArea ? (
-                <ActivityIndicator size="small" color={THEME.colors.primary.main} />
-              ) : (
-                <Compass size={16} color={THEME.colors.primary.main} />
-              )}
-              <Text style={styles.coordinatesText}>
-                {isResolvingLocationArea
-                  ? 'Đang xác định địa bàn hiện tại...'
-                  : locationArea || (location.source === 'MANUAL_PIN'
-                    ? 'Đã ghim vị trí trên bản đồ'
-                    : 'Đã xác định vị trí của bạn')}
-              </Text>
-            </View>
-            <Text style={styles.accuracyText}>
-              {location.source === 'GPS'
-                ? `Vị trí GPS tự động (sai số khoảng ±${location.accuracy_m}m)`
-                : 'Đã ghim thủ công chính xác trên bản đồ'}
-            </Text>
-            {locationNote ? (
-              <Text style={styles.locationNoteDisplay}>Ghi chú: {locationNote}</Text>
-            ) : null}
-
-            {/* Hàng nút bấm chọn lại vị trí */}
-            <View style={styles.locationActionRow}>
-              <TouchableOpacity
-                style={styles.actionBtnSecondary}
-                onPress={() => {
-                  if (!location) setFormErrors((current) => ({ ...current, location: 'Vị trí hiện trường là bắt buộc.' }));
-                  setIsMapModalVisible(true);
-                }}
-                activeOpacity={0.8}
-              >
-                <MapPin size={15} color={THEME.colors.primary.main} />
-                <Text style={styles.actionBtnText}>
-                  {location.source === 'MANUAL_PIN' ? 'Chỉnh lại ghim' : 'Ghim lại trên bản đồ'}
-                </Text>
-              </TouchableOpacity>
-
+          <SosLocationSummary
+            location={location}
+            note={locationNote}
+            confirmedAddress={confirmedPinAddress}
+            onEditPin={() => setIsMapModalVisible(true)}
+            extraActions={
               <TouchableOpacity
                 style={styles.actionBtnGhost}
                 onPress={refreshLocation}
@@ -530,8 +456,8 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 <RefreshCw size={14} color={THEME.colors.text.secondary} />
                 <Text style={styles.actionBtnGhostText}>Lấy lại GPS</Text>
               </TouchableOpacity>
-            </View>
-          </View>
+            }
+          />
         ) : (
           <View style={styles.locationErrorBox}>
             <Text style={styles.errorText}>
@@ -847,39 +773,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.typography.fontSizes.sm,
     color: THEME.colors.text.secondary,
   },
-  locationInfoBox: {
-    backgroundColor: THEME.colors.surface.background,
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.surface.border,
-  },
-  coordinatesText: {
-    fontSize: THEME.typography.fontSizes.sm,
-    fontWeight: '700',
-    color: THEME.colors.text.primary,
-  },
-  accuracyText: {
-    fontSize: THEME.typography.fontSizes.xs,
-    color: THEME.colors.text.secondary,
-    marginTop: 4,
-  },
-  locationAreaRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    marginTop: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.primary.bg,
-  },
-  locationAreaText: {
-    flex: 1,
-    fontSize: THEME.typography.fontSizes.xs,
-    lineHeight: 18,
-    color: THEME.colors.primary.dark,
-  },
   pendingBanner: {
     backgroundColor: '#FEF3C7',
     borderRadius: 12,
@@ -992,42 +885,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  locationNoteDisplay: {
-    fontSize: THEME.typography.fontSizes.xs,
-    color: THEME.colors.primary.dark,
-    backgroundColor: THEME.colors.primary.bg,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary.border,
-  },
-  locationActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.surface.border,
-  },
-  actionBtnSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.primary.bg,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary.border,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  actionBtnText: {
-    fontSize: THEME.typography.fontSizes.xs,
-    fontWeight: '700',
-    color: THEME.colors.primary.main,
-    marginLeft: 4,
   },
   actionBtnGhost: {
     flexDirection: 'row',

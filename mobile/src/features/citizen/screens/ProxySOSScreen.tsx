@@ -33,6 +33,7 @@ import { LocationPickerModal } from '../../../components/common/LocationPickerMo
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField, uploadSosEvidence } from '../components/SosEvidenceField';
 import { sosFormStyles } from '../components/sosFormStyles';
+import { SosLocationSummary, type ConfirmedPinAddress } from '../components/SosLocationSummary';
 import { SosWeatherCard } from '../components/SosWeatherCard';
 import {
   Users,
@@ -116,6 +117,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [reliefItemsText, setReliefItemsText] = useState<string>('');
   const [householdLocation, setHouseholdLocation] = useState<GeoLocation | null>(null);
   const [householdAddressNote, setHouseholdAddressNote] = useState<string>('');
+  const [confirmedPinAddress, setConfirmedPinAddress] = useState<ConfirmedPinAddress | null>(null);
   const [informationSource, setInformationSource] = useState<string>('');
   const [lastKnownSituationAt, setLastKnownSituationAt] = useState<string>('');
   const [isSituationPickerVisible, setIsSituationPickerVisible] = useState<boolean>(false);
@@ -241,8 +243,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     return () => { mounted = false; };
   }, [actorId]);
 
-  const handleConfirmMapLocation = (coords: [number, number], note?: string) => {
+  const handleConfirmMapLocation = (coords: [number, number], note?: string, detectedAddress?: string) => {
     setHouseholdLocation({ type: 'Point', coordinates: coords, source: 'MANUAL_PIN', captured_at: new Date().toISOString() });
+    setConfirmedPinAddress(detectedAddress ? { coordinates: coords, label: detectedAddress } : null);
     const nextAddressNote = note ?? '';
     setHouseholdAddressNote(nextAddressNote);
     setFormErrors((current) => ({
@@ -303,6 +306,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       setReliefItemsText('');
       setHouseholdLocation(null);
       setHouseholdAddressNote('');
+      setConfirmedPinAddress(null);
       setInformationSource('');
       setLastKnownSituationAt('');
       setReporterName('');
@@ -546,40 +550,27 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <Text style={styles.cardTitle}>VỊ TRÍ NGƯỜI THÂN <RequiredAsterisk /></Text>
         </View>
 
-        <Text style={styles.locationHint}>Ghim nơi người thân đang gặp nạn.</Text>
-        {householdLocation && (
-          <View style={styles.selectedCoordsBox}>
-            <Check size={16} color={THEME.colors.success.dark} />
-            <Text style={styles.selectedCoordsText}>Đã xác nhận vị trí trên bản đồ</Text>
-          </View>
-        )}
-        {/* Nút mở bản đồ ghim vị trí */}
-        <TouchableOpacity
-          style={styles.openMapBtn}
-          onPress={() => {
-            if (!householdLocation) setFormErrors((current) => ({ ...current, location: 'Vị trí hộ gia đình là bắt buộc.' }));
-            setIsMapModalVisible(true);
-          }}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-        >
-          <Map size={18} color={THEME.colors.emergency.main} />
-          <Text style={styles.openMapBtnText}>{householdLocation ? 'Đổi vị trí đã ghim' : 'Ghim vị trí trên bản đồ'}</Text>
-        </TouchableOpacity>
-
-        <View style={styles.inputGroup}>
-          <CompactTextInput
-            label="Ghi chú địa chỉ cụ thể"
-            style={styles.textInput}
-            placeholder="Ví dụ: Thôn 2, Xã Tân An, Gần trạm y tế cũ..."
-            placeholderTextColor={THEME.colors.text.muted}
-            value={householdAddressNote}
-            onChangeText={(value) => {
-              setHouseholdAddressNote(value);
-              setFormErrors((current) => ({ ...current, description: descriptionError(description, value) }));
-            }}
+        {householdLocation ? (
+          <SosLocationSummary
+            location={householdLocation}
+            note={householdAddressNote}
+            confirmedAddress={confirmedPinAddress}
+            onEditPin={() => setIsMapModalVisible(true)}
           />
-        </View>
+        ) : (
+          <>
+            <Text style={styles.locationHint}>Ghim nơi người thân đang gặp nạn.</Text>
+            <TouchableOpacity
+              style={styles.openMapBtn}
+              onPress={() => setIsMapModalVisible(true)}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Map size={18} color={THEME.colors.emergency.main} />
+              <Text style={styles.openMapBtnText}>Ghim vị trí trên bản đồ</Text>
+            </TouchableOpacity>
+          </>
+        )}
 
         <FormFieldError message={formErrors.location} />
       </View>
@@ -1204,11 +1195,6 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.emergency.bg,
   },
   openMapBtnText: { color: THEME.colors.emergency.dark, fontWeight: '700', fontSize: 13, flexShrink: 1 },
-  selectedCoordsBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, marginTop: 10,
-    borderRadius: 8, backgroundColor: THEME.colors.success.bg,
-  },
-  selectedCoordsText: { color: THEME.colors.success.dark, fontSize: 12, fontWeight: '600', flex: 1 },
   contactabilityTitle: { color: THEME.colors.text.primary, fontWeight: '700', marginBottom: 6 },
   contactOptionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   contactOptBtn: {
