@@ -1493,7 +1493,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 {detail.status === 'VERIFIED' ? 'Chọn mức ưu tiên' : pendingDelivery ? 'Giao hàng bổ sung' : completedInCurrentCycle && !detail.active_missions?.items.length ? 'Xác nhận kết quả SOS' : 'Giao đội và theo dõi'} <span aria-hidden="true">→</span>
               </button>}
               {!['RESOLVING', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <SosMoreActions key={detail.id} disabled={extraActionBusy || claimBlockedBy(detail, currentUserId)}>
-              {verificationOnly && detail.fast_track && extraAction(verificationOnly)}
+              {verificationOnly && detail.fast_track && needKind(detail) !== 'RELIEF' && extraAction(verificationOnly)}
               {['SUBMITTED', 'VERIFYING'].includes(detail.status) && extraAction({
                 title: 'Từ chối yêu cầu',
                 successMessage: 'Đã từ chối yêu cầu.',
@@ -1707,6 +1707,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
+              const verifyReliefFirst = needKind(detail) === 'RELIEF';
               const rule = detail.priority_advisory;
               const rulePriority = needKind(detail) === 'RELIEF' ? null : ruleSuggestedPriority(rule?.level);
               const ai = detail.ai_priority_advisory;
@@ -1743,7 +1744,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   Quy tắc gợi ý {rulePriority}, AI gợi ý {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
                 </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
-                  {ft.eligible ? command({
+                  {ft.eligible && !verifyReliefFirst ? command({
                       title: `Xác nhận ${ft.suggested_priority} và chọn đội`,
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
@@ -1754,13 +1755,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined}
+                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined} verificationOnly={verifyReliefFirst}
                       need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
-                      onSuccess={() => { done(); changeTab('dispatch'); }} />}
-                  {startVerification}
-                  {ft.eligible && secondaryCommand({
+                      onSuccess={() => { done(); changeTab(verifyReliefFirst ? 'overview' : 'dispatch'); }} />}
+                  {!verifyReliefFirst && startVerification}
+                  {ft.eligible && !verifyReliefFirst && secondaryCommand({
                       title: 'Chọn mức ưu tiên khác',
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,

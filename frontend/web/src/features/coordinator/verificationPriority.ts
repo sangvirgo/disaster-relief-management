@@ -15,8 +15,7 @@ export async function closeResolvedRequest(send: Send, id: string) {
   }
 }
 
-/** The person chooses a priority and supplies verification evidence; each server transition keeps its own guards. */
-export async function verifyAndPrioritize(send: Send, id: string, verification: Record<string, unknown>, triage: Record<string, unknown>) {
+export async function verifyRequest(send: Send, id: string, verification: Record<string, unknown>) {
   const path = `/requests/${id}`;
   let current = await send<RequestState>(path);
   if (current.status === 'SUBMITTED') {
@@ -28,5 +27,11 @@ export async function verifyAndPrioritize(send: Send, id: string, verification: 
     current = await send<RequestState>(path);
   }
   if (current.status !== 'VERIFIED') throw new Error('Hồ sơ đã đổi trạng thái. Hãy đóng cửa sổ và kiểm tra lại trước khi quyết định ưu tiên.');
-  await send(`${path}/triage`, { ...triage, expected_version: current.version }, 'triage');
+  return current;
+}
+
+/** The person supplies verification evidence before the priority command can run. */
+export async function verifyAndPrioritize(send: Send, id: string, verification: Record<string, unknown>, triage: Record<string, unknown>) {
+  const current = await verifyRequest(send, id, verification);
+  await send(`/requests/${id}/triage`, { ...triage, expected_version: current.version }, 'triage');
 }

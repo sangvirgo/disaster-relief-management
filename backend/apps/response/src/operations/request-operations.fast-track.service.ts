@@ -10,7 +10,7 @@ import { RequestOperationsCommandRunner } from './request-operations.command-run
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory } from './request-operations.fast-track';
 import { checkVersion, cleanText } from './request-operations.helpers';
-import { approvedFacts, hasPendingSupplement } from './request-operations.verification.helpers';
+import { approvedFacts, hasPendingSupplement, visibleEvidenceRequestIdsSql } from './request-operations.verification.helpers';
 import { hasBothNeeds, splitRequestNeed, splitRequestView } from './request-need-split';
 
 const systemReason = 'Điều phối viên đã xem hồ sơ và xác nhận theo gợi ý của hệ thống.';
@@ -76,7 +76,7 @@ export class RequestOperationsFastTrackService {
           `SELECT 1 FROM contact_attempt WHERE request_id=$1 AND outcome='REACHED' LIMIT 1`, [row.id],
         ) as unknown[];
         const evidence = await manager.query(
-          `SELECT id FROM evidence_metadata WHERE request_id=$1 AND state='READY' ORDER BY created_at,id LIMIT 6`, [row.id],
+          `SELECT id FROM evidence_metadata WHERE request_id IN (${visibleEvidenceRequestIdsSql}) AND state='READY' ORDER BY created_at,id LIMIT 6`, [row.id],
         ) as Array<{ id: string }>;
         const basis = attempts.length ? 'CONTACT_CONFIRMED' : 'EVIDENCE_REVIEWED';
         const reason = note ? `${systemReason} ${note}` : systemReason;

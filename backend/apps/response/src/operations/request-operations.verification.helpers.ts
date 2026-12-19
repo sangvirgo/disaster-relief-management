@@ -49,6 +49,13 @@ export async function latestMaterialFactEventId(manager: EntityManager, requestI
   return rows[0]?.id ?? null;
 }
 
+// Grouped branches can use the original report's evidence while both requests have the same scope.
+export const visibleEvidenceRequestIdsSql = `
+  SELECT $1::uuid UNION ALL
+  SELECT p.id FROM assistance_request c JOIN assistance_request p ON p.id=c.split_from_request_id
+   WHERE c.id=$1 AND c.dispatch_code IS NOT NULL AND p.campaign_id IS NOT DISTINCT FROM c.campaign_id
+`;
+
 export async function validateSourceRefs(
   manager: EntityManager, row: OperationRequestRow, refs: VerifyRequestDto['source_refs'] | SupplementReviewDto['source_refs'] | undefined,
   session: ReporterSession,
@@ -62,7 +69,7 @@ export async function validateSourceRefs(
   if (attempts.length !== attemptIds.length) throw new AppError('VERIFICATION_BASIS_REQUIRED', { status: 400 });
   const evidenceRows = evidenceIds.length ? await manager.query(
     `SELECT id,uploader_user_id,upload_source_ip_hash FROM evidence_metadata
-      WHERE request_id=$1 AND state='READY' AND id=ANY($2::uuid[])`, [row.id, evidenceIds],
+      WHERE request_id IN (${visibleEvidenceRequestIdsSql}) AND state='READY' AND id=ANY($2::uuid[])`, [row.id, evidenceIds],
   ) as Array<{ id: string; uploader_user_id: string | null; upload_source_ip_hash: string | null }> : [];
   if (evidenceRows.length !== evidenceIds.length) throw new AppError('VERIFICATION_BASIS_REQUIRED', { status: 400 });
   const requests: ValidatedSourceRefs['requests'] = [];

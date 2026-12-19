@@ -12,7 +12,7 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { isRelief, reliefInput, reliefRules, type ReliefFacts } from '../ai/relief-priority';
 import { aiPriorityAdvisory, currentAiAdvisory } from '../ai/ai-priority-advisory';
 import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory as priorityAdvisory } from './request-operations.fast-track';
-import { hasPendingSupplement } from './request-operations.verification.helpers';
+import { hasPendingSupplement, visibleEvidenceRequestIdsSql } from './request-operations.verification.helpers';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { latestReporterOutcome } from '../requests/reporter-outcome';
 import { statedSupplyCategoriesForRequest } from '@c48/technical/text/stated-supply-categories';
@@ -239,11 +239,7 @@ export class RequestOperationsQueriesService {
           WHERE m.request_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 21`, [row.id, row.work_cycle],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE request_id IN (
-           SELECT $1::uuid UNION ALL
-           SELECT p.id FROM assistance_request c JOIN assistance_request p ON p.id=c.split_from_request_id
-            WHERE c.id=$1 AND c.dispatch_code IS NOT NULL AND p.campaign_id IS NOT DISTINCT FROM c.campaign_id
-         ) AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 6`, [row.id],
+        `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata WHERE request_id IN (${visibleEvidenceRequestIdsSql}) AND state='READY' ORDER BY created_at DESC,id DESC LIMIT 6`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       row.canonical_request_id ? this.scopedRequestSummary(row.canonical_request_id, session) : Promise.resolve([]),
       this.duplicatesPage(this.dataSource, row.id, undefined, 20, session),
@@ -396,11 +392,7 @@ export class RequestOperationsQueriesService {
     const rows = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at,
               to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
-         FROM evidence_metadata WHERE request_id IN (
-           SELECT $1::uuid UNION ALL
-           SELECT p.id FROM assistance_request c JOIN assistance_request p ON p.id=c.split_from_request_id
-            WHERE c.id=$1 AND c.dispatch_code IS NOT NULL AND p.campaign_id IS NOT DISTINCT FROM c.campaign_id
-         ) AND state='READY'
+         FROM evidence_metadata WHERE request_id IN (${visibleEvidenceRequestIdsSql}) AND state='READY'
           AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
         ORDER BY created_at DESC,id DESC LIMIT $4`,
       [requestId, cursor?.sort[0] ?? null, cursor?.id ?? null, limit + 1],

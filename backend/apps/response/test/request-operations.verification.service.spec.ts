@@ -62,6 +62,23 @@ describe('request verification without a phone-contact step', () => {
     expect(result.value.status).toBe('VERIFIED');
   });
 
+  it('allows evidence from the grouped parent in the same campaign scope', async () => {
+    const { manager, verify } = fixture({ evidenceReady: true });
+    const result = await verify({ basis: 'EVIDENCE_REVIEWED', source_refs: { evidence_ids: [evidenceId] } });
+    expect(result.value.status).toBe('VERIFIED');
+    const lookup = manager.query.mock.calls.find(([sql]) => sql.includes('FROM evidence_metadata'));
+    expect(lookup?.[0]).toContain('p.id=c.split_from_request_id');
+    expect(lookup?.[0]).toContain('c.dispatch_code IS NOT NULL');
+    expect(lookup?.[0]).toContain('p.campaign_id IS NOT DISTINCT FROM c.campaign_id');
+    expect(lookup?.[1]).toEqual([requestId, [evidenceId]]);
+  });
+
+  it('rejects an evidence ID outside the request evidence scope even if a reason is supplied', async () => {
+    const { verify } = fixture();
+    await expect(verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu.', source_refs: { evidence_ids: [evidenceId] } }))
+      .rejects.toMatchObject({ code: 'VERIFICATION_BASIS_REQUIRED', status: 400 });
+  });
+
   it('denies campaign-only verification of an unassigned request before writing', async () => {
     const { manager, verify } = fixture({ grants: [{
       role_code: 'COORDINATOR', scope_type: 'CAMPAIGN', campaign_id: '00000000-0000-4000-8000-000000000009',
