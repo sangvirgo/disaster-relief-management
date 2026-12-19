@@ -1,5 +1,5 @@
 import { SosEvidenceGallery } from '../../../components/common/SosEvidenceGallery';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -53,12 +53,16 @@ import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
 import { trackingOutcomeMessage } from '../trackingOutcomeMessage';
 import { reportActions } from '../reportActions';
 import { watchTracking } from '../watchTracking';
+import { createEvidenceLinks } from '../../../utils/evidenceLinks';
 import { mergeTimeline } from '../mergeTimeline';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import {
   RefreshCw,
   Copy,
   PlusCircle,
+  ChevronDown,
+  ChevronUp,
+  Undo2,
   AlertCircle,
   ShieldCheck,
   ImageIcon,
@@ -172,7 +176,8 @@ export const SOSTrackingScreen: React.FC = () => {
   const evidenceCount = uploadedEvidence.length + selectedImages.length;
   const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
   const [openingEvidenceId, setOpeningEvidenceId] = useState<string | null>(null);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ id: string; url: string } | null>(null);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
   const initialFetchStarted = useRef(false);
   const evidenceIdempotencyKeys = useRef(new Map<string, string>());
   const actions = data && reportActions(data);
@@ -347,7 +352,8 @@ export const SOSTrackingScreen: React.FC = () => {
       const timelineSignature = JSON.stringify(result.timeline);
       const replaceTimeline = !background || timelineSignature !== latestTimeline.current;
       let page = { items: result.timeline, cursor: result.cursor, more: result.more };
-      if (replaceTimeline) {
+      // The snapshot already includes the newest public events. Only re-page long histories.
+      if (replaceTimeline && (result.more || result.timeline.length > MOBILE_PAGE_SIZE)) {
         try {
           const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code, undefined, MOBILE_PAGE_SIZE);
           page = { ...eventsRes, cursor: eventsRes.cursor };
@@ -366,9 +372,8 @@ export const SOSTrackingScreen: React.FC = () => {
         latestTimeline.current = timelineSignature;
         setLoadingOlderEvents(false);
         setOlderEventsError(null);
-        const incoming = [...page.items].reverse();
         const current = loadedTimeline.current;
-        const merged = mergeTimeline(current.items, incoming);
+        const merged = mergeTimeline(page.items, current.items);
         loadedTimeline.current = {
           items: merged.items,
           ...(merged.overlaps && current.items.length ? { cursor: current.cursor, more: current.more } : { cursor: page.cursor, more: Boolean(page.more) }),
@@ -396,6 +401,9 @@ export const SOSTrackingScreen: React.FC = () => {
   }, [setPreviewImage, setSelectedImages, setPendingSupplementCommand, setShowSupplementModal, setShowSupplementLocationPicker]);
 
   const watchedCode = data?.tracking_code;
+  const evidenceLinks = useMemo(() => createEvidenceLinks(
+    (id) => ResponseApi.getEvidenceDownloadUrl(id, watchedCode),
+  ), [watchedCode]);
   useFocusEffect(useCallback(() => {
     if (!watchedCode || showSupplementModal) return;
     let stop: (() => void) | undefined;
@@ -422,15 +430,17 @@ export const SOSTrackingScreen: React.FC = () => {
 
     setOpeningEvidenceId(evidence.id);
     try {
-      const download = await ResponseApi.getEvidenceDownloadUrl(evidence.id, data.tracking_code);
+      const download = await evidenceLinks.get(evidence.id);
       if (lookup.current.code !== data.tracking_code) return;
       if (evidence.detected_mime === 'video/mp4') {
         await Linking.openURL(download.url);
       } else {
-        setPreviewImage(download.url);
+        setPreviewLoaded(false);
+        setPreviewImage({ id: evidence.id, url: download.url });
       }
     } catch (error) {
       if (lookup.current.code !== data.tracking_code) return;
+      evidenceLinks.discard(evidence.id);
       Alert.alert('Không thể mở tệp', getApiErrorMessage(error, 'Vui lòng thử lại sau.'));
     } finally {
       setOpeningEvidenceId(null);
@@ -438,6 +448,7 @@ export const SOSTrackingScreen: React.FC = () => {
   };
 
   const handlePreviewError = () => {
+    if (previewImage) evidenceLinks.discard(previewImage.id);
     setPreviewImage(null);
     Alert.alert('Không tải được ảnh', 'Vui lòng kiểm tra kết nối rồi chạm lại vào ảnh để mở.');
   };
@@ -452,8 +463,7 @@ export const SOSTrackingScreen: React.FC = () => {
     try {
       const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor, MOBILE_PAGE_SIZE);
       if (!isCurrentPage()) return;
-      const olderEvents = [...page.items].reverse();
-      const merged = mergeTimeline(olderEvents, loadedTimeline.current.items);
+      const merged = mergeTimeline(loadedTimeline.current.items, page.items);
       loadedTimeline.current = { items: merged.items, cursor: page.cursor, more: page.more };
       setData((current) => current?.id === data.id
         ? { ...current, timeline: merged.items }
@@ -552,27 +562,14 @@ export const SOSTrackingScreen: React.FC = () => {
           : data.current_needs_relief_supplies ? 'YES' : 'NO');
       }
       setShowSupplementModal(true);
-      // Tải trước link xem nhanh cho các ảnh đã tải lên trước đó để hiển thị ngay trong form cập nhật.
-      const imageItems = uploadedEvidence.filter((item) => item.detected_mime !== 'video/mp4');
-      if (imageItems.length > 0 && data.tracking_code) {
-        void Promise.all(
-          imageItems.map(async (item) => {
-            try {
-              const res = await ResponseApi.getEvidenceDownloadUrl(item.id, data.tracking_code);
-              return [item.id, res.url] as const;
-            } catch {
-              return null;
-            }
-          }),
-        ).then((entries) => {
-          const nextMap: Record<string, string> = {};
-          for (const entry of entries) {
-            if (entry) nextMap[entry[0]] = entry[1];
+      // Render each thumbnail as soon as its link is ready.
+      for (const item of uploadedEvidence) {
+        if (item.detected_mime === 'video/mp4') continue;
+        void evidenceLinks.get(item.id).then(({ url }) => {
+          if (lookup.current.code === data.tracking_code) {
+            setEvidenceThumbUrls((current) => ({ ...current, [item.id]: url }));
           }
-          if (lookup.current.code === data.tracking_code && Object.keys(nextMap).length > 0) {
-            setEvidenceThumbUrls((prev) => ({ ...prev, ...nextMap }));
-          }
-        });
+        }).catch(() => { /* The tile remains tappable for a retry. */ });
       }
     } catch {
       Alert.alert('Không thể tiếp tục', 'Không truy cập được ghi chú đang chờ gửi. Vui lòng thử lại.');
@@ -1048,20 +1045,45 @@ export const SOSTrackingScreen: React.FC = () => {
                 : <Text style={styles.duplicateText}>Đội chưa cung cấp số điện thoại liên hệ.</Text>}
             </View>}
 
-            {data.can_report_outcome && !recordedOutcome && <View style={styles.duplicateBox}>
-              <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: outcomeExpanded }}
-                disabled={outcomeBusy} onPress={() => setOutcomeExpanded(!outcomeExpanded)}>
-                <Text style={[styles.copyBtnText, styles.outcomeTitle]}>Báo gửi nhầm hoặc đã an toàn</Text>
-              </TouchableOpacity>
-              {outcomeExpanded && <>
-                <Text style={styles.duplicateText}>{data.branch_progress ? 'Thông báo áp dụng cho cả cứu hộ và cứu trợ còn xử lý dưới mã này.' : '“Đã an toàn” sẽ đóng SOS ngay.'} “Gửi nhầm” sẽ được điều phối viên kiểm tra.</Text>
-                <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
-                  onPress={() => void reportOutcome('SENT_BY_MISTAKE')}><Text style={styles.copyBtnText}>Tôi đã gửi nhầm</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.copyBtn} accessibilityRole="button" disabled={outcomeBusy}
-                  onPress={() => void reportOutcome('SAFE')}><Text style={styles.copyBtnText}>Đã an toàn</Text></TouchableOpacity>
-              </>}
-              {outcomeBusy && <ActivityIndicator />}
-            </View>}
+            {data.can_report_outcome && !recordedOutcome && (
+              <View style={styles.outcomePanel}>
+                <TouchableOpacity
+                  style={styles.outcomeToggle}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: outcomeExpanded, disabled: outcomeBusy }}
+                  disabled={outcomeBusy}
+                  onPress={() => setOutcomeExpanded((expanded) => !expanded)}
+                >
+                  <ShieldCheck size={17} color={THEME.colors.primary.main} />
+                  <Text style={styles.outcomeTitle}>Gửi nhầm hoặc đã an toàn?</Text>
+                  {outcomeBusy ? <ActivityIndicator size="small" color={THEME.colors.primary.main} />
+                    : outcomeExpanded ? <ChevronUp size={16} color={THEME.colors.primary.main} />
+                    : <ChevronDown size={16} color={THEME.colors.primary.main} />}
+                </TouchableOpacity>
+                {outcomeExpanded && (
+                  <View style={styles.outcomeOptions}>
+                    <Text style={styles.outcomeHint}>
+                      {data.branch_progress
+                        ? 'Áp dụng cho cả hai nhánh còn xử lý. “Đã an toàn” sẽ đóng SOS ngay sau khi xác nhận.'
+                        : '“Đã an toàn” sẽ đóng SOS ngay sau khi xác nhận.'}
+                      {' '}Điều phối viên sẽ kiểm tra nếu bạn báo gửi nhầm.
+                    </Text>
+                    <View style={styles.outcomeRow}>
+                      <TouchableOpacity style={styles.outcomeAction} accessibilityRole="button" disabled={outcomeBusy}
+                        onPress={() => void reportOutcome('SENT_BY_MISTAKE')}>
+                        <Undo2 size={16} color={THEME.colors.text.secondary} />
+                        <Text style={styles.outcomeActionText}>Báo gửi nhầm</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.outcomeAction, styles.outcomeSafe]} accessibilityRole="button" disabled={outcomeBusy}
+                        onPress={() => void reportOutcome('SAFE')}>
+                        <ShieldCheck size={16} color={THEME.colors.success.dark} />
+                        <Text style={[styles.outcomeActionText, styles.outcomeSafeText]}>Đã an toàn</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
             {recordedOutcome
               ? <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>{trackingOutcomeMessage(data.status, recordedOutcome)}</Text>
               : <FormFieldError message={outcomeError ?? undefined} />}
@@ -1110,17 +1132,6 @@ export const SOSTrackingScreen: React.FC = () => {
           <View style={styles.timelineCard}>
             <Text style={styles.sectionTitle}>{data.branch_progress ? 'LỊCH SỬ HỒ SƠ CỨU HỘ' : 'LỊCH SỬ XỬ LÝ SOS'}</Text>
 
-            {eventsMore && (
-              <ListPaginationFooter
-                hasMore
-                loadingMore={loadingOlderEvents}
-                error={olderEventsError}
-                itemCount={data.timeline.length}
-                noun="cập nhật trước đó"
-                onLoadMore={() => void loadOlderEvents()}
-              />
-            )}
-
             {data.timeline && data.timeline.length > 0 ? (
               data.timeline.map((evt, idx) => {
                 const info =
@@ -1149,7 +1160,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     description={info.desc}
                     timestamp={timeStr}
                     isCompleted={true}
-                    isCurrent={isLastItem}
+                    isCurrent={idx === 0}
                     isLast={isLastItem}
                   />
                 );
@@ -1172,6 +1183,16 @@ export const SOSTrackingScreen: React.FC = () => {
                   isCurrent={false}
                   isLast={true}
                 />
+            )}
+            {eventsMore && (
+              <ListPaginationFooter
+                hasMore
+                loadingMore={loadingOlderEvents}
+                error={olderEventsError}
+                itemCount={data.timeline.length}
+                noun="cập nhật trước đó"
+                onLoadMore={() => void loadOlderEvents()}
+              />
             )}
           </View>
 
@@ -1199,11 +1220,11 @@ export const SOSTrackingScreen: React.FC = () => {
               {activeEvidenceTab === 'reporter' ? (
                 uploadedEvidence.length ? (
                   <SosEvidenceGallery hideTitle title="Người báo SOS" items={uploadedEvidence}
-                    trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+                    trackingCode={data.tracking_code} links={evidenceLinks} onOpen={openUploadedEvidence} />
                 ) : <Text style={styles.duplicateText}>Người báo chưa gửi ảnh hoặc video.</Text>
               ) : missionEvidence.length ? (
                 <SosEvidenceGallery hideTitle title="Minh chứng của đội" items={missionEvidence}
-                  trackingCode={data.tracking_code} onOpen={openUploadedEvidence} />
+                  trackingCode={data.tracking_code} links={evidenceLinks} onOpen={openUploadedEvidence} />
               ) : <Text style={styles.duplicateText}>Đội chưa gửi ảnh hoặc video.</Text>}
               {openingEvidenceId && <ActivityIndicator color={THEME.colors.primary.main} />}
             </View>
@@ -1583,8 +1604,10 @@ export const SOSTrackingScreen: React.FC = () => {
               >
                 <X size={26} color="#FFFFFF" />
               </TouchableOpacity>
+              {!previewLoaded && <ActivityIndicator style={StyleSheet.absoluteFill} color="#FFFFFF" />}
               <Image
-                source={{ uri: previewImage }}
+                source={{ uri: previewImage.url }}
+                onLoad={() => setPreviewLoaded(true)}
                 onError={handlePreviewError}
                 style={styles.fullPreviewImage}
                 resizeMode="contain"
@@ -1628,9 +1651,11 @@ export const SOSTrackingScreen: React.FC = () => {
           >
             <X size={26} color="#FFFFFF" />
           </TouchableOpacity>
+          {previewImage && !previewLoaded && <ActivityIndicator style={StyleSheet.absoluteFill} color="#FFFFFF" />}
           {previewImage && (
             <Image
-              source={{ uri: previewImage }}
+              source={{ uri: previewImage.url }}
+              onLoad={() => setPreviewLoaded(true)}
               onError={handlePreviewError}
               style={styles.fullPreviewImage}
               resizeMode="contain"
@@ -2243,7 +2268,24 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.surface.border,
     ...THEME.shadows.sm,
   },
-  outcomeTitle: { textAlign: 'center', marginLeft: 0, paddingVertical: 4 },
+  outcomePanel: { marginTop: 12 },
+  outcomeToggle: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: 44, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12,
+    backgroundColor: THEME.colors.primary.bg, borderColor: THEME.colors.primary.border, borderWidth: 1,
+  },
+  outcomeTitle: { flexShrink: 1, textAlign: 'center', fontWeight: '700', fontSize: 13, color: THEME.colors.primary.dark },
+  outcomeOptions: { marginTop: 8, gap: 8 },
+  outcomeHint: { color: THEME.colors.text.secondary, fontSize: 12, lineHeight: 18 },
+  outcomeRow: { flexDirection: 'row', gap: 8 },
+  outcomeAction: {
+    flex: 1, minHeight: 44, padding: 6, borderRadius: 10, borderWidth: 1,
+    borderColor: THEME.colors.surface.divider, flexDirection: 'row', gap: 5,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  outcomeActionText: { flexShrink: 1, textAlign: 'center', fontWeight: '700', fontSize: 13, color: THEME.colors.text.secondary },
+  outcomeSafe: { backgroundColor: THEME.colors.success.bg, borderColor: THEME.colors.success.border },
+  outcomeSafeText: { color: THEME.colors.success.dark },
   evidenceTabs: {
     flexDirection: 'row', marginTop: 10, padding: 3, gap: 3,
     borderRadius: 12, backgroundColor: '#E2E8F0',

@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { trackingOutcomeMessage } from '../src/features/tracking/trackingOutcomeMessage.ts';
 import { mergeTimeline } from '../src/features/tracking/mergeTimeline.ts';
+import { createEvidenceLinks } from '../src/utils/evidenceLinks.ts';
 import { reportActions } from '../src/features/tracking/reportActions.ts';
 
 test('UC-01 grouped updates follow the rescue root even when relief remains open', () => {
@@ -61,7 +62,9 @@ test('linked SOS use the tracking lookup and isolate unsent evidence across code
   for (const statement of ['setSelectedImages([])', 'setPreviewImage(null)', 'setPendingSupplementCommand(null)', 'setUploadedEvidence([])']) {
     assert.ok(reset.includes(statement), statement);
   }
-  assert.match(screen, /getEvidenceDownloadUrl\(evidence.id, data.tracking_code\);\s*if \(lookup.current.code !== data.tracking_code\) return;/);
+  assert.match(screen, /const watchedCode = data\?\.tracking_code;/);
+  assert.match(screen, /getEvidenceDownloadUrl\(id, watchedCode\),\s*\), \[watchedCode\]\)/);
+  assert.match(screen, /evidenceLinks\.get\(evidence\.id\);\s*if \(lookup\.current\.code !== data\.tracking_code\) return;/);
 });
 
 test('live tracking preserves older pages and deduplicates the overlap', () => {
@@ -71,9 +74,38 @@ test('live tracking preserves older pages and deduplicates the overlap', () => {
   const accepted = event('03', 'MISSION_ACCEPTED');
   const result = mergeTimeline([received, verified], [verified, accepted]);
   assert.equal(result.overlaps, true);
-  assert.deepEqual(result.items, [received, verified, accepted]);
-  assert.deepEqual(mergeTimeline([received], [accepted]), { items: [received, accepted], overlaps: false });
+  assert.deepEqual(result.items, [accepted, verified, received]);
+  assert.deepEqual(mergeTimeline([received], [accepted]), { items: [accepted, received], overlaps: false });
+  const older = event('00', 'SUBMITTED');
+  assert.deepEqual(mergeTimeline(result.items, [received, older]).items, [accepted, verified, received, older]);
   assert.deepEqual(mergeTimeline([accepted], [accepted, accepted]).items, [accepted, accepted]);
+});
+
+test('evidence links are scoped to a lookup, share in-flight reads and expire before the signed URL', async () => {
+  let now = 0;
+  let calls = 0;
+  const sign = async (id) => ({ url: id + ++calls, expires_in: 60 });
+  const links = createEvidenceLinks(sign, () => now);
+  const first = links.get('photo');
+  assert.equal(links.get('photo'), first);
+  await first;
+  now = 54000;
+  assert.equal(links.get('photo'), first);
+  now = 55000;
+  assert.equal((await links.get('photo')).url, 'photo2');
+  links.discard('photo');
+  assert.equal((await links.get('photo')).url, 'photo3');
+  assert.equal((await createEvidenceLinks(sign).get('photo')).url, 'photo4');
+});
+
+test('a failed video link can be requested again on tap', async () => {
+  let calls = 0;
+  const links = createEvidenceLinks(async () => {
+    if (++calls === 1) throw Error('offline');
+    return { url: 'video', expires_in: 60 };
+  });
+  await assert.rejects(links.get('video'), /offline/);
+  assert.equal((await links.get('video')).url, 'video');
 });
 
 test('web evidence forms send file bytes rather than a native URI descriptor', async () => {

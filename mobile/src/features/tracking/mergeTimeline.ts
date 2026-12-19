@@ -21,7 +21,7 @@ export function mergeTimeline(current: RequestTimelineEvent[], incoming: Request
     else events.push(event);
   }
   return {
-    items: events.sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at)),
+    items: events.sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)),
     overlaps,
   };
 }
