@@ -990,6 +990,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             editable={!pendingCommand && !restoringPending}
           />
           <FormFieldError message={formErrors.reporterName} />
+        </View>
+
+        <View style={styles.inputGroup}>
           <CompactTextInput
             label="Số điện thoại của người báo hộ"
             style={styles.textInput}
@@ -1063,9 +1066,12 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             maxLength={201}
           />
           <FormFieldError message={formErrors.alternateContactName} />
+        </View>
+
+        <View style={styles.inputGroup}>
           <CompactTextInput
             label="Số điện thoại dự phòng"
-            style={[styles.textInput, { marginTop: 8 }]}
+            style={styles.textInput}
             placeholder="Số điện thoại người liên hệ dự phòng"
             placeholderTextColor={THEME.colors.text.muted}
             value={alternateContactPhone}
@@ -1084,8 +1090,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           />
           <FormFieldError message={formErrors.alternateContactPhone} />
         </View>
-
-
       </View>
 
       </View>

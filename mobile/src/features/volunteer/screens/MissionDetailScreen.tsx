@@ -637,7 +637,7 @@ export const MissionDetailScreen: React.FC = () => {
 
   const categoryInfo = INCIDENT_CATEGORIES[mission.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };
   const kindInfo = mission.mission_kind ? MISSION_KIND_LABELS[mission.mission_kind] : null;
-  const timeline = mission.timeline.items;
+  const timeline = [...mission.timeline.items].reverse();
   const evidence = mission.evidence.items;
   const requestEvidence = mission.request_evidence?.items ?? [];
   const canManageMission = mission.can_manage_mission === true;
@@ -886,7 +886,7 @@ export const MissionDetailScreen: React.FC = () => {
                 description={desc}
                 timestamp={timeStr}
                 isCompleted={true}
-                isCurrent={isLast}
+                isCurrent={idx === 0}
                 isLast={isLast}
               />
             );
