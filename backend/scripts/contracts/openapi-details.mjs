@@ -213,7 +213,7 @@ const requestQueueSearchBody = object({
   status: { type: 'string', enum: ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'REJECTED', 'DUPLICATE', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS', 'RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED'] },
   priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4'] },
   attention: { type: 'string', enum: ['DANGER_WAITING', 'VERIFY_OVERDUE', 'AWAITING_TEAM', 'OFFER_OVERDUE'] },
-  review_lane: { type: 'string', enum: ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW'] },
+  review_lane: { type: 'string', enum: ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW', 'ALL'] },
   category: { type: 'string', pattern: '^[A-Z0-9_]{2,32}$' },
   from: dateTime,
   to: dateTime,

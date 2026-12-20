@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List scoped coordinator requests
-         * @description Defaults to the NORMAL lane, except overdue=true or attention without an explicit review_lane includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.
+         * @description Defaults to the NORMAL lane, except overdue=true or attention without an explicit review_lane includes all lanes; review_lane=ALL explicitly includes all lanes. Requests are ordered by newest received first. Queue coordinates are rounded to about 100 m and phone numbers are masked.
          */
         get: operations["listRequestQueue"];
         put?: never;

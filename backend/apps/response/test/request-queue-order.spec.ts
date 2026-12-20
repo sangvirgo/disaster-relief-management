@@ -38,6 +38,26 @@ describe('coordinator queue order', () => {
     }
   });
 
+  it.each([
+    [{}, 'NORMAL'],
+    [{ review_lane: 'RATE_LIMITED_REVIEW' }, 'RATE_LIMITED_REVIEW'],
+  ])('filters the queue to one review lane for %j', async (filters, lane) => {
+    const { service, dataSource } = makeService();
+    await service.queue(filters, {} as never);
+    const [sql, values] = dataSource.query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql).toMatch(/r\.review_lane=\$\d+/);
+    expect(values).toContain(lane);
+  });
+
+  it('returns every review lane when review_lane=ALL is requested', async () => {
+    const { service, dataSource } = makeService();
+    await service.queue({ review_lane: 'ALL' }, {} as never);
+    const [sql, values] = dataSource.query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql.slice(sql.lastIndexOf(') ai ON true'), sql.indexOf('ORDER BY r.received_at'))).not.toContain('review_lane');
+    expect(values).not.toContain('NORMAL');
+    expect(values).not.toContain('ALL');
+  });
+
   it('returns the need flags for relief-only and combined SOS', async () => {
     const { service, dataSource } = makeService();
     dataSource.query.mockResolvedValueOnce([false, true].map(needsRescue => ({

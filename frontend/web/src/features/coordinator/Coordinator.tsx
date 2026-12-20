@@ -496,7 +496,7 @@ const queueStatuses = [
   ['DUPLICATE', 'Trùng yêu cầu'],
   ['CANCELLED', 'Đã hủy'],
 ] as const;
-const reviewLanes = ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW'] as const;
+const reviewLanes = ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW', 'ALL'] as const;
 type QueueView = { status: string; reviewLane: string; overdue: boolean };
 const sosTabs = ['overview', 'dispatch', 'history'] as const;
 type SosTab = typeof sosTabs[number];
@@ -518,10 +518,14 @@ function queueViewKey(userId: string, page: string): string {
 function readQueueView(userId: string, page: string): QueueView {
   const fallback: QueueView = { status: stateFilter[page] || '', reviewLane: 'NORMAL', overdue: false };
   const query = new URL(window.location.href).searchParams;
-  if (query.has('queue_status') || query.has('overdue')) return {
-    status: queueStatuses.some(([value]) => value === query.get('queue_status')) ? query.get('queue_status')! : fallback.status,
-    reviewLane: 'NORMAL', overdue: query.get('overdue') === 'true',
-  };
+  if (query.has('queue_status') || query.has('overdue')) {
+    const status = queueStatuses.some(([value]) => value === query.get('queue_status')) ? query.get('queue_status')! : fallback.status;
+    return {
+      status,
+      reviewLane: status === 'ALL' ? 'ALL' : 'NORMAL',
+      overdue: query.get('overdue') === 'true',
+    };
+  }
   try {
     const stored = JSON.parse(window.sessionStorage.getItem(queueViewKey(userId, page)) || 'null') as Partial<QueueView> | null;
     if (!stored || typeof stored !== 'object') return fallback;
@@ -1351,7 +1355,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <button type="submit" disabled={loading}>Tìm</button>
           </span>
           <span className="filter-bar__select" data-static-label>
-            <Dropdown value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => { setQueueStatus(event.target.value); setCursor(''); }}>
+            <Dropdown value={queueStatus} aria-label="Trạng thái yêu cầu" onChange={(event) => {
+              setQueueStatus(event.target.value);
+              if (event.target.value === 'ALL') setReviewLane('ALL');
+              setCursor('');
+            }}>
               {queueStatuses.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
             </Dropdown>
           </span>
@@ -1361,6 +1369,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 ['NORMAL', 'SOS thông thường'],
                 ['RATE_LIMITED_REVIEW', 'Báo lặp cần rà soát'],
                 ['PROXY_QUOTA_REVIEW', 'Báo hộ cần rà soát'],
+                ['ALL', 'Tất cả nhóm rà soát'],
               ].map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </Dropdown>
           </span>}

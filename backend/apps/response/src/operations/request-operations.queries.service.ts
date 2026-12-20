@@ -70,8 +70,12 @@ export class RequestOperationsQueriesService {
     const scope = scopeSql(session.grants, 'REQUEST_QUEUE_READ', values, 'r');
     const conditions = [scope];
     const add = (clause: (index: number) => string, value: unknown) => { values.push(value); conditions.push(clause(values.length)); };
-    if (query.review_lane || (!query.attention && query.overdue !== 'true')) {
-      add((index) => `r.review_lane=$${index}`, query.review_lane ?? 'NORMAL');
+    if (query.review_lane === 'ALL') {
+      // Explicit all-lanes request, for example "Tất cả trạng thái" in the coordinator queue.
+    } else if (query.review_lane) {
+      add((index) => `r.review_lane=$${index}`, query.review_lane);
+    } else if (!query.attention && query.overdue !== 'true') {
+      add((index) => `r.review_lane=$${index}`, 'NORMAL');
     }
     switch (query.attention) {
       case 'DANGER_WAITING':
