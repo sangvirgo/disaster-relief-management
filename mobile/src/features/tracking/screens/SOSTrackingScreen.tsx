@@ -1232,6 +1232,7 @@ export const SOSTrackingScreen: React.FC = () => {
                   ) : Boolean(initialEvidenceUpload?.failed) && (
                     <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>
                       {initialEvidenceUpload?.failed} tệp đính kèm lúc gửi SOS chưa tải lên được.
+                      {initialEvidenceUpload?.failureReason ? ` ${initialEvidenceUpload.failureReason}` : ''}
                       {actions?.canUpdate ? ' Bạn có thể gửi lại trong mục bổ sung tình hình.' : ''}
                     </Text>
                   )}
