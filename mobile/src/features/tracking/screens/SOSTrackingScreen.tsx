@@ -55,6 +55,7 @@ import { reportActions } from '../reportActions';
 import { watchTracking } from '../watchTracking';
 import { createEvidenceLinks } from '../../../utils/evidenceLinks';
 import { mergeTimeline } from '../mergeTimeline';
+import { useSosEvidenceUploads } from '../../citizen/sosEvidenceUploads';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import {
   RefreshCw,
@@ -172,7 +173,9 @@ export const SOSTrackingScreen: React.FC = () => {
   const [uploadedEvidence, setUploadedEvidence] = useState<RequestEvidenceReference[]>([]);
   const missionEvidence = data?.mission_evidence ?? [];
   const [evidenceTab, setEvidenceTab] = useState<'reporter' | 'team' | null>(null);
-  const activeEvidenceTab = evidenceTab ?? (uploadedEvidence.length ? 'reporter' : 'team');
+  const initialEvidenceUpload = useSosEvidenceUploads((uploads) => data ? uploads[data.id] : undefined);
+  const hasUploadNotice = Boolean(initialEvidenceUpload?.pending || initialEvidenceUpload?.failed);
+  const activeEvidenceTab = evidenceTab ?? (uploadedEvidence.length || hasUploadNotice ? 'reporter' : 'team');
   const trackingEvidence = [...missionEvidence, ...uploadedEvidence];
   const evidenceCount = uploadedEvidence.length + selectedImages.length;
   const [evidenceThumbUrls, setEvidenceThumbUrls] = useState<Record<string, string>>({});
@@ -399,6 +402,15 @@ export const SOSTrackingScreen: React.FC = () => {
   }, [setPreviewImage, setSelectedImages, setPendingSupplementCommand, setShowSupplementModal, setShowSupplementLocationPicker]);
 
   const watchedCode = data?.tracking_code;
+  const uploadedInitialFiles = initialEvidenceUpload?.uploaded ?? 0;
+  const knownFileCount = uploadedEvidence.length;
+  useFocusEffect(useCallback(() => {
+    if (!watchedCode || showSupplementModal || uploadedInitialFiles <= knownFileCount) return;
+    let watching = true;
+    void fetchTrackingData(watchedCode, () => watching);
+    return () => { watching = false; };
+  }, [watchedCode, showSupplementModal, uploadedInitialFiles, knownFileCount, fetchTrackingData]));
+
   const evidenceLinks = useMemo(() => createEvidenceLinks(
     (id) => ResponseApi.getEvidenceDownloadUrl(id, watchedCode),
   ), [watchedCode]);
@@ -1192,7 +1204,7 @@ export const SOSTrackingScreen: React.FC = () => {
             )}
           </View>
 
-          {trackingEvidence.length > 0 && (
+          {(trackingEvidence.length > 0 || hasUploadNotice) && (
             <View style={styles.uploadedImagesCard}>
               <View style={styles.uploadedImagesHeader}>
                 <ImageIcon size={18} color={THEME.colors.primary.main} />
@@ -1214,10 +1226,20 @@ export const SOSTrackingScreen: React.FC = () => {
                 })}
               </View>
               {activeEvidenceTab === 'reporter' ? (
-                uploadedEvidence.length ? (
-                  <SosEvidenceGallery hideTitle title="Người báo SOS" items={uploadedEvidence}
-                    trackingCode={data.tracking_code} links={evidenceLinks} onOpen={openUploadedEvidence} />
-                ) : <Text style={styles.duplicateText}>Người báo chưa gửi ảnh hoặc video.</Text>
+                <>
+                  {initialEvidenceUpload?.pending ? (
+                    <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>Đang tải ảnh và video đính kèm SOS…</Text>
+                  ) : Boolean(initialEvidenceUpload?.failed) && (
+                    <Text accessibilityLiveRegion="polite" style={styles.duplicateText}>
+                      {initialEvidenceUpload?.failed} tệp đính kèm lúc gửi SOS chưa tải lên được.
+                      {actions?.canUpdate ? ' Bạn có thể gửi lại trong mục bổ sung tình hình.' : ''}
+                    </Text>
+                  )}
+                  {uploadedEvidence.length > 0 ? (
+                    <SosEvidenceGallery hideTitle title="Người báo SOS" items={uploadedEvidence}
+                      trackingCode={data.tracking_code} links={evidenceLinks} onOpen={openUploadedEvidence} />
+                  ) : !hasUploadNotice && <Text style={styles.duplicateText}>Người báo chưa gửi ảnh hoặc video.</Text>}
+                </>
               ) : missionEvidence.length ? (
                 <SosEvidenceGallery hideTitle title="Minh chứng của đội" items={missionEvidence}
                   trackingCode={data.tracking_code} links={evidenceLinks} onOpen={openUploadedEvidence} />
@@ -1227,7 +1249,7 @@ export const SOSTrackingScreen: React.FC = () => {
           )}
 
           {/* NÚT BỔ SUNG THÔNG TIN HIỆN TRƯỜNG */}
-          {actions?.canUpdate && (
+          {actions?.canUpdate ? (
             <TouchableOpacity
               style={styles.supplementBtn}
               onPress={() => void openSupplementModal()}
@@ -1236,6 +1258,10 @@ export const SOSTrackingScreen: React.FC = () => {
               <PlusCircle size={20} color="#FFFFFF" />
               <Text style={styles.supplementBtnText}>Bổ Sung Tình Hình Hiện Trường</Text>
             </TouchableOpacity>
+          ) : actions?.isUpdateWindowOpen && (
+            <View style={styles.uploadedImagesCard}>
+              <Text style={styles.duplicateText}>Hồ sơ này hiện chưa cho phép bổ sung tình hình, ảnh hoặc video.</Text>
+            </View>
           )}
 
           {/* LỜI KHUYÊN AN TOÀN TRONG KHI CHỜ ĐỢI */}

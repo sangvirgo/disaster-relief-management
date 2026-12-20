@@ -6,8 +6,6 @@ import { ImageIcon, Video, X } from 'lucide-react-native';
 import { MediaPickerButton } from '../../../components/common/MediaPickerButton';
 import { THEME } from '../../../constants/theme';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType, MAX_SOS_EVIDENCE_BYTES, MAX_SOS_EVIDENCE_FILES } from '../../../utils/evidence';
-import { ResponseApi } from '../../../api/responseApi';
-import type { CreateSOSResponse } from '../../../types/api';
 
 export function SosEvidenceField({ selectedEvidence, setSelectedEvidence, disabled }: {
   selectedEvidence: ImagePicker.ImagePickerAsset[];
@@ -135,30 +133,6 @@ export function SosEvidenceField({ selectedEvidence, setSelectedEvidence, disabl
       ) : null}
     </View>
   );
-}
-
-export async function uploadSosEvidence(response: CreateSOSResponse, assets: ImagePicker.ImagePickerAsset[]): Promise<string> {
-  let failedCount = 0;
-  for (const asset of assets) {
-    const mimeType = getSupportedEvidenceMimeType(asset);
-    if (!mimeType) {
-      failedCount += 1;
-      continue;
-    }
-    const extension = mimeType === 'video/mp4' ? 'mp4' : mimeType === 'image/png' ? 'png' : 'jpg';
-    try {
-      await ResponseApi.uploadEvidence(response.id, {
-        uri: asset.uri,
-        name: asset.fileName || 'minh-chung.' + extension,
-        type: mimeType,
-      }, response.tracking_code);
-    } catch {
-      failedCount += 1;
-    }
-  }
-  return failedCount > 0
-    ? `${failedCount} tệp minh chứng chưa tải lên được. Bạn có thể bổ sung trong mục Tra cứu tiến độ.`
-    : '';
 }
 
 const styles = StyleSheet.create({

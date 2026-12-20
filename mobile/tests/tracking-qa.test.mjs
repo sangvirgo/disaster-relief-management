@@ -63,6 +63,7 @@ test('UC-01 grouped updates follow the rescue root even when relief remains open
   for (const status of ['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'DUPLICATE', 'REJECTED']) {
     report.branch_progress.rescue.status = status;
     assert.equal(reportActions(report).canUpdate, false, status);
+    assert.equal(reportActions(report).isUpdateWindowOpen, false, status);
   }
 });
 
@@ -73,6 +74,7 @@ test('ordinary and legacy split reports keep their own needs and respect server 
   assert.equal(reportActions({ ...report, current_needs_rescue: false, current_needs_relief_supplies: true }).addableNeed, 'RESCUE');
   assert.match(reportActions(report).safeWarning, /Các SOS khác vẫn giữ nguyên/);
   report.can_supplement = false;
+  assert.equal(reportActions(report).isUpdateWindowOpen, true);
   assert.equal(reportActions(report).canUpdate, false);
   assert.equal(reportActions(report).addableNeed, null);
 });

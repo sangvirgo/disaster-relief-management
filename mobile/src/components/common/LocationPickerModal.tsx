@@ -16,7 +16,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { MapFrame, type MapFrameHandle } from "./MapFrame";
 import * as Location from "expo-location";
 import { THEME } from "../../constants/theme";
-import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
+import { type ScrollViewRef, useKeyboardAutoScroll } from "../../hooks/useKeyboardHeight";
 import { CompactTextInput } from "./CompactTextInput";
 import { FormFieldError } from "./FormFieldError";
 import {
@@ -78,7 +78,9 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
   const webViewRef = useRef<MapFrameHandle>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const selectionGeneration = useRef(0);
-  const keyboardHeight = useKeyboardHeight();
+  const scrollRef = useRef<ScrollViewRef>(null);
+  const scrollOffset = useRef(0);
+  const keyboard = useKeyboardAutoScroll(scrollRef, scrollOffset, 80);
 
   const [longitude, setLongitude] = useState<number>(
     initialCoordinates ? initialCoordinates[0] : DEFAULT_LONGITUDE,
@@ -1134,21 +1136,21 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
     </html>
   `, [initialMapLat, initialMapLng]);
 
+  // On Android, lay out the dialog edge-to-edge so the keyboard can resize it.
   return (
     <Modal
       visible={visible}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={onClose}
     >
       <SafeAreaProvider style={styles.container}>
         <SafeAreaView style={styles.container} edges={["top", "right", "bottom", "left"]}>
           <KeyboardAvoidingView
-            style={[
-              styles.container,
-              Platform.OS === 'android' && keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
-            ]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.container}
+            behavior={Platform.OS === 'web' ? undefined : 'padding'}
             keyboardVerticalOffset={0}
           >
         {/* Header Modal */}
@@ -1159,6 +1161,15 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
           </View>
         </View>
 
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          scrollEventThrottle={16}
+          onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+        >
         {/* Thanh Tìm Kiếm Địa Điểm Thông Minh (Search Bar) */}
         {!disableExternalGeocoding ? <View style={styles.searchSection}>
           <View style={styles.searchBar}>
@@ -1250,7 +1261,7 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
         </View> : null}
 
         {/* Khu vực Bản đồ Tương tác Leaflet / OpenStreetMap */}
-        <View style={styles.mapContainer}>
+        <View style={[styles.mapContainer, keyboard.height > 0 && styles.mapWithKeyboard]}>
           <MapFrame
             ref={webViewRef}
             html={leafletHtml}
@@ -1333,6 +1344,8 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
           </View>
         </View>
 
+        </ScrollView>
+
         {/* Nút Hành Động Ở Đáy */}
         <View style={styles.footer}>
           <TouchableOpacity
@@ -1363,6 +1376,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: THEME.colors.surface.background,
+  },
+  scroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   header: {
     flexDirection: "row",
@@ -1497,6 +1517,9 @@ const styles = StyleSheet.create({
     width: "100%",
     position: "relative",
     backgroundColor: "#E2E8F0",
+  },
+  mapWithKeyboard: {
+    minHeight: 160,
   },
   map: {
     width: "100%",

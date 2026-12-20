@@ -4,8 +4,8 @@ import type { RequestTrackingDetail } from '../../types/api';
 export function reportActions(report: RequestTrackingDetail) {
   const root = report.branch_progress?.rescue.status ?? report.status;
   const unverified = root === 'SUBMITTED' || root === 'VERIFYING';
-  const canUpdate = report.can_supplement && (unverified ||
-    ['VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(root));
+  const isUpdateWindowOpen = unverified || ['VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(root);
+  const canUpdate = report.can_supplement && isUpdateWindowOpen;
   const missing = report.current_needs_rescue && report.current_needs_relief_supplies === false ? 'RELIEF'
     : report.current_needs_relief_supplies && report.current_needs_rescue === false ? 'RESCUE' : null;
   const alreadyLinked = missing && [report.split_from, ...(report.split_requests ?? [])].some(link =>
@@ -13,6 +13,7 @@ export function reportActions(report: RequestTrackingDetail) {
   const addableNeed = canUpdate && !report.branch_progress && !alreadyLinked ? missing : null;
   return {
     canUpdate,
+    isUpdateWindowOpen,
     addableNeed,
     kind: unverified ? 'REPORT_UPDATE' as const : 'SUPPLEMENT' as const,
     safeWarning: report.branch_progress
