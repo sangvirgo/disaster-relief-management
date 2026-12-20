@@ -55,7 +55,7 @@ test('UC-01 grouped updates follow the rescue root even when relief remains open
     branch_progress: { rescue: { status: 'SUBMITTED' }, relief: { status: 'IN_PROGRESS' } },
   };
   assert.equal(reportActions(report).kind, 'REPORT_UPDATE');
-  assert.equal(reportActions(report).canChangeNeeds, false);
+  assert.equal(reportActions(report).addableNeed, null);
   assert.match(reportActions(report).safeWarning, /cứu hộ và cứu trợ/);
   report.branch_progress.rescue.status = 'VERIFIED';
   assert.equal(reportActions(report).kind, 'SUPPLEMENT');
@@ -67,12 +67,14 @@ test('UC-01 grouped updates follow the rescue root even when relief remains open
 });
 
 test('ordinary and legacy split reports keep their own needs and respect server permissions', () => {
-  const report = { status: 'VERIFYING', can_supplement: true, split_requests: [{ need: 'RELIEF' }] };
-  assert.equal(reportActions(report).canChangeNeeds, true);
+  const report = { status: 'VERIFYING', can_supplement: true, current_needs_rescue: true, current_needs_relief_supplies: false };
+  assert.equal(reportActions(report).addableNeed, 'RELIEF');
+  assert.equal(reportActions({ ...report, split_requests: [{ need: 'RELIEF', status: 'TRIAGED' }] }).addableNeed, null);
+  assert.equal(reportActions({ ...report, current_needs_rescue: false, current_needs_relief_supplies: true }).addableNeed, 'RESCUE');
   assert.match(reportActions(report).safeWarning, /Các SOS khác vẫn giữ nguyên/);
   report.can_supplement = false;
   assert.equal(reportActions(report).canUpdate, false);
-  assert.equal(reportActions(report).canChangeNeeds, false);
+  assert.equal(reportActions(report).addableNeed, null);
 });
 
 test('an acknowledged safe report reflects the current SOS status', () => {
@@ -229,6 +231,14 @@ test('tracking streams send the code in a header and reconcile changes during a 
   let request;
   const body = new ReadableStream({ start: (controller) => { stream = controller; } });
   const module = { exports: {} };
+  const watcher = { exports: {} };
+  const compiledWatcher = ts.transpileModule(source('../src/api/watchApiEvents.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  runInNewContext(compiledWatcher, {
+    exports: watcher.exports,
+    AbortController, TextDecoder, setTimeout: (callback) => setTimeout(callback, 0), clearTimeout,
+  });
   runInNewContext(outputText, {
     exports: module.exports,
     require: (name) => name === 'expo/fetch'
@@ -237,7 +247,7 @@ test('tracking streams send the code in a header and reconcile changes during a 
         options.signal.addEventListener('abort', () => stream.close());
         return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
       } }
-      : { API_BASE_URL: 'https://example.test/api/v1' },
+      : name.endsWith('/watchApiEvents') ? watcher.exports : { API_BASE_URL: 'https://example.test/api/v1' },
     AbortController, TextDecoder, setTimeout: (callback) => setTimeout(callback, 0), clearTimeout,
   });
   const firstRead = Promise.withResolvers();

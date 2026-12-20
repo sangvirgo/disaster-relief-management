@@ -4,7 +4,20 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
+import { rescueArrival } from '../src/features/volunteer/utils/rescueArrival.ts';
 import { routeStopTask, stopCompletionTitle } from '../src/features/volunteer/utils/routeStopTask.ts';
+
+test('rescue route forecasts stay relative until acceptance and ignore completed and legacy stops', () => {
+  const start = Date.parse('2026-12-20T03:00:00Z');
+  const stop = { request_id: 'sos', kind: 'SOS', status: 'PENDING' };
+  const point = { id: 'sos', arrival_ms: start + 11 * 60000, rescue_window: { due_ms: start + 8 * 60000 } };
+  const plan = { calculated_at: new Date(start).toISOString(), stops: [point] };
+  assert.match(rescueArrival(plan, stop, 'OFFERED').estimate, /11 phút/);
+  assert.equal(rescueArrival(plan, stop, 'OFFERED').deadline, null);
+  assert.equal(rescueArrival(plan, stop, 'ACCEPTED').late, 3);
+  assert.equal(rescueArrival(plan, { ...stop, status: 'COMPLETED' }, 'ACCEPTED'), null);
+  assert.equal(rescueArrival({ stops: [{ ...point, rescue_window: null }] }, stop, 'ACCEPTED'), null);
+});
 
 test('relief stops remain deliveries without a warehouse plan', () => {
   const stop = { kind: 'SOS', needs_rescue: false, delivery_only: false };

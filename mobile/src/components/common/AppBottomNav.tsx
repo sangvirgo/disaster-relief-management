@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NoticeBadge } from './NoticeBadge';
-import { refreshUnreadCount, useUnreadCount } from '../../store/noticeCount';
+import { useNoticeRevision, useUnreadCount } from '../../store/noticeCount';
+import { useNoticeUpdates } from '../../hooks/useNoticeUpdates';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -65,6 +66,11 @@ export const AppBottomNav: React.FC = () => {
     isReviewer,
   } = useAuthStore();
 
+  const noticeUserId = isAuthenticated && !user?.must_change_password ? user?.id : undefined;
+  useNoticeUpdates(noticeUserId);
+  const noticeRevision = useNoticeRevision(noticeUserId);
+  const unread = useUnreadCount(noticeUserId);
+
   useEffect(() => {
     if (!isAuthenticated || isVolunteerOrLeader() || isReviewer() || !user?.id) {
       return;
@@ -83,7 +89,7 @@ export const AppBottomNav: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id]);
+  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id, noticeRevision]);
 
   const normalizedPath = pathname === '' ? '/' : pathname.replace(/\/+$/, '') || '/';
   const isTeamRole = isAuthenticated && (isVolunteerOrLeader() || teamMemberUserId === user?.id);
@@ -98,25 +104,6 @@ export const AppBottomNav: React.FC = () => {
     shouldShowBottomNav(normalizedPath) &&
     !(isAuthenticated && user?.must_change_password) &&
     !isRedirectingFromHome;
-
-  const noticeUserId = visible && (isTeamRole || isReviewerRole) ? user?.id : undefined;
-  const unread = useUnreadCount(noticeUserId);
-  useEffect(() => {
-    if (!noticeUserId) return;
-    const refresh = () => {
-      if (AppState.currentState === 'active') void refreshUnreadCount(noticeUserId);
-    };
-    // The notices screen already fetches the total on entry.
-    if (normalizedPath !== '/notices') refresh();
-    const timer = setInterval(refresh, 30000);
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void refreshUnreadCount(noticeUserId);
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [noticeUserId, normalizedPath]);
 
   if (!visible) return null;
 

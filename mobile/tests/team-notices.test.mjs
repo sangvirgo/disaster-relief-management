@@ -45,7 +45,13 @@ test('notice totals follow the active account and late polls cannot undo read ac
   assert.equal(api.useUnreadCount('leader'), 11);
   api.updateUnreadCount('leader', 0);
   assert.equal(api.useUnreadCount('leader'), 0);
+  api.invalidateNotices('leader');
+  assert.equal(api.useNoticeRevision('leader'), 1);
   user = { id: 'other' };
+  api.invalidateNotices('leader');
+  assert.equal(api.useNoticeRevision('other'), 0);
+  api.invalidateNotices('other');
+  assert.equal(api.useNoticeRevision('other'), 2);
   api.updateUnreadCount('other', 3);
   api.updateUnreadCount('leader', 10);
   assert.equal(api.useUnreadCount('other'), 3);

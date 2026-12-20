@@ -29,3 +29,14 @@ for (const service of ['identity', 'response', 'logistics']) {
     assert.deepEqual(calls.filter(call => !endpoints.has(call)), []);
   });
 }
+
+test('both Mobile event streams are declared as SSE in the Response contract', () => {
+  const { paths } = JSON.parse(read('../../contracts/openapi/response.json'));
+  for (const [file, path] of [
+    ['../src/features/tracking/watchTracking.ts', '/requests/track/updates'],
+    ['../src/hooks/useNoticeUpdates.ts', '/notices/updates'],
+  ]) {
+    assert.ok(read(file).includes('/response' + path));
+    assert.ok(paths[path].get.responses['200'].content['text/event-stream']);
+  }
+});

@@ -87,6 +87,7 @@ const REPORTER_UPDATE_FIELD_ALIASES: Record<string, string> = {
   reporter_declared_danger: 'supplementError',
   needs_rescue: 'supplementError',
   needs_relief_supplies: 'supplementError',
+  relief_items_text: 'supplementError',
   body: 'supplementError',
 };
 
@@ -162,8 +163,8 @@ export const SOSTrackingScreen: React.FC = () => {
     ? supplementAddress?.text
     : null;
   const [dangerChoice, setDangerChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
-  const [needsRescueChoice, setNeedsRescueChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
-  const [needsReliefChoice, setNeedsReliefChoice] = useState<OptionalBooleanChoice>('UNCHANGED');
+  const [addNeed, setAddNeed] = useState(false);
+  const [reliefItemsText, setReliefItemsText] = useState('');
   const [pendingSupplementCommand, setPendingSupplementCommand] = useState<PendingSupplementCommand | null>(null);
   const [showSupplementLocationPicker, setShowSupplementLocationPicker] = useState(false);
   const [selectedImages, setSelectedImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
@@ -178,7 +179,6 @@ export const SOSTrackingScreen: React.FC = () => {
   const [openingEvidenceId, setOpeningEvidenceId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{ id: string; url: string } | null>(null);
   const [previewLoaded, setPreviewLoaded] = useState(false);
-  const initialFetchStarted = useRef(false);
   const evidenceIdempotencyKeys = useRef(new Map<string, string>());
   const actions = data && reportActions(data);
   const isReportEditable = Boolean(actions?.canUpdate || pendingSupplementCommand?.kind === 'REPORT_UPDATE');
@@ -193,18 +193,16 @@ export const SOSTrackingScreen: React.FC = () => {
   const childrenChanged = Boolean(data && optionalCountChanged(supplementChildrenCount, data.current_children_count));
   const elderlyChanged = Boolean(data && optionalCountChanged(supplementElderlyCount, data.current_elderly_count));
   const dangerValue = booleanForChoice(dangerChoice);
-  const needsRescueValue = booleanForChoice(needsRescueChoice);
-  const needsReliefValue = booleanForChoice(needsReliefChoice);
   const dangerChanged = dangerValue !== undefined &&
     (data?.current_reporter_declared_danger === undefined || dangerValue !== data.current_reporter_declared_danger);
-  const needsRescueChanged = actions?.canChangeNeeds && needsRescueValue !== undefined &&
-    (data?.current_needs_rescue === undefined || needsRescueValue !== data.current_needs_rescue);
-  const needsReliefChanged = actions?.canChangeNeeds && needsReliefValue !== undefined &&
-    (data?.current_needs_relief_supplies === undefined || needsReliefValue !== data.current_needs_relief_supplies);
+  const addedNeed = addNeed ? actions?.addableNeed : null;
+  const canDescribeRelief = Boolean(actions?.canUpdate && !data?.branch_progress &&
+    (data?.current_needs_relief_supplies || addedNeed === 'RELIEF'));
+  const goods = canDescribeRelief ? reliefItemsText.trim().normalize('NFC') : '';
   const locationChanged = Boolean(supplementLocation && !sameGeoLocation(supplementLocation, data?.current_location));
   const hasStructuredUpdate = Boolean(
     pendingSupplementCommand || referenceNoteChanged || peopleChanged || locationChanged || dangerChanged ||
-    childrenChanged || elderlyChanged || needsRescueChanged || needsReliefChanged
+    childrenChanged || elderlyChanged || addedNeed || goods
   );
   const supplementSubmitDisabled = isSubmittingSupplement ||
     (!descriptionChanged && !hasStructuredUpdate && selectedImages.length === 0);
@@ -496,13 +494,10 @@ export const SOSTrackingScreen: React.FC = () => {
     };
   }, [showSupplementModal, supplementLocation]);
 
-  useEffect(() => {
-    const initialCode = consumeTrackingCodeForNavigation();
-    if (initialCode && !initialFetchStarted.current) {
-      initialFetchStarted.current = true;
-      void fetchTrackingData(initialCode);
-    }
-  }, [fetchTrackingData]);
+  useFocusEffect(useCallback(() => {
+    const handedOffCode = consumeTrackingCodeForNavigation();
+    if (handedOffCode) void fetchTrackingData(handedOffCode);
+  }, [fetchTrackingData]));
 
   const clearSupplementFields = () => {
     setSupplementNote('');
@@ -512,8 +507,8 @@ export const SOSTrackingScreen: React.FC = () => {
     setSupplementElderlyCount('');
     setSupplementLocation(null);
     setDangerChoice('UNCHANGED');
-    setNeedsRescueChoice('UNCHANGED');
-    setNeedsReliefChoice('UNCHANGED');
+    setAddNeed(false);
+    setReliefItemsText('');
   };
 
   const openSupplementModal = async () => {
@@ -539,10 +534,10 @@ export const SOSTrackingScreen: React.FC = () => {
         setSupplementLocation(payload.location ?? data.current_location ?? null);
         const pendingDanger = payload.reporter_declared_danger ?? data.current_reporter_declared_danger;
         setDangerChoice(pendingDanger === undefined ? 'UNCHANGED' : pendingDanger ? 'YES' : 'NO');
-        const pendingNeedsRescue = payload.needs_rescue ?? data.current_needs_rescue;
-        setNeedsRescueChoice(pendingNeedsRescue === undefined ? 'UNCHANGED' : pendingNeedsRescue ? 'YES' : 'NO');
-        const pendingNeedsRelief = payload.needs_relief_supplies ?? data.current_needs_relief_supplies;
-        setNeedsReliefChoice(pendingNeedsRelief === undefined ? 'UNCHANGED' : pendingNeedsRelief ? 'YES' : 'NO');
+        const { addableNeed } = reportActions(data);
+        setAddNeed(addableNeed === 'RESCUE' ? payload.needs_rescue === true
+          : addableNeed === 'RELIEF' && payload.needs_relief_supplies === true);
+        setReliefItemsText(payload.relief_items_text ?? '');
       } else {
         setPendingSupplementCommand(null);
         setSupplementNote(data.current_description ?? '');
@@ -554,12 +549,8 @@ export const SOSTrackingScreen: React.FC = () => {
         setDangerChoice(data.current_reporter_declared_danger === undefined
           ? 'UNCHANGED'
           : data.current_reporter_declared_danger ? 'YES' : 'NO');
-        setNeedsRescueChoice(data.current_needs_rescue === undefined
-          ? 'UNCHANGED'
-          : data.current_needs_rescue ? 'YES' : 'NO');
-        setNeedsReliefChoice(data.current_needs_relief_supplies === undefined
-          ? 'UNCHANGED'
-          : data.current_needs_relief_supplies ? 'YES' : 'NO');
+        setAddNeed(false);
+        setReliefItemsText('');
       }
       setShowSupplementModal(true);
       // Render each thumbnail as soon as its link is ready.
@@ -603,10 +594,8 @@ export const SOSTrackingScreen: React.FC = () => {
       setSupplementError('Tổng số trẻ em và người cao tuổi không được lớn hơn tổng số người bị ảnh hưởng.');
       return;
     }
-    const nextNeedsRescue = needsRescueValue ?? data.current_needs_rescue;
-    const nextNeedsRelief = needsReliefValue ?? data.current_needs_relief_supplies;
-    if (!pendingSupplementCommand && nextNeedsRescue === false && nextNeedsRelief === false) {
-      setSupplementError('Yêu cầu phải còn ít nhất một nhu cầu: cứu hộ hoặc hàng cứu trợ.');
+    if (!pendingSupplementCommand && goods.length > 500) {
+      setSupplementError('Mô tả nhu yếu phẩm không được vượt quá 500 ký tự.');
       return;
     }
 
@@ -631,8 +620,10 @@ export const SOSTrackingScreen: React.FC = () => {
           ...(elderlyChanged ? { elderly_count: elderlyCount ?? null } : {}),
           ...(locationChanged && supplementLocation ? { location: supplementLocation } : {}),
           ...(dangerChanged && dangerValue !== undefined ? { reporter_declared_danger: dangerValue } : {}),
-          ...(needsRescueChanged && needsRescueValue !== undefined ? { needs_rescue: needsRescueValue } : {}),
-          ...(needsReliefChanged && needsReliefValue !== undefined ? { needs_relief_supplies: needsReliefValue } : {}),
+          ...(addedNeed === 'RESCUE' ? { needs_rescue: true } : {}),
+          // The API requires a supported update field along with a goods description.
+          ...(addedNeed === 'RELIEF' || goods ? { needs_relief_supplies: true } : {}),
+          ...(goods ? { relief_items_text: goods } : {}),
         };
         const payload: RequestReportUpdatePayload | RequestSupplementPayload = pendingSupplementCommand?.payload || commonFields;
         const pending = await StorageService.getOrCreatePendingSupplement(data.id, kind, payload);
@@ -826,6 +817,7 @@ export const SOSTrackingScreen: React.FC = () => {
     Icon: typeof AlertCircle,
     iconColor: string,
     emergencySwitch = false,
+    hint = 'Không chạm vào để giữ nguyên dữ kiện. Bật để chọn Có; tắt để chọn Không.',
   ) => (
     <View style={styles.dangerToggleRow}>
       <View style={styles.dangerLabelBox}>
@@ -842,7 +834,7 @@ export const SOSTrackingScreen: React.FC = () => {
         thumbColor={emergencySwitch ? (value === 'YES' ? THEME.colors.emergency.main : '#FFFFFF') : undefined}
         accessibilityLabel={fieldLabel}
         accessibilityState={{ checked: value === 'YES', disabled: isSubmittingSupplement || Boolean(pendingSupplementCommand) }}
-        accessibilityHint="Không chạm vào để giữ nguyên dữ kiện. Bật để chọn Có; tắt để chọn Không."
+        accessibilityHint={hint}
       />
     </View>
   );
@@ -901,6 +893,10 @@ export const SOSTrackingScreen: React.FC = () => {
               }
             }}
             keyboardType="default"
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              if (!lookupDisabled) void fetchTrackingData(trackingCode);
+            }}
             autoCapitalize="characters"
             autoCorrect={false}
           />
@@ -1366,27 +1362,28 @@ export const SOSTrackingScreen: React.FC = () => {
                     </View>
                     {data?.branch_progress ? (
                       <Text style={styles.supplementLocationText}>Thông tin bổ sung chỉ áp dụng cho hồ sơ cứu hộ. Nếu cần thay đổi nhu cầu cứu trợ, hãy liên hệ điều phối viên.</Text>
-                    ) : <>
-                      {renderChoiceSwitch(
-                        'Cần đội cứu hộ',
-                        needsRescueChoice,
-                        setNeedsRescueChoice,
-                        AlertTriangle,
-                        THEME.colors.emergency.main,
-                      )}
-                      {renderChoiceSwitch(
-                        'Cần hàng cứu trợ',
-                        needsReliefChoice,
-                        setNeedsReliefChoice,
-                        AlertCircle,
-                        THEME.colors.primary.main,
-                      )}
-                      {needsReliefChoice === 'YES' ? (
-                        <Text style={styles.supplementLocationText}>
-                          Bạn có thể ghi cụ thể nhu yếu phẩm cần hỗ trợ (nước uống, lương thực, thuốc men...) trong phần Mô tả tình hình ở trên.
-                        </Text>
-                      ) : null}
-                    </>}
+                    ) : actions?.addableNeed ? renderChoiceSwitch(
+                      actions.addableNeed === 'RELIEF' ? 'Bổ sung nhu cầu cứu trợ' : 'Bổ sung nhu cầu cứu hộ',
+                      addNeed ? 'YES' : 'NO',
+                      (choice) => setAddNeed(choice === 'YES'),
+                      actions.addableNeed === 'RELIEF' ? AlertCircle : AlertTriangle,
+                      THEME.colors.primary.main,
+                      false,
+                      'Bật để bổ sung nhu cầu này vào SOS.',
+                    ) : null}
+                    {canDescribeRelief && (
+                      <CompactTextInput
+                        label="Nhu yếu phẩm cần hỗ trợ"
+                        containerStyle={styles.formField}
+                        style={styles.supplementModalInputSingle}
+                        placeholder="Ví dụ: nước uống, lương thực, thuốc men"
+                        value={reliefItemsText}
+                        onChangeText={setReliefItemsText}
+                        multiline
+                        maxLength={501}
+                        editable={!isSubmittingSupplement && !pendingSupplementCommand}
+                      />
+                    )}
                   </>
                 ) : null}
                 {renderChoiceSwitch(

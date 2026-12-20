@@ -5,6 +5,7 @@ import { LIST_PAGE_SIZE, ListNav, useCursorNav } from '../../../components/commo
 import { routeStopTask, stopCompletionTitle } from '../utils/routeStopTask';
 import React, { useCallback, useRef, useState } from 'react';
 import { missionMap, pendingStop } from '../utils/missionMap';
+import { rescueArrival } from '../utils/rescueArrival';
 import { startTeamGps, stopTeamGps, useTeamGps } from '../../../store/teamGps';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -784,6 +785,18 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
   );
 
   const mapView = missionMap(view, isTerminal);
+  const showRescueArrival = (stop: MissionRouteStop) => {
+    if (isTerminal || !routeReady) return null;
+    const timing = rescueArrival(view.route, stop, view.status);
+    if (!timing) return null;
+    return (
+      <View style={styles.arrivalNote}>
+        <Text style={styles.mutedText}>{timing.estimate}</Text>
+        {timing.deadline && <Text style={styles.mutedText}>{timing.deadline}</Text>}
+        {timing.late > 0 && <Text style={styles.arrivalLate}>Dự kiến trễ {timing.late} phút</Text>}
+      </View>
+    );
+  };
   const displayedRoute = mapView.route;
   const sharingGps = gps.sharing?.teamId === view.team_id;
   const toggleGps = async () => {
@@ -1029,6 +1042,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
           {currentStop.description ? (
             <Text style={styles.stopDesc}>{currentStop.description}</Text>
           ) : null}
+          {showRescueArrival(currentStop)}
 
           {/* Thông tin phụ 1 dòng */}
           <View style={styles.metaChipRow}>
@@ -1370,6 +1384,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                 {isExpanded && (
                   <View style={styles.stopExpandedBody}>
                     {stop.description ? <Text style={styles.bodyText}>{stop.description}</Text> : null}
+                    {showRescueArrival(stop)}
                     {sosStatusInfo && (
                       <Text style={styles.mutedText}>Hồ sơ SOS: {sosStatusInfo.label}</Text>
                     )}
@@ -2024,6 +2039,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  arrivalNote: { gap: 2, marginTop: 8 },
+  arrivalLate: { fontSize: 12, color: THEME.colors.emergency.dark, fontWeight: '700' },
   stopDesc: {
     fontSize: 13.5,
     color: THEME.colors.text.primary,

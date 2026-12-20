@@ -137,7 +137,7 @@ const codeMessages: Record<string, string> = {
   SELF_REVIEW_FORBIDDEN: 'Bạn đã tham gia kiểm đếm biên nhận này nên không thể tự xác nhận, duyệt hoặc ghi sổ độc lập. Vui lòng nhờ người duyệt khác thực hiện.',
   COUNT_SPLIT_MISMATCH: 'Tổng số lượng tiếp nhận, tạm giữ và từ chối phải bằng đúng số lượng kiểm đếm.',
   DISPUTE_LIMIT_REACHED: 'Mỗi lần quyên góp chỉ được gửi tối đa 2 khiếu nại.',
-  DISPUTE_CONFLICT_OF_INTEREST: 'Bạn đã tham gia kiểm đếm, duyệt, ghi sổ hoặc cho phép đếm lại quyên góp này nên không thể xử lý hoặc tự đếm lại khiếu nại này.',
+  DISPUTE_CONFLICT_OF_INTEREST: 'Bạn có liên quan đến lần giao hàng quyên góp ban đầu nên không thể xử lý khiếu nại hoặc đếm lại.',
   STALE_REVISION: 'Biên nhận hoặc bản khai đã có phiên bản mới. Vui lòng tải lại trước khi thực hiện.',
   RECEIPT_NOT_APPROVED: 'Biên nhận chưa được duyệt độc lập ở phiên bản kiểm đếm hiện tại.',
   ALREADY_POSTED: 'Biên nhận này đã được ghi nhận vào tồn kho.',
@@ -342,6 +342,14 @@ export function setNativeSessionSuspended(suspended: boolean): void {
   if (nativeSessionSuspended === suspended) return;
   nativeSessionSuspended = suspended;
   invalidatePendingRefresh();
+}
+
+export async function getNativeStreamToken(): Promise<string | null> {
+  const epoch = sessionEpoch;
+  await sessionWrite;
+  if (epoch !== sessionEpoch || nativeSessionSuspended) return null;
+  const token = await StorageService.getAccessToken();
+  return epoch === sessionEpoch && !nativeSessionSuspended ? token : null;
 }
 
 async function rotateNativeSession(refreshToken: string, epoch: number): Promise<string> {

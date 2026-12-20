@@ -14,6 +14,7 @@ import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOrHome } from '../../../navigation/back';
+import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import {
   DateRangeFilter,
@@ -26,12 +27,13 @@ import {
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
 import { ResponseApi } from '../../../api/responseApi';
-import { updateUnreadCount, useUnreadCount } from '../../../store/noticeCount';
+import { refreshUnreadCount, updateUnreadCount, useNoticeRevision, useUnreadCount } from '../../../store/noticeCount';
 import { getApiErrorMessage } from '../../../api/client';
 import { useAuthStore } from '../../../store/authStore';
 import { NoticeItem } from '../../../types/api';
 import { formatNoticeDisplay } from '../../../constants/labels';
 import { THEME } from '../../../constants/theme';
+import { isValidTrackingCode } from '../../../utils/formValidation';
 import { Bell, AlertCircle, CheckCircle2, ChevronRight, RefreshCw } from 'lucide-react-native';
 
 export const NoticesScreen: React.FC = () => {
@@ -44,6 +46,7 @@ export const NoticesScreen: React.FC = () => {
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const userId = useAuthStore(state => state.user?.id);
   const unreadCount = useUnreadCount(userId);
+  const noticeRevision = useNoticeRevision(userId);
   const [revision, setRevision] = useState(0);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -55,7 +58,7 @@ export const NoticesScreen: React.FC = () => {
   const [searchInput, setSearchInput] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
-  const lastLoadedRevision = useRef<number | null>(null);
+  const lastLoadedRevision = useRef<{ userId: string; revision: number; noticeRevision: number } | null>(null);
   const requestGeneration = useRef(0);
   const [cursor, setCursor] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState(false);
@@ -105,10 +108,11 @@ export const NoticesScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      const retain = lastLoadedRevision.current === revision;
-      lastLoadedRevision.current = revision;
+      if (!userId) return;
+      const retain = lastLoadedRevision.current?.userId === userId && lastLoadedRevision.current.revision === revision;
+      lastLoadedRevision.current = { userId, revision, noticeRevision };
       void fetchNotices(undefined, false, retain);
-    }, [fetchNotices, revision]),
+    }, [fetchNotices, userId, revision, noticeRevision]),
   );
 
   const onRefresh = () => {
@@ -187,7 +191,7 @@ export const NoticesScreen: React.FC = () => {
           : prev.map((item) => item.id === notice.id
             ? { ...item, read_at: readAt }
             : item));
-        updateUnreadCount(userId, count => Math.max(0, count - 1));
+        if (userId) void refreshUnreadCount(userId);
       } catch (error) {
         Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(error, 'Vui lòng thử lại.'));
       }
@@ -356,6 +360,12 @@ export const NoticesScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           {(() => {
             const formatted = selectedNotice ? formatNoticeDisplay(selectedNotice) : null;
+            const noticeCode = selectedNotice?.payload?.tracking_code;
+            const isOwnReportNotice = selectedNotice?.notice_type?.startsWith('REQUEST_');
+            const trackingCode = typeof noticeCode === 'string' && isValidTrackingCode(noticeCode) &&
+              (isOwnReportNotice || !formatted?.missionId || !isVolunteerOrLeader()) ? noticeCode : undefined;
+            const missionId = trackingCode ? undefined : formatted?.missionId;
+            const hasDestination = Boolean(missionId || trackingCode);
             return (
               <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
                 <View style={styles.modalHeader}>
@@ -403,26 +413,30 @@ export const NoticesScreen: React.FC = () => {
                   </View>
                 ) : null}
 
-                {formatted?.missionId ? (
+                {hasDestination ? (
                   <TouchableOpacity
                     style={styles.modalPrimaryActionButton}
                     onPress={() => {
-                      const targetMissionId = formatted.missionId!;
                       setSelectedNotice(null);
-                      router.push({ pathname: '/mission-detail', params: { missionId: targetMissionId } });
+                      if (trackingCode) {
+                        queueTrackingCodeForNavigation(trackingCode);
+                        router.push('/tracking');
+                      } else if (missionId) {
+                        router.push({ pathname: '/mission-detail', params: { missionId } });
+                      }
                     }}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.modalCloseButtonText}>Mở chi tiết nhiệm vụ</Text>
+                    <Text style={styles.modalCloseButtonText}>{trackingCode ? 'Xem tiến độ SOS' : 'Mở chi tiết nhiệm vụ'}</Text>
                   </TouchableOpacity>
                 ) : null}
 
                 <TouchableOpacity
-                  style={formatted?.missionId ? styles.modalSecondaryButton : styles.modalCloseButton}
+                  style={hasDestination ? styles.modalSecondaryButton : styles.modalCloseButton}
                   onPress={() => setSelectedNotice(null)}
                   activeOpacity={0.85}
                 >
-                  <Text style={formatted?.missionId ? styles.modalSecondaryButtonText : styles.modalCloseButtonText}>
+                  <Text style={hasDestination ? styles.modalSecondaryButtonText : styles.modalCloseButtonText}>
                     Đã Hiểu
                   </Text>
                 </TouchableOpacity>

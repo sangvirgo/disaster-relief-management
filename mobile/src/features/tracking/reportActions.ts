@@ -6,9 +6,14 @@ export function reportActions(report: RequestTrackingDetail) {
   const unverified = root === 'SUBMITTED' || root === 'VERIFYING';
   const canUpdate = report.can_supplement && (unverified ||
     ['VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(root));
+  const missing = report.current_needs_rescue && report.current_needs_relief_supplies === false ? 'RELIEF'
+    : report.current_needs_relief_supplies && report.current_needs_rescue === false ? 'RESCUE' : null;
+  const alreadyLinked = missing && [report.split_from, ...(report.split_requests ?? [])].some(link =>
+    link?.need === missing && !['CLOSED', 'CANCELLED', 'REJECTED'].includes(link.status));
+  const addableNeed = canUpdate && !report.branch_progress && !alreadyLinked ? missing : null;
   return {
     canUpdate,
-    canChangeNeeds: canUpdate && !report.branch_progress,
+    addableNeed,
     kind: unverified ? 'REPORT_UPDATE' as const : 'SUPPLEMENT' as const,
     safeWarning: report.branch_progress
       ? 'Bạn đã an toàn và không cần hỗ trợ thêm? Hệ thống sẽ hủy các nhiệm vụ cứu hộ và cứu trợ còn hoạt động dưới mã này.'

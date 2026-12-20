@@ -190,6 +190,7 @@ interface ReporterUpdateFields {
   people_affected?: number | null;
   location?: GeoLocation;
   reporter_declared_danger?: boolean;
+  relief_items_text?: string;
 }
 
 export interface RequestSupplementPayload extends ReporterUpdateFields {
@@ -294,7 +295,16 @@ export interface MissionRouteSupplyPlan {
 
 export interface MissionRoutePlan {
   geometry?: { type: 'LineString'; coordinates: [number, number][] };
-  stops: { latitude: number; longitude: number; sequence: number; kind: MissionStopKind }[];
+  stops: {
+    id?: string;
+    latitude: number;
+    longitude: number;
+    sequence: number;
+    kind: MissionStopKind;
+    arrival_ms?: number;
+    rescue_window?: { due_ms: number; preview_travel_ms?: number; accepted_ms?: number } | null;
+  }[];
+  calculated_at?: string;
   distance_m: number;
   duration_s: number;
   supply_plan?: MissionRouteSupplyPlan | null;

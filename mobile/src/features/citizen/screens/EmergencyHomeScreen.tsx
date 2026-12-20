@@ -36,6 +36,7 @@ import {
 } from '../../../utils/formValidation';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import { resetToRoute } from '../../../navigation/back';
+import { refreshUnreadCount, useUnreadCount } from '../../../store/noticeCount';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { WeatherLocationForecast } from '../../../types/api';
@@ -51,7 +52,6 @@ export const EmergencyHomeScreen: React.FC = () => {
 
   const [trackingCode, setTrackingCode] = useState('');
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
-  const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
   const [weatherLocations, setWeatherLocations] = useState<WeatherLocationForecast[]>([]);
   const [showHotlineModal, setShowHotlineModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -69,49 +69,15 @@ export const EmergencyHomeScreen: React.FC = () => {
     isReviewer,
   } = useAuthStore();
 
+  const unreadNoticesCount = useUnreadCount(isAuthenticated ? user?.id : undefined);
   const loadHomeData = useCallback(async () => {
-    const tasks: Promise<void>[] = [
-      ResponseApi.getWeatherAlerts(true)
-        .then((snapshot) => {
-          setWeatherLocations((snapshot?.locations ?? []).filter((loc) => loc.alerts.length > 0));
-        })
-        .catch(() => {
-          // Bỏ qua khi chưa tải được cảnh báo thời tiết.
-        }),
-    ];
-
-    if (
-      isAuthenticated &&
-      !user?.must_change_password &&
-      (isCitizen() || isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id)
-    ) {
-      tasks.push(
-        ResponseApi.getNotices(undefined, 1)
-          .then((res) => {
-            if (typeof res?.unread_count === 'number') {
-              setUnreadNoticesCount(res.unread_count);
-            } else if (res?.items) {
-              setUnreadNoticesCount(res.items.filter((n) => !n.read_at).length);
-            }
-          })
-          .catch(() => {
-            // Bỏ qua khi chưa tải được thông báo.
-          }),
-      );
-    } else {
-      setUnreadNoticesCount(0);
+    try {
+      const snapshot = await ResponseApi.getWeatherAlerts(true);
+      setWeatherLocations((snapshot?.locations ?? []).filter((loc) => loc.alerts.length > 0));
+    } catch {
+      // Keep the current forecast if the refresh fails.
     }
-
-    await Promise.all(tasks);
-  }, [
-    isAuthenticated,
-    isCitizen,
-    isReviewer,
-    isVolunteerOrLeader,
-    teamMembershipUserId,
-    user?.id,
-    user?.must_change_password,
-  ]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -122,7 +88,10 @@ export const EmergencyHomeScreen: React.FC = () => {
   const onRefreshHome = async () => {
     setRefreshing(true);
     try {
-      await loadHomeData();
+      await Promise.all([
+        loadHomeData(),
+        isAuthenticated && user?.id ? refreshUnreadCount(user.id) : Promise.resolve(),
+      ]);
     } finally {
       setRefreshing(false);
     }
