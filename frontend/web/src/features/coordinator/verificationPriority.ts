@@ -15,7 +15,7 @@ export async function closeResolvedRequest(send: Send, id: string) {
   }
 }
 
-export async function verifyRequest(send: Send, id: string, verification: Record<string, unknown>) {
+async function verifyRequest(send: Send, id: string, verification: Record<string, unknown>) {
   const path = `/requests/${id}`;
   let current = await send<RequestState>(path);
   if (current.status === 'SUBMITTED') {

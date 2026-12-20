@@ -2,7 +2,7 @@ import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, us
 import { createPortal } from 'react-dom';
 import './Dropdown.css';
 
-type Option = { value: string; label: ReactNode; disabled: boolean };
+type Option = { value: string; label: ReactNode; disabled: boolean; hidden: boolean };
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'value' | 'defaultValue'> & {
   children: ReactNode;
   value: string | number;
@@ -12,9 +12,9 @@ function readOptions(children: ReactNode): Option[] {
   const result: Option[] = [];
   Children.forEach(children, (child) => {
     if (!isValidElement(child)) return;
-    const element = child as React.ReactElement<{ value?: string | number; disabled?: boolean; children?: ReactNode }>;
+    const element = child as React.ReactElement<{ value?: string | number; disabled?: boolean; hidden?: boolean; children?: ReactNode }>;
     if (element.type === 'option') {
-      result.push({ value: String(element.props.value ?? ''), label: element.props.children, disabled: Boolean(element.props.disabled) });
+      result.push({ value: String(element.props.value ?? ''), label: element.props.children, disabled: Boolean(element.props.disabled), hidden: Boolean(element.props.hidden) });
     } else if (element.props.children) {
       result.push(...readOptions(element.props.children));
     }
@@ -26,7 +26,7 @@ function readOptions(children: ReactNode): Option[] {
 export function Dropdown({ children, value, onChange, onBlur, required, className = '', disabled, ...rest }: Props) {
   const options = readOptions(children);
   const selected = options.find((option) => option.value === String(value)) ?? options[0];
-  const menuOptions = required ? options.filter((option) => option.value !== '') : options;
+  const menuOptions = options.filter((option) => !option.hidden && (!required || option.value !== ''));
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

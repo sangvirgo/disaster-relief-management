@@ -479,9 +479,7 @@ const attentionFilters = [
   ['AWAITING_TEAM', 'Chờ giao đội'],
   ['OFFER_OVERDUE', 'Đề nghị quá hạn nhận'],
 ] as const;
-const queueStatuses = [
-  ...attentionFilters,
-  ['', 'SOS đang mở'],
+const statusOptions = [
   ['ALL', 'Tất cả trạng thái'],
   ['SUBMITTED', 'Chờ xác minh'],
   ['VERIFYING', 'Đang xác minh'],
@@ -496,8 +494,14 @@ const queueStatuses = [
   ['DUPLICATE', 'Trùng yêu cầu'],
   ['CANCELLED', 'Đã hủy'],
 ] as const;
+const queueStatuses = [...attentionFilters, ...statusOptions] as const;
 const reviewLanes = ['NORMAL', 'RATE_LIMITED_REVIEW', 'PROXY_QUOTA_REVIEW', 'ALL'] as const;
 type QueueView = { status: string; reviewLane: string; overdue: boolean };
+function defaultQueueView(page: string): QueueView {
+  return page === 'queue'
+    ? { status: 'ALL', reviewLane: 'ALL', overdue: false }
+    : { status: stateFilter[page] || '', reviewLane: 'NORMAL', overdue: false };
+}
 const sosTabs = ['overview', 'dispatch', 'history'] as const;
 type SosTab = typeof sosTabs[number];
 
@@ -516,22 +520,23 @@ function queueViewKey(userId: string, page: string): string {
 }
 
 function readQueueView(userId: string, page: string): QueueView {
-  const fallback: QueueView = { status: stateFilter[page] || '', reviewLane: 'NORMAL', overdue: false };
+  const fallback = defaultQueueView(page);
   const query = new URL(window.location.href).searchParams;
   if (query.has('queue_status') || query.has('overdue')) {
     const status = queueStatuses.some(([value]) => value === query.get('queue_status')) ? query.get('queue_status')! : fallback.status;
     return {
       status,
-      reviewLane: status === 'ALL' ? 'ALL' : 'NORMAL',
+      reviewLane: status === 'ALL' ? 'ALL' : fallback.reviewLane,
       overdue: query.get('overdue') === 'true',
     };
   }
   try {
     const stored = JSON.parse(window.sessionStorage.getItem(queueViewKey(userId, page)) || 'null') as Partial<QueueView> | null;
     if (!stored || typeof stored !== 'object') return fallback;
+    if (!queueStatuses.some(([value]) => value === stored.status)) return { ...fallback, overdue: stored.overdue === true };
     return {
-      status: queueStatuses.some(([value]) => value === stored.status) ? stored.status! : fallback.status,
-      reviewLane: reviewLanes.some((value) => value === stored.reviewLane) ? stored.reviewLane! : 'NORMAL',
+      status: stored.status!,
+      reviewLane: reviewLanes.some((value) => value === stored.reviewLane) ? stored.reviewLane! : fallback.reviewLane,
       overdue: stored.overdue === true,
     };
   } catch {
@@ -627,6 +632,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const [queue, setQueue] = useState<Queue | null>(null);
   const [queueStatus, setQueueStatus] = useState(restoredView.current.status);
   const attention = attentionFilters.some(([value]) => value === queueStatus);
+  const defaultView = defaultQueueView(page);
   const [cursor, setCursor, prevPage, pageIndex] = useCursorNav<string>('');
   const [selected, setSelected] = useState<string | null>(() => initialRequestId || sosRoute(page).id);
   const [activeTab, setActiveTab] = useState<SosTab>(() => sosRoute(page).tab);
@@ -1360,7 +1366,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               if (event.target.value === 'ALL') setReviewLane('ALL');
               setCursor('');
             }}>
-              {queueStatuses.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
+              {attention && !statusOptions.some(([value]) => value === queueStatus) && (
+                <option value={queueStatus} hidden>{attentionFilters.find(([value]) => value === queueStatus)?.[1]}</option>
+              )}
+              {statusOptions.map(([status, name]) => <option key={status} value={status}>{name}</option>)}
             </Dropdown>
           </span>
           {!attention && <span className="filter-bar__select" data-static-label>
@@ -1383,9 +1392,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             onClick={() => { setOverdue(!overdue); setCursor(''); }}>Quá hạn</button>
           {canSeeUnassigned && <button type="button" className="filter-chip" aria-pressed={unassignedOnly}
             title="SOS chưa gắn chiến dịch" onClick={() => { setUnassignedOnly(!unassignedOnly); setCursor(''); setSelected(null); }}>Chưa có chiến dịch</button>}
-          {(queueSearchTerm || queueStatus || reviewLane !== 'NORMAL' || overdue || needFilter || unassignedOnly) && <button type="button" className="filter-bar__clear" disabled={loading}
+          {(queueSearchTerm || queueStatus !== defaultView.status || reviewLane !== defaultView.reviewLane || overdue || needFilter || unassignedOnly) && <button type="button" className="filter-bar__clear" disabled={loading}
             onClick={() => {
-              setQueueSearch(''); setQueueSearchTerm(''); setQueueStatus(''); setReviewLane('NORMAL'); setOverdue(false); setNeedFilter(''); setUnassignedOnly(false);
+              setQueueSearch(''); setQueueSearchTerm(''); setQueueStatus(defaultView.status); setReviewLane(defaultView.reviewLane); setOverdue(false); setNeedFilter(''); setUnassignedOnly(false);
               setCursor(''); setSelected(null); setDetail(null);
             }}>Xóa bộ lọc</button>}
           <span className="filter-bar__summary" role="status">{queue ? <><strong>{queue.items.length}</strong> SOS trên trang</> : 'Đang tải…'}</span>
@@ -1721,8 +1730,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
-              const verifyReliefFirst = needKind(detail) === 'RELIEF';
-              const visibleBlockers = verifyReliefFirst && ft.suggestion_confidence === 'LOW'
+              const relief = needKind(detail) === 'RELIEF';
+              const visibleBlockers = relief && ft.suggestion_confidence === 'LOW'
                 ? ft.blockers.filter(blocker => blocker !== 'INSUFFICIENT_DATA')
                 : ft.blockers;
               const rule = detail.priority_advisory;
@@ -1761,7 +1770,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   Quy tắc gợi ý {rulePriority}, AI gợi ý {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
                 </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
-                  {ft.eligible && !verifyReliefFirst ? command({
+                  {ft.eligible ? command({
                       title: `Xác nhận ${ft.suggested_priority} và chọn đội`,
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
@@ -1772,13 +1781,13 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         type: 'textarea', required: true, maxLength: 1000,
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
-                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined} verificationOnly={verifyReliefFirst}
+                    }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined}
                       need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
-                      onSuccess={() => { done(); changeTab(verifyReliefFirst ? 'overview' : 'dispatch'); }} />}
-                  {!verifyReliefFirst && startVerification}
-                  {ft.eligible && !verifyReliefFirst && secondaryCommand({
+                      onSuccess={() => { done(); changeTab('dispatch'); }} />}
+                  {startVerification}
+                  {ft.eligible && secondaryCommand({
                       title: 'Chọn mức ưu tiên khác',
                       service: 'response',
                       path: `/requests/${detail.id}/fast-track`,
@@ -1923,9 +1932,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   priority_basis: detail.fast_track?.suggested_priority_basis ?? 'COMPLETE',
                   reason: 'Điều phối viên đã xem thông tin SOS đã xác minh và xác nhận mức ưu tiên được gợi ý.' }),
               }, () => { done(); changeTab('dispatch'); })}
-              {detail.status === 'VERIFIED' &&
-                secondaryCommand({
-                  title: 'Chọn mức ưu tiên khác',
+              {detail.status === 'VERIFIED' && (() => {
+                const suggested = detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority;
+                const spec: CommandSpec = {
+                  title: suggested ? 'Chọn mức ưu tiên khác' : 'Chọn mức ưu tiên',
                   service: 'response',
                   path: `/requests/${detail.id}/triage`,
                   version: detail.version,
@@ -1935,7 +1945,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       label: 'Mức ưu tiên',
                       type: 'select',
                       required: true,
-                      initialValue: detail.fast_track?.suggested_priority ?? detail.ai_priority_advisory?.suggested_priority ?? undefined,
+                      initialValue: suggested ?? undefined,
                       options: [...priorities].sort((a, b) => Number(b.value === detail.fast_track?.suggested_priority) - Number(a.value === detail.fast_track?.suggested_priority))
                         .map((item) => ({ value: item.value, label: item.value === detail.fast_track?.suggested_priority ? `${item.value} (hệ thống gợi ý)` : item.label })),
                     },
@@ -1952,7 +1962,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     },
                     { name: 'reason', label: 'Lý do quyết định', type: 'textarea', required: true, maxLength: 1000 },
                   ],
-                })}
+                };
+                return suggested ? secondaryCommand(spec) : command(spec);
+              })()}
               </div>
               <div className="sos-tab-group" hidden={activeTab !== 'dispatch'}>
               {detail.status !== 'TRIAGED' && !routedMissionId && !nextTeam && !detail.active_missions?.items.length && (

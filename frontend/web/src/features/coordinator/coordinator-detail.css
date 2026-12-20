@@ -252,7 +252,7 @@
 .sos-detail-content[data-tab='overview'] .sos-actions .sos-action-entry > .button,
 .sos-detail-content[data-tab='overview'] .sos-actions .secondary-command .button,
 .sos-detail-content[data-tab='overview'] .sos-actions > .sos-tab-group > .command-form > .button { width: fit-content; min-height: var(--control-h-lg); height: auto; }
-.coordinator-detail-surface .sos-detail-content[data-tab='overview'] .sos-actions .sos-action-row :is(.sos-action-entry > .button, .command-form > .button) { width: 100%; max-width: none; height: 48px; min-height: 48px; box-sizing: border-box; padding: 8px 12px; }
+.coordinator-detail-surface .sos-detail-content[data-tab='overview'] .sos-actions .sos-action-row :is(.sos-action-entry > .button, .command-form > .button) { width: fit-content; max-width: 100%; height: 48px; min-height: 48px; box-sizing: border-box; padding: 8px 16px; }
 .coordinator-detail-surface .sos-actions > .sos-tab-group.sos-action-row:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
