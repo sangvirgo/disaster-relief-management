@@ -2,7 +2,8 @@ import { AppError } from '@c48/technical/errors/errors';
 import type { SupplementRequestDto } from './tracking.dto';
 
 export function supplementAllowed(status: string, reviewLane: string): boolean {
-  return reviewLane === 'NORMAL' && ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(status);
+  return (reviewLane === 'NORMAL' || reviewLane === 'PROXY_QUOTA_REVIEW') &&
+    ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(status);
 }
 
 export function invalidField(field: string, code: string): AppError {

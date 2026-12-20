@@ -500,6 +500,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         visible={isMapModalVisible && !pendingCommand && !restoringPending}
         initialCoordinates={location ? location.coordinates : undefined}
         initialAddressNote={locationNote}
+        initialDetectedAddress={confirmedPinAddress?.coordinates === location?.coordinates ? confirmedPinAddress?.label : undefined}
         title="Ghim Vị Trí Cứu Nạn"
         confirmButtonText="Xác nhận vị trí hiện trường"
         onClose={() => setIsMapModalVisible(false)}

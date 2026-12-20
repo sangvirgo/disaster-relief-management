@@ -9,14 +9,15 @@ describe('Response reporter tracking rules', () => {
     expect(trackingCodeMatches('01HJKMNPQR', '01HJKMNPQO')).toBe(false);
   });
 
-  it('allows supplements only on normal, active requests', () => {
+  it('allows supplements on active requests including reports flagged for the proxy quota', () => {
     for (const status of ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS']) {
       expect(supplementAllowed(status, 'NORMAL')).toBe(true);
       expect(supplementAllowed(status, 'RATE_LIMITED_REVIEW')).toBe(false);
-      expect(supplementAllowed(status, 'PROXY_QUOTA_REVIEW')).toBe(false);
+      expect(supplementAllowed(status, 'PROXY_QUOTA_REVIEW')).toBe(true);
     }
     for (const status of ['RESOLVING', 'RESOLVED', 'CLOSED', 'REJECTED', 'DUPLICATE', 'CANCELLED']) {
       expect(supplementAllowed(status, 'NORMAL')).toBe(false);
+      expect(supplementAllowed(status, 'PROXY_QUOTA_REVIEW')).toBe(false);
     }
   });
 });

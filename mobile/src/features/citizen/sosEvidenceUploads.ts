@@ -19,11 +19,9 @@ function recordUpload(id: string, state: EvidenceUpload) {
 }
 
 export async function uploadSosEvidence(response: CreateSOSResponse, assets: ImagePickerAsset[]): Promise<string> {
-  const reviewMessage = response.review_lane === 'PROXY_QUOTA_REVIEW'
-    ? 'Tài khoản đã chạm hạn mức báo hộ. Hồ sơ đã được tiếp nhận và đang thuộc diện rà soát, với quyền gửi ảnh, video và cập nhật bị giới hạn.'
-    : response.review_lane === 'RATE_LIMITED_REVIEW'
-      ? 'Hệ thống ghi nhận nhiều yêu cầu gửi liên tiếp. Hồ sơ đã được tiếp nhận và đang thuộc diện rà soát, với quyền gửi ảnh, video và cập nhật bị giới hạn.'
-      : '';
+  const reviewMessage = response.review_lane === 'RATE_LIMITED_REVIEW'
+    ? 'Hệ thống ghi nhận nhiều yêu cầu gửi liên tiếp. Hồ sơ đã được tiếp nhận và đang thuộc diện rà soát, với quyền gửi ảnh, video và cập nhật bị giới hạn.'
+    : '';
   if (!assets.length) return reviewMessage;
 
   recordUpload(response.id, { pending: true, uploaded: 0, failed: 0 });

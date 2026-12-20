@@ -38,6 +38,7 @@ interface LocationPickerModalProps {
   visible: boolean;
   initialCoordinates?: [number, number]; // [longitude, latitude]
   initialAddressNote?: string;
+  initialDetectedAddress?: string;
   title?: string;
   confirmButtonText?: string;
   disableExternalGeocoding?: boolean;
@@ -67,6 +68,7 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
   visible,
   initialCoordinates: coordinatesOnOpen,
   initialAddressNote: addressOnOpen = "",
+  initialDetectedAddress: detectedAddressOnOpen = "",
   title = "Ghim Vị Trí Cứu Nạn",
   confirmButtonText = "Xác nhận vị trí này",
   disableExternalGeocoding = false,
@@ -74,7 +76,7 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
   onConfirm,
 }) => {
   const [initialCoordinates] = useState(coordinatesOnOpen);
-  const [initialAddressNote] = useState(addressOnOpen);
+  const [initialDetectedAddress] = useState(detectedAddressOnOpen);
   const webViewRef = useRef<MapFrameHandle>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const selectionGeneration = useRef(0);
@@ -90,8 +92,11 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
   );
   const [isLocationSelected, setIsLocationSelected] = useState<boolean>(Boolean(initialCoordinates));
   const [coordinateError, setCoordinateError] = useState<string | undefined>();
-  const [addressNote, setAddressNote] = useState<string>(initialAddressNote);
-  const [detectedAddress, setDetectedAddress] = useState<string>("");
+  const [manualAddressNote, setManualAddressNote] = useState<string | null>(
+    addressOnOpen === initialDetectedAddress && initialDetectedAddress ? null : addressOnOpen,
+  );
+  const [detectedAddress, setDetectedAddress] = useState(initialDetectedAddress);
+  const addressNote = manualAddressNote ?? detectedAddress;
 
   // Trạng thái tìm kiếm địa điểm
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -147,8 +152,8 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
       setAddressLookupError(false);
       return;
     }
-    void resolveSelectedAddress(initialCoordinates[1], initialCoordinates[0]);
-  }, [visible, initialCoordinates, resolveSelectedAddress, disableExternalGeocoding]);
+    if (!initialDetectedAddress) void resolveSelectedAddress(initialCoordinates[1], initialCoordinates[0]);
+  }, [visible, initialCoordinates, initialDetectedAddress, resolveSelectedAddress, disableExternalGeocoding]);
 
   // Xử lý message từ Leaflet Map trong WebView
   const handleWebViewMessage = (message: string) => {
@@ -345,8 +350,8 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
     setSearchQuery(item.name);
 
     // Tự động điền vào ghi chú nếu người dùng chưa viết gì
-    if (!addressNote.trim()) {
-      setAddressNote(item.fullAddress);
+    if (!manualAddressNote?.trim()) {
+      setManualAddressNote(null);
     }
     webViewRef.current?.center(newLat, newLng);
   };
@@ -387,13 +392,6 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
       );
     } finally {
       setLocatingGPS(false);
-    }
-  };
-
-  // Áp dụng địa chỉ nhận diện vào ô ghi chú
-  const handleApplyDetectedToNote = () => {
-    if (detectedAddress) {
-      setAddressNote(detectedAddress);
     }
   };
 
@@ -1315,10 +1313,10 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
                 ? "Chưa tra được tên địa bàn. Bạn vẫn có thể xác nhận bằng tọa độ đã chọn."
                 : "Chạm bản đồ để ghim vị trí và xem tên địa bàn.")}
           </Text>
-          {detectedAddress ? (
+          {detectedAddress && manualAddressNote !== null ? (
             <TouchableOpacity
               style={styles.useAddressBtn}
-              onPress={handleApplyDetectedToNote}
+              onPress={() => setManualAddressNote(null)}
               activeOpacity={0.75}
             >
               <Text style={styles.useAddressBtnText}>Áp dụng vào ghi chú</Text>
@@ -1336,7 +1334,7 @@ const LocationPicker: React.FC<LocationPickerModalProps> = ({
               label="Mô tả vị trí / Ghi chú nhận biết"
               style={styles.input}
               value={addressNote}
-              onChangeText={setAddressNote}
+              onChangeText={setManualAddressNote}
               placeholder="VD: Cạnh trường tiểu học, nhà cấp 4 mái đỏ ngập sâu..."
               placeholderTextColor={THEME.colors.text.muted}
               multiline={false}

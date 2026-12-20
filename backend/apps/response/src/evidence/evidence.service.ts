@@ -10,6 +10,7 @@ import { hashPurposeBoundSecret } from '@c48/technical/security/secret-hash';
 import { ReporterSession, ReporterSessionService } from '../requests/reporter-session';
 import { RequestIntakeConfig, REQUEST_INTAKE_CONFIG } from '../requests/request-intake.service';
 import { ReporterAccessService, ReporterRequestRow } from '../tracking/reporter-access.service';
+import { supplementAllowed } from '../tracking/supplement.validation';
 import { EvidenceMime } from '@c48/technical/media/evidence-media';
 import { stageEvidenceMultipart } from '@c48/technical/uploads/evidence-upload';
 import { EvidenceObjectStorage, EvidenceStorageConfig, RESPONSE_EVIDENCE_STORAGE } from './evidence-storage';
@@ -52,7 +53,7 @@ function requestIp(request: Request): string {
 }
 
 function uploadEligible(row: Pick<ReporterRequestRow, 'review_lane' | 'status'>): boolean {
-  return row.review_lane === 'NORMAL' && ['SUBMITTED', 'VERIFYING', 'VERIFIED', 'TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(row.status);
+  return supplementAllowed(row.status, row.review_lane);
 }
 
 function view(row: EvidenceRow): EvidenceView {

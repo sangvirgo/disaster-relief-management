@@ -586,6 +586,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         visible={isMapModalVisible && !pendingCommand && !restoringPending}
         initialCoordinates={householdLocation?.coordinates}
         initialAddressNote={householdAddressNote}
+        initialDetectedAddress={confirmedPinAddress?.coordinates === householdLocation?.coordinates ? confirmedPinAddress?.label : undefined}
         title="Ghim Vị Trí Hộ Gia Đình Người Thân"
         confirmButtonText="Xác nhận vị trí hộ gia đình"
         onClose={() => setIsMapModalVisible(false)}
