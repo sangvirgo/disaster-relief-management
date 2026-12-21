@@ -30,21 +30,26 @@ const attributes = ['UNKNOWN', 'HEAD_NECK_TORSO', 'LIMB', 'LIVE', 'ALTERED', 'DE
 const accesses = ['UNKNOWN', 'ISOLATED', 'DISRUPTED', 'DIFFICULT', 'NORMAL'];
 export type Fact = { concept: string; quote: string; attribute?: string; access?: string; access_quote?: string };
 const choice = (values: string[]) => ({ type: 'STRING', enum: values });
+export const NO_WEATHER_IMPACT = 'Chưa có dữ liệu thời tiết phù hợp.';
 export const responseSchema = {
   type: 'OBJECT',
   required: ['facts'],
   properties: {
+    // Information only: neither field can change the priority.
+    summary: { type: 'STRING' },
+    weather_impact: { type: 'STRING' },
     facts: {
       type: 'ARRAY',
-      maxItems: 24,
+      maxItems: 12,
       items: {
         type: 'OBJECT',
         required: ['concept', 'quote'],
         properties: {
           concept: choice(concepts),
           quote: { type: 'STRING' },
-          attribute: choice(attributes),
-          access: choice(accesses),
+          // Plain strings: Gemini rejects the schema ("too many states") when every field is an enum. Values are checked in validatedFacts.
+          attribute: { type: 'STRING' },
+          access: { type: 'STRING' },
           access_quote: { type: 'STRING' },
         },
       },
@@ -53,24 +58,27 @@ export const responseSchema = {
 };
 const fold = (s: string) => foldVietnamese(s).text;
 const negated = /(?:^| )(?:khong|chua|chang|khong con) (?:(?:co|ai|nguoi|nao|bi|mac|he) )*$/u;
+const factKeys = Object.keys(responseSchema.properties.facts.items.properties);
+/** Only a non-object output or a missing fact list rejects the whole result; a single bad fact is dropped. */
 export function validatedFacts(value: unknown, input: TriageCase): Fact[] | null {
-  if (!value || typeof value !== 'object' || Object.keys(value).some((key) => key !== 'facts')) return null;
-  const list = (value as { facts?: unknown })?.facts;
-  if (!Array.isArray(list) || list.length > 24) return null;
+  if (!value || typeof value !== 'object') return null;
+  const list = (value as { facts?: unknown }).facts;
+  if (!Array.isArray(list)) return null;
   const sources = [input.description ?? '', input.relief_items_text ?? ''];
   const containsEvidence = (quote: unknown): quote is string =>
     typeof quote === 'string' && quote.trim().length >= 2 && quote.length <= 400 && sources.some((s) => s.includes(quote));
   const facts: Fact[] = [];
-  for (const item of list as Fact[]) {
+  for (const item of list.slice(0, 24) as Fact[]) {
     if (
       !item ||
+      typeof item !== 'object' ||
       !concepts.includes(item.concept) ||
       typeof item.quote !== 'string' ||
-      Object.keys(item).some((key) => !Object.hasOwn(responseSchema.properties.facts.items.properties, key)) ||
+      Object.keys(item).some((key) => !factKeys.includes(key)) ||
       (item.attribute !== undefined && !attributes.includes(item.attribute)) ||
       (item.access !== undefined && !accesses.includes(item.access))
     )
-      return null;
+      continue;
     const { concept, quote } = item;
     if (!containsEvidence(quote)) continue;
     const source = sources.find((s) => s.includes(quote))!;
@@ -94,6 +102,51 @@ export function validatedFacts(value: unknown, input: TriageCase): Fact[] | null
   }
   return facts;
 }
+function hasVietnameseText(value: string): boolean {
+  return /[đĐ]|[aeiouy][\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323]/iu.test(value.normalize('NFD'));
+}
+
+/**
+ * Keeps the model's summary and 24-hour weather sentence only when they pass the length, Vietnamese and past-window
+ * checks. An invalid field is dropped on its own; it never rejects the facts.
+ */
+export function validatedNarrative(value: unknown): { summary?: string; weather_impact?: string } {
+  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const text = (raw: unknown, min: number, max: number) => {
+    if (typeof raw !== 'string') return undefined;
+    const trimmed = raw.trim();
+    if (trimmed.length < min || trimmed.length > max || !hasVietnameseText(trimmed)) return undefined;
+    return trimmed;
+  };
+  const summary = text(record.summary, 20, 500);
+  const impact = text(record.weather_impact, 1, 500);
+  return {
+    ...(summary ? { summary } : {}),
+    ...(impact && !/24\s*(?:giờ|h)\s*qua/iu.test(impact) ? { weather_impact: impact } : {}),
+  };
+}
+
+/**
+ * The weather sentence shown to coordinators. Without a forecast the fixed sentence is used; with a forecast a model
+ * sentence is kept when valid, otherwise the rain amount from the forecast is stated.
+ */
+export function weatherImpactFor(modelImpact: string | undefined, weather: unknown): string | undefined {
+  if (weather === null) return NO_WEATHER_IMPACT;
+  if (!weather || typeof weather !== 'object') return modelImpact;
+  if (modelImpact) return modelImpact;
+  const rain = (weather as { rain_24h_mm?: unknown }).rain_24h_mm;
+  return typeof rain === 'number' && Number.isFinite(rain)
+    ? `Dự báo 24 giờ tới có lượng mưa ${rain} mm. Chưa xác định được tác động cụ thể tại nơi báo tin.`
+    : undefined;
+}
+
+/** Gemini sends the full schema; the local model omits weather_impact when no forecast exists. */
+export function advisorySchema(hasWeather: boolean) {
+  if (hasWeather) return responseSchema;
+  const { weather_impact: _omitted, ...properties } = responseSchema.properties;
+  return { ...responseSchema, properties };
+}
+
 const patterns: Record<string, RegExp> = {
   MINOR_BLEEDING: /\b(?:chay mau it|chay it mau)\b/gu,
   TRAPPED: /\b(?:khong (?:the )?ra ngoai|chua ra duoc|mac ket|bi ket|ket trong|ket tren|ket duoi)\b/gu,
@@ -101,7 +154,7 @@ const patterns: Record<string, RegExp> = {
   BREATHING_DIFFICULTY: /\b(?:kho tho|ngat khoi|sac khoi|hit phai khoi|khong tho duoc|thieu ox[iy])\b/gu,
   STRUCTURE_COLLAPSE: /\b(?:nha sap|sap nha|do nat|sap tuong)\b/gu,
   FIRE_SMOKE: /\b(?:chay nha|lua chay|khoi day|khoi dac|boc chay|hoa hoan)\b/gu,
-  RISING_WATER: /\bnuoc (?:lu )?(?:dang |van )?(?:len|dang)\b/gu,
+  RISING_WATER: /\bnuoc (?:lu )?(?:dang |van )?(?:len|dang|tran)\b/gu,
   OCCUPIED: /\b(?:trong nha co nguoi|co nguoi trong nha|ca nha|nha toi)\b/gu,
   PENETRATING_INJURY: /\bxuyen (?:qua |vao )?(?:nguoi|dau|co|nguc|bung|lung|tay|chan|dui)\b/gu,
   EVACUATION: /\b(?:can cuu ho|so tan|di doi)\b/gu,
@@ -163,11 +216,12 @@ export function keywordFacts(input: TriageCase, legacy = classifyByKeywords(inpu
   }
   return facts;
 }
+// Published sources only. A rule with no genuine external guideline carries null and shows no source line.
 const medical = 'SALT / MUCC';
-const rescue = 'INSARAG · Reliva';
-const local = 'Reliva §8.1';
-const sphere = 'Sphere Handbook · Reliva';
-type Rule = { id: string; tier: TriagePriority; source: string; label: string; match: Fact[] };
+const cdc = 'CDC Field Triage';
+const rescue = 'INSARAG Guidelines';
+const sphere = 'Sphere Handbook';
+type Rule = { id: string; tier: TriagePriority; source: string | null; label: string; match: Fact[] };
 export function decide(input: TriageCase, raw: Fact[]) {
   const text = input.description ?? '';
   const position = (f: Fact) => text.lastIndexOf(f.quote);
@@ -179,7 +233,7 @@ export function decide(input: TriageCase, raw: Fact[]) {
   });
   const get = (...names: string[]) => facts.find((f) => names.includes(f.concept));
   let winner: Rule | undefined;
-  function rule(tier: TriagePriority, id: string, source: string, label: string, ...match: (Fact | undefined)[]) {
+  function rule(tier: TriagePriority, id: string, source: string | null, label: string, ...match: (Fact | undefined)[]) {
     if (!winner && match.every((f): f is Fact => !!f)) winner = { tier, id, source, label, match };
   }
   const trapped = get('TRAPPED'),
@@ -193,20 +247,20 @@ export function decide(input: TriageCase, raw: Fact[]) {
       return isolated && (!f.access || f.access === 'UNKNOWN') ? { ...f, access: 'ISOLATED', access_quote: isolated.quote } : f;
     });
   const essential = items.filter((f) => supplies.slice(0, 3).includes(f.concept));
-  rule('P1', 'BLEEDING', medical, 'Chảy máu nhiều', get('SEVERE_BLEEDING'));
+  rule('P1', 'BLEEDING', cdc, 'Chảy máu nhiều', get('SEVERE_BLEEDING'));
   rule(
     'P1',
     'SHOCK',
-    medical,
+    cdc,
     'Điện giật kèm rối loạn ý thức',
     facts.find((f) => f.concept === 'ELECTROCUTION' && f.attribute === 'ALTERED'),
   );
-  rule('P1', 'CONSCIOUSNESS', medical, 'Có dấu hiệu mất ý thức', get('UNRESPONSIVE'));
-  rule('P1', 'BREATHING', medical, 'Có dấu hiệu khó thở', get('BREATHING_DIFFICULTY'));
+  rule('P1', 'CONSCIOUSNESS', cdc, 'Có dấu hiệu mất ý thức', get('UNRESPONSIVE'));
+  rule('P1', 'BREATHING', cdc, 'Có dấu hiệu khó thở', get('BREATHING_DIFFICULTY'));
   rule(
     'P1',
     'VITAL_WOUND',
-    'CDC Field Triage',
+    cdc,
     'Vết thương xuyên đầu, cổ hoặc thân mình',
     facts.find((f) => f.concept === 'PENETRATING_INJURY' && f.attribute === 'HEAD_NECK_TORSO'),
   );
@@ -226,10 +280,10 @@ export function decide(input: TriageCase, raw: Fact[]) {
     essential.find((f) => f.attribute === 'DEPLETED' && ['ISOLATED', 'DISRUPTED'].includes(f.access ?? '')),
   );
   rule('P2', 'TRAPPED', rescue, 'Có người mắc kẹt', trapped);
-  rule('P2', 'WOUND', 'CDC Field Triage · Reliva', 'Có vết thương xuyên', wound);
+  rule('P2', 'WOUND', cdc, 'Có vết thương xuyên', wound);
   rule('P2', 'INJURY', medical, 'Có người bị thương', injury);
-  rule('P2', 'OCCUPIED_WATER', rescue, 'Nước dâng quanh nhà có người', get('RISING_WATER'), get('OCCUPIED'));
-  if (!relief) rule('P2', 'ISOLATED', local, 'Có người bị cô lập', get('ISOLATED'));
+  rule('P2', 'OCCUPIED_WATER', null, 'Nước dâng quanh nhà có người', get('RISING_WATER'), get('OCCUPIED'));
+  if (!relief) rule('P2', 'ISOLATED', null, 'Có người bị cô lập', get('ISOLATED'));
   rule(
     'P2',
     'ESSENTIAL',
@@ -245,7 +299,7 @@ export function decide(input: TriageCase, raw: Fact[]) {
     items.find((f) => f.concept === 'FOOD' && f.attribute === 'DEPLETED' && f.access === 'ISOLATED'),
   );
   rule('P3', 'SHELTER', sphere, 'Mất chỗ ở nhưng người đã an toàn', get('SHELTER_LOST'), get('PEOPLE_SAFE'));
-  rule('P3', 'EVACUATION', local, 'Cần hỗ trợ di dời', get('EVACUATION'));
+  rule('P3', 'EVACUATION', null, 'Cần hỗ trợ di dời', get('EVACUATION'));
   rule(
     'P3',
     'SHORT',
@@ -255,7 +309,7 @@ export function decide(input: TriageCase, raw: Fact[]) {
   );
   if (items.length && items.every((f) => ['HYGIENE', 'HOUSEHOLD'].includes(f.concept) || f.attribute === 'RESERVE'))
     rule('P4', 'RESERVE', sphere, 'Hàng vệ sinh, gia dụng hoặc dự phòng', items[0]);
-  rule('P4', 'SAFE', local, 'Chưa ghi nhận nguy hiểm hiện tại', get('PEOPLE_SAFE', 'CORRECTION', 'NO_THREAT'));
+  rule('P4', 'SAFE', null, 'Chưa ghi nhận nguy hiểm hiện tại', get('PEOPLE_SAFE', 'CORRECTION', 'NO_THREAT'));
   const questions: string[] = [];
   if ((wound || injury) && !get('UNRESPONSIVE')) questions.push('Người bị thương còn tỉnh không?');
   if ((wound || injury) && !get('SEVERE_BLEEDING')) questions.push('Có chảy máu nhiều không?');
@@ -263,11 +317,13 @@ export function decide(input: TriageCase, raw: Fact[]) {
   if (get('ELECTROCUTION') && !get('UNRESPONSIVE')) questions.push('Sau khi bị điện giật, người bị nạn còn tỉnh không?');
   if (wound) questions.push('Vết thương ở vị trí nào?');
   if (trapped) questions.push('Người mắc kẹt còn trả lời được không? Có khói, nước dâng hoặc nguy cơ sập không?');
-  const unknownOccupancy = Boolean((hazard || get('SHELTER_LOST')) && !trapped && !get('OCCUPIED', 'PEOPLE_SAFE'));
+  // A report that says people are in the house or must be taken out already states occupancy.
+  const unknownOccupancy = Boolean((hazard || get('SHELTER_LOST')) && !trapped && !get('OCCUPIED', 'PEOPLE_SAFE', 'EVACUATION'));
   if (unknownOccupancy) questions.push('Có ai trong nhà không?');
   if (relief && (!winner || items.some((f) => !f.attribute || f.attribute === 'UNKNOWN' || f.access === 'UNKNOWN')))
     questions.push('Hàng còn đủ dùng bao lâu? Đường tiếp tế có bị chia cắt không?');
-  if (!winner && !questions.length) questions.push('Có ai bị thương, mắc kẹt hoặc gặp nguy hiểm không?');
+  // The generic question only when nothing at all was reported; otherwise ask only for a fact that is missing.
+  if (!winner && !questions.length && !raw.length) questions.push('Có ai bị thương, mắc kẹt hoặc gặp nguy hiểm không?');
   const incompleteSupply =
     relief &&
     (!items.length || items.some((f) => !f.attribute || f.attribute === 'UNKNOWN' || !f.access || f.access === 'UNKNOWN'));
@@ -285,9 +341,8 @@ export function assess(input: TriageCase, model: Fact[] = []) {
     ? {
         id: fallback.id,
         tier: fallback.tier,
-        source: fallback.source
+        source: fallback.source === null ? null : fallback.source
           .split(':')[0]!
-          .replace('Protocol §2', 'Reliva §8.1')
           .replace('CDC Field Triage Guidelines (2021)', 'CDC Field Triage'),
         label:
           (
@@ -316,7 +371,7 @@ export function assess(input: TriageCase, model: Fact[] = []) {
       }
     : undefined;
   const danger: Rule | undefined = input.reporter_declared_danger
-    ? { id: 'DANGER', tier: 'P2', source: local, label: 'Người báo đánh dấu nguy hiểm tính mạng', match: [] }
+    ? { id: 'DANGER', tier: 'P2', source: null, label: 'Người báo đánh dấu nguy hiểm tính mạng', match: [] }
     : undefined;
   const matches = [extracted.winner, baseline.winner, old, danger]
     .filter((r): r is Rule => !!r)
@@ -332,6 +387,9 @@ export function assess(input: TriageCase, model: Fact[] = []) {
       ...(input.reporter_declared_danger && best?.tier !== 'P1' ? ['Nguy hiểm cụ thể hiện tại là gì?'] : []),
     ]),
   ];
+  const occupancyKnown = keywords.some((f) => ['OCCUPIED', 'PEOPLE_SAFE', 'EVACUATION'].includes(f.concept)) ||
+    model.some((f) => ['OCCUPIED', 'PEOPLE_SAFE', 'EVACUATION'].includes(f.concept));
+  if (occupancyKnown) for (let i = questions.length - 1; i >= 0; i--) if (questions[i] === 'Có ai trong nhà không?') questions.splice(i, 1);
   return {
     model_priority: model.length ? (extracted.winner?.tier ?? null) : null,
     insufficient:
@@ -350,7 +408,8 @@ export function assess(input: TriageCase, model: Fact[] = []) {
     suggested_priority: best?.tier ?? null,
     priority_reasons: reasons,
     questions,
-    source: best?.source ?? local,
+    rule_id: best?.id ?? null,
+    source: best?.source ?? null,
     summary: reasons[0] ?? 'Chưa đủ dữ kiện để gợi ý mức ưu tiên.',
   };
 }

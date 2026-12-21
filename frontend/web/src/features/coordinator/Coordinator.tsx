@@ -1,4 +1,3 @@
-import { AdvisoryEvidence } from './AdvisoryEvidence';
 import { useIncidentCategories } from '../IncidentCategories';
 import { groupQueuePage } from './queueGroups';
 import { SosMoreActions } from './SosMoreActions';
@@ -1146,10 +1145,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
         </div>
         {done ? <>
-          <AdvisoryEvidence reasons={ai.reasons} evidence={extracted} />
+          {extracted?.summary && <p className="sos-decision__ai-summary">{extracted.summary}</p>}
+          {!relief && ai.reasons.length > 0 && <p className="sos-decision__ai-summary muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
           {weather && <p className="sos-decision__ai-weather">
             <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weather}</span>
           </p>}
+          {extracted?.source && <small className="sos-decision__ai-source">Nguồn tham khảo: {extracted.source}</small>}
           {extracted?.ai_source === 'FALLBACK' && <p className="sos-decision__ai-summary muted">
             Kết quả từ mô hình dự phòng chạy nội bộ do mô hình chính không phản hồi. Mô hình nhỏ nên độ chính xác thấp hơn; hãy đối chiếu kỹ với lời kể trước khi quyết định.
           </p>}

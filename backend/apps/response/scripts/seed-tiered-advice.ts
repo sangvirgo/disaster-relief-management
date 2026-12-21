@@ -1,6 +1,6 @@
 // Run with tsx from backend after changing the tier table or the fixed demo narratives.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { assess, caseFor } from '../src/ai/tiered-v2';
+import { assess, caseFor, NO_WEATHER_IMPACT } from '../src/ai/tiered-v2';
 import { aiAssessmentHash, advisoryPromptVersion } from '../src/ai/ai-advisory-input';
 
 const dir = '../docs/backend/seed/';
@@ -33,6 +33,17 @@ values.push({
   needsRescue: true,
   needsReliefSupplies: false,
 });
+// Fixed demo narratives (information only). These samples carry no forecast, so the fixed weather sentence applies.
+const demoSummaries: Record<string, string> = {
+  C48SAM0001: 'Nước dâng nhanh làm ngập lối ra tầng trệt. Cả nhà đang kẹt trên gác, có một cụ cao tuổi không tự đi được và cần thuyền đến đón.',
+  C48SAM0002: 'Ông nội bị ngã và chảy máu ở chân, đã băng tạm. Đường vào nhà đang ngập nên chưa đưa đi trạm y tế được.',
+  C48SAM0003: 'Nhà ngập đến đầu gối nhưng mọi người vẫn ở nơi khô ráo trên giường. Họ muốn được hỗ trợ chuyển sang điểm sơ tán trước khi trời tối.',
+  C48SAM0004: 'Nước đã rút và nhà an toàn, nhưng đã hết gạo và nước uống. Người báo xin được tiếp tế.',
+  C48SAM0005: 'Người báo cho biết có chuyện xảy ra và nhờ hỗ trợ, nhưng chưa nêu rõ tình huống.',
+  C48SAM0006: 'Người báo đánh dấu nguy hiểm tính mạng nhưng chưa mô tả tình huống. Cần liên hệ lại ngay.',
+  C48SAM0007: 'Đất sạt bít cửa trước nhà. Trong nhà còn người chưa ra được và cần đội đến đưa ra.',
+  NHAPDN0001: 'Cây lớn chắn cửa khiến hai người trong nhà không thể ra ngoài.',
+};
 const quote = (v: string) => "'" + v.replaceAll("'", "''") + "'";
 const data = values.map((f) => {
   const input = caseFor(f);
@@ -51,7 +62,12 @@ const data = values.map((f) => {
       f.needsReliefSupplies,
       quote(aiAssessmentHash(f, 1, 1)),
       quote(advisoryPromptVersion(f)),
-      quote(JSON.stringify({ ...advice, facts: advice.keyword_facts })) + '::jsonb',
+      quote(JSON.stringify({
+        ...advice,
+        summary: demoSummaries[f.code] ?? advice.summary,
+        weather_impact: NO_WEATHER_IMPACT,
+        facts: advice.keyword_facts,
+      })) + '::jsonb',
     ].join(', ') +
     ')'
   );

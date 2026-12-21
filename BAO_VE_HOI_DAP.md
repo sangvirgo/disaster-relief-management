@@ -111,7 +111,7 @@ Chiến dịch tạo sau không tự kéo SOS cũ vào.
 
 **C4. Hỏi:** Ai quyết định mức ưu tiên nếu AI đọc sai lời báo?
 
-Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội. Nếu người báo đánh dấu nguy hiểm, gợi ý ít nhất là P2. Khi thiếu căn cứ và không có luật nào khớp, giao diện hiện câu hỏi xác minh. Số người và nhóm dễ tổn thương chỉ giúp xếp thứ tự trong cùng mức.
+Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội. Nếu người báo đánh dấu nguy hiểm, gợi ý ít nhất là P2. Mỗi luật chỉ hiển thị nguồn công bố thật (SALT/MUCC, CDC Field Triage, INSARAG, Sphere); luật không có nguồn công bố thì không hiển thị dòng nguồn, và hệ thống không dùng tài liệu nội bộ làm nguồn. Khi thiếu căn cứ và không có luật nào khớp, giao diện hiện câu hỏi xác minh. Số người và nhóm dễ tổn thương chỉ giúp xếp thứ tự trong cùng mức.
 
 Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “Có người mắc kẹt «không thể ra ngoài»”. Hỏi thêm người trong nhà còn trả lời được không, có khói, nước dâng hay nguy cơ sập không.
 

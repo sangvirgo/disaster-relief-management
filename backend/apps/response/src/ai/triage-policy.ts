@@ -162,7 +162,8 @@ export interface TriageRule {
   all: string[];
   /** Rule applies only if no P1 concept is quoted AFTER the matched concept (later correction wins). */
   unlessLaterLifeThreat?: boolean;
-  source: string;
+  /** Published guideline that genuinely supports the rule; null when none does (never the project's own protocol). */
+  source: string | null;
 }
 
 const P1_CONCEPTS = ['MAJOR_HAEMORRHAGE', 'UNRESPONSIVE_OR_BREATHING', 'PENETRATING_INJURY', 'TRAPPED_LIVE', 'DROWNING_OR_SWEPT', 'IMMINENT_WATER', 'ELECTROCUTION'];
@@ -170,24 +171,24 @@ const P1_CONCEPTS = ['MAJOR_HAEMORRHAGE', 'UNRESPONSIVE_OR_BREATHING', 'PENETRAT
 /** Ordered decision table: the first rule whose concepts are all present decides. */
 export const TRIAGE_RULES: readonly TriageRule[] = [
   { id: 'R00_CORRECTION_RESOLVED', tier: 'P4', all: ['RESOLVED_OR_SAFE'], unlessLaterLifeThreat: true,
-    source: 'Protocol §2: a later correction overrides earlier information; already safe or needs nothing is P4.' },
+    source: null },
   { id: 'R01_MAJOR_HAEMORRHAGE', tier: 'P1', all: ['MAJOR_HAEMORRHAGE'], source: 'SALT / MUCC: uncontrolled major haemorrhage is a life threat.' },
   { id: 'R02_UNRESPONSIVE_OR_BREATHING', tier: 'P1', all: ['UNRESPONSIVE_OR_BREATHING'], source: 'SALT / MUCC: unresponsive, not breathing or respiratory distress.' },
   { id: 'R03_PENETRATING', tier: 'P1', all: ['PENETRATING_INJURY'], source: 'CDC Field Triage Guidelines (2021): penetrating injury to head, neck or torso is highest risk.' },
   { id: 'R04_TRAPPED_LIVE', tier: 'P1', all: ['TRAPPED_LIVE'], source: 'INSARAG Guidelines: confirmed live trapped victims are the first priority.' },
-  { id: 'R05_DROWNING', tier: 'P1', all: ['DROWNING_OR_SWEPT'], source: 'Protocol §2 / INSARAG: people drowning or swept away, not yet safe.' },
-  { id: 'R06_IMMINENT_WATER', tier: 'P1', all: ['IMMINENT_WATER'], source: 'Protocol §2 / INSARAG: people cut off by water at roof or chest level, not yet safe.' },
-  { id: 'R07_ELECTROCUTION', tier: 'P1', all: ['ELECTROCUTION'], source: 'Protocol §2: electrocution is an ongoing threat to life.' },
-  { id: 'R10_INJURY_OR_ILLNESS', tier: 'P2', all: ['INJURY_OR_ILLNESS'], source: 'Protocol §2 P2: injured but stable or chronically ill, serious risk within hours.' },
-  { id: 'R11_OBSTETRIC', tier: 'P2', all: ['OBSTETRIC'], source: 'Protocol §2 P2: pregnant people at risk within hours.' },
+  { id: 'R05_DROWNING', tier: 'P1', all: ['DROWNING_OR_SWEPT'], source: null },
+  { id: 'R06_IMMINENT_WATER', tier: 'P1', all: ['IMMINENT_WATER'], source: null },
+  { id: 'R07_ELECTROCUTION', tier: 'P1', all: ['ELECTROCUTION'], source: null },
+  { id: 'R10_INJURY_OR_ILLNESS', tier: 'P2', all: ['INJURY_OR_ILLNESS'], source: 'SALT / MUCC: injured, not life-threatening at present.' },
+  { id: 'R11_OBSTETRIC', tier: 'P2', all: ['OBSTETRIC'], source: null },
   { id: 'R12_CRITICAL_SUPPLY_SHORTAGE', tier: 'P2', all: ['CRITICAL_SUPPLY_SHORTAGE'], source: 'Sphere Handbook: water, essential medicine and infant food come before food, shelter and hygiene.' },
-  { id: 'R13_HAZARD_APPROACHING', tier: 'P2', all: ['HAZARD_APPROACHING'], source: 'Protocol §2 P2: hazard approaching a known location.' },
-  { id: 'R14_CUT_OFF_VULNERABLE', tier: 'P2', all: ['CUT_OFF', 'VULNERABLE_PRESENT'], source: 'Protocol §2 P2: vulnerable people cut off from access.' },
-  { id: 'R20_INFORMATIONAL', tier: 'P4', all: ['INFORMATIONAL'], source: 'Protocol §2 P4: information, follow-up, status question, offer or test.' },
+  { id: 'R13_HAZARD_APPROACHING', tier: 'P2', all: ['HAZARD_APPROACHING'], source: null },
+  { id: 'R14_CUT_OFF_VULNERABLE', tier: 'P2', all: ['CUT_OFF', 'VULNERABLE_PRESENT'], source: null },
+  { id: 'R20_INFORMATIONAL', tier: 'P4', all: ['INFORMATIONAL'], source: null },
   { id: 'R30_SHELTER_DAMAGE', tier: 'P3', all: ['SHELTER_DAMAGE'], source: 'Sphere Handbook: shelter after life-saving water, health and food needs.' },
   { id: 'R31_SUPPLY_REQUEST', tier: 'P3', all: ['SUPPLY_REQUEST'], source: 'Sphere Handbook: food, shelter and hygiene needs without stated health risk.' },
-  { id: 'R32_CUT_OFF', tier: 'P3', all: ['CUT_OFF'], source: 'Protocol §2 P3: help needed, no immediate risk to life.' },
-  { id: 'R33_EVACUATION_OR_CHECK', tier: 'P3', all: ['EVACUATION_OR_CHECK_REQUEST'], source: 'Protocol §2 P3: help needed, stable situation.' },
+  { id: 'R32_CUT_OFF', tier: 'P3', all: ['CUT_OFF'], source: null },
+  { id: 'R33_EVACUATION_OR_CHECK', tier: 'P3', all: ['EVACUATION_OR_CHECK_REQUEST'], source: null },
 ];
 
 interface Folded { text: string; map: number[] }

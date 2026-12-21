@@ -74,7 +74,8 @@ it('requires evidence of access and rejects provider priority fields', () => {
   };
   const facts = validatedFacts({ facts: [item] }, input)!;
   expect(decide(input, facts).winner?.tier).toBe('P2');
-  expect(validatedFacts({ facts: [item], suggested_priority: 'P1' }, input)).toBeNull();
+  // A model-declared priority is information only and is ignored.
+  expect(validatedFacts({ facts: [item], suggested_priority: 'P1' }, input)).toEqual(facts);
 });
 it('never uses a declaration by itself to enable the shortcut', () => {
   const rule = ruleAdvisory({ reporterDeclaredDanger: true });
@@ -107,4 +108,13 @@ it('keeps the medical review blocker when the provider did not confirm a keyword
   });
   expect(shortcut.suggested_priority).toBe('P1');
   expect(shortcut.blockers).toContain('URGENT_MEDICAL_REVIEW');
+});
+
+describe('Gemini response schema budget', () => {
+  it('keeps one enum and a short array so Gemini does not reject it with "too many states"', () => {
+    const { responseSchema } = require('../src/ai/tiered-v2');
+    const items = responseSchema.properties.facts.items.properties;
+    expect(responseSchema.properties.facts.maxItems).toBeLessThanOrEqual(12);
+    expect(Object.entries(items).filter(([, v]) => (v as { enum?: string[] }).enum).map(([k]) => k)).toEqual(['concept']);
+  });
 });

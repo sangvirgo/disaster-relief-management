@@ -13,9 +13,10 @@ test('renders historical advice without its numeric score', () => {
 
 test('shows quoted reasons, questions and source once', () => {
   const summary = 'Có người mắc kẹt «không thể ra ngoài»';
-  const evidence = { summary, questions: ['Có ai bị thương không?'], source: 'INSARAG · Reliva' };
+  const evidence = { summary, questions: ['Có ai bị thương không?'], source: 'INSARAG Guidelines' };
   const html = renderToStaticMarkup(createElement(AdvisoryEvidence, { reasons: [summary], evidence }));
   assert.equal(html.split(summary).length, 2);
   assert.match(html, /Có ai bị thương không\?/);
-  assert.match(html, /Nguồn tham khảo: INSARAG/);
+  assert.match(html, /Nguồn tham khảo: INSARAG Guidelines/);
+  assert.doesNotMatch(html, /Reliva|§/);
 });

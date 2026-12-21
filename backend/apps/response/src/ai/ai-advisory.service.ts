@@ -14,7 +14,7 @@ import { AiConsoleSettings, consoleError, type AiProvider, type AiSettings } fro
 import { WeatherService } from '../weather/weather.service';
 import { isRelief, reliefInput } from './relief-priority';
 import { instructions } from './ai-advisory-prompts';
-import { assess, responseSchema, validatedFacts } from './tiered-v2';
+import { advisorySchema, assess, responseSchema, validatedFacts, validatedNarrative, weatherImpactFor } from './tiered-v2';
 import type { TriageCase } from './triage-policy';
 interface AdvisoryJob {
   id: string;
@@ -66,7 +66,17 @@ function inputFor(text: string): TriageCase {
 function normalizeExtraction(value: unknown, text: string): Record<string, unknown> | null {
   const input = inputFor(text);
   const facts = validatedFacts(value, input);
-  return facts ? assess(input, facts) : null;
+  if (!facts) return null;
+  // summary and weather_impact are shown to the coordinator only; the priority comes from the facts alone.
+  const weather = (JSON.parse(text) as { weather?: unknown }).weather;
+  const narrative = validatedNarrative(value);
+  const impact = weatherImpactFor(narrative.weather_impact, weather);
+  const assessed = assess(input, facts);
+  return {
+    ...assessed,
+    ...(narrative.summary ? { summary: narrative.summary } : {}),
+    ...(impact ? { weather_impact: impact } : {}),
+  };
 }
 
 function geminiRequest(text: string): string {
@@ -78,7 +88,9 @@ function geminiRequest(text: string): string {
 }
 
 function ollamaAdvisoryPrompt(text: string) {
-  return { prompt: advisoryPrompt(text), systemPrompt: instructions, responseSchema, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS };
+  const weather = (JSON.parse(text) as { weather?: unknown }).weather;
+  const hasWeather = typeof weather === 'object' && weather !== null;
+  return { prompt: advisoryPrompt(text), systemPrompt: instructions, responseSchema: advisorySchema(hasWeather), maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS };
 }
 
 async function runOllamaComparisonPhase<T>(call: (timeoutMs: number) => Promise<T>): Promise<T> {
