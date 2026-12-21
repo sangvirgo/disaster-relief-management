@@ -1,26 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { jest } from '@jest/globals';
-import { readFileSync } from 'node:fs';
+import { ruleAdvisory } from '../src/operations/request-operations.fast-track';
 import type { DataSource } from 'typeorm';
 import { reliefInput } from '../src/ai/relief-priority';
 import { AiAdvisoryService } from '../src/ai/ai-advisory.service';
-import { aiInputHash, riskAttentionLevel } from '../src/ai/ai-risk';
+import { aiInputHash } from '../src/ai/ai-risk';
 import { aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh } from '../src/ai/ai-advisory-input';
 import { Registry } from 'prom-client';
 import { registerGeminiMetrics } from '@c48/technical';
 const job = { id: '00000000-0000-4000-8000-000000000001', request_id: 'request', description: 'Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.', input_hash: aiInputHash('Nước dâng, lối thoát đã ngập, mắc kẹt trên gác.'), model: 'test', attempts: 1, claim_token: '00000000-0000-4000-8000-000000000099' };
-const extraction = {
-  rubric: { context: 'PERSON', person_evidence: 'mắc kẹt trên gác', severity: '100', exposure: '100', coping_loss: '100', trend: '50', forecast: 'UNKNOWN' },
-  summary: 'Một hộ dân mắc kẹt trên gác khi nước dâng.', suggested_priority: 'P1',
-  weather_impact: 'Chưa có dữ liệu thời tiết phù hợp.', indicators: [], facts: {}, confidence: 0.5,
-  priority_score: 76, priority_reasons: ['Có người cần cứu hộ khẩn cấp.'],
-};
-const capturedGeminiResponse = JSON.parse(readFileSync(
-  new URL('../../../../docs/backend/seed/fixtures/gemini-af1-f9-response-2026-10-27.json', import.meta.url), 'utf8',
-)).extracted_json as Record<string, unknown>;
-const capturedTrappedGeminiResponse = JSON.parse(readFileSync(
-  new URL('../../../../docs/backend/seed/fixtures/gemini-af2-f6-response-2026-10-27.json', import.meta.url), 'utf8',
-)).extracted_json as Record<string, unknown>;
+const extraction = { facts: [{ concept: 'TRAPPED', quote: 'mắc kẹt trên gác' }] };
 describe('AI advisory worker lifecycle', () => {
   it('does not present an advisory from the old prompt as fresh', () => {
     const facts = { incidentCategoryCode: 'FLOOD', description: 'Có 4 người cần hỗ trợ.' };
@@ -38,19 +27,16 @@ describe('AI advisory worker lifecycle', () => {
     delete process.env.GEMINI_MAX_RETRIES;
     delete process.env.GEMINI_DAILY_CALL_LIMIT;
   });
-  it.each(['Chưa có dữ liệu thời tiết phù hợp.', 'Không có bão lớn.', 'Có cảnh báo WARNING.'])('retains a Vietnamese summary and grounds weather: %s', async (weather_impact) => {
+  it('accepts only quoted report fragments and derives the tier locally', async () => {
     process.env.GEMINI_API_KEY = 'unit-test';
-    const { priority_score, suggested_priority, ...payload } = extraction;
-    const summary = 'Người báo cần hỗ trợ nhưng chưa kể thêm tình hình.';
-    const raw = { ...payload, weather_impact, summary, priority_reasons: [] };
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(raw) }] } }],
-    }));
+    const fetch = jest.spyOn(globalThis,'fetch').mockResolvedValue(Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
+      facts:[{concept:'SEVERE_BLEEDING',quote:'máu chảy rất nhiều'}]
+    })}]}}]}));
     const worker = new AiAdvisoryService({} as DataSource);
-    const result = await worker['extract'](job, JSON.stringify({ sos: { description: '' },
-      weather: { period: 'next_24_hours', stale: false, rain_24h_mm: 1, alerts: [] } }));
-    expect(result).toMatchObject({ summary, priority_score: null, suggested_priority: null,
-      weather_impact: expect.stringContaining('Dự báo 24 giờ tới'), priority_reasons: [expect.stringContaining('xác minh')] });
+    await expect(worker['extract'](job as never, JSON.stringify({sos:{description:'Cần sơ tán'}}))).resolves.toMatchObject({
+      facts:[],priority_score:null,suggested_priority:'P3',policy_version:'tiered-v2',
+    });
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).generationConfig.responseSchema.required).toEqual(['facts']);
   });
   it('claims AI jobs when other schedulers are disabled', async () => {
     process.env.SCHEDULER_ENABLED = 'false';
@@ -59,70 +45,6 @@ describe('AI advisory worker lifecycle', () => {
     const worker = new AiAdvisoryService({ transaction } as unknown as DataSource);
     worker.onModuleInit(); await new Promise((resolve) => setImmediate(resolve)); worker.onModuleDestroy();
     expect(transaction).toHaveBeenCalledTimes(1);
-  });
-  it('requires a bounded priority assessment in Gemini output', () => {
-    const worker = new AiAdvisoryService({} as DataSource);
-    expect(worker['validExtraction'](extraction)).toBe(true);
-    expect(worker['validExtraction']({ ...extraction, priority_score: 101 })).toBe(false);
-    expect(worker['validExtraction']({ ...extraction, suggested_priority: 'P3' })).toBe(false);
-    expect(worker['validExtraction']({ ...extraction, priority_score: undefined })).toBe(false);
-    expect(worker['validExtraction']({ ...extraction, indicators: ['FIRE'] })).toBe(false);
-    expect(worker['validExtraction']({ ...extraction, priority_reasons: ['x'.repeat(161)] })).toBe(false);
-    expect(worker['validExtraction']({ ...extraction, suggested_priority: null, priority_score: null, priority_reasons: ['Chưa đủ dữ kiện để đánh giá.'] })).toBe(true);
-  });
-  it('recovers missing derived fields and normalizes indicators from captured Gemini fixtures', async () => {
-    process.env.GEMINI_API_KEY = 'unit-test';
-    const fetch = jest.spyOn(globalThis, 'fetch');
-    const fixtures = [
-      { value: capturedGeminiResponse, expected: ['Cháy', 'Cần cứu hộ', 'Có trẻ em', 'Có người cao tuổi'] },
-      { value: capturedTrappedGeminiResponse, expected: ['Có người mắc kẹt', 'Cần cứu hộ', 'Cần hàng cứu trợ', 'Có trẻ em', 'Có người cao tuổi'] },
-    ];
-
-    for (const fixture of fixtures) {
-      const query = jest.fn<(...args: unknown[]) => Promise<unknown[]>>().mockResolvedValue([]);
-      const worker = new AiAdvisoryService({ query } as unknown as DataSource);
-      jest.spyOn(worker as unknown as { claimJob(): Promise<typeof job> }, 'claimJob').mockResolvedValue(job);
-      fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ ...fixture.value, ...extraction, indicators: fixture.value.indicators }) }] } }] }),
-      } as Response);
-
-      await worker['processOne']();
-
-      expect(fetch).toHaveBeenCalledTimes(fixtures.indexOf(fixture) + 1);
-      const requestBody = JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body)) as Record<string, unknown>;
-      expect((requestBody.generationConfig as Record<string, unknown>).maxOutputTokens).toBe(2048);
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('dự báo 24 giờ tới');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('không viết thành mưa hoặc gió đã xảy ra trong 24 giờ qua');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('Weather_impact gồm đúng 2 câu ngắn');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('Gắn triệu chứng và nhu cầu với đúng nhóm');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('không tự đổi thành');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('không hướng dẫn điều phối viên làm gì');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('không ghép các trường dữ liệu bằng dấu phẩy');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('không viết họ mắc kẹt tại tầng trệt');
-      expect(JSON.stringify(requestBody.systemInstruction)).toContain('thuộc P1 (76–100)');
-      const completed = query.mock.calls.find(([sql]) => String(sql).includes("status='COMPLETED'"));
-      expect(completed).toBeDefined();
-      expect(String(completed?.[0])).toContain('claim_token=$3');
-      expect(completed?.[1]?.[2]).toBe(job.claim_token);
-      const saved = JSON.parse(String(completed?.[1]?.[1])) as Record<string, unknown>;
-      expect(saved.indicators).toEqual(fixture.expected);
-      expect(saved.priority_score).toBe(76);
-      expect(saved.suggested_priority).toBe('P1');
-      expect(saved.weather_impact).toBe('Chưa có dữ liệu thời tiết phù hợp.');
-    }
-  });
-  it('rejects a missing weather assessment when a forecast exists and an explicitly inconsistent priority', async () => {
-    process.env.GEMINI_API_KEY = 'unit-test';
-    const fetch = jest.spyOn(globalThis, 'fetch');
-    const { weather_impact: _omitted, ...withoutWeather } = extraction;
-    for (const value of [withoutWeather, { ...extraction, suggested_priority: 'P4' }]) {
-      fetch.mockResolvedValueOnce(Response.json({
-        candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }],
-      }));
-      const worker = new AiAdvisoryService({} as DataSource);
-      await expect(worker['extract'](job, '{"sos":{"description":"Nước dâng"},"weather":{"rain_24h_mm":20}}')).rejects.toThrow('AI_INVALID_OUTPUT');
-    }
   });
   it.each([401, 403, 429, 503])('falls back to the next Gemini key after provider status %s without putting keys in the URL', async (status) => {
     process.env.GEMINI_API_KEYS = '["first-key","second-key"]';
@@ -186,7 +108,7 @@ describe('AI advisory worker lifecycle', () => {
       .mockResolvedValueOnce(job).mockResolvedValueOnce(second).mockResolvedValueOnce(third).mockResolvedValue(undefined);
     const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results: [{ id: 'S1', ...extraction }, { id: 'S3', ...extraction, rubric: { ...extraction.rubric, severity: '100', exposure: '25', trend: 'UNKNOWN' }, suggested_priority: 'P2', priority_score: 50 }] }) }] } }] }),
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results: [{ id: 'S1', ...extraction }, { id: 'S3', ...extraction }] }) }] } }] }),
     } as Response);
 
     await worker['processOne']();
@@ -384,7 +306,7 @@ describe('AI advisory worker lifecycle', () => {
     expect(claimed?.claim_token).toMatch(/^[0-9a-f-]{36}$/u);
     const claim = query.mock.calls.find(([sql]) => String(sql).includes('attempts=attempts+1'));
     expect(claim?.[0]).toContain('claim_token=$2');
-    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v32']);
+    expect(claim?.[1]).toEqual([job.id, claimed?.claim_token, 45, 'v33']);
   });
 });
 
@@ -430,16 +352,12 @@ describe('AI advisory local fallback (Ollama)', () => {
     const report = { ...job, needsRescue: false, needsReliefSupplies: true, reliefItemsText: 'gạo',
       description: 'Đã hết gạo. Tiếp tế bình thường.', peopleAffected: 4, childrenCount: 0, elderlyCount: 0 };
     const worker = new AiAdvisoryService({} as DataSource);
-    const facts = {
-      items: [{ name: 'gạo', category: 'FOOD', shortage: 'DEPLETED', evidence: 'Đã hết gạo.',
-        quantity: '', unit: '', supply_access: 'UNKNOWN', access_evidence: '' }],
-      supply_access: 'NORMAL', access_evidence: 'Tiếp tế bình thường.',
-    };
+    const facts = { facts: [{ concept: 'FOOD', attribute: 'DEPLETED', quote: 'Đã hết gạo.' }] };
     const text = JSON.stringify({ relief: reliefInput(report) });
     const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
       geminiUrl(url) ? new Response(null, { status: 503 }) : ollamaReply(facts));
     const result = await worker['extract'](report as never, text);
-    expect(result).toMatchObject({ ai_source: 'FALLBACK', suggested_priority: 'P2', relief_item_lines: [{ name: 'gạo' }] });
+    expect(result).toMatchObject({ ai_source: 'FALLBACK', suggested_priority: 'P3', ...facts });
     expect(fetch.mock.calls.filter(([url]) => geminiUrl(url))).toHaveLength(1);
     expect(fetch.mock.calls.find(([url]) => !geminiUrl(url))?.[1]?.body).not.toContain('reporter_declared_danger');
     fetch.mockResolvedValue(ollamaReply({ items: 'invalid' }));
@@ -461,11 +379,12 @@ describe('AI advisory local fallback (Ollama)', () => {
     expect(JSON.parse(String(completed?.[1]?.[1]))).not.toHaveProperty('ai_source');
   });
 
-  it('applies the same Vietnamese validation to the fallback and keeps the Gemini error when both fail', async () => {
+  it('retains keyword advice when Gemini and Ollama both fail', async () => {
     const worker = new AiAdvisoryService({} as DataSource);
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
-      geminiUrl(url) ? { ok: false, status: 503 } as Response : ollamaReply({ ...extraction, summary: 'English only summary without marks' }));
+      geminiUrl(url) ? { ok: false, status: 503 } as Response : ollamaReply({ facts: 'invalid' }));
     await expect(worker['extract'](job as never, '{}')).rejects.toThrow('AI_PROVIDER_RETRYABLE:503');
+    expect(ruleAdvisory(job).level).toBe('CRITICAL');
   });
 
   it('extends the claim lease to cover the fallback timeout', () => {
@@ -557,11 +476,3 @@ describe('AI advisory Gemini backup model and routing', () => {
     expect(fetch.mock.calls.map(([url]) => geminiModelOf(url))).toEqual(['gemini-primary']);
   });
 });
-
-it.each([[45, 'HIGH', 'P2'], [70, 'HIGH', 'P2'], [75, 'HIGH', 'P2'], [76, 'CRITICAL', 'P1']] as const)(
-  'maps %i consistently for rule and model', (score, level, priority) => {
-    const worker = new AiAdvisoryService({} as DataSource);
-    expect(riskAttentionLevel(score)).toBe(level);
-    expect(worker['validExtraction']({ ...extraction, priority_score: score, suggested_priority: priority })).toBe(true);
-    expect(worker['validExtraction']({ ...extraction, priority_score: score, suggested_priority: priority === 'P1' ? 'P2' : 'P1' })).toBe(false);
-  });

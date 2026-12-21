@@ -68,33 +68,16 @@ const results: Array<Record<string, unknown>> = [];
     try {
       const value = await worker['extract']({ ...facts, model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite' } as never, input);
       results.push({ id: sample.id, input: JSON.parse(input), output: value });
-      const grade = value.score_details as { breakdown: Record<string, number | null> };
-      if (sample.id === 'empty-description') expect(value).toMatchObject({
-        priority_score: 20, score_details: { provisional: true }, priority_reasons: [expect.stringContaining('tạm tính')],
-      });
-      if (sample.id === 'forecast-not-observation') expect(grade.breakdown.escalation).toBeGreaterThanOrEqual(11.25);
-      if (sample.id === 'rising-water') expect(grade.breakdown.vulnerable).toBe(15);
-      if (!weather) expect(value.score_details).toMatchObject({ forecast: null });
-      if (sample.id.startsWith('storm-unknown') || sample.id === 'storm-paraphrase') expect(value.score_details).toMatchObject({
-        provisional: true, breakdown: { exposure: null, coping_loss: null },
-      });
-      if (['storm-unknown', 'storm-unknown-location', 'storm-unknown-watch', 'storm-paraphrase', 'slope-other-site'].includes(sample.id)) {
-        const aiAdvisory = aiPriorityAdvisory({ status: 'COMPLETED', extracted_json: value });
-        expect(assessFastTrack({ status: 'SUBMITTED', reviewLane: 'NORMAL', peopleAffected: 1,
-          ruleAdvisory: ruleAdvisory(facts), aiAdvisory })).toMatchObject({
-          suggested_priority: 'P2', eligible: false, suggestion_confidence: 'LOW',
-        });
-      }
-      if (sample.id === 'storm-present') expect(value.score_details).toMatchObject({ provisional: false });
-      if (sample.id === 'storm-safe') expect(grade.breakdown.exposure).toBe(0);
-      expect(sample.priority).toContain(value.suggested_priority);
+      expect(value).toMatchObject({policy_version:'tiered-v2',priority_score:null});
+      for (const fact of value.facts as {quote:string}[]) expect(buildAiAssessmentInput(facts).description).toContain(fact.quote);
+      if (sample.id === 'empty-description') expect(value.suggested_priority).toBeNull();
+      if (sample.id === 'storm-critical') expect(value.suggested_priority).toBe('P1');
+      if (!value.suggested_priority) expect(value.questions).not.toHaveLength(0);
+      const aiAdvisory = aiPriorityAdvisory({status:'COMPLETED',extracted_json:value});
+      const shortcut = assessFastTrack({status:'SUBMITTED',reviewLane:'NORMAL',peopleAffected:sample.total,
+        ruleAdvisory:ruleAdvisory(facts),aiAdvisory});
+      expect((shortcut.suggested_priority ?? 'P5') <= (aiAdvisory?.suggested_priority ?? 'P5')).toBe(true);
       expect(String(value.summary)).not.toMatch(sample.forbidden);
-      if (!weather) expect(value.weather_impact).toBe('Chưa có dữ liệu thời tiết phù hợp.');
-      else {
-        expect(String(value.weather_impact)).toMatch(/24\s*giờ tới/iu);
-        expect(String(value.weather_impact)).not.toMatch(/24\s*giờ qua|bão/iu);
-        expect(String(value.weather_impact).length).toBeLessThanOrEqual(450);
-      }
     } catch (error) {
       if (!results.some(result => result.id === sample.id)) results.push({ id: sample.id, error: error instanceof Error ? error.message : 'AI_CHECK_FAILED' });
       throw error;

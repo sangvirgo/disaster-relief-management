@@ -10,7 +10,7 @@ describe('AI priority advisory view', () => {
     })).toEqual({
       status: 'COMPLETED',
       suggested_priority: 'P1',
-      score: 76,
+      score: null,
       level: 'CRITICAL',
       reasons: ['Có dấu hiệu cháy lan.'],
       confidence: 0.82,
@@ -31,7 +31,7 @@ describe('AI priority advisory view', () => {
       suggested_priority: null,
       score: null,
       level: null,
-      reasons: [],
+      reasons: ['demo'],
       confidence: null,
       source: 'DEMO_FIXTURE',
       human_review_required: true,
@@ -58,14 +58,13 @@ describe('AI priority advisory view', () => {
   });
 });
 
-it('projects historical P1 score bands for a current advisory without losing a critical floor or changing stored data', async () => {
+it('preserves historical priority without exposing scores or changing stored data', async () => {
   const { aiAssessmentHash } = await import('../src/ai/ai-advisory-input');
   const facts = { incidentCategoryCode: 'FLOOD' };
   for (const threat of [30, 35]) {
     const stored = { request_version: 1, input_hash: aiAssessmentHash(facts, 1, 1), status: 'COMPLETED',
       extracted_json: { suggested_priority: 'P1', priority_score: 75, score_details: { score: 75, breakdown: { threat } } } };
-    expect(aiPriorityAdvisory(currentAiAdvisory(stored, facts, 1))).toMatchObject(threat === 35
-      ? { score: 76, suggested_priority: 'P1' } : { score: 75, suggested_priority: 'P2' });
+    expect(aiPriorityAdvisory(currentAiAdvisory(stored, facts, 1))).toMatchObject({ score: null, suggested_priority: 'P1' });
     expect(stored.extracted_json).toMatchObject({ suggested_priority: 'P1', priority_score: 75 });
   }
 });

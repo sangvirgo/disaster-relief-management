@@ -44,7 +44,7 @@ for (let attempt = 0; attempt < 30; attempt++) {
   if (advisory?.status === 'COMPLETED') {
     const value = advisory.extracted_json ?? {};
     console.log(JSON.stringify({ status: advisory.status, prompt_version: advisory.prompt_version,
-      suggested_priority: value.suggested_priority, priority_score: value.priority_score,
+      suggested_priority: value.suggested_priority, policy_version: value.policy_version,
       summary: value.summary, weather_impact: value.weather_impact,
       priority_reasons: value.priority_reasons, indicators: value.indicators, facts: value.facts,
       weather_context: value.weather_context,

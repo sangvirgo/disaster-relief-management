@@ -1,8 +1,8 @@
 import type { EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
-import { aiInputHash, buildAiAssessmentInput, scoreRequestRisk, type AiAssessmentFacts } from './ai-risk';
+import { aiInputHash, buildAiAssessmentInput, type AiAssessmentFacts } from './ai-risk';
 
-import { isRelief, reliefInput, reliefRules, scoreRelief } from './relief-priority';
+import { isRelief, reliefInput } from './relief-priority';
 
 export interface StoredAssessmentFacts extends AiAssessmentFacts {
   version: number;
@@ -10,8 +10,8 @@ export interface StoredAssessmentFacts extends AiAssessmentFacts {
   latitude: number | null;
   longitude: number | null;
 }
-export const ADVISORY_PROMPT_VERSION = 'v32';
-export const RELIEF_PROMPT_VERSION = 'v30';
+export const ADVISORY_PROMPT_VERSION = 'v33';
+export const RELIEF_PROMPT_VERSION = 'v34';
 
 export function advisoryPromptVersion(facts: AiAssessmentFacts): string {
   return isRelief(facts) ? RELIEF_PROMPT_VERSION : ADVISORY_PROMPT_VERSION;
@@ -21,6 +21,7 @@ export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: numbe
   return aiInputHash(JSON.stringify({
     schema_version: 'v7', prompt_version: promptVersion, request_version: Number(requestVersion), work_cycle: Number(workCycle),
     input_mode: 'SANITIZED_NARRATIVE',
+    ...(promptVersion === RELIEF_PROMPT_VERSION && facts.reporterDeclaredDanger ? {reporter_declared_danger:true} : {}),
     input: isRelief(facts) ? reliefInput(facts) : buildAiAssessmentInput(facts),
     relief_items_text: isRelief(facts) ? reliefInput(facts).relief_items_text : null,
   }));
@@ -29,8 +30,9 @@ export function aiAssessmentHash(facts: AiAssessmentFacts, requestVersion: numbe
 export function isAiAdvisoryFresh(advisory: Record<string, unknown>, facts: AiAssessmentFacts, workCycle: number): boolean {
   const version = Number(advisory.request_version);
   if (!Number.isInteger(version) || version <= 0) return false;
-  // The previous scoring rubric and input shape are stale.
-  return advisory.input_hash === aiAssessmentHash(facts, version, workCycle);
+  // Legacy hashes remain readable until the input changes.
+  return advisory.input_hash === aiAssessmentHash(facts, version, workCycle)
+    || advisory.input_hash === aiAssessmentHash(facts, version, workCycle, isRelief(facts) ? 'v30' : 'v32');
 }
 
 export async function loadAssessmentFacts(manager: Pick<EntityManager, 'query'>, requestId: string): Promise<StoredAssessmentFacts> {
@@ -51,14 +53,10 @@ export const assessmentFields = ['description', 'relief_items_text', 'people_aff
 // Call inside the fact-update transaction: the hash always describes persisted values.
 export async function enqueueAiAdvisory(manager: Pick<EntityManager, 'query'>, requestId: string): Promise<void> {
   const facts = await loadAssessmentFacts(manager, requestId);
-  const relief = isRelief(facts) ? reliefInput(facts) : null;
-  const risk = relief
-    ? { score: scoreRelief(reliefRules(relief), relief).score, reasonCodes: [] }
-    : scoreRequestRisk(facts);
   await manager.query(
     `INSERT INTO ai_advisory (request_id,request_version,input_hash,model,prompt_version,schema_version,risk_score,reason_codes)
      VALUES ($1,$2,$3,$4,$7,'v5',$5,$6) ON CONFLICT (request_id,input_hash) DO NOTHING`,
     [requestId, Number(facts.version), aiAssessmentHash(facts, facts.version, facts.workCycle),
-      process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite', risk.score, risk.reasonCodes, advisoryPromptVersion(facts)],
+      process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite', null, [], advisoryPromptVersion(facts)],
   );
 }

@@ -39,13 +39,13 @@ it.each([
   [19, 'STANDARD'], [20, 'ELEVATED'], [44, 'ELEVATED'], [45, 'HIGH'], [75, 'HIGH'], [76, 'CRITICAL'],
 ])('places %i in the correct band', (score, level) => expect(riskAttentionLevel(score)).toBe(level));
 
-it('uses the relief floor and blocks fast-track without considering inherited rescue signals', () => {
+it('retains the urgent keyword guard but blocks fast-track when supplies are unclear', () => {
   const facts = { ...input, reliefItemsText: '1 kí gạo', description: 'Nhà sập. Có người mắc kẹt.', reporterDeclaredDanger: true };
   const rule = ruleAdvisory(facts);
   expect(assessFastTrack({ status: 'SUBMITTED', peopleAffected: 4, reviewLane: 'NORMAL', declaredDanger: true,
     ruleAdvisory: rule, aiAdvisory: null,
-  })).toMatchObject({ suggested_priority: 'P3', eligible: false, blockers: ['INSUFFICIENT_DATA'] });
-  expect(rule.relief).toMatchObject({ score: 35, max: 75 });
+  })).toMatchObject({ suggested_priority: 'P1', eligible: false, blockers: ['INSUFFICIENT_DATA'] });
+  expect(rule.score).toBeNull();
 });
 
 it('grounds provider output and keeps negated and fabricated claims out', () => {
@@ -82,9 +82,10 @@ it('scores conflicts as unknown and uses the same merged result for Fast-track',
     .toMatchObject({ suggested_priority: 'P3', eligible: false, blockers: ['INSUFFICIENT_DATA'] });
 });
 
-it('refreshes on new goods and excludes official priority and reporter danger', () => {
+it('refreshes on new goods or declared danger and excludes official priority', () => {
   const initial = { ...input, reliefItemsText: 'gạo', priority: 'P1' };
-  const officialChanged = { ...initial, priority: 'P4', reporterDeclaredDanger: true };
+  const officialChanged = { ...initial, priority: 'P4' };
+  expect(aiAssessmentHash({...initial, reporterDeclaredDanger:true},1,1)).not.toBe(aiAssessmentHash({...initial, reporterDeclaredDanger:false},1,1));
   expect(aiAssessmentHash(initial, 1, 1)).toBe(aiAssessmentHash(officialChanged, 1, 1));
   expect(aiAssessmentHash({ ...initial, reliefItemsText: 'nước' }, 1, 1)).not.toBe(aiAssessmentHash(initial, 1, 1));
 });

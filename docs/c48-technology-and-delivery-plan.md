@@ -1025,14 +1025,18 @@ stateDiagram-v2
 
 - Priority is separate from status and is a human decision recorded after verification. The criteria below are **Reliva simulation rules proposed by the team, not rescue-authority policy** (R-07); they need domain review before any real use and imply no guaranteed SLA.
 
-| Level | Draft criterion | Illustrative demo case |
-|---|---|---|
-| P1 | Verified immediate or ongoing threat to life | Household trapped by rising water with a child or injured person; medical emergency with no access |
-| P2 | Serious risk within hours without help | Stranded without drinking water for over a day with elderly people; hazard approaching a known location |
-| P3 | Help needed, no immediate risk to life | Damaged shelter or supply shortage in a stable situation |
-| P4 | Informational, follow-up or non-urgent | Status question, update to an earlier report, offer of information |
+**FR-REQ-05 advisory policy, agreed 2026-12-21.** Response evaluates the first matching tier of `tiered-v2` separately for quoted model facts and deterministic facts. During transition it keeps the most urgent of those results and frozen `tiered-keyword-v1`. The declaration of life danger imposes a P2 floor on the suggestion alone. With no match the coordinator receives questions and no suggested priority. Counts and vulnerability are displayed for human ordering within a tier.
 
-  The coordinator records the factors behind the choice: threat to life, vulnerable people (children, elderly, disabled, pregnant, injured), headcount, time-criticality, hazard trend, isolation/access. If information is still incomplete after verification, choose by the worst credible case, set `priority_basis = INCOMPLETE_INFO` and review it when new information arrives. Any scoped coordinator with the triage grant may change priority with a reason; every change keeps actor/time/before/after; lowering P1/P2 requires a reason and shows as a distinct audit event. These labels never rank the queue or dispatch automatically.
+| Tier | Rescue evidence | Relief evidence |
+|---|---|---|
+| P1 | Severe bleeding, unresponsiveness, respiratory distress, penetrating head/neck/torso injury, live people trapped with collapse, rising water or fire/smoke, or altered consciousness following electrocution | Depleted water, medicine or infant food with isolated or disrupted access |
+| P2 | Trapped or isolated people, a penetrating limb or unknown-site injury, other injury, or rising water around an occupied home | Those essentials depleted or lasting under 24 hours, or depleted food with isolation |
+| P3 | Evacuation without direct threat or lost shelter with people safe | Food or shelter shortage |
+| P4 | No threat or later resolution | Hygiene, household or reserve-only needs |
+
+The local mapping draws on [SALT/MUCC](https://www.ems.gov/assets/National_Implementation_Model_Uniform_Core_Criteria_Mass_Casualty_Incident_Triage_Mar2014_.pdf) for life threats, [CDC field triage](https://www.cdc.gov/mmwr/preview/mmwrhtml/rr5801a1.htm) for penetrating injury, [INSARAG worksite triage](https://insarag.org/wp-content/uploads/2017/06/Worksite_Triage_Form.pdf) for live victims and [Sphere](https://spherestandards.org/handbook/) for relief domains. Reliva defines the tiers, access combinations and 24-hour cutoff. The references do not validate this mapping. The transition guard can raise v2 results, e.g. M1 treats generic entrapment and penetrating wounds as P1. A blocked door described as «không thể ra ngoài» matches v2 TRAPPED at P2.
+
+  The coordinator records the factors behind the choice: threat to life, time-criticality, hazard trend and isolation/access. If information is still incomplete after verification, choose by the worst credible case, set `priority_basis = INCOMPLETE_INFO` and review it when new information arrives. Any scoped coordinator with the triage grant may change priority with a reason; every change keeps actor/time/before/after; lowering P1/P2 requires a reason and shows as a distinct audit event. These labels never rank the queue or dispatch automatically.
 - Keep three things apart: the **reporter-declared danger flag** (an unverified checkbox "immediate danger to life" captured at intake), the **verification status**, and the **coordinator priority**. The declared flag is shown to scoped coordinators as a visible badge and filter so unverified urgent reports are noticed early; it never changes status, order or priority automatically, and the default queue order stays by server receive time.
 - Verification is required before triage/dispatch under this baseline. **Minimum verification:** review the flagged location, information and images and choose exactly one outcome with a recorded `verification_basis`. No contact attempt is required; `EVIDENCE_REVIEWED` needs a stated review note (`reason`) or attached images. `CONTACT_CONFIRMED` (reached the reporter or a named contact) stays accepted for existing records but the coordinator UI no longer offers it; `CORROBORATED` (an independent report or linked duplicate describes the same incident), `EVIDENCE_REVIEWED` (attached photo/video/location is consistent with the report), or `TWO_COORDINATOR_JUDGMENT` (verified without contact or corroboration; requires a reason and a second, distinct scoped coordinator's concurring record).
 - **Unreachable reporter:** each attempt is logged as a `ContactAttempt` (time, actor, outcome `REACHED`, `NO_ANSWER`, `WRONG_NUMBER` or `OTHER`, note). `NO_ANSWER` alone never verifies and never rejects: the request stays VERIFYING and visible. REJECTED for unreachability requires a reason and, as a demo default, at least three logged attempts over at least 30 minutes unless the report is clearly invalid; a rejected report can be superseded by a new report. A SUBMITTED or VERIFYING request in any review lane shows an alert immediately for declared danger, or an overdue badge after the configurable demo threshold (default 15 minutes, from received_at or verifying_since respectively) and an in-app notice to other scoped coordinators and the organization manager; this is visibility, not automatic dispatch. A coordinator may record an `AuthorityReferral` event (time, actor, referred body, free-text note) when handing the case to a competent authority outside the system; it is audit evidence and does not change state. The demo cannot call emergency services, and these thresholds are team defaults pending domain review.
@@ -1501,30 +1505,15 @@ Freshness also depends on time and external context. If waiting time is used, re
 
 Input uses known structured facts and explicit null/unknown values: category, reported needs, headcount, incident/capture time, and confirmed operational flags from the agreed taxonomy. Exact GPS, reporter identity, phone number, tracking codes, tracking secrets/tokens, signed URLs, images, ContactAttempt and AuthorityReferral notes are excluded by default. The reporter-declared danger flag (Section 8.1) may enter only as a reported, unverified fact with provenance; it never counts as verified and never changes verification status, queue order or priority by itself. If coarse location is justified, document why it is needed and assess geographic bias. Unknown is not false or zero; headcount alone is not an urgency policy.
 
-Illustrative result envelope, **not a clinical rule or executable triage policy**:
+**Implemented contract (2026-12-22).** The following provider example supersedes the draft recommendation envelope for SOS advice.
 
 ```json
-{
-  "recommendation_id": "uuid",
-  "request_id": "uuid",
-  "input_revision": 3,
-  "feature_schema_version": 1,
-  "advisor_kind": "rules",
-  "advisor_version": "rules-v1",
-  "policy_version": "draft-policy-v1",
-  "outcome": "SUGGESTION",
-  "suggested_priority": "P2",
-  "reason_codes": ["REVIEWED_RULE_MATCH"],
-  "missing_fields": [],
-  "confidence": null,
-  "confidence_kind": "NOT_APPLICABLE",
-  "generated_at": "2026-09-29T10:30:00Z"
-}
+{"facts":[{"concept":"TRAPPED","attribute":"LIVE","quote":"hai người trong nhà không thể ra ngoài"}]}
 ```
 
-Validate priority/outcome enums, lengths, bounded arrays, source references, and version fields. A schema-valid response can still be factually wrong. For insufficient, contradictory, unsupported, or out-of-distribution input, use ABSTAIN with `suggested_priority = null`; route to the normal human queue. Rule match strength and an LLM's self-reported certainty are not calibrated probabilities.
+Gemini and the Ollama fallback share one schema. Each of up to 24 facts needs a concept and a literal quote in the sanitized narrative or goods text. Optional attributes describe wound location, live victims, altered consciousness or shortage. Supply facts may add access and an access quote. Unsupported quotes are dropped. A quote proves text presence only. Coordinators check meaning, negations and corrections. Neither provider assigns priority or writes operational facts.
 
-Data quality and verification need are separate from urgency: improved GPS accuracy or extra evidence alone must not increase/decrease a danger level. Do not import the blueprint's `0.05 * confidence` term into the operational advisor. A pure weighted comparator may expose its versioned score only in the research view; it is ineligible for the authoritative review command. In the PDF formula, severity=100 with every other component=10 yields 37/MEDIUM, demonstrating dilution rather than a validated priority rule. The reviewed rule table for `draft-policy-v1` must cite the draft P1–P4 criteria and factors of Section 8.1 and change only together with them. Domain-reviewed critical rules take precedence over soft assistance-only rules in the advisor; until sufficient facts and a reviewed policy are available, abstain and flag human verification instead of guessing low urgency. The verification flag does not automatically change official priority, queue order or dispatch.
+The worker stores the server-derived tier, policy version, rule IDs, quoted facts, source and Vietnamese follow-ups in `ai_advisory.extracted_json`. New scores are null. Historic advice retains its stored label when the snapshot matches. Failures remain retryable through the usual coordinator controls while the rules view remains available independently. M0 is the historical additive comparator. M1 stays frozen. From backend, `npx tsx apps/response/scripts/eval-priority.ts --m2 --split dev` evaluates only v2 over keyword facts without providers or report writes.
 
 ### 12.5 API, authorization, and human review
 

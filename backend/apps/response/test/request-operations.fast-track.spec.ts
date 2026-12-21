@@ -26,7 +26,7 @@ describe('assessFastTrack', () => {
     const description = 'Nhà nổ tung, bếp ga bốc khói nghi ngút, bé còn đang kẹt trong khói, khói lửa sặc thiếu oxi';
     const advisory = ruleAdvisory({ description, reporterDeclaredDanger: false, peopleAffected: 4, childrenCount: 1, needsRescue: true });
     const result = assessFastTrack({ ...clean, declaredDanger: false, ruleAdvisory: advisory });
-    expect(advisory.score).toBeGreaterThanOrEqual(70);
+    expect(advisory.score).toBeNull();
     expect(advisory.reason_codes).toContain('CATASTROPHIC_TRAPPING');
     expect(result.suggested_priority).toBe('P1');
     expect(result.blockers).toContain('URGENT_MEDICAL_REVIEW');
@@ -66,7 +66,7 @@ describe('assessFastTrack', () => {
     const result = assessFastTrack({ ...clean, ruleAdvisory: { ...clean.ruleAdvisory, score: null, level: null } });
     expect(result.blockers).toContain('INSUFFICIENT_DATA');
     expect(result.eligible).toBe(false);
-    expect(result.suggested_priority).toBe('P3');
+    expect(result.suggested_priority).toBeNull();
     expect(result.suggestion_confidence).toBe('LOW');
   });
 

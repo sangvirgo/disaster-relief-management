@@ -45,12 +45,12 @@ it('shows a provisional P3 without granting fast-track eligibility, preserving t
   const aiAdvisory = aiPriorityAdvisory({ status: 'COMPLETED', extracted_json: {
     priority_score: grade?.score, suggested_priority: 'P3', score_details: grade,
   } });
-  expect(aiAdvisory).toMatchObject({ score: 20, suggested_priority: 'P3', provisional: true });
+  expect(aiAdvisory).toMatchObject({ score: null, suggested_priority: 'P3', provisional: true });
   for (const declaredDanger of [false, true]) {
     const assessment = assessFastTrack({ status: 'SUBMITTED', reviewLane: 'NORMAL', peopleAffected: 12, declaredDanger,
       ruleAdvisory: ruleAdvisory({ peopleAffected: 12, childrenCount: 3, elderlyCount: 2, needsRescue: true }), aiAdvisory });
     expect(assessment).toMatchObject({ eligible: false, suggestion_confidence: 'LOW',
-      suggested_priority: declaredDanger ? 'P2' : 'P3', blockers: ['INSUFFICIENT_DATA'] });
+      suggested_priority: declaredDanger ? 'P2' : null, blockers: ['INSUFFICIENT_DATA'] });
   }
 });
 
@@ -102,13 +102,13 @@ describe('verification under uncertain exposure', () => {
   it('raises verification priority without making up exposure, doubling evidence or enabling fast-track', () => {
     expect(gradeRubric(site, input)).toMatchObject({ score: 49, verification: 48.75, subtotal: 35, provisional: true,
       breakdown: { exposure: null, coping_loss: null } });
-    for (const rule of [ruleAdvisory({}), ruleAdvisory({ description: 'Nước dâng' })]) {
+    for (const rule of [ruleAdvisory({}), ruleAdvisory({ description: 'Cần sơ tán' })]) {
       expect(evaluate(rule)).toMatchObject({ suggested_priority: 'P2', eligible: false, suggestion_confidence: 'LOW',
         suggested_priority_basis: 'INCOMPLETE_INFO', blockers: ['INSUFFICIENT_DATA'] });
     }
     expect(evaluate(ruleAdvisory({ description: 'Nhà sập, có người mắc kẹt' })).suggested_priority).toBe('P1');
-    expect(evaluate(ruleAdvisory({}), { status: 'STALE' }).suggested_priority).toBe('P3');
-    expect(evaluate(ruleAdvisory({}), { review_status: 'REJECTED' }).suggested_priority).toBe('P3');
+    expect(evaluate(ruleAdvisory({}), { status: 'STALE' }).suggested_priority).toBeNull();
+    expect(evaluate(ruleAdvisory({}), { review_status: 'REJECTED' }).suggested_priority).toBeNull();
   });
   it('uses the stronger signal once and never treats a forecast as proof of personal danger', () => {
     expect(gradeRubric({ ...site, trend: '75' }, input)?.score).toBe(49);
@@ -154,7 +154,7 @@ it('keeps a high provisional total visible but never treats it as a confirmed me
   } });
   const result = assessFastTrack({ status: 'SUBMITTED', reviewLane: 'NORMAL', peopleAffected: 12,
     ruleAdvisory: ruleAdvisory({ description: 'Có người khó thở' }), aiAdvisory });
-  expect(result).toMatchObject({ eligible: false, suggested_priority: 'P1', suggestion_confidence: 'LOW' });
+  expect(result).toMatchObject({ eligible: false, suggested_priority: 'P1', suggestion_confidence: 'NORMAL' });
   expect(result.blockers).toContain('URGENT_MEDICAL_REVIEW');
 });
 

@@ -259,6 +259,7 @@ async function seedAll(hasData) {
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-split-sos-response.sql'));
   process.stdout.write('Split seeded rescue-and-goods SOS into rescue and relief SOS.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-ai-samples-response.sql'));
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-tiered-advice-response.sql'));
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-history-response.sql'));
   process.stdout.write('Ensured finished mission history for some teams.\n');

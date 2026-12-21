@@ -1,3 +1,4 @@
+import { AdvisoryEvidence } from './AdvisoryEvidence';
 import { useIncidentCategories } from '../IncidentCategories';
 import { groupQueuePage } from './queueGroups';
 import { SosMoreActions } from './SosMoreActions';
@@ -70,6 +71,9 @@ type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' 
     reason_codes: string[];
     source: 'BACKEND_RULES';
     rules_version: string;
+    questions?: string[];
+    reasons?: string[];
+    rule_source?: string;
   };
   ai_priority_advisory?: AiPriorityAdvisory | null;
   relief_items_text?: string | null;
@@ -217,9 +221,10 @@ type Detail = QueueItem & {
       suggested_priority?: 'P1' | 'P2' | 'P3' | 'P4' | null;
       weather_impact?: string;
       indicators?: string[];
-      facts?: Record<string, unknown>;
+      facts?: Record<string, unknown> | Array<{ concept: string; quote: string; attribute?: string }>;
       confidence?: number;
-      priority_score?: number;
+      questions?: string[];
+      source?: string;
       priority_reasons?: string[];
       /** Set by the backend when the local fallback model answered instead of Gemini. */
       ai_source?: 'FALLBACK';
@@ -598,10 +603,6 @@ const advisoryFailureLabels: Record<string, string> = {
   AI_INVALID_OUTPUT: 'AI đã trả dữ liệu không hợp lệ nên hệ thống không sử dụng kết quả.',
   AI_DISABLED: 'Chức năng AI hiện chưa được bật.',
 };
-function advisoryScoreLabel(score: number | null, level: string | null): string {
-  if (score === null || !level || !advisoryLevelLabels[level]) return 'Chưa đủ thông tin để đánh giá';
-  return `${advisoryLevelLabels[level]} · ${score}/100`;
-}
 
 /** Claim window mirrored from the server (CLAIM_TTL_MINUTES = 15); the server remains the authority. */
 const CLAIM_WINDOW_MS = 15 * 60_000;
@@ -1140,14 +1141,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
         <div className="sos-decision__ai-head">
           <span className="sos-decision__ai-title"><span aria-hidden="true">✦</span> {done && ai.suggested_priority ? 'Gợi ý của AI' : 'Đánh giá của AI'}</span>
           {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority} />}
+          {done && ai.source === 'DEMO_FIXTURE' && <span className="sos-decision__ai-tag">Dữ liệu mẫu</span>}
           {done && extracted?.ai_source === 'FALLBACK' && <span className="sos-decision__ai-tag">Mô hình dự phòng</span>}
           <span className="sos-decision__ai-status">{done ? 'Đã đánh giá' : rejected ? 'Đã loại kết quả AI' : (advisoryStatusLabels[status ?? ''] ?? 'Chưa có đánh giá')}</span>
         </div>
         {done ? <>
-          {ai.score != null && <p className="sos-decision__meta">{relief ? 'Điểm cứu trợ' : 'Điểm nguy cơ'} <b>{ai.score}</b>/100</p>}
-          {!relief && ai.score == null && <p className="sos-decision__meta">Chưa đủ thông tin để chấm điểm nguy cơ</p>}
-          {extracted?.summary && <p className="sos-decision__ai-summary">{extracted.summary}</p>}
-          {!relief && ai.reasons.length > 0 && <p className="sos-decision__ai-summary muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
+          <AdvisoryEvidence reasons={ai.reasons} evidence={extracted} />
           {weather && <p className="sos-decision__ai-weather">
             <span aria-hidden="true">🌧</span><span><strong>Thời tiết:</strong> {weather}</span>
           </p>}
@@ -1159,7 +1158,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             <strong>Cần đối chiếu số người:</strong>
             {aiCountMismatches.map(key => <p key={key}>{advisoryFactLabels[key]} — hồ sơ: {detail.subject[key] ?? 'Chưa rõ'}; AI: {String(aiFacts?.[key])}.</p>)}
           </div>}
-          <p className="sos-decision__ai-summary muted"><small>Tóm tắt do AI tạo có thể thiếu hoặc sai chi tiết. Đối chiếu thông tin người báo trước khi quyết định ưu tiên và giao đội.</small></p>
+          <p className="sos-decision__ai-summary muted"><small>AI chỉ hỗ trợ trích dữ kiện. Điều phối viên xác minh, quyết định mức ưu tiên và giao đội.</small></p>
         </> : <p className="sos-decision__ai-summary muted">{emptyMessage}</p>}
         {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && aiResubmitAction(status)}
         {relief && !!detail.relief_priority_reasons?.length && (
@@ -1201,7 +1200,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       <small id={`sos-ai-resubmit-reason-${detail.id}`}>{reason}</small>
     </div>;
   }
-  const aiFacts = detail?.ai_advisory?.extracted_json?.facts;
+  const storedFacts = detail?.ai_advisory?.extracted_json?.facts;
+  const aiFacts = Array.isArray(storedFacts) ? undefined : storedFacts;
   const hasReadyEvidence = Boolean(detail?.evidence?.items.some((item) => item.state === 'READY'));
   const aiCountMismatches = detail
     ? (['people_affected', 'children_count', 'elderly_count'] as const).filter(key =>
@@ -1449,7 +1449,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       {!item.fast_track.eligible && <span className="chip chip--review">Cần rà soát kỹ</span>}
                     </>}
                     {!['SUBMITTED', 'VERIFYING'].includes(item.status) && item.priority_advisory?.level &&
-                      <span className="muted">Đánh giá: {advisoryScoreLabel(item.priority_advisory.score, item.priority_advisory.level)}</span>}
+                      <span className="muted">Đánh giá: {item.priority_advisory.level ? advisoryLevelLabels[item.priority_advisory.level] : 'Chưa đủ thông tin'}</span>}
                     {!showDanger(item) && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
                   </div></td>
                   <td>{incidentCatalog.name(item.category, item.reported_incident)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span>
@@ -1760,7 +1760,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 ? ft.blockers.filter(blocker => blocker !== 'INSUFFICIENT_DATA')
                 : ft.blockers;
               const rule = detail.priority_advisory;
-              const rulePriority = needKind(detail) === 'RELIEF' ? null : ruleSuggestedPriority(rule?.level);
+              const rulePriority = ruleSuggestedPriority(rule?.level);
               const ai = detail.ai_priority_advisory;
               const aiDone = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED';
               const aiStatus = ai?.status ?? detail.ai_advisory?.status;
@@ -1788,11 +1788,16 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   </ul>
                 )}
                 {rulePriority && <p className="sos-decision__meta">
-                  <span>Gợi ý theo quy tắc <b>{rulePriority}</b>{rule?.score != null && <> · Điểm nguy cơ <b>{rule.score}</b>/100</>}</span>
+                  <span>Gợi ý theo quy tắc <b>{rulePriority}</b></span>
                 </p>}
+                {(!aiDone || !detail.ai_advisory?.extracted_json?.source) && <>
+                  {rule?.reasons?.map(reason => <p key={reason}>{reason}</p>)}
+                  {rule?.questions?.map(question => <p key={question}>{question}</p>)}
+                  {rule?.rule_source && <small>Nguồn tham khảo: {rule.rule_source}</small>}
+                </>}
                 {aiAdviceCard()}
                 {rulePriority && aiDone && ai.suggested_priority && ai.suggested_priority !== rulePriority && <p className="notice warning" role="status">
-                  Quy tắc gợi ý {rulePriority}, AI gợi ý {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
+                  Theo từ khóa: {rulePriority}. Sau khi đối chiếu dữ kiện: {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
                 </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
                   {ft.eligible ? command({

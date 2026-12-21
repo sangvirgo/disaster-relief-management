@@ -4,6 +4,7 @@
  *
  *   cd backend && npx tsx apps/response/scripts/eval-priority.ts [--split dev|test|all] [--publish]
  *
+ * --m2          prints only keyword-based v2 metrics and exits without writing or publishing.
  * --split dev   prints dev metrics only (development; writes nothing).
  * --split test  (or all) scores dev, test and pooled, and writes docs/evaluation/results/2026-12-21-*.{json,md}.
  *               Refuses to score test unless the M1 policy file matches the frozen sha256.
@@ -16,7 +17,8 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { riskAttentionLevel, scoreRequestRisk, type RiskFacts } from '../src/ai/ai-risk';
-import { assessFastTrack, ruleAdvisory } from '../src/operations/request-operations.fast-track';
+import { isRelief, reliefInput, reliefRules, scoreRelief } from '../src/ai/relief-priority';
+import { decide, keywordFacts } from '../src/ai/tiered-v2';
 import { classifyByKeywords, TRIAGE_POLICY_VERSION, TRIAGE_RULES, type TriageResult } from '../src/ai/triage-policy';
 
 // ---------------------------------------------------------------- configuration
@@ -100,8 +102,19 @@ const facts = (item: EvalCase): RiskFacts => ({
 const levelToP = { CRITICAL: 'P1', HIGH: 'P2', ELEVATED: 'P3', STANDARD: 'P4' } as const;
 
 interface MethodOutput { pred: Pred; path: string; detail: string }
-type MethodId = 'M0' | 'M0-FT' | 'M1';
+type MethodId = 'M0' | 'M0-FT' | 'M1' | 'M2';
 const METHODS: MethodId[] = ['M0', 'M0-FT', 'M1'];
+
+// Keep the 2026-12-21 baselines independent of the live policy.
+function ruleAdvisory(input: RiskFacts) {
+  if (isRelief(input)) {
+    const data = reliefInput(input);
+    const relief = scoreRelief(reliefRules(data), data);
+    return {relief, level:relief.level, score:relief.score, reason_codes:[] as string[]};
+  }
+  const risk = scoreRequestRisk(input);
+  return {level:riskAttentionLevel(risk.score),score:risk.score,reason_codes:risk.reasonCodes};
+}
 
 function runM0(item: EvalCase): MethodOutput {
   const advisory = ruleAdvisory(facts(item));
@@ -114,14 +127,17 @@ function runM0(item: EvalCase): MethodOutput {
 }
 function runM0FT(item: EvalCase): MethodOutput {
   const advisory = ruleAdvisory(facts(item));
-  const result = assessFastTrack({
-    status: 'SUBMITTED', reviewLane: 'NORMAL', peopleAffected: item.people_affected,
-    declaredDanger: declared(item.reporter_declared_danger), ruleAdvisory: advisory, aiAdvisory: null,
-  });
-  return { pred: result.suggested_priority, path: advisory.relief ? 'fast-track relief' : 'fast-track rescue',
-    detail: `confidence=${result.suggestion_confidence} blockers=${result.blockers.join('+') || '-'}` };
+  const base = runM0(item).pred;
+  const urgent = declared(item.reporter_declared_danger) || advisory.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED');
+  const pred = advisory.relief ? base : urgent && base !== 'P1' ? 'P2' : base ?? 'P3';
+  return {pred,path:advisory.relief ? 'fast-track relief' : 'fast-track rescue',detail:'historical no-AI shortcut'};
 }
 const m1Input = (item: EvalCase) => ({ ...item, reporter_declared_danger: declared(item.reporter_declared_danger) });
+function runM2(item:EvalCase):MethodOutput {
+  const input=m1Input(item);
+  const result=decide(input,keywordFacts(input));
+  return {pred:result.winner?.tier??null,path:'tiered-v2',detail:result.winner?.id??'no rule'};
+}
 function runM1(item: EvalCase): MethodOutput & { result: TriageResult } {
   const result = classifyByKeywords(m1Input(item));
   return { pred: result.priority, path: TRIAGE_POLICY_VERSION, detail: result.rule ?? 'no rule', result };
@@ -206,7 +222,7 @@ function buildRows(cases: EvalCase[]): Row[] {
   return cases.map(item => {
     const ref = reference(item.case_id);
     return { item, raters: raterLabels(item.case_id), ref: ref.label, refRule: ref.rule,
-      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item) } };
+      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item), M2: runM2(item) } };
   });
 }
 
@@ -405,6 +421,11 @@ const splits = (Object.keys(rowsBySplit) as Split[]);
 const fmt = (value: number, digits = 3) => (Number.isFinite(value) ? value.toFixed(digits) : 'n/a');
 const pct = (value: number) => (Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'n/a');
 
+// --m2 prints an isolated deterministic addendum. Never overwrite or publish the frozen run.
+if (args.includes('--m2')) {
+  for (const name of splits) console.log('M2', name, pointMetrics(rowsBySplit[name]!, 'M2'));
+  process.exit(0);
+}
 const results: Record<string, unknown> = {};
 const methodResults: Array<{ method: MethodId; split: Split; metrics: PointMetrics; ci: Record<CiKey, [number, number]>; confusion: ReturnType<typeof confusion>; reference_insufficient_predictions: Record<string, Pred> }> = [];
 const raterResults: Partial<Record<Split, ReturnType<typeof interRater>>> = {};

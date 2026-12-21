@@ -45,6 +45,7 @@ export function serializeAiAssessmentInput(facts: AiAssessmentFacts): string {
   return JSON.stringify(buildAiAssessmentInput(facts));
 }
 
+/** Historical M0 evaluation only. Production advice uses tiered-v2. */
 export function scoreRequestRisk(facts: RiskFacts): { score: number | null; reasonCodes: string[] } {
   const text = (facts.description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   let score = 0;

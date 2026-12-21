@@ -1,3 +1,4 @@
+import { AdvisoryEvidence } from './AdvisoryEvidence';
 import { useIncidentCategories } from '../IncidentCategories';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -547,7 +548,7 @@ function QuickSosReview({
     needs_relief_supplies?: boolean;
     reporter?: { name?: string | null; contact_phone?: string | null };
     ai_priority_advisory?: { status: string; suggested_priority: string | null; score: number | null; reasons: string[]; review_status: string | null } | null;
-    ai_advisory?: { id: string; status: string; extracted_json?: { summary?: string } | null; review_status?: string | null } | null;
+    ai_advisory?: { id: string; status: string; extracted_json?: { summary?: string; questions?: string[]; source?: string } | null; review_status?: string | null } | null;
   };
   const catalog = useIncidentCategories();
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -673,11 +674,9 @@ function QuickSosReview({
             return <section className="quick-sos-review__ai" aria-label="Đánh giá của AI">
               <h3><span aria-hidden="true">✦</span> Đánh giá của AI
                 {done && ai.suggested_priority && <PriorityBadge priority={ai.suggested_priority as 'P1' | 'P2' | 'P3' | 'P4'} />}
-                {done && ai.score != null && <span>Điểm nguy cơ {ai.score}/100</span>}
               </h3>
               {done ? <>
-                {detail.ai_advisory?.extracted_json?.summary && <p>{detail.ai_advisory.extracted_json.summary}</p>}
-                {ai.reasons.length > 0 && <p className="muted">Căn cứ: {ai.reasons.join(' · ')}</p>}
+                <AdvisoryEvidence reasons={ai.reasons} evidence={detail.ai_advisory?.extracted_json} />
                 <p className="muted"><small>AI có thể thiếu hoặc sai chi tiết. Đối chiếu trước khi quyết định.</small></p>
               </> : <>
                 <p className="muted" role="status">{aiPending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.' : 'Chưa có đánh giá AI dùng được cho SOS này.'}</p>

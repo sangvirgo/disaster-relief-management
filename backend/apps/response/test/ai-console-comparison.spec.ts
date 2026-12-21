@@ -4,17 +4,7 @@ import { AiAdvisoryService } from '../src/ai/ai-advisory.service';
 import { AiConsoleSettings } from '../src/ai/ai-console-settings';
 
 const requestId = '00000000-0000-4000-8000-000000000001';
-const extraction = {
-  summary: 'Người báo cho biết gia đình đang ở chỗ khô ráo.',
-  weather_impact: 'Chưa có dữ liệu thời tiết phù hợp.',
-  suggested_priority: 'P3',
-  priority_score: 25,
-  rubric: { context: 'PERSON', person_evidence: 'Gia đình cần được sơ tán', severity: '50', exposure: '0', coping_loss: '50', trend: 'UNKNOWN', forecast: 'UNKNOWN' },
-  indicators: ['Đang đi'],
-  priority_reasons: ['Gia đình cần được sơ tán'],
-  facts: { people_affected: 3 },
-  confidence: 0.8,
-};
+const extraction = { facts: [{ concept: 'EVACUATION', quote: 'sơ tán' }] };
 
 function comparisonFixture(recent: string[] = [], onPersist?: (data: unknown[]) => void) {
   let finish!: (data: unknown[]) => void;
@@ -92,13 +82,13 @@ describe('AI model comparison', () => {
       for (const index of [0, 3]) {
         expect(prompts[index]).not.toHaveProperty('messages');
         expect(prompts[index + 1]).toMatchObject({ options: { num_predict: 1, temperature: 0 } });
-        expect(prompts[index + 2]).toMatchObject({ options: { num_predict: 640, temperature: 0 } });
+        expect(prompts[index + 2]).toMatchObject({ options: { num_predict: 2048, temperature: 0 } });
         expect(prompts[index + 1]?.messages).toEqual(prompts[index + 2]?.messages);
       }
       expect(prompts[2]?.messages).toEqual(prompts[5]?.messages);
-      // The stored hash identifies the full snapshot both providers start from; Ollama receives it with nulls removed.
+      // The stored hash identifies the full snapshot both providers start from; both use the same schema.
       expect(values[2]).toMatch(/^[0-9a-f]{64}$/u);
-      expect(prompts[2]!.messages[1]!.content).not.toContain(':null,"');
+      expect(prompts[2]!.messages[1]!.content).toContain('Gia đình cần được sơ tán');
       expect(String(values[6])).not.toContain('example@example.com');
       expect(JSON.parse(String(values[7]))).toEqual({ people_affected: 3, children_count: null, elderly_count: null });
       expect(JSON.parse(String(values[6]))).toEqual([
@@ -107,10 +97,8 @@ describe('AI model comparison', () => {
           failure_reasons: [], load_duration_ms: 1, prompt_eval_duration_ms: 23, eval_duration_ms: 34,
         }),
         expect.objectContaining({
-          status: 'FAILED', error_code: 'AI_INVALID_OUTPUT', valid_extraction: false, counts_match_input: true,
-          has_vietnamese: false, failure_reasons: ['SUMMARY_VIETNAMESE', 'INDICATORS_VIETNAMESE', 'INDICATORS_LENGTH'],
-          extracted_json: { ...extraction, summary: 'Reported people are safe. Contact [đã ẩn email]',
-            indicators: ['Ngập lụt', 'Cần cứu hộ', 'UNKNOWN_CODE', 'Cần cứu hộ '.repeat(12).trim()] },
+          status: 'FAILED', error_code: 'AI_INVALID_OUTPUT', valid_extraction: false, counts_match_input: false,
+          has_vietnamese: false, failure_reasons: ['OUTPUT_SCHEMA'], extracted_json: null,
         }),
       ]);
       expect(query.mock.calls).not.toEqual(expect.arrayContaining([[expect.stringMatching(/UPDATE ai_advisory/u), expect.anything()]]));
@@ -134,7 +122,7 @@ describe('AI model comparison', () => {
       if (model === 'first:latest') {
         if (!messages && scenario === 'timeout during preload') throw new DOMException('private context', 'TimeoutError');
         if (options.num_predict === 1 && scenario === 'HTTP error during warm-up') return new Response('private context', { status: 500 });
-        if (options.num_predict === 640 && scenario === 'network error during measurement') throw new TypeError('private context');
+        if (options.num_predict === 2048 && scenario === 'network error during measurement') throw new TypeError('private context');
       }
       return Response.json({ message: { content: JSON.stringify(extraction) } });
     });
@@ -161,7 +149,7 @@ describe('AI model comparison', () => {
         models: [{ name: 'first:latest', size: 500 }, { name: 'second:latest', size: 500 }],
       });
       const { model, options } = JSON.parse(String(init?.body));
-      if (model === 'first:latest' && options.num_predict === 640 && ++attempts === 1) {
+      if (model === 'first:latest' && options.num_predict === 2048 && ++attempts === 1) {
         return new Response('Ollama runner failure', { status: 500 });
       }
       return Response.json({ message: { content: JSON.stringify(extraction) } });

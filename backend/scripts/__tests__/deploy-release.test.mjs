@@ -14,7 +14,7 @@ function sandbox() {
   const state = join(root, 'state');
   mkdirSync(bin);
   mkdirSync(join(root, 'docs/backend/seed'), { recursive: true });
-  for (const file of ['seed-team-workload-response.sql', 'seed-priority-evaluation-response.sql']) {
+  for (const file of ['seed-team-workload-response.sql', 'seed-priority-evaluation-response.sql', 'seed-tiered-advice-response.sql']) {
     cpSync(join(backend, '../docs/backend/seed', file), join(root, 'docs/backend/seed', file));
   }
   for (const dir of ['scripts/deploy', 'scripts/dev', 'scripts/db']) mkdirSync(join(root, 'backend', dir), { recursive: true });

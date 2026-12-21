@@ -130,8 +130,8 @@ apply_demo_fixtures() {
   keep="${C48_DEMO_KEEP_TEAM_POSITIONS:-$(env_value C48_DEMO_KEEP_TEAM_POSITIONS)}"
   [[ "${keep:-on}" == on ]] || return 0
   local seeds="$ROOT/docs/backend/seed"
-  [[ -s "$seeds/seed-team-workload-response.sql" && -s "$seeds/seed-priority-evaluation-response.sql" ]] || return 1
-  cat "$seeds/seed-team-workload-response.sql" "$seeds/seed-priority-evaluation-response.sql" |
+  [[ -s "$seeds/seed-team-workload-response.sql" && -s "$seeds/seed-priority-evaluation-response.sql" && -s "$seeds/seed-tiered-advice-response.sql" ]] || return 1
+  cat "$seeds/seed-team-workload-response.sql" "$seeds/seed-priority-evaluation-response.sql" "$seeds/seed-tiered-advice-response.sql" |
     main_compose exec -T postgres psql -X -1 -v ON_ERROR_STOP=1 -U response_migrator -d c48_response -f -
 }
 

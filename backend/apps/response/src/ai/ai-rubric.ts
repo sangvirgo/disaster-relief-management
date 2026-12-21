@@ -1,3 +1,4 @@
+// Archived rubric for regression tests of historical snapshots. Never sent to providers.
 import { P1_MIN_SCORE, P2_MIN_SCORE, type AiAssessmentInput } from './ai-risk';
 
 // Project-specific weights, not a validated emergency triage scale.

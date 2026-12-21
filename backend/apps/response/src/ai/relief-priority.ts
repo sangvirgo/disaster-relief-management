@@ -185,6 +185,7 @@ export function mergeRelief(rules: ReliefFacts, ai: ReliefFacts): ReliefFacts {
   return { items: [...items.values()], supply_access, access_evidence: ai.access_evidence || rules.access_evidence, conflict };
 }
 
+/** Historical M0 evaluation and compatibility tests only. */
 export function scoreRelief(facts: ReliefFacts, input: ReliefInput) {
   const people = input.people_affected;
   const scale = people == null || people < 5 ? 0 : people < 10 ? 3 : people < 20 ? 6 : 10;

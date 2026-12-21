@@ -3,8 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
-import { P1_MIN_SCORE, P2_MIN_SCORE, aiInputHash, buildAiAssessmentInput, sanitizeAiDescription, type AiAssessmentInput } from './ai-risk';
-import { advisoryCountsMatchInput } from './ai-advisory-grounding';
+import { aiInputHash, buildAiAssessmentInput } from './ai-risk';
 import { ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
   geminiOutcomeForStatus, recordAiAdvisoryResult, recordGeminiAttempt, setAiFallbackConfigured, setGeminiCooldown, type AiAdvisorySource,
@@ -13,12 +12,10 @@ import { getGeminiApiKeys, hasGeminiApiKeys } from './gemini-api-keys';
 import { callOllamaJson, getOllamaFallbackConfig, hedgeWithFallback, OllamaCallError, preloadOllama, type OllamaTiming } from '@c48/technical/ai/ollama-json-client';
 import { AiConsoleSettings, consoleError, type AiProvider, type AiSettings } from './ai-console-settings';
 import { WeatherService } from '../weather/weather.service';
-import {
-  compactOllamaInput, GEMINI_SYSTEM_INSTRUCTIONS, MAX_INDICATOR_LENGTH, MAX_INDICATORS, MAX_PRIORITY_REASON_LENGTH,
-  MAX_PRIORITY_REASONS, OLLAMA_SYSTEM_INSTRUCTIONS,
-} from './ai-advisory-prompts';
-import { extractReliefAdvisory, isRelief, reliefInput, reliefPrompt, reliefSchema, validateRelief } from './relief-priority';
-import { gradeRubric, rubricSchema } from './ai-rubric';
+import { isRelief, reliefInput } from './relief-priority';
+import { instructions } from './ai-advisory-prompts';
+import { assess, responseSchema, validatedFacts } from './tiered-v2';
+import type { TriageCase } from './triage-policy';
 interface AdvisoryJob {
   id: string;
   request_id: string;
@@ -53,77 +50,35 @@ type ComparisonError = 'AI_INVALID_OUTPUT' | 'AI_PROVIDER_ERROR' | 'AI_DAILY_LIM
 type ObserveExtraction = (observation: Observation) => void;
 type ComparisonInput = { requestId: string; advisoryHash: string; text: string };
 
-const responseSchema = {
-  type: 'OBJECT',
-  properties: {
-    summary: { type: 'STRING' },
-    rubric: rubricSchema,
-    weather_impact: { type: 'STRING' },
-    indicators: { type: 'ARRAY', items: { type: 'STRING' } },
-    facts: {
-      type: 'OBJECT',
-      properties: {
-        people_affected: { type: 'INTEGER' },
-        children_count: { type: 'INTEGER' },
-        elderly_count: { type: 'INTEGER' },
-        life_threat: { type: 'BOOLEAN' },
-        needs_rescue: { type: 'BOOLEAN' },
-        needs_relief_supplies: { type: 'BOOLEAN' },
-      },
-    },
-    // Priority and total are derived from the rubric, never sampled independently.
-    priority_reasons: { type: 'ARRAY', items: { type: 'STRING' } },
-    confidence: { type: 'NUMBER' },
-  },
-  required: ['summary', 'rubric', 'weather_impact', 'indicators', 'facts', 'priority_reasons', 'confidence'],
-};
-
-const OLLAMA_OUTPUT_TOKENS = 640;
 const GEMINI_ADVISORY_OUTPUT_TOKENS = 2048;
 const OLLAMA_COMPARISON_TIMEOUT_MS = 240_000;
 const MAX_QUEUED_COMPARISONS = 500;
-
-/**
- * The local model writes only what the server cannot derive: the priority label follows from the score, and the
- * weather sentence is fixed when there is no forecast (see normalizeExtraction). Short lists end generation early.
- */
-function ollamaResponseSchema(hasWeather: boolean) {
-  const { weather_impact, ...shared } = responseSchema.properties;
-  const properties = {
-    ...shared,
-    ...(hasWeather ? { weather_impact } : {}),
-    indicators: { ...shared.indicators, maxItems: 2 },
-    priority_reasons: { ...shared.priority_reasons, maxItems: 1 },
-  };
-  return { type: 'OBJECT', properties, required: Object.keys(properties) };
-}
 
 function advisoryPrompt(text: string): string {
   return `Dữ kiện SOS:\n${text}`;
 }
 
-function reliefFromText(text: string): ReturnType<typeof reliefInput> | undefined {
-  return (JSON.parse(text) as { relief?: ReturnType<typeof reliefInput> }).relief;
+function inputFor(text: string): TriageCase {
+  const input = JSON.parse(text) as { sos?: TriageCase; relief?: TriageCase; reporter_declared_danger?: boolean };
+  return input.relief ? {...input.relief,reporter_declared_danger:!!input.reporter_declared_danger} : input.sos ?? {};
+}
+
+function normalizeExtraction(value: unknown, text: string): Record<string, unknown> | null {
+  const input = inputFor(text);
+  const facts = validatedFacts(value, input);
+  return facts ? assess(input, facts) : null;
 }
 
 function geminiRequest(text: string): string {
-  const relief = reliefFromText(text);
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: relief ? reliefPrompt : GEMINI_SYSTEM_INSTRUCTIONS }] },
+    systemInstruction: { parts: [{ text: instructions }] },
     contents: [{ role: 'user', parts: [{ text: advisoryPrompt(text) }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: relief ? reliefSchema : responseSchema, temperature: 0, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS },
+    generationConfig: { responseMimeType: 'application/json', responseSchema, temperature: 0, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS },
   });
 }
 
 function ollamaAdvisoryPrompt(text: string) {
-  if (reliefFromText(text)) return {
-    prompt: advisoryPrompt(text), systemPrompt: reliefPrompt,
-    responseSchema: reliefSchema, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS,
-  };
-  return {
-    prompt: advisoryPrompt(compactOllamaInput(text)), systemPrompt: OLLAMA_SYSTEM_INSTRUCTIONS,
-    responseSchema: ollamaResponseSchema((JSON.parse(text) as { weather: unknown }).weather !== null), maxOutputTokens: OLLAMA_OUTPUT_TOKENS,
-  };
+  return { prompt: advisoryPrompt(text), systemPrompt: instructions, responseSchema, maxOutputTokens: GEMINI_ADVISORY_OUTPUT_TOKENS };
 }
 
 async function runOllamaComparisonPhase<T>(call: (timeoutMs: number) => Promise<T>): Promise<T> {
@@ -160,133 +115,6 @@ function dailyCallLimit(): number {
 
 function retryDelaySeconds(attempt: number): number {
   return Math.min(900, 30 * 4 ** Math.max(0, attempt - 1));
-}
-
-const indicatorLabels: Readonly<Record<string, string>> = {
-  FIRE: 'Cháy',
-  FLOOD: 'Ngập lụt',
-  LANDSLIDE: 'Sạt lở đất',
-  STORM: 'Bão hoặc gió lốc',
-  TRAPPED: 'Có người mắc kẹt',
-  MEDICAL: 'Sự cố y tế',
-  SUPPLY_SHORTAGE: 'Thiếu hàng cứu trợ',
-  UNKNOWN: 'Chưa rõ loại sự cố',
-  OTHER: 'Sự cố khác',
-  NEEDS_RESCUE: 'Cần cứu hộ',
-  NEEDS_RELIEF_SUPPLIES: 'Cần hàng cứu trợ',
-  CHILDREN_COUNT: 'Có trẻ em',
-  ELDERLY_COUNT: 'Có người cao tuổi',
-  CHILDREN_PRESENT: 'Có trẻ em',
-  ELDERLY_PRESENT: 'Có người cao tuổi',
-  RESCUE_REQUESTED: 'Có yêu cầu cứu hộ',
-  DECLARED_LIFE_DANGER: 'Người báo tin khai báo nguy hiểm',
-};
-
-const NO_WEATHER_IMPACT = 'Chưa có dữ liệu thời tiết phù hợp.';
-
-function normalizeExtraction(value: unknown, text: string): unknown {
-  const record = extractionRecord(value);
-  if (!record) return value;
-  const result = applyRubric(record, text);
-  if (Array.isArray(result.indicators)) {
-    result.indicators = result.indicators.map((indicator) => {
-      if (typeof indicator !== 'string') return indicator;
-      const code = indicator.trim().toUpperCase().replace(/[\s-]+/gu, '_');
-      return Object.hasOwn(indicatorLabels, code) ? indicatorLabels[code] : indicator;
-    });
-  }
-  // Both fields are deterministic in these cases. Keep an explicitly returned priority
-  // for validation so a contradiction between the score and the label is still rejected.
-  const priority = priorityForScore(result.priority_score);
-  if (!Object.hasOwn(result, 'suggested_priority') && priority !== undefined) result.suggested_priority = priority;
-  if ((JSON.parse(text) as { weather?: unknown } | null)?.weather === null) result.weather_impact = NO_WEATHER_IMPACT;
-  return result;
-}
-
-function hasVietnameseText(value: string): boolean {
-  return /[đĐ]|[aeiouy][\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323]/iu.test(value.normalize('NFD'));
-}
-
-function priorityForScore(score: unknown): 'P1' | 'P2' | 'P3' | 'P4' | null | undefined {
-  if (score === null) return null;
-  if (typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 100) return undefined;
-  if (score >= P1_MIN_SCORE) return 'P1';
-  if (score >= P2_MIN_SCORE) return 'P2';
-  if (score >= 20) return 'P3';
-  return 'P4';
-}
-
-function scoreMatchesPriority(priority: unknown, score: unknown): boolean {
-  const expected = priorityForScore(score);
-  return expected !== undefined && expected === priority;
-}
-
-function extractionFailures(result: Record<string, unknown>): string[] {
-  const reasons: string[] = [];
-  const checkText = (code: string, value: unknown, min: number, max: number) => {
-    if (typeof value !== 'string') reasons.push(`${code}_TYPE`);
-    else {
-      if (value.trim().length < min || value.length > max) reasons.push(`${code}_LENGTH`);
-      if (!hasVietnameseText(value)) reasons.push(`${code}_VIETNAMESE`);
-    }
-  };
-  const checkList = (code: string, value: unknown, max: number, itemMax: number) => {
-    if (!Array.isArray(value)) reasons.push(`${code}_TYPE`);
-    else {
-      if (value.length > max) reasons.push(`${code}_COUNT`);
-      for (const entry of value) checkText(code, entry, 1, itemMax);
-    }
-  };
-
-  checkText('SUMMARY', result.summary, 20, 500);
-  checkText('WEATHER_IMPACT', result.weather_impact, 1, 500);
-  if (typeof result.weather_impact === 'string' && /24\s*(?:giờ|h)\s*qua/iu.test(result.weather_impact)) {
-    reasons.push('WEATHER_PAST_WINDOW');
-  }
-  if (!scoreMatchesPriority(result.suggested_priority, result.priority_score)) reasons.push('PRIORITY_SCORE_PAIR');
-  checkList('INDICATORS', result.indicators, MAX_INDICATORS, MAX_INDICATOR_LENGTH);
-  checkList('PRIORITY_REASONS', result.priority_reasons, MAX_PRIORITY_REASONS, MAX_PRIORITY_REASON_LENGTH);
-  if (typeof result.confidence !== 'number' || !Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
-    reasons.push('CONFIDENCE_RANGE');
-  }
-  const facts = extractionRecord(result.facts);
-  if (!facts) reasons.push('FACTS_TYPE');
-  else {
-    if (['people_affected', 'children_count', 'elderly_count'].some((key) =>
-      facts[key] !== undefined && (!Number.isInteger(facts[key]) || Number(facts[key]) < 0 || Number(facts[key]) > 10000))) {
-      reasons.push('FACT_COUNTS_RANGE');
-    }
-    if (['life_threat', 'needs_rescue', 'needs_relief_supplies'].some((key) =>
-      facts[key] !== undefined && typeof facts[key] !== 'boolean')) reasons.push('FACT_FLAGS_TYPE');
-  }
-  return [...new Set(reasons)];
-}
-
-function extractionRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
-}
-
-type ExtractionSchema = { type: string; nullable?: boolean; properties?: Record<string, ExtractionSchema>; items?: ExtractionSchema };
-
-/** Keep bounded, redacted fields for diagnosis. Validation always sees the original values first. */
-function projectExtraction(value: unknown, schema: ExtractionSchema): unknown {
-  if (value === null && schema.nullable) return null;
-  if (schema.type === 'STRING' && typeof value === 'string') {
-    return sanitizeAiDescription(value.slice(0, 2000)).slice(0, 1000).replaceAll('\0', '').replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
-  }
-  if (schema.type === 'BOOLEAN' && typeof value === 'boolean') return value;
-  if ((schema.type === 'INTEGER' || schema.type === 'NUMBER') && typeof value === 'number' && Number.isFinite(value)) return value;
-  if (schema.items && Array.isArray(value)) {
-    const items = schema.items;
-    return value.slice(0, 24).map((entry) => projectExtraction(entry, items)).filter((entry) => entry !== undefined);
-  }
-  const record = extractionRecord(value);
-  if (schema.properties && record) {
-    return Object.fromEntries(Object.entries(schema.properties)
-      .map(([key, property]) => [key, projectExtraction(record[key], property)])
-      .filter(([, entry]) => entry !== undefined));
-  }
-  return undefined;
 }
 
 class GeminiInvalidJson extends Error {
@@ -510,7 +338,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   private async runBatch(jobs: AdvisoryJob[], fallbackOnly = false): Promise<Array<Record<string, unknown> | Error>> {
     try {
       const weathers = await Promise.all(jobs.map((job) => isRelief(job) ? null : this.weatherContext(job)));
-      const texts = jobs.map((job, index) => isRelief(job) ? JSON.stringify({ relief: reliefInput(job) })
+      const texts = jobs.map((job, index) => isRelief(job) ? JSON.stringify({ relief: reliefInput(job), reporter_declared_danger: job.reporterDeclaredDanger })
         : JSON.stringify({ sos: buildAiAssessmentInput(job), weather: weathers[index] }));
       const observations: Observation[] = [];
       const observe: ObserveExtraction | undefined = this.activeSettings?.shadow_enabled
@@ -537,8 +365,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       }
       return values.map((value, index) => {
         if (value instanceof Error) return value;
-        value.weather_context = weathers[index];
-        return value;
+        return { ...value, weather_context: weathers[index] };
       });
     } catch (error) {
       return jobs.map(() => (error instanceof Error ? error : new Error('AI_PROVIDER_RETRYABLE:NETWORK')));
@@ -692,7 +519,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       }
       const claimToken = randomUUID();
       await manager.query(
-        "UPDATE ai_advisory SET status='PROCESSING',attempts=attempts+1,prompt_version=$4,lease_until=now()+($3 * interval '1 second'),claim_token=$2 WHERE id=$1 AND status='QUEUED'",
+        "UPDATE ai_advisory SET status='PROCESSING',attempts=attempts+1,risk_score=NULL,prompt_version=$4,lease_until=now()+($3 * interval '1 second'),claim_token=$2 WHERE id=$1 AND status='QUEUED'",
         [job.id, claimToken, this.leaseSeconds(), advisoryPromptVersion(job)],
       );
       job.attempts = Number(job.attempts) + 1;
@@ -821,7 +648,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const advisory = history[0];
     const advisoryHash = advisory && isAiAdvisoryFresh(advisory, facts, facts.workCycle)
       ? advisory.input_hash : aiAssessmentHash(facts, facts.version, facts.workCycle);
-    if (isRelief(facts)) return { requestId, advisoryHash, text: JSON.stringify({ relief: reliefInput(facts) }) };
+    if (isRelief(facts)) return { requestId, advisoryHash, text: JSON.stringify({ relief: reliefInput(facts), reporter_declared_danger: facts.reporterDeclaredDanger }) };
     const weather = await this.weatherContext(facts);
     return { requestId, advisoryHash, text: JSON.stringify({ sos: buildAiAssessmentInput(facts), weather }) };
   }
@@ -876,8 +703,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     } else {
       for (const model of models) results.push(await this.measureComparison(model, text));
     }
-    const { sos } = JSON.parse(text) as { sos: AiAssessmentInput };
-    const { people_affected, children_count, elderly_count } = sos;
+    const { people_affected, children_count, elderly_count } = inputFor(text);
     await this.dataSource.query(
       `INSERT INTO ai_advisory_comparison (run_id, slot, request_id, input_hash, advisory_input_hash, prompt_version, source,
            provider, model, status, error_code, latency_ms, extracted_json, valid_extraction, counts_match_input, has_vietnamese,
@@ -943,40 +769,19 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   private comparisonResult(candidate: ComparisonModel, text: string, latencyMs: number, value: unknown, details: {
     errorCode?: ComparisonError | undefined; reasons?: string[]; httpStatus?: number | null; timing?: OllamaTiming | undefined;
   } = {}) {
-    const relief = reliefFromText(text);
-    if (relief) {
-      const valid = validateRelief(value, relief) !== null;
-      return {
-        ...candidate, status: valid && !details.errorCode ? 'COMPLETED' : 'FAILED',
-        error_code: details.errorCode ?? (valid ? null : 'AI_INVALID_OUTPUT'), latency_ms: latencyMs,
-        extracted_json: valid ? extractReliefAdvisory(value, relief) : null,
-        valid_extraction: valid, counts_match_input: valid, has_vietnamese: valid,
-        failure_reasons: details.reasons ?? (valid ? [] : ['OUTPUT_SCHEMA']),
-        provider_http_status: details.httpStatus ?? null,
-        load_duration_ms: details.timing?.load_duration_ms ?? null,
-        prompt_eval_duration_ms: details.timing?.prompt_eval_duration_ms ?? null,
-        eval_duration_ms: details.timing?.eval_duration_ms ?? null,
-        input_counts: { people_affected: relief.people_affected, children_count: relief.children_count, elderly_count: relief.elderly_count },
-      };
-    }
-    const record = extractionRecord(normalizeExtraction(value, text));
-    const validation = record ? extractionFailures(record) : ['OUTPUT_OBJECT_REQUIRED'];
-    const valid = validation.length === 0;
-    const countsMatch = record !== null && advisoryCountsMatchInput(record, text);
-    const vietnamese = record !== null && !validation.some((code) => code.endsWith('_VIETNAMESE') ||
-      ['SUMMARY_TYPE', 'WEATHER_IMPACT_TYPE', 'INDICATORS_TYPE', 'PRIORITY_REASONS_TYPE'].includes(code));
-    const reasons = details.errorCode ? details.reasons ?? []
-      : [...validation, ...(record && !countsMatch ? ['COUNTS_INPUT_MISMATCH'] : [])];
-    const errorCode = details.errorCode ?? (reasons.length ? 'AI_INVALID_OUTPUT' : null);
+    const record = normalizeExtraction(value, text);
+    const valid = record !== null;
+    const reasons = details.errorCode ? details.reasons ?? [] : valid ? [] : ['OUTPUT_SCHEMA'];
+    const errorCode = details.errorCode ?? (valid ? null : 'AI_INVALID_OUTPUT');
     return {
       ...candidate,
       status: errorCode ? 'FAILED' : 'COMPLETED',
       error_code: errorCode,
       latency_ms: latencyMs,
-      extracted_json: record ? projectExtraction(record, diagnosticSchema) : null,
+      extracted_json: record,
       valid_extraction: valid,
-      counts_match_input: countsMatch,
-      has_vietnamese: vietnamese,
+      counts_match_input: valid,
+      has_vietnamese: valid,
       failure_reasons: reasons,
       provider_http_status: details.httpStatus ?? null,
       load_duration_ms: details.timing?.load_duration_ms ?? null,
@@ -1017,11 +822,9 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
       const { value, model } = await this.withGeminiModels(job.model, async (model) => {
         const startedAt = performance.now();
         const raw = await this.generate(model, body, 15_000);
-        const relief = reliefFromText(text);
-        if (relief) return extractReliefAdvisory(raw, relief);
         const extracted = normalizeExtraction(raw, text);
-        if (!this.validExtraction(extracted) || !advisoryCountsMatchInput(extracted, text)) throw new Error('AI_INVALID_OUTPUT');
-        observe?.({ candidate: { provider: 'gemini', model }, latencyMs: Math.round(performance.now() - startedAt), value: extracted });
+        if (!extracted) throw new Error('AI_INVALID_OUTPUT');
+        observe?.({ candidate: { provider: 'gemini', model }, latencyMs: Math.round(performance.now() - startedAt), value: raw as Record<string, unknown> });
         return extracted;
       });
       return model === job.model ? value : { ...value, ai_source: 'GEMINI_BACKUP' };
@@ -1049,11 +852,9 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       throw new Error(error instanceof OllamaCallError && error.kind === 'INVALID_OUTPUT' ? 'AI_INVALID_OUTPUT' : 'AI_PROVIDER_RETRYABLE:NETWORK');
     }
-    const relief = reliefFromText(text);
-    if (relief) return { ...extractReliefAdvisory(raw, relief), ai_source: 'FALLBACK' };
     const value = normalizeExtraction(raw, text);
-    if (!this.validExtraction(value) || !advisoryCountsMatchInput(value, text)) throw new Error('AI_INVALID_OUTPUT');
-    observe?.({ candidate: { provider: 'ollama', model: this.fallback.model }, latencyMs: Math.round(performance.now() - startedAt), value, ...(timing ? { timing } : {}) });
+    if (!value) throw new Error('AI_INVALID_OUTPUT');
+    observe?.({ candidate: { provider: 'ollama', model: this.fallback.model }, latencyMs: Math.round(performance.now() - startedAt), value: raw as Record<string, unknown>, ...(timing ? { timing } : {}) });
     return { ...value, ai_source: 'FALLBACK' };
   }
 
@@ -1085,7 +886,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     try {
       const items = texts.map((text, index) => ({ id: `S${index + 1}`, data: JSON.parse(text) as unknown }));
       const body = JSON.stringify({
-        systemInstruction: { parts: [{ text: GEMINI_SYSTEM_INSTRUCTIONS }] },
+        systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: 'user', parts: [{ text: `Dưới đây là ${items.length} SOS độc lập, mỗi SOS có id. Đánh giá riêng từng SOS, không để SOS này ảnh hưởng SOS khác; trả đúng một phần tử trong "results" cho mỗi id và giữ nguyên id.\n\nDữ kiện:\n${JSON.stringify(items)}` }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: batchResponseSchema, temperature: 0, maxOutputTokens: Math.min(8192, 1536 * items.length) },
       });
@@ -1096,7 +897,7 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
         if (!found) return new Error('AI_INVALID_OUTPUT');
         const { id: _id, ...rest } = found;
         const value = normalizeExtraction(rest, texts[index]!);
-        return this.validExtraction(value) && advisoryCountsMatchInput(value, texts[index]!) ? value : new Error('AI_INVALID_OUTPUT');
+        return value ?? new Error('AI_INVALID_OUTPUT');
       });
     } catch (error) {
       throw providerFailure(error);
@@ -1159,45 +960,4 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
     const retryable = lastFailure === 'NETWORK' || status === 408 || status >= 500;
     throw new Error(`${retryable ? 'AI_PROVIDER_RETRYABLE' : 'AI_PROVIDER_ERROR'}:${lastFailure}`);
   }
-
-  private validExtraction(value: unknown): value is Record<string, unknown> {
-    const record = extractionRecord(value);
-    return record !== null && extractionFailures(record).length === 0;
-  }
-}
-
-const diagnosticSchema = { ...responseSchema, properties: { ...responseSchema.properties,
-  priority_score: { type: 'INTEGER', nullable: true }, suggested_priority: { type: 'STRING', nullable: true },
-} };
-
-function applyRubric(record: Record<string, unknown>, text: string): Record<string, unknown> {
-  const input = JSON.parse(text) ?? {};
-  const grade = gradeRubric(record.rubric, input);
-  if (!grade || (Object.hasOwn(record, 'priority_score') && record.priority_score !== grade.score)) {
-    return { ...record, priority_score: undefined };
-  }
-  const result: Record<string, unknown> = { ...record, priority_score: grade.score, score_details: grade };
-  const forecast = input.weather;
-  const impact = result.weather_impact;
-  const unsupportedStorm = typeof impact === 'string' && /bão/iu.test(impact) &&
-    !forecast?.nearby_storm && !/bão/iu.test(input.sos?.description ?? '');
-  if (forecast?.period === 'next_24_hours' && forecast.stale === false && typeof impact === 'string' &&
-      (impact === NO_WEATHER_IMPACT || unsupportedStorm || /\b(?:WARNING|WATCH|SEVERE|HEAVY_RAIN|STRONG_WIND|THUNDERSTORM)\b/u.test(impact)) &&
-      Number.isFinite(forecast.rain_24h_mm) && !/24\s*(?:giờ|h)\s*qua/iu.test(impact)) {
-    result.weather_impact = `Dự báo 24 giờ tới có lượng mưa ${forecast.rain_24h_mm} mm. Chưa xác định được tác động cụ thể tại nơi báo tin.`;
-  }
-  if (grade.provisional && Array.isArray(record.priority_reasons)) {
-    const reason = grade.conflictingUrgency
-      ? 'Điểm tạm tính. Các dấu hiệu nguy kịch chưa nhất quán. Cần xác minh ngay tình trạng của người gặp nạn.'
-      : grade.context === 'SITE_ONLY'
-        ? 'Điểm tạm tính theo hiện trường. Cần xác minh ngay còn ai trong vùng nguy hiểm và họ có thể tự thoát không.'
-        : 'Điểm tạm tính. Cần xác minh tình trạng và khả năng tự thoát.';
-    result.priority_reasons = [grade.borderline
-      ? 'Điểm tạm tính. Hiện trường có nguy cơ diễn biến xấu và chưa rõ vị trí người. Ưu tiên xác minh ngay.'
-      : reason];
-  }
-  if (grade.score === null && Array.isArray(record.priority_reasons) && !record.priority_reasons.length) {
-    result.priority_reasons = ['Cần xác minh tình trạng hiện tại và khả năng tự thoát.'];
-  }
-  return result;
 }

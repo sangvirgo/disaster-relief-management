@@ -2,9 +2,9 @@ import { duplicateSimilaritySql } from './duplicate-similarity';
 import type { EntityManager } from 'typeorm';
 import type { Grant } from '@c48/identity-contracts/permissions';
 import { requestScopeFilter } from '../requests/request-scope';
-import { riskAttentionLevel, scoreRequestRisk } from '../ai/ai-risk';
+import { assess, caseFor, levels as attention, TRIAGE_POLICY_VERSION } from '../ai/tiered-v2';
 import type { RiskAttentionLevel, RiskFacts } from '../ai/ai-risk';
-import { isRelief, reliefInput, reliefRules, scoreRelief } from '../ai/relief-priority';
+import type { scoreRelief } from '../ai/relief-priority';
 import type { AiPriorityAdvisory } from '../ai/ai-priority-advisory';
 
 export type FastTrackBlocker =
@@ -52,22 +52,23 @@ const levelPriority: Record<RiskAttentionLevel, 'P1' | 'P2' | 'P3' | 'P4'> = {
 };
 
 export function ruleAdvisory(facts: RiskFacts): RuleAdvisory {
-  if (isRelief(facts)) {
-    const input = reliefInput(facts);
-    const relief = scoreRelief(reliefRules(input), input);
-    return {
-      outcome: relief.priority ? 'SUGGESTION' : 'INSUFFICIENT_DATA',
-      score: relief.score, level: relief.level, relief, reason_codes: [], source: 'BACKEND_RULES', rules_version: 'relief-v1',
-    };
-  }
-  const risk = scoreRequestRisk(facts);
+  const result = assess(caseFor(facts));
+  const priority = result.suggested_priority;
+  const trapped = result.keyword_hits.some(f => f.concept === 'TRAPPED_LIVE');
+  const narrative = (facts.description ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ','d');
   return {
-    outcome: risk.score === null ? 'INSUFFICIENT_DATA' : 'SUGGESTION',
-    score: risk.score,
-    level: riskAttentionLevel(risk.score),
-    reason_codes: risk.reasonCodes,
-    source: 'BACKEND_RULES',
-    rules_version: 'v3',
+    insufficient: result.insufficient,
+    outcome: priority ? 'SUGGESTION' : 'INSUFFICIENT_DATA',
+    score: null, level: priority ? attention[priority] : null,
+    reason_codes: [
+      ...(trapped && /no tung|do nat/u.test(narrative) ? ['CATASTROPHIC_TRAPPING'] : []),
+      ...(trapped && /khoi|chay/u.test(narrative) ? ['FIRE_SMOKE_ENTRAPMENT'] : []),
+      ...(facts.reporterDeclaredDanger ? ['DECLARED_LIFE_DANGER'] : []),
+      ...(result.keyword_facts.some(f => ['UNRESPONSIVE','BREATHING_DIFFICULTY'].includes(f.concept))
+        || /cap cuu/u.test(narrative) ? ['URGENT_MEDICAL_REVIEW_REQUIRED'] : []),
+    ],
+    reasons: result.priority_reasons, questions: result.questions, rule_source: result.source,
+    source: 'BACKEND_RULES', rules_version: TRIAGE_POLICY_VERSION,
   };
 }
 
@@ -83,19 +84,6 @@ export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
   if (input.pendingSupplement) blockers.push('PENDING_SUPPLEMENT');
   if (input.possibleDuplicate) blockers.push('POSSIBLE_DUPLICATE');
 
-  if (input.ruleAdvisory.relief) {
-    const merged = input.aiAdvisory?.relief;
-    const relief = merged ?? input.ruleAdvisory.relief;
-    if (relief.insufficient) blockers.push('INSUFFICIENT_DATA');
-    return {
-      eligible: blockers.length === 0, blockers, suggested_priority: relief.priority,
-      suggestion_confidence: relief.priority ? 'NORMAL' : 'LOW',
-      suggested_priority_basis: relief.insufficient || input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
-      sources: relief.priority ? (merged ? ['BACKEND_RULES', 'AI'] : ['BACKEND_RULES']) : [],
-      reason_codes: [],
-    };
-  }
-
   const levels: Array<{ source: 'BACKEND_RULES' | 'AI'; level: RiskAttentionLevel }> = [];
   if (input.ruleAdvisory.level) levels.push({ source: 'BACKEND_RULES', level: input.ruleAdvisory.level });
   const ai = input.aiAdvisory?.provisional ? null : input.aiAdvisory;
@@ -107,28 +95,27 @@ export function assessFastTrack(input: FastTrackInput): FastTrackAssessment {
   // A live P1 assessment can open the coordinator-confirmed shortcut. The command
   // still requires the coordinator to record what was checked before verification.
   const aiCritical = ai?.status === 'COMPLETED' && ai.review_status !== 'REJECTED'
-    && ai.source === 'GEMINI' && ai.suggested_priority === 'P1';
+    && ai.source === 'GEMINI' && ai.suggested_priority === 'P1' && ai.model_confirmed_critical !== false;
   if (input.ruleAdvisory.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED') && !aiCritical) blockers.push('URGENT_MEDICAL_REVIEW');
-  if (!levels.length) blockers.push('INSUFFICIENT_DATA');
+  const incomplete = ai?.insufficient ?? ai?.relief?.insufficient ?? (input.ruleAdvisory.insufficient && !ai?.suggested_priority);
+  if (!levels.length || incomplete) blockers.push('INSUFFICIENT_DATA');
   const rank = (level: RiskAttentionLevel) => Number(levelPriority[level].slice(1));
   const best = levels.reduce<typeof levels[number] | null>((current, item) => !current || rank(item.level) < rank(current.level) ? item : current, null);
-  // A declared life threat or urgent-medical wording is never suggested below P2; with no signal at all
-  // the provisional flag is P3 (never silently P4) and marked LOW confidence.
   const urgent = Boolean(input.declaredDanger) || input.ruleAdvisory.reason_codes.includes('URGENT_MEDICAL_REVIEW_REQUIRED');
-  const base = best ? levelPriority[best.level] : 'P3';
+  const base = best ? levelPriority[best.level] : null;
   // A provisional signal may raise verification urgency, never authorize a shortcut.
   const pending = input.aiAdvisory;
   const review = pending?.provisional && pending.status === 'COMPLETED' && pending.review_status !== 'REJECTED'
     ? pending.suggested_priority : null;
-  const needsVerification = (review === 'P1' || review === 'P2') && Number(review.slice(1)) < Number(base.slice(1));
+  const needsVerification = (review === 'P1' || review === 'P2') && Number(review.slice(1)) < Number(base?.slice(1) ?? 5);
   if (needsVerification && !blockers.includes('INSUFFICIENT_DATA')) blockers.push('INSUFFICIENT_DATA');
-  const suggested = needsVerification ? review : urgent && Number(base.slice(1)) > 2 ? 'P2' : base;
+  const suggested = needsVerification ? review : urgent && Number(base?.slice(1) ?? 5) > 2 ? 'P2' : base;
   return {
     eligible: blockers.length === 0,
     blockers,
     suggested_priority: suggested,
     suggestion_confidence: best && !needsVerification ? 'NORMAL' : 'LOW',
-    suggested_priority_basis: needsVerification || input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
+    suggested_priority_basis: !best || needsVerification || input.peopleAffected == null ? 'INCOMPLETE_INFO' : 'COMPLETE',
     sources: [...levels.map(item => item.source), ...(needsVerification ? ['AI' as const] : [])],
     reason_codes: input.ruleAdvisory.reason_codes,
   };
