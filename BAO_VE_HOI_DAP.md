@@ -109,11 +109,14 @@ Chiến dịch tạo sau không tự kéo SOS cũ vào.
 **Trả lời:** Có. Mức ưu tiên chính thức đi kèm `priority_basis`. Gợi ý AI có bước duyệt riêng: `ACCEPTED`, `ADJUSTED` (bắt buộc ghi chú) hoặc `REJECTED`, gắn với `input_hash` của dữ liệu lúc AI đánh giá. Chọn mức khác gợi ý thì phải tự ghi lý do. Mọi việc vào `request_event`, bảng chỉ được thêm.
 **Ở đâu:** `response/src/ai/ai-priority-advisory.ts`, `response/src/operations/request-operations.ai-advisory.service.ts`.
 
-**C4. Hỏi:** "Độ tin cậy" AI trả về có ý nghĩa gì?
-**Trả lời:** Đó là mô hình **tự khai**, chưa hiệu chỉnh (uncalibrated), không phải xác suất đúng. Tài liệu ghi rõ điều này. Vì vậy hệ thống không dùng nó để sắp xếp hàng đợi hay tự đặt mức ưu tiên.
+**C4. Hỏi:** Ai quyết định mức ưu tiên nếu AI đọc sai lời báo?
+
+Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội. Nếu người báo đánh dấu nguy hiểm, gợi ý ít nhất là P2. Khi thiếu căn cứ và không có luật nào khớp, giao diện hiện câu hỏi xác minh. Số người và nhóm dễ tổn thương chỉ giúp xếp thứ tự trong cùng mức.
+
+Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “Có người mắc kẹt «không thể ra ngoài»”. Hỏi thêm người trong nhà còn trả lời được không, có khói, nước dâng hay nguy cơ sập không.
 
 **C5. Hỏi:** Vì sao hàng đợi SOS xếp theo thời gian nhận (FIFO) mà không theo mức nguy hiểm?
-**Trả lời:** Thứ tự mặc định cố định là `received_at ASC, id ASC`, để không ai bị "chìm" mãi vì AI chấm thấp. Có bộ lọc theo nhu cầu (Cứu hộ / Cứu trợ), theo trạng thái và cờ nguy hiểm để điều phối viên tự lọc. SOS có cờ nguy hiểm mà xác minh quá hạn thì được quét riêng (`request_verifying_idx` trên `verifying_since`).
+**Trả lời:** Thứ tự mặc định cố định là `received_at ASC, id ASC`, để không ai bị "chìm" mãi vì mức gợi ý thấp. Có bộ lọc theo nhu cầu (Cứu hộ / Cứu trợ), theo trạng thái và cờ nguy hiểm để điều phối viên tự lọc. SOS có cờ nguy hiểm mà xác minh quá hạn thì được quét riêng (`request_verifying_idx` trên `verifying_since`).
 **Bị dồn tiếp:** "Thế người P1 gửi sau phải chờ người P4 gửi trước?" → Không: sau khi xác minh, P1 có ưu tiên riêng ở bước chọn đội (dung sai 0 m, chọn đội gần nhất) và ở bước tính tuyến (cứu P1 trước). FIFO chỉ áp dụng cho việc **xác minh**.
 
 ---
@@ -137,7 +140,7 @@ Chiến dịch tạo sau không tự kéo SOS cũ vào.
 
 **Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,215 và 0,528, đều bỏ sót 20/20 P1. M1 đạt 0,800 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
 
-**M0 bỏ sót 100% P1 có nghĩa gì khi vận hành?** Khi không có Gemini, luật hiện hành không gợi ý P1 cho bất kỳ ca nào trong 20 ca P1 tham chiếu này, kể cả trường hợp không đưa ra mức. Không suy rộng thành tỷ lệ thực địa. Điều phối viên vẫn xác minh và quyết định. Bước tới là thử Gemini trích xuất dữ kiện rồi áp bảng theo tầng và mời chuyên gia chấm.
+**Có thể suy ra độ chính xác thực tế từ M0 không?** M0 là cách cộng điểm cũ, bỏ sót 20/20 ca P1 tham chiếu trong tập kiểm tra. Kết quả đó không đo phiên bản đang dùng. M1 là bảng từ khóa dự phòng. Chưa đánh giá kết hợp Gemini với bảng mới bằng nhãn chuyên gia.
 
 **Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `labels/rater-A.csv`, `rater-B.csv`, `rater-C.csv` và `labels/template.csv`. Mở `results/2026-12-21-results.json`, `results/2026-12-21-report.md` và `results/2026-12-21-tom-tat.md`.
 
