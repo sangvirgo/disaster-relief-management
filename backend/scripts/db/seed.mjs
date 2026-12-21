@@ -140,16 +140,11 @@ async function runTransaction(client, sql) {
   }
 }
 
-const staffOnly = process.argv[2] === '--warehouse-staff';
-const operation = process.argv[3];
-if (process.argv.length > 2 && (!staffOnly || !['preview', 'apply'].includes(operation) || process.argv.length !== 4)) {
-  throw new Error('Use seed.mjs [--warehouse-staff preview|apply].');
-}
+if (process.argv.length > 2) throw new Error('Use seed.mjs without arguments.');
 const clients = new Map();
 try {
   let hasData = false;
   for (const [service, user, passwordKey, database] of services) {
-    if (staffOnly && service === 'response') continue;
     const client = new Client({
       host: process.env.PGHOST ?? 'postgres',
       port: Number(process.env.PGPORT ?? 5432),
@@ -160,17 +155,9 @@ try {
     });
     clients.set(service, client);
     await client.connect();
-    if (!staffOnly) hasData = await hasApplicationData(client) || hasData;
+    hasData = await hasApplicationData(client) || hasData;
   }
-
-  if (staffOnly) {
-    const preview = operation === 'preview';
-    const result = await seedWarehouseStaff(clients.get('identity'), clients.get('logistics'),
-      preview ? null : await createPasswordHash(), { strict: true, preview });
-    process.stdout.write('Warehouse staff ' + operation + ': ' + JSON.stringify(result) + '\n');
-  } else {
-    await seedAll(hasData);
-  }
+  await seedAll(hasData);
 } finally {
   await Promise.all([...clients.values()].map((client) => client.end()));
 }
