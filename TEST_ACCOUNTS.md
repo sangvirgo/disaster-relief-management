@@ -58,7 +58,9 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 
 ## 1.1. Tài khoản thủ kho theo danh sách 27 kho demo
 
-Mỗi tài khoản chỉ nhận quyền `WAREHOUSE_STAFF` tại kho ở cùng dòng. Mật khẩu lấy từ `SEED_PASSWORD` của môi trường demo. Bảng này mô tả cấu hình seed. Kiểm tra kết quả workflow để biết máy chủ đã nạp hay chưa.
+Mỗi tài khoản chỉ nhận quyền `WAREHOUSE_STAFF` tại kho ở cùng dòng. Mật khẩu lấy từ `SEED_PASSWORD` của môi trường demo. Không ghi mật khẩu vào repo.
+
+**Đã kiểm tra ngày 21/12/2026 trên [Reliva](https://reliva.tansang.dpdns.org).** [Workflow nạp bổ sung](https://github.com/sangvirgo/disaster-relief-management/actions/runs/50758520335) đã thành công. Đối chiếu API quản trị và đăng nhập Web bằng cả 27 tài khoản. Mỗi tài khoản có đúng một quyền tại đúng kho, thấy bốn mục chức năng, tên kho khớp khi tải xong và mở được biểu mẫu yêu cầu bổ sung với đúng kho nhận. Không gửi phiếu hay thay đổi tồn trong lần kiểm tra trên máy chủ này. Mục 1.3 là bài thực hành có ghi dữ liệu.
 
 | Tài khoản | Kho phụ trách |
 | --- | --- |
@@ -91,6 +93,44 @@ Mỗi tài khoản chỉ nhận quyền `WAREHOUSE_STAFF` tại kho ở cùng d�
 | `khoag` | Kho demo An Giang |
 
 Kho trung tâm A và Kho B được đặt tên tài khoản theo tọa độ tại TP.HCM và Đà Nẵng. Kho vùng Đồng bằng sông Hồng đặt tại Hà Nội. Kho vùng Đông Nam Bộ dùng địa điểm mẫu TP.HCM. Chưa có kho riêng cho Đồng Nai hay Quảng Trị.
+
+## 1.2. Kiểm tra tài khoản thủ kho
+
+**Kiểm tra chỉ đọc trên [Web Reliva](https://reliva.tansang.dpdns.org).** Đăng nhập bằng tên ở mục 1.1. Nếu thử nhiều vai trò đồng thời, dùng các hồ sơ trình duyệt riêng để tránh dùng chung phiên.
+
+| Mở trên Web | Kết quả cần thấy |
+| --- | --- |
+| Thanh bên | Đúng bốn mục **Giao hàng cho đội**, **Điều chuyển kho**, **Đợt quyên góp**, **Tồn kho**. Không có bản đồ toàn bộ kho, quản lý tài khoản hay tab duyệt hàng quyên góp. |
+| Tồn kho | Đợi tải xong, đối chiếu tên kho với bảng trên. Chỉ được xem tồn của kho phụ trách. Khi tải chậm có thể hiện tạm mã kho rút gọn rồi mới hiện tên đầy đủ. |
+| Tồn kho → Cảnh báo thiếu hàng | Nếu có dòng đang thiếu, chọn **Yêu cầu bổ sung** và kiểm tra vật phẩm, số lượng điền sẵn. Với dòng đủ điều kiện, kiểm tra cả **Tạo đợt quyên góp**. Đóng biểu mẫu khi chỉ kiểm tra quyền. |
+| Điều chuyển kho → Yêu cầu bổ sung | Đúng kho nhận và có danh mục vật phẩm. Có thể tạo thủ công dù chưa có cảnh báo. |
+| Đợt quyên góp | Có thể mở biểu mẫu tạo đợt cho kho mình. Người kiểm duyệt như `kiemduyet1` kiểm đếm hàng quyên góp. Thủ kho kiểm đếm **hàng chuyển đến** ngay trong phiếu điều chuyển. |
+| Giao hàng cho đội | Chỉ thấy hàng thuộc kho được giao. Mã nhận hàng cứu trợ do đội cung cấp khác với mã phiếu chuyển kho. |
+
+## 1.3. Thử điều chuyển từ đầu đến cuối trên dữ liệu demo
+
+Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật vào môi trường đang mở. Chỉ chạy trong buổi thử có chủ đích. Ghi lại số tồn và số đã giữ trước khi thao tác. Ví dụ dùng 3 chai nước, không cần tạo SOS.
+
+| Bước | Tài khoản và thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| 1 | `khohue` → Điều chuyển kho → Yêu cầu bổ sung. Chọn nước đóng chai, nhập 3 rồi gửi. | Một phiếu **Chờ chọn kho**, ghi lại mã DC. Hai kho chưa đổi tồn. |
+| 2 | `vanhanh1` hoặc `vanhanh2` mở phiếu và chọn kho nguồn đủ hàng. | Ưu tiên kho gần ngoài vùng chiến dịch. Khoảng cách có ≈ là ước tính. Chọn kho khác nếu kho dự kiến không đủ điều kiện. |
+| 3 | Đăng nhập đúng tài khoản của kho vừa chọn. Ví dụ `khodanang2` cho Kho vùng Đà Nẵng – Quảng Ngãi. Kiểm tra và lập phiếu. | Giữ 3 tại kho nguồn. Kho nhận thấy số đỏ và phiếu **Chờ phân công**. Chưa cộng hàng vào kho nhận. |
+| 4 | `dieuphoi1` hoặc `dieuphoi2` chọn đội nội bộ rảnh. Ghi lại đội trưởng thực tế, ví dụ `doitruong2` nếu được chọn. | Hai kho thấy cùng đội, người phụ trách và biển số nếu có. Đội đang bận không được nhận thêm chuyến. |
+| 5 | Đội trưởng mở **Vận chuyển liên kho**, nhận nhiệm vụ, quét QR hoặc nhập đúng mã DC và xác nhận 3. Thủ kho nguồn nhấn **Xuất kho**. | Kho nguồn giảm tồn 3, giải phóng phần đã giữ. Phiếu chuyển sang **Đang vận chuyển**. |
+| 6 | Đội trưởng nhấn **Đã đến kho nhận**. `khohue` mở phiếu, nhập cùng mã DC, kiểm đếm và chọn **Nhập kho**. | Số đỏ báo lại khi đội đến. Nhận đủ thì kho đích tăng 3 đúng một lần, phiếu **Đã nhập kho** và đội được giải phóng. |
+
+### Các tình huống nhiễu cần thử
+
+- Nhập 0, số âm, 10.000, số lẻ cho đơn vị chai hoặc chọn trùng vật phẩm. Không gửi được phiếu sai. Mỗi dòng cho phép tối đa 9.999 đơn vị.
+- Mở hai phiếu mới cùng lúc. Số đỏ tính từng phiếu chưa xem. Mở một phiếu chỉ giảm một đơn vị. Khi trang đang hiển thị, chờ khoảng 15 giây để nhận cập nhật từ tài khoản khác.
+- Cho đội từ chối rồi phân công lại. Đội cũ mất quyền nhận hàng. Chọn cùng đội cho hai chuyến đồng thời thì chỉ một chuyến thành công.
+- Nhập nhầm mã hoặc báo nhận 2 trong 3. Kho nguồn chưa được xuất. Mở lại phải còn số 2. Chỉ xác nhận đủ sau khi kiểm đếm lại thực tế.
+- Dùng hai tab cùng mở một phiếu, xác nhận ở tab đầu rồi thử lại ở tab cũ. Kiểm tra tồn chỉ biến động một lần. Hủy trước khi xuất phải trả phần giữ, sau xuất không được hủy trực tiếp.
+- Khi nhận 1 đạt, 1 hỏng, 1 thiếu, nhập 1 ở cột nhận đạt và 1 ở cột hỏng, ghi lý do. Kho chỉ tăng 1. Quản lý vận hành đối soát phần chênh lệch, không cộng thêm lần nữa.
+- Với đơn vị vận chuyển bên ngoài, ghi đơn vị và người liên hệ. Kho xuất phải có mã vận đơn hoặc chứng từ trước khi bàn giao. Kho nhận vẫn đối chiếu cùng mã DC.
+
+[Xem kết quả E2E local và đối chiếu sổ kho](docs/backend/warehouse-transfer-e2e-2026-12-21.md). Mã DC trong báo cáo thuộc máy local, không dùng lại trên máy chủ.
 
 # 2. Chuẩn bị trước giờ demo
 
@@ -209,6 +249,10 @@ Gộp nhóm SOS phải cùng chiến dịch, loại sự cố và **cùng nhu c�
 
 # 7. Vai trò, quyền và đội
 
+### Thủ kho theo phạm vi WAREHOUSE
+
+Mỗi tài khoản trong bảng 1.1 chỉ phụ trách một kho. Thủ kho lập phiếu khi được giao hỗ trợ, xác nhận xuất hoặc nhập ở đúng đầu kho của mình. Quản lý vận hành cấp hệ thống chọn kho và xử lý chênh lệch. Điều phối viên chính phân công vận chuyển. Xem các bước kiểm tra ở mục 1.2 và 1.3.
+
 ### Điều phối viên chính / phụ
 - Cả hai đều là role `COORDINATOR`, không có role riêng (quyết định 26/11/2026).
 - **Chính** = `COORDINATOR` + scope `SYSTEM` (`dieuphoi1`, `dieuphoi2`): thấy toàn bộ SOS, xử lý SOS chưa thuộc chiến dịch hoặc trùng nhiều vùng (tab Phân vùng SOS), gắn chiến dịch, tạm dừng/tiếp tục/kết thúc chiến dịch, xem báo cáo và đội cứu hộ.
@@ -217,11 +261,9 @@ Gộp nhóm SOS phải cùng chiến dịch, loại sự cố và **cùng nhu c�
 - Database cũ cần `reset-demo --reset` (hoặc chạy migration + seed) để có `dieuphoiphu2`, `dieuphoiphu3`.
 
 ### Quản lý vận hành: scope chiến dịch và scope hệ thống
-- `OPERATIONS_MANAGER` có quyền tiếp nhận hiện vật, chuẩn bị/xuất/ghi nhận bàn giao phân phối, và yêu cầu điều chỉnh tồn kho. Quyền này được cấp theo một trong hai scope:
-  - **CAMPAIGN** (mặc định, mỗi grant gắn một chiến dịch): chỉ thao tác trên đợt quyên góp, chu kỳ cứu trợ và phân phối thuộc đúng chiến dịch đó. `vanhanh_hcm` là tài khoản demo scope chiến dịch (chỉ thấy chiến dịch `c3`).
-  - **SYSTEM** (ngoại lệ, do ADMIN cấp và được ghi audit): áp dụng cho mọi chiến dịch. `vanhanh1` và `vanhanh2` dùng scope này (hai tài khoản riêng để tách người điều xuất và người ghi nhận bàn giao).
-- Quyền danh mục và tài sản (`CATALOG_MANAGE`, `ASSET_MANAGE`: kho, điểm cứu trợ, phương tiện, mặt hàng) chỉ dùng được với scope `SYSTEM`.
-- Phân tách nhiệm vụ: người lập phiếu phân phối không được tự duyệt (`SELF_APPROVAL_FORBIDDEN`); người đã điều xuất một phân phối không được ghi nhận bàn giao của chính phân phối đó (`SELF_HANDOFF_FORBIDDEN`). Kiểm đếm tiếp nhận và duyệt tiếp nhận do hai người khác nhau (`REVIEWER`).
+- **CAMPAIGN**. `vanhanh_hcm` phụ trách chiến dịch `c3`. Không dùng tài khoản này để chọn kho hỗ trợ liên kho.
+- **SYSTEM**. `vanhanh1` và `vanhanh2` có thể xem các kho, chọn kho nguồn và xử lý chênh lệch. Đăng nhập thủ kho tương ứng ở từng đầu để xuất và nhập. Người đã xuất không được tự xác nhận nhập. Người xử lý chênh lệch phải khác người xuất và người nhận.
+- **Quyên góp**. Trên Web, một kiểm duyệt viên kiểm đếm và ghi nhận phần hàng đạt vào tồn. Không cần người thứ hai duyệt lại mỗi lần nhập. Khi có tranh chấp, người tham gia lần tiếp nhận ban đầu không được xử lý tranh chấp hoặc kiểm đếm lại.
 
 Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response), không phải role; phân nhóm theo tên hiển thị.
 
