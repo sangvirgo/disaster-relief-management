@@ -10360,6 +10360,16 @@
                               }
                             ]
                           },
+                          "vehicle_plates": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                            },
+                            "maxItems": 50,
+                            "uniqueItems": true
+                          },
                           "contact_phone": {
                             "anyOf": [
                               {
@@ -10371,6 +10381,16 @@
                               }
                             ],
                             "description": "Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance."
+                          },
+                          "leader_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "leader_phone": {
                             "anyOf": [
@@ -10738,6 +10758,16 @@
                         }
                       ]
                     },
+                    "vehicle_plates": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                      },
+                      "maxItems": 50,
+                      "uniqueItems": true
+                    },
                     "contact_phone": {
                       "anyOf": [
                         {
@@ -10749,6 +10779,16 @@
                         }
                       ],
                       "description": "Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance."
+                    },
+                    "leader_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "leader_phone": {
                       "anyOf": [
@@ -10961,6 +11001,16 @@
                       }
                     ]
                   },
+                  "vehicle_plates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                    },
+                    "maxItems": 50,
+                    "uniqueItems": true
+                  },
                   "contact_phone": {
                     "anyOf": [
                       {
@@ -11094,6 +11144,16 @@
                         }
                       ]
                     },
+                    "vehicle_plates": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                      },
+                      "maxItems": 50,
+                      "uniqueItems": true
+                    },
                     "contact_phone": {
                       "anyOf": [
                         {
@@ -11105,6 +11165,16 @@
                         }
                       ],
                       "description": "Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance."
+                    },
+                    "leader_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "leader_phone": {
                       "anyOf": [
@@ -11352,6 +11422,16 @@
                         }
                       ]
                     },
+                    "vehicle_plates": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                      },
+                      "maxItems": 50,
+                      "uniqueItems": true
+                    },
                     "contact_phone": {
                       "anyOf": [
                         {
@@ -11363,6 +11443,16 @@
                         }
                       ],
                       "description": "Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance."
+                    },
+                    "leader_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "leader_phone": {
                       "anyOf": [
@@ -11581,6 +11671,16 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "vehicle_plates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                    },
+                    "maxItems": 50,
+                    "uniqueItems": true
                   },
                   "contact_phone": {
                     "anyOf": [
@@ -21238,6 +21338,313 @@
           }
         ]
       }
+    },
+    "/incident-categories": {
+      "get": {
+        "operationId": "responseIncidentCategoriesList",
+        "summary": "IncidentCategoriesController.list",
+        "description": "Route exported from backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.list. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "display_name": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "display_name",
+                          "version"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/03-response-api.md",
+        "x-c48-controller-source": "backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.list",
+        "security": []
+      },
+      "post": {
+        "operationId": "responseIncidentCategoriesSave",
+        "summary": "IncidentCategoriesController.save",
+        "description": "Route exported from backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.save. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/03-response-api.md",
+        "x-c48-controller-source": "backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.save",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "display_name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requests/{id}/category": {
+      "post": {
+        "operationId": "responseRequestOperationsChangeCategory",
+        "summary": "RequestOperationsController.changeCategory",
+        "description": "Route exported from backend/apps/response/src/operations/request-operations.controller.ts#RequestOperationsController.changeCategory. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/03-response-api.md",
+        "x-c48-controller-source": "backend/apps/response/src/operations/request-operations.controller.ts#RequestOperationsController.changeCategory",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "incident_category_code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_version",
+                  "incident_category_code"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21673,6 +22080,10 @@
                 "type": "null"
               }
             ]
+          },
+          "reported_incident": {
+            "type": "string",
+            "maxLength": 60
           }
         },
         "additionalProperties": false
@@ -21826,6 +22237,10 @@
                 "type": "null"
               }
             ]
+          },
+          "reported_incident": {
+            "type": "string",
+            "maxLength": 60
           }
         },
         "additionalProperties": false
@@ -22189,6 +22604,16 @@
                   {
                     "type": "string",
                     "pattern": "^[+]?[0-9]{8,15}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "leader_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
                   },
                   {
                     "type": "null"
@@ -22896,6 +23321,16 @@
                 "type": "null"
               }
             ]
+          },
+          "reported_incident": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -23268,6 +23703,27 @@
                     },
                     "team_name": {
                       "type": "string"
+                    },
+                    "leader_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team_contact_phone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[+]?[0-9]{8,15}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "suggested_team_id": {
                       "anyOf": [
@@ -23892,6 +24348,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "reported_incident": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": true
@@ -25429,6 +25895,16 @@
           },
           "is_routed": {
             "type": "boolean"
+          },
+          "category_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -25604,6 +26080,16 @@
           },
           "is_routed": {
             "type": "boolean"
+          },
+          "category_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timeline": {
             "type": "object",

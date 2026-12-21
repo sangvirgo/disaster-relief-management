@@ -8,6 +8,7 @@
 --   TRNGDN0001-00003  Da Nang, SUBMITTED: three reports of ONE incident, for the DUPLICATE demo (group A)
 --   TRNGHN0001-00003  Ha Noi, SUBMITTED: three reports of one incident, BACKUP duplicate group
 --   STEP000001-00008  one SOS per state: SUBMITTED, VERIFYING, VERIFIED, TRIAGED P2, TRIAGED P3 goods, RESOLVED, REJECTED, DUPLICATE
+--   NHAPDN0001        Da Nang, SUBMITTED: private free-text incident for category correction
 --   APPHN00001-00003  Ha Noi single SOS for the app team (leader accepts and walks it): two TRIAGED and one SUBMITTED
 --   TACHDN0001-00002  Da Nang, SUBMITTED, rescue AND goods: verifying one SPLITS it into a rescue SOS and a child relief SOS
 --   TACHHN0001        Ha Noi, SUBMITTED, rescue AND goods: BACKUP split case
@@ -51,6 +52,7 @@ INSERT INTO c1_case VALUES
   ('APPHN00001', 'HN', 'FLOOD', 'TRIAGED', 'P2', false, true, false, 4, 1, 0, -0.0030, 0.0020, 10, 'Nước ngập nhà, cần xuồng đưa gia đình ra điểm an toàn.'),
   ('APPHN00002', 'HN', 'TRAPPED', 'TRIAGED', 'P2', false, true, false, 2, 0, 1, -0.0060, -0.0010, 11, 'Hai người kẹt trên gác, nước chưa rút.'),
   ('APPHN00003', 'HN', 'FLOOD', 'SUBMITTED', NULL, false, true, false, 3, 0, 0, 0.0070, 0.0030, 4, 'Nước vào nhà, ba người cần hỗ trợ sơ tán.'),
+  ('NHAPDN0001', 'DN', 'OTHER', 'SUBMITTED', NULL, false, true, false, 2, 0, 0, -0.0080, 0.0120, 5, 'Cây lớn chắn cửa, hai người trong nhà không thể ra ngoài.'),
   -- split demo (2026-12-15): both needs ticked; verification keeps the rescue here and opens a verified child relief SOS.
   -- Kept more than 1 km from every other open FLOOD/TRAPPED fixture so no duplicate warning appears; points sit on streets.
   ('TACHDN0001', 'DN', 'FLOOD', 'SUBMITTED', NULL, true, true, true, 4, 1, 1, 0.0260, 0.0060, 6, 'Nước ngập ngang ngực và vẫn lên, cụ ông 78 tuổi không tự đi được, cần xuồng đưa cả nhà ra. Nhà đã hết nước uống và sữa cho bé.'),
@@ -78,10 +80,11 @@ UPDATE c1_sos SET
 DELETE FROM c1_sos s USING assistance_request r WHERE r.id = s.request_id OR r.tracking_code = s.code;
 
 INSERT INTO assistance_request (id, tracking_code, campaign_id, campaign_match_state, incident_category_code, report_mode, reporter_user_id,
-  reporter_name, reporter_contact_phone, description, status, priority, priority_basis, reporter_declared_danger, needs_rescue,
+  reporter_name, reporter_contact_phone, description, reported_incident, status, priority, priority_basis, reporter_declared_danger, needs_rescue,
   needs_relief_supplies, verifying_since, canonical_request_id, work_cycle, attribution_locked_at, resolved_at, received_at, version)
 SELECT s.request_id, s.code, s.campaign_id, 'MANUAL', s.category, 'SELF', '00000000-0000-4000-8000-00000000010f',
-       'Người dân 1', '0900000001', s.note, s.status::request_status, s.priority,
+       'Người dân 1', '0900000001', s.note, CASE WHEN s.code = 'NHAPDN0001' THEN 'Cây đổ chắn lối ra' END,
+       s.status::request_status, s.priority,
        CASE WHEN s.priority IS NOT NULL THEN 'COMPLETE' END, s.danger, s.rescue, s.goods,
        CASE WHEN s.status = 'VERIFYING' THEN now() - make_interval(mins => GREATEST(s.age_min - 2, 1)) END,
        -- ST0008 duplicates ST0006 (same campaign); the id repeats the derivation above.

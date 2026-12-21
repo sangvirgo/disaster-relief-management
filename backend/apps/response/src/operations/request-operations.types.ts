@@ -20,6 +20,7 @@ export interface OperationRequestRow {
   campaign_id: string | null;
   campaign_match_state: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids: string[] | null;
+  reported_incident?: string | null;
   description: string | null;
   relief_items_text?: string | null;
   incident_category_code: string;

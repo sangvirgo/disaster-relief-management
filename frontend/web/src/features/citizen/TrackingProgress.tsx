@@ -15,7 +15,7 @@ type Tracking = {
   current_needs_rescue?: boolean;
   current_needs_relief_supplies?: boolean;
   supply_pending?: boolean;
-  assigned_team?: { name: string; contact_phone: string | null };
+  assigned_team?: { name: string; leader_name?: string | null; contact_phone: string | null };
   branch_progress?: components['schemas']['ReporterTracking']['branch_progress'];
   split_from?: SplitLink | null;
   split_requests?: SplitLink[];
@@ -152,6 +152,7 @@ export function TrackingProgress({ data, onBack, actions, feedback, backLabel = 
     {data.assigned_team && <div className="tracking-next">
       <strong>Đội đã nhận nhiệm vụ</strong>
       <p>{data.assigned_team.name}</p>
+      {data.assigned_team.leader_name && <p>Đội trưởng {data.assigned_team.leader_name}</p>}
       {data.assigned_team.contact_phone
         ? <a href={`tel:${data.assigned_team.contact_phone}`}>{data.assigned_team.contact_phone}</a>
         : <p>Đội chưa cung cấp số điện thoại liên hệ.</p>}

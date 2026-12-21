@@ -57,16 +57,7 @@ export interface CollectionPage<T> {
   generated_at?: string;
 }
 
-export type IncidentCategoryCode =
-  | 'FLOOD'
-  | 'LANDSLIDE'
-  | 'STORM'
-  | 'FIRE'
-  | 'MEDICAL'
-  | 'TRAPPED'
-  | 'SUPPLY_SHORTAGE'
-  | 'OTHER'
-  | 'UNKNOWN';
+export type IncidentCategoryCode = string;
 
 export type RequestStatus =
   | 'SUBMITTED'
@@ -94,6 +85,7 @@ export interface GeoLocation {
 
 export interface CreateSOSPayload {
   incident_category_code: IncidentCategoryCode;
+  reported_incident?: string;
   description?: string;
   people_affected?: number | null;
   children_count?: number | null;
@@ -165,7 +157,7 @@ export interface RequestTrackingDetail {
     active: number;
     completed: number;
   };
-  assigned_team?: { name: string; contact_phone: string | null };
+  assigned_team?: { name: string; leader_name?: string | null; contact_phone: string | null };
   /** The SOS this one was split from, and the SOS split from it (rescue and relief are tracked separately). */
   split_from?: TrackingSplitLink | null;
   split_requests?: TrackingSplitLink[];
@@ -397,6 +389,7 @@ export interface Mission {
   status: MissionStatus;
   mission_kind?: MissionKind;
   category: IncidentCategoryCode | null;
+  category_label?: string | null;
   description: string | null;
   people_affected: number | null;
   declared_danger: boolean;
@@ -461,7 +454,7 @@ export interface RescueTeam {
   availability: 'AVAILABLE' | 'UNAVAILABLE';
   status: 'ACTIVE' | 'INACTIVE';
   kind: 'VOLUNTEER' | 'MILITARY' | 'GOVERNMENT' | 'OTHER';
-  vehicle_plate?: string | null;
+  vehicle_plates?: string[]; vehicle_plate?: string | null;
   reporting_mode: 'APP' | 'COORDINATOR';
   skills: string[];
   position: TeamPositionSummary | null;

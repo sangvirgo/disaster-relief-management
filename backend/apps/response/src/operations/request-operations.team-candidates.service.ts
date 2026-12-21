@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { ReporterSessionService, type ReporterSession } from '../requests/reporter-session';
-import { teamView, TeamRow, teamPhoneSql } from '../teams/teams.helpers';
+import { lookupDisplayNames, teamView, TeamRow, teamPhoneSql } from '../teams/teams.helpers';
 import { TeamCandidatesQueryDto } from './request-operations.dto';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { dispatchReference, fitScore, rankTeamCandidates } from './request-operations.team-candidates.helpers';
@@ -72,7 +72,7 @@ export class RequestOperationsTeamCandidatesService {
              ON m.request_id=r.id AND m.work_cycle=r.work_cycle
           WHERE r.id=ANY($3::uuid[]) AND m.parent_status='DECLINED'
        ), eligible AS (
-         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
+         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,t.extra_plates,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
                 t.version,t.created_at,leader.user_id AS leader_id,leader.leader_phone,
                 COALESCE((SELECT array_agg(ts.skill_code ORDER BY ts.skill_code) FROM team_skill ts WHERE ts.team_id=t.id),ARRAY[]::text[]) AS skills,
                 floor(extract(epoch FROM (q.query_time-p.captured_at)))::int AS position_age_s,
@@ -122,7 +122,7 @@ export class RequestOperationsTeamCandidatesService {
                                AND NOT EXISTS (SELECT 1 FROM team_skill ts
                                                 WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code))
        )
-       SELECT id,name,team_kind,reporting_mode,external_contact_note,vehicle_plate,contact_phone,availability,status,version,created_at,
+       SELECT id,name,team_kind,reporting_mode,external_contact_note,vehicle_plate,extra_plates,contact_phone,availability,status,version,created_at,
               skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history,leader_id,leader_phone,
               declined_for_request
          FROM eligible
@@ -136,15 +136,7 @@ export class RequestOperationsTeamCandidatesService {
     const eligibleRows = rows.filter((row): row is TeamCandidateRow & { distance_m: number } => row.distance_m !== null);
     const preferApp = [effectiveAnchor, ...group].every(row => !row.needs_rescue && row.needs_relief_supplies) &&
       eligibleRows.some(row => row.reporting_mode === 'APP' && !row.declined_for_request) && await this.hasCampaignStock(source.id);
-    const leaderIds = includeLeaders ? [...new Set(eligibleRows.flatMap(row => row.leader_id ? [row.leader_id] : []))] : [];
-    const leaderNames = new Map<string, string>();
-    for (let offset = 0; offset < leaderIds.length; offset += 100) {
-      try {
-        for (const profile of await this.sessions.lookupUsers(leaderIds.slice(offset, offset + 100))) {
-          leaderNames.set(profile.id, profile.display_name);
-        }
-      } catch { /* A profile lookup failure must not block dispatch. */ }
-    }
+    const leaderNames = await lookupDisplayNames(this.sessions, includeLeaders ? eligibleRows.map(row => row.leader_id) : []);
     const items = rankTeamCandidates(eligibleRows
       .map((row) => ({ ...row, distance_m: Number(row.distance_m), recent_missions_24h: Number(row.recent_missions_24h), recent_missions_7d: Number(row.recent_missions_7d) })), toleranceM, preferApp)
       .map((row) => ({

@@ -1,8 +1,15 @@
+export function parseVehiclePlates(value: string): string[] {
+  return value.split(/[,\n]/).map(part => part.trim().toUpperCase()).filter(Boolean);
+}
+
 export function vehiclePlateError(value: string): string | undefined {
-  const plate = value.trim().toUpperCase();
-  if (!plate) return undefined;
-  if (plate.length > 20 || !/^(?=.*[0-9])[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$/u.test(plate)) {
+  const plates = parseVehiclePlates(value);
+  if (plates.length > 50) return 'Mỗi đội được nhập tối đa 50 biển số xe.';
+  if (plates.some(plate => plate.length > 20 || !/^(?=.*[0-9])[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$/u.test(plate))) {
     return 'Biển số cần 2–20 ký tự, có ít nhất một chữ số. Chỉ dùng chữ A–Z, số và dấu cách, chấm hoặc gạch ngang ở giữa.';
+  }
+  if (new Set(plates.map(plate => plate.replace(/[ .-]/g, ''))).size !== plates.length) {
+    return 'Có biển số xe bị trùng. Vui lòng kiểm tra lại.';
   }
 }
 

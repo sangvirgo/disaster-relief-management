@@ -1,7 +1,8 @@
 -- Additive synthetic Response fixtures. Safe to apply more than once.
 INSERT INTO incident_category (code, display_name) VALUES
   ('FLOOD', 'Ngập lụt'), ('LANDSLIDE', 'Sạt lở đất'), ('STORM', 'Bão, gió lốc'), ('MEDICAL', 'Cấp cứu y tế'),
-  ('TRAPPED', 'Người bị mắc kẹt'), ('OTHER', 'Khác')
+  ('TRAPPED', 'Người bị mắc kẹt'), ('FIRE', 'Cháy'),
+  ('SUPPLY_SHORTAGE', 'Thiếu lương thực, nhu yếu phẩm'), ('OTHER', 'Khác')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO skill (code, display_name) VALUES

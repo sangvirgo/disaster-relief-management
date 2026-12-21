@@ -30,6 +30,7 @@ import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ListNav, LIST_PAGE_SIZE, useCursorNav } from '../../../components/common/ListNav';
 import { INCIDENT_CATEGORIES } from '../../../constants/labels';
+import { useIncidentCategories } from '../useIncidentCategories';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { MyRequestItem, RequestStatus } from '../../../types/api';
@@ -73,6 +74,7 @@ export const MyRequestsScreen: React.FC = () => {
 };
 
 const RequestHistory: React.FC = () => {
+  const categories = useIncidentCategories();
   const router = useRouter();
   const keyboardHeight = useKeyboardHeight();
   const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
@@ -206,7 +208,9 @@ const RequestHistory: React.FC = () => {
   };
 
   const renderItem = ({ item }: { item: MyRequestItem }) => {
-    const category = item.incident_category_code && INCIDENT_CATEGORIES[item.incident_category_code]?.label;
+    const code = item.incident_category_code;
+    const category = code && ((code !== 'OTHER' && categories.find(option => option.value === code)?.label)
+      || INCIDENT_CATEGORIES[code]?.label);
     const mode = item.report_mode === 'PROXY' ? 'Báo hộ' : item.report_mode === 'SELF' ? 'Tự báo' : undefined;
     const formattedDate = new Date(item.received_at).toLocaleString('vi-VN', {
       hour: '2-digit',

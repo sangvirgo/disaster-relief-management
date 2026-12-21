@@ -37,6 +37,7 @@ interface MissionRow extends Record<string, unknown> {
   situation_approved_at?: Date | string | null;
   situation_changed?: boolean;
   member_role?: 'LEADER' | 'MEMBER';
+  category_label?: string | null;
   fallback_category?: string | null;
   fallback_description?: string | null;
   fallback_people_affected?: number | string | null;
@@ -67,6 +68,7 @@ function missionView(row: MissionRow, includeContacts: boolean, canManageMission
     version: Number(row.version),
     work_cycle: Number(row.work_cycle),
     created_at: toIso(row.created_at),
+    category_label: row.category_label,
     category: facts.incident_category_code ?? row.fallback_category ?? null,
     description: facts.description ?? row.fallback_description ?? null,
     people_affected: people == null ? null : Number(people),
@@ -197,6 +199,8 @@ export class MissionsQueriesService {
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
+              COALESCE(CASE WHEN r.incident_category_code='OTHER' THEN r.reported_incident END,
+                (SELECT display_name FROM incident_category WHERE code=r.incident_category_code)) AS category_label,
               r.incident_category_code AS fallback_category,r.description AS fallback_description,
               s.people_affected AS fallback_people_affected,
               CASE WHEN s.location IS NOT NULL THEN ST_AsGeoJSON(s.location)::jsonb ELSE NULL END AS fallback_location,
@@ -334,6 +338,8 @@ export class MissionsQueriesService {
               current_event.payload->'approved_facts' AS current_approved_facts,
               current_event.occurred_at AS situation_approved_at,
               current_event.id<>m.verification_revision AS situation_changed,
+              COALESCE(CASE WHEN r.incident_category_code='OTHER' THEN r.reported_incident END,
+                (SELECT display_name FROM incident_category WHERE code=r.incident_category_code)) AS category_label,
               r.incident_category_code AS fallback_category,r.description AS fallback_description,
               s.people_affected AS fallback_people_affected,
               CASE WHEN s.location IS NOT NULL THEN ST_AsGeoJSON(s.location)::jsonb ELSE NULL END AS fallback_location,

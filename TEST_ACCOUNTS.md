@@ -80,6 +80,7 @@ Seed `docs/backend/seed/seed-citizen1-demo-response.sql`. **Phần chữ đầu 
 | `HSCV000001`–`00012` | Đà Nẵng và Hà Nội | Đã đóng (1–5 ngày trước) | **Lịch sử hoạt động của đội**: 12 SOS đã xong. Có 4 nhiệm vụ thất bại (Đội Đà Nẵng 1, Đội dự phòng GA2, Đội dự phòng GA1, Đội cứu hộ đa năng Bắc) và đều được đội khác hoàn thành sau đó. Thành công nhiều nhất: Đội Đà Nẵng 1, Quân đội ĐN, Đội Đà Nẵng 3, Đội xuồng cứu hộ Bắc. Xem ở trang "Đội cứu hộ" và báo cáo |
 | `STEP000001` … `00008` | Hà Nội / Đà Nẵng | Lần lượt: Đã tiếp nhận, Đang xác minh, Đã xác minh, P2, P3 cần hàng, Hoàn thành, Từ chối, Trùng (gốc `00006`) | Mẫu từng trạng thái; `00004` dùng để giao đội ngoài nhanh (B) |
 | `APPHN00001`, `00002` | Hà Nội | Đã xác định ưu tiên P2 | Giao **đội dùng app** `doitruong3` (C) |
+| `NHAPDN0001` | Đà Nẵng | Đã tiếp nhận | Người dân nhập “Cây đổ chắn lối ra”. Thử chỉnh thành “Người bị mắc kẹt” trước xác minh. Tên tự nhập chỉ thuộc SOS này. |
 | `APPHN00003` | Hà Nội | Đã tiếp nhận | Xác minh và giao đội **ngay trong lúc demo** |
 | `TACHDN0001`, `00002` | Đà Nẵng · Tiếp tế vùng duyên hải Đà Nẵng | Đã tiếp nhận, cần **cả cứu hộ và hàng** | **Tách cứu hộ / cứu trợ** (B2): xác minh → SOS giữ phần cứu hộ, phần hàng thành một SOS cứu trợ con đã xác minh có mã mới |
 | `TACHHN0001` | Hà Nội | Đã tách sẵn khi tiếp nhận (seed 2026-12-19): `TACHHN0001-1` cứu hộ, `TACHHN0001-2` cứu trợ (mã con `TACHHN0001CT`) | Mẫu SOS đã tách lúc gửi; cụm miền Trung `DANANG0008`, `QBNH000008`, `HATNH00008`, `QNGA000008`, `QNHN000008`, `HVE0000008` cũng tách như vậy |

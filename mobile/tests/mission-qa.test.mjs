@@ -6,7 +6,15 @@ import ts from 'typescript';
 import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
 import { rescueArrival } from '../src/features/volunteer/utils/rescueArrival.ts';
 import { missionSituation } from '../src/features/volunteer/utils/missionSituation.ts';
-import { vehiclePlateError } from '../src/utils/formValidation.ts';
+import { parseVehiclePlates, vehiclePlateError } from '../src/utils/formValidation.ts';
+
+test('team vehicles use the same normalized uniqueness and capacity as the API', () => {
+  assert.deepEqual(parseVehiclePlates(' 43a-12, 43B-34\n43c-56'), ['43A-12', '43B-34', '43C-56']);
+  assert.match(vehiclePlateError('43a-12.34, 43A 1234'), /trùng/);
+  const plates = Array.from({ length: 50 }, (_, i) => 'AB' + i).join(', ');
+  assert.equal(vehiclePlateError(plates), undefined);
+  assert.match(vehiclePlateError(plates + ', AB50'), /50/);
+});
 
 test('approved reports replace stale values while dispatch retains the assigned point', () => {
   const mission = {

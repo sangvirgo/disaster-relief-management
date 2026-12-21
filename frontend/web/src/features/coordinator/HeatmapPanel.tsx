@@ -1,3 +1,4 @@
+import { useIncidentCategories } from '../IncidentCategories';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -17,7 +18,7 @@ setWorkerUrl(workerUrl);
 
 type HeatmapResult = components['schemas']['HeatmapResult'];
 type HeatmapCell = components['schemas']['HeatmapCell'];
-const incidentCategories = ['FLOOD', 'STORM', 'LANDSLIDE', 'FIRE', 'TRAPPED', 'MEDICAL', 'SUPPLY_SHORTAGE', 'OTHER', 'UNKNOWN'] as const;
+
 export type SelectedSos = {
   id: string;
   trackingCode: string;
@@ -462,6 +463,7 @@ export function HeatmapPanel({
 }) {
   const [leafletMap, setLeafletMap] = useState<L.Map | null>(null);
   const [layer, setLayer] = useState<'confirmed' | 'unverified'>('unverified');
+  const incidentCatalog = useIncidentCategories();
   const [category, setCategory] = useState('');
   const [showWeather, setShowWeather] = useState(true);
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
@@ -564,7 +566,7 @@ export function HeatmapPanel({
         <span className="filter-bar__select" data-static-label>
           <Dropdown value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Lọc theo loại sự cố">
             <option value="">Mọi loại sự cố</option>
-            {incidentCategories.map((code) => <option key={code} value={code}>{label(code)}</option>)}
+            {incidentCatalog.items.map(({ code, display_name }) => <option key={code} value={code}>{display_name}</option>)}
           </Dropdown>
         </span>
         <span className="filter-bar__summary" role="status">

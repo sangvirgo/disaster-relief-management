@@ -6,7 +6,7 @@ import { AppError } from '@c48/technical/errors/errors';
 import type { IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { ReporterSessionService } from '../requests/reporter-session';
 import type { RequestCoordinatorGrant } from '../requests/reporter-session';
-import type { ContactAttemptDto, ConcurRequestDto, RejectRequestDto, RequestVersionDto, VerifyRequestDto } from "./request-operations.dto";
+import type { ContactAttemptDto, ConcurRequestDto, RejectRequestDto, RequestVersionDto, ChangeCategoryDto, VerifyRequestDto } from "./request-operations.dto";
 import { checkVersion, cleanText, grantCovers, toIso, unverifiedStatuses } from './request-operations.helpers';
 import { sourceRefsView } from './request-operations.mapper';
 import { RequestOperationsCommandRunner } from './request-operations.command-runner.service';
@@ -82,6 +82,26 @@ export class RequestOperationsVerificationService {
         return { ...attempt, attempted_at: toIso(attempt.attempted_at), version: current.version };
       },
     );
+  }
+
+  async changeCategory(requestId: string, dto: ChangeCategoryDto, key: string, request: Request): Promise<IdempotentResult<Record<string, unknown>>> {
+    const session = await this.sessions.require(request);
+    return this.commandRunner.runCommand(requestId, session, key, 'response.requests.change-category', dto,
+      async manager => {
+        const row = await this.persistence.staffRequest(manager, requestId, session, 'REQUEST_VERIFY', true);
+        checkVersion(Number(row.version), dto.expected_version);
+        if (!unverifiedStatuses.has(row.status)) throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
+        const code = dto.incident_category_code;
+        const choices = await manager.query("SELECT 1 FROM incident_category WHERE code=$1 AND code NOT IN ('OTHER','UNKNOWN')", [code]) as unknown[];
+        if (!choices.length) throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Loại sự cố không hợp lệ.' });
+        if (code !== row.incident_category_code) {
+          await manager.query('UPDATE assistance_request SET incident_category_code=$2, version=version+1 WHERE id=$1', [row.id, code]);
+          await this.persistence.insertEvent(manager, row.id, session.userId, 'CATEGORY_CORRECTED', 'STAFF', row.status, row.status, null,
+            { previous: row.incident_category_code, current: code });
+          await enqueueAiAdvisory(manager, row.id);
+        }
+        return { status: 200, value: await this.persistence.currentRequestValue(manager, requestId), resource: { type: 'assistance_request', id: row.id } };
+      }, manager => this.persistence.currentRequestValue(manager, requestId));
   }
 
   async verify(requestId: string, dto: VerifyRequestDto, key: string, request: Request): Promise<IdempotentResult<Record<string, unknown>>> {

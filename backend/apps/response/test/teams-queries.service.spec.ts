@@ -38,7 +38,9 @@ function fixture(
   const searchActiveUsers = jest.fn<ReporterSessionService['searchActiveUsers']>().mockImplementation(
     searchImpl ?? (async () => ({ items: [{ id: memberId, username: 'vol_member1', display_name: 'Tình nguyện viên 1' }], more: false })),
   );
+  const lookupUsers = jest.fn<ReporterSessionService['lookupUsers']>().mockResolvedValue([{ id: memberId, display_name: 'Nguyễn An' }]);
   const sessions = {
+    lookupUsers,
     require: jest.fn<(...args: unknown[]) => Promise<ReporterSession>>().mockResolvedValue({
       userId: actorId,
       grants: campaign ? [
@@ -52,11 +54,22 @@ function fixture(
   return {
     service: new TeamsQueriesService(dataSource, sessions),
     query,
+    lookupUsers,
     searchActiveUsers,
   };
 }
 
 describe('TeamsQueriesService', () => {
+  it('shows the current leader without exposing the identity key and preserves phone access on lookup failure', async () => {
+    const { service, query, lookupUsers } = fixture('COORDINATOR');
+    query.mockResolvedValue([{ ...teamRow, leader_id: memberId, contact_phone: '0901234567' }]);
+    const result = await service.list({}, request);
+    expect(result.items).toEqual([expect.objectContaining({ leader_name: 'Nguyễn An', contact_phone: '0901234567' })]);
+    expect(JSON.stringify(result.items)).not.toContain(memberId);
+    lookupUsers.mockRejectedValueOnce(new Error('Identity unavailable'));
+    expect((await service.list({}, request)).items).toEqual([expect.objectContaining({ leader_name: null, contact_phone: '0901234567' })]);
+  });
+
   it('returns the configured contact to existing team managers without exposing it on an ordinary roster or dispatch list', async () => {
     const row = { ...teamRow, contact_phone: '+84912345678' };
     const admin = fixture('ADMIN');
@@ -107,7 +120,7 @@ describe('TeamsQueriesService', () => {
 
     expect(searchActiveUsers).toHaveBeenCalledWith('Lệ Thủy', undefined, 100);
     const [sql] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain("t.name ILIKE $2 ESCAPE '!' OR t.vehicle_plate ILIKE $2 ESCAPE '!' OR t.external_contact_note ILIKE $2 ESCAPE '!'");
+    expect(sql).toContain("t.name ILIKE $2 ESCAPE '!' OR concat_ws(', ', t.vehicle_plate, array_to_string(t.extra_plates, ', ')) ILIKE $2 ESCAPE '!' OR t.external_contact_note ILIKE $2 ESCAPE '!'");
     expect(sql).not.toContain('ANY(');
   });
 

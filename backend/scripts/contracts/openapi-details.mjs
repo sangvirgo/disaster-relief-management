@@ -42,8 +42,9 @@ const teamViewSchema = object({
   busy: { ...boolean(), description: 'Whether the team has an offered or active mission.' },
   skills: array(text),
   external_contact_note: { anyOf: [text, { type: 'null' }], description: 'Contact point of a coordinator-reported team; returned only to coordinators.' },
-  vehicle_plate: vehiclePlate,
+  vehicle_plate: vehiclePlate, vehicle_plates: { ...array(vehiclePlate.anyOf[0]), maxItems: 50, uniqueItems: true },
   contact_phone: { ...teamContactPhone, description: 'Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance.' },
+  leader_name: { anyOf: [text, { type: 'null' }] },
   leader_phone: { ...teamContactPhone, description: 'Dispatch phone for the current roster leader, returned on team management views to authorized managers.' },
   has_leader: { ...boolean(), description: 'Whether the team has a current roster leader.' },
   position: { anyOf: [
@@ -605,6 +606,19 @@ const responseDetails = {
     request: request(object({ expected_version: version, reason: text }, ['expected_version', 'reason'])),
     response: response(object({ operation_id: id, state: text })),
   },
+  responseIncidentCategoriesList: {
+    response: response(object({ items: item({ code: text, display_name: text, version }, ['code', 'display_name', 'version']) }, ['items'])),
+  },
+  responseIncidentCategoriesSave: {
+    parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+    request: request(object({ code: text, display_name: { ...text, maxLength: 120 }, expected_version: version }, ['display_name'])),
+    response: response(object({ code: text, display_name: text, version })),
+  },
+  responseRequestOperationsChangeCategory: {
+    parameters: [{ $ref: '#/components/parameters/RequestId' }, { $ref: '#/components/parameters/IdempotencyKey' }],
+    request: request(versionBody({ incident_category_code: text }, ['incident_category_code'])),
+    response: response(object({ id, status: text, version }, ['id', 'status', 'version'])),
+  },
   responseTeamsSkills: {
     response: response(object({ items: item({ code: text, display_name: text }, ['code', 'display_name']) }, ['items'])),
   },
@@ -621,7 +635,7 @@ const responseDetails = {
   },
   responseTeamsCreate: {
     description: 'TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.',
-    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, vehicle_plate: vehiclePlate, contact_phone: teamContactPhone, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
+    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, vehicle_plate: vehiclePlate, vehicle_plates: { ...array(vehiclePlate.anyOf[0]), maxItems: 50, uniqueItems: true }, contact_phone: teamContactPhone, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
     response: response(teamViewSchema),
   },
   responseTeamsDetail: {
@@ -629,7 +643,7 @@ const responseDetails = {
   },
   responseTeamsUpdate: {
     description: 'TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.',
-    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, vehicle_plate: vehiclePlate, contact_phone: teamContactPhone, leader_phone: teamContactPhone }, ['expected_version'])),
+    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, vehicle_plate: vehiclePlate, vehicle_plates: { ...array(vehiclePlate.anyOf[0]), maxItems: 50, uniqueItems: true }, contact_phone: teamContactPhone, leader_phone: teamContactPhone }, ['expected_version'])),
     response: response(teamViewSchema),
   },
   responseTeamsListMembers: {
@@ -1452,7 +1466,7 @@ function routeSecurity(service, routePath, method, operationId) {
     return sessionSecurity(service, write);
   }
   if (service === 'response') {
-    if (routePath === '/public/campaigns') return [];
+    if (routePath === '/public/campaigns' || operationId === 'responseIncidentCategoriesList') return [];
     if (routePath === '/requests/track/updates') return [{ TrackingCode: [] }, ...sessionSecurity(service, false)];
     if (operationId === 'createSelfRequest') return [
       { TrackingSecret: [] }, ...sessionSecurity(service, true),
@@ -1497,7 +1511,7 @@ function requiresExactSecurity(service, routePath, operationId) {
   if (service === 'identity') return routePath.startsWith('/internal/') || ['/auth/csrf', '/auth/register', '/auth/login', '/auth/refresh', '/auth/google', '/auth/email/verify', '/auth/email/resend', '/auth/password-reset/request', '/auth/password-reset/confirm'].includes(routePath);
   if (service === 'response') {
     return routePath.startsWith('/internal/') || routePath === '/public/campaigns' || [
-      'createSelfRequest', 'trackSelfRequest', 'listReporterEvents', 'supplementSelfRequest',
+      'responseIncidentCategoriesList', 'createSelfRequest', 'trackSelfRequest', 'listReporterEvents', 'supplementSelfRequest',
       'responseTrackingUpdateReport', 'responseTrackingReportOutcome', 'uploadRequestEvidence', 'claimSelfRequest',
     ].includes(operationId);
   }
@@ -1669,6 +1683,11 @@ export function applyOpenApiDetails(document, service) {
   if (service === 'response') {
     if(document.components.schemas.MissionStatus?.enum) document.components.schemas.MissionStatus.enum=[...new Set([...document.components.schemas.MissionStatus.enum,'PARTIALLY_COMPLETED'])];
     if(document.components.schemas.MissionView) document.components.schemas.MissionView.properties.is_routed=boolean();
+    if (document.components.schemas.MissionView) document.components.schemas.MissionView.properties.category_label = nullableValue(text);
+    for (const name of ['RequestQueueItem', 'StaffRequestDetail']) {
+      const schema = document.components.schemas[name];
+      if (schema?.properties) schema.properties.reported_incident = nullableValue(text);
+    }
     const missionDetail = document.components.schemas.MissionDetail?.allOf?.[1] ?? document.components.schemas.MissionDetail;
     if (missionDetail) {
       const missionView = document.components.schemas.MissionView;
@@ -1694,7 +1713,7 @@ export function applyOpenApiDetails(document, service) {
     };
     for (const name of ['CreateSelfRequest', 'CreateProxyRequest']) {
       const schema = document.components.schemas[name];
-      if (schema) schema.properties = { ...schema.properties, ...countFields, ...needsFields };
+      if (schema) schema.properties = { ...schema.properties, reported_incident: { ...text, maxLength: 60 }, ...countFields, ...needsFields };
     }
     const proxyIntake = document.components.schemas.CreateProxyRequest;
     if (proxyIntake) {
@@ -1728,7 +1747,7 @@ export function applyOpenApiDetails(document, service) {
         ...reporterTracking.properties,
         can_claim: { ...boolean(), description: 'Whether the signed-in caller can claim this SOS with the supplied tracking code. No owner identity is returned.' },
         can_report_outcome: boolean(),
-        assigned_team: { ...object({ name: text, contact_phone: teamContactPhone }, ['name', 'contact_phone']),
+        assigned_team: { ...object({ name: text, contact_phone: teamContactPhone, leader_name: nullableValue(text) }, ['name', 'contact_phone']),
           description: 'The first assigned team with an active accepted mission in the current work cycle. Only returned on authorized SOS tracking.' },
         original_description: { anyOf: [text, { type: 'null' }], description: 'Original text preserved before the first description supplement, when available.' },
         current_household_reference_note: { anyOf: [text, { type: 'null' }] },
@@ -1834,7 +1853,7 @@ export function applyOpenApiDetails(document, service) {
         mission_history: object({
           items: array(object({
             id, status: text, mission_kind: { type: 'string', enum: ['RESCUE', 'DELIVERY', 'COMBINED'] },
-            created_at: dateTime, team_id: id, team_name: text,
+            created_at: dateTime, team_id: id, team_name: text, leader_name: nullableValue(text), team_contact_phone: teamContactPhone,
             suggested_team_id: { anyOf: [id, { type: 'null' }] },
             override_reason: { anyOf: [text, { type: 'null' }] },
             last_status: { anyOf: [text, { type: 'null' }] },

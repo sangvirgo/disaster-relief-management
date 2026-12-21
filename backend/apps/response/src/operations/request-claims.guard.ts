@@ -9,6 +9,7 @@ import { claimConflictMessage, claimIsActive, isSystemCoordinator } from './requ
 /** Commands that take an unclaimed SOS for the actor; campaign routing and rejection do not. */
 export const AUTO_CLAIM_COMMANDS: ReadonlySet<string> = new Set([
   'response.requests.start-verification',
+  'response.requests.change-category',
   'response.requests.verify',
   'response.requests.concur',
   'response.requests.triage',

@@ -7,16 +7,16 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { hasPermission, isSubCoordinatorGrant, ROLE_PERMISSIONS, type Grant } from '@c48/identity-contracts/permissions';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { TeamPageQueryDto } from './teams.dto';
-import { canPublishTeamContact, teamView, TeamRow, teamPhoneSql } from './teams.helpers';
+import { canPublishTeamContact, teamView, TeamRow, teamPhoneSql, teamLeaderIdSql, lookupDisplayNames } from './teams.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 import { requestScopeFilter } from '../requests/request-scope';
 
 const EXTERNAL_DISPATCH_RADIUS_M = 10_000;
 const UNKNOWN_DISTANCE_SORT = 2_147_483_647;
 
-const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,${teamPhoneSql()} AS contact_phone,
+const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,t.extra_plates,${teamPhoneSql()} AS contact_phone,
                            (SELECT tm.leader_phone FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS leader_phone,
-                           EXISTS(SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS has_leader,
+                           ${teamLeaderIdSql()} AS leader_id,
                            t.availability,t.status,t.version,t.created_at,
                            COALESCE(s.skills,ARRAY[]::text[]) AS skills,
                            CASE WHEN p.team_id IS NULL THEN NULL ELSE greatest(0,floor(extract(epoch FROM clock_timestamp()-p.captured_at)))::int END AS position_age_s,
@@ -97,10 +97,10 @@ export class TeamsQueriesService {
         const patternIdx = values.length - 1;
         const idsIdx = values.length;
         conditions.push(
-          `(t.name ILIKE $${patternIdx} ESCAPE '!' OR t.vehicle_plate ILIKE $${patternIdx} ESCAPE '!' OR t.external_contact_note ILIKE $${patternIdx} ESCAPE '!' OR EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=ANY($${idsIdx}::uuid[]) AND tm.left_at IS NULL))`,
+          `(t.name ILIKE $${patternIdx} ESCAPE '!' OR concat_ws(', ', t.vehicle_plate, array_to_string(t.extra_plates, ', ')) ILIKE $${patternIdx} ESCAPE '!' OR t.external_contact_note ILIKE $${patternIdx} ESCAPE '!' OR EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=ANY($${idsIdx}::uuid[]) AND tm.left_at IS NULL))`,
         );
       } else {
-        add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.vehicle_plate ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
+        add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR concat_ws(', ', t.vehicle_plate, array_to_string(t.extra_plates, ', ')) ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
       }
     }
     let select = teamSelect();
@@ -156,12 +156,15 @@ export class TeamsQueriesService {
         [items.map((row) => row.id), query.eligible_for_request_id],
       ) as Array<{ id: string; skill_eligible: boolean }>
       : [];
+    const showLeader = canReadAllTeams && !query.eligible_for_request_id;
+    const names = await lookupDisplayNames(this.sessions, showLeader ? items.map(row => row.leader_id) : []);
     const skillByTeam = new Map(skillRows.map((row) => [row.id, row.skill_eligible]));
     return {
       // A sub-coordinator assigns external teams, so it needs their contact; coordinates stay with TEAM_READ.
       items: items.map((row) => ({ ...teamView(row, canReadAllTeams, canReadAllTeams || session.grants.some(isSubCoordinatorGrant),
         !query.eligible_for_request_id && (canReadAllTeams || canPublishTeamContact(row, session.grants)),
         !query.eligible_for_request_id && canPublishTeamContact(row, session.grants)),
+        ...(showLeader && row.leader_id ? { leader_name: names.get(row.leader_id) ?? null } : {}),
         ...(row.distance_m != null ? { distance_m: row.distance_m }
           : distanceByTeam.has(row.id) ? { distance_m: distanceByTeam.get(row.id) } : {}),
         ...(skillByTeam.has(row.id) ? { skill_eligible: skillByTeam.get(row.id) } : {}) })),
@@ -196,7 +199,11 @@ export class TeamsQueriesService {
       ownLeader = members[0]?.member_role === 'LEADER';
     }
     const canManageContact = canPublishTeamContact(row, session.grants);
-    return teamView(row, coordinatorRead || ownLeader, coordinatorRead, coordinatorRead || canManageContact, canManageContact);
+    const view = teamView(row, coordinatorRead || ownLeader, coordinatorRead, coordinatorRead || canManageContact, canManageContact);
+    if (coordinatorRead && row.leader_id) {
+      view.leader_name = (await lookupDisplayNames(this.sessions, [row.leader_id])).get(row.leader_id) ?? null;
+    }
+    return view;
   }
 
   async findTeam(queryable: Pick<DataSource | EntityManager, 'query'>, teamId: string, lock = false): Promise<TeamRow | undefined> {

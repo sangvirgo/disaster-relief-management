@@ -35,6 +35,10 @@ import {
 import { generateUUID } from '../utils/secureStore';
 
 export const ResponseApi = {
+  async incidentCategories() {
+    return (await apiClient.get<{ items: { code: string; display_name: string }[] }>('/response/incident-categories')).data;
+  },
+
   // === GỬI YÊU CẦU CỨU NẠN (INTAKE) ===
 
   // 1. Gửi SOS cho bản thân / tại chỗ (Hỗ trợ Khách hoặc Đã đăng nhập)
@@ -366,7 +370,7 @@ export const ResponseApi = {
   async updateTeamProfile(
     teamId: string,
     expectedVersion: number,
-    patch: { name?: string; vehicle_plate?: string | null; skill_codes?: string[] },
+    patch: { name?: string; vehicle_plates?: string[]; skill_codes?: string[] },
     idempotencyKey?: string,
   ): Promise<RescueTeamDetail> {
     const response = await apiClient.patch<RescueTeamDetail>(

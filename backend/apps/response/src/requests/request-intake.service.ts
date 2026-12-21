@@ -221,6 +221,10 @@ export class RequestIntakeService {
     proxy: ProxyFacts | null = null,
   ): Promise<{ status: number; value: CreatedRequest; replay: boolean }> {
     const phone = dto.reporter_contact_phone == null ? null : normalizeReporterPhone(dto.reporter_contact_phone);
+    const reportedIncident = dto.reported_incident?.trim();
+    if (reportedIncident && dto.incident_category_code !== 'OTHER') {
+      throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Chỉ nhập tên sự cố khi chọn nhập loại sự cố mới.' });
+    }
     const categories = await this.dataSource.query('SELECT 1 FROM incident_category WHERE code = $1', [dto.incident_category_code]) as unknown[];
     if (categories.length === 0) throw invalidField('incident_category_code', 'CATEGORY_UNKNOWN');
 
@@ -237,6 +241,7 @@ export class RequestIntakeService {
       report_mode: proxy ? 'PROXY' : 'SELF',
       reporter_user_id: reporterUserId,
       incident_category_code: dto.incident_category_code,
+      ...(reportedIncident ? { reported_incident: reportedIncident } : {}),
       description: dto.description ?? null,
       people_affected: dto.people_affected ?? null,
       reporter_name: dto.reporter_name ?? null,
@@ -309,14 +314,14 @@ export class RequestIntakeService {
             `INSERT INTO assistance_request
               (tracking_code, tracking_secret_hash, incident_category_code, report_mode, reporter_user_id,
                reporter_name, reporter_contact_phone, source_ip_hash, description,
-               review_lane, reporter_declared_danger, needs_rescue, needs_relief_supplies, received_at, relief_items_text)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+               review_lane, reporter_declared_danger, needs_rescue, needs_relief_supplies, received_at, relief_items_text, reported_incident)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
              ON CONFLICT (tracking_code) DO NOTHING
              RETURNING id, tracking_code, status, received_at, review_lane, version`,
             [generateTrackingCode(), secretHash, dto.incident_category_code, proxy ? 'PROXY' : 'SELF', reporterUserId,
               dto.reporter_name ?? null, phone, sourceIpHash, dto.description ?? null,
               reviewLane, dto.reporter_declared_danger ?? false, needsRescue, needsReliefSupplies, throttle.received_at,
-              needsReliefSupplies ? (dto.relief_items_text?.trim() || null) : null],
+              needsReliefSupplies ? (dto.relief_items_text?.trim() || null) : null, reportedIncident ?? null],
           ) as Array<{ id: string; tracking_code: string; status: string; received_at: Date | string; review_lane: string; version: number }>;
           request = rows[0];
         }
