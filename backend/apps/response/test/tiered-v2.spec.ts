@@ -1,5 +1,5 @@
 import { aiPriorityAdvisory } from '../src/ai/ai-priority-advisory';
-import { assess, decide, validatedFacts } from '../src/ai/tiered-v2';
+import { assess, decide, validatedFacts, responseSchema } from '../src/ai/tiered-v2';
 import { classifyByKeywords } from '../src/ai/triage-policy';
 import { assessFastTrack, ruleAdvisory } from '../src/operations/request-operations.fast-track';
 
@@ -112,7 +112,6 @@ it('keeps the medical review blocker when the provider did not confirm a keyword
 
 describe('Gemini response schema budget', () => {
   it('keeps one enum and a short array so Gemini does not reject it with "too many states"', () => {
-    const { responseSchema } = require('../src/ai/tiered-v2');
     const items = responseSchema.properties.facts.items.properties;
     expect(responseSchema.properties.facts.maxItems).toBeLessThanOrEqual(12);
     expect(Object.entries(items).filter(([, v]) => (v as { enum?: string[] }).enum).map(([k]) => k)).toEqual(['concept']);
