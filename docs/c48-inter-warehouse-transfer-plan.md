@@ -80,14 +80,16 @@ All quantities use integer units at the item's scale. Available stock `A = on_ha
 
 | Calculation | Rule |
 | --- | --- |
-| Min and Max | Round up `AMC_total × f × min_days / history_days` and `AMC_total × f × max_days / history_days` at the item scale |
+| Min and Max | Round up `AMC_total × f × days / history_days` at item precision for both windows. Min is at least the reserve floor and Max is at least Min. |
 | Stock position | `SP = A + I` |
 | RED | `SP < D` |
-| YELLOW | Positive consumption history and `SP − D < Min`, if the RED rule did not apply |
+| YELLOW | `SP − D < Min`, if the RED rule did not apply |
 | Order quantity | `Q = max(0, D + Max − SP)` |
 | Urgent and buffer | `urgent = max(0, D − SP)`, `buffer = Q − urgent` |
 | Nearest eligible source | `spare = A_source − D_source − Min_source`. Exclude inactive, unmapped, affected and nonpositive-spare sources. Rank by distance then ID, and mark straight-line fallback as approximate. |
 | Split | Transfer `min(Q, spare)` from one chosen source. The draft drive covers the remainder. |
+
+Reserve floors apply even without usage history. Catalog type and unit defaults are NUOC_UONG/CHAI 100, QUAN_AO/CAI 30, LUONG_THUC/GOI 100, CHAN_MEN/CAI 20, Y_TE/CAI 10 and one whole unit otherwise. The issue transaction rechecks each balance after reservation and rolls back the entire slip if local demand or the reserve would be consumed. The operations editor requests a refresh after saving parameters.
 
 The defaults of 7 days, 14 days and a 1.50 flood-season multiplier are policy parameters. The manager edits them with a version check and an audit trail. The history window is fixed at 30 days. The proposal retains its calculation, candidate outcomes and time. Approval recalculates the inputs under the warehouse advisory lock and returns a refreshed row if the quantity or selected spare changed. One transaction records the accepted proposal and both outputs. The source may still decline and the manager may reselect using the same spare policy.
 

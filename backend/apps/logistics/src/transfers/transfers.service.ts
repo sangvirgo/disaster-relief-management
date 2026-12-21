@@ -13,6 +13,8 @@ import { readEvents, readLines, writeMovement } from './transfer-ledger';
 import { TransferRoutingService } from './transfer-routing.service';
 import { RequestTransferDto, TransferCommandDto, TransferQueryDto } from './transfers.dto';
 import { checkHandover, handoverError, revealHandover, revealStage, transferRequestHash, transitionHandover } from './transfer-handover';
+import { loadWarehouseInput, readReplenishmentParameters } from '../supply-gaps/replenishment-input';
+import { calculateWarehouseGaps } from '../supply-gaps/supply-gap.calculator';
 import { selectSources } from './transfer-split';
 
 const select = `SELECT t.*,src.name AS source_name,dst.name AS destination_name,
@@ -373,6 +375,16 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
         }
       }
       if (action === 'issue') {
+        // RESERVE has locked the balances. Check the remainder once, including concurrent issues.
+        // Throwing here rolls back the entire slip, including its ledger entries.
+        const ids = t.lines.map(line => line.item_id);
+        const policy = await readReplenishmentParameters(db);
+        const input = await loadWarehouseInput(db, t.source_warehouse_id!, policy, new Date(), ids);
+        const { positions } = calculateWarehouseGaps(input);
+        if (ids.some(id => (positions.get(id)?.spare ?? -1n) < 0n)) {
+          throw new AppError('INSUFFICIENT_STOCK', { status: 409,
+            userMessage: 'Kho cần giữ hàng cho nhu cầu tại chỗ và mức tồn tối thiểu. Vui lòng giảm số lượng cấp hoặc chọn lại kho.' });
+        }
         t.issued_by = s.user;
         t.status = 'RESERVED';
       } else if (action === 'pickup') {

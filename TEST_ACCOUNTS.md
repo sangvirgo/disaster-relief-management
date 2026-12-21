@@ -122,7 +122,8 @@ Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật 
 
 ### Các tình huống nhiễu cần thử
 
-- **500 áo mưa ở Huế.** Đăng nhập `khohue`, yêu cầu 500 áo mưa. Mở phiếu bằng `vanhanh1`. Nếu bảy kho gần nhất ngoài vùng chiến dịch đều còn 80 cái, bảng tự hiện 7 dòng, sáu dòng 80 và một dòng 20. Danh sách thực tế thay đổi theo tồn và vùng chiến dịch.
+- **500 chai nước, kiểm tra tồn tối thiểu.** Với ba kho theo thứ tự gần nhất còn 246, 508 và 280 chai khả dụng, không có nhu cầu tại chỗ và mức tối thiểu 100 chai mỗi kho, kiểm tra đề xuất 146 + 354. Thử nhập 147 tại kho đầu, hệ thống phải chặn. Khi phiếu khác đã giữ 146 chai ở kho đầu, mở lại phiếu 500 chai và kiểm tra đề xuất 408 + 92. Hủy phiếu giữ hàng rồi mở lại để kiểm tra 146 + 354.
+- **500 áo mưa ở Huế.** Đăng nhập `khohue`, yêu cầu 500 áo mưa. Mở phiếu bằng `vanhanh1`. Nếu bảy kho gần nhất ngoài vùng chiến dịch đều còn 110 cái khả dụng, không có nhu cầu nội bộ và mỗi kho giữ lại 30 cái, bảng tự hiện 7 dòng, sáu dòng 80 và một dòng 20. Danh sách thực tế thay đổi theo tồn và vùng chiến dịch.
 - Bấm tên kho trên từng dòng để đổi kho. Chọn kho chưa có trên các dòng khác của cùng vật phẩm. Thử đổi 80 thành 70 và 20 thành 30. Giữ tổng đúng 500, không vượt tồn từng kho. **Dùng lại đề xuất** khôi phục cả tên kho và số lượng. Với nhiều vật phẩm, chuyển qua lại để kiểm tra từng bảng.
 - **Xác nhận phân bổ** tạo một phiếu riêng cho mỗi kho, cùng mã nhóm. Mỗi kho tiếp tục từ bước 3 với đúng phần mình nhận. **Hủy yêu cầu** có hiệu lực ngay trên phiếu đang mở, không hiện hộp xác nhận thứ hai và không hủy các phiếu khác trong nhóm.
 
@@ -143,17 +144,17 @@ Use the refreshed proposals on the central demo fixture, before dispatching a ne
 
 | Warehouse and season | A | I (pledges + transfer) | D | 30-day AMC total | Min | Max | Q | Expected plan |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Kho demo Đà Nẵng, outside flood season | 150 | 0 + 0 | 240 | 600 | 140 | 280 | 370 | RED. Transfer 120 from Kho vùng Đà Nẵng – Quảng Ngãi and a draft drive for 250. |
-| Kho demo Đà Nẵng, flood season active or approaching | 150 | 0 + 0 | 240 | 600 | 210 | 420 | 510 | RED. Same 120 available from the regional source and a draft drive for 390. |
+| Kho demo Đà Nẵng, outside flood season | 150 | 0 + 0 | 240 | 600 | 140 | 280 | 370 | RED. Transfer 119 from Kho vùng Đà Nẵng – Quảng Ngãi and a draft drive for 251. |
+| Kho demo Đà Nẵng, flood season active or approaching | 150 | 0 + 0 | 240 | 600 | 210 | 420 | 510 | RED. Transfer 119 from the regional source and a draft drive for 391. |
 | Kho demo Huế, outside flood season | 80 | 0 + 0 | 0 | 400 | 93.334 | 186.667 | 106.667 | YELLOW from consumption alone. With a fully stocked eligible source, the entire quantity is a transfer. |
-| Kho demo Huế, flood season active or approaching | 80 | 0 + 0 | 0 | 400 | 140 | 280 | 200 | YELLOW from consumption alone. With straight-line ranking and 120 spare at the regional source, transfer 120 and seek 80 by donation. |
+| Kho demo Huế, flood season active or approaching | 80 | 0 + 0 | 0 | 400 | 140 | 280 | 200 | YELLOW from consumption alone. With straight-line ranking and 119 spare at the regional source, transfer 119 and seek 81 by donation. |
 
-Numbers are litres of **Nước sạch đóng can**. The Đà Nẵng demand is the confirmed line on `DANANG0022`. The regional source starts with 120 available, zero known demand and zero consumption for that item. **Kho B** is inside the active Đà Nẵng area. An outside unstocked warehouse for this item should show **Không có hàng dư**. The YELLOW row for Huế uses an independent fulfilled history entry. Each history entry is backdated ten days when seeded and contributes until it leaves the 30-day window.
+Numbers are litres of **Nước sạch đóng can**. The Đà Nẵng demand is the confirmed line on `DANANG0022`. The regional source starts with 120 available, a one-litre reserve floor, zero known demand and zero consumption for that item. **Kho B** is inside the active Đà Nẵng area. An outside unstocked warehouse for this item should show **Không có hàng dư**. The YELLOW row for Huế uses an independent fulfilled history entry. Each history entry is backdated ten days when seeded and contributes until it leaves the 30-day window.
 
 1. As `vanhanh1`, open **Hậu cần → Cảnh báo thiếu hàng**, choose **Cập nhật cảnh báo**, and open the water proposal at Kho demo Đà Nẵng. Check **Bảng 3 bên**, **Cách tính**, and the paginated **Kho ứng viên** table. Compare the Huế row against the same policy. The policy editor is next to **Định mức**.
 2. As `khodanang`, open **Tồn kho → Cảnh báo thiếu hàng**. Verify the destination totals and proposal quantities and the absence of candidate warehouse details or approval controls.
 3. As `vanhanh1`, choose **Duyệt đề xuất** with the defaults. Record the `DC-` slip code and draft drive. The slip starts at **Chờ kho nguồn phản hồi**. The draft drive is linked in the proposal detail.
-4. As `khodanang2` for Kho vùng Đà Nẵng – Quảng Ngãi, open the slip and issue the proposed 120 litres. Continue from step 4 in §1.3 with the coordinator and carrier. At **Nhập kho**, `khodanang` enters the same code and receives 120 usable litres. The credited stock is eligible to fill the oldest READY, unexpired pickup requests at that warehouse.
+4. As `khodanang2` for Kho vùng Đà Nẵng – Quảng Ngãi, open the slip and issue the proposed 119 litres. Continue from step 4 in §1.3 with the coordinator and carrier. At **Nhập kho**, `khodanang` enters the same code and receives 119 usable litres. The credited stock is eligible to fill the oldest READY, unexpired pickup requests at that warehouse.
 5. Inspect **Đối soát** for the participating warehouses. The seeded ISSUE amounts match commitment issued and delivered counters. A completed transfer creates one outgoing and one incoming movement.
 
 # 2. Chuẩn bị trước giờ demo

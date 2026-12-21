@@ -34,7 +34,13 @@ export function ReplenishmentParametersEditor({ user }: { user: Me }) {
       const result = await sendRetryableCommand<ReplenishmentParameters>(path, 'logistics', path, {
         expected_version: value.version, min_days: minDays, max_days: maxDays, season_factor: String(form.get('season_factor')).replace(',', '.'),
       }, 'PUT');
-      setValue(result); setNotice('Đã lưu tham số bổ sung.');
+      setValue(result);
+      setNotice('Đã lưu tham số. Đang tính lại cảnh báo…');
+      const refreshed = await api<{ failed: number }>('logistics', '/supply-gaps/refresh', { method: 'POST' })
+        .catch(() => null);
+      setNotice(refreshed && !refreshed.failed
+        ? 'Đã lưu tham số và tính lại cảnh báo cho các kho.'
+        : 'Đã lưu tham số. Một số kho chưa được tính lại, hãy chọn Cập nhật cảnh báo.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa lưu được tham số bổ sung.');
       if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') {

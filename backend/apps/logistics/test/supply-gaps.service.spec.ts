@@ -101,7 +101,7 @@ class FakeDb {
   seed(row: Partial<GapRow>): GapRow {
     const full: GapRow = {
       id: GAP_ID, warehouse_id: W, item_id: WATER, status: 'OPEN', severity: 'RED', demand: '100', supply: '20', pledged: '0',
-      gap_qty: '80', campaign_ids: [CAMP_A], backup_warehouse_ids: [], reason_codes: ['DEMAND_EXCEEDS_SUPPLY'], draft: {},
+      gap_qty: '81', campaign_ids: [CAMP_A], backup_warehouse_ids: [], reason_codes: ['DEMAND_EXCEEDS_SUPPLY'], draft: {},
       drive_id: null, dismissed_reason: null, dismissed_until: null, version: 1, scale: 0, item_name: 'Nước uống',
       unit_code: 'LITRE', warehouse_name: 'Kho trung tâm', computed_at: new Date(), created_at: new Date('2026-11-18T01:00:00Z'), updated_at: new Date(),
       ...row,
@@ -273,12 +273,12 @@ describe('SupplyGapsService.recompute', () => {
     expect(first).toEqual({ warehouses: 1, failed: 0 });
     const open = db.rows.filter((row) => row.status === 'OPEN');
     expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({ severity: 'RED', demand: '100', supply: '20', gap_qty: '80', campaign_ids: [CAMP_A], version: 1 });
+    expect(open[0]).toMatchObject({ severity: 'RED', demand: '100', supply: '20', gap_qty: '81', campaign_ids: [CAMP_A], version: 1 });
     expect(open[0]?.draft).toMatchObject({
       intake_warehouse_id: W,
       campaign_id: CAMP_A,
       title: 'Quyên góp bổ sung Nước uống',
-      items: [{ item_id: WATER, target_quantity: '80' }],
+      items: [{ item_id: WATER, target_quantity: '81' }],
     });
     expect(db.audits.map((audit) => audit.action)).toEqual(['SUPPLY_GAP_OPENED']);
 
@@ -297,7 +297,7 @@ describe('SupplyGapsService.recompute', () => {
     scenario.needs[0]!.requested = '120';
     await service.recompute();
     expect(db.rows.filter((row) => row.status === 'OPEN')).toHaveLength(1);
-    expect(db.find(id)).toMatchObject({ gap_qty: '100', version: 2 });
+    expect(db.find(id)).toMatchObject({ gap_qty: '101', version: 2 });
   });
 
   it('expires an OPEN gap once the shortage is gone', async () => {
@@ -330,7 +330,7 @@ describe('SupplyGapsService.recompute', () => {
     const { db, service } = fixtures(scenario);
     await service.recompute();
     expect(db.rows[0]).toMatchObject({ campaign_ids: [CAMP_B, CAMP_A], demand: '120' });
-    expect(db.rows[0]?.draft).toMatchObject({ campaign_id: CAMP_B, items: [{ target_quantity: '120' }] });
+    expect(db.rows[0]?.draft).toMatchObject({ campaign_id: CAMP_B, items: [{ target_quantity: '121' }] });
     expect(db.rows[0]?.reason_codes).toContain('CAMPAIGN_CONTENTION');
   });
 
@@ -378,7 +378,7 @@ describe('SupplyGapsService cooldown after dismissal', () => {
     const scenario = baseScenario();
     const fx = await dismissed(scenario);
     expect(fx.db.rows.find((row) => row.id === fx.gap.id)).toMatchObject({ status: 'DISMISSED', dismissed_reason: 'Đã có nguồn khác' });
-    scenario.needs[0]!.requested = '110'; // gap 90 is below 1.25 x 80
+    scenario.needs[0]!.requested = '110'; // gap 91 is below 1.25 x 81
     await fx.service.recompute();
     expect(fx.db.rows.filter((row) => row.status === 'OPEN')).toHaveLength(0);
   });
@@ -386,11 +386,11 @@ describe('SupplyGapsService cooldown after dismissal', () => {
   it('reopens as a new OPEN row once the gap grew by at least 25 percent', async () => {
     const scenario = baseScenario();
     const fx = await dismissed(scenario);
-    scenario.needs[0]!.requested = '130'; // gap 110 is at least 1.25 x 80
+    scenario.needs[0]!.requested = '130'; // gap 111 is at least 1.25 x 81
     await fx.service.recompute();
     const open = fx.db.rows.filter((row) => row.status === 'OPEN');
     expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({ gap_qty: '110', severity: 'RED' });
+    expect(open[0]).toMatchObject({ gap_qty: '111', severity: 'RED' });
     expect(open[0]?.id).not.toBe(fx.gap.id);
   });
 
@@ -415,7 +415,7 @@ describe('SupplyGapsService.accept', () => {
       title: 'Quyên góp bổ sung Nước uống',
       intake_warehouse_id: W,
       campaign_id: CAMP_A,
-      items: [{ item_id: WATER, target_quantity: '80' }],
+      items: [{ item_id: WATER, target_quantity: '81' }],
     });
     expect(request).toBe(fx.request);
     expect(fx.db.find(gap.id)).toMatchObject({ status: 'ACCEPTED', drive_id: DRIVE_ID, version: 2 });
@@ -539,7 +539,7 @@ describe('SupplyGapQueriesService', () => {
     await expect(coordinatorQueries.list({ status: 'OPEN', limit: 10 }, fx.request)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const gapId = fx.db.rows[0]!.id;
     const page = await queries.list({ status: 'OPEN', limit: 10 }, fx.request);
-    expect(page).toMatchObject({ more: false, items: [expect.objectContaining({ id: gapId, severity: 'RED', demand: '100', gap_qty: '80' })] });
+    expect(page).toMatchObject({ more: false, items: [expect.objectContaining({ id: gapId, severity: 'RED', demand: '100', gap_qty: '81' })] });
     const [item] = (page as { items: Array<{ reasons: Array<{ code: string; message: string }> }> }).items;
     expect(item?.reasons[0]).toMatchObject({ code: 'DEMAND_EXCEEDS_SUPPLY' });
     expect(item?.reasons[0]?.message).toContain('hàng đang về');
@@ -579,7 +579,7 @@ describe('SupplyGapsService.approve', () => {
     await expect(fx.service.approve(fx.db.rows[0]!.id, { expected_version: 1 }, fx.request))
       .rejects.toMatchObject({ status: 409, code: 'SUPPLY_GAP_STALE',
         userMessage: 'Số liệu đã thay đổi, vui lòng xem lại đề xuất.',
-        details: { gap: { version: 2, plan: { transfer_qty: '61' } } } });
+        details: { gap: { version: 2, plan: { transfer_qty: '60' } } } });
     expect(fx.drives.createInTransaction).not.toHaveBeenCalled();
   });
 
@@ -609,7 +609,7 @@ describe('SupplyGapsService.approve', () => {
     }) };
     const queries = new SupplyGapQueriesService(fx.dataSource as never, sessions as never);
     await expect(queries.detail(fx.db.rows[0]!.id, fx.request)).resolves.toMatchObject({
-      backup_warehouse_ids: [], plan: { chosen_source_id: null, candidates: [], transfer_qty: '60', drive_qty: '20' },
+      backup_warehouse_ids: [], plan: { chosen_source_id: null, candidates: [], transfer_qty: '59', drive_qty: '22' },
     });
   });
 

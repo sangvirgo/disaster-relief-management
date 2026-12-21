@@ -17,6 +17,7 @@ const REOPEN_GROWTH_NUMERATOR = 125n;
 const REOPEN_GROWTH_DENOMINATOR = 100n;
 
 export interface ItemScale {
+  reserveFloor?: bigint;
   item_id: string;
   scale: number;
   name: string;
@@ -158,7 +159,7 @@ export function calculateWarehouseGaps(input: WarehouseGapInput): WarehouseGapRe
       .reduce((total, pledge) => total + positive(pledge.remaining), 0n);
     const position = calculatePosition(
       available, pledged, input.transfers?.get(itemId) ?? 0n, demand, input.consumption?.get(itemId) ?? 0n,
-      input.in_season ?? false, input.policy ?? DEFAULT_POLICY,
+      input.in_season ?? false, input.policy ?? DEFAULT_POLICY, item.reserveFloor,
     );
     positions.set(itemId, position);
     const { severity, position: supply, quantity: gap } = position;

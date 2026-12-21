@@ -31,7 +31,20 @@ export async function sourceLocations(db: Queryable, destination: string): Promi
   `, [destination]) as Promise<SourceLocation[]>;
 }
 
-interface NeedRow {
+// Whole catalog units, independent of display names. Never apply a bottle count to litres.
+const reserveByTypeAndUnit = new Map([
+  ['NUOC_UONG:CHAI', 100], ['QUAN_AO:CAI', 30], ['LUONG_THUC:GOI', 100],
+  ['CHAN_MEN:CAI', 20], ['Y_TE:CAI', 10],
+]);
+
+type CatalogUnit = { item_type_code: string; unit_code: string };
+
+export function reserveFloor(item: CatalogUnit, scale: number): bigint {
+  const units = reserveByTypeAndUnit.get(item.item_type_code + ':' + item.unit_code) ?? 1;
+  return quantityUnits(String(units), scale);
+}
+
+interface NeedRow extends CatalogUnit {
   campaign_id: string;
   item_id: string;
   source: NeedSource;
@@ -40,7 +53,7 @@ interface NeedRow {
   scale: number | string;
 }
 
-interface StockRow {
+interface StockRow extends CatalogUnit {
   warehouse_id: string;
   item_id: string;
   on_hand: string;
@@ -75,7 +88,7 @@ export async function loadWarehouseInput(
            GREATEST(CASE WHEN pc.campaign_id IS NOT NULL THEN rn.requested_quantity-
              COALESCE((SELECT SUM(c.quantity-c.released_quantity) FROM commitment c WHERE c.relief_need_id=rn.id),0) END,
              sf.quantity,0)::text AS requested,
-           i.name AS item_name,u.scale
+           i.name AS item_name,i.item_type_code,i.unit_code,u.scale
       FROM relief_need rn JOIN fulfillment_cycle fc ON fc.id=rn.cycle_id
       JOIN item i ON i.id=rn.item_id JOIN unit u ON u.code=i.unit_code
       LEFT JOIN primary_campaign pc ON pc.campaign_id=fc.campaign_id
@@ -87,12 +100,12 @@ export async function loadWarehouseInput(
   const items = new Map<string, ItemScale>();
   const needs: NeedFact[] = needRows.map(row => {
     const scale = Number(row.scale);
-    items.set(row.item_id, { item_id: row.item_id, scale, name: row.item_name });
+    items.set(row.item_id, { item_id: row.item_id, scale, reserveFloor: reserveFloor(row, scale), name: row.item_name });
     return { campaign_id: row.campaign_id, item_id: row.item_id, source: row.source,
       requested: quantityUnits(row.requested, scale), committed: 0n };
   });
   const stockRows = await manager.query(`
-    SELECT b.warehouse_id,b.item_id,b.on_hand::text,b.reserved::text,i.name,u.scale,
+    SELECT b.warehouse_id,b.item_id,b.on_hand::text,b.reserved::text,i.name,i.item_type_code,i.unit_code,u.scale,
            GREATEST(0,COALESCE((SELECT -SUM(m.delta_on_hand) FROM stock_movement m
               WHERE m.balance_id=b.id AND m.movement_type IN ('ISSUE','RETURN')
                 AND m.created_at >= $3::timestamptz - ($4::int * interval '1 day')
@@ -103,7 +116,7 @@ export async function loadWarehouseInput(
   const consumption = new Map<string, bigint>();
   for (const row of stockRows) {
     const scale = Number(row.scale);
-    items.set(row.item_id, { item_id: row.item_id, scale, name: row.name });
+    items.set(row.item_id, { item_id: row.item_id, scale, reserveFloor: reserveFloor(row, scale), name: row.name });
     consumption.set(row.item_id, quantityUnits(row.consumption, scale));
   }
   const itemIds = [...items.keys()];

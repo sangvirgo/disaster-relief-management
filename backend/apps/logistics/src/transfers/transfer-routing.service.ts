@@ -106,7 +106,7 @@ export class TransferRoutingService {
       const capped: Record<string, string> = {};
       for (const [itemId, available] of Object.entries(row.stock)) {
         const scale = input.items.find(item => item.item_id === itemId)?.scale ?? 3;
-        const spare = positions.get(itemId)?.spare ?? quantityUnits(available, scale);
+        const spare = positions.get(itemId)?.spare ?? 0n;
         const free = quantityUnits(available, scale);
         const give = spare < free ? spare : free;
         if (give > 0n) capped[itemId] = decimalFromUnits(give, scale);

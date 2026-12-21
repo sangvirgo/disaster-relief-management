@@ -1,3 +1,4 @@
+import { reserveFloor } from '../src/supply-gaps/replenishment-input';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { calculatePosition, DEFAULT_POLICY, rankReplenishmentSources, splitReplenishment } from '../src/supply-gaps/replenishment';
@@ -7,6 +8,18 @@ const position = (a: bigint, i: bigint, d: bigint, history: bigint, season = tru
   calculatePosition(a, 0n, i, d, history, season, DEFAULT_POLICY);
 
 describe('max-min replenishment', () => {
+  it('preserves the floor without history and stops at the exact boundary', () => {
+    const floor = reserveFloor({ item_type_code: 'NUOC_UONG', unit_code: 'CHAI' }, 0);
+    const stock = (available: bigint, consumption = 0n, demand = 0n) =>
+      calculatePosition(available, 0n, 0n, demand, consumption, false, DEFAULT_POLICY, floor);
+    expect(stock(300n)).toMatchObject({ min: 100n, max: 100n, spare: 200n, has_history: false });
+    expect(stock(100n)).toMatchObject({ spare: 0n, severity: null });
+    expect(stock(99n)).toMatchObject({ quantity: 1n, severity: 'YELLOW', spare: -1n });
+    expect(stock(300n, 600n, 30n)).toMatchObject({ min: 140n, max: 280n, spare: 130n });
+    expect(stock(300n, 30n, 20n).spare).toBe(180n);
+    expect(reserveFloor({ item_type_code: 'NUOC_UONG', unit_code: 'LIT' }, 3)).toBe(1000n);
+  });
+
   it('orders to maximum and separates urgent demand from the buffer', () => {
     expect(position(150n, 0n, 500n, 600n)).toMatchObject({
       min: 210n, max: 420n, severity: 'RED', quantity: 770n, urgent: 350n, buffer: 420n,

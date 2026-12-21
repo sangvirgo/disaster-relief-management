@@ -18,19 +18,21 @@ export function positive(units: bigint): bigint {
 
 export function calculatePosition(
   available: bigint, pledges: bigint, transfers: bigint, demand: bigint, consumption: bigint,
-  inSeason: boolean, policy: ReplenishmentPolicy,
+  inSeason: boolean, policy: ReplenishmentPolicy, floor = 0n,
 ) {
   const factor = inSeason ? policy.season_factor : '1.00';
   const numerator = positive(consumption) * quantityUnits(factor, 2);
   const denominator = 100n * BigInt(policy.history_days);
   const level = (days: number) => (numerator * BigInt(days) + denominator - 1n) / denominator;
-  const min = level(policy.min_days);
-  const max = level(policy.max_days);
+  const minimum = level(policy.min_days);
+  const maximum = level(policy.max_days);
+  const min = minimum > floor ? minimum : floor;
+  const max = maximum > min ? maximum : min;
   const position = available + pledges + transfers;
   const has_history = numerator > 0n;
   const urgent = positive(demand - position);
   const quantity = positive(demand + max - position);
-  const severity = urgent > 0n ? 'RED' : has_history && position - demand < min ? 'YELLOW' : null;
+  const severity = urgent > 0n ? 'RED' : position - demand < min ? 'YELLOW' : null;
   return {
     available, pledges, transfers, demand, consumption: positive(consumption), min, max, position,
     quantity, urgent, buffer: quantity - urgent, has_history, factor, in_season: inSeason,

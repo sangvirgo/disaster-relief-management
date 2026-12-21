@@ -69,8 +69,8 @@ export function ReplenishmentDetails({ gap }: { gap: SupplyGap }) {
       <div><dt>Vị thế tồn kho</dt><dd>{qty(p.available)} khả dụng + {qty(p.incoming)} đang về = {qty(p.stock_position)}</dd></div>
       <div><dt>Tiêu thụ ròng</dt><dd>{qty(p.amc_total)} trong {rules.history_days} ngày{p.has_history ? '' : ' · Chưa có lịch sử tiêu thụ'}</dd></div>
       <div><dt>Hệ số mùa lũ áp dụng</dt><dd>{qty(p.factor)} · {p.in_season ? 'Đang hoặc sắp vào mùa lũ' : 'Ngoài mùa lũ'} · Tham số {qty(rules.season_factor)}</dd></div>
-      <div><dt>Tồn tối thiểu</dt><dd>Làm tròn lên ({qty(p.amc_total)} × {qty(p.factor)} × {rules.min_days} ÷ {rules.history_days}) = {qty(p.min)}</dd></div>
-      <div><dt>Tồn tối đa</dt><dd>Làm tròn lên ({qty(p.amc_total)} × {qty(p.factor)} × {rules.max_days} ÷ {rules.history_days}) = {qty(p.max)}</dd></div>
+      <div><dt>Tồn tối thiểu</dt><dd>{qty(p.min)} · Lấy mức cao hơn giữa dự trữ mặc định và nhu cầu {rules.min_days} ngày</dd></div>
+      <div><dt>Tồn tối đa</dt><dd>{qty(p.max)} · Nhu cầu {rules.max_days} ngày, ít nhất bằng tồn tối thiểu</dd></div>
       <div><dt>Cần bổ sung</dt><dd>Tối đa (0, {qty(p.demand)} + {qty(p.max)} − {qty(p.stock_position)}) = {qty(p.quantity)}</dd></div>
       <div><dt>Cần ngay và dự trữ</dt><dd>{qty(p.urgent)} + {qty(p.buffer)}</dd></div>
       <div><dt>Mức cảnh báo</dt><dd>{gap.severity === 'RED'
