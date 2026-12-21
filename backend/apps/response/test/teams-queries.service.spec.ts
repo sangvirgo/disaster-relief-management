@@ -98,7 +98,7 @@ describe('TeamsQueriesService', () => {
     expect(values).toContainEqual([memberId]);
   });
 
-  it('falls back to team name and contact search when Identity user search fails', async () => {
+  it('falls back to team name, plate and contact search when Identity user search fails', async () => {
     const { service, query, searchActiveUsers } = fixture('ADMIN', async () => {
       throw new Error('identity unavailable');
     });
@@ -107,7 +107,7 @@ describe('TeamsQueriesService', () => {
 
     expect(searchActiveUsers).toHaveBeenCalledWith('Lệ Thủy', undefined, 100);
     const [sql] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain("t.name ILIKE $2 ESCAPE '!' OR t.external_contact_note ILIKE $2 ESCAPE '!'");
+    expect(sql).toContain("t.name ILIKE $2 ESCAPE '!' OR t.vehicle_plate ILIKE $2 ESCAPE '!' OR t.external_contact_note ILIKE $2 ESCAPE '!'");
     expect(sql).not.toContain('ANY(');
   });
 

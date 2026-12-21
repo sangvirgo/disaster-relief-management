@@ -12,6 +12,7 @@ export interface TeamRow extends Record<string, unknown> {
   created_at: Date | string;
   cursor_id?: string;
   external_contact_note?: string | null;
+  vehicle_plate?: string | null;
   contact_phone?: string | null;
   leader_phone?: string | null;
   has_leader?: boolean;
@@ -45,6 +46,7 @@ export function teamView(
     id: row.id,
     name: row.name,
     kind: row.team_kind,
+    vehicle_plate: row.vehicle_plate ?? null,
     reporting_mode: row.reporting_mode,
     availability: row.availability,
     status: row.status,

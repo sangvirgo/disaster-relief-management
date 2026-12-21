@@ -1,3 +1,4 @@
+import { TeamPlateForm } from '../TeamPlateForm';
 import { useVisibleRefresh } from '../../api/useVisibleRefresh';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { Button } from '../../components/ui/Button';
@@ -73,6 +74,7 @@ type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
 };
 type Team = {
+  vehicle_plate?: string | null;
   id: string;
   name: string;
   version: number;
@@ -1161,12 +1163,14 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     <div className="volunteer-team-overview">
                       <dl className="volunteer-team-facts">
                         <div><dt>Tình trạng nhiệm vụ</dt><dd>{selectedTeam.busy ? 'Đang có nhiệm vụ' : 'Không có nhiệm vụ đang hoạt động'}</dd></div>
+                        <div><dt>Biển số xe</dt><dd>{selectedTeam.vehicle_plate || 'Chưa nhập'}</dd></div>
                         <div><dt>Chế độ báo cáo</dt><dd>{label(selectedTeam.reporting_mode)}</dd></div>
                         <div><dt>Trạng thái hồ sơ</dt><dd>{selectedTeam.status === 'ACTIVE' ? 'Đang hoạt động' : label(selectedTeam.status)}</dd></div>
                         <div><dt>Vị trí gần nhất</dt><dd>{selectedTeamAddress}{selectedTeam.position && <small style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Cập nhật {positionAge(selectedTeam.position.age_s)} trước · {label(selectedTeam.position.source)}</small>}</dd></div>
                       </dl>
                       <div className="volunteer-team-skills">
                         {selectedTeamCanBeManaged ? <>
+                          <TeamPlateForm team={selectedTeam} version={selectedTeam.version} refresh={refreshAll} />
                           {teamSkillsError && <p className="notice error" role="alert">{teamSkillsError} <button type="button" className="button secondary" onClick={refreshAll}>Thử lại</button></p>}
                           <TeamSkillsForm key={`skills-${selectedTeam.id}-${selectedTeam.version}`} teamId={selectedTeam.id} version={selectedTeam.version} current={selectedTeam.skills} skills={teamSkillsCatalog}
                             onSuccess={() => { toast.success('Đã cập nhật kỹ năng của đội.'); refreshAll(); }} />

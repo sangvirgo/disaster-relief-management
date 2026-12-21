@@ -1,3 +1,4 @@
+import { TeamPlateForm } from '../TeamPlateForm';
 import { normalizeTeamPhone, validTeamPhone } from '../teams/teamPhone';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { Tabs } from '../../components/ui/Tabs';
@@ -26,6 +27,7 @@ import { ListFilters } from '../../components/ui/ListFilters';
 const ignoreManageChange = () => {};
 
 type Team = {
+  vehicle_plate?: string | null;
   id: string; name: string; availability: string; status: string; version: number; skills: string[];
   kind?: string; reporting_mode?: string; external_contact_note?: string | null; contact_phone?: string | null;
   has_leader?: boolean; leader_phone?: string | null;
@@ -51,6 +53,7 @@ function TeamFacts({ team }: { team: Team }) {
         {team.position?.source && <small>{POSITION_SOURCE[team.position.source] ?? 'Nguồn khác'}{team.position.accuracy_m ? ` · sai số ~${Math.round(team.position.accuracy_m)} m` : ''}</small>}
       </dd></div>
       {team.external_contact_note && <div className="team-facts__wide"><dt>Đầu mối liên lạc</dt><dd>{team.external_contact_note}</dd></div>}
+      <div><dt>Biển số xe</dt><dd>{team.vehicle_plate || 'Chưa nhập'}</dd></div>
       <div><dt>Số điện thoại đội</dt><dd>{team.contact_phone ? <a href={`tel:${team.contact_phone}`}>{team.contact_phone}</a> : <span className="field-error">Chưa có số điện thoại</span>}</dd></div>
     </dl>
   </section>;
@@ -113,7 +116,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
   return <div className="admin-team-management">
     <Card id="coordinator-team-list" className="coordinator-team-list-card">
       <ListFilters search={search} onSearch={(value) => { setSearch(value); closeDetail(); }} searchLabel="Tìm đội theo tên, đầu mối hoặc thành viên"
-        searchPlaceholder="Tên đội, đầu mối liên hệ hoặc tên/tài khoản thành viên" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
+        searchPlaceholder="Tên đội, biển số, đầu mối liên hệ hoặc tên/tài khoản thành viên" status={status} onStatus={(value) => { setStatus(value); closeDetail(); }}
         statusLabel="Trạng thái đội" statuses={[['ACTIVE', 'Đang hoạt động'], ['INACTIVE', 'Ngừng sử dụng']]} loading={loading}
         extraActive={Boolean(mode)} onClear={() => setMode('')}
         actions={<>
@@ -133,7 +136,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 1, 3, 5]} className="team-table">
         <thead><tr><th scope="col">Tên đội</th><th scope="col">Tình trạng</th><th scope="col">Vị trí</th><th scope="col">Số điện thoại</th><th scope="col">Kỹ năng</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
-          <th scope="row">{team.name}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
+          <th scope="row">{team.name}{team.vehicle_plate && <small>{team.vehicle_plate}</small>}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
           <td><span className={`team-status-dot${team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? ' is-inactive' : ''}`} />{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}</td>
           <td>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</td>
           <td>{(team.contact_phone || team.leader_phone) ? <a href={`tel:${team.contact_phone || team.leader_phone}`}>{team.contact_phone || team.leader_phone}</a> : 'Chưa có số'}</td>
@@ -169,6 +172,7 @@ export function CoordinatorTeams({ user }: { user: Me }) {
           ...(values.availability !== selected.availability ? { availability: values.availability } : {}),
         }),
       }} onSuccess={refresh} onStale={refresh} />}
+      {(isAdmin || (external && canManageExternal)) && <TeamPlateForm team={selected} version={selectedTeamVersion} refresh={refresh} />}
       {(external ? isAdmin || canManageExternal : isAdmin && !selected.leader_phone) && <CommandForm key={`contact-${selected.id}-${selectedTeamVersion}`} spec={{
         title: 'Số điện thoại đội cứu hộ', successMessage: 'Đã cập nhật số điện thoại của đội.', service: 'response',
         path: `/teams/${selected.id}`, method: 'PATCH', version: selectedTeamVersion,

@@ -228,7 +228,7 @@ type Detail = QueueItem & {
   evidence?: { items: { id: string; state: string; size_bytes: number; detected_mime?: string; created_at: string }[] };
 };
 type Candidate = {
-  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; external_contact_note?: string | null; contact_phone?: string | null };
+  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; vehicle_plate?: string | null; external_contact_note?: string | null; contact_phone?: string | null };
   distance_m: number | null;
   position_age_s: number | null;
   recent_missions_24h: number;
@@ -1250,7 +1250,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     }))
     : [...rankedCandidates, ...waiting]
       .filter(({ team }) => teamFilter === 'all' || team.reporting_mode === teamFilter)
-      .filter(({ team }) => [team.name, team.external_contact_note, team.contact_phone].some(
+      .filter(({ team }) => [team.name, team.vehicle_plate, team.external_contact_note, team.contact_phone].some(
         value => value?.toLocaleLowerCase('vi-VN').includes(teamSearch.trim().toLocaleLowerCase('vi-VN')),
       ));
   useEffect(() => {
@@ -2096,6 +2096,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
+                        {candidate.team.vehicle_plate && <small>Biển số xe {candidate.team.vehicle_plate}</small>}
                         <small>{candidate.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống · tự lo vật tư' : 'Đội dùng ứng dụng'}</small>
                         {!candidate.leader_phone && <TeamPhone phone={candidate.team.contact_phone} />}
                         {candidate.declined_for_request && <small className="dispatch-team-warning">{routePick?.groupIds

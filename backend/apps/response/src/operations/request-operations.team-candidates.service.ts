@@ -72,7 +72,7 @@ export class RequestOperationsTeamCandidatesService {
              ON m.request_id=r.id AND m.work_cycle=r.work_cycle
           WHERE r.id=ANY($3::uuid[]) AND m.parent_status='DECLINED'
        ), eligible AS (
-         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
+         SELECT t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,${teamPhoneSql()} AS contact_phone,t.availability,t.status,
                 t.version,t.created_at,leader.user_id AS leader_id,leader.leader_phone,
                 COALESCE((SELECT array_agg(ts.skill_code ORDER BY ts.skill_code) FROM team_skill ts WHERE ts.team_id=t.id),ARRAY[]::text[]) AS skills,
                 floor(extract(epoch FROM (q.query_time-p.captured_at)))::int AS position_age_s,
@@ -122,7 +122,7 @@ export class RequestOperationsTeamCandidatesService {
                                AND NOT EXISTS (SELECT 1 FROM team_skill ts
                                                 WHERE ts.team_id=t.id AND ts.skill_code=required.skill_code))
        )
-       SELECT id,name,team_kind,reporting_mode,external_contact_note,contact_phone,availability,status,version,created_at,
+       SELECT id,name,team_kind,reporting_mode,external_contact_note,vehicle_plate,contact_phone,availability,status,version,created_at,
               skills,position_age_s,position_accuracy_m,position_source,longitude,latitude,distance_m,recent_missions_24h,recent_missions_7d,recent_history,leader_id,leader_phone,
               declined_for_request
          FROM eligible

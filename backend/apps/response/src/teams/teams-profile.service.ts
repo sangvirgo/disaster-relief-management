@@ -37,6 +37,7 @@ function auditState(team: TeamRow): Record<string, unknown> {
     version: Number(team.version),
     skills: team.skills ?? [],
     external_contact_note: team.external_contact_note ?? null,
+    vehicle_plate: team.vehicle_plate ?? null,
     contact_phone: team.contact_phone ?? null,
     leader_phone_configured: Boolean(team.leader_phone),
   };
@@ -81,9 +82,9 @@ export class TeamsProfileService {
         await assertUniqueName(manager, 'rescue_team', name, 'TEAM_NAME_TAKEN');
         const inserted = await manager.query(
           `INSERT INTO rescue_team
-             (name,team_kind,reporting_mode,external_contact_note,contact_phone)
-           VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-          [name, dto.team_kind, dto.reporting_mode, dto.external_contact_note ?? null, dto.contact_phone ?? null],
+             (name,team_kind,reporting_mode,external_contact_note,contact_phone,vehicle_plate)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+          [name, dto.team_kind, dto.reporting_mode, dto.external_contact_note ?? null, dto.contact_phone ?? null, dto.vehicle_plate ?? null],
         ) as Array<{ id: string }>;
         const teamId = inserted[0]?.id;
         if (!teamId) throw new AppError('INTERNAL_ERROR', { status: 500 });
@@ -114,7 +115,7 @@ export class TeamsProfileService {
     if (!current) throw new AppError('NOT_FOUND', { status: 404 });
     await this.assertCanManage(current, session);
     if (dto.name === undefined && dto.skill_codes === undefined && dto.availability === undefined && dto.status === undefined &&
-        dto.external_contact_note === undefined && dto.contact_phone === undefined && dto.leader_phone === undefined) {
+        dto.external_contact_note === undefined && dto.contact_phone === undefined && dto.leader_phone === undefined && dto.vehicle_plate === undefined) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
     const name = dto.name === undefined ? undefined : cleanName(dto.name);
@@ -161,12 +162,14 @@ export class TeamsProfileService {
           `UPDATE rescue_team
               SET name=COALESCE($3,name),availability=COALESCE($4,availability),
                   status=COALESCE($5,status),external_contact_note=COALESCE($6,external_contact_note),
-                  contact_phone=CASE WHEN $7 THEN $8 ELSE contact_phone END,version=version+1
+                  contact_phone=CASE WHEN $7 THEN $8 ELSE contact_phone END,
+                  vehicle_plate=CASE WHEN $9 THEN $10 ELSE vehicle_plate END,version=version+1
             WHERE id=$1 AND version=$2
             RETURNING id`,
           [teamId, dto.expected_version, name ?? null, dto.availability ?? null, dto.status ?? null,
             dto.external_contact_note === undefined ? null : dto.external_contact_note.trim(),
-            dto.contact_phone !== undefined, dto.contact_phone ?? null],
+            dto.contact_phone !== undefined, dto.contact_phone ?? null,
+            dto.vehicle_plate !== undefined, dto.vehicle_plate ?? null],
         ) as [Array<{ id: string }>, number];
         if (!updated[0]) throw new AppError('VERSION_CONFLICT', { status: 409, details: { current_version: Number(row.version) } });
         if (dto.leader_phone !== undefined) {

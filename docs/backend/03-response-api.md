@@ -103,6 +103,8 @@ Request error codes (messages in [07-error-catalog.md](07-error-catalog.md)): `S
 
 ## 3. Teams, positions and candidate selection
 
+FR-TEAM-01 / UC-18. Both reporting modes support one optional primary `vehicle_plate` on team creation and profile updates. Omit it to preserve the value on PATCH or send null to clear it. The server trims and uppercases letters, accepts 2–20 characters (ASCII letters, digits, spaces, dots and hyphens), requires a digit and alphanumeric ends. Team lists, details and dispatch candidates include the plate. Team search accepts plate fragments. The plate is for identification only and grants no pickup rights.
+
 System administrators may read and manage team profiles, leaders, members, and skill codes across organizations through `TEAM_READ` and `TEAM_MANAGE_ANY`. This is for team setup; it does not grant request detail or mission assignment. APP leader eligibility and team-state/version guards remain enforced.
 
 | Method & path | Perm | Behaviour |

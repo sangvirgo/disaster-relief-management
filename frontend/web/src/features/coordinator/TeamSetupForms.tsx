@@ -118,6 +118,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
   const [leaderId, setLeaderId] = useState('');
   const leaders = useLeaderCandidates(!externalOnly);
   const [contactNote, setContactNote] = useState('');
+  const [plate, setPlate] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -132,6 +133,7 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     if (!pending.current) pending.current = { key: newCommandKey(), body: {
       name: name.trim().normalize('NFC'),
       team_kind: teamKind, reporting_mode: reportingMode, skill_codes: [...selectedSkills].sort(),
+      vehicle_plate: plate.trim().toUpperCase() || null,
       ...(contactPhone.trim() ? { contact_phone: normalizeTeamPhone(contactPhone) } : {}),
       ...(reportingMode === 'APP' ? { leader_user_id: leaderId } : { external_contact_note: contactNote.trim().normalize('NFC') }),
     } };
@@ -156,6 +158,8 @@ export function TeamCreateForm({ skills, onSuccess, externalOnly = false }: {
     <h3>{externalOnly ? 'Thêm đội ngoài hệ thống' : 'Tạo đội cứu hộ'}</h3>
     {externalOnly && <p>Đội liên lạc qua điện thoại, bộ đàm hoặc trực tiếp. Điều phối viên ghi vị trí và tiến độ thay đội.</p>}
     <label>Tên đội *<input required maxLength={200} value={name} onChange={(e) => { setName(e.target.value); changed(); }} />{fieldError('name') && <small className="field-error">{fieldError('name')}</small>}</label>
+    <label>Biển số xe<input maxLength={20} placeholder="43A-123.45" value={plate} onChange={(e) => { setPlate(e.target.value); changed(); }} />
+      {fieldError('vehicle_plate') && <small className="field-error">{fieldError('vehicle_plate')}</small>}</label>
     <label>Loại đội *<Dropdown value={teamKind} onChange={(e) => { setTeamKind(e.target.value); changed(); }}><option value="VOLUNTEER">Tình nguyện</option>
       <option value="MILITARY">Lực lượng vũ trang</option><option value="GOVERNMENT">Cơ quan nhà nước</option><option value="OTHER">Khác</option></Dropdown></label>
     {!externalOnly && <label>Chế độ báo cáo *<Dropdown value={reportingMode} onChange={(e) => { setReportingMode(e.target.value); changed(); }}><option value="APP">Qua ứng dụng</option>

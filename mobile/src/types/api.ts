@@ -457,6 +457,7 @@ export interface RescueTeam {
   availability: 'AVAILABLE' | 'UNAVAILABLE';
   status: 'ACTIVE' | 'INACTIVE';
   kind: 'VOLUNTEER' | 'MILITARY' | 'GOVERNMENT' | 'OTHER';
+  vehicle_plate?: string | null;
   reporting_mode: 'APP' | 'COORDINATOR';
   skills: string[];
   position: TeamPositionSummary | null;

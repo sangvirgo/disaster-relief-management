@@ -12,6 +12,7 @@ const dateTime = string('date-time');
 const id = uuid();
 const version = integer();
 const reporterOutcome = { type: 'string', enum: ['SENT_BY_MISTAKE', 'SAFE'] };
+const vehiclePlate = { anyOf: [{ type: 'string', maxLength: 20, pattern: '^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$' }, { type: 'null' }] };
 const teamContactPhone = { anyOf: [{ type: 'string', pattern: '^[+]?[0-9]{8,15}$' }, { type: 'null' }] };
 const quantity = { type: 'string', description: 'Decimal quantity encoded as a string and validated against the unit scale.' };
 const aliasList = { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 60 } };
@@ -41,6 +42,7 @@ const teamViewSchema = object({
   busy: { ...boolean(), description: 'Whether the team has an offered or active mission.' },
   skills: array(text),
   external_contact_note: { anyOf: [text, { type: 'null' }], description: 'Contact point of a coordinator-reported team; returned only to coordinators.' },
+  vehicle_plate: vehiclePlate,
   contact_phone: { ...teamContactPhone, description: 'Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance.' },
   leader_phone: { ...teamContactPhone, description: 'Dispatch phone for the current roster leader, returned on team management views to authorized managers.' },
   has_leader: { ...boolean(), description: 'Whether the team has a current roster leader.' },
@@ -619,7 +621,7 @@ const responseDetails = {
   },
   responseTeamsCreate: {
     description: 'TEAM_MANAGE_ANY may create teams. TEAM_MANAGE_EXTERNAL at SYSTEM scope may create only COORDINATOR-mode teams without leader_user_id; contact is mandatory. No roster management is granted.',
-    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, contact_phone: teamContactPhone, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
+    request: request(object({ name: text, team_kind: text, reporting_mode: { type: 'string', enum: ['APP', 'COORDINATOR'] }, leader_user_id: id, external_contact_note: text, vehicle_plate: vehiclePlate, contact_phone: teamContactPhone, skill_codes: array(text) }, ['name', 'team_kind', 'reporting_mode', 'skill_codes'])),
     response: response(teamViewSchema),
   },
   responseTeamsDetail: {
@@ -627,7 +629,7 @@ const responseDetails = {
   },
   responseTeamsUpdate: {
     description: 'TEAM_MANAGE_EXTERNAL at SYSTEM scope manages only COORDINATOR teams. Status and contact changes are restricted to external-team managers or TEAM_MANAGE_ANY. INACTIVE archives the team without deleting history; any active mission blocks a status change. Version and idempotency guards apply.',
-    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, contact_phone: teamContactPhone, leader_phone: teamContactPhone }, ['expected_version'])),
+    request: request(object({ expected_version: version, name: text, skill_codes: array(text), availability: text, status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] }, external_contact_note: { type: 'string', minLength: 1, maxLength: 1000 }, vehicle_plate: vehiclePlate, contact_phone: teamContactPhone, leader_phone: teamContactPhone }, ['expected_version'])),
     response: response(teamViewSchema),
   },
   responseTeamsListMembers: {

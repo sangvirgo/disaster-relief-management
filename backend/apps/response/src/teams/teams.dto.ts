@@ -79,6 +79,10 @@ export class CreateTeamDto {
   @IsOptional() @IsString() @Matches(teamPhonePattern)
   declare contact_phone?: string | null;
 
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
+  @IsOptional() @IsString() @MaxLength(20) @Matches(/^(?=.*[0-9])[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$/u)
+  declare vehicle_plate?: string | null;
+
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ArrayUnique() @Matches(skillCodePattern, { each: true })
   declare skill_codes?: string[];
 }
@@ -104,6 +108,10 @@ export class UpdateTeamDto {
 
   @IsOptional() @IsString() @Matches(teamPhonePattern)
   declare contact_phone?: string | null;
+
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
+  @IsOptional() @IsString() @MaxLength(20) @Matches(/^(?=.*[0-9])[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$/u)
+  declare vehicle_plate?: string | null;
 
   @IsOptional() @IsString() @Matches(teamPhonePattern)
   declare leader_phone?: string | null;

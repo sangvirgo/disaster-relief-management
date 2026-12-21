@@ -7387,6 +7387,7 @@ export interface operations {
                             skills: string[];
                             /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                             external_contact_note?: string | null;
+                            vehicle_plate?: string | null;
                             /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                             contact_phone?: string | null;
                             /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
@@ -7461,6 +7462,7 @@ export interface operations {
                     /** Format: uuid */
                     leader_user_id?: string;
                     external_contact_note?: string;
+                    vehicle_plate?: string | null;
                     contact_phone?: string | null;
                     skill_codes: string[];
                 };
@@ -7490,6 +7492,7 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        vehicle_plate?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
@@ -7574,6 +7577,7 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        vehicle_plate?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
@@ -7634,6 +7638,7 @@ export interface operations {
                     /** @enum {string} */
                     status?: "ACTIVE" | "INACTIVE";
                     external_contact_note?: string;
+                    vehicle_plate?: string | null;
                     contact_phone?: string | null;
                     leader_phone?: string | null;
                 };
@@ -7663,6 +7668,7 @@ export interface operations {
                         skills: string[];
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
+                        vehicle_plate?: string | null;
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */

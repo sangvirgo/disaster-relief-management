@@ -83,6 +83,7 @@ export const TeamDashboardScreen: React.FC = () => {
   const [teamSkills, setTeamSkills] = useState<TeamSkillOption[]>([]);
   const [membershipRole, setMembershipRole] = useState<TeamMembershipRole>('UNKNOWN');
   const [showTeamProfileModal, setShowTeamProfileModal] = useState(false);
+  const [plate, setPlate] = useState('');
   const [teamNameDraft, setTeamNameDraft] = useState('');
   const [teamSkillDraft, setTeamSkillDraft] = useState<string[]>([]);
   const [teamSkillsChanged, setTeamSkillsChanged] = useState(false);
@@ -327,6 +328,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
   const openTeamProfileEditor = () => {
     if (!team || !isTeamLeader) return;
+    setPlate(team.vehicle_plate ?? '');
     setTeamNameDraft(team.name);
     setTeamSkillDraft([...team.skills]);
     setTeamSkillsChanged(false);
@@ -357,6 +359,7 @@ export const TeamDashboardScreen: React.FC = () => {
     try {
       const updated = await ResponseApi.updateTeamProfile(team.id, team.version, {
         name,
+        vehicle_plate: plate.trim().toUpperCase() || null,
         ...(teamSkillsChanged ? { skill_codes: teamSkillDraft } : {}),
       });
       setTeam(updated);
@@ -364,7 +367,7 @@ export const TeamDashboardScreen: React.FC = () => {
       setTeamSkillDraft([...updated.skills]);
       setTeamSkillsChanged(false);
       setShowTeamProfileModal(false);
-      Alert.alert('Đã lưu hồ sơ đội', 'Tên đội và kỹ năng chuyên môn đã được cập nhật.');
+      Alert.alert('Đã lưu hồ sơ đội', 'Thông tin đội đã được cập nhật.');
     } catch (err: any) {
       if (isApiErrorCode(err, 'VERSION_CONFLICT')) {
         await loadTeamData();
@@ -586,6 +589,7 @@ export const TeamDashboardScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.teamPlainTitle}>{team.name}</Text>
+            <Text>Biển số xe {team.vehicle_plate || 'chưa nhập'}</Text>
             <Text style={styles.teamPlainSub}>
               Lực lượng: {RESCUE_TEAM_KIND_LABELS[team.kind] || 'Lực lượng cứu hộ'}
             </Text>
@@ -854,6 +858,15 @@ export const TeamDashboardScreen: React.FC = () => {
                 placeholder="Nhập tên đội"
                 placeholderTextColor={THEME.colors.text.muted}
                 maxLength={200}
+                editable={!isSavingTeamProfile}
+              />
+              <CompactTextInput
+                label="Biển số xe"
+                style={styles.modalInput}
+                value={plate}
+                onChangeText={setPlate}
+                placeholder="43A-123.45"
+                maxLength={20}
                 editable={!isSavingTeamProfile}
               />
               <Text style={styles.skillPickerHeading}>KỸ NĂNG CHUYÊN MÔN</Text>

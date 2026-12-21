@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { CreateTeamDto, UpdateTeamDto } from '../src/teams/teams.dto';
 import { describe, expect, it, jest } from '@jest/globals';
 import type { DataSource, EntityManager } from 'typeorm';
 import type { IdempotencyService } from '@c48/technical/idempotency/idempotency';
@@ -63,6 +66,27 @@ function fixture(activeMissions: unknown[] = [], currentTeam: TeamRow = team, ro
 }
 
 describe('TeamsProfileService', () => {
+  it('normalizes plates on creation and rejects invalid profile edits', async () => {
+    const dto = plainToInstance(CreateTeamDto, {
+      name: 'Đội cứu hộ', reporting_mode: 'APP', team_kind: 'VOLUNTEER', vehicle_plate: ' 43a-123.45 ',
+    });
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto.vehicle_plate).toBe('43A-123.45');
+    for (const vehicle_plate of ['---', 'ABC', '1'.repeat(21), '12/34']) {
+      expect(await validate(plainToInstance(UpdateTeamDto, { expected_version: 4, vehicle_plate })))
+        .toMatchObject([{ property: 'vehicle_plate' }]);
+    }
+  });
+
+  it.each(['43A-123.45', null])('accepts a plate-only patch (%s) and audits it', async (vehicle_plate) => {
+    const { service, managerQuery } = fixture();
+    managerQuery.mockImplementation(async (...args) => String(args[0]).includes('UPDATE rescue_team') ? [[{ id: teamId }], 1] : []);
+    await service.update(teamId, { expected_version: 4, vehicle_plate }, idempotencyKey, request);
+    const update = managerQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE rescue_team'));
+    expect((update?.[1] as unknown[]).slice(-2)).toEqual([true, vehicle_plate]);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO audit_log'))).toBe(true);
+  });
+
   it('refuses coordinator creation of an APP team or an external team with a leader account', async () => {
     const { service, managerQuery } = fixture([], team, 'COORDINATOR');
     for (const dto of [

@@ -10348,6 +10348,18 @@
                             ],
                             "description": "Contact point of a coordinator-reported team; returned only to coordinators."
                           },
+                          "vehicle_plate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 20,
+                                "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "contact_phone": {
                             "anyOf": [
                               {
@@ -10714,6 +10726,18 @@
                       ],
                       "description": "Contact point of a coordinator-reported team; returned only to coordinators."
                     },
+                    "vehicle_plate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20,
+                          "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "contact_phone": {
                       "anyOf": [
                         {
@@ -10925,6 +10949,18 @@
                   "external_contact_note": {
                     "type": "string"
                   },
+                  "vehicle_plate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "contact_phone": {
                     "anyOf": [
                       {
@@ -11045,6 +11081,18 @@
                         }
                       ],
                       "description": "Contact point of a coordinator-reported team; returned only to coordinators."
+                    },
+                    "vehicle_plate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20,
+                          "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "contact_phone": {
                       "anyOf": [
@@ -11292,6 +11340,18 @@
                       ],
                       "description": "Contact point of a coordinator-reported team; returned only to coordinators."
                     },
+                    "vehicle_plate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20,
+                          "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "contact_phone": {
                       "anyOf": [
                         {
@@ -11509,6 +11569,18 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "vehicle_plate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "contact_phone": {
                     "anyOf": [

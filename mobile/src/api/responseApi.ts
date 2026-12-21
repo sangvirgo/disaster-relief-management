@@ -366,7 +366,7 @@ export const ResponseApi = {
   async updateTeamProfile(
     teamId: string,
     expectedVersion: number,
-    patch: { name?: string; skill_codes?: string[] },
+    patch: { name?: string; vehicle_plate?: string | null; skill_codes?: string[] },
     idempotencyKey?: string,
   ): Promise<RescueTeamDetail> {
     const response = await apiClient.patch<RescueTeamDetail>(

@@ -14,7 +14,7 @@ import { requestScopeFilter } from '../requests/request-scope';
 const EXTERNAL_DISPATCH_RADIUS_M = 10_000;
 const UNKNOWN_DISTANCE_SORT = 2_147_483_647;
 
-const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,${teamPhoneSql()} AS contact_phone,
+const teamSelect = (extraColumns = '') => `SELECT ${extraColumns}t.id,t.name,t.team_kind,t.reporting_mode,t.external_contact_note,t.vehicle_plate,${teamPhoneSql()} AS contact_phone,
                            (SELECT tm.leader_phone FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS leader_phone,
                            EXISTS(SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.member_role='LEADER' AND tm.left_at IS NULL) AS has_leader,
                            t.availability,t.status,t.version,t.created_at,
@@ -97,10 +97,10 @@ export class TeamsQueriesService {
         const patternIdx = values.length - 1;
         const idsIdx = values.length;
         conditions.push(
-          `(t.name ILIKE $${patternIdx} ESCAPE '!' OR t.external_contact_note ILIKE $${patternIdx} ESCAPE '!' OR EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=ANY($${idsIdx}::uuid[]) AND tm.left_at IS NULL))`,
+          `(t.name ILIKE $${patternIdx} ESCAPE '!' OR t.vehicle_plate ILIKE $${patternIdx} ESCAPE '!' OR t.external_contact_note ILIKE $${patternIdx} ESCAPE '!' OR EXISTS (SELECT 1 FROM team_member tm WHERE tm.team_id=t.id AND tm.user_id=ANY($${idsIdx}::uuid[]) AND tm.left_at IS NULL))`,
         );
       } else {
-        add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
+        add((index) => `(t.name ILIKE $${index} ESCAPE '!' OR t.vehicle_plate ILIKE $${index} ESCAPE '!' OR t.external_contact_note ILIKE $${index} ESCAPE '!')`, pattern);
       }
     }
     let select = teamSelect();
