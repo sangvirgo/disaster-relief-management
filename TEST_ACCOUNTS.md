@@ -158,7 +158,7 @@ Numbers are litres of **Nước sạch đóng can**. The Đà Nẵng demand is t
 
 # 2. Chuẩn bị trước giờ demo
 
-1. **Reset dữ liệu sáng ngày demo** (thời gian tiếp nhận của SOS tính từ lúc seed; mỗi mã SOS chỉ dùng được một lần): trên máy chủ `bash backend/scripts/deploy/reset-demo-data --reset`.
+1. Trước buổi bảo vệ, triển khai bản mới theo quy trình thường, kiểm tra `C48_DEMO_KEEP_TEAM_POSITIONS=on` trên Response, mở Grafana → bảng AI → hàng ⑥ (tập test có 80 ca), rồi mở `GHEPDN0002` và kiểm tra ba đội còn rảnh. Chỉ khi đã dùng hết cả nhóm SOS dự phòng và được phép xóa dữ liệu demo mới đặt lại, muộn nhất vào tối hôm trước để còn kiểm tra lại. Không có hạn 24 giờ cho phần giờ làm.
 2. Mở sẵn 3 tab đã đăng nhập, mỗi tab một profile trình duyệt: `nguoidan1`, `dieuphoi1`, `doitruong3` (đăng nhập mất 2–4 giây, nginx giới hạn số lần đăng nhập mỗi phút).
 3. Đăng nhập bằng **tên đăng nhập**, không bấm nút Google (origin `reliva.tansang.dpdns.org` chưa được thêm trong Google Cloud nên nút báo lỗi).
 4. `dieuphoi1` → Thông báo → "Đánh dấu tất cả đã đọc" để thông báo cũ không hiện lên giữa buổi.
@@ -195,7 +195,7 @@ Không seed sẵn "Đã giao nhiệm vụ" / "Đang thực hiện" (cần nhiệ
 
 | Cụm | Đội gần nhất (khoảng 1 km) | Đội khác cùng khu vực |
 |---|---|---|
-| `GHEPDN…` | Đội dự phòng GA1, GA2 (đội ngoài) | Đà Nẵng: Quân đội Đà Nẵng, Đội dự phòng ST1 (ngoài); Đội dự phòng GB1 và `Đội Đà Nẵng 1`–`5` (dùng app, cách khoảng 5 km) |
+| `GHEPDN…` | Đội xuồng 01–03, Đội dự phòng GA1, GA2 (đội ngoài) | Đà Nẵng: Quân đội Đà Nẵng, Đội dự phòng ST1 (ngoài); Đội dự phòng GB1 và `Đội Đà Nẵng 1`–`5` (dùng app, cách khoảng 5 km) |
 | `GHEPDP…` | Đội dự phòng GB1 (đội dùng app, `doitruonggb1`) | như trên |
 | `STEP000004`, `00005` | Đội dự phòng ST1 (đội ngoài) | như trên |
 | `GHEPHN…` | Đội dự phòng GH1, GH2 (đội dùng app, `doitruonggh1`, `doitruonggh2`) | Đội dùng app **Đội xuồng cứu hộ Bắc** (`doitruong3`), Cơ động Bắc, Đa năng Bắc, địa hình Bắc 1–2; đội ngoài gần: Y tế cộng đồng Bắc (khoảng 2–3 km); các đội ngoài ở xa hơn 10 km (Đại đội cơ động, Đội cơ động B/C/D…) chỉ hiện khi bật xem cả đội xa |
@@ -212,16 +212,16 @@ Thời gian là số đo trên prod (máy chờ, chưa tính phần bạn nói).
 | Phút | Việc | Thao tác | Máy chờ |
 |---|---|---|---|
 | 0–2 | **A. Người dân gửi SOS.** `nguoidan1` → Gửi yêu cầu SOS → gõ địa chỉ, chọn gợi ý (vị trí xác nhận ngay) → loại sự cố → số người → Gửi. Nói: người dân chỉ cần vài chạm lúc khẩn cấp | khoảng 5 | gửi khoảng 1,3 giây; AI đánh giá xong sau khoảng 8 giây |
-| 2–4 | **B. Điều phối thấy và phân loại.** `dieuphoi1` → Chiến dịch và điều phối → Xử lý SOS. Chỉ cột **Nhu cầu** (Cứu hộ / Cứu trợ; "Cả hai" chỉ còn ở SOS chưa xác minh) và bấm lọc **Cứu hộ**, rồi **Cứu trợ**. Mở `STEP000004` → tab Điều phối: chỉ cột **Điểm phù hợp** (gần 50, còn sức 30, vị trí mới 20) → "Giao nhiệm vụ" cho đội đề xuất (đội ngoài, giao 1 bấm) | 4–5 | khoảng 2 giây mỗi bước |
+| 2–4 | **B. Điều phối thấy và phân loại.** `dieuphoi1` → Chiến dịch và điều phối → Xử lý SOS. Chỉ cột **Nhu cầu** (Cứu hộ / Cứu trợ; "Cả hai" chỉ còn ở SOS chưa xác minh) và bấm lọc **Cứu hộ**, rồi **Cứu trợ**. Mở `STEP000004` → tab Điều phối: chỉ cột **Giờ làm 24h** và nhãn **Cần nghỉ** nếu có → "Giao nhiệm vụ" cho đội đề xuất (đội ngoài, giao 1 bấm) | 4–5 | khoảng 2 giây mỗi bước |
 | (trong B) | **B2. Tách cứu hộ / cứu trợ.** Mở `TACHDN0001` (cột Nhu cầu: Cả hai) → "Bắt đầu xác minh" → "Xác minh và chọn mức ưu tiên": giữ mức gợi ý, **Loại hỗ trợ** = "Cả hai (tách thành 2 SOS)", ghi căn cứ → Xác minh. Hồ sơ hiện dòng **Đã tách ra: `<mã mới>` · Cứu trợ nhu yếu phẩm**; bấm mã để mở SOS cứu trợ (Đã xác minh, chỉ cần hàng). Nói: cứu hộ là cứu người, cứu trợ là chở hàng; hai SOS đi hai tuyến riêng, tuyến cứu hộ không ghé kho. *(Chưa kiểm trên prod.)* | khoảng 4 | khoảng 2 giây mỗi bước |
 | 4–6 | **C. Đội dùng app + tự đóng SOS.** `APPHN00001` → "Giao nhiệm vụ" cho **Đội xuồng cứu hộ Bắc**. `doitruong3` (danh sách tự làm mới sau khoảng 6 giây): Tiếp nhận → Bắt đầu di chuyển → Đã tới hiện trường → Xác nhận hoàn thành (ghi chú điền sẵn). `dieuphoi1` để hồ sơ mở: SOS **tự đóng sau khoảng 4 giây** | 5 | 1–4 giây mỗi bước |
-| 6–7.5 | **C2. Đội từ chối → giao đội nhì.** `APPHN00002` → giao **Đội xuồng cứu hộ Bắc**. `doitruong3` → "Từ chối nhiệm vụ" → gõ lý do (bắt buộc, giữ vì là quyết định quan trọng) → Xác nhận. `dieuphoi1` thấy dòng "Đội phù hợp nhì: … (điểm)" sau khoảng 2 giây → **"Giao đội nhì"** (1 bấm). Muốn tự động: bật công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" trước khi đội từ chối | 5 | khoảng 2 giây |
-| 7.5–9.5 | **E. Gộp tuyến.** `GHEPDN0002` → tab Điều phối → mở "Gộp thêm SOS gần đây" → **"Chọn nhanh SOS gần nhất"** (3/5) → **"Chọn đội" ở Đội dự phòng GA2: một bấm là xong**, hệ thống tự tính tuyến (khoảng 6–11 giây, nói trong lúc chờ) rồi tự giao và mở màn theo dõi tuyến → mỗi điểm: Nhận → Đi đến điểm → Đã đến điểm → "Hoàn thành SOS này" (không cần gõ kết quả). Cả 3 SOS **tự đóng** | khoảng 3 + 10 | tính tuyến khoảng 6–11 giây; "Đi đến điểm" khoảng 6 giây |
+| 6–7.5 | **C2. Đội từ chối → giao đội nhì.** `APPHN00002` → giao **Đội xuồng cứu hộ Bắc**. `doitruong3` → "Từ chối nhiệm vụ" → gõ lý do (bắt buộc, giữ vì là quyết định quan trọng) → Xác nhận. `dieuphoi1` chọn "Giao nhiệm vụ" cho đội đề xuất tiếp theo nếu có. Nếu tất cả đội đều cần nghỉ hoặc đã từ chối, chọn thủ công và ghi lý do | 5 | khoảng 2 giây |
+| 7.5–9.5 | **E. Gộp tuyến.** `GHEPDN0002` → tab Điều phối → mở "Gộp thêm SOS gần đây" → **"Chọn nhanh SOS gần nhất"** (3/5) → chọn GA2, nếu khác gợi ý thì ghi “GA2 đã khảo sát cả ba điểm”, bấm Tính tuyến và giao, hệ thống tự tính tuyến (khoảng 6–11 giây, nói trong lúc chờ) rồi tự giao và mở màn theo dõi tuyến → mỗi điểm: Nhận → Đi đến điểm → Đã đến điểm → "Hoàn thành SOS này" (không cần gõ kết quả). Cả 3 SOS **tự đóng** | khoảng 3 + 10 | tính tuyến khoảng 6–11 giây; "Đi đến điểm" khoảng 6 giây |
 | 9.5–10.5 | **D. Gộp SOS trùng.** Mở `TRNGDN0002` → "Bắt đầu xác minh" → mở "Kiểm tra … yêu cầu có thể trùng" → "Đánh dấu trùng yêu cầu này" (chọn `TRNGDN0001`) → căn cứ đã điền sẵn → Xác nhận (hộp xác nhận duy nhất, giữ vì khó hoàn tác) | khoảng 5 | khoảng 2 giây mỗi bước |
 | 10.5–11.5 | **F. Lịch sử đội và kho.** Trang "Đội cứu hộ": các nhiệm vụ đã xong của một số đội, có cả nhiệm vụ thất bại do đội khác hoàn thành thay (mã `HSCV…`; hiển thị trên giao diện **chưa kiểm**). `vanhanh1` → Tổng quan: các kho miền Trung đủ hàng cho SOS thường; chỉ một SOS thiếu hàng là `DANANG0022` (cần 240 can nước và 160 gói mì, kho chỉ có 150) để demo "thiếu hụt hàng" | 2–3 | tức thì |
 | 11.5–12 | **H. Quyên góp** (tùy chọn, chỉ nói nếu còn thời gian): khai → đếm (`kiemduyet1`) → duyệt (`nguoidan3`) → ghi sổ; khiếu nại: `kiemduyet3` đếm lại phiếu `GD7K2M02` | nhiều | 1–3 giây mỗi bước |
 
-**Ghi chú nói khi demo:** AI chỉ gợi ý, con người quyết định ưu tiên và giao đội. Cứu hộ (đưa đội đến cứu người) và cứu trợ (hàng) là hai luồng riêng: SOS đã xác minh chỉ có một nhu cầu, tuyến không bao giờ trộn hai loại. Điểm phù hợp chỉ để tham khảo. Tự đóng SOS và tự giao đội nhì là tiện ích cho điều phối viên đang mở hồ sơ, không phải hệ thống tự điều động.
+**Ghi chú nói khi demo:** AI chỉ gợi ý, con người quyết định ưu tiên và giao đội. Cứu hộ (đưa đội đến cứu người) và cứu trợ (hàng) là hai luồng riêng: SOS đã xác minh chỉ có một nhu cầu, tuyến không bao giờ trộn hai loại. Điều phối viên ghi lý do khi chọn đội không được đề xuất. Hệ thống không tự giao đội thay thế.
 
 **Đã kiểm trên prod trong đợt test:** A, B, C (kể cả tự làm mới danh sách), D (nút "Bắt đầu xác minh" và đánh dấu trùng), E với đội ngoài, F, G, H (khai, đếm, duyệt, ghi sổ, khiếu nại; đếm lại với **số khác** trả 200 và điều chỉnh tồn sau bản sửa), I, J, K (mọi menu và tab ở 1920×1080 và 1366×768).
 **Đã kiểm trên prod ngày 2026-12-09 (sau khi reset-demo):** SOS đơn giao đội app (`APPHN00001`, 1 bấm giao, đội báo xong, SOS tự đóng sau ~4 giây); giao đội ngoài (`GHEPDN0001`, 4 bước tiến độ, tự đóng ngay); gộp tuyến 3 SOS (`GHEPDN0002`–`00004`, tính tuyến ~11 giây, ghi 3 điểm, cả 3 SOS tự đóng); gộp trùng (`TRNGDN0002` → `TRNGDN0001`, căn cứ điền sẵn); người dân gửi SOS (~1,3 giây). Bảng hàng đợi đã vừa màn 1366px.
@@ -254,8 +254,8 @@ Gộp nhóm SOS phải cùng chiến dịch, loại sự cố và **cùng nhu c�
   - **Đội xin vượt mức:** mỗi SOS chỉ xin tối đa gấp 3 lần định mức theo số người; vượt thì báo rõ tối đa bao nhiêu, đã cấp bao nhiêu, còn xin thêm được bao nhiêu. Kho không đủ thì báo kho còn bao nhiêu.
   - Kho A, kho B và kho TP. Hồ Chí Minh (seed gốc) giữ nguyên.
 
-- **Cứu hộ / cứu trợ (quy tắc 2026-12-15):** cứu hộ là đưa đội đến cứu người, cứu trợ là hàng; cờ nguy hiểm tính mạng là ô riêng, không bắt buộc. Người dân tick được cả hai; khi xác minh (kể cả xác nhận nhanh) SOS giữ phần cứu hộ và phần hàng thành SOS cứu trợ con đã xác minh có mã riêng. Bổ sung thêm nhu cầu kia sau khi xác minh cũng mở SOS con. Điều phối viên sửa được nhu cầu khi xác minh (ô "Loại hỗ trợ"). Nhiệm vụ mới chỉ là `RESCUE` hoặc `DELIVERY`, không còn `COMBINED`. Hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ; "Cả hai" chỉ ở SOS chưa xác minh) và ba nút lọc. Danh sách đội ở tab Điều phối có cột "Điểm phù hợp" (0–100). Đội đề xuất luôn là đội có điểm cao nhất, nên dòng đầu tiên là đề xuất; khoảng cách gần chỉ đánh dấu "Trong nhóm gần". *(Chưa kiểm trên prod.)*
-- **Đội từ chối:** hiện dòng "Đội phù hợp nhì: … (điểm)" kèm nút "Giao đội nhì" (1 bấm). Công tắc "Tự giao đội phù hợp nhì khi đội trước từ chối" (mặc định tắt, lưu theo trình duyệt) sẽ tự giao khi điều phối viên đang mở hồ sơ SOS. Đã kiểm trên prod ngày 2026-12-09 (đội app từ chối → nút; đội ngoài từ chối với công tắc bật → tự giao đội kế). Lý do từ chối của đội app vẫn bắt buộc gõ.
+- **Cứu hộ / cứu trợ (quy tắc 2026-12-15):** cứu hộ là đưa đội đến cứu người, cứu trợ là hàng; cờ nguy hiểm tính mạng là ô riêng, không bắt buộc. Người dân tick được cả hai; khi xác minh (kể cả xác nhận nhanh) SOS giữ phần cứu hộ và phần hàng thành SOS cứu trợ con đã xác minh có mã riêng. Bổ sung thêm nhu cầu kia sau khi xác minh cũng mở SOS con. Điều phối viên sửa được nhu cầu khi xác minh (ô "Loại hỗ trợ"). Nhiệm vụ mới chỉ là `RESCUE` hoặc `DELIVERY`, không còn `COMBINED`. Hàng đợi `Xử lý SOS` có cột "Nhu cầu" (Cứu hộ, Cứu trợ; "Cả hai" chỉ ở SOS chưa xác minh) và ba nút lọc. Danh sách đội ở tab Điều phối có cột “Giờ làm 24h”. Đội cần nghỉ vẫn hiện trong bảng.
+- **Đội từ chối:** nếu còn đội phù hợp, hệ thống hiển thị “Đội đề xuất tiếp theo” để điều phối viên chọn. Lý do từ chối của đội app vẫn bắt buộc gõ.
 
 - Ghi chú đã điền sẵn (sửa được, bấm là chạy): xác minh, đánh dấu trùng, hủy nhiệm vụ, đội ngoài báo hoàn thành (kết quả điền sẵn, sửa được), kết thúc SOS, xử lý khiếu nại. **Đội trưởng báo hoàn thành không điền sẵn**: phải tự gõ kết quả. Vẫn bắt buộc tự gõ ở các quyết định quan trọng: từ chối SOS, chọn mức ưu tiên khác gợi ý, chọn đội khác đội đề xuất (kèm "Lý do chọn đội"), mở lại SOS, báo thất bại, từ chối nhiệm vụ. *(Chưa kiểm trên prod.)*
 - **Tự đóng SOS** chạy ngay trên máy chủ khi đội hoàn thành nhiệm vụ, không cần ai mở hồ sơ; quét nền 30 giây chỉ để bù khi lần đầu lỗi. Với SOS gộp tuyến, hồ sơ đóng ngay khi điểm SOS của nó hoàn thành, không chờ cả tuyến. Trên giao diện điều phối, hồ sơ đang mở tự làm mới khoảng 5 giây; nếu SOS bị hệ thống đóng lúc form "Kết thúc xử lý SOS" đang mở, form đóng kèm thông báo. *(Chưa kiểm trên prod, cần chờ CI deploy.)*
@@ -316,7 +316,7 @@ Ghi chú: "đội trưởng/thành viên" là quan hệ trong đội (Response),
 
 ### Đội ngoài hệ thống (không đăng nhập, điều phối viên ghi tiến độ)
 
-Miền Trung: mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** chỉ còn 1 đội ngoài, "Quân đội <khu>" (đủ kỹ năng); các đội Xuồng, Cơ động, Vận tải, Dân quân, Y tế cũ đã bỏ. Đà Nẵng và Hà Nội còn thêm `Đội dự phòng GA1`, `GA2`, `ST1` (đội ngoài của `nguoidan1`). Các đội ngoài của seed gốc vẫn giữ nguyên: Đại đội cơ động, Đội cứu hỏa - cứu nạn, Đội cơ động B/C/D (Hà Nội, cách trung tâm trên 10 km), Đội y tế cộng đồng Bắc (Hà Nội), Đội hỗ trợ cơ động Trung (Huế), Đội xuồng cứu hộ Nam (TP. Hồ Chí Minh).
+Miền Trung: mỗi khu **Đà Nẵng, Quảng Bình, Hà Tĩnh, Quảng Ngãi, Quy Nhơn, Huế** có một đội ngoài thuộc nhóm miền Trung, "Quân đội <khu>" (đủ kỹ năng); các đội Xuồng, Cơ động, Vận tải, Dân quân, Y tế cũ đã bỏ. Đà Nẵng có thêm Đội xuồng 01–03 (không cần tài khoản đội trưởng). Nhóm dự phòng còn có `Đội dự phòng GA1`, `GA2`, `ST1` (đội ngoài của `nguoidan1`). Các đội ngoài của seed gốc vẫn giữ nguyên: Đại đội cơ động, Đội cứu hỏa - cứu nạn, Đội cơ động B/C/D (Hà Nội, cách trung tâm trên 10 km), Đội y tế cộng đồng Bắc (Hà Nội), Đội hỗ trợ cơ động Trung (Huế), Đội xuồng cứu hộ Nam (TP. Hồ Chí Minh).
 
 **Cập nhật tiến độ bằng một bấm** (điều phối viên, *chưa kiểm trên prod*): mỗi mốc có nút riêng theo thứ tự Đội đã nhận → Đội đang di chuyển → Đội đã đến nơi. Nút dùng lại người báo và kênh lần trước, ghi chú mặc định. Mốc hoàn thành mở form có sẵn kết quả (sửa được). Nút "Đổi người báo, kênh hoặc báo thất bại" mở form đầy đủ; báo thất bại bắt buộc lý do.
 
@@ -368,6 +368,21 @@ Thông báo trong app (`notices`) là bản ghi trong database.
 
 ## 8.3 Chọn đội cứu hộ: lọc trước, xếp sau
 
+Đăng nhập Web bằng `dieuphoi1` → Xử lý SOS → `GHEPDN0002` (Đà Nẵng, cứu hộ P2) → Điều phối. Xem gợi ý **trước khi gộp tuyến**. Ba đội xuồng là lực lượng ngoài, tự lo vật tư, không ghé kho.
+
+| Đội | Cách SOS | Giờ làm trong 24 giờ | Điều phối viên thấy gì? |
+|---|---:|---:|---|
+| Đội xuồng 01 | 20 m | 16,5 | Cần nghỉ từ 16 giờ, vẫn hiện nhưng không được gợi ý |
+| Đội xuồng 02 | 60 m | 4 | Gần nhất còn đủ điều kiện, sẽ được gợi ý nếu là P1 |
+| Đội xuồng 03 | 120 m | 0 | Được gợi ý cho P2 vì nằm trong 60 + 500 = 560 m và làm ít giờ hơn |
+
+Nói “P1 ưu tiên đội 02 để đến sớm. Với P2 này, đi thêm 60 mét thì có thể giao cho đội 03 chưa làm giờ nào. Đội 01 gần nhất nhưng đã cần nghỉ.”
+
+Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví dụ giả định “Trực ban xác nhận đã thay toàn bộ kíp trực.” Quay lại, **không giao**. Bấm chọn đội được gợi ý có thể giao ngay.
+
+Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
+
+
 Code: `response/src/operations/request-operations.team-candidates.service.ts` (lọc bằng SQL) và `…team-candidates.helpers.ts` (tính điểm).
 
 **Bước 1: lọc.** Một đội chỉ được liệt kê nếu thỏa tất cả các điều kiện sau:
@@ -377,16 +392,13 @@ Code: `response/src/operations/request-operations.team-candidates.service.ts` (l
 - có đủ mọi kỹ năng mà loại sự cố yêu cầu (`incident_category_skill`);
 - vị trí được báo trong vòng **30 phút** và cách SOS tối đa **10 km** (`ST_DWithin`, PostGIS).
 
-**Bước 2: điểm phù hợp (0–100, hàm `fitScore`).**
-- Gần: `60 × 2000 / (2000 + khoảng cách tính bằng m)`. Đội ở ngay SOS được 60 điểm; đội cách 2 km được 30.
-- Còn sức: `40 / (1 + tải / 4)`, với tải = `4 × số nhiệm vụ trong 24 giờ + số nhiệm vụ trong 7 ngày`.
-- Ví dụ: đội cách 500 m, chưa có nhiệm vụ nào: 48 + 40 = **88**. Đội cách 2 km, có 1 nhiệm vụ trong 24 giờ (tải 5): 30 + 17,8 ≈ **48**.
+**Bước 2. Tính giờ làm trong 24 giờ qua.** Tính từ lần nhận đầu tiên đến khi kết thúc nhiệm vụ, kể cả khi thất bại hoặc bị hủy. Nếu chưa kết thúc thì tính đến lúc truy vấn. Chỉ cộng phần nằm trong 24 giờ qua, làm tròn tổng đến một chữ số thập phân. Nhiệm vụ chưa nhận đóng góp 0 giờ. Từ 16 giờ, đội có nhãn “Cần nghỉ”. Số nhiệm vụ chỉ để tham khảo.
 
-**Bước 3: xếp hạng (hàm `rankTeamCandidates`).**
-1. Đội đã từ chối SOS này luôn xuống cuối.
-2. Với SOS chỉ cần hàng, khi kho của chiến dịch còn hàng, đội dùng app được ưu tiên, vì đội ngoài tự lo hàng.
-3. Có một "nhóm gần" gồm các đội không xa hơn đội gần nhất quá một khoảng dung sai theo ưu tiên: **P1 là 0 m** (chỉ xét khoảng cách, cứu nhanh nhất), **P2 là 500 m**, P3 và P4 là **2 km**. Trong nhóm gần, đội điểm cao hơn đứng trước, để chia đều việc. Ngoài nhóm gần thì xếp theo khoảng cách.
-4. Đội đứng đầu là đội đề xuất. Nếu điều phối viên chọn đội khác thì phải ghi lý do (`override_reason`).
+**Bước 3. Xếp đội.**
+1. Đội đã từ chối xuống cuối. Trong mỗi nhóm, đội cần nghỉ đứng sau. Với SOS chỉ cần hàng và kho chiến dịch còn hàng, ưu tiên đội dùng ứng dụng trong từng nhóm.
+2. P1 xét khoảng cách, rồi số giờ làm, rồi mã đội theo thứ tự tăng dần.
+3. P2 cho phép xa hơn đội gần nhất chưa từ chối và chưa cần nghỉ tối đa 500 m. P3/P4 cho phép thêm 2 km. Trong nhóm gần, ưu tiên ít giờ làm, rồi khoảng cách, rồi mã đội. Ngoài nhóm gần, xét khoảng cách rồi mã đội.
+4. Chỉ đề xuất đội đầu tiên chưa từ chối và chưa cần nghỉ. Nếu không có thì không đề xuất. Chọn đội không được đề xuất phải ghi lý do. [Nguồn và chính sách ở mục 26.3](docs/c48-technology-and-delivery-plan.md#263-nearby-eligible-teams-with-workload-balance).
 
 Hỏi "vì sao không dùng thời gian đi đường để chọn đội?" → danh sách đội dùng khoảng cách đường chim bay (PostGIS), cho nhanh. Thời gian đường bộ thật (OSRM) chỉ được tính khi lập tuyến cho đội đã chọn.
 
@@ -454,6 +466,9 @@ Yêu cầu giữ hàng quá hạn bị một job chạy 5 phút một lần (`su
 **g) Chọn kho:** ứng viên là các kho trong bán kính 30 km có đủ mặt hàng. Kho được chọn **cùng lúc với thứ tự tuyến** trong `planVisits`: thử từng kho và từng tổ hợp SOS lấy hàng (tối đa 32 tổ hợp × 720 thứ tự), giữ phương án tốt nhất theo các tiêu chí ở mục 8.4.
 
 ## 8.6 AI
+
+Grafana hàng ⑥ hiển thị kết quả thử với ba AI chấm. Trên 80 ca, M1 đạt κ 0,800 nhưng bỏ sót 35% P1. Chưa phương pháp nào đạt cả hai ngưỡng. Xem cách tính ở [bộ hỏi đáp](BAO_VE_HOI_DAP.md).
+
 
 - **Vai trò:** chỉ gợi ý. Gemini trả tóm tắt tiếng Việt, mức ưu tiên gợi ý P1–P4 (hoặc từ chối đánh giá), điểm rủi ro 0–100 (P1 70–100, P2 45–69, P3 20–44, P4 0–19), lý do và độ tự tin. Kết quả luôn có `human_review_required: true`. Điều phối viên bấm Chấp nhận, Điều chỉnh (bắt buộc ghi chú) hoặc Từ chối. AI **không** sắp xếp hàng đợi, không đổi mức ưu tiên chính thức, không giao đội.
 - **Dữ liệu gửi ra ngoài:** loại sự cố, mô tả đã được che (tên, địa chỉ, số điện thoại, tọa độ, URL…), số người, cờ nguy hiểm. **Không gửi** số liên lạc, tọa độ chính xác, ảnh. Thời tiết lấy từ Open-Meteo theo ô lưới thô.

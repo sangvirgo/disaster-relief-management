@@ -118,20 +118,63 @@ Chiến dịch tạo sau không tự kéo SOS cũ vào.
 
 ---
 
+### Đọc kết quả thử nghiệm ưu tiên
+
+**Kappa đo gì?** Hai bên có thể trùng nhãn do ngẫu nhiên. Kappa so phần bất đồng thực tế O với phần dự kiến E nếu ghép độc lập hai dãy nhưng giữ tần suất từng nhãn. Với i, j từ 1 đến 4, sai một mức bị phạt 1/9, sai ba mức bị phạt 1.
+
+**κ = 1 − (Σ w·O)/(Σ w·E), với w = (i−j)²/9.** Cộng trên 16 ô của bảng đối chiếu. κ bằng 1 khi khớp hoàn toàn, bằng 0 khi bất đồng ngang mức ngẫu nhiên.
+
+- Tham chiếu gồm P1, P1, P2, P3, P4, P2, P1, P3.
+- Hệ thống cho P1, P2, P2, P3, P4, P4, P1, P2.
+- Khớp 5/8. Ca 2, 6, 8 lệch 1, 2, 1 mức. Bất đồng quan sát = (1 + 4 + 1)/(8 × 9) ≈ 0,083.
+- Ghép mỗi nhãn tham chiếu với cả 8 dự đoán, tổng bình phương độ lệch của 64 cặp là 154. Bất đồng ngẫu nhiên = 154/(64 × 9) ≈ 0,267. Vậy κ ≈ 0,69. Đây là ví dụ tính tay, không phải kết quả 80 ca.
+
+**Nhãn chuẩn lấy ở đâu?** Trong `backend/apps/response/scripts/eval-priority.ts`, `reference()` lấy đa số của ba người chấm, dùng quy tắc trung vị khi không có đa số. `weightedKappa()` tính κ có trọng số. `fleissKappa()` đo đồng thuận nhiều người không trọng số. `bootstrap()` lấy mẫu có hoàn lại 2.000 lần theo nhóm tình huống để các cách diễn đạt cùng một ca đi cùng nhau, từ đó tính khoảng tin cậy 95%.
+
+**McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. Với M1 và M0, 34 ca chỉ M1 đúng mức và 4 ca chỉ M0 đúng. `mcnemar()` kiểm tra chênh lệch này. Thắng khi so cặp vẫn có thể trượt ngưỡng an toàn.
+
+**Vì sao AI chấm thay chuyên gia?** Đây là thử nghiệm ban đầu. Nhóm đã chuẩn bị quy trình và phiếu để người thật chấm độc lập. Ba tác tử có thể cùng thiên lệch, nên κ có trọng số trung bình theo cặp khoảng 0,98 không chứng minh chuyên gia đồng thuận.
+
+**Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,215 và 0,528, đều bỏ sót 20/20 P1. M1 đạt 0,800 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
+
+**M0 bỏ sót 100% P1 có nghĩa gì khi vận hành?** Khi không có Gemini, luật hiện hành không gợi ý P1 cho bất kỳ ca nào trong 20 ca P1 tham chiếu này, kể cả trường hợp không đưa ra mức. Không suy rộng thành tỷ lệ thực địa. Điều phối viên vẫn xác minh và quyết định. Bước tới là thử Gemini trích xuất dữ kiện rồi áp bảng theo tầng và mời chuyên gia chấm.
+
+**Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `labels/rater-A.csv`, `rater-B.csv`, `rater-C.csv` và `labels/template.csv`. Mở `results/2026-12-21-results.json`, `results/2026-12-21-report.md` và `results/2026-12-21-tom-tat.md`.
+
+**Chạy lại thế nào?** Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all` để tính lại và ghi báo cáo. Thêm `--publish` khi muốn ghi lượt mới vào C48 Response qua `C48_RESPONSE_DATABASE_URL`. Với bản mẫu đã khóa, chạy `node scripts/db/emit-priority-seed.mjs --check` để đối chiếu SQL với JSON gốc. Không dùng kết quả test để sửa luật rồi coi là đánh giá độc lập.
+
 ## D. Chọn đội và giao nhiệm vụ
+
+Trước buổi bảo vệ, triển khai bản mới theo quy trình thường, kiểm tra `C48_DEMO_KEEP_TEAM_POSITIONS=on` trên Response, mở Grafana → bảng AI → hàng ⑥ (tập test có 80 ca), rồi mở `GHEPDN0002` và kiểm tra ba đội còn rảnh. Chỉ khi đã dùng hết cả nhóm SOS dự phòng và được phép xóa dữ liệu demo mới đặt lại, muộn nhất vào tối hôm trước để còn kiểm tra lại. Không có hạn 24 giờ cho phần giờ làm.
+
+Đăng nhập Web bằng `dieuphoi1` → Xử lý SOS → `GHEPDN0002` (Đà Nẵng, cứu hộ P2) → Điều phối. Xem gợi ý **trước khi gộp tuyến**. Ba đội xuồng là lực lượng ngoài, tự lo vật tư, không ghé kho.
+
+| Đội | Cách SOS | Giờ làm trong 24 giờ | Điều phối viên thấy gì? |
+|---|---:|---:|---|
+| Đội xuồng 01 | 20 m | 16,5 | Cần nghỉ từ 16 giờ, vẫn hiện nhưng không được gợi ý |
+| Đội xuồng 02 | 60 m | 4 | Gần nhất còn đủ điều kiện, sẽ được gợi ý nếu là P1 |
+| Đội xuồng 03 | 120 m | 0 | Được gợi ý cho P2 vì nằm trong 60 + 500 = 560 m và làm ít giờ hơn |
+
+Nói “P1 ưu tiên đội 02 để đến sớm. Với P2 này, đi thêm 60 mét thì có thể giao cho đội 03 chưa làm giờ nào. Đội 01 gần nhất nhưng đã cần nghỉ.”
+
+Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví dụ giả định “Trực ban xác nhận đã thay toàn bộ kíp trực.” Quay lại, **không giao**. Bấm chọn đội được gợi ý có thể giao ngay.
+
+Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
 
 **D1. Hỏi:** Hai điều phối viên giao **cùng một đội** cho hai SOS khác nhau trong cùng một giây thì sao?
 **Trả lời:** Database chặn bằng partial unique index `mission_team_one_active_uq ON mission(team_id) WHERE status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')`. Lệnh thứ hai vi phạm unique nên thất bại và được đổi thành lỗi tiếng Việt "đội vừa nhận nhiệm vụ khác". Ban đầu chỉ kiểm tra lại trong transaction và đã tái hiện được lỗi tranh chấp, nên mới thêm index (DB-02).
 **Ở đâu:** `docs/backend/schema/response.sql` dòng định nghĩa `mission`, `docs/backend/01-schema-review.md` DB-02, `docs/backend/schema/race-tests-response.sh`.
 **Bị dồn tiếp:** "Đội lớn làm được hai việc cùng lúc thì sao?" → Cột `capacity` đã bị bỏ có chủ ý. Khi cần thì thay index bằng một kiểm tra có đếm.
 
-**D2. Hỏi:** Công thức điểm phù hợp lấy từ đâu ra? Có cơ sở khoa học không?
-**Trả lời:** `60 × 2000/(2000 + d) + 40/(1 + tải/4)` là **heuristic demo**, không có kiểm chứng lâm sàng hay thực địa. Ý đồ: gần quan trọng hơn (60%); đội vừa làm nhiều việc trong 24 giờ thì nhường đội khác (40%). Hằng số 2000 m là khoảng cách mà điểm "gần" còn một nửa. Nó **chỉ để tham khảo**: người chọn đội khác thì ghi lý do (`override_reason`), và có CHECK `override_needs_reason` trong database.
+**D2. Hỏi:** Các con số dùng để đề xuất đội lấy từ đâu?
+**Trả lời:** Giờ làm được tính từ lúc nhận đến lúc kết thúc nhiệm vụ, chỉ tính phần nằm trong 24 giờ qua. Theo NWCG chương 10 và [NIFC Red Book chương 7](https://www.nifc.gov/sites/default/files/redbook-files/Chapter07.pdf), cứ 2 giờ làm cần 1 giờ nghỉ, ca vượt 16 giờ cần có giải trình. Vì vậy Reliva lấy 24 × 2/3 = 16 giờ làm ngưỡng ngừng đề xuất đội. Đây là cách áp dụng cho cả đội, không đo được mức mệt của từng người.
+
+P1 ưu tiên đội sẵn sàng gần nhất, phương án được nghiên cứu bởi Carter, Chaiken & Ignall (1972), Jarvis (MIT, 1975) và Jagtenberg, Bhulai & van der Mei (2017). Với P2–P4, hệ thống giới hạn quãng đường tăng thêm rồi chọn đội làm ít giờ nhất trong giới hạn đó (phương pháp ràng buộc ε của Haimes, Lasdon & Wismer, 1971). **500 m cho P2 và 2 km cho P3/P4 là chính sách vận hành của dự án**, cần kiểm chứng tại địa phương. [Tài liệu tham khảo ở mục 26.3](docs/c48-technology-and-delivery-plan.md#263-nearby-eligible-teams-with-workload-balance).
 **Ở đâu:** `response/src/operations/request-operations.team-candidates.helpers.ts`.
 **Bị dồn tiếp:** "Sao không tính kỹ năng, phương tiện, số người trong đội?" → Kỹ năng là **điều kiện lọc** (đội thiếu kỹ năng mà loại sự cố cần thì bị loại), không phải điểm. Số người và phương tiện chưa có trong mô hình. Hiện mọi đội seed đều có đủ 5 kỹ năng, nên khi demo việc lọc kỹ năng không thấy rõ.
 
-**D3. Hỏi:** P1 dùng dung sai 0 m, tức chỉ chọn đội gần nhất. Đội gần nhất lại đang mệt (nhiều nhiệm vụ) thì sao?
-**Trả lời:** Đó là chủ ý: với ca nguy hiểm tính mạng, tới sớm quan trọng hơn chia đều việc. Với P2 (500 m) và P3/P4 (2 km), các đội trong nhóm gần được xếp theo điểm để chia tải.
+**D3. Hỏi:** Nếu đội gần nhất đã làm 16 giờ thì P1 có đề xuất đội đó không?
+**Trả lời:** Không. Đội vẫn hiện nhãn “Cần nghỉ”. Hệ thống xét đội gần nhất chưa từ chối và chưa đến ngưỡng nghỉ. Nếu bằng khoảng cách thì ưu tiên đội làm ít giờ hơn. Nếu tất cả đều cần nghỉ hoặc đã từ chối thì không đề xuất đội nào. Điều phối viên vẫn có thể chọn đội và ghi lý do.
 
 **D4. Hỏi:** Khoảng cách đội–SOS là đường chim bay. Đội cách 1 km nhưng bên kia sông thì sao?
 **Trả lời:** Đúng là có nhược điểm này. Danh sách đội dùng `ST_Distance` (PostGIS) cho nhanh, khi chưa cần gọi OSRM. Thời gian đường bộ thật được tính ở bước lập tuyến cho đội đã chọn. Cách cải tiến là gọi OSRM `table` cho khoảng 10 đội đứng đầu.

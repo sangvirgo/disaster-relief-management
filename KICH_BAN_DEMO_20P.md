@@ -16,7 +16,7 @@ Quy tắc nhắc lại khi cần: **cứu hộ** là đưa đội đến cứu n
 | Điện thoại A | `nguoidan1` |
 | Điện thoại B | `doitruongdn1` (Đội Đà Nẵng 1) |
 
-Tối hôm trước chạy `reset-demo` trên prod và chỉ tập lại nếu sẽ reset tiếp (lý do ở mục 1 của bản 15 phút). Đăng nhập trước giờ demo vì nginx giới hạn số lần đăng nhập.
+Trước buổi bảo vệ, triển khai bản mới theo quy trình thường, kiểm tra `C48_DEMO_KEEP_TEAM_POSITIONS=on` trên Response, mở Grafana → bảng AI → hàng ⑥ (tập test có 80 ca), rồi mở `GHEPDN0002` và kiểm tra ba đội còn rảnh. Chỉ khi đã dùng hết cả nhóm SOS dự phòng và được phép xóa dữ liệu demo mới đặt lại, muộn nhất vào tối hôm trước để còn kiểm tra lại. Không có hạn 24 giờ cho phần giờ làm.
 
 ## 1. Bảng thời gian
 
@@ -66,13 +66,27 @@ Thao tác chi tiết, lời nói và văn bản dán như **D1–D3** của bả
 
 1. **📱A gửi SOS (1:30).** **GỬI YÊU CẦU CỨU NẠN** → **Lũ lụt** → ghim tay `Chợ Hàn, Đà Nẵng` → 4 người, 1 trẻ em, 1 người cao tuổi → tick **Cần đội cứu hộ** và **Cần hàng cứu trợ** → nhu yếu phẩm (5.1b) → mô tả (5.1) → gửi → đọc mã tra cứu → **Theo dõi tiến độ**.
 2. **💻 Xác minh và tách (2:30).** SOS mới lên đầu hàng đợi → chỉ gợi ý AI và cảnh báo trùng → **Bắt đầu xác minh** → **Xác minh và chọn mức ưu tiên** → **Đã đủ thông tin** → loại hỗ trợ **Cả hai (tách thành 2 SOS)** → lý do (5.2) → xác nhận. Chỉ dòng **Đã tách ra**: SOS cứu trợ mới có mã riêng. *Ghi nhớ mã này cho phần F.*
-3. **💻 Giao đội (1:00).** Tab **Điều phối** → đội xếp theo điểm (60% khoảng cách, 40% tải việc 7 ngày) → **Đội Đà Nẵng 1** → **Giao nhiệm vụ**.
+3. **💻 Giao đội (1:00).** Tab **Điều phối** → xem khoảng cách, giờ làm trong 24 giờ qua và đội đề xuất → **Đội Đà Nẵng 1** → nếu khác gợi ý, ghi “Đội đã xác nhận sẵn sàng qua ứng dụng” rồi bấm **Giao nhiệm vụ**.
 4. **📱B đội trưởng (2:00).** **Mới nhận** → **Xem chi tiết** → chỉ chỉ đường, gọi điện → **Tiếp Nhận Nhiệm Vụ** → **Bắt đầu di chuyển** → **Xác nhận đã tiếp cận** → báo hoàn thành (5.3) → gửi.
 5. **📱A và 💻 kết quả (1:30).** 📱A làm mới: thấy tiến độ đội và khung **SOS liên quan**. 💻: SOS cứu hộ tự đóng sau khoảng 4 giây, SOS cứu trợ con vẫn mở. "Vòng đời trọn vẹn: gửi, xác minh, tách, giao, ứng cứu, đóng."
 
 ## E. Gộp tuyến cứu hộ (2:00) · 💻
 
-Như **D4** của bản 15 phút: `GHEPDN0002` → **Gộp SOS vào một tuyến** → thêm `GHEPDN0003`, `GHEPDN0004` → **Đội dự phòng GA2** → **Tính tuyến và giao** (chờ 6–11 giây) → chỉ bản đồ tuyến không có điểm ghé kho → hoàn thành điểm 1. Nhóm dự phòng: `GHEPDP0001`.
+Đăng nhập Web bằng `dieuphoi1` → Xử lý SOS → `GHEPDN0002` (Đà Nẵng, cứu hộ P2) → Điều phối. Xem gợi ý **trước khi gộp tuyến**. Ba đội xuồng là lực lượng ngoài, tự lo vật tư, không ghé kho.
+
+| Đội | Cách SOS | Giờ làm trong 24 giờ | Điều phối viên thấy gì? |
+|---|---:|---:|---|
+| Đội xuồng 01 | 20 m | 16,5 | Cần nghỉ từ 16 giờ, vẫn hiện nhưng không được gợi ý |
+| Đội xuồng 02 | 60 m | 4 | Gần nhất còn đủ điều kiện, sẽ được gợi ý nếu là P1 |
+| Đội xuồng 03 | 120 m | 0 | Được gợi ý cho P2 vì nằm trong 60 + 500 = 560 m và làm ít giờ hơn |
+
+Nói “P1 ưu tiên đội 02 để đến sớm. Với P2 này, đi thêm 60 mét thì có thể giao cho đội 03 chưa làm giờ nào. Đội 01 gần nhất nhưng đã cần nghỉ.”
+
+Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví dụ giả định “Trực ban xác nhận đã thay toàn bộ kíp trực.” Quay lại, **không giao**. Bấm chọn đội được gợi ý có thể giao ngay.
+
+Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
+
+Như **D4** của bản 15 phút: `GHEPDN0002` → **Gộp SOS vào một tuyến** → thêm `GHEPDN0003`, `GHEPDN0004` → **Đội dự phòng GA2** → nếu khác gợi ý, nhập “GA2 đã khảo sát cả ba điểm” → **Tính tuyến và giao** (chờ 6–11 giây) → chỉ bản đồ tuyến không có điểm ghé kho → hoàn thành điểm 1. Nhóm dự phòng: `GHEPDP0001`.
 
 ## F. Phần cứu trợ và kho (2:00) · nói nhanh
 
@@ -95,3 +109,5 @@ Như **D4** của bản 15 phút: `GHEPDN0002` → **Gộp SOS vào một tuyế
 | Tab **Lịch sử** của chiến dịch Đà Nẵng → thấy các sự kiện vừa demo | "Mọi chuyển trạng thái được ghi vào bảng sự kiện chỉ ghi thêm, có trigger chặn sửa và xóa." |
 | admin: **Lịch sử thao tác** | "Thao tác quản trị cũng được lưu để kiểm tra." |
 | Kết | "Hệ thống chạy thật trên AWS, có sao lưu hằng ngày lên S3, giám sát bằng Prometheus và Grafana. Em xin hết phần demo." |
+
+**Khi mở Grafana hàng ⑥**, nói “Ba AI chấm thử 80 ca kiểm tra. M1 đạt κ 0,800 nhưng bỏ sót 7/20 P1 nên chưa đạt. Điều phối viên quyết định.”

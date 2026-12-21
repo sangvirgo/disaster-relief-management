@@ -2,7 +2,7 @@
 
 Bản demo 20 phút không slide: [KICH_BAN_DEMO_20P.md](KICH_BAN_DEMO_20P.md).
 
-Đi kèm slide `Reliva.pptx` (bản Canva 15/12/2026, 18 trang) và [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md). Câu hỏi khó: [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
+Đi kèm slide [Reliva](docs/Slide/Reliva.pptx.pptx) (25 trang) và [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md). Câu hỏi khó: [BAO_VE_HOI_DAP.md](BAO_VE_HOI_DAP.md).
 
 Ý tưởng: **một SOS chạy trọn từ đầu tới cuối trước mặt hội đồng**. Người dân gửi trên điện thoại, tick cả **cứu hộ** lẫn **cần hàng cứu trợ**. Điều phối xác minh trên Web, hệ thống **tách thành 2 SOS**: SOS cứu hộ giữ mã cũ, phần hàng sang một SOS cứu trợ mới có mã riêng. Đội trưởng nhận SOS cứu hộ và báo tiến độ trên điện thoại khác, người dân thấy tiến độ và mã SOS cứu trợ trên máy của mình. Sau đó trình diễn gộp tuyến cứu hộ (không ghé kho) trên Web.
 
@@ -12,7 +12,7 @@ Quy tắc nói xuyên suốt (2026-12-15): **cứu hộ** là đưa đội đế
 
 | Người | Việc |
 |---|---|
-| Sang | Nói slide 1–14 và 17–18, dẫn lời trong lúc demo |
+| Sang | Nói slide 1–16 và 24–25, dẫn lời trong lúc demo |
 | Sơn | Thao tác Web (laptop chiếu lên màn hình) |
 | Trí | Cầm 2 điện thoại, đưa lên camera hoặc chiếu qua scrcpy |
 
@@ -27,10 +27,7 @@ Phải đăng nhập trước giờ: mỗi lần đăng nhập mất 2–4 giây
 
 ## 1. Chuẩn bị
 
-**Tối hôm trước:** chạy `reset-demo` trên prod để có lại `GHEPDN…`, `TACHDN…` và các đội rảnh. Sau đó **chỉ tập phần D1–D3 nếu sẽ reset lại**, vì:
-- SOS tập dượt ở chợ Hàn còn nằm đó 24 giờ. SOS thật lúc bảo vệ, cùng loại và cách dưới 1 km, sẽ bị đánh dấu "có thể trùng" và mất bước duyệt nhanh.
-- Nhóm `GHEPDN…` đã gộp tuyến thì không gộp lại được.
-- SOS đã tách thì không tách lại được: mỗi lần tập sinh thêm một SOS cứu trợ con.
+Trước buổi bảo vệ, triển khai bản mới theo quy trình thường, kiểm tra `C48_DEMO_KEEP_TEAM_POSITIONS=on` trên Response, mở Grafana → bảng AI → hàng ⑥ (tập test có 80 ca), rồi mở `GHEPDN0002` và kiểm tra ba đội còn rảnh. Chỉ khi đã dùng hết cả nhóm SOS dự phòng và được phép xóa dữ liệu demo mới đặt lại, muộn nhất vào tối hôm trước để còn kiểm tra lại. Không có hạn 24 giờ cho phần giờ làm.
 
 Nếu đã tập mà không reset được: ở D1 đổi sang loại **Mắc kẹt** hoặc ghim chỗ khác cách hơn 1 km (ví dụ "Cầu Rồng, Đà Nẵng"). Ở D2, nếu SOS gửi trực tiếp hỏng, mở `TACHDN0001` (đã gửi sẵn, cần cả hai; dự phòng tiếp `TACHDN0002`, `TACHHN0001`). Ở D4 dùng nhóm dự phòng `GHEPDP0001` (đội dùng app GB1, `doitruonggb1`).
 
@@ -46,49 +43,32 @@ Nếu đã tập mà không reset được: ở D1 đổi sang loại **Mắc k�
 | Phút | Slide | Nội dung | Ai |
 |---|---|---|---|
 | 0:00–0:40 | 1–3 | Mở đầu, thành viên, mục lục | Sang |
-| 0:40–1:40 | 4 | Bối cảnh và mục tiêu | Sang |
-| 1:40–2:50 | 5–6 | Kiến trúc, công nghệ | Sang |
-| 2:50–3:20 | 7 | Vai trò | Sang |
-| 3:20–5:10 | 8–11 | Quy trình, SOS, vòng đời | Sang |
-| 5:10–5:50 | 12–13 | Vật tư, giám sát (nói nhanh) | Sang |
-| 5:50–6:30 | 14 | Triển khai | Sang |
-| **6:30–13:30** | 15–16 | **Demo (7 phút)** | Sơn, Trí; Sang dẫn lời |
-| 13:30–14:30 | 17 | Kết quả, hướng phát triển | Sang |
-| 14:30–15:00 | 18 | Cảm ơn, mời hỏi | Sang |
+| 0:40–1:40 | 4–5 | Bối cảnh và công cụ hiện có | Sang |
+| 1:40–3:20 | 6–10 | Kiến trúc và dữ liệu | Sang |
+| 3:20–4:10 | 11–12 | Vai trò, tách SOS | Sang |
+| 4:10–5:50 | 13–14 | Ưu tiên và kết quả thử nghiệm | Sang |
+| 5:50–6:30 | 15–16 | Cứu hộ và chọn đội | Sang |
+| 6:30–13:30 | Web và Mobile | Demo | Sơn, Trí, Sang |
+| 13:30–14:30 | 24 | Kết quả và hướng phát triển | Sang |
+| 14:30–15:00 | 25 | Cảm ơn, mời hỏi | Sang |
 
-Nếu chậm hơn 1 phút ở mốc 6:30: bỏ D5, rút D4 còn phần tính tuyến (không làm từng điểm).
+Để trang 17–23 cho phần hỏi đáp về tuyến và kho. Nếu chậm, bỏ D5.
 
 ## 3. Lời nói theo slide
 
-**Slide 1, Bìa (20 giây).** "Kính chào thầy cô. Nhóm C48 xin trình bày đồ án Reliva, hệ thống quản lý ứng phó khẩn cấp và cứu trợ thiên tai, do cô Trương Thị Mỹ Ngọc hướng dẫn."
+**1–3.** “Nhóm em giới thiệu Reliva qua hành trình một tin SOS, từ khi người dân gửi đến khi đội hoàn thành nhiệm vụ.”
 
-**Slide 2, Thành viên (10 giây).** "Em là Sang, phụ trách thiết kế hệ thống và backend. Bạn Sơn và bạn Trí làm giao diện Web và Mobile."
+**4–5.** “Lũ lên nhanh, nhiều người cùng báo về một hộ. Điều phối cần biết tin nào trùng, ai đã nhận và còn ai chưa được giúp.”
 
-**Slide 3, Mục lục (10 giây).** "Bài trình bày gồm 6 phần. Trọng tâm là quy trình SOS và phần demo."
+**6–10.** “Web và ứng dụng di động gọi ba dịch vụ NestJS. Mỗi dịch vụ quản lý dữ liệu riêng. PostGIS giúp tìm đội gần SOS. Trên sơ đồ, từ yêu cầu có thể lần ra nhiệm vụ, đội và nhật ký tiến độ.”
 
-**Slide 4, Bối cảnh (60 giây).** "Ảnh là Đông Hà, Quảng Trị, tháng 10/2020. Khi lũ lớn, tin cầu cứu đến qua điện thoại, Facebook, Zalo, rải rác và trùng nhau. Người điều phối khó xác minh và khó biết đội nào đang rảnh, ở gần. Người dân gửi xong không biết đã có ai nhận chưa. Hàng cứu trợ thì khó đối chiếu. Reliva giải quyết bốn việc đó: nhận SOS tập trung kèm GPS, xác minh rồi giao đúng đội, cho người dân tra cứu tiến độ bằng mã, và kiểm đếm, duyệt, lưu lịch sử hàng hóa."
+**11–12.** “Cùng một hộ có thể cần cả người đến cứu và hàng tiếp tế. Khi xác minh, hai nhu cầu có hai mã theo dõi để việc cứu người không phải chờ giao hàng.”
 
-**Slide 5, Kiến trúc (50 giây).** "Hệ thống tách 3 dịch vụ theo nghiệp vụ. Identity lo tài khoản và phân quyền. Response lo SOS, đội và nhiệm vụ. Logistics lo kho, quyên góp và cấp phát. Mỗi dịch vụ có cơ sở dữ liệu PostgreSQL/PostGIS riêng, gọi nhau qua REST, có token dịch vụ riêng, không đọc thẳng dữ liệu của nhau. Người dùng vào qua Cloudflare Tunnel và Nginx, nên máy chủ không mở cổng ra ngoài. Web, Mobile và Backend dùng chung TypeScript, kiểu dữ liệu sinh từ OpenAPI."
+**13–14.** “Ba AI chấm thử, chưa có chuyên gia đối chứng. Trên 80 ca kiểm tra, M0 và M0-FT không nhận ra ca nào trong 20 ca P1. Bảng theo tầng M1 đạt κ 0,800 nhưng bỏ sót 7 ca, vượt giới hạn 2 ca. Chưa phương pháp nào đạt. Có thể xem lại ở Grafana hàng ⑥.”
 
-**Slide 6, Công nghệ (20 giây).** "Web dùng React, Mobile dùng React Native với Expo, Backend dùng NestJS với TypeORM. Nhóm chọn NestJS sau khi so với Spring Boot, Django, FastAPI và Flask. AI dùng Gemini, có Ollama chạy cục bộ làm dự phòng. Thời tiết lấy từ Open-Meteo."
+**15–16.** “Điều phối quyết định mức ưu tiên. P1 xét gần nhất sau khi loại đội cần nghỉ khỏi gợi ý. P2 cho phép thêm 500 mét để ưu tiên đội ít giờ làm. Em sẽ chỉ ngay trên Web.”
 
-**Slide 7, Vai trò (30 giây).** "Có 6 nhóm người dùng. Người dân và đội cứu hộ dùng chủ yếu trên điện thoại. Điều phối, vận hành kho, người duyệt độc lập và quản trị dùng Web. Quyền gắn theo vai trò và theo chiến dịch, mọi thao tác cấp quyền đều ghi nhật ký."
-
-**Slide 8, Quy trình tổng thể (20 giây).** "Quy trình đi qua 6 giai đoạn. Giai đoạn 4, ứng cứu SOS, là trọng tâm. Kho và vật tư là phần hỗ trợ."
-
-**Slide 9, Giai đoạn 1–3 (20 giây).** "Trước khi ứng cứu: quản trị cấp vai trò, điều phối lập đội và khoanh vùng chiến dịch, vận hành tạo kho. Hệ thống tự gán kho theo vùng. Đội bên ngoài như quân đội tự lo vật tư nên không đi qua kho."
-
-**Slide 10, Giai đoạn 4 (45 giây).** "Đây là luồng chính và cũng là phần demo ngay sau đây. Người dân gửi SOS kèm GPS, nhận mã tra cứu. Hệ thống tách hai luồng: cứu hộ là đưa đội đến cứu người, cứu trợ là đưa hàng. Người dân được tick cả hai; khi xác minh, phần hàng được tách thành một SOS cứu trợ riêng để đi tuyến riêng qua kho. Hệ thống cảnh báo tin trùng trong bán kính 1 km, 24 giờ, và gợi ý mức ưu tiên. Điều phối viên xác minh, chọn P1 đến P4, rồi chọn đội. Đội nhận việc, báo tiến độ, báo kết quả. **AI chỉ gợi ý, người quyết định**, hệ thống không tự giao đội."
-
-**Slide 11, Vòng đời (30 giây).** "SOS có 9 trạng thái chính. Các trạng thái Đã giao đội và Đang cứu hộ không do ai bấm tay mà suy ra từ nhiệm vụ của đội. Nhiệm vụ có 5 bước từ Đề nghị đến Hoàn thành. Mọi chuyển trạng thái được ghi vào bảng sự kiện chỉ ghi thêm, có trigger chặn sửa và xóa."
-
-**Slide 12, Vật tư (20 giây).** "Hàng quyên góp chỉ vào kho sau khi kiểm đếm thực tế và người thứ hai duyệt. Đội dùng ứng dụng gửi yêu cầu, kho giữ hàng và cấp mã 6 số để giao. Sổ kho chỉ ghi thêm, không sửa số dư trực tiếp."
-
-**Slide 13, Giám sát (20 giây).** "Trong chiến dịch có bản đồ điểm nóng, vị trí đội, radar mưa, cảnh báo bão và cảnh báo thiếu hàng. Đóng chiến dịch phải ghi lý do, có báo cáo đối soát và nhật ký kiểm toán."
-
-**Slide 14, Triển khai (40 giây).** "Hệ thống đang chạy thật trên AWS EC2, quản trị qua SSM, không mở cổng SSH. GitHub Actions chạy kiểm tra, đóng gói 4 image, triển khai và tự rollback nếu lỗi. Dữ liệu sao lưu 2 giờ sáng mỗi ngày lên S3 có kiểm SHA-256, đã thử khôi phục thật. Giám sát bằng Prometheus và Grafana, có 28 luật cảnh báo gửi Telegram. Ảnh minh chứng nằm trong S3 riêng tư, mỗi link chỉ sống 60 giây. Bây giờ nhóm em xin demo trên chính bản đang chạy."
-
-## 4. Demo (7 phút): để slide 15 trên màn hình rồi chuyển sang laptop
+## 4. Demo (7 phút): để slide 16 trên màn hình rồi chuyển sang laptop
 
 Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại đội trưởng, 💻 = Web điều phối.
 
@@ -115,8 +95,8 @@ Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại độ
 | **Bắt đầu xác minh** | "Bấm xác minh thì hồ sơ được giữ cho em 15 phút, điều phối khác không xử lý chồng." |
 | **Xác minh và chọn mức ưu tiên** → mức đã chọn sẵn theo gợi ý (giữ nguyên) → Căn cứ dữ kiện **Đã đủ thông tin** → **Loại hỗ trợ** để **Cả hai (tách thành 2 SOS)** → dán lý do (mục 5.2) → **Xác minh, chọn P… và tiếp tục** | "Bắt buộc ghi căn cứ, vì đây là quyết định của người, được lưu vào lịch sử. Điều phối viên cũng sửa được loại hỗ trợ nếu người dân tick nhầm." |
 | Phần thông tin hồ sơ: chỉ dòng **Đã tách ra: `<mã mới>` · Cứu trợ nhu yếu phẩm** → bấm mã → SOS cứu trợ **Đã xác minh**, chỉ cần hàng, có mã tra cứu riêng → quay lại SOS cứu hộ (dòng **Tách từ** dẫn ngược lại) | "Phần hàng đã thành một SOS cứu trợ riêng, giữ nguyên vị trí, số người và người báo. SOS cứu hộ này chỉ còn việc cứu người, nên tuyến cứu hộ không phải ghé kho. SOS cứu trợ sẽ được xếp mức và giao đội có ghé kho riêng." |
-| Tab **Điều phối** → danh sách đội xếp theo hạng/điểm | "Hệ thống lọc đội đang rảnh, đủ kỹ năng, có vị trí trong 30 phút gần nhất và trong 10 km. Sau đó chấm điểm: 60% theo khoảng cách, 40% theo tải việc 7 ngày, để không dồn việc cho một đội." |
-| Chọn **Đội Đà Nẵng 1** → **Giao nhiệm vụ** | "Em chọn đội dùng app để thầy cô thấy phía điện thoại. Đội ngoài như quân đội thì điều phối báo tiến độ thay." |
+| Tab **Điều phối** → danh sách đội và giờ làm | "Hệ thống lọc đội đang rảnh, đủ kỹ năng, có vị trí trong 30 phút gần nhất và trong 10 km. P1 ưu tiên đội gần nhất. P2–P4 ưu tiên đội làm ít giờ hơn trong nhóm gần. Đội đã làm từ 16 giờ trong 24 giờ qua không được đề xuất." |
+| Chọn **Đội Đà Nẵng 1** → nếu khác gợi ý, ghi “Đội đã xác nhận sẵn sàng qua ứng dụng” rồi bấm **Giao nhiệm vụ** | "Em chọn đội dùng app để thầy cô thấy phía điện thoại. Đội ngoài như quân đội thì điều phối báo tiến độ thay." |
 
 ### D3. Đội trưởng nhận việc, người dân thấy tiến độ (9:10–10:50) · 📱B, 📱A, 💻
 
@@ -132,10 +112,24 @@ Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại độ
 
 ### D4. Gộp nhiều SOS cứu hộ thành một tuyến (10:50–12:40) · 💻
 
+Đăng nhập Web bằng `dieuphoi1` → Xử lý SOS → `GHEPDN0002` (Đà Nẵng, cứu hộ P2) → Điều phối. Xem gợi ý **trước khi gộp tuyến**. Ba đội xuồng là lực lượng ngoài, tự lo vật tư, không ghé kho.
+
+| Đội | Cách SOS | Giờ làm trong 24 giờ | Điều phối viên thấy gì? |
+|---|---:|---:|---|
+| Đội xuồng 01 | 20 m | 16,5 | Cần nghỉ từ 16 giờ, vẫn hiện nhưng không được gợi ý |
+| Đội xuồng 02 | 60 m | 4 | Gần nhất còn đủ điều kiện, sẽ được gợi ý nếu là P1 |
+| Đội xuồng 03 | 120 m | 0 | Được gợi ý cho P2 vì nằm trong 60 + 500 = 560 m và làm ít giờ hơn |
+
+Nói “P1 ưu tiên đội 02 để đến sớm. Với P2 này, đi thêm 60 mét thì có thể giao cho đội 03 chưa làm giờ nào. Đội 01 gần nhất nhưng đã cần nghỉ.”
+
+Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví dụ giả định “Trực ban xác nhận đã thay toàn bộ kíp trực.” Quay lại, **không giao**. Bấm chọn đội được gợi ý có thể giao ngay.
+
+Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
+
 | Thao tác | Lời nói |
 |---|---|
 | Mở `GHEPDN0002` → tab Điều phối → **Gộp SOS vào một tuyến** → **Chọn thêm SOS gần đây** → chọn `GHEPDN0003`, `GHEPDN0004` (3 SOS) | "Khi nhiều hộ ở gần nhau, gửi một đội đi một vòng thay vì ba đội." |
-| Chọn **Đội dự phòng GA2** → **Tính tuyến và giao** (chờ 6–11 giây) | Nói trong lúc chờ: "Nhóm SOS chỉ được gộp nếu cùng chiến dịch, cùng loại sự cố, cùng nhu cầu (toàn cứu hộ hoặc toàn cứu trợ), tối đa 5 SOS và một ca P1. Không giới hạn khoảng cách giữa các SOS; danh sách xếp từ gần đến xa, điều phối viên tự chọn. Với 5 điểm, hệ thống thử hết 120 thứ tự, lấy khoảng cách đường bộ từ OSRM, rồi chọn thứ tự cứu ca khẩn cấp sớm nhất trước, sau đó mới tính tổng thời gian." |
+| Chọn **Đội dự phòng GA2** → nếu khác gợi ý, ghi “GA2 đã khảo sát cả ba điểm” → **Tính tuyến và giao** (chờ 6–11 giây) | Nói trong lúc chờ: "Nhóm SOS chỉ được gộp nếu cùng chiến dịch, cùng loại sự cố, cùng nhu cầu (toàn cứu hộ hoặc toàn cứu trợ), tối đa 5 SOS và một ca P1. Không giới hạn khoảng cách giữa các SOS; danh sách xếp từ gần đến xa, điều phối viên tự chọn. Với 5 điểm, hệ thống thử hết 120 thứ tự, lấy khoảng cách đường bộ từ OSRM, rồi chọn thứ tự cứu ca khẩn cấp sớm nhất trước, sau đó mới tính tổng thời gian." |
 | Màn theo dõi tuyến: chỉ bản đồ và thứ tự điểm | "Đây là tuyến cứu hộ nên không có điểm ghé kho; đội ngoài cũng tự mang vật tư. Hệ thống không cho gộp SOS cứu trợ vào tuyến này: muốn chở hàng thì lập tuyến cứu trợ riêng, có điểm lấy hàng ở kho." |
 | Điểm 1: bấm lần lượt các nút tiến độ đến **Hoàn thành điểm 1** | "Điều phối báo thay cho đội ngoài. Điểm nào xong thì SOS đó tự đóng; các điểm còn lại làm giống vậy." Nếu còn dưới 1 phút: dừng ở đây |
 
@@ -145,7 +139,7 @@ Chỉ làm nếu còn thời gian, chọn một trong hai:
 - **Tuyến cứu trợ** *(chưa chạy thử trên prod)*: mở SOS cứu trợ vừa tách ở D2 → **Xác định ưu tiên** P3 → tab Điều phối → giao **Đội Đà Nẵng 2** (đội dùng app) → màn tuyến có **điểm lấy hàng tại Kho demo Đà Nẵng** trước điểm SOS. "Tuyến cứu trợ ghé kho, kho giữ hàng và cấp mã 6 số để đội nhận." Nếu không tính được tuyến thì dừng. Kho gần Đà Nẵng đủ hàng; nếu đội xin quá gấp 3 định mức, hệ thống báo còn xin thêm được bao nhiêu.
 - **Bản đồ điểm nóng** → bật lớp radar mưa → "Điều phối thấy SOS, đội và thời tiết trên cùng một bản đồ."
 
-Hết giờ thì quay lại slide 17.
+Hết giờ thì quay lại slide 24.
 
 ## 5. Văn bản soạn sẵn (chép vào ghi chú để dán)
 
@@ -176,10 +170,10 @@ Hết giờ thì quay lại slide 17.
 | Không thấy dòng "Đã tách ra" sau khi xác minh | Kiểm tra SOS có tick cả hai và ô **Loại hỗ trợ** đang là "Cả hai". Nếu SOS gửi trực tiếp lỗi: xác minh `TACHDN0001` (đã gửi sẵn, cần cả hai) |
 | SOS cứu trợ không gộp được vào tuyến cứu hộ | Đúng quy tắc (`ROUTE_NEEDS_MIXED`): "Tuyến cứu hộ và tuyến cứu trợ luôn tách riêng." |
 | Tính tuyến lỗi hoặc quá 20 giây | "Dịch vụ OSRM công cộng có giới hạn tốc độ." Chuyển sang nhóm `GHEPDP0001` |
-| Mạng hội trường hỏng | Phát hotspot từ điện thoại B. Bản cuối cùng: mở ảnh chụp màn hình slide 15–16 |
+| Mạng hội trường hỏng | Phát hotspot từ điện thoại B. Bản cuối cùng: mở ảnh chụp dự phòng của buổi tập |
 
-## 7. Slide 17–18
+## 7. Slide 24–25
 
-**Slide 17 (60 giây).** "Nhóm đã làm xong luồng SOS khép kín trên Web và Mobile như vừa demo, với cứu hộ và cứu trợ tách thành hai luồng riêng. Có thêm quản lý chiến dịch, kho, quyên góp và cấp phát bằng mã 6 số. AI chỉ gợi ý, con người quyết định. Hệ thống đã chạy thật trên AWS, có sao lưu và giám sát. Hướng tiếp theo: kiểm thử tải đầy đủ (lần chạy k6 trước bị lỗi ở khâu chuẩn bị nên nhóm chưa coi là đạt), hỗ trợ gửi SOS khi mạng yếu, đánh giá thêm mô hình AI cục bộ, và kết nối với lực lượng cứu hộ địa phương."
+**Slide 24 (60 giây).** "Nhóm đã làm xong luồng SOS khép kín trên Web và Mobile như vừa demo, với cứu hộ và cứu trợ tách thành hai luồng riêng. Có thêm quản lý chiến dịch, kho, quyên góp và cấp phát bằng mã 6 số. AI chỉ gợi ý, con người quyết định. Hệ thống đã chạy thật trên AWS, có sao lưu và giám sát. Hướng tiếp theo: kiểm thử tải đầy đủ (lần chạy k6 trước bị lỗi ở khâu chuẩn bị nên nhóm chưa coi là đạt), hỗ trợ gửi SOS khi mạng yếu, thử Gemini trích xuất dữ kiện kết hợp bảng theo tầng và mời chuyên gia chấm, và kết nối với lực lượng cứu hộ địa phương."
 
-**Slide 18 (20 giây).** "Nhóm em xin cảm ơn thầy cô đã lắng nghe, và xin nhận câu hỏi."
+**Slide 25 (20 giây).** "Nhóm em xin cảm ơn thầy cô đã lắng nghe, và xin nhận câu hỏi."

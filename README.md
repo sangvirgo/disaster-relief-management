@@ -47,6 +47,26 @@ During floods, storms, and landslides, information about people who need help, a
 
 The stack runs on AWS behind a Cloudflare Tunnel: **<https://reliva.tansang.dpdns.org>**. Anyone can send or track an SOS as a guest. Staff screens need an account (see [Test accounts](#test-accounts)). The data is synthetic; please mark test reports with "[KIEM THU]".
 
+### Kiểm tra trước khi trình diễn
+
+Trước buổi bảo vệ, triển khai bản mới theo quy trình thường, kiểm tra `C48_DEMO_KEEP_TEAM_POSITIONS=on` trên Response, mở Grafana → bảng AI → hàng ⑥ (tập test có 80 ca), rồi mở `GHEPDN0002` và kiểm tra ba đội còn rảnh. Chỉ khi đã dùng hết cả nhóm SOS dự phòng và được phép xóa dữ liệu demo mới đặt lại, muộn nhất vào tối hôm trước để còn kiểm tra lại. Không có hạn 24 giờ cho phần giờ làm.
+
+Đăng nhập Web bằng `dieuphoi1` → Xử lý SOS → `GHEPDN0002` (Đà Nẵng, cứu hộ P2) → Điều phối. Xem gợi ý **trước khi gộp tuyến**. Ba đội xuồng là lực lượng ngoài, tự lo vật tư, không ghé kho.
+
+| Đội | Cách SOS | Giờ làm trong 24 giờ | Điều phối viên thấy gì? |
+|---|---:|---:|---|
+| Đội xuồng 01 | 20 m | 16,5 | Cần nghỉ từ 16 giờ, vẫn hiện nhưng không được gợi ý |
+| Đội xuồng 02 | 60 m | 4 | Gần nhất còn đủ điều kiện, sẽ được gợi ý nếu là P1 |
+| Đội xuồng 03 | 120 m | 0 | Được gợi ý cho P2 vì nằm trong 60 + 500 = 560 m và làm ít giờ hơn |
+
+Nói “P1 ưu tiên đội 02 để đến sớm. Với P2 này, đi thêm 60 mét thì có thể giao cho đội 03 chưa làm giờ nào. Đội 01 gần nhất nhưng đã cần nghỉ.”
+
+Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví dụ giả định “Trực ban xác nhận đã thay toàn bộ kíp trực.” Quay lại, **không giao**. Bấm chọn đội được gợi ý có thể giao ngay.
+
+Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
+
+A normal demo release from the matching checkout runs `bash backend/scripts/deploy/release deploy "$(git rev-parse HEAD)"`. After migration it applies only the two additive SQL files to the existing Response database in one transaction. This assumes the standard demo SOS already exists. It never reopens consumed requests. Full and expansion seeds also load the fixtures. The frozen evaluation has 12 rows (three methods and inter-rater agreement across three splits). Regenerate with `node backend/scripts/db/emit-priority-seed.mjs` from the original pilot JSON. Use a separate published run for new measurements.
+
 ## Screenshots
 
 ### Web
@@ -119,7 +139,7 @@ All user-facing copy is in **Vietnamese**, in line with the project's language p
 - **GPS-based SOS** for a guest or signed-in resident, with `SELF` and `PROXY` (report for another household) modes.
 - Reporter and affected-person details are stored separately. Location keeps its source, accuracy, capture time, and server receive time as distinct values.
 - **Verification workflow**: decision and reason, duplicate-candidate review, official priority.
-- **Mission assignment** to eligible teams. Teams accept or decline, post progress, and report results into the request timeline.
+- **Mission assignment** uses [priority, distance and hours worked](docs/c48-technology-and-delivery-plan.md#263-nearby-eligible-teams-with-workload-balance). P1 favours the closest available team. Lower priorities balance hours within a distance band. Teams with at least 16 hours worked in the past 24 hours remain visible and require a recorded override. Teams accept or decline, post progress, and report results into the request timeline.
 - **Scoped operational maps and queues** limited by organization, campaign, or assigned resource, with no public personal details.
 - **Evidence photos and videos**: images above 2048 px are reduced on upload, downloads use private links that expire in 60 seconds, and reporters can reopen their own files from the tracking page.
 
