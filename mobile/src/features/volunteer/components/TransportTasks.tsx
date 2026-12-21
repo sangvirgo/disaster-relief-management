@@ -1,13 +1,16 @@
 import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  AppState,
+  RefreshControl,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { ChevronDown, ChevronUp, MapPin, Package, RefreshCw, Search, Truck, Warehouse, X } from "lucide-react-native";
+import { ScreenContainer } from "../../../components/common/ScreenContainer";
+import { useTransportAccess } from "../TransportAccess";
 import Svg, { Path, Rect } from "react-native-svg";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
@@ -38,10 +41,12 @@ function Action({
   label,
   onPress,
   disabled = false,
+  secondary = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  secondary?: boolean;
 }) {
   return (
     <Pressable
@@ -49,19 +54,84 @@ function Action({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button,
+        styles.button, secondary && styles.secondary,
         { opacity: disabled || pressed ? 0.55 : 1 },
       ]}
     >
-      <Text style={styles.action}>{label}</Text>
+      <Text style={[styles.action, secondary && styles.secondaryText]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function TransportTasks({ teamId, refreshTeam }: {
-  teamId: string;
-  refreshTeam: (id: string) => Promise<unknown>;
-}) {
+export function TransportScreen() {
+  const { team, checking, failed, retry } = useTransportAccess();
+  if (team) return <TransportTasks key={team.id} teamId={team.id} name={team.name} />;
+  return (
+    <ScreenContainer title="Vận chuyển liên kho">
+      {checking ? <ActivityIndicator color={colors.primary.main} /> : (
+        <View style={styles.empty}>
+          <Truck size={32} color={colors.primary.main} />
+          <Text style={styles.route}>{failed ? "Không thể kiểm tra thông tin đội."
+            : "Vận chuyển liên kho dành cho đội trưởng của đội đang hoạt động trên ứng dụng."}</Text>
+          <Action label="Kiểm tra lại" onPress={retry} secondary />
+        </View>
+      )}
+    </ScreenContainer>
+  );
+}
+
+function SlipSummary({ t, expanded, onPress }: { t: Slip; expanded: boolean; onPress: () => void }) {
+  const tone = ["RECEIVED", "RECONCILED"].includes(t.status) ? colors.success
+    : ["ASSIGNED", "DISCREPANCY"].includes(t.status) ? colors.warning
+    : t.status === "CANCELLED" ? colors.emergency : colors.primary;
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  const first = t.lines[0];
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onPress}
+      style={({ pressed }) => [styles.summary, pressed && { opacity: 0.7 }]}>
+      <View style={styles.row}>
+        <View style={styles.inline}>
+          {t.unread && <View accessibilityLabel="Chưa xem" style={styles.dot} />}
+          <Text style={styles.title}>{t.code}</Text>
+        </View>
+        <Text style={[styles.badge, { color: tone.dark, backgroundColor: tone.bg }]}>
+          {states[t.status] ?? "Xem phiếu"}
+        </Text>
+      </View>
+      {t.split_count > 1 && <Text style={styles.meta}>Nhóm {t.group_code} · {t.split_count} phiếu</Text>}
+      <View style={styles.journey}>
+        <View style={styles.connector} />
+        <View style={styles.inline}>
+          <View style={styles.icon}><Warehouse size={17} color={colors.primary.main} /></View>
+          <View style={styles.grow}>
+            <Text style={styles.caption}>Kho xuất</Text>
+            <Text style={styles.location}>{t.source_name || "Chưa chọn kho"}</Text>
+          </View>
+        </View>
+        <View style={styles.inline}>
+          <View style={[styles.icon, { backgroundColor: colors.success.bg }]}>
+            <MapPin size={18} color={colors.success.dark} />
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.caption}>Kho nhận</Text>
+            <Text style={styles.location}>{t.destination_name}</Text>
+          </View>
+        </View>
+      </View>
+      <View style={[styles.inline, styles.footer]}>
+        <Package size={16} color={colors.text.secondary} />
+        <Text style={[styles.meta, styles.grow]}>{t.lines.length === 1 && first
+          ? [first.item_name, first.issued_quantity, first.unit_name || first.unit_code].join(" ")
+          : t.lines.length + " loại vật phẩm"}</Text>
+        <Text style={styles.link}>{expanded ? "Thu gọn" : "Chi tiết"}</Text>
+        <Chevron size={16} color={colors.primary.main} />
+      </View>
+    </Pressable>
+  );
+}
+
+function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
+  const { refreshCount } = useTransportAccess();
   const [page, setPage] = useState<CollectionPage<Slip>>();
   const [stack, setStack] = useState<string[]>([]);
   const [revision, reload] = useState(0);
@@ -70,7 +140,7 @@ export function TransportTasks({ teamId, refreshTeam }: {
   const [selected, select] = useState<string>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
-  const [pendingCount, setPendingCount] = useState<number>();
+
   const cursor = stack.at(-1);
   const nav = useCursorNav(page?.items.length ?? 0, {
     page: stack.length,
@@ -102,31 +172,9 @@ export function TransportTasks({ teamId, refreshTeam }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursor, filter, revision, teamId]));
 
-  const readCount = useRef(0);
-  const refreshCount = useCallback(async () => {
-    const generation = ++readCount.current;
-    try {
-      const count = await LogisticsApi.getPendingTransferCount();
-      if (generation === readCount.current) setPendingCount(count);
-    } catch {
-      if (generation === readCount.current) setPendingCount(undefined);
-    }
-  }, []);
-  useFocusEffect(useCallback(() => {
-    void refreshCount();
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") void refreshCount();
-    }, 15000);
-    const subscription = AppState.addEventListener("change", state => {
-      if (state === "active") void refreshCount();
-    });
-    return () => { clearInterval(timer); subscription.remove(); readCount.current++; };
-  }, [refreshCount]));
-
   function refresh() {
     reload(v => v + 1);
     void refreshCount();
-    void refreshTeam(teamId).catch(() => undefined);
   }
 
   async function open(t: Slip) {
@@ -156,42 +204,46 @@ export function TransportTasks({ teamId, refreshTeam }: {
   }
 
   return (
-    <View style={styles.box}>
-      <View style={styles.row}>
-        <Text style={styles.title}>Vận chuyển liên kho</Text>
-        <Action label="Làm mới" onPress={refresh} />
-      </View>
-      {!!pendingCount && <Text accessibilityLiveRegion="polite">
-        Tài khoản có {pendingCount} phiếu vận chuyển chưa xem.
-      </Text>}
-      <View style={styles.row}>
-        <TextInput style={[styles.input, { flex: 1 }]} placeholder="Nhập đủ mã phiếu"
+    <ScreenContainer title="Vận chuyển liên kho" subtitle={name}
+      refreshControl={<RefreshControl refreshing={!page && !error && revision > 0} onRefresh={refresh} />}
+      headerRight={
+        <Pressable accessibilityRole="button" accessibilityLabel="Làm mới" style={styles.refresh} onPress={refresh}>
+          <RefreshCw size={19} color={colors.primary.main} />
+        </Pressable>
+      }>
+      <View style={styles.search}>
+        <Search size={19} color={colors.text.secondary} />
+        <TextInput style={[styles.searchInput, styles.grow]} placeholder="Mã phiếu, ví dụ DC-000123"
+          placeholderTextColor={colors.text.secondary} autoCorrect={false} returnKeyType="search"
           accessibilityLabel="Tìm theo mã phiếu" value={query} maxLength={30}
-          autoCapitalize="characters" onChangeText={setQuery} onSubmitEditing={() => search(query)} />
-        <Action label="Tìm" onPress={() => search(query)} />
-        {!!filter && <Action label="Xóa lọc" onPress={() => search("")} />}
+          autoCapitalize="characters" onChangeText={value => {
+            if (!value && filter) search("");
+            else setQuery(value);
+          }} onSubmitEditing={() => search(query)} />
+        {!!query && <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel="Xóa lọc" onPress={() => search("")}>
+          <X size={17} color={colors.text.secondary} />
+        </Pressable>}
+        <Pressable accessibilityRole="button" onPress={() => search(query)} style={styles.find}>
+          <Text style={styles.link}>Tìm</Text>
+        </Pressable>
       </View>
-      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.route}>{notice}</Text>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
       ) : !page ? (
         <ActivityIndicator />
       ) : page.items.length === 0 ? (
-        <Text>{filter ? "Không tìm thấy phiếu của đội với mã này."
-          : page.more || cursor ? "Không có phiếu của đội trên trang này." : "Chưa có chuyến vận chuyển."}</Text>
+        <View style={styles.empty}>
+          <View style={styles.emptyIcon}><Truck size={30} color={colors.primary.main} /></View>
+          <Text style={styles.title}>{filter ? "Không tìm thấy phiếu" : "Chưa có chuyến vận chuyển"}</Text>
+          <Text style={styles.meta}>{filter ? "Kiểm tra mã phiếu hoặc xóa bộ lọc."
+            : page.more || cursor ? "Không có phiếu của đội trên trang này." : "Phiếu sẽ hiển thị khi điều phối viên giao chuyến cho đội."}</Text>
+          {!!filter && <Action secondary label="Xóa bộ lọc" onPress={() => search("")} />}
+        </View>
       ) : (
         page.items.map(t => (
-          <View key={t.id} style={styles.entry}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: selected === t.id }}
-              onPress={() => void open(t)}>
-              <Text style={styles.action}>
-                {t.unread ? "Chưa xem · " : ""}{t.code} · {states[t.status] ?? "Xem phiếu"}
-              </Text>
-              <Text style={styles.route}>{t.source_name} → {t.destination_name}</Text>
-              {t.split_count > 1 && (
-                <Text style={styles.route}>Nhóm {t.group_code} · {t.split_count} phiếu</Text>
-              )}
-            </Pressable>
+          <View key={t.id} style={[styles.entry, selected === t.id && styles.expanded]}>
+            <SlipSummary t={t} expanded={selected === t.id} onPress={() => void open(t)} />
             {selected === t.id && (
               <TaskDetails key={t.version} t={t} done={message => {
                 setNotice(message);
@@ -202,7 +254,7 @@ export function TransportTasks({ teamId, refreshTeam }: {
         ))
       )}
       <ListNav {...nav} />
-    </View>
+    </ScreenContainer>
   );
 }
 
@@ -271,11 +323,12 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
       {!!t.reason && <Text style={styles.route}>Ghi chú: {t.reason}</Text>}
       {pickup && (
         <>
-          <Text>Quét mã tại kho xuất hoặc nhập mã phiếu {t.code}.</Text>
+          <Text style={styles.section}>Nhận hàng tại kho xuất</Text>
+          <Text style={styles.meta}>Quét QR tại kho hoặc nhập mã phiếu {t.code}.</Text>
           <View style={styles.row}>
             <TextInput
               accessibilityLabel="Mã phiếu"
-              style={styles.input}
+              style={[styles.input, styles.grow]}
               autoCapitalize="characters"
               maxLength={30}
               editable={!busy}
@@ -319,12 +372,13 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
               }}
             />
           )}
-          <Text>Kiểm đếm hàng và sửa số lượng nếu có chênh lệch.</Text>
         </>
       )}
+      <Text style={styles.section}>{pickup ? "Kiểm đếm hàng" : "Hàng vận chuyển"}</Text>
+      {pickup && <Text style={styles.meta}>Nhập số lượng thực đếm của từng vật phẩm.</Text>}
       {t.lines.slice(nav.offset, nav.offset + LIST_PAGE_SIZE).map((line, i) => (
-        <View key={line.item_id} style={styles.row}>
-          <Text style={styles.route}>
+        <View key={line.item_id} style={[styles.row, styles.goods]}>
+          <Text style={[styles.route, styles.grow]}>
             {line.item_name} · {line.issued_quantity} {line.unit_name || line.unit_code}
             {line.received_quantity != null && (
               <Text>{"\n"}Kho nhận: {line.received_quantity} · Hỏng: {line.damaged_quantity ?? "0"} · Thiếu: {line.lost_quantity ?? "0"}</Text>
@@ -337,15 +391,17 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
               editable={!busy}
               value={counts[nav.offset + i]}
               onChangeText={(v) =>
-                setCounts(counts.map((n, j) => (j === nav.offset + i ? v : n)))
+                /^\d*(?:[.,]\d*)?$/.test(v) && setCounts(counts.map((n, j) => (j === nav.offset + i ? v : n)))
               }
-              style={styles.input}
+              style={[styles.input, styles.count]}
             />
           )}
         </View>
       ))}
       <ListNav {...nav} />
       {["IN_TRANSIT", "ARRIVED"].includes(t.status) && t.qr_path && (
+        <View style={styles.qr}>
+        <Text style={styles.meta}>Đưa mã QR này cho kho nhận</Text>
         <Svg
           width={174}
           height={174}
@@ -355,6 +411,7 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
           <Rect width="29" height="29" fill="white" />
           <Path d={t.qr_path} fill="black" />
         </Svg>
+        </View>
       )}
       {error && (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -374,7 +431,7 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
             accessibilityLabel="Lý do từ chối"
           />
           <Action label="Gửi lý do từ chối" onPress={() => submit("reject")} />
-          <Action label="Quay lại" onPress={() => setDecline(false)} />
+          <Action secondary label="Quay lại" onPress={() => setDecline(false)} />
         </>
       ) : (
         <>
@@ -391,7 +448,7 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
             <Action label="Đã đến kho nhận" onPress={() => submit("arrive")} />
           )}
           {t.actions.includes("reject") && (
-            <Action label="Từ chối" onPress={() => setDecline(true)} />
+            <Action secondary label="Từ chối" onPress={() => setDecline(true)} />
           )}
         </>
       )}
@@ -401,43 +458,50 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
 
 const colors = THEME.colors;
 const styles = StyleSheet.create({
-  box: {
-    padding: 16,
-    marginBottom: 16,
-    backgroundColor: colors.surface.card,
-    borderRadius: 12,
+  grow: { flex: 1, minWidth: 0 },
+  row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
+  inline: { flexDirection: "row", alignItems: "center", gap: 9 },
+  refresh: { width: 42, height: 42, backgroundColor: colors.primary.bg, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  search: {
+    flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: colors.surface.card,
+    paddingLeft: 13, paddingRight: 5, marginBottom: 16, borderRadius: 14,
+    borderColor: colors.surface.border, borderWidth: 1,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  title: { fontSize: 18, fontWeight: "700", color: colors.text.primary },
-  button: { justifyContent: "center", minHeight: 46, paddingHorizontal: 10 },
-  action: { color: colors.primary.dark, fontSize: 16, fontWeight: "600" },
+  searchInput: { minHeight: 50, fontSize: 14, color: colors.text.primary },
+  find: { minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.primary.bg },
+  empty: { padding: 22, alignItems: "center", gap: 12, marginTop: 32 },
+  emptyIcon: { backgroundColor: colors.primary.bg, padding: 16, borderRadius: 24 },
   entry: {
-    paddingVertical: 12,
-    borderTopColor: colors.surface.border,
-    borderTopWidth: 1,
+    borderWidth: 1, borderColor: colors.surface.border, borderRadius: 18,
+    backgroundColor: colors.surface.card, marginBottom: 14, ...THEME.shadows.sm,
   },
-  route: {
-    color: colors.text.primary,
-    fontSize: 16,
-    paddingVertical: 6,
-    flexShrink: 1,
-  },
-  fields: { gap: 8 },
+  expanded: { borderColor: colors.primary.light },
+  summary: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary.main },
+  title: { fontSize: 17, fontWeight: "800", color: colors.text.primary },
+  badge: { fontSize: 12, fontWeight: "700", borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
+  journey: { gap: 15, marginVertical: 6 },
+  connector: { position: "absolute", left: 16, top: 19, bottom: 19, width: 2, backgroundColor: colors.surface.border },
+  icon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primary.bg, alignItems: "center", justifyContent: "center" },
+  caption: { fontSize: 12, color: colors.text.secondary, marginBottom: 3 },
+  location: { fontSize: 15, lineHeight: 21, color: colors.text.primary, fontWeight: "700" },
+  footer: { borderTopWidth: 1, borderTopColor: colors.surface.border, paddingVertical: 13, gap: 6 },
+  link: { fontSize: 14, color: colors.primary.main, fontWeight: "700" },
+  meta: { fontSize: 14, lineHeight: 20, color: colors.text.secondary },
+  section: { fontSize: 15, fontWeight: "700", color: colors.text.primary },
+  button: { justifyContent: "center", alignItems: "center", minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.primary.main },
+  action: { color: colors.text.inverse, fontSize: 15, fontWeight: "700" },
+  secondary: { backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.surface.divider },
+  secondaryText: { color: colors.text.secondary },
+  route: { color: colors.text.primary, fontSize: 15, lineHeight: 21, flexShrink: 1 },
+  fields: { gap: 12, padding: 16, borderTopWidth: 1, borderTopColor: colors.surface.border },
+  count: { width: "40%", textAlign: "right" },
+  goods: { padding: 12, backgroundColor: colors.surface.background, borderRadius: 12 },
+  qr: { alignItems: "center", gap: 12, paddingVertical: 10 },
   input: {
-    fontSize: 16,
-    color: colors.text.primary,
-    borderWidth: 1,
-    borderColor: colors.surface.divider,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    minWidth: 96,
-    minHeight: 46,
+    fontSize: 16, color: colors.text.primary, borderWidth: 1, borderColor: colors.surface.divider,
+    backgroundColor: colors.surface.card, borderRadius: 12, paddingHorizontal: 12, minWidth: 86, minHeight: 48,
   },
-  error: { color: colors.emergency.dark },
+  notice: { color: colors.primary.dark, backgroundColor: colors.primary.bg, lineHeight: 20, padding: 12, borderRadius: 12, marginBottom: 14 },
+  error: { color: colors.emergency.dark, backgroundColor: colors.emergency.bg, padding: 12, borderRadius: 12 },
 });

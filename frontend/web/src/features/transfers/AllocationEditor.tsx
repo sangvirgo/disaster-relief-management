@@ -3,7 +3,7 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { ListNav } from '../../components/ui/Pager';
 import { itemUnitName } from '../../i18n/units';
-import { format, type Source } from './model';
+import { format, quantityDraft, type Source } from './model';
 import type { Edits, planAllocations } from './allocation';
 
 function distanceLabel(source: Source) {
@@ -111,6 +111,7 @@ export function AllocationEditor({
               <th>Kho hỗ trợ</th>
               <th>Khả dụng</th>
               <th>Phân bổ</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -131,24 +132,29 @@ export function AllocationEditor({
                         {r.source.id !== s.id && ' · Còn ' + format(r.stock.available) + ' ' + unit}
                       </option>
                     ))}
-                    {shown.length > 1 && <option value="">Bỏ dòng kho này</option>}
                   </Dropdown>
                 </th>
                 <td>{format(stock.available)}</td>
                 <td>
                   <input
-                    inputMode="decimal"
+                    inputMode={item.unit_scale ? 'decimal' : 'numeric'}
                     value={current}
                     aria-invalid={!!error}
                     aria-label={item.item_name + ' từ ' + s.name}
                     onChange={(e) =>
                       edit({
                         ...edits,
-                        [item.item_id]: { ...edits[item.item_id], [s.id]: e.target.value },
+                        [item.item_id]: { ...edits[item.item_id], [s.id]: quantityDraft(current, e.target.value) },
                       })
                     }
                   />
                   {error && <small className="tr-alert">{error}</small>}
+                </td>
+                <td>
+                  <button type="button" className="button secondary tr-remove"
+                    aria-label={'Xóa ' + s.name} onClick={() => updateRow(s.id, null, '0')}>
+                    Xóa
+                  </button>
                 </td>
               </tr>
             ))}

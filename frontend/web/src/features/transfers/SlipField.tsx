@@ -5,6 +5,21 @@ type Detector = new (opts: { formats: string[] }) => {
 };
 
 export function SlipField({ code, onChange }: { code: string; onChange: (s: string) => void }) {
+  return (
+    <div className="tr-row">
+      <input
+        value={code}
+        aria-label="Mã phiếu điều chuyển"
+        placeholder="Mã phiếu, ví dụ DC-000123"
+        maxLength={30}
+        onChange={(e) => onChange(e.target.value.toUpperCase().trim())}
+      />
+      <SlipScanner onChange={onChange} />
+    </div>
+  );
+}
+
+export function SlipScanner({ onChange }: { onChange: (s: string) => void }) {
   const DetectorClass = (window as Window & { BarcodeDetector?: Detector }).BarcodeDetector;
   const video = useRef<HTMLVideoElement>(null);
   const [scan, setScan] = useState(false);
@@ -53,27 +68,18 @@ export function SlipField({ code, onChange }: { code: string; onChange: (s: stri
   }, [scan, DetectorClass]);
   return (
     <>
-      <div className="tr-row">
-        <input
-          value={code}
-          aria-label="Mã phiếu điều chuyển"
-          placeholder="Mã phiếu, ví dụ DC-000123"
-          maxLength={20}
-          onChange={(e) => onChange(e.target.value.toUpperCase().trim())}
-        />
-        {DetectorClass && (
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => {
-              setScan(!scan);
-              setError('');
-            }}
-          >
-            {scan ? 'Dừng quét' : 'Quét QR'}
-          </button>
-        )}
-      </div>
+      {DetectorClass && (
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            setScan(!scan);
+            setError('');
+          }}
+        >
+          {scan ? 'Dừng quét' : 'Quét QR'}
+        </button>
+      )}
       {scan && <video muted playsInline ref={video} width="240" />}
       {error && <p role="alert">{error}</p>}
     </>

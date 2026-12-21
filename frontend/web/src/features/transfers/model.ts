@@ -85,6 +85,20 @@ export type Transfer = {
   actions: string[];
   lines: Line[];
 };
+export function quantityDraft(previous: string, next: string) {
+  return /^\d*(?:[.,]\d*)?$/.test(next) ? next : previous;
+}
+
+export function requestQuantityError(raw: string, scale: number) {
+  if (!raw) return 'Vui lòng nhập số lượng.';
+  if (amount(raw, scale)) return '';
+  const value = Number(raw.replace(',', '.'));
+  if (value > 9999) return 'Tối đa 9.999.';
+  if (value === 0) return 'Số lượng phải lớn hơn 0.';
+  if (!scale) return 'Vui lòng nhập số nguyên.';
+  return 'Nhập số hợp lệ với tối đa ' + scale + ' chữ số thập phân.';
+}
+
 export function amount(raw: string, scale: number, allowZero = false, proposal = false) {
   const value = raw.trim().replace(',', '.');
   if (!/^\d{1,15}(?:\.\d+)?$/.test(value)) return null;

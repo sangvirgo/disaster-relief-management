@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amount, format, initialCount, states, verbs } from '../src/features/transfers/model.ts';
+import { amount, format, initialCount, quantityDraft, requestQuantityError, states, verbs } from '../src/features/transfers/model.ts';
+
+test('quantity editing rejects text and validates the complete number at item precision', () => {
+  for (const draft of ['3a', '3e1', '-3', '3,1.2', 'ba']) assert.equal(quantityDraft('3', draft), '3');
+  assert.equal(quantityDraft('3', ''), '');
+  assert.equal(quantityDraft('1', '1,'), '1,');
+  assert.equal(requestQuantityError('1,5', 0), 'Vui lòng nhập số nguyên.');
+  assert.equal(requestQuantityError('1,5', 1), '');
+  assert.equal(requestQuantityError('9999', 0), '');
+  for (const value of ['', '0', '10000', '1.555']) assert.ok(requestQuantityError(value, 2));
+});
 
 test('reopening a mismatched pickup preserves the actual team count without changing the destination baseline', () => {
   const line = { quantity: '4', issued_quantity: '3', team_quantity: '2' };

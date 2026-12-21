@@ -23,8 +23,7 @@ import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { TeamMembersSection } from '../components/TeamMembersSection';
-import { TransportTasks } from '../components/TransportTasks';
-import { availabilityBlock, canCarryTransfers } from '../utils/transport';
+import { availabilityBlock } from '../utils/transport';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -58,7 +57,6 @@ export const TeamDashboardScreen: React.FC = () => {
   const router = useRouter();
   const {
     user,
-    isVolunteerOrLeader,
     logout,
     isLoading: authLoading,
     isAuthenticated,
@@ -680,9 +678,6 @@ export const TeamDashboardScreen: React.FC = () => {
             </Text>
           </View>
         ) : null}
-        {canCarryTransfers(team, isTeamLeader, isVolunteerOrLeader()) && (
-          <TransportTasks key={team.id + ':' + userId} teamId={team.id} refreshTeam={refreshTeamPosition} />
-        )}
         <TeamMembersSection
           key={team.id + '-' + rosterRevision}
           teamId={team.id}

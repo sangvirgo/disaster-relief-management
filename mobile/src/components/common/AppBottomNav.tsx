@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTransportAccess } from '../../features/volunteer/TransportAccess';
 import { NoticeBadge } from './NoticeBadge';
 import { useNoticeRevision, useUnreadCount } from '../../store/noticeCount';
 import { useNoticeUpdates } from '../../hooks/useNoticeUpdates';
@@ -17,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Truck,
   User,
   X,
 } from 'lucide-react-native';
@@ -34,6 +36,7 @@ const BOTTOM_NAV_ROUTES = new Set([
   '/notices',
   '/team',
   '/missions',
+  '/transfers',
   '/reviewer',
 ]);
 
@@ -45,11 +48,12 @@ export function shouldShowBottomNav(pathname: string): boolean {
 interface NavTabItem {
   key: string;
   label: string;
-  route: '/' | '/tracking' | '/donations' | '/team' | '/missions' | '/notices' | '/reviewer';
+  route: '/' | '/tracking' | '/donations' | '/team' | '/missions' | '/transfers' | '/notices' | '/reviewer';
   Icon: typeof Home;
 }
 
 export const AppBottomNav: React.FC = () => {
+  const transport = useTransportAccess();
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -109,11 +113,13 @@ export const AppBottomNav: React.FC = () => {
 
   if (!visible) return null;
 
+  const transportTab: NavTabItem = { key: 'transfers', label: 'Vận chuyển', route: '/transfers', Icon: Truck };
   const intakeTab: NavTabItem = { key: 'reviewer', label: 'Kiểm đếm', route: '/reviewer', Icon: ClipboardCheck };
   const tabs: NavTabItem[] = isTeamRole
     ? [
         { key: 'team', label: 'Đội cứu hộ', route: '/team', Icon: ShieldAlert },
         { key: 'missions', label: 'Nhiệm vụ', route: '/missions', Icon: ClipboardList },
+        ...(transport.team ? [transportTab] : []),
         ...(intakeAccess(grants).canCount ? [intakeTab] : []),
         { key: 'notices', label: 'Thông báo', route: '/notices', Icon: Bell },
       ]
@@ -156,6 +162,7 @@ export const AppBottomNav: React.FC = () => {
       <View style={[styles.outerBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View style={styles.barRow}>
           {tabs.map((tab) => {
+            const count = tab.key === 'notices' ? unread : tab.key === 'transfers' ? transport.count : 0;
             const selected = normalizedPath === tab.route;
             const IconComponent = tab.Icon;
             return (
@@ -166,7 +173,7 @@ export const AppBottomNav: React.FC = () => {
                 activeOpacity={0.75}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                accessibilityLabel={tab.key === 'notices' && unread ? `Thông báo, ${unread} chưa đọc` : tab.label}
+                accessibilityLabel={count ? `${tab.label}, ${count} chưa xem` : tab.label}
               >
                 <View style={[styles.iconPill, selected && styles.activeIconPill]}>
                   <IconComponent
@@ -174,9 +181,9 @@ export const AppBottomNav: React.FC = () => {
                     color={selected ? THEME.colors.primary.main : THEME.colors.text.secondary}
                     strokeWidth={selected ? 2.4 : 2}
                   />
-                  {tab.key === 'notices' && <NoticeBadge count={unread} />}
+                  <NoticeBadge count={count} />
                 </View>
-                <Text style={[styles.tabLabel, selected && styles.tabLabelActive]} numberOfLines={1}>
+                <Text adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabLabel, tabs.length > 4 && { fontSize: 10 }, selected && styles.tabLabelActive]} numberOfLines={1}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -203,7 +210,7 @@ export const AppBottomNav: React.FC = () => {
               </View>
             </View>
             <Text
-              style={[styles.tabLabel, showAccountModal && styles.tabLabelActive]}
+              adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabLabel, tabs.length > 4 && { fontSize: 10 }, showAccountModal && styles.tabLabelActive]}
               numberOfLines={1}
             >
               {isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}

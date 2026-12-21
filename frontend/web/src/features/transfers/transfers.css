@@ -4,9 +4,7 @@
   padding: 0;
   min-width: 0;
 }
-.tr-row > .ui-dropdown {
-  width: min(100%, 230px);
-}
+
 .tr-dialog .tr-form .ui-dropdown__trigger {
   min-width: 0;
   max-width: 100%;
@@ -37,10 +35,14 @@
 .tr-alloc .tr-row {
   justify-content: space-between;
 }
-.tr-alloc h3,
-.tr-alloc p {
-  margin: 4px 0;
+.tr-alloc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
 }
+.tr-alloc .tr-row { width: 100%; }
+.tr-alloc h3, .tr-alloc p { margin: 0; }
 .tr-alloc table {
   width: 100%;
   table-layout: fixed;
@@ -48,50 +50,43 @@
   font-variant-numeric: tabular-nums;
 }
 .tr-alloc :is(th, td) {
-  padding: 3px 6px;
+  padding: 10px 8px;
   text-align: right;
-  border-bottom: 1px solid var(--color-border, #dae4ef);
+  border-bottom: 1px solid var(--line, #dae4ef);
 }
-.tr-alloc th:first-child {
-  text-align: left;
-  overflow-wrap: anywhere;
+.tr-alloc th:first-child { text-align: left; }
+.tr-alloc thead th:not(:first-child) { width: 110px; }
+.tr-alloc thead th:last-child { width: 92px; }
+.tr-dialog .tr-alloc .ui-dropdown__trigger { font-weight: 500; }
+.tr-dialog .tr-alloc td input { text-align: right; }
+.tr-dialog .tr-form :is(.tr-remove, .tr-alloc input, .tr-alloc .ui-dropdown__trigger) {
+  height: 48px;
+  min-height: 48px;
 }
-.tr-alloc thead th:not(:first-child) { width: 120px; }
-.tr-dialog .tr-alloc .ui-dropdown__trigger {
-  min-height: 36px;
-  padding: 5px 10px;
-  font-weight: 500;
-}
-.tr-dialog .tr-alloc .ui-dropdown__value { white-space: normal; }
-.tr-alloc small {
-  font-weight: 400;
-  margin-inline-start: 8px;
-  white-space: nowrap;
-}
-.tr-dialog .tr-alloc td input {
-  width: 90px;
-  min-height: 36px;
-  padding: 5px 8px;
-  text-align: right;
-}
-.tr-alloc td small {
-  display: block;
-  white-space: normal;
-}
-@media (max-width: 640px) {
-  .tr-alloc thead th:nth-child(2) { width: 62px; }
-  .tr-alloc thead th:last-child { width: 76px; }
-  .tr-dialog .tr-alloc .ui-dropdown__trigger { min-height: 44px; padding: 6px; gap: 6px; }
-  .tr-alloc small {
+.tr-alloc td small { display: block; margin-top: 4px; }
+@container (max-width: 620px) {
+  .tr-dialog .tr-alloc .ui-dropdown__value { white-space: normal; overflow-wrap: anywhere; }
+  .tr-dialog .tr-form .tr-alloc .ui-dropdown__trigger { height: auto; padding: 8px 10px; }
+  .tr-alloc table, .tr-alloc tbody { display: block; }
+  .tr-alloc thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .tr-alloc tbody tr {
+    display: grid;
+    grid-template-columns: 1fr minmax(64px, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line, #dae4ef);
+  }
+  .tr-alloc tbody :is(td, th) { padding: 0; border: 0; min-width: 0; }
+  .tr-alloc tbody th { grid-column: 1 / -1; }
+  .tr-alloc tbody td:nth-child(2) { text-align: left; line-height: 48px; }
+  .tr-alloc tbody td:nth-child(2)::before { content: 'Khả dụng'; }
+  .tr-alloc tbody td:nth-child(3)::before { content: 'Phân bổ'; }
+  .tr-alloc tbody td::before {
     display: block;
-    margin-inline-start: 0;
-  }
-  .tr-alloc :is(td, th) {
-    padding: 4px 2px;
-  }
-  .tr-dialog .tr-alloc td input {
-    width: 68px;
-    min-height: 44px;
+    font-size: 0.875rem;
+    line-height: 20px;
+    margin-bottom: 4px;
   }
 }
 dialog.record-detail-dialog.tr-dialog {
@@ -132,9 +127,7 @@ dialog.record-detail-dialog.tr-dialog {
   align-items: center;
   gap: 10px;
 }
-.tr-row > .tr-new {
-  margin-inline-start: auto;
-}
+.transfer-page .list-toolbar { margin: 0; }
 .transfer-page {
   container-type: inline-size;
   display: grid;
@@ -186,13 +179,29 @@ dialog.record-detail-dialog.tr-dialog {
   gap: 5px;
 }
 .tr-item {
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
 }
-.tr-item label:first-child {
-  flex: 2 1 180px;
+.tr-item:not(:has(.tr-remove)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.tr-form form > h3 { margin: 0; }
+.tr-item label { line-height: 22px; }
+.tr-dialog .tr-form .button.tr-remove { min-width: 48px; }
+.tr-item .tr-remove { margin-top: 27px; }
+.tr-dialog .tr-form .tr-add { width: fit-content; justify-self: start; min-height: 40px; }
+.tr-dialog .tr-form input[aria-invalid='true'] { border-color: var(--danger, #bc2920); }
+.tr-item .ui-dropdown { position: relative; }
+.tr-item .ui-dropdown input.ui-dropdown__trigger { cursor: text; padding-right: 36px; }
+.tr-item .ui-dropdown__chevron {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  pointer-events: none;
 }
-.tr-item label:nth-child(2) {
-  flex: 1 1 100px;
+@container (max-width: 520px) {
+  .tr-dialog .tr-item, .tr-dialog .tr-item:not(:has(.tr-remove)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .tr-item label:first-child, .tr-item:not(:has(.tr-remove)) label { grid-column: 1 / -1; }
 }
 .tr-form :is(input, select, textarea),
 .tr-row :is(input, select) {
@@ -255,9 +264,6 @@ dialog.record-detail-dialog.tr-dialog {
     width: 100%;
     min-width: 0;
   }
-  .transfer-page .tr-row > .tr-row {
-    width: 100%;
-  }
 }
 .tr-lines table {
   width: 100%;
@@ -286,9 +292,7 @@ dialog.record-detail-dialog.tr-dialog {
   color: var(--danger, #ac241e);
 }
 @media (max-width: 640px) {
-  .tr-row > .tr-new {
-    margin-inline-start: 0;
-  }
+
   .tr-row {
     align-items: stretch;
   }

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { TransportProvider } from '../features/volunteer/TransportAccess';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { AppBottomNav } from '../components/common/AppBottomNav';
@@ -16,10 +17,12 @@ export default function RootLayout() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.stackContainer}>
-        <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
-      </View>
-      <AppBottomNav />
+      <TransportProvider>
+        <View style={styles.stackContainer}>
+          <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+        </View>
+        <AppBottomNav />
+      </TransportProvider>
       <AppAlert />
     </View>
   );

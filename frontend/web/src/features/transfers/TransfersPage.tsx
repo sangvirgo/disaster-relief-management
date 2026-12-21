@@ -14,6 +14,8 @@ import { itemUnitName } from '../../i18n/units';
 import { timeLabel } from '../../i18n/labels';
 import {
   amount,
+  quantityDraft,
+  requestQuantityError,
   format,
   initialCount,
   states,
@@ -22,7 +24,8 @@ import {
   type Source,
   type Team,
 } from './model';
-import { SlipField } from './SlipField';
+import { ListFilters } from '../../components/ui/ListFilters';
+import { SlipField, SlipScanner } from './SlipField';
 import './transfers.css';
 
 type Page = { items: Transfer[]; cursor?: string; more: boolean };
@@ -49,7 +52,6 @@ export default function TransfersPage({ user }: { user: Me }) {
   const [create, setCreate] = useState(staff && !!prefill.get('request_item'));
   const [cursor, go, back, index] = useCursorNav<string>('');
   const [status, setStatus] = useState('');
-  const [search, setSearch] = useState(prefill.get('q') ?? '');
   const [query, setQuery] = useState(prefill.get('q') ?? '');
   const [revision, reload] = useState(0);
   const [data, setData] = useState<Page>();
@@ -162,7 +164,6 @@ export default function TransfersPage({ user }: { user: Me }) {
       setCreate(false);
       setInputCode('');
       setStatus('');
-      setSearch('');
       setQuery('');
       go('');
       refresh();
@@ -190,56 +191,33 @@ export default function TransfersPage({ user }: { user: Me }) {
   }
   return (
     <section className="card transfer-page">
-      <div className="tr-row">
-        <form
-          className="tr-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            go('');
-            setQuery(search);
-            refresh();
-          }}
-        >
-          <SlipField
-            code={search}
-            onChange={(v) => {
-              setSearch(v);
-              if (!v) {
-                setQuery('');
-                go('');
-              }
-            }}
-          />
-          <button className="button secondary">{search ? 'Tìm phiếu' : 'Làm mới'}</button>
-        </form>
-        <Dropdown
-          aria-label="Lọc trạng thái"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            go('');
-          }}
-        >
-          <option value="">Mọi trạng thái</option>
-          {Object.entries(states).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </Dropdown>
-        {staff && (
-          <button
-            className="button tr-new"
-            onClick={() => {
-              prefill.delete('request_item');
-              setCreate(true);
-              setNotice('');
-            }}
-          >
-            Yêu cầu bổ sung
-          </button>
-        )}
-      </div>
+      <ListFilters
+        search={query}
+        searchLabel="Mã phiếu điều chuyển"
+        searchPlaceholder="Mã phiếu, ví dụ DC-000123"
+        maxLength={30}
+        onSearch={(value) => { go(''); setQuery(value.toUpperCase()); }}
+        status={status}
+        statuses={Object.entries(states)}
+        onStatus={(value) => { go(''); setStatus(value); }}
+        actions={<>
+          <SlipScanner onChange={(value) => { go(''); setQuery(value); }} />
+          <button type="button" className="button secondary" onClick={refresh}>Làm mới</button>
+          {staff && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                prefill.delete('request_item');
+                setCreate(true);
+                setNotice('');
+              }}
+            >
+              Yêu cầu bổ sung
+            </button>
+          )}
+        </>}
+      />
       {notice && (
         <p role="status" className="notice">
           {notice}
@@ -358,7 +336,9 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
   const [wh, setWh] = useState<Catalog>();
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState([{ item_id: '', quantity: '' }]);
+  const [submittedUntil, setSubmittedUntil] = useState(0);
+  const nextKey = useRef(1);
+  const [lines, setLines] = useState([{ key: 0, item_id: '', quantity: '', touched: false }]);
   useEffect(() => {
     let live = true;
     Promise.all([
@@ -382,7 +362,7 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
           list.some((i) => i.id === id)
         ) {
           setLines([
-            { item_id: id, quantity: String(Math.min(9999, Number(prefill.get('request_qty')))) },
+            { key: 0, item_id: id, touched: false, quantity: String(Math.min(9999, Number(prefill.get('request_qty'))) || '') },
           ]);
         }
       })
@@ -396,17 +376,15 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
   if (!wh) return <p role={error ? 'alert' : 'status'}>{error || 'Đang tải danh mục…'}</p>;
   return (
     <form
-      onChange={() => setError('')}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        setSubmittedUntil(nextKey.current);
         const input = lines.map((l) => ({
-          ...l,
+          item_id: l.item_id,
           quantity: amount(l.quantity, items.find((i) => i.id === l.item_id)?.unit?.scale ?? 0),
         }));
-        if (input.some((l) => !l.item_id)) return setError('Chọn vật phẩm cho từng dòng.');
-        if (input.some((l) => !l.quantity))
-          return setError('Nhập số lượng lớn hơn 0, tối đa 9.999 và đúng độ chính xác của đơn vị.');
-        setError('');
+        if (input.some((l) => !l.item_id || !l.quantity)) return;
         save('', {
           destination_warehouse_id: wh.id,
           lines: input,
@@ -417,17 +395,24 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
       <h3>{wh.name}</h3>
       {lines.map((line, i) => {
         const unit = items.find((it) => it.id === line.item_id)?.unit;
+        const scale = unit?.scale ?? 0;
+        const submitted = line.key < submittedUntil;
+        const itemError = submitted && !line.item_id;
+        const message = submitted || line.touched || line.quantity ? requestQuantityError(line.quantity, scale) : '';
         return (
-          <div className="tr-item" key={i}>
+          <div className="tr-item" key={line.key}>
             <label>
               Vật phẩm {i + 1}
               <Dropdown
                 aria-label={`Vật phẩm ${i + 1}`}
                 required
+                searchable
+                aria-invalid={itemError}
+                aria-describedby={itemError ? 'tr-item-' + line.key : undefined}
                 value={line.item_id}
                 onChange={(e) =>
                   setLines(
-                    lines.map((v, j) => (j === i ? { item_id: e.target.value, quantity: '' } : v))
+                    lines.map((v, j) => (j === i && v.item_id !== e.target.value ? { ...v, item_id: e.target.value, quantity: '', touched: false } : v))
                   )
                 }
               >
@@ -442,22 +427,30 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
                   </option>
                 ))}
               </Dropdown>
+              {itemError && <small role="alert" id={'tr-item-' + line.key}>Vui lòng chọn vật phẩm.</small>}
             </label>
             <label>
               Số lượng {itemUnitName(line.item_id, unit?.display_name)}
               <input
                 required
-                inputMode="decimal"
+                aria-label={'Số lượng dòng ' + (i + 1)}
+                aria-invalid={!!message}
+                aria-describedby={message ? 'tr-qty-' + line.key : undefined}
+                inputMode={scale ? 'decimal' : 'numeric'}
                 value={line.quantity}
+                onBlur={() => setLines((current) => current.map((l) => l.key === line.key ? { ...l, touched: true } : l))}
                 onChange={(e) =>
-                  setLines(lines.map((l, j) => (j === i ? { ...l, quantity: e.target.value } : l)))
+                  setLines(lines.map((l, j) => j === i
+                    ? { ...l, quantity: quantityDraft(l.quantity, e.target.value) }
+                    : l))
                 }
               />
+              {message && <small role="alert" id={'tr-qty-' + line.key}>{message}</small>}
             </label>
             {lines.length > 1 && (
               <button
                 type="button"
-                className="button secondary"
+                className="button secondary tr-remove"
                 aria-label={'Xóa dòng ' + (i + 1)}
                 onClick={() => setLines(lines.filter((_, j) => j !== i))}
               >
@@ -469,9 +462,9 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
       })}
       {lines.length < Math.min(30, items.length) && (
         <button
-          className="button secondary"
+          className="button secondary tr-add"
           type="button"
-          onClick={() => setLines([...lines, { item_id: '', quantity: '' }])}
+          onClick={() => setLines([...lines, { key: nextKey.current++, item_id: '', quantity: '', touched: false }])}
         >
           Thêm vật phẩm
         </button>
@@ -480,7 +473,6 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
         Lý do (nếu có)
         <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {error && <p role="alert">{error}</p>}
       <button className="button">Gửi yêu cầu</button>
     </form>
   );
@@ -693,10 +685,10 @@ function Detail({
                           <input
                             required
                             aria-label={'Số lượng ' + l.item_name}
-                            inputMode="decimal"
+                            inputMode={l.unit_scale ? 'decimal' : 'numeric'}
                             value={counts[i]}
                             onChange={(e) =>
-                              setCounts(counts.map((n, j) => (j === i ? e.target.value : n)))
+                              setCounts(counts.map((n, j) => (j === i ? quantityDraft(n, e.target.value) : n)))
                             }
                           />
                         </td>
@@ -705,10 +697,10 @@ function Detail({
                             <input
                               required
                               aria-label={'Hỏng ' + l.item_name}
-                              inputMode="decimal"
+                              inputMode={l.unit_scale ? 'decimal' : 'numeric'}
                               value={damaged[i]}
                               onChange={(e) =>
-                                setDamaged(damaged.map((n, j) => (j === i ? e.target.value : n)))
+                                setDamaged(damaged.map((n, j) => (j === i ? quantityDraft(n, e.target.value) : n)))
                               }
                             />
                           </td>
