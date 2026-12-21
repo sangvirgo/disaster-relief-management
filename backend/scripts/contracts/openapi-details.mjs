@@ -176,6 +176,7 @@ const identityDetails = {
 };
 
 const identityRoleCodes = [
+  'WAREHOUSE_STAFF',
   'CITIZEN', 'VOLUNTEER', 'COORDINATOR',
   'OPERATIONS_MANAGER', 'REVIEWER', 'ADMIN',
 ];
@@ -706,7 +707,52 @@ const responsePaginationQueries = {
   responseCampaignsHistory: ['cursor', 'limit'],
 };
 
+const transferLines = {
+  ...array(object({ item_id: id, quantity, damaged_quantity: quantity }, ['item_id', 'quantity'])),
+  minItems: 1, maxItems: 30,
+};
+const transferTeam = object({
+  id, name: text, leader_name: { type: ['string', 'null'] }, phone: { type: ['string', 'null'] }, vehicle_plate: vehiclePlate,
+}, ['id', 'name']);
+const transferStatuses = ['REQUESTED', 'SELECTED', 'RESERVED', 'ASSIGNED', 'ACCEPTED', 'PICKED_UP',
+  'IN_TRANSIT', 'ARRIVED', 'RECEIVED', 'DISCREPANCY', 'RECONCILED', 'CANCELLED'];
+const transferActions = ['source', 'decline', 'issue', 'assign', 'accept', 'reject', 'pickup', 'dispatch', 'arrive', 'receive', 'resolve', 'cancel'];
+const transferNullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
+const transferView = object({
+  unread: boolean(),
+  id, code: text, qr_path: text, version, status: { type: 'string', enum: transferStatuses },
+  actions: array({ type: 'string', enum: transferActions }),
+  destination_warehouse_id: id, destination_name: text, source_warehouse_id: transferNullable(id), source_name: transferNullable(text),
+  team_id: transferNullable(id), team: transferNullable(transferTeam), contact: transferNullable(text),
+  carrier_name: transferNullable(text), reference: transferNullable(text), note: transferNullable(text), reason: transferNullable(text),
+  created_at: dateTime, updated_at: dateTime, created_by: id, issued_by: transferNullable(id), dispatched_by: transferNullable(id), received_by: transferNullable(id),
+  lines: array(object({
+    id, transfer_id: id, item_id: id, item_name: text, unit_code: text, unit_name: text, unit_scale: integer(), quantity,
+    issued_quantity: transferNullable(quantity), team_quantity: transferNullable(quantity), received_quantity: transferNullable(quantity),
+    damaged_quantity: transferNullable(quantity), lost_quantity: transferNullable(quantity),
+  }, ['item_id', 'item_name', 'unit_code', 'unit_name', 'unit_scale', 'quantity'])),
+}, ['id', 'code', 'qr_path', 'version', 'status', 'destination_warehouse_id', 'destination_name', 'actions', 'lines']);
+
 const logisticsDetails = {
+  logisticsTransfersSeen: { request: request(object({ expected_version: version }, ['expected_version'])), response: response(object({ seen_version: version }, ['seen_version'])) },
+  logisticsTransfersPending: { response: response(object({ count: integer() }, ['count'])) },
+  logisticsTransfersList: { response: response(object({ items: array(transferView), more: boolean(), cursor: id }, ['items', 'more'])) },
+  logisticsTransfersDetail: { response: response(transferView) },
+  logisticsTransfersSources: { response: response(object({ items: array(object({
+    id, name: text, distance_km: transferNullable({ type: 'number' }), approximate: boolean(), eligible: boolean(), reason: text,
+  }, ['id', 'name', 'eligible', 'approximate'])) }, ['items'])) },
+  logisticsTransfersTeams: { response: response(object({ items: array(transferTeam) }, ['items'])) },
+  logisticsTransfersCreate: {
+    request: request(object({ destination_warehouse_id: id, lines: transferLines, note: text }, ['destination_warehouse_id', 'lines'])),
+    response: response(transferView),
+  },
+  logisticsTransfersAction: {
+    parameters: [{ in: 'path', name: 'action', required: true, schema: { type: 'string', enum: transferActions } }],
+    description: 'Use an action returned by the current scoped transfer view. See Logistics API §19 for per-action fields.',
+    request: request(versionBody({ source_warehouse_id: id, team_id: id, carrier_name: text, contact: text,
+      reference: text, reason: text, code: text, lines: transferLines })),
+    response: response(transferView),
+  },
   logisticsMissionSupplyRoutingPreview:{request:request(object({campaign_id:id,latitude:{type:'number'},longitude:{type:'number'},requests:{...item({request_id:id,work_cycle:integer()},['request_id','work_cycle']),minItems:1,maxItems:5}},['campaign_id','latitude','longitude','requests'])),response:response(object({warehouse:{type:['object','null']},targets:item({request_id:id,work_cycle:integer(),lines:item({item_id:id,quantity})})}))},
   logisticsMissionSupplyRoutingPickup:{response:response(object({ready:boolean(),unsettled:boolean(),targets:item({request_id:id,delivered:boolean()})}))},
   logisticsSupplyRequestsDeliver:{summary:'Confirm final delivery at the current SOS stop',request:request(versionBody({reason:text},['reason'])),response:response({type:'object',description:'Updated supply request with delivered_at; same scoped team projection as create.'})},
@@ -1204,6 +1250,7 @@ const sharedLogisticsResponses = {
 };
 
 const logisticsQueries = {
+  logisticsTransfersList: ['status', 'q', 'cursor', 'limit'],
   logisticsNeedProposalsList: ['cursor', 'limit'],
   logisticsDonationsUploadEvidence: ['dispute_id'],
   logisticsAuditList: ['entity_type', 'entity_id', 'cursor', 'limit'],
@@ -1239,6 +1286,7 @@ const logisticsQueryConstraints = {
 };
 
 const logisticsQuerySchemas = {
+  logisticsTransfersList: { status: { type: 'string', enum: transferStatuses }, cursor: id, q: text },
   logisticsFulfillmentCyclesAutomaticResolutionReadiness: {
     routed_mission_id: id,
     stated_categories: { type: 'string', pattern: '^(WATER|FOOD)(,(WATER|FOOD))*$', description: 'Comma-separated categories stated by the reporter.' },
@@ -1660,7 +1708,12 @@ export function applyOpenApiDetails(document, service) {
     };
     for (const name of ['MeGrant', 'Grant', 'CreateGrantRequest']) {
       const role = document.components.schemas[name]?.properties?.role_code;
-      if (role) role.enum = identityRoleCodes;
+      if (role) {
+        role.enum = identityRoleCodes;
+        const properties = document.components.schemas[name].properties;
+        properties.warehouse_id = { type: 'string', format: 'uuid', nullable: true };
+        if (properties.scope_type?.enum) properties.scope_type.enum = ['SYSTEM','CAMPAIGN','WAREHOUSE'];
+      }
     }
     const registerRequest = document.components.schemas.RegisterRequest;
     if (registerRequest) {

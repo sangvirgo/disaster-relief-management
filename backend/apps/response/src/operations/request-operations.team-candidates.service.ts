@@ -115,6 +115,7 @@ export class RequestOperationsTeamCandidatesService {
           WHERE t.status='ACTIVE' AND t.availability='AVAILABLE'
             AND ((t.reporting_mode='APP' AND leader.user_id IS NOT NULL)
               OR (t.reporting_mode='COORDINATOR' AND NULLIF(btrim(t.external_contact_note),'') IS NOT NULL))
+            AND t.transfer_duty_id IS NULL
             AND NOT EXISTS (SELECT 1 FROM mission active
                              WHERE active.team_id=t.id AND active.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE'))
             AND NOT EXISTS (SELECT 1 FROM incident_category_skill required

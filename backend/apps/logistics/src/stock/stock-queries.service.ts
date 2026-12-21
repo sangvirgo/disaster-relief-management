@@ -88,11 +88,11 @@ export class StockQueriesService {
   async movements(balanceId: string, query: StockPageQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
     const balanceRows = await this.dataSource.query(
-      `SELECT b.id FROM stock_balance b JOIN warehouse w ON w.id=b.warehouse_id WHERE b.id=$1`,
+      `SELECT b.id,b.warehouse_id FROM stock_balance b JOIN warehouse w ON w.id=b.warehouse_id WHERE b.id=$1`,
       [balanceId],
-    ) as Array<{ id: string }>;
+    ) as Array<{ id: string; warehouse_id: string }>;
     const balance = balanceRows[0];
-    if (!balance || !hasWarehouseScope(session.grants)) {
+    if (!balance || !hasWarehouseScope(session.grants, balance)) {
       throw new AppError('NOT_FOUND', { status: 404 });
     }
     const filters = filterHash('logistics.stock.movements', session.userId, session.grants, { balance_id: balanceId });

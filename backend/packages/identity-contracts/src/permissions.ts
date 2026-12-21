@@ -5,12 +5,12 @@
  * CAMPAIGN_WAREHOUSE_MANAGE sets a manual primary warehouse and re-evaluates assignments; only OPERATIONS_MANAGER holds it.
  * NEED_ESTIMATE_CONFIRM generates estimated SOS goods needs and confirms or edits them (COORDINATOR; operations staff do not see SOS needs).
  * NEED_NORM_MANAGE reads and changes the per-person norm table; only OPERATIONS_MANAGER holds it, at system scope.
- * SUPPLY_GAP_VIEW reads supply-gap warnings and suggestions; only OPERATIONS_MANAGER holds it (user decision 2026-11-22).
+ * SUPPLY_GAP_VIEW reads supply-gap warnings across warehouses for operations managers or locally for warehouse staff.
  * SUPPLY_GAP_MANAGE accepts a suggested donation drive or dismisses a gap; only OPERATIONS_MANAGER holds it, at system scope.
  * SUPPLY_REQUEST_CREATE asks for goods for a mission and cancels an open request (user decision 2026-11-26). COORDINATOR holds
  * it to act on behalf of a team; a VOLUNTEER holds it too but may only act for a live mission of a team they belong to.
- * SUPPLY_REQUEST_HANDOVER reads the warehouse queue and hands goods over against the team's pickup code; only
- * OPERATIONS_MANAGER holds it. The queue never shows SOS location, description, people or the mission.
+ * SUPPLY_REQUEST_HANDOVER reads the warehouse queue and hands goods over against the team's pickup code;
+ * OPERATIONS_MANAGER and local WAREHOUSE_STAFF hold it. The queue never shows SOS location, description, people or the mission.
  * TEAM_MANAGE_ANY (all team setup, roster and skills) is held by ADMIN only. SYSTEM COORDINATOR has TEAM_MANAGE_EXTERNAL
  * for COORDINATOR-mode team setup, skills, contact, availability and archive/restore only (owner decision 2026-11-28).
  * ADJUSTMENT_REVIEW (approve or reject a stock adjustment) is held by OPERATIONS_MANAGER only (user decision 2026-11-22).
@@ -31,17 +31,19 @@ export const ROLE_PERMISSIONS = {
     'ASSET_MANAGE', 'DONATION_DRIVE_MANAGE', 'NEED_NORM_MANAGE', 'ADJUSTMENT_REVIEW', 'DONATION_INTAKE',
     'STOCK_ADJUST_REQUEST', 'SUPPLY_GAP_VIEW', 'SUPPLY_GAP_MANAGE', 'SUPPLY_REQUEST_HANDOVER',
   ],
+  WAREHOUSE_STAFF: ['DONATION_DRIVE_MANAGE','STOCK_ADJUST_REQUEST','SUPPLY_GAP_VIEW','SUPPLY_REQUEST_HANDOVER'],
   REVIEWER: ['DONATION_REVIEW'],
   ADMIN: ['USER_MANAGE', 'GRANT_MANAGE', 'AUDIT_READ', 'REQUEST_CREATE_PROXY', 'REPORT_READ', 'RESPONSE_REPORT_READ', 'TEAM_READ', 'TEAM_MANAGE_ANY'],
 } as const;
 
 export type Role = keyof typeof ROLE_PERMISSIONS;
 export type Permission = (typeof ROLE_PERMISSIONS)[Role][number];
-export type ScopeType = 'SYSTEM' | 'CAMPAIGN';
+export type ScopeType = 'SYSTEM' | 'CAMPAIGN' | 'WAREHOUSE';
 
 export interface Grant {
   role_code: Role;
   scope_type: ScopeType;
+  warehouse_id?: string | null;
   campaign_id?: string | null;
   /**
    * Set only by Response on a campaign grant it derives from a sub-coordinator's active campaign engagement. Such a
@@ -77,11 +79,13 @@ export function grantPermissions(grant: Pick<Grant, 'role_code' | 'engaged'>): r
 }
 
 export interface ScopeTarget {
+  warehouseId?: string | null | undefined;
   campaignId?: string | null;
   systemAction?: Permission;
 }
 
 function matchesScope(grant: Grant, target: ScopeTarget): boolean {
+  if (grant.scope_type === 'WAREHOUSE' || grant.role_code === 'WAREHOUSE_STAFF') return grant.scope_type === 'WAREHOUSE' && grant.role_code === 'WAREHOUSE_STAFF' && !!grant.warehouse_id && grant.warehouse_id === target.warehouseId;
   if ((grant.role_code === 'CITIZEN' || grant.role_code === 'VOLUNTEER') && grant.scope_type !== 'SYSTEM') return false;
   if (grant.role_code === 'ADMIN' && grant.scope_type !== 'SYSTEM') return false;
   if (grant.scope_type === 'SYSTEM') return !grant.campaign_id;
@@ -94,16 +98,18 @@ export function hasPermission(grants: readonly Grant[], permission: Permission, 
   });
 }
 
-const scopes = new Set(['SYSTEM', 'CAMPAIGN']);
+const scopes = new Set(['SYSTEM', 'CAMPAIGN', 'WAREHOUSE']);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 /** Validate transport shape only; authorization still evaluates role, action and scope. */
 export function validGrant(value: unknown): value is Grant {
   if (!value || typeof value !== 'object') return false;
   const grant = value as Record<string, unknown>;
-  if (Object.keys(grant).some((key) => !['role_code', 'scope_type', 'campaign_id'].includes(key)) ||
+  if (Object.keys(grant).some((key) => !['role_code', 'scope_type', 'campaign_id', 'warehouse_id'].includes(key)) ||
       typeof grant.role_code !== 'string' || !Object.hasOwn(ROLE_PERMISSIONS, grant.role_code) ||
       typeof grant.scope_type !== 'string' || !scopes.has(grant.scope_type)) return false;
+  if (grant.role_code === 'WAREHOUSE_STAFF' || grant.scope_type === 'WAREHOUSE') return grant.scope_type === 'WAREHOUSE' && grant.role_code === 'WAREHOUSE_STAFF' && grant.campaign_id == null && typeof grant.warehouse_id === 'string' && uuidPattern.test(grant.warehouse_id);
+  if (grant.warehouse_id != null) return false;
   if (grant.scope_type === 'SYSTEM') return grant.campaign_id === null || grant.campaign_id === undefined;
   if ((grant.campaign_id === null || grant.campaign_id === undefined) && grant.role_code === 'COORDINATOR') return true;
   return typeof grant.campaign_id === 'string' && uuidPattern.test(grant.campaign_id);

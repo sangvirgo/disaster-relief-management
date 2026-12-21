@@ -1,3 +1,4 @@
+import { localWarehouse } from '../stock/stock.scope';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -28,7 +29,8 @@ export class SupplyGapQueriesService {
 
   async list(query: SupplyGapQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
+    const local = localWarehouse(session.grants);
+    if (!local) requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
     const filters = { route: 'logistics.supply-gaps', status: query.status ?? null, warehouse_id: query.warehouse_id ?? null,
       ...(query.q ? { q: query.q } : {}) };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : null;
@@ -40,6 +42,7 @@ export class SupplyGapQueriesService {
       values.push(query.status);
       conditions.push(`g.status=$${values.length}`);
     }
+    if (local) conditions.push('g.warehouse_id=$' + values.push(local));
     if (query.warehouse_id) {
       values.push(query.warehouse_id);
       conditions.push(`g.warehouse_id=$${values.length}::uuid`);
@@ -64,7 +67,7 @@ export class SupplyGapQueriesService {
     const more = rows.length > limit;
     const last = page.at(-1);
     return {
-      items: page.map(supplyGapView),
+      items: page.map(row => local ? { ...supplyGapView(row), backup_warehouse_ids: [] } : supplyGapView(row)),
       more,
       ...(more && last ? { cursor: encodeKeysetCursor([last.cursor_created_at], last.id, filters) } : {}),
       generated_at: new Date().toISOString(),
@@ -73,7 +76,10 @@ export class SupplyGapQueriesService {
 
   async detail(id: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
-    return readSupplyGap(this.dataSource, id);
+    const local = localWarehouse(session.grants);
+    if (!local) requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
+    const gap = await readSupplyGap(this.dataSource, id);
+    if (local && gap.warehouse_id !== local) throw new AppError('NOT_FOUND', { status: 404 });
+    return local ? { ...gap, backup_warehouse_ids: [] } : gap;
   }
 }

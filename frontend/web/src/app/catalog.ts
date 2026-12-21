@@ -40,6 +40,7 @@ export const pages: Record<Workspace, Page[]> = {
       path: '/missions/mine',
     },
     { id: 'team', title: 'Đội cứu hộ', icon: 'team', service: 'response', path: '/teams' },
+    { id: 'transfers', title: 'Vận chuyển liên kho', icon: 'handoff' },
     { id: 'notices', title: 'Thông báo', icon: 'notice', service: 'response', path: '/notices' },
   ],
   coordinator: [
@@ -47,11 +48,13 @@ export const pages: Record<Workspace, Page[]> = {
     { id: 'dashboard', title: 'Bảng điều khiển', icon: 'home' },
     { id: 'incident-categories', title: 'Loại sự cố', icon: 'notice' },
     { id: 'teams', title: 'Đội cứu hộ', icon: 'team', service: 'response', path: '/teams' },
+    { id: 'transfers', title: 'Điều chuyển kho', icon: 'handoff' },
     { id: 'notices', title: 'Thông báo', icon: 'notice', service: 'response', path: '/notices' },
   ],
   operations: [
     { id: 'overview', title: 'Tổng quan', icon: 'home', note: 'Việc cần làm ngay ở kho.' },
     { id: 'handover', title: 'Giao hàng cho đội', icon: 'handoff', note: 'Đội cứu hộ đọc mã nhận hàng để lấy hàng đã giữ.' },
+    { id: 'transfers', title: 'Điều chuyển kho', icon: 'handoff' },
     { id: 'intake', title: 'Nhập kho quyên góp', icon: 'intake', service: 'logistics', path: '/donation-deliveries' },
     { id: 'assets', title: 'Kho và đợt quyên góp', icon: 'assets', service: 'logistics', path: '/warehouses' },
     { id: 'supply', title: 'Thiếu hàng và danh mục', icon: 'stock', note: 'Cảnh báo thiếu hàng, định mức và danh mục vật phẩm.' },
@@ -77,7 +80,7 @@ export const workspaceLabels: Record<Workspace, string> = {
   operations: 'Vận hành cứu trợ',
   admin: 'Quản trị',
 };
-const operationsRoles = ['OPERATIONS_MANAGER', 'REVIEWER'] as const;
+const operationsRoles = ['OPERATIONS_MANAGER', 'REVIEWER', 'WAREHOUSE_STAFF'] as const;
 export function allowedWorkspaces(user: Me | null): Workspace[] {
   const r: ReadonlySet<string> = roles(user);
   const result: Workspace[] = ['citizen'];
@@ -105,9 +108,11 @@ export function allowedPages(workspace: Workspace, user: Me | null): Page[] {
     if (workspace === 'coordinator') return r.has('COORDINATOR') && (!isSubCoordinator(user) || SUB_COORDINATOR_PAGES.includes(page.id));
     if (workspace === 'admin') return r.has('ADMIN');
     return canOpenOperationsPage(user?.grants ?? [], page.id);
-  }).map((page) => workspace === 'operations' && page.id === 'intake' && r.has('REVIEWER') && !r.has('OPERATIONS_MANAGER')
+  }).map((page) => workspace === 'operations' && r.has('WAREHOUSE_STAFF') && page.id === 'reports' && !hasSystemOperationsGrant(user?.grants ?? [])
+    ? { ...page, title: 'Tồn kho' }
+    : workspace === 'operations' && page.id === 'intake' && r.has('REVIEWER') && !r.has('OPERATIONS_MANAGER')
     ? { ...page, title: 'Duyệt hàng quyên góp' }
     : workspace === 'operations' && page.id === 'assets' && !hasSystemOperationsGrant(user?.grants ?? [])
-    ? { ...page, title: 'Chiến dịch và đợt quyên góp' }
+    ? { ...page, title: r.has('WAREHOUSE_STAFF') ? 'Đợt quyên góp' : 'Chiến dịch và đợt quyên góp' }
     : page);
 }

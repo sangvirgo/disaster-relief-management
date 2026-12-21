@@ -7559,7 +7559,7 @@
                     "summary": "QUANTITY_OVER_LIMIT",
                     "value": {
                       "code": "QUANTITY_OVER_LIMIT",
-                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. Thông báo ghi rõ mặt hàng, mức tối đa (gấp 3 định mức), số đã cấp hoặc đang giữ và số còn xin thêm được (`details.limit`, `details.remaining`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -8272,7 +8272,7 @@
                     "summary": "QUANTITY_OVER_LIMIT",
                     "value": {
                       "code": "QUANTITY_OVER_LIMIT",
-                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. Thông báo ghi rõ mặt hàng, mức tối đa (gấp 3 định mức), số đã cấp hoặc đang giữ và số còn xin thêm được (`details.limit`, `details.remaining`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -16560,7 +16560,7 @@
                     "summary": "QUANTITY_OVER_LIMIT",
                     "value": {
                       "code": "QUANTITY_OVER_LIMIT",
-                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. Thông báo ghi rõ mặt hàng, mức tối đa (gấp 3 định mức), số đã cấp hoặc đang giữ và số còn xin thêm được (`details.limit`, `details.remaining`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -20347,7 +20347,7 @@
                     "summary": "QUANTITY_OVER_LIMIT",
                     "value": {
                       "code": "QUANTITY_OVER_LIMIT",
-                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh.",
+                      "message": "Số lượng vượt giới hạn theo định mức của SOS. Vui lòng điều chỉnh. Thông báo ghi rõ mặt hàng, mức tối đa (gấp 3 định mức), số đã cấp hoặc đang giữ và số còn xin thêm được (`details.limit`, `details.remaining`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -20475,7 +20475,7 @@
                     "summary": "INSUFFICIENT_STOCK",
                     "value": {
                       "code": "INSUFFICIENT_STOCK",
-                      "message": "Không đủ hàng tồn kho khả dụng.",
+                      "message": "Không đủ hàng tồn kho khả dụng. Thông báo ghi rõ kho, mặt hàng và số lượng kho còn (`details.available`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   },
@@ -21491,7 +21491,7 @@
                     "summary": "INSUFFICIENT_STOCK",
                     "value": {
                       "code": "INSUFFICIENT_STOCK",
-                      "message": "Không đủ hàng tồn kho khả dụng.",
+                      "message": "Không đủ hàng tồn kho khả dụng. Thông báo ghi rõ kho, mặt hàng và số lượng kho còn (`details.available`).",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   }
@@ -23988,6 +23988,2437 @@
             "ServiceToken": []
           }
         ]
+      }
+    },
+    "/transfers": {
+      "get": {
+        "operationId": "logisticsTransfersList",
+        "summary": "TransfersController.list",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.list. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "unread": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "qr_path": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "SELECTED",
+                              "RESERVED",
+                              "ASSIGNED",
+                              "ACCEPTED",
+                              "PICKED_UP",
+                              "IN_TRANSIT",
+                              "ARRIVED",
+                              "RECEIVED",
+                              "DISCREPANCY",
+                              "RECONCILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "source",
+                                "decline",
+                                "issue",
+                                "assign",
+                                "accept",
+                                "reject",
+                                "pickup",
+                                "dispatch",
+                                "arrive",
+                                "receive",
+                                "resolve",
+                                "cancel"
+                              ]
+                            }
+                          },
+                          "destination_warehouse_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "destination_name": {
+                            "type": "string"
+                          },
+                          "source_warehouse_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "source_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "team_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "team": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "leader_name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "phone": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "vehicle_plate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 20,
+                                        "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contact": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "carrier_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reference": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "issued_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "dispatched_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "received_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "transfer_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "item_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "item_name": {
+                                  "type": "string"
+                                },
+                                "unit_code": {
+                                  "type": "string"
+                                },
+                                "unit_name": {
+                                  "type": "string"
+                                },
+                                "unit_scale": {
+                                  "type": "integer"
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "issued_quantity": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "team_quantity": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "received_quantity": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "damaged_quantity": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "lost_quantity": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "item_id",
+                                "item_name",
+                                "unit_code",
+                                "unit_name",
+                                "unit_scale",
+                                "quantity"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "qr_path",
+                          "version",
+                          "status",
+                          "destination_warehouse_id",
+                          "destination_name",
+                          "actions",
+                          "lines"
+                        ]
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "cursor": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "more"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "CURSOR_INVALID": {
+                    "summary": "CURSOR_INVALID",
+                    "value": {
+                      "code": "CURSOR_INVALID",
+                      "message": "Dữ liệu phân trang không còn hợp lệ. Vui lòng tải lại danh sách.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.list",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REQUESTED",
+                "SELECTED",
+                "RESERVED",
+                "ASSIGNED",
+                "ACCEPTED",
+                "PICKED_UP",
+                "IN_TRANSIT",
+                "ARRIVED",
+                "RECEIVED",
+                "DISCREPANCY",
+                "RECONCILED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "logisticsTransfersCreate",
+        "summary": "TransfersController.create",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.create. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "201": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr_path": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "SELECTED",
+                        "RESERVED",
+                        "ASSIGNED",
+                        "ACCEPTED",
+                        "PICKED_UP",
+                        "IN_TRANSIT",
+                        "ARRIVED",
+                        "RECEIVED",
+                        "DISCREPANCY",
+                        "RECONCILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "source",
+                          "decline",
+                          "issue",
+                          "assign",
+                          "accept",
+                          "reject",
+                          "pickup",
+                          "dispatch",
+                          "arrive",
+                          "receive",
+                          "resolve",
+                          "cancel"
+                        ]
+                      }
+                    },
+                    "destination_warehouse_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "destination_name": {
+                      "type": "string"
+                    },
+                    "source_warehouse_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "leader_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "vehicle_plate": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 20,
+                                  "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contact": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrier_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reference": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "created_by": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "issued_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dispatched_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "received_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "transfer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_name": {
+                            "type": "string"
+                          },
+                          "unit_code": {
+                            "type": "string"
+                          },
+                          "unit_name": {
+                            "type": "string"
+                          },
+                          "unit_scale": {
+                            "type": "integer"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                          },
+                          "issued_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "team_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "received_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "damaged_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lost_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item_id",
+                          "item_name",
+                          "unit_code",
+                          "unit_name",
+                          "unit_scale",
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "qr_path",
+                    "version",
+                    "status",
+                    "destination_warehouse_id",
+                    "destination_name",
+                    "actions",
+                    "lines"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.create",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "destination_warehouse_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "damaged_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        }
+                      },
+                      "required": [
+                        "item_id",
+                        "quantity"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "destination_warehouse_id",
+                  "lines"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers/{id}": {
+      "get": {
+        "operationId": "logisticsTransfersDetail",
+        "summary": "TransfersController.detail",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.detail. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr_path": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "SELECTED",
+                        "RESERVED",
+                        "ASSIGNED",
+                        "ACCEPTED",
+                        "PICKED_UP",
+                        "IN_TRANSIT",
+                        "ARRIVED",
+                        "RECEIVED",
+                        "DISCREPANCY",
+                        "RECONCILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "source",
+                          "decline",
+                          "issue",
+                          "assign",
+                          "accept",
+                          "reject",
+                          "pickup",
+                          "dispatch",
+                          "arrive",
+                          "receive",
+                          "resolve",
+                          "cancel"
+                        ]
+                      }
+                    },
+                    "destination_warehouse_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "destination_name": {
+                      "type": "string"
+                    },
+                    "source_warehouse_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "leader_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "vehicle_plate": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 20,
+                                  "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contact": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrier_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reference": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "created_by": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "issued_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dispatched_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "received_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "transfer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_name": {
+                            "type": "string"
+                          },
+                          "unit_code": {
+                            "type": "string"
+                          },
+                          "unit_name": {
+                            "type": "string"
+                          },
+                          "unit_scale": {
+                            "type": "integer"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                          },
+                          "issued_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "team_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "received_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "damaged_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lost_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item_id",
+                          "item_name",
+                          "unit_code",
+                          "unit_name",
+                          "unit_scale",
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "qr_path",
+                    "version",
+                    "status",
+                    "destination_warehouse_id",
+                    "destination_name",
+                    "actions",
+                    "lines"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.detail",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      }
+    },
+    "/transfers/{id}/{action}": {
+      "post": {
+        "operationId": "logisticsTransfersAction",
+        "summary": "TransfersController.action",
+        "description": "Use an action returned by the current scoped transfer view. See Logistics API §19 for per-action fields.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "decline",
+                "issue",
+                "assign",
+                "accept",
+                "reject",
+                "pickup",
+                "dispatch",
+                "arrive",
+                "receive",
+                "resolve",
+                "cancel"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr_path": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "SELECTED",
+                        "RESERVED",
+                        "ASSIGNED",
+                        "ACCEPTED",
+                        "PICKED_UP",
+                        "IN_TRANSIT",
+                        "ARRIVED",
+                        "RECEIVED",
+                        "DISCREPANCY",
+                        "RECONCILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "source",
+                          "decline",
+                          "issue",
+                          "assign",
+                          "accept",
+                          "reject",
+                          "pickup",
+                          "dispatch",
+                          "arrive",
+                          "receive",
+                          "resolve",
+                          "cancel"
+                        ]
+                      }
+                    },
+                    "destination_warehouse_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "destination_name": {
+                      "type": "string"
+                    },
+                    "source_warehouse_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "team": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "leader_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "vehicle_plate": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 20,
+                                  "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contact": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrier_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reference": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "created_by": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "issued_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dispatched_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "received_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "transfer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_name": {
+                            "type": "string"
+                          },
+                          "unit_code": {
+                            "type": "string"
+                          },
+                          "unit_name": {
+                            "type": "string"
+                          },
+                          "unit_scale": {
+                            "type": "integer"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                          },
+                          "issued_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "team_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "received_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "damaged_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lost_quantity": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item_id",
+                          "item_name",
+                          "unit_code",
+                          "unit_name",
+                          "unit_scale",
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "qr_path",
+                    "version",
+                    "status",
+                    "destination_warehouse_id",
+                    "destination_name",
+                    "actions",
+                    "lines"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.action",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "source_warehouse_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "carrier_name": {
+                    "type": "string"
+                  },
+                  "contact": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "damaged_quantity": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        }
+                      },
+                      "required": [
+                        "item_id",
+                        "quantity"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  }
+                },
+                "required": [
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers/{id}/sources": {
+      "get": {
+        "operationId": "logisticsTransfersSources",
+        "summary": "TransfersController.sources",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.sources. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "distance_km": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "approximate": {
+                            "type": "boolean"
+                          },
+                          "eligible": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "eligible",
+                          "approximate"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.sources",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      }
+    },
+    "/transfers/{id}/teams": {
+      "get": {
+        "operationId": "logisticsTransfersTeams",
+        "summary": "TransfersController.teams",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.teams. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "leader_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "vehicle_plate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 20,
+                                "pattern": "^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 .-]*[A-Za-z0-9]$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.teams",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      }
+    },
+    "/transfers/pending/count": {
+      "get": {
+        "operationId": "logisticsTransfersPending",
+        "summary": "TransfersController.pending",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.pending. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.pending",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      }
+    },
+    "/transfers/{id}/seen": {
+      "post": {
+        "operationId": "logisticsTransfersSeen",
+        "summary": "TransfersController.seen",
+        "description": "Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.seen. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seen_version": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "seen_version"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.seen",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   },

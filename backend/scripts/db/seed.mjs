@@ -219,6 +219,7 @@ try {
   await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-central-team-leaders-identity.sql'));
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
+  await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-warehouse-staff.sql'));
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-goods-catalog-logistics.sql'));
   process.stdout.write('Ensured the wider relief goods catalog and its demo stock.\n');

@@ -1,0 +1,158 @@
+.tr-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+dialog.record-detail-dialog.tr-dialog {
+  container-type:inline-size;
+  max-width:min(calc(100% - 16px),calc((100dvw - 24px) / var(--app-ui-zoom,1)));
+  max-height:min(calc(100% - 16px),calc((100dvh - 24px) / var(--app-ui-zoom,1)));
+}
+@container (max-width:275px) {
+  dialog.tr-dialog .detail-surface-header {flex-wrap:wrap;gap:6px}
+  dialog.tr-dialog .detail-surface-header h2 {width:100%;flex-basis:100%;font-size:16px}
+  dialog.tr-dialog .detail-surface-header__actions {margin-inline-start:auto}
+  dialog.tr-dialog .tr-form .button {padding-inline:4px; min-width:0}
+}
+.tr-dialog .tr-form .button {white-space:normal;overflow-wrap:anywhere}
+.tr-dialog .tr-form :is(form,label) {grid-template-columns:minmax(0,1fr)}
+.tr-row,
+.tr-item,
+.tr-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.tr-row > .tr-new {
+  margin-inline-start: auto;
+}
+.transfer-page {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns:minmax(0,1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.transfer-page .operations-record-table tbody th[scope=row] {white-space:nowrap}
+.transfer-page table.operations-record-table { min-width: 0; }
+.tr-summary {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.tr-qr { margin: 0; text-align: center; font-size: 0.875rem; }
+.tr-qr svg { display: block; }
+.tr-unread { display: block; color: var(--danger, #ac241e); font-size: 0.825rem; font-weight: 600; }
+.tr-summary > div {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.tr-summary p {
+  margin: 5px 0;
+}
+.tr-form form,
+.tr-form label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tr-form form {
+  gap: 16px;
+}
+.tr-form label {
+  gap: 5px;
+}
+.tr-item {
+  align-items: flex-end;
+}
+.tr-item label:first-child {
+  flex: 2 1 180px;
+}
+.tr-item label:nth-child(2) {
+  flex: 1 1 100px;
+}
+.tr-form :is(input, select, textarea),
+.tr-row :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height:44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line,#c8d4e5);
+  border-radius: 9px;
+  background: var(--surface,#fff);
+  font:inherit;
+  color:inherit;
+  box-sizing:border-box;
+}
+.tr-form :is(select,input,textarea) {width:100%;}
+.tr-form :is(select,input,textarea):focus-visible,
+.tr-row :is(input,select):focus-visible {
+  outline: 2px solid var(--primary,#2563eb);
+  outline-offset:2px;
+}
+.tr-row>input[aria-label="Mã phiếu điều chuyển"] {
+  width:230px;
+}
+.tr-row input {
+  flex: 1 1 190px;
+}
+.tr-lines {
+  overflow: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.tr-lines table thead th { white-space: nowrap; overflow-wrap: normal; }
+.tr-lines table tbody td { white-space: nowrap; }
+.tr-lines table th[scope="row"] { min-width: 105px; overflow-wrap: break-word; }
+@container (max-width: 770px) {
+  .transfer-page .operations-record-table:not(.responsive-table--compact) :is(td,th) { padding-inline: 8px; }
+  .transfer-page .operations-record-table tr > :nth-child(5) { display: none; }
+}
+@container (max-width: 560px) {
+  .transfer-page .operations-record-table tr > :nth-child(3):not(:last-child) { display: none; }
+}
+@container (max-width: 420px) {
+  .transfer-page .tr-row input { width: 100%; min-width: 0; }
+  .transfer-page .tr-row > .tr-row { width:100%; }
+}
+.tr-lines table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.tr-lines :is(td, th) {
+  text-align: right;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line, #dce3e9);
+}
+.tr-lines th:first-child {
+  text-align: left;
+  min-width: 96px;
+}
+.tr-lines small {
+  display: block;
+  font-weight: 400;
+}
+.tr-lines input {
+  width: min(76px, 100%);
+  min-width: 0;
+  text-align: right;
+}
+.tr-form [role='alert'] {
+  color: var(--danger, #ac241e);
+}
+@media (max-width: 640px) {
+  .tr-row > .tr-new {
+    margin-inline-start: 0;
+  }
+  .tr-row {
+    align-items: stretch;
+  }
+  .tr-row :is(button, select) {
+    flex-grow: 1;
+  }
+  .tr-lines th:first-child {
+    min-width: 74px;
+  }
+}

@@ -4957,6 +4957,7 @@
           "role_code": {
             "type": "string",
             "enum": [
+              "WAREHOUSE_STAFF",
               "CITIZEN",
               "VOLUNTEER",
               "COORDINATOR",
@@ -4974,6 +4975,11 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -5184,6 +5190,7 @@
           "role_code": {
             "type": "string",
             "enum": [
+              "WAREHOUSE_STAFF",
               "CITIZEN",
               "VOLUNTEER",
               "COORDINATOR",
@@ -5196,7 +5203,8 @@
             "type": "string",
             "enum": [
               "SYSTEM",
-              "CAMPAIGN"
+              "CAMPAIGN",
+              "WAREHOUSE"
             ]
           },
           "campaign_id": {
@@ -5216,6 +5224,11 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -5252,6 +5265,7 @@
           "role_code": {
             "type": "string",
             "enum": [
+              "WAREHOUSE_STAFF",
               "CITIZEN",
               "VOLUNTEER",
               "COORDINATOR",
@@ -5264,7 +5278,8 @@
             "type": "string",
             "enum": [
               "SYSTEM",
-              "CAMPAIGN"
+              "CAMPAIGN",
+              "WAREHOUSE"
             ]
           },
           "campaign_id": {
@@ -5275,6 +5290,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },

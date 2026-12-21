@@ -19,14 +19,16 @@ export class SupplyReturnsQueriesService {
     const system = hasPermission(session.grants, 'SUPPLY_REQUEST_HANDOVER', { campaignId: null });
     const campaignIds = [...new Set(session.grants.flatMap((grant) => grant.scope_type === 'CAMPAIGN' && grant.campaign_id &&
       hasPermission(session.grants, 'SUPPLY_REQUEST_HANDOVER', { campaignId: grant.campaign_id }) ? [grant.campaign_id] : []))];
-    if (!system && !campaignIds.length) throw new AppError('FORBIDDEN', { status: 403 });
+    const local = session.grants.find(g => g.role_code === 'WAREHOUSE_STAFF' && g.scope_type === 'WAREHOUSE')?.warehouse_id;
+    if (!system && !local && !campaignIds.length) throw new AppError('FORBIDDEN', { status: 403 });
     const filters = { route: 'logistics.supply-returns', warehouse_id: query.warehouse_id ?? null,
       actor: session.userId, campaigns: system ? null : campaignIds };
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string')) throw new AppError('CURSOR_INVALID', { status: 400 });
     const values: unknown[] = [];
     const where = ["r.status='REQUESTED'"];
-    if (!system) { values.push(campaignIds); where.push(`s.campaign_id=ANY($${values.length}::uuid[])`); }
+    if (!system && local) where.push('s.warehouse_id=$' + values.push(local));
+    else if (!system) { values.push(campaignIds); where.push(`s.campaign_id=ANY($${values.length}::uuid[])`); }
     if (query.warehouse_id) { values.push(query.warehouse_id); where.push(`s.warehouse_id=$${values.length}::uuid`); }
     if (cursor) {
       values.push(cursor.sort[0], cursor.id);

@@ -31,9 +31,9 @@ export function SupplyGapsPage({ user }: { user: Me }) {
         onChange={(value) => setSection(value as (typeof supplySections)[number])}
       />}
       <div role="tabpanel" id="supply-page-tabpanel" aria-labelledby={`supply-page-tab-${section}`} className="supply-page__content">
-        {section === 'gaps' && <SupplyGapInbox user={user} />}
-        {section === 'catalog' && <ItemCatalogPage user={user} />}
-        {section === 'norms' && <NormEditor user={user} />}
+        {(!canManage || section === 'gaps') && <SupplyGapInbox user={user} />}
+        {canManage && section === 'catalog' && <ItemCatalogPage user={user} />}
+        {canManage && section === 'norms' && <NormEditor user={user} />}
       </div>
     </div>
   );

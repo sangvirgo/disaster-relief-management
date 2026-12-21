@@ -42,6 +42,7 @@ const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)}
 /** Manager inbox for supply gap suggestions. Accept and dismiss are shown only to OPERATIONS_MANAGER. */
 export function SupplyGapInbox({ user }: { user: Me }) {
   const seenProposals = useSeenSupplyGaps(user.id);
+  const staff = roles(user).has('WAREHOUSE_STAFF');
   const canManage = canManageSupplyGaps(roles(user));
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -224,7 +225,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
   });
 
   const selectedRow = detail;
-  const canAccept = Boolean(selectedRow && canManage && canAcceptSupplyGap(selectedRow));
+  const canAccept = Boolean(selectedRow && (staff || canManage) && canAcceptSupplyGap(selectedRow));
   const canDismiss = Boolean(selectedRow && canManage && canDismissSupplyGap(selectedRow));
   const yellowOpen = Boolean(selectedRow && selectedRow.status === 'OPEN' && selectedRow.severity === 'YELLOW');
 
@@ -234,22 +235,22 @@ export function SupplyGapInbox({ user }: { user: Me }) {
         searchPlaceholder="Tên vật phẩm hoặc kho" status={status} onStatus={changeStatus} statusLabel="Trạng thái đề xuất"
         statuses={supplyGapStatusOptions.map((option) => [option.value, option.label] as const)} loading={loading}
         summary={<><strong>{items.length}</strong> đề xuất trên trang</>}
-        actions={<><SupplyGapAdvice canManage={canManage} campaignName={campaignName}
+        actions={<>{!staff && <SupplyGapAdvice canManage={canManage} campaignName={campaignName}
           warehouses={[...refs.warehouses]} onAdded={() => setRevision((value) => value + 1)}
-          onOpenGap={(id, accept) => { setNotice(''); setAction(accept ? 'accept' : null); setSelectedId(id); }} />{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} title="Tính lại cảnh báo thiếu hàng theo tồn kho hiện tại" onClick={()=>void refreshGaps()}>
+          onOpenGap={(id, accept) => { setNotice(''); setAction(accept ? 'accept' : null); setSelectedId(id); }} />}{canManage && <button type="button" className="button secondary" disabled={refreshing || loading} title="Tính lại cảnh báo thiếu hàng theo tồn kho hiện tại" onClick={()=>void refreshGaps()}>
           <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3v3.5h-3.5" /></svg>
           {refreshing ? 'Đang cập nhật…' : 'Cập nhật cảnh báo'}</button>}</>} />
-      <p className="notice">Cảnh báo tổng hợp nhu cầu và nguồn hàng theo kho, bao gồm phần chưa cấp đủ trong phiếu yêu cầu hàng của đội. Số “Còn thiếu” là tổng hợp, có thể khác số thiếu của một phiếu. Nếu vừa gửi phiếu, bấm “Cập nhật cảnh báo” để lấy số liệu mới.</p>
+      <p className="notice">Số còn thiếu được tổng hợp theo kho, có thể khác số thiếu của từng phiếu.{canManage && ' Bấm “Cập nhật cảnh báo” để tính lại theo tồn kho hiện tại.'}</p>
       {notice && <div className="notice" role="status"><p>{notice}</p>{createdDriveId && <a className="button" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(createdDriveId)}`}>Mở và chỉnh sửa bản nháp</a>}</div>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <Skeleton rows={3} label="Đang tải đề xuất quyên góp…" />}
       {!loading && !error && !items.length && (
         <EmptyState title="Chưa có đề xuất nào" description={search ? 'Không có đề xuất phù hợp với từ khóa đã nhập.'
-          : status ? `Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”. Nếu Tổng quan báo còn thiếu hàng, hãy bấm “Cập nhật cảnh báo” hoặc chuyển bộ lọc trạng thái.` : 'Chưa có đề xuất bổ sung vật tư. Bấm “Cập nhật cảnh báo” để tính lại theo tồn kho hiện tại.'} />
+          : status ? `Không có đề xuất ở trạng thái “${labelFor(supplyGapStatusLabels, status, 'đã chọn')}”.` : staff ? 'Bạn vẫn có thể yêu cầu bổ sung tại mục Điều chuyển kho.' : 'Chưa có đề xuất bổ sung vật tư.'} />
       )}
       {items.length > 0 && (
         <div className="operations-table-scroll" role="region" aria-label="Bảng đề xuất quyên góp" tabIndex={0}>
-          <ResponsiveTable compact={[0, 5, 7]} className="operations-record-table supply-gap-table">
+          <ResponsiveTable compact={[0, 5, 7]} className={'operations-record-table supply-gap-table' + (staff ? ' supply-gap-local' : '')}>
             <thead>
               <tr>
                 <th scope="col">Kho và vật phẩm</th>
@@ -283,6 +284,9 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                       </Badge>
                     </td>
                     <td><div className="workspace-table__actions"><button type="button" className="button secondary" aria-label={`Xem đề xuất ${gap.item_name} tại ${gap.warehouse_name}`} onClick={() => { setAction(null); setNotice(''); setSelectedId(gap.id); }}>Chi tiết</button>
+                      {staff && canAcceptSupplyGap(gap) && <button type="button" className="button secondary" onClick={() => { setNotice(''); setAction('accept'); setSelectedId(gap.id); }}>Tạo đợt quyên góp</button>}
+                      {gap.status === 'OPEN' && Number(gap.gap_qty) > 0 && staff &&
+                        <a className="button" href={`?workspace=operations&page=transfers&request_item=${gap.item_id}&request_qty=${encodeURIComponent(gap.gap_qty)}&request_warehouse=${gap.warehouse_id}`}>Yêu cầu bổ sung</a>}
                     </div></td>
                   </tr>
                 );
@@ -316,7 +320,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
               canAccept={canAccept}
               canDismiss={canDismiss}
               yellowOpen={yellowOpen}
-              canManage={canManage}
+              canManage={canManage || staff}
               action={action}
               onAction={setAction}
               acceptSpec={acceptSpec(detail)}
@@ -325,7 +329,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
                 const driveId = (result as SupplyGap | undefined)?.drive_id;
                 setCreatedDriveId(driveId || '');
                 reloadAfterChange(driveId ? `Đã tạo đợt quyên góp nháp (mã ${shortId(driveId)}). Đề xuất đã được chuyển sang trạng thái đã tạo đợt quyên góp.` : 'Đã tạo đợt quyên góp nháp.');
-                if (driveId) window.location.assign(`?workspace=operations&page=assets&view=warehouses&focus_drive=${encodeURIComponent(driveId)}`);
+                if (driveId) window.location.assign(`?workspace=operations&page=assets&view=${staff?'drives':'warehouses'}&focus_drive=${encodeURIComponent(driveId)}`);
               }}
               onDismissed={() => reloadAfterChange('Đã bỏ qua đề xuất. Đề xuất sẽ không hiện lại trong thời gian làm nguội.')}
               onStale={() => reloadAfterChange('Đề xuất đã thay đổi hoặc không còn mở. Dữ liệu đã được tải lại; hãy kiểm tra trạng thái mới trước khi thao tác tiếp.')}

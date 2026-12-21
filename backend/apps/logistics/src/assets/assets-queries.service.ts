@@ -1,3 +1,4 @@
+import { localWarehouse } from '../stock/stock.scope';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -33,7 +34,9 @@ export class AssetsQueriesService {
 
   async list(kind: AssetKind, query: AssetPageQueryDto, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    requireAnyAssetManage(session);
+    const local = localWarehouse(session.grants);
+    const directory = hasPermission(session.grants, 'GRANT_MANAGE', {});
+    if (!local && !directory) requireAnyAssetManage(session);
     const filters = filtersFor(kind, session.userId, session.grants, query.status, query.q);
     const cursor = query.cursor ? decodeKeysetCursor(query.cursor, filters) : undefined;
     if (cursor && (cursor.sort.length !== 1 || typeof cursor.sort[0] !== 'string' || !uuidPattern.test(cursor.id) || cursor.sort[0] !== cursor.id)) {
@@ -41,7 +44,7 @@ export class AssetsQueriesService {
     }
 
     const values: unknown[] = [];
-    const conditions = [scopeWhere(session.grants, values)];
+    const conditions = [local ? 'a.id=$' + values.push(local) : directory ? 'TRUE' : scopeWhere(session.grants, values)];
     if (query.status) {
       values.push(query.status);
       conditions.push(`a.status=$${values.length}`);
@@ -73,7 +76,7 @@ export class AssetsQueriesService {
 
   async warehouseDetail(id: string, request: Request): Promise<Record<string, unknown>> {
     const session = await this.sessions.require(request);
-    requireAnyAssetManage(session);
+    if (localWarehouse(session.grants) !== id) requireAnyAssetManage(session);
     const row = await findAsset(this.dataSource, 'warehouse', id);
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     return assetView(row, true);

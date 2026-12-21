@@ -5,6 +5,7 @@ import type { AuthenticatedLogisticsSession } from '../auth/logistics-session.se
 
 export interface DriveScope {
   campaign_id: string | null;
+  intake_warehouse_id?: string | undefined;
 }
 
 export function requireDrivePermission(
@@ -12,7 +13,7 @@ export function requireDrivePermission(
   permission: Permission,
   scope: DriveScope,
 ): void {
-  if (!hasPermission(session.grants, permission, { campaignId: scope.campaign_id })) {
+  if (!hasPermission(session.grants, permission, { campaignId: scope.campaign_id, warehouseId: scope.intake_warehouse_id })) {
     throw new AppError('FORBIDDEN', { status: 403 });
   }
 }
@@ -27,9 +28,11 @@ export function driveScopeSql(
   permissions: readonly Permission[],
   alias = 'd',
 ): string {
-  const allowed = grants.filter((grant) => permissions.some((permission) => hasPermission([grant], permission, { campaignId: grant.campaign_id ?? null })));
+  const allowed = grants.filter((grant) => permissions.some((permission) => hasPermission([grant], permission, { campaignId: grant.campaign_id ?? null, warehouseId: grant.warehouse_id })));
   if (allowed.length === 0) throw new AppError('FORBIDDEN', { status: 403 });
   if (allowed.some((grant) => grant.scope_type === 'SYSTEM')) return 'TRUE';
+  const local = allowed.find(g => g.scope_type === 'WAREHOUSE')?.warehouse_id;
+  if (local) return alias + '.intake_warehouse_id=$' + values.push(local);
   const campaigns = [...new Set(allowed.map((grant) => grant.campaign_id).filter((id): id is string => Boolean(id)))];
   if (campaigns.length === 1) {
     values.push(campaigns[0]);

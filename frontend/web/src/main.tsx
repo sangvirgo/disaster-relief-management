@@ -7,6 +7,7 @@ import { toast } from './components/toast';
 import { useUnreadNoticeCount } from './app/useUnreadNoticeCount';
 import { useVolunteerMissionCount } from './app/useVolunteerMissionCount';
 import { useSupplyGapCount } from './app/useSupplyGapCount';
+import { useTransferCount } from './app/useTransferCount';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, ApiError } from './api/client';
@@ -110,6 +111,7 @@ const Operations = React.lazy(() => import('./features/operations/Operations').t
 const SupplyGapsPage = React.lazy(() => import('./features/supply-gaps/SupplyGapsPage').then((module) => ({ default: module.SupplyGapsPage })));
 const RoleDashboard = React.lazy(() => import('./features/dashboard/RoleDashboard').then((module) => ({ default: module.RoleDashboard })));
 const SupplyQueuePage = React.lazy(() => import('./features/supply/SupplyQueuePage').then((module) => ({ default: module.SupplyQueuePage })));
+const TransfersPage = React.lazy(() => import('./features/transfers/TransfersPage'));
 const WarehouseDetailPage = React.lazy(() => import('./features/operations/WarehouseDetailPage').then((module) => ({ default: module.WarehouseDetailPage })));
 
 /** Both independent donation counts belong to reviewers. */
@@ -125,11 +127,11 @@ function AssetsHub({ user }: { user: Me }) {
   const [view, setView] = useUrlView('view', views, canBrowseWarehouses ? 'warehouses' : 'drives');
   return (
     <div>
-      <div className="tabs" role="group" aria-label={canBrowseWarehouses ? 'Kho và chiến dịch' : 'Chiến dịch và đợt quyên góp'}>
+      {views.length > 1 && <div className="tabs" role="group" aria-label={canBrowseWarehouses ? 'Kho và chiến dịch' : 'Chiến dịch và đợt quyên góp'}>
         {canBrowseWarehouses && <button type="button" className={view === 'warehouses' ? 'active' : ''} aria-pressed={view === 'warehouses'} onClick={() => setView('warehouses')}>Bản đồ kho</button>}
         <button type="button" className={view === 'drives' ? 'active' : ''} aria-pressed={view === 'drives'} onClick={() => setView('drives')}>Đợt quyên góp</button>
         <button type="button" className={view === 'campaigns' ? 'active' : ''} aria-pressed={view === 'campaigns'} onClick={() => setView('campaigns')}>Chiến dịch</button>
-      </div>
+      </div>}
       {view === 'campaigns'
         ? <Campaigns key="ops-campaigns" canBrowseWarehouses={canBrowseWarehouses}
             canAssignWarehouse={(campaignId) => canManageCampaignOperations(user.grants, campaignId)} />
@@ -1437,7 +1439,7 @@ function defaultWorkspaceForUser(user: Me | null): Workspace {
   if (r.has('ADMIN')) return 'admin';
   if (r.has('COORDINATOR')) return 'coordinator';
   if (r.has('VOLUNTEER')) return 'volunteer';
-  if (['OPERATIONS_MANAGER', 'REVIEWER'].some((role) => r.has(role))) {
+  if (['OPERATIONS_MANAGER', 'REVIEWER', 'WAREHOUSE_STAFF'].some((role) => r.has(role))) {
     return 'operations';
   }
   return 'citizen';
@@ -1556,8 +1558,10 @@ function App() {
   const noticeCount = useUnreadNoticeCount(user ? user.id : null);
   const volunteerMissionCount = useVolunteerMissionCount(user && roles(user).has('VOLUNTEER') ? user.id : null);
   const managesSystemOperations = hasSystemOperationsGrant(user?.grants ?? []);
-  const supplyInbox = useSupplyInbox(user && roles(user).has('OPERATIONS_MANAGER') ? user.id : null);
-  const supplyGapCount = useSupplyGapCount(user && managesSystemOperations ? user.id : null);
+  const transferCount = useTransferCount(user && user.grants.some(g => g.role_code === 'WAREHOUSE_STAFF' ||
+    (g.scope_type === 'SYSTEM' && ['OPERATIONS_MANAGER','COORDINATOR','VOLUNTEER'].includes(g.role_code))) ? user.id : null);
+  const supplyInbox = useSupplyInbox(user && (roles(user).has('OPERATIONS_MANAGER') || roles(user).has('WAREHOUSE_STAFF')) ? user.id : null);
+  const supplyGapCount = useSupplyGapCount(user && (managesSystemOperations || roles(user).has('WAREHOUSE_STAFF')) ? user.id : null);
   const [sessionState, setSessionState] = useState<'loading' | 'guest' | 'ready' | 'error'>(
     'loading'
   );
@@ -1832,6 +1836,8 @@ function App() {
   const workspaces = allowedWorkspaces(user);
   const roleName = (item: Workspace) => workspaceRoleCodes(item, user).map(code => label(code)).join(' · ') || workspaceLabels[item];
   const navigation = allowedPages(workspace, user);
+  const localStock = workspace === 'operations' && roles(user).has('WAREHOUSE_STAFF') && !managesSystemOperations;
+  const navPageId = localStock && pageId === 'supply' ? 'reports' : pageId;
   const selected = pageId === 'account' && user
     ? { id: 'account', title: 'Tài khoản', icon: 'account' }
     : navigation.find((page) => page.id === pageId) || navigation[0] || pages.citizen[0];
@@ -1953,19 +1959,20 @@ function App() {
 
           <p className="nav-label">Chức năng</p>
           <nav>
-            {navigation.map((page) => (
+            {navigation.filter(page => !localStock || page.id !== 'supply').map((page) => (
               <button
                 key={page.id}
-                className={`nav-item ${page.id === selected.id ? 'active' : ''}`}
+                className={`nav-item ${page.id === navPageId ? 'active' : ''}`}
                 onClick={() => { if (workspace === 'operations' && page.id === 'handover') supplyInbox.markRead(); changePage(page.id); }}
-                aria-current={page.id === selected.id ? 'page' : undefined}
+                aria-current={page.id === navPageId ? 'page' : undefined}
               >
                 {icon(page.icon)}
                 <span>{page.title}</span>
+                {page.id === 'transfers' && transferCount > 0 && <span className="nav-notice-count" aria-live="polite" aria-label={`${transferCount} phiếu có cập nhật chưa xem`}>{transferCount}</span>}
                 {page.id === 'notices' && noticeCount > 0 && <span className="nav-notice-count" aria-label={`${noticeCount} thông báo chưa đọc`}>{noticeCount}</span>}
                 {workspace === 'volunteer' && page.id === 'missions' && volunteerMissionCount > 0 && <span className="nav-notice-count" aria-label={`${volunteerMissionCount} nhiệm vụ đang chờ hoặc đang thực hiện`}>{volunteerMissionCount}</span>}
                 {workspace === 'operations' && page.id === 'handover' && supplyInbox.count > 0 && <span className="nav-notice-count" aria-label={`${supplyInbox.count} yêu cầu giao hoặc hoàn hàng mới chưa xem`}>{supplyInbox.count}</span>}
-                {workspace === 'operations' && page.id === 'supply' && supplyGapCount > 0 && <span className="nav-notice-count" aria-label={`${supplyGapCount} đề xuất thiếu hàng mới chưa xem`}>{supplyGapCount}</span>}
+                {workspace === 'operations' && page.id === (localStock ? 'reports' : 'supply') && supplyGapCount > 0 && <span className="nav-notice-count" aria-label={`${supplyGapCount} đề xuất thiếu hàng mới chưa xem`}>{supplyGapCount}</span>}
               </button>
             ))}
           </nav>
@@ -2127,6 +2134,8 @@ function App() {
                   } : undefined} onRoleGranted={() => {
                     void api<Me>('identity', '/me').then((next) => setUser(next)).catch(() => undefined);
                   }} />
+                ) : selected.id === 'transfers' && user ? (
+                  <TransfersPage key={user.id} user={user} />
                 ) : workspace === 'volunteer' ? (
                   <Volunteer key={selected.id} page={selected.id} currentUserId={user!.id} currentUsername={user?.username}
                     sharingTeamId={sharingTeamId} sharingMessage={sharingMessage}
@@ -2135,6 +2144,14 @@ function App() {
                   <RoleDashboard role={workspace} />
                 ) : workspace === 'operations' && selected.id === 'overview' ? (
                   <RoleDashboard role="operations" manages={roles(user).has('OPERATIONS_MANAGER')} managesSystem={managesSystemOperations} reviews={roles(user).has('REVIEWER')} />
+                ) : localStock && user && (selected.id === 'reports' || selected.id === 'supply') ? (
+                  <>
+                    <div className="tabs" role="group" aria-label="Tồn kho và cảnh báo">
+                      <button type="button" className={selected.id === 'reports' ? 'active' : ''} aria-pressed={selected.id === 'reports'} onClick={() => changePage('reports')}>Tồn kho</button>
+                      <button type="button" className={selected.id === 'supply' ? 'active' : ''} aria-pressed={selected.id === 'supply'} onClick={() => changePage('supply')}>Cảnh báo thiếu hàng</button>
+                    </div>
+                    {selected.id === 'reports' ? <Operations page="stock" user={user} /> : <SupplyGapsPage user={user} />}
+                  </>
                 ) : workspace === 'operations' && selected.id === 'intake' && user ? (
                   <IntakeReview user={user} />
                 ) : workspace === 'operations' && selected.id === 'handover' && user ? (

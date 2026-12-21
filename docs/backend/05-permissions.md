@@ -1,6 +1,6 @@
 # 05 — Roles, permissions and scope rules
 
-Roles are a code catalog. The current role set has six codes: `ADMIN`, `COORDINATOR`, `OPERATIONS_MANAGER`, `REVIEWER`, `CITIZEN`, `VOLUNTEER`. The role-to-permission map is shared by the three services through `@c48/identity-contracts`. Identity introspection returns the user's live grants; each service evaluates `permission ∧ scope ∧ object relationship`. Hidden UI is never a control.
+Roles are a code catalog. The current role set has seven codes including `WAREHOUSE_STAFF` and the six existing roles: `ADMIN`, `COORDINATOR`, `OPERATIONS_MANAGER`, `REVIEWER`, `CITIZEN`, `VOLUNTEER`. The role-to-permission map is shared by the three services through `@c48/identity-contracts`. Identity introspection returns the user's live grants; each service evaluates `permission ∧ scope ∧ object relationship`. Hidden UI is never a control.
 
 **Role-set history.** [identity.sql](schema/identity.sql) is the historical Initial-migration baseline and is not edited. Its `role_grant.role_code` CHECK lists the earlier set (including `CAMPAIGN_MANAGER`, `INTAKE_STAFF` and `DISTRIBUTION_STAFF`), and `CAMPAIGN_COORDINATOR` is added by a later migration. The Identity role-consolidation migration changes the role set again: it deletes existing `DISTRIBUTION_STAFF` grants, maps `CAMPAIGN_MANAGER` grants to `COORDINATOR` and `INTAKE_STAFF` grants to `OPERATIONS_MANAGER` (scope preserved). A final migration (`RetireCampaignCoordinatorRole`) deletes all `CAMPAIGN_COORDINATOR` grants (holders must be re-granted `COORDINATOR` explicitly) and replaces the CHECK with the six-role set. Use the migrations, not the baseline, as the live schema.
 
@@ -44,14 +44,22 @@ Roles are a code catalog. The current role set has six codes: `ADMIN`, `COORDINA
 
 Notes:
 - `REVIEWER` is the independent approver for donation receipts only (distribution, loss and close-out review were removed with those flows on 2026-11-26). It does not approve stock adjustments and does not adjust stock.
-- Stock adjustments are an OPERATIONS_MANAGER duty: the same manager may request and approve (`STOCK_ADJUST_REQUEST` + `ADJUSTMENT_REVIEW`). The service still refuses approval by the requester (`assertIndependentAdjustmentReviewer`, `FORBIDDEN`), so a single manager needs a second manager account to approve their own adjustment.
+- Warehouse staff may request corrections locally. Stock adjustment approval remains an OPERATIONS_MANAGER duty: the same manager may request and approve (`STOCK_ADJUST_REQUEST` + `ADJUSTMENT_REVIEW`). The service still refuses approval by the requester (`assertIndependentAdjustmentReviewer`, `FORBIDDEN`), so a single manager needs a second manager account to approve their own adjustment.
 - `COORDINATOR` sees team readiness (`TEAM_READ`) but cannot manage teams or read supply gaps (user decision 2026-11-22). Since 2026-11-26 it may ask for goods on behalf of a team (`SUPPLY_REQUEST_CREATE`).
 - `OPERATIONS_MANAGER` holds the former `INTAKE_STAFF` permissions and the warehouse hand-over (`SUPPLY_REQUEST_HANDOVER`) in addition to its own; it no longer sees per-SOS needs (2026-11-26). It has no `DONATION_REVIEW`, so it cannot approve donation receipts it counted or any other receipt; those go to `REVIEWER`.
 - `CAMPAIGN_SETUP_MANAGE` (create a campaign, activate it, change its area) is held by `COORDINATOR` only, because coordinators draw campaigns from the SOS map. `OPERATIONS_MANAGER` does not create campaigns; it assigns a campaign's primary warehouse (`CAMPAIGN_WAREHOUSE_MANAGE`).
-- `COORDINATOR` does not hold `DONATION_DRIVE_MANAGE` (user decision, 2026-11-19): donation drives are managed by `OPERATIONS_MANAGER` only. The coordinator holds `CAMPAIGN_SETUP_MANAGE` instead and creates campaigns from the SOS map.
+- `COORDINATOR` does not hold `DONATION_DRIVE_MANAGE` (user decision, 2026-11-19): donation drives are managed by `OPERATIONS_MANAGER` and, locally, `WAREHOUSE_STAFF`. The coordinator holds `CAMPAIGN_SETUP_MANAGE` instead and creates campaigns from the SOS map.
 - ADMIN has no request, victim or donor detail permission.
 - The ADMIN team-management extension does not grant mission assignment, request detail, or team-position reporting. Self-grant is refused by Identity.
 - `GET` endpoints with no row above need a valid session and object scope (e.g. own notices, own team).
+
+### Warehouse staff (2026-12-21)
+
+`WAREHOUSE_STAFF` is a separate local role. Its only valid grant is `scope_type=WAREHOUSE`, a non-null `warehouse_id` and no campaign. One active assignment per user is enforced by the live-grant index. This role is intentionally absent from the system and campaign matrix above.
+
+- Staff see local stock, movements and shortages, can request local stock corrections, create or manage local drives, hand goods to teams and acknowledge returns. Transfer actions require matching source or destination and state.
+- Staff have **no** `DONATION_INTAKE` or `DONATION_REVIEW` permission. Donation counting stays in the reviewer workspace. Creating a drive grants no ability to post receipts, count donations or resolve disputes. The existing operations manager API grant remains unchanged.
+- No cross-warehouse directory, unrelated stock, warehouse management, dispatch, SOS details or adjustment approval. A separate active grant remains subject to its own scope.
 
 ## 2. Scope matching
 

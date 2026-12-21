@@ -223,7 +223,7 @@ export class SupplyRequestsService {
     const session = await this.sessions.require(request);
     const key = requireIdempotencyKey(request);
     const current = await loadSupplyRequest(this.dataSource, id);
-    requireHandover(session.grants, current.campaign_id);
+    requireHandover(session.grants, current.campaign_id, current.warehouse_id);
 
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
@@ -233,7 +233,7 @@ export class SupplyRequestsService {
       databaseErrorMappings: { check: { stock_balance_check: 'INSUFFICIENT_STOCK' } },
       execute: async (manager) => {
         const locked = await loadSupplyRequest(manager, id, true);
-        requireHandover(session.grants, locked.campaign_id);
+        requireHandover(session.grants, locked.campaign_id, locked.warehouse_id);
         assertVersion(locked, dto.expected_version);
         if (locked.status !== 'READY') throw new AppError('STATE_TRANSITION_INVALID', { status: 409 });
         if (new Date(locked.expires_at).getTime() <= Date.now()) throw new AppError('SUPPLY_REQUEST_EXPIRED', { status: 409 });
@@ -273,7 +273,7 @@ export class SupplyRequestsService {
       replay: async (manager, resource) => {
         if (resource?.type !== 'supply_request') throw new AppError('INTERNAL_ERROR', { status: 500 });
         const row = await loadSupplyRequest(manager, resource.id);
-        requireHandover(session.grants, row.campaign_id);
+        requireHandover(session.grants, row.campaign_id, row.warehouse_id);
         return warehouseQueueView(row, await loadSupplyLines(manager, [row.id]));
       },
     });
@@ -286,7 +286,7 @@ export class SupplyRequestsService {
     const current = await loadSupplyRequest(this.dataSource, id);
     let asWarehouse = false;
     try {
-      requireHandover(session.grants, current.campaign_id);
+      requireHandover(session.grants, current.campaign_id, current.warehouse_id);
       asWarehouse = true;
     } catch {
       // Not warehouse staff: the caller must be the team leader or a coordinator of the mission.

@@ -2,8 +2,8 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, Matches } from 'class-validator';
 import { Role, ScopeType } from '@c48/identity-contracts/permissions';
 
-const roles: readonly Role[] = ['CITIZEN', 'VOLUNTEER', 'COORDINATOR', 'OPERATIONS_MANAGER', 'REVIEWER', 'ADMIN'];
-const scopes: readonly ScopeType[] = ['SYSTEM', 'CAMPAIGN'];
+const roles: readonly Role[] = ['CITIZEN', 'VOLUNTEER', 'COORDINATOR', 'OPERATIONS_MANAGER', 'REVIEWER', 'ADMIN', 'WAREHOUSE_STAFF'];
+const scopes: readonly ScopeType[] = ['SYSTEM', 'CAMPAIGN', 'WAREHOUSE'];
 
 export class CreateGrantDto {
   @IsIn(roles)
@@ -14,6 +14,9 @@ export class CreateGrantDto {
 
   @IsOptional() @IsUUID('all')
   campaign_id?: string;
+
+  @IsOptional() @IsUUID('all')
+  warehouse_id?: string;
 
   @IsString() @MinLength(1) @MaxLength(500) @Matches(/\S/u)
   reason!: string;

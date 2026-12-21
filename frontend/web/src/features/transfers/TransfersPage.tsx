@@ -1,0 +1,770 @@
+import { useEffect, useState, useRef } from 'react';
+import type { Me } from '../../auth/session';
+import { api, ApiError } from '../../api/client';
+import { sendRetryableCommand } from '../../api/retryableCommand';
+import { fetchAll } from '../../api/fetchAll';
+import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
+import { ListNav } from '../../components/ui/Pager';
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
+import { DetailSurface } from '../../components/DetailSurface';
+import { confirmAction } from '../../components/confirmAction';
+import { itemUnitName } from '../../i18n/units';
+import { timeLabel } from '../../i18n/labels';
+import { amount, format, initialCount, states, verbs, type Transfer, type Source, type Team } from './model';
+import { SlipField } from './SlipField';
+import './transfers.css';
+
+type Page = { items: Transfer[]; cursor?: string; more: boolean };
+type Save = (action: string, payload: Record<string, unknown>) => void;
+type Catalog = {
+  id: string;
+  name: string;
+  status?: string;
+  unit?: { display_name: string; scale: number };
+};
+const errorText = (e: unknown) =>
+  e instanceof Error ? e.message : 'Không thể tải dữ liệu. Vui lòng thử lại.';
+
+export default function TransfersPage({ user }: { user: Me }) {
+  const staff = user.grants.some((g) => String(g.role_code) === 'WAREHOUSE_STAFF');
+  const [prefill] = useState(() => new URLSearchParams(location.search));
+  useEffect(() => {
+    if (!prefill.has('request_item')) return;
+    const url = new URL(location.href);
+    for (const param of ['request_item','request_qty','request_warehouse']) url.searchParams.delete(param);
+    history.replaceState(history.state, '', url);
+  }, [prefill]);
+  const [create, setCreate] = useState(staff && !!prefill.get('request_item'));
+  const [cursor, go, back, index] = useCursorNav<string>('');
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [revision, reload] = useState(0);
+  const [data, setData] = useState<Page>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [selected, setSelected] = useState<Transfer>();
+  const [inputCode, setInputCode] = useState('');
+  const [problem, setProblem] = useState('');
+  const sending = useRef(false);
+  const refresh = () => reload((x) => x + 1);
+  function markSeen(slip: Transfer) {
+    if (!slip.unread) return;
+    void api('logistics', '/transfers/' + slip.id + '/seen', {
+      method: 'POST', body: { expected_version: slip.version },
+    }).then(() => {
+      setData(page => page && ({ ...page, items: page.items.map(row =>
+        row.id === slip.id && row.version === slip.version ? { ...row, unread: false } : row) }));
+      window.dispatchEvent(new Event('transfer-updated'));
+    }).catch(() => {
+      setNotice('Chưa lưu được trạng thái đã xem. Bạn vẫn có thể xử lý phiếu.');
+    });
+  }
+  useEffect(() => {
+    let live = true;
+    const params = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
+    if (cursor) params.set('cursor', cursor);
+    if (query) params.set('q', query);
+    if (status) params.set('status', status);
+    setData(undefined);
+    setError('');
+    let refreshing = false;
+    const load = () => {
+      if(refreshing) return;
+      refreshing = true;
+      void api<Page>('logistics', '/transfers?' + params)
+      .then((p) => {
+        if (live) {setData(p);setError('');}
+      })
+      .catch((e) => {
+        if (live) setError(e instanceof ApiError && e.status===403 && user.grants.some(g=>g.role_code==='VOLUNTEER')
+          ? 'Chỉ đội trưởng được giao vận chuyển mới có thể xem và xác nhận phiếu của đội.' : errorText(e));
+      }).finally(()=>{refreshing=false;});
+    };
+    load();
+    const tick = () => {if(document.visibilityState==='visible' && !document.querySelector('dialog[open]')) load()};
+    const timer=window.setInterval(tick,15000);
+    document.addEventListener('visibilitychange',tick);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange',tick);
+    };
+  }, [cursor, status, query, revision, user]);
+  function close() {
+    if (sending.current) return;
+    setSelected(undefined);
+    setCreate(false);
+    setProblem('');
+    setInputCode('');
+  }
+  async function save(action: string, payload: Record<string, unknown>) {
+    if (sending.current) return;
+    if (
+      action === 'cancel' &&
+      !(await confirmAction('Hủy yêu cầu điều chuyển này và trả lại số hàng đã giữ?', {
+        title: 'Hủy yêu cầu?',
+        tone: 'warning',
+      }))
+    )
+      return;
+    sending.current = true;
+    setBusy(true);
+    setProblem('');
+    const path = selected ? '/transfers/' + selected.id + '/' + action : '/transfers';
+    try {
+      const t = await sendRetryableCommand<Transfer>(
+        user.id + path,
+        'logistics',
+        path,
+        selected ? { expected_version: selected.version, ...payload } : payload
+      );
+      window.dispatchEvent(new Event('transfer-updated'));
+      setNotice(t.code + ' · ' + (action==='pickup' && t.status==='ACCEPTED' ? 'Đã báo chênh lệch. Cần kiểm đếm lại.' : states[t.status]));
+      setSelected(undefined);
+      setCreate(false);
+      setInputCode('');
+      setStatus('');
+      setSearch('');
+      setQuery('');
+      go('');
+      refresh();
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'VERSION_CONFLICT' || e.status === 404)) {
+        setSelected(undefined);
+        setInputCode('');
+        setNotice(e.status === 404
+          ? 'Phiếu không còn trong danh sách của bạn. Hãy kiểm tra lại phân công.'
+          : 'Phiếu đã thay đổi ở nơi khác. Hãy mở lại phiếu để xem thông tin mới.');
+        window.dispatchEvent(new Event('transfer-updated'));
+      } else {
+        setProblem(errorText(e));
+      }
+      refresh();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card transfer-page">
+      <div className="tr-row">
+        <form
+          className="tr-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go('');
+            setQuery(search);
+            refresh();
+          }}
+        >
+          <SlipField
+            code={search}
+            onChange={(v) => {
+              setSearch(v);
+              if (!v) {
+                setQuery('');
+                go('');
+              }
+            }}
+          />
+          <button className="button secondary">{search ? 'Tìm phiếu' : 'Làm mới'}</button>
+        </form>
+        <select
+          aria-label="Lọc trạng thái"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            go('');
+          }}
+        >
+          <option value="">Mọi trạng thái</option>
+          {Object.entries(states).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        {staff && (
+          <button
+            className="button tr-new"
+            onClick={() => {
+              prefill.delete('request_item');
+              setCreate(true);
+              setNotice('');
+            }}
+          >
+            Yêu cầu bổ sung
+          </button>
+        )}
+      </div>
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
+      {error ? (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      ) : !data ? (
+        <p role="status">Đang tải phiếu…</p>
+      ) : data.items.length === 0 ? (
+        <p>{status || query ? 'Không có phiếu phù hợp.' : 'Chưa có phiếu điều chuyển.'}</p>
+      ) : (
+        <ResponsiveTable compact={[0, 3, 5]} className="operations-record-table">
+          <thead>
+            <tr>
+              <th>Mã phiếu</th>
+              <th>Tuyến kho</th>
+              <th>Vận chuyển</th>
+              <th>Trạng thái</th>
+              <th>Cập nhật</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((t) => (
+              <tr key={t.id}>
+                <th scope="row">{t.code}{t.unread && <span className="tr-unread">Chưa xem</span>}</th>
+                <td>
+                  {t.source_name ? t.source_name + ' → ' : ''}
+                  {t.destination_name}
+                </td>
+                <td>
+                  {t.team?.name || t.carrier_name || '—'}
+                  {t.team?.vehicle_plate && <div>{t.team.vehicle_plate}</div>}
+                </td>
+                <td>{states[t.status]}</td>
+                <td>{timeLabel(t.updated_at)}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => {
+                      setNotice('');
+                      setSelected(t);
+                      markSeen(t);
+                      setInputCode(query === t.code ? query : '');
+                    }}
+                  >
+                    {verbs[t.actions.find((a) => a !== 'cancel') || ''] || 'Chi tiết'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      )}
+      <ListNav
+        page={index}
+        hasNext={!!data?.more}
+        loading={!data && !error}
+        onPrev={back}
+        onNext={() => data?.cursor && go(data.cursor)}
+        count={data?.items.length || 0}
+        noun="phiếu"
+      />
+      {(create || selected) && (
+        <DetailSurface
+          modal
+          open
+          scrollBody
+          className="campaign-management-dialog tr-dialog"
+          heading={selected ? 'Phiếu ' + selected.code : 'Yêu cầu bổ sung hàng'}
+          label="Điều chuyển kho"
+          onClose={close}
+        >
+          <fieldset className="tr-form" data-static-label disabled={busy} onChange={()=>setProblem('')}>
+            {selected ? (
+              <Detail slip={selected} save={save} initialCode={inputCode} />
+            ) : (
+              <RequestForm prefill={prefill} save={save} user={user} />
+            )}
+          </fieldset>
+          {busy && <p role="status">Đang lưu…</p>}
+          {problem && (
+            <p role="alert" className="error">
+              {problem}
+            </p>
+          )}
+        </DetailSurface>
+      )}
+    </section>
+  );
+}
+
+function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: Me; save: Save }) {
+  const [items, setItems] = useState<Catalog[]>([]);
+  const [wh, setWh] = useState<Catalog>();
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [lines, setLines] = useState([{ item_id: '', quantity: '' }]);
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      fetchAll<Catalog>('logistics', '/warehouses'),
+      fetchAll<Catalog>('logistics', '/items'),
+    ])
+      .then(([warehouses, list]) => {
+        if (!live) return;
+        const grant = user.grants.find((g) => String(g.role_code) === 'WAREHOUSE_STAFF') as
+          { warehouse_id?: string } | undefined;
+        const warehouse =
+          warehouses.find((w) => w.id === grant?.warehouse_id) ??
+          (warehouses.length === 1 ? warehouses[0] : undefined);
+        if (!warehouse) throw new Error('Không xác định được kho phụ trách.');
+        setWh(warehouse);
+        setItems(list.filter((i) => i.status !== 'INACTIVE'));
+        const id = prefill.get('request_item');
+        if (
+          id &&
+          prefill.get('request_warehouse') === warehouse.id &&
+          list.some((i) => i.id === id)
+        ) {
+          setLines([
+            { item_id: id, quantity: String(Math.min(9999, Number(prefill.get('request_qty')))) },
+          ]);
+        }
+      })
+      .catch((e) => {
+        if (live) setError(errorText(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [user, prefill]);
+  if (!wh) return <p role={error ? 'alert' : 'status'}>{error || 'Đang tải danh mục…'}</p>;
+  return (
+    <form
+      onChange={()=>setError('')}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const input = lines.map((l) => ({
+          ...l,
+          quantity: amount(l.quantity, items.find((i) => i.id === l.item_id)?.unit?.scale ?? 0),
+        }));
+        if (input.some((l) => !l.quantity))
+          return setError('Nhập số lượng lớn hơn 0, tối đa 9.999 và đúng độ chính xác của đơn vị.');
+        setError('');
+        save('', {
+          destination_warehouse_id: wh.id,
+          lines: input,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        });
+      }}
+    >
+      <h3>{wh.name}</h3>
+      {lines.map((line, i) => {
+        const unit = items.find((it) => it.id === line.item_id)?.unit;
+        return (
+          <div className="tr-item" key={i}>
+            <label>
+              Vật phẩm {i + 1}
+              <select
+                required
+                value={line.item_id}
+                onChange={(e) =>
+                  setLines(
+                    lines.map((v, j) => (j === i ? { item_id: e.target.value, quantity: '' } : v))
+                  )
+                }
+              >
+                <option value="">Chọn vật phẩm</option>
+                {items.map((it) => (
+                  <option
+                    key={it.id}
+                    value={it.id}
+                    disabled={lines.some((l, n) => n !== i && l.item_id === it.id)}
+                  >
+                    {it.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Số lượng {itemUnitName(line.item_id, unit?.display_name)}
+              <input
+                required
+                inputMode="decimal"
+                value={line.quantity}
+                onChange={(e) =>
+                  setLines(lines.map((l, j) => (j === i ? { ...l, quantity: e.target.value } : l)))
+                }
+              />
+            </label>
+            {lines.length > 1 && (
+              <button
+                type="button"
+                className="button secondary"
+                aria-label={'Xóa dòng ' + (i + 1)}
+                onClick={() => setLines(lines.filter((_, j) => j !== i))}
+              >
+                Xóa
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {lines.length < Math.min(30, items.length) && (
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => setLines([...lines, { item_id: '', quantity: '' }])}
+        >
+          Thêm vật phẩm
+        </button>
+      )}
+      <label>
+        Lý do (nếu có)
+        <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button className="button">Gửi yêu cầu</button>
+    </form>
+  );
+}
+
+function Detail({
+  slip: t,
+  save,
+  initialCode,
+}: {
+  slip: Transfer;
+  save: Save;
+  initialCode: string;
+}) {
+  const [action, setAction] = useState(t.actions.find((a) => a !== 'cancel') || '');
+  const [sources, setSources] = useState<Source[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [choice, setChoice] = useState('');
+  const [external, setExternal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [error, setError] = useState('');
+  const [code, setCode] = useState(initialCode);
+  const [counts, setCounts] = useState(
+    () => t.lines.map((l) => initialCount(l, action === 'pickup'))
+  );
+  const [damaged, setDamaged] = useState(t.lines.map(() => '0'));
+  const issuing = action === 'issue',
+    receiving = action === 'receive',
+    picking = action === 'pickup';
+  const counting = issuing || receiving || picking;
+  const mismatch = t.lines.some(
+    (l, i) =>
+      Number(counts[i].replace(',', '.')) !== Number(l.issued_quantity) || Number(damaged[i]) > 0
+  );
+  const reasonNeeded =
+    ['decline', 'cancel', 'reject', 'resolve'].includes(action) || (receiving && mismatch);
+  useEffect(() => {
+    if (action !== 'assign' && action !== 'source') return;
+    let live = true;
+    setLoading(true);
+    setLookupError('');
+    const path = '/transfers/' + t.id;
+    const task =
+      action === 'assign'
+        ? api<{ items: Team[] }>('logistics', path + '/teams').then((p) => {
+            if (live) {
+              setTeams(p.items);
+              setChoice(p.items[0]?.id ?? '');
+            }
+          })
+        : api<{ items: Source[] }>('logistics', path + '/sources').then((p) => {
+            if (live) {
+              setSources(p.items);
+              setChoice(p.items.find((s) => s.eligible)?.id || '');
+            }
+          });
+    task
+      .catch((e) => {
+        if (live) setLookupError(errorText(e));
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [t.id, action]);
+  const options = t.actions.filter((a) => a !== action);
+  const source = sources.find((s) => s.id === choice);
+  const team = external ? undefined : teams.find((s) => s.id === choice) ?? t.team;
+  return (
+    <>
+      <div className="tr-summary">
+        <div>
+          <h3>
+            {t.source_name ? t.source_name + ' → ' : 'Kho nhận · '}
+            {t.destination_name}
+          </h3>
+          <p>
+            {states[t.status]} · {timeLabel(t.updated_at)}
+          </p>
+          {team && (
+            <p>
+              {action === 'assign' && 'Đội đang chọn · '}
+              {[team.name, team.vehicle_plate, team.leader_name, team.phone]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+          {t.carrier_name && (
+            <p>{[t.carrier_name, t.contact, t.reference].filter(Boolean).join(' · ')}</p>
+          )}
+          {t.note && <p>{t.note}</p>}
+          {t.reason && <p>{t.reason}</p>}
+        </div>
+        {t.qr_path && !['REQUESTED', 'SELECTED'].includes(t.status) && !picking && !receiving && (
+          <figure className="tr-qr">
+          <svg
+            role="img"
+            aria-label={'Mã QR ' + t.code}
+            width="116"
+            height="116"
+            viewBox="0 0 29 29"
+            shapeRendering="crispEdges"
+          >
+            <rect width="29" height="29" fill="white" />
+            <path d={t.qr_path} />
+          </svg>
+          <figcaption>Mã bàn giao</figcaption>
+          </figure>
+        )}
+      </div>
+      <form
+        key={action}
+        onChange={()=>setError('')}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError('');
+          const payload: Record<string, unknown> = {};
+          const form = new FormData(e.currentTarget);
+          for (const name of ['reason', 'carrier_name', 'contact', 'reference']) {
+            if (form.has(name)) {
+              const value = String(form.get(name)).trim();
+              if (!value) return setError('Vui lòng nhập đầy đủ thông tin.');
+              payload[name] = value;
+            }
+          }
+          if (action === 'assign' && !external) payload.team_id = choice;
+          if (action === 'source') payload.source_warehouse_id = choice;
+          if (picking || receiving) {
+            if (code !== t.code) return setError('Mã không khớp. Hãy kiểm tra phiếu bàn giao.');
+            payload.code = code;
+          }
+          if (counting) {
+            const lines = t.lines.map((l, i) => ({
+              item_id: l.item_id,
+              quantity: amount(counts[i], l.unit_scale, !issuing),
+              ...(receiving ? { damaged_quantity: amount(damaged[i], l.unit_scale, true) } : {}),
+            }));
+            if (lines.some((l) => !l.quantity || l.damaged_quantity === null))
+              return setError('Kiểm tra số lượng và độ chính xác của từng đơn vị.');
+            if (
+              receiving &&
+              lines.some(
+                (l, i) =>
+                  Number(l.quantity) + Number(l.damaged_quantity) >
+                  Number(t.lines[i].issued_quantity) + 1e-8
+              )
+            )
+              return setError('Tổng hàng đạt và hỏng không được vượt số lượng đã xuất.');
+            payload.lines = lines;
+          }
+          save(action, payload);
+        }}
+      >
+        {(receiving || picking) && <div><p>Nhập mã trên phiếu bàn giao</p><SlipField code={code} onChange={setCode} /></div>}
+        <div className="tr-lines" role="region" aria-label="Số lượng từng vật phẩm" tabIndex={0}>
+          <ResponsiveTable compact={t.lines.some((l) => l.received_quantity != null) ? [0, -3, -1] : [0, -2, -1]}>
+            <thead>
+              <tr>
+                <th>Vật phẩm</th>
+                <th>Yêu cầu</th>
+                {t.lines.some((l) => l.issued_quantity != null) && <th>Theo phiếu</th>}
+                {t.team && !picking && <th>Đội đã nhận</th>}
+                {counting ? (
+                  <>
+                    <th>{issuing ? 'Cấp' : receiving ? 'Nhận đạt' : 'Thực nhận'}</th>
+                    {receiving && <th>Hỏng</th>}
+                  </>
+                ) : (
+                  t.lines.some((l) => l.received_quantity != null) && (
+                    <>
+                      <th>Đạt</th>
+                      <th>Hỏng</th>
+                      <th>Thiếu</th>
+                    </>
+                  )
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {t.lines.map((l, i) => (
+                <tr key={l.item_id}>
+                  <th scope="row">
+                    {l.item_name}
+                    <small>{itemUnitName(l.item_id, l.unit_name || l.unit_code)}</small>
+                  </th>
+                  <td>{format(l.quantity)}</td>
+                  {t.lines.some((x) => x.issued_quantity != null) && (
+                    <td>{format(l.issued_quantity)}</td>
+                  )}
+                  {t.team && !picking && <td>{format(l.team_quantity)}</td>}
+                  {counting ? (
+                    <>
+                      <td>
+                        <input
+                          required
+                          aria-label={'Số lượng ' + l.item_name}
+                          inputMode="decimal"
+                          value={counts[i]}
+                          onChange={(e) =>
+                            setCounts(counts.map((n, j) => (j === i ? e.target.value : n)))
+                          }
+                        />
+                      </td>
+                      {receiving && (
+                        <td>
+                          <input
+                            required
+                            aria-label={'Hỏng ' + l.item_name}
+                            inputMode="decimal"
+                            value={damaged[i]}
+                            onChange={(e) =>
+                              setDamaged(damaged.map((n, j) => (j === i ? e.target.value : n)))
+                            }
+                          />
+                        </td>
+                      )}
+                    </>
+                  ) : (
+                    t.lines.some((x) => x.received_quantity != null) && (
+                      <>
+                        <td>{format(l.received_quantity)}</td>
+                        <td>{format(l.damaged_quantity)}</td>
+                        <td>{format(l.lost_quantity)}</td>
+                      </>
+                    )
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </ResponsiveTable>
+        </div>
+        {counting && (
+          <p>
+            {issuing
+              ? 'Điều chỉnh số lượng theo hàng có thể cấp.'
+              : picking && t.lines.some(l => l.team_quantity != null)
+                ? 'Đang hiển thị số lượng đội đã báo. Hãy kiểm đếm lại trước khi xác nhận.'
+                : 'Kiểm đếm thực tế và sửa các dòng có chênh lệch.'}
+          </p>
+        )}
+        {action === 'source' && (
+          <>
+            <label>
+              Kho hỗ trợ
+              <select required value={choice} onChange={(e) => setChoice(e.target.value)}>
+                <option value="">Chọn kho</option>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id} disabled={!s.eligible}>
+                    {s.name}{s.eligible && s.id === sources.find(x=>x.eligible)?.id ? ' (đề xuất)' : ''}
+                    {s.distance_km != null
+                      ? ' · ' + (Number(s.distance_km)<1 ? '< 1' : (s.approximate ? '≈ ' : '') + Math.round(Number(s.distance_km)).toLocaleString('vi-VN')) + ' km'
+                      : ''}
+                    {s.reason ? ' · ' + s.reason : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">Chỉ chọn kho đủ hàng ngoài vùng chiến dịch đang hoạt động.{source?.approximate && ' Khoảng cách ước tính.'}</p>
+            {!loading && !choice && !lookupError && <p>Chưa có kho đáp ứng đủ yêu cầu.</p>}
+          </>
+        )}
+        {action === 'assign' && (
+          <>
+            <label>
+              Hình thức vận chuyển
+              <select
+                value={external ? 'outside' : 'team'}
+                onChange={(e) => setExternal(e.target.value === 'outside')}
+              >
+                <option value="team">Đội trong hệ thống</option>
+                <option value="outside">Đơn vị bên ngoài</option>
+              </select>
+            </label>
+            {external ? (
+              <>
+                <label>
+                  Đơn vị vận chuyển
+                  <input required name="carrier_name" maxLength={150} />
+                </label>
+                <label>
+                  Người đại diện và liên hệ
+                  <input required name="contact" maxLength={150} />
+                </label>
+              </>
+            ) : (
+              <label>
+                Đội vận chuyển
+                <select required value={choice} onChange={(e) => setChoice(e.target.value)}>
+                  <option value="">
+                    {loading ? 'Đang tải…' : teams.length ? 'Chọn đội' : 'Chưa có đội sẵn sàng'}
+                  </option>
+                  {teams.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {[s.name, s.vehicle_plate, s.leader_name].filter(Boolean).join(' · ')}{s.id===teams[0]?.id ? ' (đề xuất)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        )}
+        {lookupError && !external && <p role="alert">{lookupError}</p>}
+        {action === 'dispatch' && t.carrier_name && (
+          <label>
+            Mã vận đơn hoặc chứng từ bàn giao
+            <input required name="reference" maxLength={250} />
+          </label>
+        )}
+        {reasonNeeded && (
+          <label>
+            {receiving ? 'Mô tả chênh lệch' : action === 'resolve' ? 'Kết quả xử lý' : 'Lý do'}
+            <textarea required name="reason" maxLength={1000} />
+          </label>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="tr-row">
+          {action && (
+            <button
+              className="button"
+              disabled={
+                (action === 'source' || (action === 'assign' && !external)) && (!choice || loading)
+              }
+            >
+              {picking && mismatch ? 'Báo sai lệch' : verbs[action]}
+            </button>
+          )}
+          {options.map((a) => (
+            <button
+              type="button"
+              key={a}
+              className="button secondary"
+              onClick={() => {
+                setAction(a);
+                setError('');
+              }}
+            >
+              {verbs[a]}
+            </button>
+          ))}
+        </div>
+      </form>
+    </>
+  );
+}

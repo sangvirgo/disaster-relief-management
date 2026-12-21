@@ -1,3 +1,4 @@
+import { localWarehouse } from '../stock/stock.scope';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Request } from 'express';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -194,7 +195,9 @@ export class SupplyGapsService {
 
   async accept(id: string, dto: AcceptSupplyGapDto, request: SupplyGapCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
-    requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    const local = localWarehouse(session.grants);
+    if (!local) requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    else if ((await readSupplyGap(this.dataSource, id)).warehouse_id !== local) throw new AppError('FORBIDDEN', { status: 403 });
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
       command: 'logistics.supply-gaps.accept',
@@ -208,7 +211,9 @@ export class SupplyGapsService {
         assertSupplyGapOpen(row.status);
         if (row.severity !== 'RED') throw new AppError('SUPPLY_GAP_WARNING_ONLY', { status: 409 });
         const before = { id, status: row.status, severity: row.severity, version: Number(row.version) };
-        const drive = await this.drives.create(driveRequestFor(row, dto.overrides), request);
+        const input = driveRequestFor(row, dto.overrides);
+        if (local) delete input.campaign_id;
+        const drive = await this.drives.create(input, request);
         const driveId = String(drive.value.id);
         await manager.query(
           "UPDATE supply_gap SET status='ACCEPTED', drive_id=$2, version=version+1, updated_at=now() WHERE id=$1",
@@ -216,11 +221,11 @@ export class SupplyGapsService {
         );
         const after = await readSupplyGap(manager, id);
         await writeAudit(manager, session.userId, 'SUPPLY_GAP_ACCEPTED', id, before, after, null);
-        return { status: 200, value: after, resource: { type: 'supply_gap', id } };
+        return { status: 200, value: local ? { ...after, backup_warehouse_ids: [] } : after, resource: { type: 'supply_gap', id } };
       },
       replay: (manager, resource) => {
         if (!resource || resource.type !== 'supply_gap') throw new AppError('INTERNAL_ERROR', { status: 500 });
-        return readSupplyGap(manager, resource.id);
+        return readSupplyGap(manager, resource.id).then(gap => local ? { ...gap, backup_warehouse_ids: [] } : gap);
       },
     });
   }

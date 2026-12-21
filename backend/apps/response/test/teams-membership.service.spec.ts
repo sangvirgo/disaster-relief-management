@@ -113,6 +113,7 @@ function fixture(options: { members?: Record<string, Member>; activeTeamId?: str
       state.version += 1;
       return [[{ version: state.version }], 1];
     }
+    if (sql.includes('transfer_duty_id IS NOT NULL')) return [];
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const manager = { query: managerQuery } as unknown as EntityManager;

@@ -9,6 +9,7 @@ import { api } from '../../api/client';
 import { fetchAll } from '../../api/fetchAll';
 import { useCursorNav, LIST_PAGE_SIZE } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
+import { DriveCreateForm, type DriveEdit, type WarehouseArea } from './DriveCreateForm';
 import { WarehouseMapManager } from './WarehouseMapManager';
 import { roles, type Me } from '../../auth/session';
 import { canManageCampaignOperations, hasSystemOperationsGrant } from '../../auth/operationsScope';
@@ -192,7 +193,23 @@ function operationListFilter(page: string, reviewTab: string): OperationListFilt
 
 export function Operations({ page, user }: { page: string; user: Me }) {
   const rights = roles(user);
-  const canBrowseWarehouses = hasSystemOperationsGrant(user.grants);
+  const assignedWarehouse = user.grants.find(grant => grant.role_code === 'WAREHOUSE_STAFF')?.warehouse_id;
+  const warehouseStaff = Boolean(assignedWarehouse) && !hasSystemOperationsGrant(user.grants);
+  const [localArea, setLocalArea] = useState<WarehouseArea | null>(null);
+  const [localEdit, setLocalEdit] = useState<DriveEdit>();
+  useEffect(() => {
+    if (!warehouseStaff || page !== 'drives') return;
+    let live = true;
+    void api<{name: string; location?: {coordinates: [number, number]}; service_radius_m?: number}>('logistics', '/warehouses/' + assignedWarehouse)
+      .then(row => {
+        if (!live || !row.location || !row.service_radius_m) return;
+        const [longitude, latitude] = row.location.coordinates;
+        setLocalArea({name: row.name, longitude, latitude, radiusM: row.service_radius_m});
+      })
+      .catch(() => { if (live) setError('Không tải được thông tin kho tiếp nhận.'); });
+    return () => { live = false; };
+  }, [warehouseStaff, assignedWarehouse, page]);
+  const canBrowseWarehouses = warehouseStaff || hasSystemOperationsGrant(user.grants);
   const [asset] = useUrlView('view', assetViews, 'warehouses');
   const [reviewTab, setReviewTab] = useUrlView('view', reviewViews, 'all');
   const [report, setReport] = useUrlView('view', reportViews, 'stock-summary');
@@ -278,7 +295,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       ['publicCampaigns', 'response', '/public/campaigns'],
     ] as const;
     void Promise.allSettled(sources.map(([key, service, path]) =>
-      !canBrowseWarehouses && key === 'warehouses' ? Promise.resolve([] as Row[]) : fetchAll<Row>(service, path))).then((results) => {
+      (!canBrowseWarehouses && key === 'warehouses') || (warehouseStaff && key === 'campaigns') ? Promise.resolve([] as Row[]) : fetchAll<Row>(service, path))).then((results) => {
       if (!live) return;
       const options: Record<string, { value: string; label: string }[]> = {};
       results.forEach((result, index) => {
@@ -544,7 +561,7 @@ export function Operations({ page, user }: { page: string; user: Me }) {
     recountAllowedByCurrentUser: detail?.recount_allowed_by_me === true,
     resolutionNote: string(detail?.resolution_note),
   });
-  const canManageDrive = canManageCampaignOperations(user.grants, string(detail?.campaign_id) || null);
+  const canManageDrive = warehouseStaff || canManageCampaignOperations(user.grants, string(detail?.campaign_id) || null);
   const showActionsTab = page === 'drives'
     ? ['DRAFT', 'OPEN', 'PAUSED'].includes(status) && canManageDrive
     : page === 'intake' ? rights.has('REVIEWER')
@@ -582,7 +599,8 @@ export function Operations({ page, user }: { page: string; user: Me }) {
   const pageActions = <>
     <button type="button" className="button secondary refresh-action" disabled={loading} onClick={() => { setCursor(''); setRevision((value) => value + 1); }}>Làm mới</button>
     {canCreatePage && <button type="button" className="button primary list-create-button" onClick={() => {
-      if (page === 'drives') {
+      setLocalEdit(undefined);
+      if (page === 'drives' && !warehouseStaff) {
         const url = new URL(window.location.href);
         url.search = new URLSearchParams({ workspace: 'operations', page: 'assets', view: 'warehouses', create: 'drive' }).toString();
         window.history.pushState(null, '', url);
@@ -827,6 +845,11 @@ export function Operations({ page, user }: { page: string; user: Me }) {
       </section>
       {(selected || showCreate) && <DetailSurface canClose={canNavigateAway} key={selected?.id || 'create'} className={`operations-detail-transition operations-management-dialog${page === 'drives' && selected ? ' drive-detail-dialog' : ''}${isDisputeSelected ? ' dispute-detail-dialog' : ''}`} heading={selected ? recordTitle(page, selected) : createTitle} modal open={Boolean(selected) || showCreate} onClose={closeDetail} label={selected ? `Chi tiết ${recordTitle(page, selected)}` : createTitle}>
         <div className="operations-management-dialog__body">
+        {warehouseStaff && showCreate && !selected && assignedWarehouse && (
+          <DriveCreateForm warehouses={warehouseOptions} campaigns={[]} items={references.items || []}
+            itemScales={references.itemScales || []} lockedWarehouseId={assignedWarehouse}
+            initialLocation={localArea} areaFor={() => localArea} edit={localEdit} onSuccess={done} />
+        )}
         {selected && !detail && <p role="status">Đang tải chi tiết…</p>}
         {selected && detail && isDisputeSelected ? (
           <div className="dispute-detail">
@@ -1124,7 +1147,17 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             </div>}
             {page === 'drives' && <section aria-label="Vật phẩm cần tiếp nhận">
               <h3>Vật phẩm cần tiếp nhận</h3>
-              {status === 'DRAFT' && id && canCreatePage && <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(id)}`}>Chỉnh sửa bản nháp</a>}
+              {status === 'DRAFT' && id && warehouseStaff && !detail.campaign_id && <button type="button" className="button secondary" onClick={() => {
+                const coords = (detail.location as {coordinates?: [number, number]} | null)?.coordinates;
+                setLocalEdit({id, version: Number(detail.version), initial: {
+                  title: string(detail.title), description: string(detail.description), campaignId: '',
+                  opensAt: string(detail.opens_at) || null, closesAt: string(detail.closes_at) || null,
+                  location: coords ? { longitude: coords[0], latitude: coords[1] } : null, locationNote: string(detail.location_note),
+                  lines: driveItems.map(item => ({ item_id: string(item.item_id), target_quantity: string(item.target_quantity), acceptance_note: string(item.acceptance_note) })),
+                }});
+                setSelected(null); setDetail(null); setShowCreate(true);
+              }}>Chỉnh sửa bản nháp</button>}
+              {status === 'DRAFT' && id && canCreatePage && !warehouseStaff && <a className="button secondary" href={`?workspace=operations&page=assets&view=warehouses&edit_drive=${encodeURIComponent(id)}`}>Chỉnh sửa bản nháp</a>}
               {driveItems.length > 0 ? <>
                 <div className="operations-table-scroll" role="region" aria-label="Bảng vật phẩm cần tiếp nhận" tabIndex={0}>
                   <ResponsiveTable compact={[0, 1, 2]} className="drive-items-table">

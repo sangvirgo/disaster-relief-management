@@ -186,7 +186,7 @@ export class MissionsCommandsService {
     ) as unknown[];
     if (missingSkills.length) throw this.teamNotEligible('SKILL_MISSING');
     const busy = await manager.query(
-      `SELECT 1 FROM mission WHERE team_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`, [team.id],
+      `SELECT 1 FROM rescue_team WHERE id=$1 AND transfer_duty_id IS NOT NULL UNION ALL SELECT 1 FROM mission WHERE team_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') LIMIT 1`, [team.id],
     ) as unknown[];
     if (busy.length) throw new AppError('TEAM_BUSY', { status: 409 });
 

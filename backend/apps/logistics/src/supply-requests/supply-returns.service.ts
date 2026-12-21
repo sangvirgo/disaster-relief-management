@@ -97,7 +97,7 @@ export class SupplyReturnsService {
     const session = await this.sessions.require(request);
     const before = await this.read(this.db, id);
     const supply = await loadSupplyRequest(this.db, before.supply_request_id);
-    requireHandover(session.grants, supply.campaign_id);
+    requireHandover(session.grants, supply.campaign_id, supply.warehouse_id);
     if (before.requested_by === session.userId) throw new AppError('SELF_REVIEW_FORBIDDEN', { status: 403,
       userMessage: 'Người yêu cầu trả hàng không được tự xác nhận nhận lại hàng.' });
     const key = requireIdempotencyKey(request);

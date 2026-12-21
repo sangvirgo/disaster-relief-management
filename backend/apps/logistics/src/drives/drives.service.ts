@@ -108,7 +108,7 @@ export class DrivesService {
   async create(dto: CreateDriveDto, request: DriveCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
     const session = await this.sessions.require(request);
     await this.findWarehouse(this.dataSource, dto.intake_warehouse_id);
-    requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null });
+    requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null, intake_warehouse_id: dto.campaign_id ? undefined : dto.intake_warehouse_id });
     const campaign = dto.campaign_id ? await this.activeCampaign(dto.campaign_id) : null;
     const title = cleanDriveText(dto.title, true)!;
     const description = cleanDriveText(dto.description);
@@ -123,7 +123,7 @@ export class DrivesService {
       requestHash: canonicalRequestHash(dto),
       execute: async (manager) => {
         await this.findWarehouse(manager, dto.intake_warehouse_id, true);
-        requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null });
+        requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null, intake_warehouse_id: dto.campaign_id ? undefined : dto.intake_warehouse_id });
         const items = await this.validateDriveItems(manager, dto.items);
         const rows = await manager.query(
           `INSERT INTO donation_drive

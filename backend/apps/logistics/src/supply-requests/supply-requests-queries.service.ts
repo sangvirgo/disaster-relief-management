@@ -148,7 +148,8 @@ export class SupplyRequestsQueriesService {
         ? [grant.campaign_id]
         : []
     )))];
-    if (!system && campaignIds.length === 0) throw new AppError('FORBIDDEN', { status: 403 });
+    const local = session.grants.find(g => g.role_code === 'WAREHOUSE_STAFF' && g.scope_type === 'WAREHOUSE')?.warehouse_id;
+    if (!system && !local && campaignIds.length === 0) throw new AppError('FORBIDDEN', { status: 403 });
 
     const status = query.status ?? 'READY';
     const filters = { status, warehouse_id: query.warehouse_id ?? null, ...(query.q ? { q: query.q } : {}) };
@@ -156,7 +157,8 @@ export class SupplyRequestsQueriesService {
     const limit = query.limit ?? 20;
     const values: unknown[] = [status];
     const where = ['s.status=$1'];
-    if (!system) {
+    if (!system && local) where.push('s.warehouse_id=$' + values.push(local));
+    else if (!system) {
       values.push(campaignIds);
       where.push(`s.campaign_id=ANY($${values.length}::uuid[])`);
     }

@@ -94,8 +94,8 @@ export function supplyActor(grants: readonly Grant[], userId: string, mission: R
 }
 
 /** Warehouse staff hand over goods; a campaign grant covers only that campaign's requests. */
-export function requireHandover(grants: readonly Grant[], campaignId: string | null): void {
-  if (!hasPermission(grants, 'SUPPLY_REQUEST_HANDOVER', { campaignId })) throw new AppError('FORBIDDEN', { status: 403 });
+export function requireHandover(grants: readonly Grant[], campaignId: string | null, warehouseId?: string): void {
+  if (!hasPermission(grants, 'SUPPLY_REQUEST_HANDOVER', { campaignId, warehouseId })) throw new AppError('FORBIDDEN', { status: 403 });
 }
 
 export function newPickupCode(): string {

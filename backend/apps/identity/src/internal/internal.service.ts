@@ -18,6 +18,7 @@ interface IntrospectionRow {
   grant_id: string | null;
   role_code: string | null;
   scope_type: string | null;
+  warehouse_id: string | null;
   campaign_id: string | null;
 }
 type ActiveUserCheck = { active: true } | { active: false; reason: 'USER_NOT_FOUND' | 'USER_INACTIVE' };
@@ -71,7 +72,7 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.introspectionDataSource.query(
       `SELECT sf.user_id, u.display_name, u.status, u.must_change_password, u.authz_version AS user_authz_version,
               sf.authz_version AS family_authz_version, sf.revoked_at, sf.absolute_expires_at,
-              g.id AS grant_id, g.role_code, g.scope_type, g.campaign_id
+              g.id AS grant_id, g.role_code, g.scope_type, g.campaign_id, g.warehouse_id
          FROM session_family sf JOIN app_user u ON u.id = sf.user_id
          LEFT JOIN role_grant g ON g.user_id = u.id AND g.revoked_at IS NULL
         WHERE sf.id = $1 AND sf.user_id = $2
@@ -84,6 +85,7 @@ export class InternalService implements OnModuleInit, OnModuleDestroy {
       role_code: row.role_code,
       scope_type: row.scope_type,
       campaign_id: row.campaign_id,
+      ...(row.warehouse_id ? { warehouse_id: row.warehouse_id } : {}),
     }] : []);
     const currentSession = !first.revoked_at && Number(first.user_authz_version) === Number(first.family_authz_version) &&
       new Date(first.absolute_expires_at).getTime() > Date.now();

@@ -585,6 +585,8 @@ export class TeamsMembershipService {
         const lockedTeam = await this.findTeam(manager, teamId, true);
         this.assertCanTransfer(lockedTeam, session);
         validateExpectedVersion(Number(lockedTeam.version), dto.expected_version);
+        const duty = await manager.query('SELECT 1 FROM rescue_team WHERE id=$1 AND transfer_duty_id IS NOT NULL', [teamId]);
+        if (duty.length) throw new AppError('TEAM_BUSY', { status: 409 });
         const targets = await manager.query(
           'SELECT member_role FROM team_member WHERE team_id=$1 AND user_id=$2 AND left_at IS NULL FOR UPDATE',
           [teamId, dto.user_id],

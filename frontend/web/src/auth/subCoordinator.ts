@@ -1,4 +1,4 @@
-export type GrantShape = { role_code: string; scope_type: string; campaign_id?: string | null };
+export type GrantShape = { role_code: string; scope_type: string; warehouse_id?: string | null; campaign_id?: string | null };
 
 /**
  * Sub-coordinator: COORDINATOR granted at CAMPAIGN scope without a campaign and no SYSTEM coordinator grant. It

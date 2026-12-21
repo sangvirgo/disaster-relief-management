@@ -673,10 +673,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            role_code: "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
+            role_code: "WAREHOUSE_STAFF" | "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
             scope_type: string;
             /** Format: uuid */
             campaign_id?: string | null;
+            /** Format: uuid */
+            warehouse_id?: string | null;
         };
         MeResponse: {
             /** Format: uuid */
@@ -723,15 +725,17 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             /** @enum {string} */
-            role_code: "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
+            role_code: "WAREHOUSE_STAFF" | "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
             /** @enum {string} */
-            scope_type: "SYSTEM" | "CAMPAIGN";
+            scope_type: "SYSTEM" | "CAMPAIGN" | "WAREHOUSE";
             /** Format: uuid */
             campaign_id: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             revoked_at: string | null;
+            /** Format: uuid */
+            warehouse_id?: string | null;
         };
         GrantPage: {
             items: components["schemas"]["Grant"][];
@@ -739,12 +743,14 @@ export interface components {
         };
         CreateGrantRequest: {
             /** @enum {string} */
-            role_code: "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
+            role_code: "WAREHOUSE_STAFF" | "CITIZEN" | "VOLUNTEER" | "COORDINATOR" | "OPERATIONS_MANAGER" | "REVIEWER" | "ADMIN";
             /** @enum {string} */
-            scope_type: "SYSTEM" | "CAMPAIGN";
+            scope_type: "SYSTEM" | "CAMPAIGN" | "WAREHOUSE";
             /** Format: uuid */
             campaign_id?: string;
             reason: string;
+            /** Format: uuid */
+            warehouse_id?: string | null;
         };
         Reason: {
             reason: string;

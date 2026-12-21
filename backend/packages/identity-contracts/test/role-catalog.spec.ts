@@ -5,11 +5,11 @@ describe('role catalog after retiring staff roles', () => {
     expect(Object.keys(ROLE_PERMISSIONS)).not.toEqual(expect.arrayContaining(['CAMPAIGN_MANAGER', 'INTAKE_STAFF', 'DISTRIBUTION_STAFF']));
   });
 
-  it('reserves donation drive management for the operations manager', () => {
+  it('allows drive management by operations managers and local staff', () => {
     expect(ROLE_PERMISSIONS.COORDINATOR).toContain('CAMPAIGN_MANAGE');
     expect(ROLE_PERMISSIONS.OPERATIONS_MANAGER).toContain('DONATION_DRIVE_MANAGE');
     for (const role of Object.keys(ROLE_PERMISSIONS)) {
-      if (role === 'OPERATIONS_MANAGER') continue;
+      if (role === 'OPERATIONS_MANAGER' || role === 'WAREHOUSE_STAFF') continue;
       expect(ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS]).not.toContain('DONATION_DRIVE_MANAGE');
     }
   });
@@ -42,6 +42,19 @@ describe('role catalog after retiring staff roles', () => {
   it('keeps the operations manager as the union of the retired intake duties and the warehouse hand-over', () => {
     for (const permission of ['DONATION_INTAKE', 'SUPPLY_REQUEST_HANDOVER', 'STOCK_ADJUST_REQUEST'] as const) {
       expect(ROLE_PERMISSIONS.OPERATIONS_MANAGER).toContain(permission);
+    }
+  });
+
+  it('limits warehouse staff to the assigned warehouse even with a citizen grant', () => {
+    const grants: Grant[] = [{ role_code: 'WAREHOUSE_STAFF', scope_type: 'WAREHOUSE', warehouse_id: 'w1' },
+      { role_code: 'CITIZEN', scope_type: 'SYSTEM' }];
+    for (const action of ['DONATION_DRIVE_MANAGE', 'SUPPLY_REQUEST_HANDOVER', 'SUPPLY_GAP_VIEW', 'STOCK_ADJUST_REQUEST'] as const) {
+      expect(hasPermission(grants, action, { warehouseId: 'w1' })).toBe(true);
+      expect(hasPermission(grants, action, { warehouseId: 'w2' })).toBe(false);
+      expect(hasPermission(grants, action, {})).toBe(false);
+    }
+    for (const action of ['ADJUSTMENT_REVIEW', 'DONATION_INTAKE', 'SUPPLY_GAP_MANAGE', 'DONATION_REVIEW', 'ASSET_MANAGE', 'MAP_READ'] as const) {
+      expect(hasPermission(grants, action, { warehouseId: 'w1' })).toBe(false);
     }
   });
 
@@ -87,10 +100,10 @@ describe('role catalog after retiring staff roles', () => {
     expect(hasPermission([campaign], 'NEED_NORM_MANAGE', { systemAction: 'NEED_NORM_MANAGE' })).toBe(false);
   });
 
-  it('keeps supply-gap warnings and their management with the operations manager only', () => {
+  it('limits global supply-gap actions to the operations manager', () => {
     for (const role of Object.keys(ROLE_PERMISSIONS)) {
       if (role === 'OPERATIONS_MANAGER') continue;
-      expect(ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS]).not.toContain('SUPPLY_GAP_VIEW');
+      if (role !== 'WAREHOUSE_STAFF') expect(ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS]).not.toContain('SUPPLY_GAP_VIEW');
       expect(ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS]).not.toContain('SUPPLY_GAP_MANAGE');
     }
     expect(ROLE_PERMISSIONS.OPERATIONS_MANAGER).toContain('SUPPLY_GAP_VIEW');
@@ -104,12 +117,12 @@ describe('role catalog after retiring staff roles', () => {
     expect(hasPermission([system], 'SUPPLY_GAP_MANAGE', { campaignId: null })).toBe(true);
   });
 
-  it('lets team leaders and coordinators request goods, and only operations managers hand them over', () => {
+  it('lets team leaders and coordinators request goods, and warehouse staff hand them over locally', () => {
     expect(ROLE_PERMISSIONS.VOLUNTEER).toContain('SUPPLY_REQUEST_CREATE');
     expect(ROLE_PERMISSIONS.COORDINATOR).toContain('SUPPLY_REQUEST_CREATE');
     expect(ROLE_PERMISSIONS.OPERATIONS_MANAGER).not.toContain('SUPPLY_REQUEST_CREATE');
     for (const role of Object.keys(ROLE_PERMISSIONS)) {
-      if (role === 'OPERATIONS_MANAGER') continue;
+      if (role === 'OPERATIONS_MANAGER' || role === 'WAREHOUSE_STAFF') continue;
       expect(ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS]).not.toContain('SUPPLY_REQUEST_HANDOVER');
     }
   });

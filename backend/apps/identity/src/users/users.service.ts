@@ -113,7 +113,7 @@ export class UsersService {
   async get(id: string): Promise<Record<string, unknown>> {
     const user = await readUser(this.dataSource, id);
     const grants = await this.dataSource.query(
-      `SELECT id, role_code, scope_type, campaign_id, created_at, revoked_at
+      `SELECT id, role_code, scope_type, campaign_id, warehouse_id, created_at, revoked_at
          FROM role_grant WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC, id DESC`, [id],
     ) as Array<Record<string, unknown>>;
     return { ...user, grants };

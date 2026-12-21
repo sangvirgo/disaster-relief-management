@@ -13,6 +13,7 @@ export function canManageCampaignOperations(grants: readonly GrantShape[], campa
 }
 
 export function operationsAssetViews(grants: readonly GrantShape[]): readonly (typeof assetViews)[number][] {
+  if (!hasSystemOperationsGrant(grants) && grants.some(g => g.role_code === 'WAREHOUSE_STAFF')) return ['drives'];
   return hasSystemOperationsGrant(grants) ? assetViews : campaignAssetViews;
 }
 
@@ -22,12 +23,14 @@ export function canOpenOperationsPage(grants: readonly GrantShape[], page: strin
     && grant.scope_type === 'CAMPAIGN' && Boolean(grant.campaign_id));
   const reviews = grants.some(grant => grant.role_code === 'REVIEWER');
 
+  if (grants.some(g => g.role_code === 'WAREHOUSE_STAFF' && g.scope_type === 'WAREHOUSE' && g.warehouse_id) && ['assets','handover','supply','transfers','reports'].includes(page)) return true;
   switch (page) {
     case 'intake': return reviews;
     case 'overview': return manages || reviews;
     case 'handover':
     case 'assets': return manages;
     case 'reports':
+    case 'transfers':
     case 'supply': return managesSystem;
     default: return false;
   }

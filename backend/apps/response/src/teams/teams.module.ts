@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { TransferDutyController } from './transfer-duty.controller';
+import { ResponseServiceTokenGuard } from '../campaigns/service-token.guard';
 import { RequestIntakeModule } from '../requests/request-intake.module';
 import { DemoPositionKeeperService } from './demo-position-keeper.service';
 import { TeamsController } from './teams.controller';
@@ -10,8 +12,8 @@ import { TeamsService } from './teams.service';
 
 @Module({
   imports: [RequestIntakeModule],
-  controllers: [TeamsController],
-  providers: [TeamsService, TeamsQueriesService, TeamsProfileService, TeamsPositionService, TeamsMembershipService, DemoPositionKeeperService],
+  controllers: [TeamsController, TransferDutyController],
+  providers: [ResponseServiceTokenGuard, TeamsService, TeamsQueriesService, TeamsProfileService, TeamsPositionService, TeamsMembershipService, DemoPositionKeeperService],
   exports: [TeamsService],
 })
 export class TeamsModule {}

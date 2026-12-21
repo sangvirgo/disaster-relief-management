@@ -23,6 +23,7 @@ import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { TeamMembersSection } from '../components/TeamMembersSection';
+import { TransportTasks } from '../components/TransportTasks';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -681,6 +682,7 @@ export const TeamDashboardScreen: React.FC = () => {
             </Text>
           </View>
         ) : null}
+        {isTeamLeader && <TransportTasks key={team.id}/>}
         <TeamMembersSection
           key={team.id + '-' + rosterRevision}
           teamId={team.id}

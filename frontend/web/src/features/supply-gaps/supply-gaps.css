@@ -192,6 +192,19 @@
 .supply-inbox .supply-gap-table th:first-child { width: 32%; min-width: 280px; }
 .supply-gap-table__warehouse { display: block; margin-bottom: 4px; color: var(--color-text-secondary); font-weight: 400; }
 .supply-gap-table__item { font-weight: 600; overflow-wrap: anywhere; }
+.supply-inbox .supply-gap-table.supply-gap-local { min-width: 0; width:100%; }
+.supply-inbox .supply-gap-local th:first-child { min-width: 0; width:auto; }
+.supply-inbox .supply-gap-local .workspace-table__actions { display:flex; flex-wrap:wrap; gap:5px; }
+.supply-inbox .supply-gap-local .workspace-table__actions .button { padding: 6px 10px; min-height:36px; }
+@media(min-width:641px) and (max-width:1500px) {
+  .supply-inbox .supply-gap-local :is(th,td):nth-child(5),
+  .supply-inbox .supply-gap-local :is(th,td):nth-child(7) {display:none}
+  .supply-inbox .supply-gap-local .workspace-table__actions { min-width:160px; }
+}
+@media(min-width:641px) and (max-width:1050px) {
+  .supply-inbox .supply-gap-local :is(th,td):nth-child(3),
+  .supply-inbox .supply-gap-local :is(th,td):nth-child(4){display:none}
+}
 .supply-inbox .supply-gap-table :is(th, td):nth-child(n+2) { width: 1%; white-space: nowrap; }
 .supply-inbox .supply-gap-table :is(th, td):nth-child(n+3):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {

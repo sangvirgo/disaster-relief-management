@@ -15,7 +15,7 @@ test('rescue-only supply action is collapsed and the web excludes external teams
 
 test('admin creates the account before calling the existing grant endpoint and reports a separate grant failure', () => {
   const admin = source('../src/features/admin/Admin.tsx');
-  assert.match(admin, /path: '\/users',[\s\S]*?roleFields\(roles, false\)[\s\S]*?build: \(\{ username, display_name, temporary_password \}\)/);
+  assert.match(admin, /path: '\/users',[\s\S]*?roleFields\(roles, false, warehouseOptions\)[\s\S]*?build: \(\{ username, display_name, temporary_password \}\)/);
   assert.match(admin, /async function finishUserCreate[\s\S]*?\/users\/\$\{created\.id\}\/grants[\s\S]*?catch[\s\S]*?Đã tạo người dùng.*Chưa xác nhận/);
 });
 

@@ -1844,6 +1844,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TransfersController.list
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.list. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsTransfersList"];
+        put?: never;
+        /**
+         * TransfersController.create
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.create. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        post: operations["logisticsTransfersCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TransfersController.detail
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.detail. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsTransfersDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TransfersController.action
+         * @description Use an action returned by the current scoped transfer view. See Logistics API §19 for per-action fields.
+         */
+        post: operations["logisticsTransfersAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/{id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TransfersController.sources
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.sources. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsTransfersSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/{id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TransfersController.teams
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.teams. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsTransfersTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/pending/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TransfersController.pending
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.pending. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsTransfersPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TransfersController.seen
+         * @description Route exported from backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.seen. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        post: operations["logisticsTransfersSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10077,6 +10221,636 @@ export interface operations {
                 content: {
                     "application/json": {
                         ready: boolean;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersList: {
+        parameters: {
+            query?: {
+                status?: "REQUESTED" | "SELECTED" | "RESERVED" | "ASSIGNED" | "ACCEPTED" | "PICKED_UP" | "IN_TRANSIT" | "ARRIVED" | "RECEIVED" | "DISCREPANCY" | "RECONCILED" | "CANCELLED";
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unread?: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            qr_path: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "REQUESTED" | "SELECTED" | "RESERVED" | "ASSIGNED" | "ACCEPTED" | "PICKED_UP" | "IN_TRANSIT" | "ARRIVED" | "RECEIVED" | "DISCREPANCY" | "RECONCILED" | "CANCELLED";
+                            actions: ("source" | "decline" | "issue" | "assign" | "accept" | "reject" | "pickup" | "dispatch" | "arrive" | "receive" | "resolve" | "cancel")[];
+                            /** Format: uuid */
+                            destination_warehouse_id: string;
+                            destination_name: string;
+                            source_warehouse_id?: string | null;
+                            source_name?: string | null;
+                            team_id?: string | null;
+                            team?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                leader_name?: string | null;
+                                phone?: string | null;
+                                vehicle_plate?: string | null;
+                            } | null;
+                            contact?: string | null;
+                            carrier_name?: string | null;
+                            reference?: string | null;
+                            note?: string | null;
+                            reason?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            updated_at?: string;
+                            /** Format: uuid */
+                            created_by?: string;
+                            issued_by?: string | null;
+                            dispatched_by?: string | null;
+                            received_by?: string | null;
+                            lines: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** Format: uuid */
+                                transfer_id?: string;
+                                /** Format: uuid */
+                                item_id: string;
+                                item_name: string;
+                                unit_code: string;
+                                unit_name: string;
+                                unit_scale: number;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                quantity: string;
+                                issued_quantity?: string | null;
+                                team_quantity?: string | null;
+                                received_quantity?: string | null;
+                                damaged_quantity?: string | null;
+                                lost_quantity?: string | null;
+                            }[];
+                        }[];
+                        more: boolean;
+                        /** Format: uuid */
+                        cursor?: string;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    destination_warehouse_id: string;
+                    lines: {
+                        /** Format: uuid */
+                        item_id: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        quantity: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        damaged_quantity?: string;
+                    }[];
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unread?: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        qr_path: string;
+                        version: number;
+                        /** @enum {string} */
+                        status: "REQUESTED" | "SELECTED" | "RESERVED" | "ASSIGNED" | "ACCEPTED" | "PICKED_UP" | "IN_TRANSIT" | "ARRIVED" | "RECEIVED" | "DISCREPANCY" | "RECONCILED" | "CANCELLED";
+                        actions: ("source" | "decline" | "issue" | "assign" | "accept" | "reject" | "pickup" | "dispatch" | "arrive" | "receive" | "resolve" | "cancel")[];
+                        /** Format: uuid */
+                        destination_warehouse_id: string;
+                        destination_name: string;
+                        source_warehouse_id?: string | null;
+                        source_name?: string | null;
+                        team_id?: string | null;
+                        team?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            leader_name?: string | null;
+                            phone?: string | null;
+                            vehicle_plate?: string | null;
+                        } | null;
+                        contact?: string | null;
+                        carrier_name?: string | null;
+                        reference?: string | null;
+                        note?: string | null;
+                        reason?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        /** Format: uuid */
+                        created_by?: string;
+                        issued_by?: string | null;
+                        dispatched_by?: string | null;
+                        received_by?: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            transfer_id?: string;
+                            /** Format: uuid */
+                            item_id: string;
+                            item_name: string;
+                            unit_code: string;
+                            unit_name: string;
+                            unit_scale: number;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            issued_quantity?: string | null;
+                            team_quantity?: string | null;
+                            received_quantity?: string | null;
+                            damaged_quantity?: string | null;
+                            lost_quantity?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unread?: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        qr_path: string;
+                        version: number;
+                        /** @enum {string} */
+                        status: "REQUESTED" | "SELECTED" | "RESERVED" | "ASSIGNED" | "ACCEPTED" | "PICKED_UP" | "IN_TRANSIT" | "ARRIVED" | "RECEIVED" | "DISCREPANCY" | "RECONCILED" | "CANCELLED";
+                        actions: ("source" | "decline" | "issue" | "assign" | "accept" | "reject" | "pickup" | "dispatch" | "arrive" | "receive" | "resolve" | "cancel")[];
+                        /** Format: uuid */
+                        destination_warehouse_id: string;
+                        destination_name: string;
+                        source_warehouse_id?: string | null;
+                        source_name?: string | null;
+                        team_id?: string | null;
+                        team?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            leader_name?: string | null;
+                            phone?: string | null;
+                            vehicle_plate?: string | null;
+                        } | null;
+                        contact?: string | null;
+                        carrier_name?: string | null;
+                        reference?: string | null;
+                        note?: string | null;
+                        reason?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        /** Format: uuid */
+                        created_by?: string;
+                        issued_by?: string | null;
+                        dispatched_by?: string | null;
+                        received_by?: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            transfer_id?: string;
+                            /** Format: uuid */
+                            item_id: string;
+                            item_name: string;
+                            unit_code: string;
+                            unit_name: string;
+                            unit_scale: number;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            issued_quantity?: string | null;
+                            team_quantity?: string | null;
+                            received_quantity?: string | null;
+                            damaged_quantity?: string | null;
+                            lost_quantity?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: "source" | "decline" | "issue" | "assign" | "accept" | "reject" | "pickup" | "dispatch" | "arrive" | "receive" | "resolve" | "cancel";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** Format: uuid */
+                    source_warehouse_id?: string;
+                    /** Format: uuid */
+                    team_id?: string;
+                    carrier_name?: string;
+                    contact?: string;
+                    reference?: string;
+                    reason?: string;
+                    code?: string;
+                    lines?: {
+                        /** Format: uuid */
+                        item_id: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        quantity: string;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        damaged_quantity?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unread?: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        qr_path: string;
+                        version: number;
+                        /** @enum {string} */
+                        status: "REQUESTED" | "SELECTED" | "RESERVED" | "ASSIGNED" | "ACCEPTED" | "PICKED_UP" | "IN_TRANSIT" | "ARRIVED" | "RECEIVED" | "DISCREPANCY" | "RECONCILED" | "CANCELLED";
+                        actions: ("source" | "decline" | "issue" | "assign" | "accept" | "reject" | "pickup" | "dispatch" | "arrive" | "receive" | "resolve" | "cancel")[];
+                        /** Format: uuid */
+                        destination_warehouse_id: string;
+                        destination_name: string;
+                        source_warehouse_id?: string | null;
+                        source_name?: string | null;
+                        team_id?: string | null;
+                        team?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            leader_name?: string | null;
+                            phone?: string | null;
+                            vehicle_plate?: string | null;
+                        } | null;
+                        contact?: string | null;
+                        carrier_name?: string | null;
+                        reference?: string | null;
+                        note?: string | null;
+                        reason?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        /** Format: uuid */
+                        created_by?: string;
+                        issued_by?: string | null;
+                        dispatched_by?: string | null;
+                        received_by?: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            transfer_id?: string;
+                            /** Format: uuid */
+                            item_id: string;
+                            item_name: string;
+                            unit_code: string;
+                            unit_name: string;
+                            unit_scale: number;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            issued_quantity?: string | null;
+                            team_quantity?: string | null;
+                            received_quantity?: string | null;
+                            damaged_quantity?: string | null;
+                            lost_quantity?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            distance_km?: number | null;
+                            approximate: boolean;
+                            eligible: boolean;
+                            reason?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            leader_name?: string | null;
+                            phone?: string | null;
+                            vehicle_plate?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsTransfersSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        seen_version: number;
                     };
                 };
             };

@@ -351,3 +351,31 @@ Routed pickup gating (2026-12-02): POST /supply-requests also requires the activ
 - Migrations: GenericCatalogNorms1796947200000 preserves ledger identities. Return confirmation, receipt independence, scope checks and resolution guards remain mandatory.
 
 Verification: [evening fixes report](../frontend-web-evening-fixes-verification-2026-12-06.md).
+
+## 19. Inter-warehouse transfers (FR-LOG-02, TC-17)
+
+`GET /transfers/pending/count` returns the number of visible slips with a new relevant update for this user. One slip contributes at most one. List rows expose `unread`. Opening an unread slip sends `POST /transfers/{id}/seen` with `expected_version`. The read marker is per account, monotonically increasing and independent of stock and the slip version. A stale acknowledgement cannot hide a later arrival. Web refreshes the count every 15 seconds while visible and after local actions.
+
+Source suggestions exclude active campaign footprints as a planning proxy. Configure `C48_TRANSFER_LOCAL_ROUTER` only for a private OSRM endpoint (loopback, host.docker.internal or osrm). Without road data, the UI labels approximate PostGIS distances. Team suggestions prioritize fresh positions near the selected warehouse.
+
+See the [workflow](../c48-inter-warehouse-transfer-plan.md). One record starts as a replenishment request. Its code is stable across the source slip, assignment and final receipt. A scan identifies the record only. All actions require a live authenticated session and the relevant object relationship. No SOS, citizen, mission or relief commitment is created.
+
+- `GET /transfers?status=&q=&cursor=&limit=` returns a keyset page (`items`, `more`, optional `cursor`). Filter by exact slip code in `q`. `GET /transfers/{id}` returns the same projection, including permitted `actions`, QR SVG path (29 × 29 viewBox), assignment snapshot and ordered item counts. Warehouse staff see their own incoming and outgoing requests. SYSTEM operations managers can review all requests. SYSTEM coordinators see issued slips. Internal APP leaders see their assigned team slips.
+- `GET /transfers/{id}/sources` and `GET /transfers/{id}/teams` return candidate lists to the current source selector or coordinator. Source recommendations check stock for every line. Active campaign areas proxy operational exclusions. Approximate distances are marked explicitly.
+- `POST /transfers` (Idem) accepts `destination_warehouse_id`, optional `note` and 1–30 distinct `lines` of `{item_id, quantity}` from destination staff. Quantities are decimal strings at unit precision up to 9,999 per item. Creating this request does not reserve stock.
+- `POST /transfers/{id}/{action}` (Idem, `expected_version`) returns the updated view. The table lists additional inputs. Changes are audited. Reads and retries never apply additional stock movements.
+
+| Action | Actor and fields | Result |
+| --- | --- | --- |
+| source | Manager selects eligible `source_warehouse_id` | REQUESTED → SELECTED |
+| decline / issue | Source provides a decline `reason` or confirms all `lines` with positive quantities up to requested | REQUESTED on decline, otherwise RESERVED and one hold per item |
+| assign | Coordinator supplies either `team_id` or `carrier_name` and `contact` | ASSIGNED for an internal team held in Response, ACCEPTED for an external provider |
+| accept / reject | Assigned leader accepts or gives rejection `reason` before matching pickup | ACCEPTED or back to RESERVED, retaining the stock hold |
+| pickup | Assigned leader submits `code` and counted `lines` | Mismatch recorded in ACCEPTED for recount. Reopen with the previous team count, including zero. Only a match advances to PICKED_UP |
+| dispatch | Source confirms internal handover after matching pickup, or provides external document `reference` | IN_TRANSIT, source on-hand and reserved both decrease once |
+| arrive | Internal leader reports arrival | ARRIVED |
+| receive | Destination staff submit `code`, all `lines` with usable `quantity` and optional `damaged_quantity`, plus `reason` on any difference. Internal requires ARRIVED, external requires IN_TRANSIT | Credit usable goods once. Missing = issued − usable − damaged. Refuse negative missing. RECEIVED or DISCREPANCY, release assigned team |
+| resolve | Manager distinct from dispatcher and receiver records `reason` | RECONCILED, no second debit or credit |
+| cancel | Manager before dispatch, or requesting warehouse while REQUESTED, supplies `reason` | CANCELLED, release any stock hold and team duty |
+
+The ledger references the transfer line for RESERVE, RELEASE, TRANSFER_OUT and TRANSFER_IN. A unique index per movement type and line protects against duplicate posting. Response duty release is retried from a durable pending-release table after the Logistics transaction commits.

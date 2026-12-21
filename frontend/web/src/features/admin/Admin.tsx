@@ -34,6 +34,7 @@ type Detail = Row & {
     id: string;
     role_code: string;
     scope_type: string;
+    warehouse_id?: string | null;
     campaign_id?: string | null;
     revoked_at: string | null;
   }[];
@@ -42,6 +43,7 @@ const roles = [
   'CITIZEN',
   'VOLUNTEER',
   'COORDINATOR',
+  'WAREHOUSE_STAFF',
   'OPERATIONS_MANAGER',
   'REVIEWER',
   'ADMIN',
@@ -56,18 +58,23 @@ const roleHints: Record<string, string> = {
   CITIZEN: 'Gửi SOS, theo dõi tiến độ và đóng góp hàng cứu trợ.',
   VOLUNTEER: 'Nhận nhiệm vụ cứu hộ; có thể được chọn làm đội trưởng khi tạo đội.',
   COORDINATOR: 'Xác minh, ưu tiên SOS và giao đội cứu hộ.',
+  WAREHOUSE_STAFF: 'Chỉ thao tác tại kho được phân công.',
   OPERATIONS_MANAGER: 'Quản lý kho, đợt quyên góp và giao hàng cho đội.',
   REVIEWER: 'Duyệt độc lập biên nhận hàng quyên góp.',
   ADMIN: 'Quản lý người dùng, quyền truy cập và lịch sử thao tác.',
 };
-function roleFields(availableRoles: string[], required: boolean): NonNullable<CommandSpec['fields']> {
+function roleFields(availableRoles: string[], required: boolean, warehouses: { value:string; label:string }[]): NonNullable<CommandSpec['fields']> {
   return [
     {
       name: 'role_code', label: 'Vai trò', type: 'select', required,
       options: availableRoles.map((value) => ({ value, label: label(value) })),
       emptyLabel: required ? 'Chọn vai trò' : 'Chưa cấp vai trò',
       hintFor: (values) => roleHints[values.role_code],
-      resetOnChange: ['scope_type'],
+      resetOnChange: ['scope_type','warehouse_id'],
+    },
+    {
+      name: 'warehouse_id', label: 'Kho phụ trách', type: 'select', required: true, options: warehouses,
+      visibleWhen: { field: 'role_code', value: 'WAREHOUSE_STAFF' },
     },
     {
       name: 'scope_type', label: 'Phạm vi', type: 'select', required: true,
@@ -84,7 +91,8 @@ function roleFields(availableRoles: string[], required: boolean): NonNullable<Co
 function roleGrantBody(values: Record<string, string>) {
   return {
     role_code: values.role_code,
-    scope_type: values.role_code === 'COORDINATOR' && values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : 'SYSTEM',
+    ...(values.role_code === 'WAREHOUSE_STAFF' ? { warehouse_id: values.warehouse_id } : {}),
+    scope_type: values.role_code === 'WAREHOUSE_STAFF' ? 'WAREHOUSE' : values.role_code === 'COORDINATOR' && values.scope_type === SUB_COORDINATOR_SCOPE ? 'CAMPAIGN' : 'SYSTEM',
     reason: values.reason?.trim() || 'Cấp quyền theo thao tác của quản trị viên.',
   };
 }
@@ -234,12 +242,16 @@ export function Admin({ page }: { page: string }) {
   const [memberTeam, setMemberTeam] = useState<{ status: 'idle' | 'loading' | 'loaded' | 'error'; team: { id: string; name: string; status: string } | null }>({ status: 'idle', team: null });
   const [userAction, setUserAction] = useState<'disable' | 'enable' | 'reset' | 'grant' | null>(null);
   const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
+  const [warehouseOptions, setWarehouseOptions] = useState<{value:string;label:string}[]>([]);
   const [campaignOptions, setCampaignOptions] = useState<{ value: string; label: string }[]>([]);
   useEffect(() => { setUserAction(null); }, [selected]);
   // Campaign names for grant scopes: a bounded lookup so admins pick a campaign by name instead of pasting its id.
   useEffect(() => {
     if (page !== 'users') return;
     let live = true;
+    void fetchAll<{id:string;name:string}>('logistics','/warehouses?status=ACTIVE')
+      .then(rows => { if (live) setWarehouseOptions(rows.map(row => ({ value: row.id, label: row.name }))); })
+      .catch(() => undefined);
     void fetchAll<{ id: string; name?: string }>('response', '/public/campaigns')
       .then((items) => { if (live) setCampaignOptions(items.filter((item) => item.id && item.name).map((item) => ({ value: item.id, label: item.name! }))); })
       .catch(() => undefined);
@@ -374,7 +386,7 @@ export function Admin({ page }: { page: string }) {
         patternMessage: 'Tên đăng nhập cần 3–64 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.' },
       { name: 'display_name', label: 'Tên hiển thị', required: true },
       { name: 'temporary_password', label: 'Mật khẩu tạm', type: 'password', required: true, minLength: 10 },
-      ...roleFields(roles, false),
+      ...roleFields(roles, false, warehouseOptions),
     ],
     build: ({ username, display_name, temporary_password }) => ({ username, display_name, temporary_password }),
   };
@@ -593,7 +605,7 @@ export function Admin({ page }: { page: string }) {
                 <DetailRecordTable recordKey={detail.id || selected || ''} compact={page === 'users' ? [0, 2, 3] : [0, 2]} columns={page === 'users' ? ['Vai trò', 'Phạm vi', 'Hiệu lực', ''] : ['Vai trò', 'Phạm vi', 'Hiệu lực']} noun="quyền" empty="Chưa có quyền được cấp."
                   rows={(detail.grants || []).map(grant => ({ id: grant.id, cells: [
                     <span>{label(grant.role_code)}</span>,
-                    <span>{grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
+                    <span>{grant.warehouse_id ? warehouseOptions.find(w => w.value === grant.warehouse_id)?.label || grant.warehouse_id : grantScopeLabel(grant)}{grant.campaign_id ? ` · ${campaignName(grant.campaign_id)}` : ''}</span>,
                     grant.revoked_at ? <span className="muted">Đã thu hồi {timeLabel(grant.revoked_at)}</span> : <span className="admin-grant__active">Đang hiệu lực</span>,
                     ...(page === 'users' ? [
                       !grant.revoked_at ? (
@@ -665,11 +677,11 @@ export function Admin({ page }: { page: string }) {
                     hideTitle: true,
                     warningFor: (values) => {
                       const effectiveScope = values.role_code === 'COORDINATOR' ? (values.scope_type || 'SYSTEM') : 'SYSTEM';
-                      const scopeName = effectiveScope === SUB_COORDINATOR_SCOPE ? subCoordinatorLabel : label('SYSTEM');
+                      const scopeName = values.role_code === 'WAREHOUSE_STAFF' ? warehouseOptions.find(w => w.value === values.warehouse_id)?.label : effectiveScope === SUB_COORDINATOR_SCOPE ? subCoordinatorLabel : label('SYSTEM');
                       return `Cấp quyền ${label(values.role_code)} · ${scopeName} cho ${isGoogleAutoUsername(detail.username) ? (detail.display_name || 'người dùng này') : detail.username}? Phiên hiện tại của người này sẽ bị thu hồi.`;
                     },
                     fields: [
-                      ...roleFields(roles.filter((value) => !detail.grants?.some((grant) => !grant.revoked_at && grant.role_code === value && grant.scope_type === 'SYSTEM')), true),
+                      ...roleFields(roles.filter((value) => !detail.grants?.some((grant) => !grant.revoked_at && grant.role_code === value && (grant.scope_type === 'SYSTEM' || grant.scope_type === 'WAREHOUSE'))), true, warehouseOptions),
                       { name: 'reason', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 500,
                         placeholder: 'Ghi thêm thông tin nếu cần' },
                     ],

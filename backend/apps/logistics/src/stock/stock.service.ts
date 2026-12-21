@@ -209,7 +209,7 @@ export class StockService {
     const session = await this.sessions.require(request);
     const balance = await readBalanceContext(this.dataSource, dto.balance_id);
     if (!balance) throw new AppError('NOT_FOUND', { status: 404 });
-    requireWarehousePermission(session.grants, 'STOCK_ADJUST_REQUEST');
+    requireWarehousePermission(session.grants, 'STOCK_ADJUST_REQUEST', balance);
     validateQuantity(dto.delta_on_hand, Number(balance.scale), { allowNegative: true });
     const reason = cleanReason(dto.reason);
     if (dto.compensates_movement_id) await this.assertCompensation(this.dataSource, dto, balance);

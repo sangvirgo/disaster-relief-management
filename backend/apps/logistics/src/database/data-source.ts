@@ -28,6 +28,8 @@ import { AllowApproverDispatch1796428800000 } from './migrations/AllowApproverDi
 import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations/ReplaceDistributionWithSupplyRequests1796515200000';
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
+import { AddTransfers1797900000000 } from './migrations/AddTransfers1797900000000';
+import { TransferReadState1797910000000 } from './migrations/TransferReadState1797910000000';
 import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
 
 export default new DataSource(postgresOptions([AllowResolverSelfRecount1797372800000, AllowSinglePersonReceiptPosting1797286400000, GenericCatalogNorms1796947200000,AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
@@ -53,4 +55,6 @@ export default new DataSource(postgresOptions([AllowResolverSelfRecount179737280
   UsePackagedItemUnits1796601600000,
   AddPublicDonationAttribution1796601600001,
   AddNeedExtractionRevision1797632000000,
+  AddTransfers1797900000000,
+  TransferReadState1797910000000,
 ], 'logistics'));
