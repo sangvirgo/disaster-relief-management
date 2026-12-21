@@ -93,10 +93,11 @@ export function requestQuantityError(raw: string, scale: number) {
   if (!raw) return 'Vui lòng nhập số lượng.';
   if (amount(raw, scale)) return '';
   const value = Number(raw.replace(',', '.'));
-  if (value > 9999) return 'Tối đa 9.999.';
+  if (value > 9999) return 'Số lượng không được vượt quá 9.999.';
   if (value === 0) return 'Số lượng phải lớn hơn 0.';
-  if (!scale) return 'Vui lòng nhập số nguyên.';
-  return 'Nhập số hợp lệ với tối đa ' + scale + ' chữ số thập phân.';
+  if (!scale) return 'Số lượng phải là số nguyên, ví dụ 1 hoặc 2.';
+  if (!/^\d{1,15}[.,]\d+$/.test(raw)) return 'Vui lòng nhập số lượng hợp lệ, ví dụ 1 hoặc 1,5.';
+  return `Số lượng chỉ được có tối đa ${scale} chữ số thập phân.`;
 }
 
 export function amount(raw: string, scale: number, allowZero = false, proposal = false) {

@@ -6,7 +6,11 @@ test('quantity editing rejects text and validates the complete number at item pr
   for (const draft of ['3a', '3e1', '-3', '3,1.2', 'ba']) assert.equal(quantityDraft('3', draft), '3');
   assert.equal(quantityDraft('3', ''), '');
   assert.equal(quantityDraft('1', '1,'), '1,');
-  assert.equal(requestQuantityError('1,5', 0), 'Vui lòng nhập số nguyên.');
+  assert.equal(requestQuantityError('1,5', 0), 'Số lượng phải là số nguyên, ví dụ 1 hoặc 2.');
+  assert.equal(requestQuantityError('1'.repeat(32), 0), 'Số lượng không được vượt quá 9.999.');
+  assert.equal(requestQuantityError('9999,1', 1), 'Số lượng không được vượt quá 9.999.');
+  assert.equal(requestQuantityError('1,555', 2), 'Số lượng chỉ được có tối đa 2 chữ số thập phân.');
+  assert.equal(requestQuantityError('1,', 2), 'Vui lòng nhập số lượng hợp lệ, ví dụ 1 hoặc 1,5.');
   assert.equal(requestQuantityError('1,5', 1), '');
   assert.equal(requestQuantityError('9999', 0), '');
   for (const value of ['', '0', '10000', '1.555']) assert.ok(requestQuantityError(value, 2));

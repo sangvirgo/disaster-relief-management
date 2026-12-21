@@ -427,7 +427,7 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
                   </option>
                 ))}
               </Dropdown>
-              {itemError && <small role="alert" id={'tr-item-' + line.key}>Vui lòng chọn vật phẩm.</small>}
+              {itemError && <small className="field-error" role="alert" id={'tr-item-' + line.key}>Vui lòng chọn vật phẩm.</small>}
             </label>
             <label>
               Số lượng {itemUnitName(line.item_id, unit?.display_name)}
@@ -445,7 +445,7 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
                     : l))
                 }
               />
-              {message && <small role="alert" id={'tr-qty-' + line.key}>{message}</small>}
+              {message && <small className="field-error" role="alert" id={'tr-qty-' + line.key}>{message}</small>}
             </label>
             {lines.length > 1 && (
               <button
