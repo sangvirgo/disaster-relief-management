@@ -33,7 +33,7 @@ Read the system overview and container architecture in Section 5, conceptual and
 | Current scope | Commitment |
 |---|---|
 | Core | SOS intake; signed-in proxy reporting; human verification and duplicate review; SYSTEM/CAMPAIGN authorization; nearby eligible team candidates with workload balance; missions; operational heatmap; campaigns; guest in-kind donations; independent receipt approval; basic stock/partial delivery and reports |
-| Deferred | Future pledges; inter-warehouse transfers; receipt-source allocation across pooled stock; FEFO automation; full stocktakes; multi-leg forwarding and source-level reconciliation; push/offline queues/AI remain conditional |
+| Deferred | Future pledges; inter-warehouse transfers (a minimal three-step version is proposed in `c48-inter-warehouse-transfer-plan.md`, 2026-12-21); receipt-source allocation across pooled stock; FEFO automation; full stocktakes; multi-leg forwarding and source-level reconciliation; push/offline queues/AI remain conditional |
 | Excluded | Cash, bank transfers, payment gateways, checkout/order/payment flows, procurement, warehouse ERP, autonomous rescue triage/dispatch |
 
 The product emphasizes public donation opportunities and receipt/progress transparency. The ambiguous commerce note is not authority to introduce sales or money collection. Warehouse staff receive, count and issue supplies; operations managers and coordinators publish appeals, and coordinators decide rescue priorities and allocations.
@@ -936,7 +936,7 @@ For FR priorities, **M** means required for the core demo, **S** means should ha
 | FR-MSN-04 | M | Request/mission evidence uploads and coordinator outcome confirmation | Metadata and download access follow object scope |
 | FR-CAM-01 | M | Response manages campaigns, incident categories on requests, time, and status | Scoped creation/editing; Logistics stores campaign references |
 | FR-LOG-01 | M | Manage warehouses, items, vehicles, relief points, and campaign references where needed | Active/inactive entities; preserve existing history |
-| FR-LOG-02 | M | Basic receipt, reserve/release, issue, verified return and independently reviewed correction; inter-warehouse transfers are deferred (S) | Ledger records actor/time/quantity/reason; balances never negative |
+| FR-LOG-02 | M | Basic receipt, reserve/release, issue, verified return and independently reviewed correction; inter-warehouse transfers are deferred (S); minimal three-step proposal in `c48-inter-warehouse-transfer-plan.md` (2026-12-21) | Ledger records actor/time/quantity/reason; balances never negative |
 | FR-LOG-03 | M | Link Logistics needs and commitments to a request by opaque ID; record commit/release/issue/delivery locally | Multiple contributions are supported; no cross-service transaction or direct table access |
 | FR-LOG-04 | M | Distribution by campaign, point, item, quantity, and actor | Retries never duplicate a distribution |
 | FR-LOG-05 | M | Show requested, committed/reserved, issued, delivered, and outstanding quantities; allow partial fulfillment | Delivered + active committed/reserved + issued-but-not-delivered never exceeds requested; one partial contribution does not close the need |
@@ -1082,7 +1082,7 @@ stateDiagram-v2
 
 ### 8.3 Basic inventory and deferred transfers
 
-Transfer states and transfer-only rules below are retained for the deferred extension, not core implementation. Basic stock, commitment and delivery invariants remain core.
+Transfer states and transfer-only rules below are retained for the deferred extension, not core implementation. The 2026-12-21 proposal `c48-inter-warehouse-transfer-plan.md` uses this machine with `DRAFT` skipped. Basic stock, commitment and delivery invariants remain core.
 
 For each Logistics need, show requested, committed/reserved, issued, delivered, and outstanding quantities. Count delivery only at the immutable `delivery_target_kind`: FINAL_RECIPIENT requires household handoff; RELIEF_POINT requires the named point receipt. An intermediate point receipt never satisfies a FINAL_RECIPIENT need. The board labels a need OPEN before any delivery, PARTIALLY_FULFILLED when some but not all requested quantity is delivered, FULFILLED after the requested quantity is delivered and coordinator-reviewed, or CANCELLED after an authorized reasoned cancellation. These are fulfillment labels, separate from request and mission states.
 
@@ -1736,7 +1736,7 @@ These are **planned test cases, not execution results**. Test records must inclu
 | UR-02 | FR-REQ-04, FR-REQ-07, FR-NOT-01 | UC-01, UC-02 | TC-06, TC-09..11, TC-22 |
 | UR-03 | FR-REQ-04..06/09..11, FR-MSN-01..03/05, FR-MAP-01, FR-LOG-03 | UC-02/03/04/15/16 | TC-06/08..14/31, TC-BE-17/18/25, TC-REV-04..08 |
 | UR-04 | FR-MSN-01..06, FR-TEAM-01 | UC-03, UC-17, UC-18 | TC-07/14/24, TC-BE-04/10, TC-REV-05..07/11/13 |
-| UR-05 | FR-CAM-01, FR-LOG-01..05 | UC-04, UC-08, UC-09 | TC-15/16/18/19/30/31, TC-BE-19/21/23; TC-17 transfers deferred |
+| UR-05 | FR-CAM-01, FR-LOG-01..05 | UC-04, UC-08, UC-09 | TC-15/16/18/19/30/31, TC-BE-19/21/23; TC-17 transfers deferred (proposal: `c48-inter-warehouse-transfer-plan.md`) |
 | UR-06 | FR-IAM-01..03, FR-RPT-01..02, FR-AUD-01 | UC-05, UC-06 | TC-06..08, TC-23, TC-28, TC-BE-01, TC-BE-20, TC-BE-29 |
 | UR-07 | FR-LOG-05, NFR-OBS-01, NFR-OPS-01 | UC-01..05 | TC-20..23, TC-29, TC-31 |
 | UR-08 | FR-DON-01..05, FR-REC-01; FR-DON-06 deferred | UC-10, UC-11, UC-12 | TC-DON-01..07/09, TC-REC-01, TC-REV-09/10; TC-DON-08 deferred |

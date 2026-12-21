@@ -1,124 +1,115 @@
 # C48 inter-warehouse transfers
 
-**Status** — Agreed business flow for planning. Implementation and acceptance tests are pending.
+**Status** — Proposal, revised 2026-12-21 for a short, mostly automated flow. Implementation and acceptance tests are pending. Nothing in this document has been run.
 
-The [delivery plan](c48-technology-and-delivery-plan.md) deferred transfers under FR-LOG-02. This document records the agreed extension for stock accountability under UR-10. It leaves the existing [SOS supply request contract](backend/04-logistics-api.md) unchanged.
+The [delivery plan](c48-technology-and-delivery-plan.md) deferred transfers under FR-LOG-02 (Section 8.3 keeps the state machine, TC-17 the retry case). This proposal brings a minimal version back for stock accountability under UR-05/UR-10. Donations and Logistics remain supporting capabilities (scope direction 2026-10-27), so the flow is kept to **three human actions** and reuses what already exists:
 
-## 1. Agreed workflow
+- The supply-gap job already finds the shortage and the backup warehouses that can cover it (`backup_warehouse_ids`, [04-logistics-api.md](backend/04-logistics-api.md) "Supply gaps").
+- The stock ledger, balance locking, `Idempotency-Key` and `expected_version` rules stay as they are.
+- The [SOS supply request contract](backend/04-logistics-api.md) is unchanged. A transfer never touches Response, an SOS, a mission, a team, a need or a commitment.
 
-A destination warehouse requests stock. The operations manager selects a source and stops there. The source warehouse issues the transfer slip. A coordinator then assigns transport. The example uses simulated quantities.
+The 2026-12-21 first draft (destination request, manager selection, coordinator transport assignment, team count, slip revisions and manual discrepancy review) is superseded. Its parts that are still useful are listed as deferred in Section 7.
+
+## 1. Flow
 
 ```mermaid
 flowchart TD
-    A["Huế warehouse requests 500 cases of water"] --> B["Operations manager selects Đà Nẵng warehouse"]
-    B --> C{"Can Đà Nẵng supply the goods?"}
-    C -->|No| D["Return the request with a reason"]
-    D --> B
-    C -->|Yes| E["Source counts goods and issues slip DC-001"]
-    E --> F["Reserve stock once and share the slip"]
-    F --> G["Huế sees expected quantities in advance"]
-    F --> H["Coordinator chooses transport"]
-    H -->|Internal| I{"Assigned team accepts?"}
-    I -->|No| H
-    I -->|Yes| J["Source shows DC-001. Team scans QR or enters slip code"]
-    J --> K{"Team count matches the source declaration?"}
-    K -->|No| L["Stop dispatch and recount or revise the slip"]
-    L --> J
-    K -->|Yes| M["Team confirms receipt and source confirms release"]
-    H -->|External| N["Record carrier and handover document"]
-    N --> O["Source confirms goods handed to carrier"]
-    M --> P["Freeze dispatched quantities. Debit source and record goods in transit"]
-    O --> P
-    P --> Q["Carrier presents DC-001 at Huế"]
-    Q --> R["Destination scans QR or enters code and counts goods"]
-    G -.-> R
-    R --> S{"Counts and condition match dispatch?"}
-    S -->|Yes| T["Credit accepted goods once"]
-    S -->|No| U["Credit confirmed usable goods and record discrepancy"]
-    U --> V["Operations manager resolves discrepancy"]
-    T --> W["Close transfer and retain history"]
-    V --> W
+    A["Supply-gap job: Huế is short 400 cases of water.<br/>Backup Đà Nẵng has enough available"] --> B["Operations manager clicks<br/>'Điều chuyển từ Đà Nẵng'<br/>(source and quantity prefilled)"]
+    B --> C["RESERVED: source stock held once<br/>slip DC-000123 and QR issued<br/>Huế sees incoming goods"]
+    C --> D["Source clicks 'Xuất kho'<br/>(quantities prefilled, editable down)"]
+    C -.->|"cancel before dispatch"| X["CANCELLED: hold released"]
+    D --> E["IN_TRANSIT: source debited once"]
+    E --> F["Destination scans QR or types the code<br/>clicks 'Nhận hàng' (quantities prefilled)"]
+    F --> G{"Received = dispatched?"}
+    G -->|Yes| H["RECEIVED: destination credited once"]
+    G -->|No| I["RECONCILED: credit received,<br/>difference recorded as transit loss with reason"]
 ```
 
-## 2. Agreed responsibilities
-
-| Actor | Responsibility | Boundary |
-| --- | --- | --- |
-| Destination warehouse staff | Request replenishment, view incoming slips, count and receive goods | Expected goods remain unavailable until receipt |
-| Operations manager | Select the supplying warehouse and resolve discrepancies | Selecting a warehouse neither reserves stock nor assigns transport |
-| Source warehouse staff | Verify availability, prepare goods, issue the slip and confirm handover | May decline with a reason before dispatch |
-| Coordinator | Assign an available internal team or record an external carrier | Reassign a declined task against the same slip |
-| Internal team leader | Accept the task, open the assigned slip, enter the actual count, confirm pickup and present the same slip on arrival | Cannot edit the source declaration |
-| External carrier | Carry the goods and present the same slip | Source staff record documented handover without requiring a carrier account |
-
-### 2.1 Warehouse staff permissions
-
-The agreed boundary is the assigned warehouse. The matrix below specifies the proposed minimum access for that role alone. Deny unlisted operations by default. Do not copy the full operations manager permission set. The role code and grant storage remain open design choices.
-
-| Area | Allowed at the assigned warehouse | Outside the role |
-| --- | --- | --- |
-| Warehouse overview | View local stock, movements, shortage alerts and local activity reports | All-warehouse map, other warehouses' balances, system-wide reports, warehouse administration and staff assignments |
-| Donation drives | Create, publish, edit, pause and close local drives. Fix the receiving warehouse to the assignment. Allow campaign links only for eligible active campaigns associated with this warehouse | Move a drive to another warehouse, manage another warehouse's drive, create campaigns or change campaign warehouse assignments |
-| Donation intake | Receive goods, count and post accepted quantities through the normal intake flow | Resolve donation disputes, perform independent recounts or grant reviewer privileges |
-| Stock corrections | Request a reasoned correction for a local balance | Approve corrections, set opening balances, overwrite stock or alter ledger history |
-| Relief team pickup and return | View the local queue, verify pickup codes supplied by teams, issue goods and confirm physical returns | Read stored pickup codes, SOS details, citizen data or mission routes, create a team request or dispatch a team |
-| Replenishment | Request goods for this warehouse and track its requests | Select a supplying warehouse or approve a network allocation |
-| Outgoing transfer | Respond to a request assigned to this source, decline with a reason, prepare the slip, record counts and confirm release | Pick the carrier, confirm on behalf of the team, receive at the other end or edit dispatched quantities |
-| Incoming transfer | Preview an addressed slip, count goods, accept usable quantities and report discrepancies | Confirm the source release, overwrite earlier counts or settle losses and disputes |
-
-### 2.2 Enforcement and acceptance checks
-
-- Derive the active assignment from authenticated grants and the stored resource. Check both the action and the relevant warehouse on every API call. A campaign match, supplied warehouse ID, slip code or QR alone grants no access.
-- Filter lists, totals, lookups, reports, exports, attachments and notifications by the same scope. On a related transfer, expose the counterparty name and relevant shipment details only. Keep unrelated records private.
-- Test with a Huế staff account and a Đà Nẵng staff account in the same campaign. Huế can publish a local drive and receive a slip addressed to Huế. Reject changing the drive warehouse, opening Đà Nẵng inventory by direct ID, confirming its release or approving an adjustment.
-- Verify that missing or revoked assignments block access, including submission from a previously opened form. Confirm repeated receipt cannot credit stock twice. These are planned checks.
-
-### 2.3 Transport eligibility
-
-A transport provider is distinct from a COORDINATOR-reported rescue team. Those teams continue to manage their own supplies. Internal teams cannot be assigned overlapping SOS and transfer duties.
-
-## 3. One slip across both handovers
-
-- Keep the replenishment request, transfer slip and transport assignment distinct. The source creates the slip only after checking what it can provide.
-- Share the same slip with the destination and coordinator at issue. Show expected quantities first, then actual dispatched quantities when the source releases the goods.
-- Use one stable slip code and QR at both ends. Manual code entry opens the same record. No second pickup code or destination OTP is needed.
-- The code identifies the record. Each action requires the appropriate account, warehouse or team assignment, current state and version. Scanning alone never changes stock.
-- Preserve the source declaration, internal team count and destination count separately for each item and unit. For external carriers, display the handover document in place of an app confirmation. Never infer an independent count from the document.
-- Before departure, resolve mismatches by recounting or revising the slip. Retain earlier versions, update the reservation by the difference, notify the destination and require fresh confirmation of the current version.
-- Freeze the actual issue at dispatch. Record each actor, time, quantity and exception. The record shows where counts diverged. It cannot establish physical identity or assign blame by itself.
-
-## 4. Stock and reconciliation
-
-| Event | Source | In transit | Destination |
+| Step | Who | Human input | System does |
 | --- | --- | --- | --- |
-| Manager selects source | Unchanged | None | Unchanged |
-| Source issues slip | Reserve declared quantity once | None | Expected only |
-| Team accepts or scans slip | No additional hold | None | Expected only |
-| Source releases goods | Reduce on-hand and clear corresponding hold | Record actual issue | Expected only |
-| Destination completes count and receipt | No second debit | Move quantities to accepted, damaged or unresolved records | Credit usable quantity once |
+| 0 | Supply-gap scheduler (every 15 min) or `POST /supply-gaps/refresh` | None | Computes the gap and the backup warehouses, as today. Adds a transfer suggestion: first backup by available quantity, quantity = `gap` |
+| 1 | Operations manager | One click on the gap row ("Điều chuyển"), optional edits to source and quantity | Creates the transfer in `RESERVED`, reserves source stock, issues the slip code and QR, notifies the destination |
+| 2 | Operations manager at the source | One click "Xuất kho". Quantities are prefilled with the reserved amount and may only be lowered. Optional free-text carrier note (who or which vehicle carries it) | `TRANSFER_OUT` debits on-hand and reserved once; any unshipped remainder is released; state `IN_TRANSIT` |
+| 3 | Operations manager at the destination | Scan the QR or type the code, check prefilled quantities, click "Nhận hàng" | `TRANSFER_IN` credits the received quantity once. A shortfall is written to the line as `lost_quantity` with the required reason; state `RECEIVED` or `RECONCILED` |
 
-**Simulated example** — Đà Nẵng starts with 2,000 cases and Huế with 100. Reserving 500 leaves 1,500 available at source. Dispatch leaves 1,500 on hand at source, 500 in transit and 100 at destination.
+No step needs a coordinator, a team, a mobile app or a second approval. Routine steps have no confirmation dialog (demo decision 2026-12-09); only cancel asks for confirmation.
 
-| Item | Source issued | Team received | Destination accepted | Damaged | Missing |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Water, cases | 500 | 500 | 490 | 5 | 5 |
+The system only suggests. It never creates or dispatches a transfer by itself, consistent with the supply-gap rule that a human accepts every suggestion.
 
-Huế now has 590 usable cases. Of the 500 dispatched, 490 are usable, five are damaged and five remain unexplained. Keep the discrepancy open for review. Missing goods never count as physical stock. Record excess quantities separately pending review. A clean receipt of all 500 would instead leave Huế with 600.
+## 2. States
 
-## 5. Scope limits and open decisions
+The Section 8.3 machine is used with `DRAFT` skipped, because step 1 reserves at once.
 
-- No physical lot identification, package labels, seals or mandatory photo workflow. No payload calculations, fleet registry or required vehicle or flight identifier for transfers.
-- A team may list multiple plates in its profile. That separate team detail does not govern transfer eligibility.
-- Still open for design review — partial sourcing across warehouses, grouping several slips into one trip, exact warehouse grant model, coordinator selection across campaigns, external handover document format and dispute escalation. The diagram follows one source, one slip and one trip.
+```text
+RESERVED --dispatch--> IN_TRANSIT --receive (all lines equal)--> RECEIVED
+    |                       \--receive (any shortfall)------> RECONCILED
+    +--cancel--> CANCELLED (before dispatch only)
+```
 
-## 6. Proposed delivery plan and acceptance checks
+- Commands check state, permission, scope and `expected_version`. Clients never PATCH status.
+- After dispatch the transfer cannot be cancelled. Goods that come back to the source are a separate stock adjustment.
+- Per line: `dispatched = received + lost`. A receipt above the dispatched quantity is refused (`TRANSFER_RECEIVE_EXCEEDS`); surplus goods go through the normal stock adjustment.
 
-| Phase | Work | Acceptance check |
+## 3. Stock effects
+
+| Event | Source balance | Destination balance | Ledger movement |
+| --- | --- | --- | --- |
+| Create (step 1) | `reserved += q` | Unchanged; shown as incoming | `RESERVE` (transfer line) |
+| Cancel | `reserved -= q` | Unchanged | `RELEASE` (transfer line) |
+| Dispatch d ≤ q (step 2) | `on_hand -= d`, `reserved -= d`; remainder `q - d` released | Unchanged | `TRANSFER_OUT`, plus `RELEASE` for the remainder |
+| Receive r ≤ d (step 3) | Unchanged | `on_hand += r` | `TRANSFER_IN`; `d - r` stored as `lost_quantity`, no movement |
+
+**Simulated example** — Đà Nẵng holds 2,000 cases with nothing reserved; Huế holds 100 and the gap is 400. Step 1 reserves 400 (Đà Nẵng available 1,600). Step 2 dispatches 400 (Đà Nẵng on-hand 1,600). Step 3 counts 390: Huế on-hand 490, 10 recorded as lost with a reason, state `RECONCILED`. A clean receipt gives Huế 500 and state `RECEIVED`.
+
+**Supply-gap interaction** — Quantities on `RESERVED` and `IN_TRANSIT` transfers to W count as `incoming` supply for W, so the same gap is not suggested again while goods are on the way. At the source they are already excluded from `available` by the reservation.
+
+## 4. API (Logistics)
+
+Every non-GET carries `Idempotency-Key`; every command on an existing transfer carries `expected_version`. Lists are keyset-paginated. Messages are Vietnamese; clients branch on codes.
+
+| Method & path | Permission | Behaviour |
 | --- | --- | --- |
-| 1. Warehouse access | Extend [permissions](backend/05-permissions.md) and warehouse-scoped operations | Huế staff can create a local drive but cannot read or change unrelated Đà Nẵng stock |
-| 2. Requests and slips | Implement source selection, issue, reservation, revisions and advance notice in Logistics | Selection leaves stock unchanged. Repeated issue requests cannot double-reserve |
-| 3. Dispatch | Connect coordinator assignment, team availability and mobile pickup | A busy team is unavailable. A declined assignment can be replaced. A mismatched count blocks release. A stale or unrelated slip cannot authorize pickup |
-| 4. Receipt | Implement both carrier paths, destination count and discrepancy review | The same slip opens at both ends. Repeat scans and retries cannot duplicate movements. The example credits 490 and preserves the difference |
-| 5. Regression and demo | Exercise both paths, Vietnamese user messages and audit history | A transfer creates no SOS fulfillment or beneficiary delivery. Only received usable stock can feed subsequent relief pickup |
+| `POST /supply-gaps/{id}/transfer` (Idem · Ver) | `TRANSFER_MANAGE` | `{ expected_version, source_warehouse_id?, quantity? }`. Only an `OPEN` RED gap. Defaults come from the suggestion. Locks the source balance, checks `available ≥ quantity` (`INSUFFICIENT_STOCK` 409), creates the transfer and line, writes `RESERVE`. Returns the transfer with `code` (`DC-` + zero-padded sequence) and the QR payload (the code only). The gap stays open and its next recompute sees the incoming quantity |
+| `POST /transfers` (Idem) | `TRANSFER_MANAGE` | `{ source_warehouse_id, destination_warehouse_id, lines:[{ item_id, quantity }], note? }` for a transfer without a gap. Same checks; `SAME_WAREHOUSE` 422 when source = destination |
+| `POST /transfers/{id}/dispatch` (Idem · Ver) | `TRANSFER_MANAGE` | `{ expected_version, lines:[{ item_id, dispatched_quantity }], carrier_note? }`. `0 < dispatched ≤ reserved` per line (`TRANSFER_DISPATCH_EXCEEDS`); a line with 0 releases its hold. All lines 0 is refused (use cancel) |
+| `POST /transfers/{id}/receive` (Idem · Ver) | `TRANSFER_MANAGE` | `{ expected_version, lines:[{ item_id, received_quantity }], loss_reason? }`. `0 ≤ received ≤ dispatched`; `loss_reason` required when any line is short (`LOSS_REASON_REQUIRED` 422). Credits once per line |
+| `POST /transfers/{id}/cancel` (Idem · Ver) | `TRANSFER_MANAGE` | `{ expected_version, reason }`. Only `RESERVED` (`TRANSFER_ALREADY_DISPATCHED` 409) |
+| `GET /transfers?status=&warehouse_id=&direction=IN\|OUT&cursor=&limit=` | `TRANSFER_MANAGE` or `REPORT_READ` | Keyset page, newest first |
+| `GET /transfers/{id}`, `GET /transfers/by-code/{code}` | same | Detail with lines, actors and timestamps. The code only finds the record; it authorizes nothing |
 
-Keep inventory and the append-only stock ledger in Logistics. Coordinate team availability through service contracts. Preserve existing rescue and relief separation. These checks are planned and have not been run.
+State errors: `TRANSFER_STATE_CONFLICT` 409, `VERSION_CONFLICT` 409. An exact replay under the same key returns the original result; a replay under a new key cannot move stock twice because of the unique indexes below.
+
+## 5. Data and permissions
+
+- New tables `stock_transfer` (`id, code UNIQUE, source_warehouse_id, destination_warehouse_id, supply_gap_id?, status, carrier_note, loss_reason, created_by, dispatched_by/at, received_by/at, cancelled_by/at, cancel_reason, version`) and `stock_transfer_line` (`transfer_id, item_id, quantity, dispatched_quantity, received_quantity, lost_quantity`, `UNIQUE (transfer_id, item_id)`, checks `dispatched ≤ quantity`, `received + lost = dispatched` once received).
+- `stock_movement`: add `transfer_line_id`, add `TRANSFER_OUT` (`delta_on_hand < 0 AND delta_reserved = delta_on_hand`) and `TRANSFER_IN` (`delta_on_hand > 0 AND delta_reserved = 0`), and allow `RESERVE`/`RELEASE` to reference `transfer_line_id` as their single source. Unique indexes on `(transfer_line_id)` for `TRANSFER_OUT` and for `TRANSFER_IN` give TC-17 at the database level. The ledger stays append-only.
+- Balances are locked in `(warehouse_id, item_id)` order, as in receipt posting.
+- New permission `TRANSFER_MANAGE`, granted to `OPERATIONS_MANAGER` with SYSTEM scope only, like `SUPPLY_GAP_MANAGE`, because a transfer spans warehouses and campaigns. No new role and no warehouse-scoped grant is introduced.
+- Each step records its actor and time; the same manager may perform all three steps in the demo. The audit log records `TRANSFER_CREATED`, `TRANSFER_DISPATCHED`, `TRANSFER_RECEIVED`, `TRANSFER_CANCELLED`.
+
+## 6. Web
+
+- Operations manager, "Thiếu hụt hàng" screen: a RED gap row with a backup warehouse gets a "Điều chuyển" action next to the existing drive action. It opens a small form with source and quantity prefilled.
+- New "Điều chuyển kho" page: a data table (`#`/mã phiếu, từ kho, đến kho, mặt hàng, số lượng, trạng thái, cập nhật, "Thao tác") with the shared `Pager`; the row action is the next step ("Xuất kho" or "Nhận hàng"). A code field and QR scan open the receive form directly.
+- Warehouse stock view shows "Đang chuyển đến" next to on-hand for the destination.
+- Mobile is not changed.
+
+## 7. Deferred
+
+Kept out to stay fast; each can be added later without changing the ledger rules above:
+
+- A warehouse-staff role and warehouse-scoped grants (the matrix in the first draft). Until then `OPERATIONS_MANAGER` with SYSTEM scope does every step.
+- Coordinator transport assignment, internal team pickup, team count and mobile scanning. External carriers and internal teams are both just a `carrier_note`.
+- Slip revisions after issue, destination-initiated requests and source decline. The manager cancels and creates a new transfer instead.
+- Manual discrepancy review, damaged/excess classification and return-to-source while in transit.
+- Partial sourcing from several warehouses for one gap, several slips on one trip, and automatic creation without a human click.
+
+## 8. Delivery and acceptance checks
+
+| Phase | Work | Acceptance check (planned) |
+| --- | --- | --- |
+| 1. Schema | Migration for the two tables, movement types, unique indexes, `TRANSFER_MANAGE` in the shared permission map | Ledger CHECKs refuse a `TRANSFER_IN` with reserved change; a second `TRANSFER_IN` for one line fails |
+| 2. Commands | `transfers` module in Logistics: create (from gap and manual), dispatch, receive, cancel, reads | Example of Section 3 yields Huế 490, Đà Nẵng 1,600, lost 10. Receive retried with the same key and with a new key credits once (TC-17). Cancel after dispatch is refused. Insufficient source stock is refused |
+| 3. Supply gaps | Suggestion field and `incoming` supply in the calculator; `POST /supply-gaps/{id}/transfer` | After step 1 the same gap is not re-suggested; a dismissed gap is unaffected |
+| 4. Web | Gap action, transfer table with pager, code/QR receive, incoming column | All labels, errors and empty states in Vietnamese; a non-manager account gets the Vietnamese permission error |
+| 5. Regression | Smoke script against the main stack, OpenAPI and `04-logistics-api.md` update | A transfer creates no SOS, mission, need, commitment or supply request; transferred stock can then serve a normal relief supply request at the destination |
