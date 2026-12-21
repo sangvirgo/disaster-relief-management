@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   StyleSheet,
   Text,
@@ -10,7 +11,7 @@ import {
 import Svg, { Path, Rect } from "react-native-svg";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
-import { apiClient, getApiErrorMessage } from "../../../api/client";
+import { getApiErrorMessage, isApiErrorCode } from "../../../api/client";
 import {
   ListNav,
   LIST_PAGE_SIZE,
@@ -18,27 +19,10 @@ import {
 } from "../../../components/common/ListNav";
 import { THEME } from "../../../constants/theme";
 import { generateUUID } from "../../../utils/secureStore";
+import { LogisticsApi, type TransferSlip as Slip, type CarrierAction } from "../../../api/logisticsApi";
+import { pickupLines, transferFeedback } from "../utils/transport";
+import type { CollectionPage } from "../../../types/api";
 
-type Slip = {
-  id: string;
-  code: string;
-  version: number;
-  source_name: string;
-  destination_name: string;
-  status: string;
-  qr_path: string;
-  actions: string[];
-  lines: {
-    item_id: string;
-    item_name: string;
-    unit_code: string;
-    unit_name?: string;
-    issued_quantity: string;
-    unit_scale: number;
-    team_quantity: string | null;
-  }[];
-};
-type Page = { items: Slip[]; more: boolean; cursor?: string };
 const states: Record<string, string> = {
   ASSIGNED: "Chờ tiếp nhận",
   ACCEPTED: "Chờ nhận hàng",
@@ -74,97 +58,158 @@ function Action({
   );
 }
 
-export function TransportTasks() {
-  const [page, setPage] = useState<Page>();
-  const [stack, setStack] = useState([""]);
+export function TransportTasks({ teamId, refreshTeam }: {
+  teamId: string;
+  refreshTeam: (id: string) => Promise<unknown>;
+}) {
+  const [page, setPage] = useState<CollectionPage<Slip>>();
+  const [stack, setStack] = useState<string[]>([]);
   const [revision, reload] = useState(0);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [selected, select] = useState<string>();
-  const cursor = stack[stack.length - 1];
-  const nav = useCursorNav(
-    (stack.length + (page?.more ? 1 : 0)) * LIST_PAGE_SIZE,
-  );
-  useFocusEffect(
-    useCallback(() => {
-      let live = true;
-      setError("");
-      setPage(undefined);
-      apiClient
-        .get<Page>("/logistics/transfers", {
-          params: { limit: LIST_PAGE_SIZE, cursor: cursor || undefined },
-        })
-        .then((r) => {
-          if (live) setPage(r.data);
-        })
-        .catch((e) => {
-          if (live)
-            setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
-        });
-      return () => {
-        live = false;
-      };
-    // Reload on explicit refresh and after a confirmed action as well as on focus.
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [pendingCount, setPendingCount] = useState<number>();
+  const cursor = stack.at(-1);
+  const nav = useCursorNav(page?.items.length ?? 0, {
+    page: stack.length,
+    hasMore: Boolean(page?.more && page.cursor),
+    onPrev: () => { select(undefined); setStack(stack.slice(0, -1)); },
+    onNext: () => {
+      if (page?.cursor) {
+        select(undefined);
+        setStack([...stack, page.cursor]);
+      }
+    },
+  });
+
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    setError("");
+    setPage(undefined);
+    LogisticsApi.getTransfers(LIST_PAGE_SIZE, cursor, filter || undefined)
+      .then(result => {
+        if (!live) return;
+        // A user can also hold warehouse or coordination grants.
+        setPage({ ...result, items: result.items.filter(t => t.team_id === teamId) });
+      })
+      .catch(e => {
+        if (live) setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
+      });
+    return () => { live = false; };
+    // Refresh after a command even when the query stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cursor, revision]),
-  );
+  }, [cursor, filter, revision, teamId]));
+
+  const readCount = useRef(0);
+  const refreshCount = useCallback(async () => {
+    const generation = ++readCount.current;
+    try {
+      const count = await LogisticsApi.getPendingTransferCount();
+      if (generation === readCount.current) setPendingCount(count);
+    } catch {
+      if (generation === readCount.current) setPendingCount(undefined);
+    }
+  }, []);
+  useFocusEffect(useCallback(() => {
+    void refreshCount();
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void refreshCount();
+    }, 15000);
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void refreshCount();
+    });
+    return () => { clearInterval(timer); subscription.remove(); readCount.current++; };
+  }, [refreshCount]));
+
+  function refresh() {
+    reload(v => v + 1);
+    void refreshCount();
+    void refreshTeam(teamId).catch(() => undefined);
+  }
+
+  async function open(t: Slip) {
+    setNotice("");
+    if (selected === t.id) return select(undefined);
+    select(t.id);
+    if (!t.unread) return;
+    try {
+      await LogisticsApi.markTransferSeen(t.id, t.version);
+      setPage(current => current && ({
+        ...current, items: current.items.map(row => row.id === t.id && row.version === t.version
+          ? { ...row, unread: false } : row),
+      }));
+      void refreshCount();
+    } catch {
+      setNotice("Chưa đánh dấu được phiếu đã xem. Hãy mở lại phiếu để thử lại.");
+    }
+  }
+
+  function search(value: string) {
+    setFilter(value.trim().toUpperCase());
+    setQuery(value);
+    select(undefined);
+    setStack([]);
+    setNotice("");
+    reload(v => v + 1);
+  }
+
   return (
     <View style={styles.box}>
       <View style={styles.row}>
         <Text style={styles.title}>Vận chuyển liên kho</Text>
-        <Action label="Làm mới" onPress={() => reload((v) => v + 1)} />
+        <Action label="Làm mới" onPress={refresh} />
       </View>
+      {!!pendingCount && <Text accessibilityLiveRegion="polite">
+        Tài khoản có {pendingCount} phiếu vận chuyển chưa xem.
+      </Text>}
+      <View style={styles.row}>
+        <TextInput style={[styles.input, { flex: 1 }]} placeholder="Nhập đủ mã phiếu"
+          accessibilityLabel="Tìm theo mã phiếu" value={query} maxLength={30}
+          autoCapitalize="characters" onChangeText={setQuery} onSubmitEditing={() => search(query)} />
+        <Action label="Tìm" onPress={() => search(query)} />
+        {!!filter && <Action label="Xóa lọc" onPress={() => search("")} />}
+      </View>
+      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.route}>{notice}</Text>}
       {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
+        <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
       ) : !page ? (
         <ActivityIndicator />
       ) : page.items.length === 0 ? (
-        <Text>Chưa có chuyến vận chuyển.</Text>
+        <Text>{filter ? "Không tìm thấy phiếu của đội với mã này."
+          : page.more || cursor ? "Không có phiếu của đội trên trang này." : "Chưa có chuyến vận chuyển."}</Text>
       ) : (
-        page.items.map((t) => (
+        page.items.map(t => (
           <View key={t.id} style={styles.entry}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: selected === t.id }}
-              onPress={() => select(selected === t.id ? undefined : t.id)}
-            >
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: selected === t.id }}
+              onPress={() => void open(t)}>
               <Text style={styles.action}>
-                {t.code} · {states[t.status] ?? "Xem phiếu"}
+                {t.unread ? "Chưa xem · " : ""}{t.code} · {states[t.status] ?? "Xem phiếu"}
               </Text>
-              <Text style={styles.route}>
-                {t.source_name} → {t.destination_name}
-              </Text>
+              <Text style={styles.route}>{t.source_name} → {t.destination_name}</Text>
             </Pressable>
             {selected === t.id && (
-              <TaskDetails
-                key={t.version}
-                t={t}
-                done={() => reload((v) => v + 1)}
-              />
+              <TaskDetails key={t.version} t={t} done={message => {
+                setNotice(message);
+                refresh();
+              }} />
             )}
           </View>
         ))
       )}
-      <ListNav
-        page={stack.length - 1}
-        pageCount={nav.pageCount}
-        onPrev={() => setStack(stack.slice(0, -1))}
-        onNext={() => {
-          if (page?.cursor) setStack([...stack, page.cursor]);
-        }}
-      />
+      <ListNav {...nav} />
     </View>
   );
 }
 
-function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
+function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
   const [decline, setDecline] = useState(false);
-  const [counts, setCounts] = useState(
-    t.lines.map((l) => String(Number(l.team_quantity ?? l.issued_quantity))),
+  const [counts, setCounts] = useState(() =>
+    t.lines.map(l => l.team_quantity ?? l.issued_quantity ?? ""),
   );
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
@@ -176,33 +221,21 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
     (l, i) => Number(l.issued_quantity) !== Number(counts[i].replace(",", ".")),
   );
   const nav = useCursorNav(t.lines.length);
-  async function submit(action: string) {
-    if (lock.current) return;
+  async function submit(action: CarrierAction) {
+    if (lock.current || !t.actions.includes(action)) return;
     setError("");
-    const body: Record<string, unknown> = { expected_version: t.version };
+    const body: Parameters<typeof LogisticsApi.updateTransfer>[2] = { expected_version: t.version };
     if (action === "pickup") {
       if (code !== t.code)
         return setError("Hãy quét hoặc nhập đúng mã phiếu tại kho xuất.");
-      if (
-        counts.some((raw, i) => {
-          const v = raw.trim().replace(",", ".");
-          return (
-            !/^\d+(\.\d+)?$/.test(v) ||
-            Number(v) > 9999 ||
-            (v.split(".")[1] || "").replace(/0+$/, "").length >
-              t.lines[i].unit_scale
-          );
-        })
-      )
-        return setError("Kiểm tra số lượng từng vật phẩm và đơn vị.");
+      const checked = pickupLines(t, counts);
+      if (!checked.lines) return setError(checked.error);
       body.code = code;
-      body.lines = t.lines.map((l, i) => ({
-        item_id: l.item_id,
-        quantity: String(Number(counts[i].replace(",", "."))),
-      }));
+      body.lines = checked.lines;
     }
     if (action === "reject") {
       if (!reason.trim()) return setError("Cần ghi lý do từ chối.");
+      if ([...reason.trim()].length > 1000) return setError("Lý do không được vượt quá 1.000 ký tự.");
       body.reason = reason.trim();
     }
     lock.current = true;
@@ -211,13 +244,13 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
     if (pending.current?.body !== fingerprint)
       pending.current = { body: fingerprint, key: generateUUID() };
     try {
-      await apiClient.post(
-        "/logistics/transfers/" + t.id + "/" + action,
-        body,
-        { headers: { "Idempotency-Key": pending.current.key } },
-      );
-      done();
+      const result = await LogisticsApi.updateTransfer(t.id, action, body, pending.current.key);
+      done(transferFeedback(result));
     } catch (e) {
+      if (isApiErrorCode(e, "VERSION_CONFLICT", "FORBIDDEN", "NOT_FOUND", "STATE_TRANSITION_INVALID")) {
+        done(getApiErrorMessage(e, "Phiếu đã thay đổi. Hãy kiểm tra lại trạng thái mới."));
+        return;
+      }
       setError(
         getApiErrorMessage(
           e,
@@ -231,6 +264,7 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
   }
   return (
     <View style={styles.fields}>
+      {!!t.reason && <Text style={styles.route}>Ghi chú: {t.reason}</Text>}
       {pickup && (
         <>
           <Text>Quét mã tại kho xuất hoặc nhập mã trên phiếu.</Text>
@@ -239,6 +273,8 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
               accessibilityLabel="Mã phiếu"
               style={styles.input}
               autoCapitalize="characters"
+              maxLength={30}
+              editable={!busy}
               placeholder="Mã phiếu"
               value={code}
               onChangeText={(v) => setCode(v.trim().toUpperCase())}
@@ -272,7 +308,10 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
                 if (r.data === t.code) {
                   setCode(r.data);
                   setError("");
-                } else setError("Mã không khớp phiếu này.");
+                } else {
+                  setCode("");
+                  setError("Mã không khớp phiếu này.");
+                }
               }}
             />
           )}
@@ -282,12 +321,16 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
       {t.lines.slice(nav.offset, nav.offset + LIST_PAGE_SIZE).map((line, i) => (
         <View key={line.item_id} style={styles.row}>
           <Text style={styles.route}>
-            {line.item_name} · {Number(line.issued_quantity)} {line.unit_name || line.unit_code}
+            {line.item_name} · {line.issued_quantity} {line.unit_name || line.unit_code}
+            {line.received_quantity != null && (
+              <Text>{"\n"}Kho nhận: {line.received_quantity} · Hỏng: {line.damaged_quantity ?? "0"} · Thiếu: {line.lost_quantity ?? "0"}</Text>
+            )}
           </Text>
           {pickup && (
             <TextInput
               accessibilityLabel={"Số lượng " + line.item_name}
               keyboardType="decimal-pad"
+              editable={!busy}
               value={counts[nav.offset + i]}
               onChangeText={(v) =>
                 setCounts(counts.map((n, j) => (j === nav.offset + i ? v : n)))
@@ -320,6 +363,7 @@ function TaskDetails({ t, done }: { t: Slip; done: () => void }) {
         <>
           <TextInput
             style={styles.input}
+            maxLength={1001}
             value={reason}
             onChangeText={setReason}
             placeholder="Lý do từ chối"

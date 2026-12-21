@@ -24,6 +24,7 @@ import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal'
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { TeamMembersSection } from '../components/TeamMembersSection';
 import { TransportTasks } from '../components/TransportTasks';
+import { availabilityBlock, canCarryTransfers } from '../utils/transport';
 import { useAuthStore } from '../../../store/authStore';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -57,6 +58,7 @@ export const TeamDashboardScreen: React.FC = () => {
   const router = useRouter();
   const {
     user,
+    isVolunteerOrLeader,
     logout,
     isLoading: authLoading,
     isAuthenticated,
@@ -101,11 +103,8 @@ export const TeamDashboardScreen: React.FC = () => {
     ? getTeamRoleFromMissionList(missions, team?.id)
     : membershipRole;
   const isTeamLeader = teamRole === 'LEADER';
-  const teamHasActiveMission = Boolean(team?.busy) || missions.some((mission) =>
-    mission.team.id === team?.id && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status),
-  );
-  const teamHasPendingOffer = missions.some((mission) => mission.team.id === team?.id && mission.status === 'OFFERED');
-  const availabilityBlocked = isAvailable ? teamHasPendingOffer : teamHasActiveMission;
+  const availabilityWarning = availabilityBlock(team, missions, isAvailable);
+  const availabilityBlocked = Boolean(availabilityWarning);
   const teamCoordinates = team?.position?.location?.coordinates;
   const teamLongitude = teamCoordinates?.[0] ?? null;
   const teamLatitude = teamCoordinates?.[1] ?? null;
@@ -192,7 +191,7 @@ export const TeamDashboardScreen: React.FC = () => {
     const read = ++positionRead.current;
     const detail = await ResponseApi.getTeamDetail(teamId);
     if (positionRead.current !== read) return;
-    setTeam(current => current?.id === teamId ? { ...current, position: detail.position } : current);
+    setTeam(current => current?.id === teamId ? { ...current, position: detail.position, busy: detail.busy } : current);
     return detail.position;
   }, []);
 
@@ -241,7 +240,7 @@ export const TeamDashboardScreen: React.FC = () => {
         Alert.alert(
           'Đội đang có nhiệm vụ',
           nextValue ? 'Đội chỉ có thể bật lại trạng thái sẵn sàng khi nhiệm vụ hiện tại kết thúc.'
-            : 'Hãy nhận hoặc từ chối lời mời đang chờ trước khi tạm dừng nhận nhiệm vụ mới.',
+            : 'Hãy kiểm tra chuyến vận chuyển hoặc lời mời đang chờ trước khi tạm dừng nhận nhiệm vụ mới.',
         );
       } else if (isApiErrorCode(err, 'VERSION_CONFLICT')) {
         await loadTeamData();
@@ -635,7 +634,9 @@ export const TeamDashboardScreen: React.FC = () => {
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.availTitle}>Trực chiến nhận nhiệm vụ</Text>
               <Text style={styles.availSubtitle}>
-                {isAvailable
+                {team.busy
+                  ? 'Đội đang bận, chưa thể nhận phân công mới.'
+                  : isAvailable
                   ? 'Đội đang sẵn sàng nhận phân công nhiệm vụ mới'
                   : 'Đội đang tạm dừng nhận nhiệm vụ'}
               </Text>
@@ -651,7 +652,7 @@ export const TeamDashboardScreen: React.FC = () => {
               />
             ) : (
               <Text style={styles.availabilityValue}>
-                {isAvailable ? 'Sẵn sàng' : 'Tạm dừng'}
+                {team.busy ? 'Đang bận' : isAvailable ? 'Sẵn sàng' : 'Tạm dừng'}
               </Text>
             )}
           </View>
@@ -659,10 +660,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
           <Text style={styles.memberNote}>
             {isTeamLeader
-              ? availabilityBlocked
-                ? isAvailable ? 'Hãy xử lý lời mời đang chờ trước khi tạm dừng nhận nhiệm vụ mới.'
-                  : 'Chờ nhiệm vụ hiện tại kết thúc để bật lại trạng thái sẵn sàng.'
-                : 'Tạm dừng chỉ ảnh hưởng đến việc nhận nhiệm vụ mới.'
+              ? availabilityWarning ?? 'Tạm dừng chỉ ảnh hưởng đến việc nhận nhiệm vụ mới.'
               : 'Chỉ đội trưởng mới có thể thay đổi trạng thái sẵn sàng của đội.'}
           </Text>
         </View>
@@ -682,7 +680,9 @@ export const TeamDashboardScreen: React.FC = () => {
             </Text>
           </View>
         ) : null}
-        {isTeamLeader && <TransportTasks key={team.id}/>}
+        {canCarryTransfers(team, isTeamLeader, isVolunteerOrLeader()) && (
+          <TransportTasks key={team.id + ':' + userId} teamId={team.id} refreshTeam={refreshTeamPosition} />
+        )}
         <TeamMembersSection
           key={team.id + '-' + rosterRevision}
           teamId={team.id}

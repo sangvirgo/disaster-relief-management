@@ -16,8 +16,7 @@ import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCode
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
-import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
-import { useIncidentCategories } from '../useIncidentCategories';
+import { IncidentField } from '../components/IncidentField';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { useLocation } from '../../../hooks/useLocation';
 import { IncidentCategoryCode, CreateSOSPayload } from '../../../types/api';
@@ -25,7 +24,7 @@ import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { PendingSOSCommand, StorageService } from '../../../utils/secureStore';
 import { THEME } from '../../../constants/theme';
-import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, incidentError, normalizePhone } from '../../../utils/formValidation';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField } from '../components/SosEvidenceField';
@@ -47,6 +46,8 @@ import {
 
 
 const SELF_SOS_FIELD_ALIASES: Record<string, string> = {
+  incident_category_code: 'incident',
+  reported_incident: 'incident',
   'location.coordinates': 'location',
   'location.accuracy_m': 'location',
   location: 'location',
@@ -73,7 +74,6 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     setLocationSnapshot,
   } = useLocation();
 
-  const categories = useIncidentCategories();
   const [reportedIncident, setReportedIncident] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('');
   const [peopleAffected, setPeopleAffected] = useState<string>('');
@@ -273,12 +273,11 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     const suppliesValidationError = needsRelief ? reliefItemsError(reliefItemsText) : undefined;
     if (!pendingCommand && suppliesValidationError) errors.reliefItemsText = suppliesValidationError;
 
-    if (!pendingCommand && (!selectedCategory || (selectedCategory === 'OTHER' && !/[\p{L}\p{N}]/u.test(reportedIncident)))) {
-      Alert.alert('Thiếu loại sự cố', 'Hãy chọn hoặc nhập tên sự cố.');
-      return;
-    }
+    const incidentIssue = incidentError(selectedCategory, reportedIncident);
+    if (!pendingCommand && incidentIssue) errors.incident = incidentIssue;
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) {
+      if (errors.incident) Alert.alert('Kiểm tra loại sự cố', errors.incident);
       return;
     }
 
@@ -510,20 +509,18 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
       {/* 2. CHỌN LOẠI THIÊN TAI / SỰ CỐ */}
       <View style={styles.card}>
-        <SingleChoicePicker
+        <IncidentField
           label="Loại sự cố / thiên tai đang gặp"
-          value={selectedCategory}
-          options={categories}
-          onChange={value => {
-            setSelectedCategory(value);
-            if (value !== 'OTHER') setReportedIncident('');
+          code={selectedCategory}
+          name={reportedIncident}
+          locked={Boolean(pendingCommand)}
+          error={formErrors.incident}
+          onChange={(code, name) => {
+            setSelectedCategory(code);
+            setReportedIncident(name);
+            setFormErrors(current => ({ ...current, incident: code === 'OTHER' && name ? incidentError(code, name) : undefined }));
           }}
-          required
         />
-        {selectedCategory === 'OTHER' && <CompactTextInput
-          label={`Tên sự cố (${reportedIncident.length}/60)`} required value={reportedIncident} onChangeText={setReportedIncident}
-          maxLength={60} autoComplete="off" placeholder="Ví dụ: Vỡ đê" editable={!pendingCommand}
-        />}
       </View>
 
       {/* 3. SỐ NGƯỜI CẦN CỨU & NGUY CƠ TÍNH MẠNG */}

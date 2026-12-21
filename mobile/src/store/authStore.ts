@@ -162,6 +162,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (grants.some((g) => g.role_code === 'REVIEWER')) return 'Người duyệt';
     if (grants.some((g) => g.role_code === 'COORDINATOR')) return 'Điều phối viên cứu trợ';
     if (grants.some((g) => g.role_code === 'OPERATIONS_MANAGER')) return 'Quản lý hoạt động cứu trợ';
+    if (grants.some((g) => g.role_code === 'WAREHOUSE_STAFF')) return 'Nhân viên kho';
     if (grants.some((g) => g.role_code === 'ADMIN')) return 'Quản trị viên hệ thống';
     if (grants.some((g) => g.role_code === 'CITIZEN')) return 'Công dân';
     return 'Chưa xác định vai trò';

@@ -5,6 +5,7 @@ export type UserRole =
   | 'VOLUNTEER'
   | 'COORDINATOR'
   | 'OPERATIONS_MANAGER'
+  | 'WAREHOUSE_STAFF'
   | 'REVIEWER'
   | 'ADMIN';
 
@@ -20,7 +21,8 @@ export interface User {
 export interface RoleGrant {
   id: string;
   role_code: UserRole;
-  scope_type: 'SYSTEM' | 'CAMPAIGN';
+  scope_type: 'SYSTEM' | 'CAMPAIGN' | 'WAREHOUSE';
+  warehouse_id?: string | null;
   campaign_id?: string | null;
 }
 

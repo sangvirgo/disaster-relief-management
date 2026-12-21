@@ -17,8 +17,7 @@ import { goBackOrHome } from '../../../navigation/back';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
-import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
-import { useIncidentCategories } from '../useIncidentCategories';
+import { IncidentField } from '../components/IncidentField';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { useAuthStore } from '../../../store/authStore';
@@ -27,7 +26,7 @@ import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
 import { PendingProxySOSCommand, StorageService } from '../../../utils/secureStore';
 import { THEME } from '../../../constants/theme';
-import { getPhoneFormatError, normalizePhone } from '../../../utils/formValidation';
+import { getPhoneFormatError, incidentError, normalizePhone } from '../../../utils/formValidation';
 import { LocationPickerModal } from '../../../components/common/LocationPickerModal';
 import { CopyableInfoModal } from '../../../components/common/CopyableInfoModal';
 import { SosEvidenceField } from '../components/SosEvidenceField';
@@ -63,6 +62,8 @@ type SituationPickerMode = 'date' | 'time';
 
 
 const PROXY_SOS_FIELD_ALIASES: Record<string, string> = {
+  incident_category_code: 'incident',
+  reported_incident: 'incident',
   'location.coordinates': 'location',
   'location.accuracy_m': 'location',
   location: 'location',
@@ -99,7 +100,6 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const { isAuthenticated, user } = useAuthStore();
   const actorId = user?.id ?? null;
 
-  const categories = useIncidentCategories();
   const [reportedIncident, setReportedIncident] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('');
   const [relationship, setRelationship] = useState<string>('');
@@ -408,12 +408,11 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       errors.reliefItemsText = reliefItemsError(reliefItemsText)!;
     }
 
-    if (!pendingCommand && (!selectedCategory || (selectedCategory === 'OTHER' && !/[\p{L}\p{N}]/u.test(reportedIncident)))) {
-      Alert.alert('Thiếu loại sự cố', 'Hãy chọn hoặc nhập tên sự cố.');
-      return;
-    }
+    const incidentIssue = incidentError(selectedCategory, reportedIncident);
+    if (!pendingCommand && incidentIssue) errors.incident = incidentIssue;
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) {
+      if (errors.incident) Alert.alert('Kiểm tra loại sự cố', errors.incident);
       return;
     }
 
@@ -694,20 +693,18 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
       {/* 2. CHỌN LOẠI THIÊN TAI / SỰ CỐ NGƯỜI THÂN ĐANG GẶP */}
       <View style={styles.card}>
-        <SingleChoicePicker
+        <IncidentField
           label="Loại sự cố người thân đang gặp"
-          value={selectedCategory}
-          options={categories}
-          onChange={value => {
-            setSelectedCategory(value);
-            if (value !== 'OTHER') setReportedIncident('');
+          code={selectedCategory}
+          name={reportedIncident}
+          locked={Boolean(pendingCommand)}
+          error={formErrors.incident}
+          onChange={(code, name) => {
+            setSelectedCategory(code);
+            setReportedIncident(name);
+            setFormErrors(current => ({ ...current, incident: code === 'OTHER' && name ? incidentError(code, name) : undefined }));
           }}
-          required
         />
-        {selectedCategory === 'OTHER' && <CompactTextInput
-          label={`Tên sự cố (${reportedIncident.length}/60)`} required value={reportedIncident} onChangeText={setReportedIncident}
-          maxLength={60} autoComplete="off" placeholder="Ví dụ: Vỡ đê" editable={!pendingCommand}
-        />}
       </View>
 
       {/* 3. MÔ TẢ HIỆN TRƯỜNG */}

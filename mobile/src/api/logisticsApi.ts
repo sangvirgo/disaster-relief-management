@@ -73,7 +73,56 @@ export interface DonationDisputeResolution {
   recount_matched?: boolean | null;
 }
 
+export type CarrierAction = 'accept' | 'reject' | 'pickup' | 'arrive';
+
+export interface TransferSlip {
+  id: string;
+  team_id: string | null;
+  code: string;
+  version: number;
+  unread?: boolean;
+  source_name: string | null;
+  destination_name: string;
+  status: string;
+  reason: string | null;
+  qr_path: string;
+  actions: string[];
+  lines: {
+    item_id: string;
+    item_name: string;
+    unit_code: string;
+    unit_name?: string;
+    issued_quantity: string | null;
+    unit_scale: number;
+    team_quantity: string | null;
+    received_quantity: string | null;
+    damaged_quantity: string | null;
+    lost_quantity: string | null;
+  }[];
+}
+
 export const LogisticsApi = {
+  async getTransfers(limit: number, cursor?: string, q?: string) {
+    return (await apiClient.get<CollectionPage<TransferSlip>>('/logistics/transfers', {
+      params: { limit, cursor, q },
+    })).data;
+  },
+
+  async getPendingTransferCount() {
+    return (await apiClient.get<{ count: number }>('/logistics/transfers/pending/count')).data.count;
+  },
+
+  async markTransferSeen(id: string, version: number) {
+    await apiClient.post(`/logistics/transfers/${id}/seen`, { expected_version: version });
+  },
+
+  async updateTransfer(id: string, command: CarrierAction, body: { expected_version: number; reason?: string;
+    code?: string; lines?: { item_id: string; quantity: string }[] }, key: string) {
+    return (await apiClient.post<TransferSlip>(`/logistics/transfers/${id}/${command}`, body, {
+      headers: { 'Idempotency-Key': key },
+    })).data;
+  },
+
   async getMissionSupply(missionId: string, requestId?: string, cursor?: string): Promise<MissionSupply> {
     const params: Record<string, string> = { mission_id: missionId };
     if (requestId) params.request_id = requestId;

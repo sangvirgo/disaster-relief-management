@@ -74,7 +74,7 @@ export const MyRequestsScreen: React.FC = () => {
 };
 
 const RequestHistory: React.FC = () => {
-  const categories = useIncidentCategories();
+  const { items: categories } = useIncidentCategories();
   const router = useRouter();
   const keyboardHeight = useKeyboardHeight();
   const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
@@ -209,7 +209,7 @@ const RequestHistory: React.FC = () => {
 
   const renderItem = ({ item }: { item: MyRequestItem }) => {
     const code = item.incident_category_code;
-    const category = code && ((code !== 'OTHER' && categories.find(option => option.value === code)?.label)
+    const category = code && (categories.find(option => option.value === code)?.label
       || INCIDENT_CATEGORIES[code]?.label);
     const mode = item.report_mode === 'PROXY' ? 'Báo hộ' : item.report_mode === 'SELF' ? 'Tự báo' : undefined;
     const formattedDate = new Date(item.received_at).toLocaleString('vi-VN', {

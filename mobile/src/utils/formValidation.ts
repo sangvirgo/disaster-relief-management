@@ -1,3 +1,12 @@
+export function incidentError(code: string, name: string): string | undefined {
+  if (!code) return 'Hãy chọn loại sự cố.';
+  if (code !== 'OTHER') return undefined;
+  if (!/^[^\r\n]*[\p{L}\p{N}][^\r\n]*$/u.test(name.trim())) {
+    return 'Nhập tên sự cố trên một dòng, có ít nhất một chữ cái hoặc chữ số.';
+  }
+  if ([...name.trim()].length > 60) return 'Tên sự cố không được vượt quá 60 ký tự.';
+}
+
 export function parseVehiclePlates(value: string): string[] {
   return value.split(/[,\n]/).map(part => part.trim().toUpperCase()).filter(Boolean);
 }
