@@ -1,3 +1,4 @@
+import { ReportActions } from '../reports/ReportActions';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
@@ -49,6 +50,7 @@ function useSnapshot<T>(service: 'identity' | 'response' | 'logistics', path: st
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
+    setData(null);
     setLoading(true);
     setError('');
     void api<T>(service, path).then((result) => { if (live) setData(result); })
@@ -99,11 +101,38 @@ function Kpis({ items }: { items: { title: string; value: ReactNode; hint?: stri
 }
 
 /** Single-hue horizontal bars: magnitude per category, sorted unless an order is given. */
-function Bars({ title, counts, labelFor = label, order, href }: {
-  title: string; counts: Counts | undefined; labelFor?: (code: string) => string; order?: string[]; href?: string;
-}) {
-  const rows = (order ? order.map((code) => [code, counts?.[code] ?? 0] as [string, number]) : Object.entries(counts || {}).sort((a, b) => b[1] - a[1]))
+type Chart = {
+  title: string; unit?: string; counts: Counts | undefined; labelFor?: (code: string) => string; order?: string[]; href?: string;
+};
+
+function chartRows({ counts, order }: Chart) {
+  return (order ? order.map((code) => [code, counts?.[code] ?? 0] as [string, number]) : Object.entries(counts || {}).sort((a, b) => b[1] - a[1]))
     .filter(([, count]) => order || count > 0);
+}
+
+function ChartReport({ title, updated, charts }: {title:string; updated:string; charts:(Chart & {unit:string})[]}) {
+  return <>
+    <ReportActions disabled={!charts.length} build={() => ({
+      title, subtitle: 'Cập nhật lúc ' + timeLabel(updated),
+      note: 'Số in đậm là tổng của từng nhóm. Không cộng các nhóm với nhau.',
+      headers: ['Nhóm chỉ số', 'Phân loại', 'Đơn vị tính', 'Số lượng'],
+      grouped: true,
+      numericColumns: [3],
+      rows: charts.flatMap(chart => {
+        const rows = chartRows(chart);
+        return [
+          [chart.title, 'Tổng', chart.unit, rows.reduce((total, [, count]) => total + count, 0)],
+          ...rows.map(([code, count]) => [chart.title, (chart.labelFor || label)(code), chart.unit, count]),
+        ];
+      }),
+    })} />
+    <div className="dash-grid">{charts.map(chart => <Bars key={chart.title} {...chart} />)}</div>
+  </>;
+}
+
+function Bars(props: Chart) {
+  const {title, labelFor = label, href} = props;
+  const rows = chartRows(props);
   const max = Math.max(1, ...rows.map(([, count]) => count));
   const total = rows.reduce((value, [, count]) => value + count, 0);
   return <section className="dash-bars">
@@ -142,6 +171,15 @@ function WeekSummaryPanel() {
   const snapshot = useSnapshot<WeekSummary>('response', `/reports/summary?${weekWindow}`);
   const { data } = snapshot;
   return <Panel title="SOS trong 7 ngày qua" onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
+    {data && <ReportActions build={() => ({
+      title: 'Báo cáo SOS trong 7 ngày',
+      subtitle: 'Kỳ báo cáo từ ' + ['from', 'to'].map(key => timeLabel(new URLSearchParams(weekWindow).get(key)!)).join(' đến '),
+      headers: ['Chỉ số', 'Số lượng'],
+      numericColumns: [1],
+      rows: [['Tổng SOS nhận', sum(data.status_counts)], ['Nhiệm vụ đang hoạt động', data.active_missions ?? 0],
+        ['Nhiệm vụ quá hạn', data.overdue_missions ?? 0],
+        ...Object.entries(data.status_counts || {}).map(([key, count]) => [requestStatusLabel(key), count])],
+    })} />}
     {data && <>
       <Kpis items={[
         { title: 'Tổng SOS nhận', value: sum(data.status_counts) },
@@ -160,16 +198,15 @@ function ResponseOverviewPanels({ view, compact = false, systemWide = false }: {
   const { data } = snapshot;
   const missions = sum(data?.missions.active_by_status);
   if (view === 'report') return <><Panel title="Báo cáo ứng cứu" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-    {data && <div className="dash-grid">
-      <Bars title={systemWide ? 'SOS mở toàn hệ thống theo trạng thái' : 'SOS mở trong phạm vi được cấp quyền'} counts={data.requests.open_by_status} labelFor={requestStatusLabel} />
-      <Bars title="Mức ưu tiên đã quyết định" counts={data.requests.open_by_priority} order={['P1', 'P2', 'P3', 'P4']} />
-      <Bars title="Loại sự cố" counts={data.requests.open_by_category} />
-      <Bars title="Nhiệm vụ đang hoạt động" counts={data.missions.active_by_status} />
-      <Bars title="Đội cứu hộ" counts={{ AVAILABLE: data.teams.available, ON_MISSION: data.teams.on_mission,
-        UNAVAILABLE: data.teams.unavailable }}
-        order={['AVAILABLE', 'ON_MISSION', 'UNAVAILABLE']}
-        labelFor={(code) => ({ AVAILABLE: 'Báo sẵn sàng (chưa xét vị trí)', ON_MISSION: 'Đang làm nhiệm vụ', UNAVAILABLE: 'Không sẵn sàng' }[code] || code)} />
-    </div>}
+    {data && <ChartReport title="Báo cáo ứng cứu" updated={data.generated_at} charts={[
+      { title: systemWide ? 'SOS mở toàn hệ thống theo trạng thái' : 'SOS mở trong phạm vi được cấp quyền', unit: 'SOS', counts: data.requests.open_by_status, labelFor: requestStatusLabel },
+      { title: 'Mức ưu tiên đã quyết định', unit: 'SOS', counts: data.requests.open_by_priority, order: ['P1', 'P2', 'P3', 'P4'] },
+      { title: 'Loại sự cố', unit: 'SOS', counts: data.requests.open_by_category },
+      { title: 'Nhiệm vụ đang hoạt động', unit: 'Nhiệm vụ', counts: data.missions.active_by_status },
+      { title: 'Đội cứu hộ', unit: 'Đội', counts: { AVAILABLE: data.teams.available, ON_MISSION: data.teams.on_mission, UNAVAILABLE: data.teams.unavailable },
+        order: ['AVAILABLE', 'ON_MISSION', 'UNAVAILABLE'],
+        labelFor: (code) => ({ AVAILABLE: 'Báo sẵn sàng (chưa xét vị trí)', ON_MISSION: 'Đang làm nhiệm vụ', UNAVAILABLE: 'Không sẵn sàng' }[code] || code) },
+    ]} />}
     {data && <a className="dash-link" href="?workspace=coordinator&page=campaigns&campaign_tab=routing&map_layer=density">Xem bản đồ nhiệt SOS ›</a>}
   </Panel>{!compact && <WeekSummaryPanel />}</>;
   return <Panel title={compact ? 'Tình hình ứng cứu' : 'Việc cần xử lý'} updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
@@ -198,10 +235,10 @@ function AdminPanels({ view }: { view: 'overview' | 'report' }) {
   const { data } = snapshot;
   if (view === 'report') return <>
     <Panel title="Tài khoản" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-      {data && <div className="dash-grid">
-        <Bars title="Tài khoản theo trạng thái" counts={data.users.by_status} />
-        <Bars title="Người dùng đang hoạt động theo vai trò" counts={data.active_users_by_role} labelFor={(code) => roleLabels[code] || label(code)} />
-      </div>}
+      {data && <ChartReport title="Báo cáo tài khoản" updated={data.generated_at} charts={[
+        { title: 'Tài khoản theo trạng thái', unit: 'Tài khoản', counts: data.users.by_status },
+        { title: 'Người dùng đang hoạt động theo vai trò', unit: 'Lượt vai trò', counts: data.active_users_by_role, labelFor: (code) => roleLabels[code] || label(code) },
+      ]} />}
     </Panel>
     <ResponseOverviewPanels view="report" systemWide />
   </>;
@@ -251,12 +288,14 @@ function OperationsPanels({ view, manages, managesSystem, reviews }: { view: 'ov
   const { data } = snapshot;
   if (view === 'report') return <>
     <Panel title="Báo cáo vận hành" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-      {data && <div className="dash-grid">
-        {data.intake && <Bars title="Hàng quyên góp theo trạng thái" counts={data.intake.deliveries_by_status} href={reviews ? intakeHref('review') : undefined} />}
-        {data.intake && <Bars title="Đợt quyên góp" counts={data.intake.drives_by_status} href={manages ? '?workspace=operations&page=assets&view=drives' : undefined} />}
-        {data.needs && <Bars title="Nhu cầu vật tư của các chiến dịch" counts={data.needs.by_status} href={managesSystem ? '?workspace=operations&page=supply' : undefined} />}
-        {data.intake && <Bars title="Kết quả duyệt biên nhận 7 ngày qua" counts={data.intake.reviews_last_7d} />}
-      </div>}
+      {data && <ChartReport title="Báo cáo vận hành" updated={data.generated_at} charts={[
+        ...(data.intake ? [
+          { title: 'Hàng quyên góp theo trạng thái', unit: 'Lượt giao', counts: data.intake.deliveries_by_status, href: reviews ? intakeHref('review') : undefined },
+          { title: 'Đợt quyên góp', unit: 'Đợt', counts: data.intake.drives_by_status, href: manages ? '?workspace=operations&page=assets&view=drives' : undefined },
+        ] : []),
+        ...(data.needs ? [{ title: 'Nhu cầu vật tư của các chiến dịch', unit: 'Nhu cầu', counts: data.needs.by_status, href: managesSystem ? '?workspace=operations&page=supply' : undefined }] : []),
+        ...(data.intake ? [{ title: 'Kết quả duyệt biên nhận 7 ngày qua', unit: 'Lượt duyệt', counts: data.intake.reviews_last_7d }] : []),
+      ]} />}
       {managesSystem && data && <a className="dash-link" href="?workspace=operations&page=reports">Báo cáo tồn kho và đối soát ›</a>}
     </Panel>
     {managesSystem && <DriveSuggestions />}

@@ -1,5 +1,7 @@
 import { ReceiptRecount, type RecountLine } from '../../components/ReceiptRecount';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
+import { ReportActions } from '../reports/ReportActions';
+import { reportRows, quantityCell } from '../reports/report';
 import { ReconciliationTable, reconciliationMetrics, reconciliationResult } from './ReconciliationTable';
 import { Dropdown } from '../../components/ui/Dropdown';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -703,6 +705,34 @@ export function Operations({ page, user }: { page: string; user: Me }) {
             {error}
           </p>
         )}
+        {page === 'reports' && <ReportActions key={path}
+          disabled={loading || !!error || !ready || !items.length}
+          build={async () => {
+            const check = report === 'reconciliation';
+            const query = new URLSearchParams(params);
+            const records = await reportRows<Row>((after) => {
+              if (after) query.set('cursor', after);
+              else query.delete('cursor');
+              return api<List & {items: Row[]}>('logistics', route + '?' + query);
+            });
+            return {
+              title: check ? 'Báo cáo đối soát kho' : 'Báo cáo tồn kho',
+              subtitle: warehouse ? warehouseName(warehouse) : 'Tất cả kho được cấp quyền',
+              note: check ? 'Dấu “—” thể hiện số liệu chưa có. Số 0 thể hiện số lượng bằng không.'
+                : 'Số lượng khả dụng bằng tồn thực tế trừ số lượng đã giữ.',
+              numericColumns: check ? reconciliationMetrics.map((_, index) => index + 2) : [3, 4, 5],
+              headers: check ? ['Vật phẩm', 'Đơn vị', ...reconciliationMetrics.map(([, title]) => title), 'Kết quả kiểm tra']
+                : ['Vật phẩm', 'Đơn vị', 'Kho', 'Khả dụng', 'Đã giữ', 'Tồn thực tế'],
+              rows: records.map(row => {
+                const item = row.item as Row | undefined;
+                const name = string(item?.name) || string(row.item_name) || row.name || 'Vật phẩm';
+                const unit = itemUnitName(row.item_id || item?.id, string((row.unit as Row)?.display_name) || string(row.unit) || string(row.unit_name)) || '—';
+                return check ? [name, unit, ...reconciliationMetrics.map(([key]) => quantityCell(row[key])), reconciliationResult(row.flags).text]
+                  : [name, unit, string(row.warehouse_name) || warehouseName(row.warehouse_id || warehouse),
+                    quantityCell(row.available), quantityCell(row.reserved), quantityCell(row.on_hand)];
+              }),
+            };
+          }} />}
         {generatedAt && page !== 'reports' && <p className="muted">Dữ liệu tạo lúc {timeLabel(generatedAt)}</p>}
         {!loading && ready && !error && !items.length && (
           <div className="empty">{page === 'review' && receiptStatus === 'COUNTING' ? 'Không có phiếu cần đếm lại theo bộ lọc đang chọn.' : 'Không có kết quả theo bộ lọc đang chọn.'}</div>

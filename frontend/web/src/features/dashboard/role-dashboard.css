@@ -42,7 +42,7 @@
 .dash-bars header .muted { font-size: 13px; }
 .dash-bars ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dash-bars li { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 14px; }
-.dash-bars__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-bars__label { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .dash-bars__track { height: 10px; border-radius: 4px; background: var(--color-surface-subtle); overflow: hidden; }
 .dash-bars__fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--color-primary); }
 .dash-bars li:hover .dash-bars__fill { background: var(--color-primary-dark); }
