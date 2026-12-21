@@ -67,7 +67,7 @@ describe('calculateWarehouseGaps: demand, supply and severity', () => {
     expect(result.gaps[0]?.reason_codes).toEqual(['DEMAND_EXCEEDS_SUPPLY', 'NO_STOCK_AT_WAREHOUSE']);
   });
 
-  it('does not report a gap when supply covers demand exactly below the warning ratio', () => {
+  it('does not report a gap when demand is covered and history is missing', () => {
     const result = calculateWarehouseGaps(input({
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 79n })],
       stock: [{ warehouse_id: W, item_id: WATER, on_hand: 100n, reserved: 0n }],
@@ -75,27 +75,28 @@ describe('calculateWarehouseGaps: demand, supply and severity', () => {
     expect(result.gaps).toEqual([]);
   });
 
-  it('reports YELLOW at exactly 80 percent of supply (ratio >= 0.8) with no backup list', () => {
+  it('reports YELLOW when the stock remaining after demand falls below minimum', () => {
     const result = calculateWarehouseGaps(input({
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 80n })],
       stock: [{ warehouse_id: W, item_id: WATER, on_hand: 100n, reserved: 0n }],
       backups: [{ campaign_id: CAMP_A, warehouse_id: W2 }],
       pledges: [],
+      consumption: new Map([[WATER, 100n]]),
     }));
     expect(result.gaps).toHaveLength(1);
-    expect(result.gaps[0]).toMatchObject({ gap: -20n, severity: 'YELLOW', backup_warehouse_ids: [] });
+    expect(result.gaps[0]).toMatchObject({ gap: 27n, severity: 'YELLOW', backup_warehouse_ids: [] });
     expect(result.gaps[0]?.reason_codes).toEqual(['NEAR_CAPACITY']);
   });
 
-  it('treats demand equal to supply as YELLOW rather than RED (gap must be strictly positive)', () => {
+  it('produces no proposal when demand is exactly covered and history is missing', () => {
     const result = calculateWarehouseGaps(input({
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 50n })],
       stock: [{ warehouse_id: W, item_id: WATER, on_hand: 50n, reserved: 0n }],
     }));
-    expect(result.gaps[0]).toMatchObject({ gap: 0n, severity: 'YELLOW' });
+    expect(result.gaps).toEqual([]);
   });
 
-  it('never reports a warning when there is no supply and therefore no ratio', () => {
+  it('never reports a warning when uncovered demand requires an emergency order', () => {
     const result = calculateWarehouseGaps(input({
       stock: [{ warehouse_id: W, item_id: WATER, on_hand: 0n, reserved: 0n }],
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 1n })],
@@ -236,12 +237,13 @@ describe('calculateWarehouseGaps: drive pledges', () => {
     expect(result.gaps).toEqual([]);
   });
 
-  it('does not bring back a YELLOW warning after an accepted draft pledges 1.10 x gap', () => {
-    // Stock 0, demand 100, accepted draft target ceil(100 x 1.10) = 110: supply 110 >= demand, ratio 0.91.
+  it('does not bring back a YELLOW warning after an accepted draft covers demand and maximum stock', () => {
+    // Stock 0, demand 100, consumption 30: maximum stock 14, fully covered by the draft.
     const result = calculateWarehouseGaps(input({
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 100n })],
       stock: [],
-      pledges: [{ warehouse_id: W, item_id: WATER, remaining: 110n }],
+      consumption: new Map([[WATER, 30n]]),
+      pledges: [{ warehouse_id: W, item_id: WATER, remaining: 114n }],
     }));
     expect(result.gaps).toEqual([]);
   });
@@ -257,6 +259,7 @@ describe('calculateWarehouseGaps: drive pledges', () => {
 
   it('still warns YELLOW without any pledge when stock barely covers demand', () => {
     const result = calculateWarehouseGaps(input({
+      consumption: new Map([[WATER, 60n]]),
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 90n })],
       stock: [{ warehouse_id: W, item_id: WATER, on_hand: 100n, reserved: 0n }],
     }));
@@ -383,7 +386,7 @@ describe('calculateWarehouseGaps: units and item scale', () => {
       primary_campaign_ids: [],
       needs: [need({ campaign_id: CAMP_A, item_id: WATER, requested: 10n })],
     }));
-    expect(result).toEqual({ gaps: [], forecasts: [] });
+    expect(result).toMatchObject({ gaps: [], forecasts: [] });
   });
 });
 
@@ -416,18 +419,18 @@ describe('reopensAfterDismissal', () => {
 describe('buildDriveDraft', () => {
   const window = { opens_at: new Date('2026-11-18T00:00:00.000Z'), closes_at: new Date('2026-11-25T00:00:00.000Z') };
 
-  it('targets gap times 1.10 rounded up at the item scale (integer item)', () => {
+  it('targets the exact gap at the integer item scale', () => {
     const draft = buildDriveDraft({ warehouse_id: W, item: water, gap: 10n, campaign_id: CAMP_A, ...window });
-    expect(draft.items).toEqual([expect.objectContaining({ item_id: WATER, target_quantity: '11' })]);
+    expect(draft.items).toEqual([expect.objectContaining({ item_id: WATER, target_quantity: '10' })]);
     const oneUnit = buildDriveDraft({ warehouse_id: W, item: water, gap: 1n, campaign_id: CAMP_A, ...window });
-    expect((oneUnit.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('2');
+    expect((oneUnit.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('1');
   });
 
-  it('keeps two decimals for a scale-2 item and rounds the margin up', () => {
+  it('keeps two decimals for a scale-2 item without a margin', () => {
     const draft = buildDriveDraft({ warehouse_id: W, item: rice, gap: 1n, campaign_id: CAMP_A, ...window });
-    expect((draft.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('0.02');
+    expect((draft.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('0.01');
     const exact = buildDriveDraft({ warehouse_id: W, item: rice, gap: 100n, campaign_id: CAMP_A, ...window });
-    expect((exact.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('1.10');
+    expect((exact.items as Array<{ target_quantity: string }>)[0]?.target_quantity).toBe('1.00');
   });
 
   it('carries the warehouse, campaign, window and an NFC Vietnamese title capped at 200 characters', () => {

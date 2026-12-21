@@ -148,7 +148,8 @@ Every error the API can return has one row here. The implementation loads this t
 | `CAMPAIGN_AREA_MISSING` | 409 | Logistics | Chiến dịch chưa có vị trí và bán kính nên chưa thể phân công kho. |
 | **Logistics — supply gap suggestions** | | | |
 | `SUPPLY_GAP_NOT_OPEN` | 409 | Logistics | Đề xuất này không còn ở trạng thái chờ xử lý. Vui lòng tải lại danh sách. |
-| `SUPPLY_GAP_WARNING_ONLY` | 409 | Logistics | Đây chỉ là cảnh báo sắp thiếu hàng, chưa có đề xuất quyên góp để chấp nhận. |
+| `SUPPLY_GAP_STALE` | 409 | Logistics | Số liệu đã thay đổi, vui lòng xem lại đề xuất. |
+| `SUPPLY_GAP_WARNING_ONLY` | 409 | Logistics | Cảnh báo này chưa có phương án bổ sung phù hợp để duyệt. |
 | **Logistics — supply requests (2026-11-26)** | | | |
 | `SUPPLY_MISSION_NOT_FOUND` | 404 | Logistics | Không tìm thấy nhiệm vụ này. Vui lòng kiểm tra lại. |
 | `SUPPLY_MISSION_NOT_ACTIVE` | 409 | Logistics | Chỉ yêu cầu hàng khi đội đã nhận nhiệm vụ và nhiệm vụ đang thực hiện. |

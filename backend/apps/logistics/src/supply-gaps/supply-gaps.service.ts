@@ -1,3 +1,4 @@
+import { buildWarehousePlans, readReplenishmentParameters, type ReplenishmentPlan } from './replenishment-input';
 import { localWarehouse } from '../stock/stock.scope';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Request } from 'express';
@@ -6,19 +7,19 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult } from '@c48/technical/idempotency/idempotency';
 import { requireIdempotencyKey as idempotencyKey } from '@c48/technical/http/response-headers';
+import { LogisticsIdentityService } from '../auth/logistics-identity.service';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { CampaignWarehouseService } from '../campaign-warehouses/campaign-warehouses.service';
-import { quantityUnits, decimalFromUnits } from '../common/quantity';
+import { quantityUnits, decimalFromUnits, validateQuantity } from '../common/quantity';
 import { CreateDriveDto, DriveItemDto } from '../drives/drives.dto';
 import { assertExpectedVersion } from '../drives/drives.helpers';
 import { DriveCommandRequest, DrivesService } from '../drives/drives.service';
 import {
-  buildDriveDraft, calculateWarehouseGaps, GapSeverity, ItemScale, NeedFact, NeedSource, PledgeFact, reopensAfterDismissal,
-  StockFact, WarehouseGap, WarehouseGapInput,
+  buildDriveDraft, GapSeverity, ItemScale, reopensAfterDismissal, WarehouseGap,
 } from './supply-gap.calculator';
-import { AcceptSupplyGapDto, AcceptSupplyGapOverridesDto, AddPrepareWarningDto, DismissSupplyGapDto } from './supply-gaps.dto';
+import { AcceptSupplyGapDto, AcceptSupplyGapOverridesDto, AddPrepareWarningDto, ApproveSupplyGapDto, DismissSupplyGapDto, UpdateReplenishmentParametersDto } from './supply-gaps.dto';
 import {
-  assertSupplyGapOpen, readSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_LIVE_NEED_STATUSES, SUPPLY_GAP_PRIMARY_STATUSES,
+  assertSupplyGapOpen, readSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_LIVE_NEED_STATUSES, redactSupplyGap,
 } from './supply-gaps.helpers';
 
 export type SupplyGapCommandRequest = DriveCommandRequest;
@@ -30,34 +31,11 @@ export interface SupplyGapRecomputeSummary {
   failed: number;
 }
 
-/** Drafts for a RED gap run for a week; the window is refreshed only after it has closed (see draftWindow). */
+/** Drafts run for a week; the window is refreshed only after it has closed (see draftWindow). */
 const DRAFT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_DISMISS_DAYS = 7;
 /** Upper bound of Response lookups per recompute run, so an outage or a large backlog cannot stall the job. */
 const CAMPAIGN_SWEEP_LIMIT = 50;
-
-interface NeedRow {
-  campaign_id: string;
-  item_id: string;
-  source: NeedSource;
-  requested: string;
-  committed: string;
-  item_name: string;
-  scale: number | string;
-}
-
-interface StockRow {
-  warehouse_id: string;
-  item_id: string;
-  on_hand: string;
-  reserved: string;
-}
-
-interface PledgeRow {
-  item_id: string;
-  target_quantity: string;
-  received: string;
-}
 
 interface LockedGapRow extends Record<string, unknown> {
   id: string;
@@ -67,6 +45,8 @@ interface LockedGapRow extends Record<string, unknown> {
   severity: GapSeverity;
   version: number | string;
   draft: Record<string, unknown>;
+  plan: ReplenishmentPlan | null;
+  reason_codes: string[];
 }
 
 function errorCode(error: unknown): string {
@@ -116,10 +96,7 @@ function driveRequestFor(row: LockedGapRow, overrides: AcceptSupplyGapOverridesD
   };
 }
 
-/**
- * Supply-gap suggestions (proposal section 3.4). Suggestions only: a human accepts a RED gap, which creates a DRAFT drive
- * through the existing DrivesService.create, or dismisses it. Nothing here creates a drive by itself.
- */
+/** Recomputes proposals and records the manager's decision and approved outputs. */
 @Injectable()
 export class SupplyGapsService {
   private readonly logger = new Logger('LogisticsSupplyGaps');
@@ -130,10 +107,11 @@ export class SupplyGapsService {
     private readonly sessions: LogisticsSessionService,
     private readonly drives: DrivesService,
     private readonly campaignWarehouses: CampaignWarehouseService,
+    private readonly identity: LogisticsIdentityService,
   ) {}
 
   /**
-   * Recomputes gaps for one warehouse, or for every warehouse that has a primary campaign or an open gap. Each warehouse
+   * Recomputes gaps for one warehouse, or for every active warehouse and warehouse with an open gap. Each warehouse
    * runs in its own transaction under pg_advisory_xact_lock. Never throws: failures are logged and counted.
    */
   async recompute(warehouseId?: string): Promise<SupplyGapRecomputeSummary> {
@@ -221,13 +199,134 @@ export class SupplyGapsService {
         );
         const after = await readSupplyGap(manager, id);
         await writeAudit(manager, session.userId, 'SUPPLY_GAP_ACCEPTED', id, before, after, null);
-        return { status: 200, value: local ? { ...after, backup_warehouse_ids: [] } : after, resource: { type: 'supply_gap', id } };
+        return { status: 200, value: local ? redactSupplyGap(after) : after, resource: { type: 'supply_gap', id } };
       },
       replay: (manager, resource) => {
         if (!resource || resource.type !== 'supply_gap') throw new AppError('INTERNAL_ERROR', { status: 500 });
-        return readSupplyGap(manager, resource.id).then(gap => local ? { ...gap, backup_warehouse_ids: [] } : gap);
+        return readSupplyGap(manager, resource.id).then(gap => local ? redactSupplyGap(gap) : gap);
       },
     });
+  }
+
+  async parameters(request: Request) {
+    const session = await this.sessions.require(request);
+    const local = localWarehouse(session.grants);
+    if (!local) requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
+    const parameters = await readReplenishmentParameters(this.dataSource);
+    const editor = !local && parameters.updated_by ? await this.identity.displayName(parameters.updated_by).catch(() => null) : null;
+    return { ...parameters, updated_by_name: editor };
+  }
+
+  async updateParameters(dto: UpdateReplenishmentParametersDto, request: SupplyGapCommandRequest) {
+    const session = await this.sessions.require(request);
+    requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    if (dto.min_days >= dto.max_days) {
+      throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Số ngày tồn tối thiểu phải nhỏ hơn số ngày tồn tối đa.' });
+    }
+    return this.idempotency.execute(this.dataSource, {
+      scopeKey: `user:${session.userId}`,
+      command: 'logistics.supply-gaps.parameters',
+      key: idempotencyKey(request),
+      requestHash: canonicalRequestHash(dto),
+      execute: async (manager) => {
+        const before = await readReplenishmentParameters(manager, true);
+        assertExpectedVersion(before.version, dto.expected_version);
+        await manager.query(
+          'UPDATE replenishment_parameter SET min_days=$1,max_days=$2,season_factor=$3,version=version+1,updated_by=$4,updated_at=now() WHERE id=1',
+          [dto.min_days, dto.max_days, dto.season_factor, session.userId],
+        );
+        const after = await readReplenishmentParameters(manager);
+        await manager.query(`INSERT INTO audit_log (actor_user_id,action,entity_type,entity_id,before_state,after_state)
+          VALUES ($1,'REPLENISHMENT_PARAMETERS_UPDATED','replenishment_parameter','1',$2::jsonb,$3::jsonb)`,
+        [session.userId, JSON.stringify(before), JSON.stringify(after)]);
+        return { status: 200, value: after, resource: null };
+      },
+      replay: manager => readReplenishmentParameters(manager),
+    });
+  }
+
+  async approve(id: string, dto: ApproveSupplyGapDto, request: SupplyGapCommandRequest) {
+    const session = await this.sessions.require(request);
+    requireSupplyGapPermission(session, 'SUPPLY_GAP_MANAGE');
+    const result = await this.idempotency.execute(this.dataSource, {
+      scopeKey: `user:${session.userId}`,
+      command: 'logistics.supply-gaps.approve',
+      key: idempotencyKey(request),
+      requestHash: canonicalRequestHash({ id, ...dto }),
+      execute: async (manager) => {
+        const [identity] = await manager.query('SELECT warehouse_id FROM supply_gap WHERE id=$1', [id]) as Array<{ warehouse_id: string }>;
+        if (!identity) throw new AppError('NOT_FOUND', { status: 404 });
+        const warehouseId = identity.warehouse_id;
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`supply-gap:${warehouseId}`]);
+        const row = await this.lockGap(manager, id);
+        if (row.status === 'EXPIRED' && Number(row.version) !== dto.expected_version) {
+          return { status: 409, value: await this.approvalView(manager, id), resource: { type: 'supply_gap', id } };
+        }
+        assertSupplyGapOpen(row.status);
+        if (row.reason_codes?.includes('MANUAL_PREPARE')) throw new AppError('SUPPLY_GAP_WARNING_ONLY', { status: 409 });
+        const now = new Date();
+        const [proposal] = await buildWarehousePlans(manager, warehouseId, now, [row.item_id]);
+        const previousSpare = row.plan?.candidates.find(candidate => candidate.id === row.plan?.chosen_source_id)?.spare;
+        const plan = proposal?.plan;
+        const currentSpare = plan?.candidates.find(candidate => candidate.id === row.plan?.chosen_source_id)?.spare;
+        if (!proposal || !row.plan || Number(row.version) !== dto.expected_version ||
+            plan?.quantity !== row.plan.quantity || plan.chosen_source_id !== row.plan.chosen_source_id || previousSpare !== currentSpare) {
+          if (proposal) {
+            await this.upsertGap(manager, warehouseId, proposal.gap, this.draftFor(warehouseId, proposal.gap, row.draft, now), proposal.plan);
+          } else {
+            await this.expireMissing(manager, warehouseId, [row.item_id], true);
+          }
+          return { status: 409, value: await this.approvalView(manager, id), resource: { type: 'supply_gap', id } };
+        }
+        const { gap } = proposal;
+        const edits = approvalQuantities(dto, proposal.plan, gap.scale);
+        let transferId: string | null = null;
+        let driveId: string | null = null;
+        if (edits.transfer > 0n) {
+          const [transfer] = await manager.query(
+            `INSERT INTO stock_transfer (destination_warehouse_id,source_warehouse_id,status,created_by,supply_gap_id)
+             VALUES ($1,$2,'SELECTED',$3,$4) RETURNING id`,
+            [warehouseId, edits.sourceId, session.userId, id],
+          ) as Array<{ id: string }>;
+          transferId = transfer!.id;
+          await manager.query('INSERT INTO stock_transfer_line (transfer_id,item_id,quantity) VALUES ($1,$2,$3)',
+            [transferId, row.item_id, decimalFromUnits(edits.transfer, gap.scale)]);
+        }
+        if (edits.drive > 0n) {
+          const draft = this.draftFor(warehouseId, { ...gap, gap: edits.drive }, row.draft, now);
+          const drive = await this.drives.createInTransaction(manager, driveRequestFor({ ...row, draft }, dto.drive), session, { replenishment: true });
+          driveId = String(drive.id);
+        }
+        const approved = { source_warehouse_id: edits.sourceId, transfer_qty: decimalFromUnits(edits.transfer, gap.scale),
+          drive_qty: decimalFromUnits(edits.drive, gap.scale) };
+        await this.upsertGap(manager, warehouseId, gap, this.draftFor(warehouseId, gap, row.draft, now), plan);
+        await manager.query(
+          `UPDATE supply_gap SET status='ACCEPTED',transfer_id=$2,drive_id=$3,
+             plan=plan || jsonb_build_object('approved',$4::jsonb),version=$5,updated_at=now() WHERE id=$1`,
+          [id, transferId, driveId, JSON.stringify(approved), Number(row.version) + 1],
+        );
+        const value = await this.approvalView(manager, id);
+        await writeAudit(manager, session.userId, 'SUPPLY_GAP_APPROVED', id, row, {
+          ...value, plan: { ...proposal.plan, computed_at: now.toISOString() }, edits: dto,
+          approved,
+        }, null);
+        return { status: 200, value, resource: { type: 'supply_gap', id } };
+      },
+      replay: (manager, resource) => this.approvalView(manager, resource!.id),
+    });
+    if (result.status === 409) {
+      throw new AppError('SUPPLY_GAP_STALE', { status: 409, details: { gap: result.value.gap },
+        userMessage: 'Số liệu đã thay đổi, vui lòng xem lại đề xuất.' });
+    }
+    return result;
+  }
+
+  private async approvalView(manager: EntityManager, id: string) {
+    const gap = await readSupplyGap(manager, id);
+    const [transfer] = gap.transfer_id
+      ? await manager.query('SELECT code FROM stock_transfer WHERE id=$1', [gap.transfer_id]) as Array<{ code: string }>
+      : [];
+    return { gap, transfer_code: transfer?.code ?? null, drive_id: gap.drive_id };
   }
 
   async dismiss(id: string, dto: DismissSupplyGapDto, request: SupplyGapCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
@@ -264,7 +363,7 @@ export class SupplyGapsService {
 
   private async lockGap(manager: EntityManager, id: string): Promise<LockedGapRow> {
     const rows = await manager.query(
-      'SELECT id,warehouse_id,item_id,status,severity,version,draft FROM supply_gap WHERE id=$1 FOR UPDATE',
+      'SELECT id,warehouse_id,item_id,status,severity,version,draft,plan,reason_codes FROM supply_gap WHERE id=$1 FOR UPDATE',
       [id],
     ) as LockedGapRow[];
     const row = rows[0];
@@ -305,39 +404,16 @@ export class SupplyGapsService {
 
   private async candidateWarehouseIds(): Promise<string[]> {
     const rows = await this.dataSource.query(
-      `SELECT DISTINCT cw.warehouse_id FROM campaign_warehouse cw JOIN warehouse w ON w.id=cw.warehouse_id
-        WHERE cw.role='PRIMARY' AND w.status='ACTIVE'
-       UNION
-       SELECT DISTINCT warehouse_id FROM supply_gap WHERE status='OPEN'
-       UNION
-       SELECT DISTINCT s.warehouse_id FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
-        WHERE s.status IN ('READY','HANDED_OVER') AND l.requested_quantity>l.reserved_quantity`,
+      `SELECT id AS warehouse_id FROM warehouse WHERE status='ACTIVE'
+       UNION SELECT warehouse_id FROM supply_gap WHERE status='OPEN' ORDER BY warehouse_id`,
     ) as Array<{ warehouse_id: string }>;
     return rows.map((row) => row.warehouse_id);
   }
 
   private async recomputeWarehouse(manager: EntityManager, warehouseId: string): Promise<void> {
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`supply-gap:${warehouseId}`]);
-    const warehouse = await manager.query('SELECT status FROM warehouse WHERE id=$1', [warehouseId]) as Array<{ status: string }>;
-    const primaryIds = warehouse[0]?.status === 'ACTIVE'
-      ? (await manager.query(
-        `SELECT cw.campaign_id FROM campaign_warehouse cw JOIN campaign_area_snapshot s ON s.campaign_id=cw.campaign_id
-          WHERE cw.warehouse_id=$1 AND cw.role='PRIMARY' AND s.status = ANY($2::text[]) ORDER BY cw.campaign_id`,
-        [warehouseId, [...SUPPLY_GAP_PRIMARY_STATUSES]],
-      ) as Array<{ campaign_id: string }>).map((row) => row.campaign_id)
-      : [];
-    const shortfallCampaignIds = warehouse[0]?.status === 'ACTIVE'
-      ? (await manager.query(`SELECT DISTINCT c.campaign_id FROM supply_request s
-          JOIN supply_request_line l ON l.supply_request_id=s.id
-          JOIN relief_need n ON n.id=l.relief_need_id JOIN fulfillment_cycle c ON c.id=n.cycle_id
-          WHERE s.warehouse_id=$1 AND s.status IN ('READY','HANDED_OVER')
-            AND l.requested_quantity>l.reserved_quantity AND c.state='OPEN' AND c.campaign_id IS NOT NULL`,
-          [warehouseId]) as Array<{ campaign_id: string }>).map(row => row.campaign_id)
-      : [];
-    const demandCampaignIds = [...new Set([...primaryIds, ...shortfallCampaignIds])];
-    const gaps = demandCampaignIds.length > 0
-      ? calculateWarehouseGaps(await this.loadWarehouseInput(manager, warehouseId, primaryIds, demandCampaignIds)).gaps
-      : [];
+    const now = new Date();
+    const proposals = await buildWarehousePlans(manager, warehouseId, now);
 
     const open = await manager.query(
       "SELECT item_id, draft FROM supply_gap WHERE warehouse_id=$1 AND status='OPEN'",
@@ -352,15 +428,14 @@ export class SupplyGapsService {
     ) as Array<{ item_id: string; severity: GapSeverity; gap_qty: string }>;
     const dismissedByItem = new Map(dismissed.map((row) => [row.item_id, row]));
 
-    const now = new Date();
-    for (const gap of gaps) {
+    for (const { gap, plan } of proposals) {
       const marker = dismissedByItem.get(gap.item_id);
       const dismissedMarker = marker ? { severity: marker.severity, gap: quantityUnits(marker.gap_qty, gap.scale) } : null;
       if (!reopensAfterDismissal({ severity: gap.severity, gap: gap.gap }, dismissedMarker)) continue;
-      const draft = gap.severity === 'RED' ? this.draftFor(warehouseId, gap, openDrafts.get(gap.item_id), now) : {};
-      await this.upsertGap(manager, warehouseId, gap, draft);
+      const draft = this.draftFor(warehouseId, gap, openDrafts.get(gap.item_id), now);
+      await this.upsertGap(manager, warehouseId, gap, draft, plan);
     }
-    await this.expireMissing(manager, warehouseId, gaps.map((gap) => gap.item_id));
+    await this.expireMissing(manager, warehouseId, proposals.map(({ gap }) => gap.item_id));
   }
 
   private draftFor(
@@ -375,118 +450,27 @@ export class SupplyGapsService {
       warehouse_id: warehouseId,
       item,
       gap: gap.gap,
-      campaign_id: gap.campaign_ids[0]!,
+      ...(gap.campaign_ids[0] ? { campaign_id: gap.campaign_ids[0] } : {}),
       opens_at: window.opens_at,
       closes_at: window.closes_at,
     });
   }
 
-  private async loadWarehouseInput(manager: EntityManager, warehouseId: string, primaryIds: string[], demandCampaignIds: string[]): Promise<WarehouseGapInput> {
-    const needRows = await manager.query(
-      `SELECT fc.campaign_id, rn.item_id, rn.source, rn.requested_quantity::text AS requested,
-              COALESCE(SUM(c.quantity - c.released_quantity),0)::text AS committed, i.name AS item_name, u.scale
-         FROM relief_need rn
-         JOIN fulfillment_cycle fc ON fc.id=rn.cycle_id
-         JOIN item i ON i.id=rn.item_id
-         JOIN unit u ON u.code=i.unit_code
-         LEFT JOIN commitment c ON c.relief_need_id=rn.id
-        WHERE (fc.campaign_id = ANY($1::uuid[]) OR EXISTS (
-          SELECT 1 FROM supply_request s JOIN supply_request_line l ON l.supply_request_id=s.id
-          WHERE s.warehouse_id=$3 AND s.status IN ('READY','HANDED_OVER') AND l.relief_need_id=rn.id
-            AND l.requested_quantity>l.reserved_quantity
-        )) AND rn.status = ANY($2::text[])
-        GROUP BY fc.campaign_id, rn.id, rn.item_id, rn.source, rn.requested_quantity, i.name, u.scale`,
-      [primaryIds, [...SUPPLY_GAP_LIVE_NEED_STATUSES], warehouseId],
-    ) as NeedRow[];
-    const items = new Map<string, ItemScale>();
-    const needs: NeedFact[] = needRows.map((row) => {
-      const scale = Number(row.scale);
-      items.set(row.item_id, { item_id: row.item_id, scale, name: row.item_name });
-      return {
-        campaign_id: row.campaign_id,
-        item_id: row.item_id,
-        source: row.source,
-        requested: quantityUnits(row.requested, scale),
-        committed: quantityUnits(row.committed, scale),
-      };
-    });
-    const itemIds = [...items.keys()];
-    if (itemIds.length === 0) {
-      return { warehouse_id: warehouseId, primary_campaign_ids: demandCampaignIds, items: [], needs, stock: [], pledges: [], backups: [] };
-    }
-
-    const backupRows = await manager.query(
-      `SELECT cw.campaign_id, cw.warehouse_id FROM campaign_warehouse cw JOIN warehouse w ON w.id=cw.warehouse_id
-        WHERE cw.campaign_id = ANY($1::uuid[]) AND cw.role='BACKUP' AND cw.warehouse_id<>$2 AND w.status='ACTIVE'`,
-      [demandCampaignIds, warehouseId],
-    ) as Array<{ campaign_id: string; warehouse_id: string }>;
-    const warehouseIds = [...new Set([warehouseId, ...backupRows.map((row) => row.warehouse_id)])];
-    const stockRows = await manager.query(
-      `SELECT sb.warehouse_id, sb.item_id, sb.on_hand::text AS on_hand, sb.reserved::text AS reserved
-         FROM stock_balance sb
-        WHERE sb.item_id = ANY($1::uuid[]) AND sb.warehouse_id = ANY($2::uuid[])`,
-      [itemIds, warehouseIds],
-    ) as StockRow[];
-    const stock: StockFact[] = stockRows.map((row) => {
-      const scale = items.get(row.item_id)!.scale;
-      return {
-        warehouse_id: row.warehouse_id,
-        item_id: row.item_id,
-        on_hand: quantityUnits(row.on_hand, scale),
-        reserved: quantityUnits(row.reserved, scale),
-      };
-    });
-
-    // Remaining pledge = target minus what the drive has already received at its intake warehouse. Received stock is
-    // already in on_hand, so only the unreceived part is added on top of stock (no double count). Drives count when OPEN,
-    // or when a gap accepted them and they are still DRAFT or PAUSED (so the same gap is not suggested again).
-    const pledgeRows = await manager.query(
-      `SELECT di.item_id, di.target_quantity::text AS target_quantity,
-              COALESCE((SELECT SUM(sm.delta_on_hand)
-                          FROM donation_delivery dd
-                          JOIN donation_receipt r ON r.delivery_id=dd.id
-                          JOIN stock_movement sm ON sm.receipt_id=r.id AND sm.movement_type IN ('RECEIPT','RECEIPT_HELD_RELEASE')
-                          JOIN stock_balance sb ON sb.id=sm.balance_id
-                         WHERE dd.drive_id=d.id AND sb.item_id=di.item_id AND sb.warehouse_id=d.intake_warehouse_id),0)::text AS received
-         FROM drive_item di
-         JOIN donation_drive d ON d.id=di.drive_id
-        WHERE d.intake_warehouse_id=$1 AND di.item_id = ANY($2::uuid[])
-          AND (d.status='OPEN' OR (d.status IN ('DRAFT','PAUSED') AND EXISTS (
-                SELECT 1 FROM supply_gap g WHERE g.drive_id=d.id AND g.status='ACCEPTED')))`,
-      [warehouseId, itemIds],
-    ) as PledgeRow[];
-    const pledges: PledgeFact[] = pledgeRows.map((row) => {
-      const scale = items.get(row.item_id)!.scale;
-      const remaining = quantityUnits(row.target_quantity, scale) - quantityUnits(row.received, scale);
-      return { warehouse_id: warehouseId, item_id: row.item_id, remaining: remaining > 0n ? remaining : 0n };
-    });
-
-    return {
-      warehouse_id: warehouseId,
-      primary_campaign_ids: demandCampaignIds,
-      items: [...items.values()],
-      needs,
-      stock,
-      pledges,
-      backups: backupRows.map((row) => ({ campaign_id: row.campaign_id, warehouse_id: row.warehouse_id })),
-    };
-  }
-
   /** Inserts or refreshes the OPEN row for (warehouse, item). Bumps version only when the content changed. */
-  private async upsertGap(manager: EntityManager, warehouseId: string, gap: WarehouseGap, draft: Record<string, unknown>): Promise<void> {
+  private async upsertGap(manager: EntityManager, warehouseId: string, gap: WarehouseGap, draft: Record<string, unknown>, plan: ReplenishmentPlan): Promise<void> {
     const scale = gap.scale;
     const rows = await manager.query(
       `INSERT INTO supply_gap (warehouse_id,item_id,demand,supply,pledged,gap_qty,severity,status,campaign_ids,backup_warehouse_ids,
-                               reason_codes,draft,computed_at,updated_at)
-       VALUES ($1,$2,$3::numeric,$4::numeric,$5::numeric,$6::numeric,$7,'OPEN',$8::uuid[],$9::uuid[],$10::text[],$11::jsonb,now(),now())
+                               reason_codes,draft,plan,computed_at,updated_at)
+       VALUES ($1,$2,$3::numeric,$4::numeric,$5::numeric,$6::numeric,$7,'OPEN',$8::uuid[],$9::uuid[],$10::text[],$11::jsonb,$12::jsonb,now(),now())
        ON CONFLICT (warehouse_id,item_id) WHERE status='OPEN' DO UPDATE SET
          demand=EXCLUDED.demand, supply=EXCLUDED.supply, pledged=EXCLUDED.pledged, gap_qty=EXCLUDED.gap_qty,
          severity=EXCLUDED.severity, campaign_ids=EXCLUDED.campaign_ids, backup_warehouse_ids=EXCLUDED.backup_warehouse_ids,
-         reason_codes=EXCLUDED.reason_codes, draft=EXCLUDED.draft,
+         reason_codes=EXCLUDED.reason_codes, draft=EXCLUDED.draft, plan=EXCLUDED.plan,
          version=CASE WHEN (supply_gap.demand,supply_gap.supply,supply_gap.pledged,supply_gap.gap_qty,supply_gap.severity,
-                            supply_gap.campaign_ids,supply_gap.backup_warehouse_ids,supply_gap.reason_codes,supply_gap.draft)
+                            supply_gap.campaign_ids,supply_gap.backup_warehouse_ids,supply_gap.reason_codes,supply_gap.draft,supply_gap.plan)
                        IS DISTINCT FROM (EXCLUDED.demand,EXCLUDED.supply,EXCLUDED.pledged,EXCLUDED.gap_qty,EXCLUDED.severity,
-                            EXCLUDED.campaign_ids,EXCLUDED.backup_warehouse_ids,EXCLUDED.reason_codes,EXCLUDED.draft)
+                            EXCLUDED.campaign_ids,EXCLUDED.backup_warehouse_ids,EXCLUDED.reason_codes,EXCLUDED.draft,EXCLUDED.plan)
                  THEN supply_gap.version+1 ELSE supply_gap.version END,
          computed_at=now(), updated_at=now()
        RETURNING id, (xmax = 0) AS inserted`,
@@ -494,7 +478,7 @@ export class SupplyGapsService {
         warehouseId, gap.item_id,
         decimalFromUnits(gap.demand, scale), decimalFromUnits(gap.supply, scale), decimalFromUnits(gap.pledged, scale),
         decimalFromUnits(gap.gap, scale), gap.severity, gap.campaign_ids, gap.backup_warehouse_ids, gap.reason_codes,
-        JSON.stringify(draft),
+        JSON.stringify(draft), JSON.stringify(plan),
       ],
     ) as Array<{ id: string; inserted: boolean }>;
     const row = rows[0];
@@ -505,16 +489,30 @@ export class SupplyGapsService {
     }
   }
 
-  private async expireMissing(manager: EntityManager, warehouseId: string, keepItemIds: string[]): Promise<void> {
+  private async expireMissing(manager: EntityManager, warehouseId: string, itemIds: string[], onlyThese = false): Promise<void> {
     const result = await manager.query(
-      `UPDATE supply_gap SET status='EXPIRED', version=version+1, computed_at=now(), updated_at=now()
-        WHERE warehouse_id=$1 AND status='OPEN' AND NOT (item_id = ANY($2::uuid[])) AND NOT ('MANUAL_PREPARE' = ANY(reason_codes))
+      `UPDATE supply_gap SET status='EXPIRED', version=version+1, updated_at=now()
+        WHERE warehouse_id=$1 AND status='OPEN' AND (item_id = ANY($2::uuid[])) = $3 AND NOT ('MANUAL_PREPARE' = ANY(reason_codes))
         RETURNING id, severity`,
-      [warehouseId, keepItemIds],
+      [warehouseId, itemIds, onlyThese],
     ) as Array<{ id: string; severity: GapSeverity }> | [Array<{ id: string; severity: GapSeverity }>, number];
     const expired = Array.isArray(result[0]) ? result[0] : result as Array<{ id: string; severity: GapSeverity }>;
     for (const row of expired) {
       await writeAudit(manager, null, 'SUPPLY_GAP_EXPIRED', row.id, { status: 'OPEN' }, { status: 'EXPIRED', severity: row.severity }, 'SUPPLY_GAP_RECOMPUTED');
     }
   }
+}
+
+export function approvalQuantities(dto: ApproveSupplyGapDto, plan: ReplenishmentPlan, scale: number) {
+  const max = quantityUnits(plan.quantity, scale);
+  const quantity = dto.quantity == null ? max : quantityUnits(validateQuantity(dto.quantity, scale), scale);
+  const sourceId = dto.source_warehouse_id ?? plan.chosen_source_id;
+  const source = plan.candidates.find(candidate => candidate.id === sourceId && candidate.eligible);
+  const spare = quantityUnits(source?.spare ?? '0', scale);
+  const transfer = dto.transfer_quantity == null ? (quantity < spare ? quantity : spare)
+    : quantityUnits(validateQuantity(dto.transfer_quantity, scale, { allowZero: true }), scale);
+  if (quantity <= 0n || quantity > max || (dto.source_warehouse_id && !source) || transfer > spare || transfer > quantity) {
+    throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: 'Số lượng hoặc kho nguồn không phù hợp với đề xuất.' });
+  }
+  return { sourceId: transfer > 0n ? sourceId : null, transfer, drive: quantity - transfer };
 }

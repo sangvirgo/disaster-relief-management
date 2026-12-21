@@ -4,7 +4,7 @@ import type { BadgeTone } from '../components/ui/Badge';
 
 export const supplyGapStatusLabels: Record<string, string> = {
   OPEN: 'Đang chờ xử lý',
-  ACCEPTED: 'Đã tạo đợt quyên góp',
+  ACCEPTED: 'Đã duyệt',
   DISMISSED: 'Đã bỏ qua',
   EXPIRED: 'Đã hết hiệu lực',
 };
@@ -18,14 +18,14 @@ export const supplyGapStatusTones: Record<string, BadgeTone> = {
 
 export const supplyGapStatusOptions = [
   { value: 'OPEN', label: 'Đang chờ xử lý' },
-  { value: 'ACCEPTED', label: 'Đã tạo đợt quyên góp' },
+  { value: 'ACCEPTED', label: 'Đã duyệt' },
   { value: 'DISMISSED', label: 'Đã bỏ qua' },
   { value: 'EXPIRED', label: 'Đã hết hiệu lực' },
 ] as const;
 
 export const severityLabels: Record<string, string> = {
-  RED: 'Đỏ',
-  YELLOW: 'Vàng',
+  RED: 'Thiếu',
+  YELLOW: 'Sắp hết',
 };
 
 export const severityTones: Record<string, BadgeTone> = {
@@ -34,8 +34,8 @@ export const severityTones: Record<string, BadgeTone> = {
 };
 
 export const severityDescriptions: Record<string, string> = {
-  RED: 'Thiếu hàng: nhu cầu lớn hơn nguồn hàng khả dụng và số lượng quyên góp còn lại. Có thể tạo đợt quyên góp nháp để quản lý duyệt.',
-  YELLOW: 'Sắp thiếu: nhu cầu gần bằng nguồn hàng. Chỉ là cảnh báo để theo dõi, hệ thống không tạo đợt quyên góp từ mức này.',
+  RED: 'Nhu cầu đã biết vượt tổng hàng khả dụng và hàng đang về.',
+  YELLOW: 'Hàng còn lại sau khi đáp ứng nhu cầu thấp hơn mức tồn tối thiểu.',
 };
 
 export const needSourceLabels: Record<string, string> = {

@@ -113,7 +113,7 @@ async function hasApplicationData(client) {
        FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
-        AND c.relname <> 'typeorm_migrations'
+        AND c.relname NOT IN ('typeorm_migrations', 'replenishment_parameter')
         AND NOT EXISTS (
           SELECT 1 FROM pg_depend d
            WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
@@ -253,6 +253,18 @@ async function seedAll(hasData) {
   if (shortageRequest.rowCount === 1) {
     await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-supply-gap-logistics.sql'));
     process.stdout.write('Ensured confirmed shelter demand for the Da Nang shortage demo.\n');
+    // Mirror the demo campaign footprints before testing source eligibility in the Logistics fixture.
+    const { rows: footprints } = await clients.get('response').query(`
+      SELECT id AS campaign_id,ST_AsText(center::geometry) AS center,radius_m,status FROM campaign
+       WHERE id::text LIKE '00000000-0000-4000-8000-0000000000c_' AND center IS NOT NULL
+    `);
+    await clients.get('logistics').query(`
+      INSERT INTO campaign_area_snapshot (campaign_id,center,radius_m,status)
+      SELECT campaign_id,ST_GeogFromText('SRID=4326;'||center),radius_m,status
+        FROM jsonb_to_recordset($1::jsonb) AS c(campaign_id uuid,center text,radius_m integer,status text)
+      ON CONFLICT DO NOTHING
+    `, [JSON.stringify(footprints)]);
+    await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-replenishment-logistics.sql'));
   }
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-citizen1-demo-response.sql'));
   process.stdout.write('Ensured nguoidan1 demo SOS (see TEST_ACCOUNTS.md).\n');

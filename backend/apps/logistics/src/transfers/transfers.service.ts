@@ -1,3 +1,4 @@
+import { lockTopUpRequests, topUpSupplyRequests } from '../supply-requests/supply-reservation';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -322,12 +323,14 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
     }
     if (['issue', 'pickup', 'receive'].includes(action)) {
       if (!d.lines || t.lines.length !== d.lines.length) invalid('Vui lòng kiểm đếm đủ các vật phẩm trong phiếu.');
+      const topUp = action === 'receive'
+        ? await lockTopUpRequests(db, t.destination_warehouse_id, t.lines.map(line => line.item_id)) : [];
       let difference = false;
       for (const l of t.lines) {
         const entry = d.lines.find((v) => v.item_id === l.item_id);
         if (!entry) invalid('Vật phẩm không khớp với phiếu.');
         const value = entry.quantity;
-        const units = count(value, l.unit_scale, action !== 'issue');
+        const units = count(value, l.unit_scale, action !== 'issue', Boolean(t.supply_gap_id));
         if (action === 'issue') {
           if (units > quantityUnits(l.quantity, l.unit_scale)) invalid('Không thể cấp vượt số lượng đề nghị.');
           l.issued_quantity = value;
@@ -337,7 +340,7 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
           difference ||= units !== quantityUnits(l.issued_quantity!, l.unit_scale);
           await db.query('UPDATE stock_transfer_line SET team_quantity=$2 WHERE id=$1', [l.id, value]);
         } else {
-          Object.assign(l, reconcile(l, value, entry.damaged_quantity ?? '0'));
+          Object.assign(l, reconcile(l, value, entry.damaged_quantity ?? '0', Boolean(t.supply_gap_id)));
           difference ||= Number(l.lost_quantity) > 0 || Number(l.damaged_quantity) > 0;
           await db.query('UPDATE stock_transfer_line SET received_quantity=$2,damaged_quantity=$3,lost_quantity=$4 WHERE id=$1', [
             l.id,
@@ -359,6 +362,8 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
         t.received_by = s.user;
         t.reason = reason || null;
         t.status = difference ? 'DISCREPANCY' : 'RECEIVED';
+        await topUpSupplyRequests(db, t.destination_warehouse_id,
+          t.lines.map(line => ({ ...line, quantity: line.received_quantity! })), s.user, topUp);
       }
     }
     if (t.team_id && ['reject', 'cancel', 'receive'].includes(action)) {

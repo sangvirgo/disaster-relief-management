@@ -28,7 +28,7 @@ Roles are a code catalog. The current role set has seven codes including `WAREHO
 | `CAMPAIGN_WAREHOUSE_VIEW` (campaign warehouse assignment read) |  |  | ● | ● |  |  |
 | `CAMPAIGN_WAREHOUSE_MANAGE` (manual primary warehouse, re-evaluation) |  |  |  | ● |  |  |
 | `SUPPLY_GAP_VIEW` (supply-gap warnings and suggestions, read-only; SYSTEM scope) |  |  |  | ● |  |  |
-| `SUPPLY_GAP_MANAGE` (accept a suggested donation drive or dismiss a gap; SYSTEM scope) |  |  |  | ● |  |  |
+| `SUPPLY_GAP_MANAGE` (approve replenishment proposals, update replenishment parameters or dismiss a gap; SYSTEM scope) |  |  |  | ● |  |  |
 | `RESPONSE_REPORT_READ` (Response aggregates) |  |  | ● | ● |  | ● |
 | `REPORT_READ` (Logistics aggregates) |  |  | ● | ● |  | ● |
 | `CATALOG_MANAGE`, `ASSET_MANAGE` (items, warehouses; SYSTEM scope only) |  |  |  | ● |  |  |
@@ -133,3 +133,5 @@ Coordinator teams need no account or leader; scoped coordinators record sourced 
 ## External-team management — owner decision 2026-11-28
 
 SYSTEM COORDINATOR has TEAM_MANAGE_EXTERNAL: create/edit/archive/restore only teams whose reporting_mode is COORDINATOR. It grants no APP-team administration and no roster changes. Sub-coordinators do not hold this global permission; their MISSION_RECORD_ON_BEHALF remains limited to engaged campaigns. Mission detail supplies the minimal authorized team reporting/contact projection so recording progress does not require global TEAM_READ. TEAM_MANAGE_ANY remains with ADMIN.
+
+Warehouse staff with a WAREHOUSE grant can read local proposals and the replenishment policy. The proposal projection omits other warehouses' identifiers and balances. Approval and policy changes require a SYSTEM operations-manager grant.

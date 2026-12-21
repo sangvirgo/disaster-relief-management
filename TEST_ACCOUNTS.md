@@ -102,7 +102,7 @@ Kho trung tâm A và Kho B được đặt tên tài khoản theo tọa độ t�
 | --- | --- |
 | Thanh bên | Đúng bốn mục **Giao hàng cho đội**, **Điều chuyển kho**, **Đợt quyên góp**, **Tồn kho**. Không có bản đồ toàn bộ kho, quản lý tài khoản hay tab duyệt hàng quyên góp. |
 | Tồn kho | Đợi tải xong, đối chiếu tên kho với bảng trên. Chỉ được xem tồn của kho phụ trách. Khi tải chậm có thể hiện tạm mã kho rút gọn rồi mới hiện tên đầy đủ. |
-| Tồn kho → Cảnh báo thiếu hàng | Nếu có dòng đang thiếu, chọn **Yêu cầu bổ sung** và kiểm tra vật phẩm, số lượng điền sẵn. Với dòng đủ điều kiện, kiểm tra cả **Tạo đợt quyên góp**. Đóng biểu mẫu khi chỉ kiểm tra quyền. |
+| Tồn kho → Cảnh báo thiếu hàng | Chọn **Chi tiết** để xem số liệu và phương án của kho mình. Danh sách ứng viên và nút duyệt chỉ hiện cho quản lý vận hành. |
 | Điều chuyển kho → Yêu cầu bổ sung | Đúng kho nhận và có danh mục vật phẩm. Có thể tạo thủ công dù chưa có cảnh báo. |
 | Đợt quyên góp | Có thể mở biểu mẫu tạo đợt cho kho mình. Người kiểm duyệt như `kiemduyet1` kiểm đếm hàng quyên góp. Thủ kho kiểm đếm **hàng chuyển đến** ngay trong phiếu điều chuyển. |
 | Giao hàng cho đội | Chỉ thấy hàng thuộc kho được giao. Mã nhận hàng cứu trợ do đội cung cấp khác với mã phiếu chuyển kho. |
@@ -135,6 +135,25 @@ Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật 
 - Với đơn vị vận chuyển bên ngoài, ghi đơn vị và người liên hệ. Kho xuất phải có mã vận đơn hoặc chứng từ trước khi bàn giao. Kho nhận vẫn đối chiếu cùng mã DC.
 
 [Xem kết quả E2E local và đối chiếu sổ kho](docs/backend/warehouse-transfer-e2e-2026-12-21.md). Mã DC trong báo cáo thuộc máy local, không dùng lại trên máy chủ.
+
+## 1.4. Max-min replenishment walkthrough
+
+Use the refreshed proposals on the central demo fixture, before dispatching a new request or changing the replenishment policy. The calculations below assume no incoming supply yet and the straight-line routing fallback. An enabled road router may change the source order.
+
+| Warehouse and season | A | I (pledges + transfer) | D | 30-day AMC total | Min | Max | Q | Expected plan |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Kho demo Đà Nẵng, outside flood season | 150 | 0 + 0 | 240 | 600 | 140 | 280 | 370 | RED. Transfer 120 from Kho vùng Đà Nẵng – Quảng Ngãi and a draft drive for 250. |
+| Kho demo Đà Nẵng, flood season active or approaching | 150 | 0 + 0 | 240 | 600 | 210 | 420 | 510 | RED. Same 120 available from the regional source and a draft drive for 390. |
+| Kho demo Huế, outside flood season | 80 | 0 + 0 | 0 | 400 | 93.334 | 186.667 | 106.667 | YELLOW from consumption alone. With a fully stocked eligible source, the entire quantity is a transfer. |
+| Kho demo Huế, flood season active or approaching | 80 | 0 + 0 | 0 | 400 | 140 | 280 | 200 | YELLOW from consumption alone. With straight-line ranking and 120 spare at the regional source, transfer 120 and seek 80 by donation. |
+
+Numbers are litres of **Nước sạch đóng can**. The Đà Nẵng demand is the confirmed line on `DANANG0022`. The regional source starts with 120 available, zero known demand and zero consumption for that item. **Kho B** is inside the active Đà Nẵng area. An outside unstocked warehouse for this item should show **Không có hàng dư**. The YELLOW row for Huế uses an independent fulfilled history entry. Each history entry is backdated ten days when seeded and contributes until it leaves the 30-day window.
+
+1. As `vanhanh1`, open **Hậu cần → Cảnh báo thiếu hàng**, choose **Cập nhật cảnh báo**, and open the water proposal at Kho demo Đà Nẵng. Check **Bảng 3 bên**, **Cách tính**, and the paginated **Kho ứng viên** table. Compare the Huế row against the same policy. The policy editor is next to **Định mức**.
+2. As `khodanang`, open **Tồn kho → Cảnh báo thiếu hàng**. Verify the destination totals and proposal quantities and the absence of candidate warehouse details or approval controls.
+3. As `vanhanh1`, choose **Duyệt đề xuất** with the defaults. Record the `DC-` slip code and draft drive. The slip starts at **Chờ kho nguồn phản hồi**. The draft drive is linked in the proposal detail.
+4. As `khodanang2` for Kho vùng Đà Nẵng – Quảng Ngãi, open the slip and issue the proposed 120 litres. Continue from step 4 in §1.3 with the coordinator and carrier. At **Nhập kho**, `khodanang` enters the same code and receives 120 usable litres. The credited stock is eligible to fill the oldest READY, unexpired pickup requests at that warehouse.
+5. Inspect **Đối soát** for the participating warehouses. The seeded ISSUE amounts match commitment issued and delivered counters. A completed transfer creates one outgoing and one incoming movement.
 
 # 2. Chuẩn bị trước giờ demo
 

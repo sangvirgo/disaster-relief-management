@@ -1988,6 +1988,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supply-gaps/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SupplyGapsController.approve
+         * @description Requires SYSTEM SUPPLY_GAP_MANAGE. If the inventory or selected source changed, a 409 SUPPLY_GAP_STALE response includes the refreshed proposal in details.gap.
+         */
+        post: operations["logisticsSupplyGapsApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-gaps/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SupplyGapsController.parameters
+         * @description Route exported from backend/apps/logistics/src/supply-gaps/supply-gaps.controller.ts#SupplyGapsController.parameters. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.
+         */
+        get: operations["logisticsSupplyGapsParameters"];
+        /**
+         * SupplyGapsController.updateParameters
+         * @description Requires SYSTEM SUPPLY_GAP_MANAGE. The minimum must be below the maximum and the 30-day history window is fixed.
+         */
+        put: operations["logisticsSupplyGapsUpdateParameters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7999,9 +8043,86 @@ export interface operations {
                                 code: string;
                                 message: string;
                             }[];
-                            /** @description Suggested donation drive for RED gaps; empty object for YELLOW warnings. */
+                            /** @description Prefilled donation drive and legacy drive-only input. */
                             draft: Record<string, never>;
                             drive_id: string | null;
+                            transfer_id: string | null;
+                            plan: {
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                pledges: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfers: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                incoming: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                demand: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                amc_total: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                min: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                max: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                stock_position: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                quantity: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                urgent: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                buffer: string;
+                                has_history: boolean;
+                                in_season: boolean;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                factor: string;
+                                parameters: {
+                                    min_days: number;
+                                    max_days: number;
+                                    /** @constant */
+                                    history_days: 30;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    season_factor: string;
+                                    version: number;
+                                };
+                                /** Format: date-time */
+                                computed_at: string;
+                                candidates: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    distance_km: number | null;
+                                    approximate: boolean;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    spare: string;
+                                    eligible: boolean;
+                                    reason: ("INACTIVE" | "IN_ACTIVE_CAMPAIGN_AREA" | "NO_LOCATION" | "NO_SPARE") | null;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    available: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    incoming: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    demand: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    min: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    keep: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    free_after_transfer: string;
+                                }[];
+                                chosen_source_id: string | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfer_qty: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                drive_qty: string;
+                                approved?: {
+                                    source_warehouse_id: string | null;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    transfer_qty: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    drive_qty: string;
+                                };
+                            } | null;
                             dismissed_reason: string | null;
                             dismissed_until: string | null;
                             /** Format: date-time */
@@ -8097,9 +8218,86 @@ export interface operations {
                             code: string;
                             message: string;
                         }[];
-                        /** @description Suggested donation drive for RED gaps; empty object for YELLOW warnings. */
+                        /** @description Prefilled donation drive and legacy drive-only input. */
                         draft: Record<string, never>;
                         drive_id: string | null;
+                        transfer_id: string | null;
+                        plan: {
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            available: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            pledges: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfers: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            incoming: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            demand: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            amc_total: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            min: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            max: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            stock_position: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            urgent: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            buffer: string;
+                            has_history: boolean;
+                            in_season: boolean;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            factor: string;
+                            parameters: {
+                                min_days: number;
+                                max_days: number;
+                                /** @constant */
+                                history_days: 30;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                season_factor: string;
+                                version: number;
+                            };
+                            /** Format: date-time */
+                            computed_at: string;
+                            candidates: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                distance_km: number | null;
+                                approximate: boolean;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                spare: string;
+                                eligible: boolean;
+                                reason: ("INACTIVE" | "IN_ACTIVE_CAMPAIGN_AREA" | "NO_LOCATION" | "NO_SPARE") | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                incoming: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                demand: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                min: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                keep: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                free_after_transfer: string;
+                            }[];
+                            chosen_source_id: string | null;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfer_qty: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            drive_qty: string;
+                            approved?: {
+                                source_warehouse_id: string | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfer_qty: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                drive_qty: string;
+                            };
+                        } | null;
                         dismissed_reason: string | null;
                         dismissed_until: string | null;
                         /** Format: date-time */
@@ -8211,9 +8409,86 @@ export interface operations {
                             code: string;
                             message: string;
                         }[];
-                        /** @description Suggested donation drive for RED gaps; empty object for YELLOW warnings. */
+                        /** @description Prefilled donation drive and legacy drive-only input. */
                         draft: Record<string, never>;
                         drive_id: string | null;
+                        transfer_id: string | null;
+                        plan: {
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            available: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            pledges: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfers: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            incoming: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            demand: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            amc_total: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            min: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            max: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            stock_position: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            urgent: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            buffer: string;
+                            has_history: boolean;
+                            in_season: boolean;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            factor: string;
+                            parameters: {
+                                min_days: number;
+                                max_days: number;
+                                /** @constant */
+                                history_days: 30;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                season_factor: string;
+                                version: number;
+                            };
+                            /** Format: date-time */
+                            computed_at: string;
+                            candidates: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                distance_km: number | null;
+                                approximate: boolean;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                spare: string;
+                                eligible: boolean;
+                                reason: ("INACTIVE" | "IN_ACTIVE_CAMPAIGN_AREA" | "NO_LOCATION" | "NO_SPARE") | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                incoming: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                demand: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                min: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                keep: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                free_after_transfer: string;
+                            }[];
+                            chosen_source_id: string | null;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfer_qty: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            drive_qty: string;
+                            approved?: {
+                                source_warehouse_id: string | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfer_qty: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                drive_qty: string;
+                            };
+                        } | null;
                         dismissed_reason: string | null;
                         dismissed_until: string | null;
                         /** Format: date-time */
@@ -8339,9 +8614,86 @@ export interface operations {
                             code: string;
                             message: string;
                         }[];
-                        /** @description Suggested donation drive for RED gaps; empty object for YELLOW warnings. */
+                        /** @description Prefilled donation drive and legacy drive-only input. */
                         draft: Record<string, never>;
                         drive_id: string | null;
+                        transfer_id: string | null;
+                        plan: {
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            available: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            pledges: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfers: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            incoming: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            demand: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            amc_total: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            min: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            max: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            stock_position: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            urgent: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            buffer: string;
+                            has_history: boolean;
+                            in_season: boolean;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            factor: string;
+                            parameters: {
+                                min_days: number;
+                                max_days: number;
+                                /** @constant */
+                                history_days: 30;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                season_factor: string;
+                                version: number;
+                            };
+                            /** Format: date-time */
+                            computed_at: string;
+                            candidates: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                distance_km: number | null;
+                                approximate: boolean;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                spare: string;
+                                eligible: boolean;
+                                reason: ("INACTIVE" | "IN_ACTIVE_CAMPAIGN_AREA" | "NO_LOCATION" | "NO_SPARE") | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                incoming: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                demand: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                min: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                keep: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                free_after_transfer: string;
+                            }[];
+                            chosen_source_id: string | null;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            transfer_qty: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            drive_qty: string;
+                            approved?: {
+                                source_warehouse_id: string | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfer_qty: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                drive_qty: string;
+                            };
+                        } | null;
                         dismissed_reason: string | null;
                         dismissed_until: string | null;
                         /** Format: date-time */
@@ -10269,6 +10621,7 @@ export interface operations {
                             group_code?: string;
                             split_count?: number;
                             unread?: boolean;
+                            supply_gap_id?: string | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -10395,6 +10748,7 @@ export interface operations {
                         group_code?: string;
                         split_count?: number;
                         unread?: boolean;
+                        supply_gap_id?: string | null;
                         /** Format: uuid */
                         id: string;
                         code: string;
@@ -10494,6 +10848,7 @@ export interface operations {
                         group_code?: string;
                         split_count?: number;
                         unread?: boolean;
+                        supply_gap_id?: string | null;
                         /** Format: uuid */
                         id: string;
                         code: string;
@@ -10629,6 +10984,7 @@ export interface operations {
                         group_code?: string;
                         split_count?: number;
                         unread?: boolean;
+                        supply_gap_id?: string | null;
                         /** Format: uuid */
                         id: string;
                         code: string;
@@ -10893,6 +11249,358 @@ export interface operations {
             };
             /** @description Documented error response; clients branch on the stable code. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyGapsApprove: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                    quantity?: string;
+                    /** Format: uuid */
+                    source_warehouse_id?: string;
+                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                    transfer_quantity?: string;
+                    drive?: {
+                        title?: string;
+                        description?: string | null;
+                        /** Format: date-time */
+                        opens_at?: string;
+                        /** Format: date-time */
+                        closes_at?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        gap: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "OPEN" | "ACCEPTED" | "DISMISSED" | "EXPIRED";
+                            /** @enum {string} */
+                            severity: "YELLOW" | "RED";
+                            /** Format: uuid */
+                            warehouse_id: string;
+                            warehouse_name: string;
+                            /** Format: uuid */
+                            item_id: string;
+                            item_name: string;
+                            unit_code: string;
+                            scale: number;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            demand: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            supply: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            pledged: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            gap_qty: string;
+                            /** @description ESTIMATED demand, shown for information only. Never part of demand or gap_qty. */
+                            forecast_demand: string;
+                            campaign_ids: string[];
+                            backup_warehouse_ids: string[];
+                            reason_codes: string[];
+                            reasons: {
+                                code: string;
+                                message: string;
+                            }[];
+                            /** @description Prefilled donation drive and legacy drive-only input. */
+                            draft: Record<string, never>;
+                            drive_id: string | null;
+                            transfer_id: string | null;
+                            plan: {
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                pledges: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfers: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                incoming: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                demand: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                amc_total: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                min: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                max: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                stock_position: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                quantity: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                urgent: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                buffer: string;
+                                has_history: boolean;
+                                in_season: boolean;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                factor: string;
+                                parameters: {
+                                    min_days: number;
+                                    max_days: number;
+                                    /** @constant */
+                                    history_days: 30;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    season_factor: string;
+                                    version: number;
+                                };
+                                /** Format: date-time */
+                                computed_at: string;
+                                candidates: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    distance_km: number | null;
+                                    approximate: boolean;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    spare: string;
+                                    eligible: boolean;
+                                    reason: ("INACTIVE" | "IN_ACTIVE_CAMPAIGN_AREA" | "NO_LOCATION" | "NO_SPARE") | null;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    available: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    incoming: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    demand: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    min: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    keep: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    free_after_transfer: string;
+                                }[];
+                                chosen_source_id: string | null;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                transfer_qty: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                drive_qty: string;
+                                approved?: {
+                                    source_warehouse_id: string | null;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    transfer_qty: string;
+                                    /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                    drive_qty: string;
+                                };
+                            } | null;
+                            dismissed_reason: string | null;
+                            dismissed_until: string | null;
+                            /** Format: date-time */
+                            computed_at: string;
+                            version: number;
+                            /** Format: date-time */
+                            created_at: string;
+                            /** Format: date-time */
+                            updated_at: string;
+                        };
+                        transfer_code: string | null;
+                        drive_id: string | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyGapsParameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        min_days: number;
+                        max_days: number;
+                        /** @constant */
+                        history_days: 30;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        season_factor: string;
+                        version: number;
+                        updated_by: string | null;
+                        /** Format: date-time */
+                        updated_at: string;
+                        updated_by_name?: string | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logisticsSupplyGapsUpdateParameters: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    min_days: number;
+                    max_days: number;
+                    season_factor: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response projection; see the source API specification for visibility and pagination rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        min_days: number;
+                        max_days: number;
+                        /** @constant */
+                        history_days: 30;
+                        /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                        season_factor: string;
+                        version: number;
+                        updated_by: string | null;
+                        /** Format: date-time */
+                        updated_at: string;
+                        updated_by_name?: string | null;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

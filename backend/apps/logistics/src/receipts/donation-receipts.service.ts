@@ -1,3 +1,4 @@
+import { lockTopUpRequests, topUpSupplyRequests } from '../supply-requests/supply-reservation';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -756,6 +757,7 @@ export class DonationReceiptsService {
     })).filter((line) => receiptQuantityUnits(line.quantity, line.unit_scale) > 0n);
     if (!amounts.length) return;
     amounts.sort((a, b) => a.item_id.localeCompare(b.item_id));
+    const requests = await lockTopUpRequests(manager, warehouseId, amounts.map(line => line.item_id));
     for (const line of amounts) {
       await manager.query(
         'INSERT INTO stock_balance (warehouse_id,item_id) VALUES ($1,$2) ON CONFLICT (warehouse_id,item_id) DO NOTHING',
@@ -778,6 +780,7 @@ export class DonationReceiptsService {
           actorId, heldRelease ? reason : null],
       );
     }
+    await topUpSupplyRequests(manager, warehouseId, amounts, actorId, requests);
   }
 
   private async advanceReceiptVersion(manager: EntityManager, id: string, expectedVersion: number): Promise<void> {

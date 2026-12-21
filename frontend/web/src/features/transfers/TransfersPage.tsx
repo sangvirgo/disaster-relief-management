@@ -49,8 +49,8 @@ export default function TransfersPage({ user }: { user: Me }) {
   const [create, setCreate] = useState(staff && !!prefill.get('request_item'));
   const [cursor, go, back, index] = useCursorNav<string>('');
   const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState(prefill.get('q') ?? '');
+  const [query, setQuery] = useState(prefill.get('q') ?? '');
   const [revision, reload] = useState(0);
   const [data, setData] = useState<Page>();
   const [error, setError] = useState('');
@@ -623,8 +623,8 @@ function Detail({
           if (counting) {
             const lines = t.lines.map((l, i) => ({
               item_id: l.item_id,
-              quantity: amount(counts[i], l.unit_scale, !issuing),
-              ...(receiving ? { damaged_quantity: amount(damaged[i], l.unit_scale, true) } : {}),
+              quantity: amount(counts[i], l.unit_scale, !issuing, Boolean(t.supply_gap_id)),
+              ...(receiving ? { damaged_quantity: amount(damaged[i], l.unit_scale, true, Boolean(t.supply_gap_id)) } : {}),
             }));
             if (lines.some((l) => !l.quantity || l.damaged_quantity === null))
               return setError('Kiểm tra số lượng và độ chính xác của từng đơn vị.');

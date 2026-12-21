@@ -1,3 +1,4 @@
+import { readReplenishmentParameters } from './replenishment-input';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -74,25 +75,29 @@ export class SupplyGapAdviceService {
     itemIds: Map<string, string>;
     evidence: Map<string, Record<string, unknown>>;
   }> {
-    const [stock, catalog, units, backups] = await Promise.all([
+    const [stock, catalog, units, backups, policy] = await Promise.all([
       this.dataSource.query(
         `SELECT g.id, ST_Y(w.location::geometry) AS latitude, ST_X(w.location::geometry) AS longitude,
                 COALESCE((SELECT b.on_hand - b.reserved FROM stock_balance b WHERE b.warehouse_id=g.warehouse_id AND b.item_id=g.item_id),0)::text AS available,
-                COALESCE((SELECT -SUM(m.delta_on_hand) FROM stock_movement m JOIN stock_balance b ON b.id=m.balance_id
+                GREATEST(0,COALESCE((SELECT -SUM(m.delta_on_hand) FROM stock_movement m JOIN stock_balance b ON b.id=m.balance_id
                    WHERE b.warehouse_id=g.warehouse_id AND b.item_id=g.item_id AND m.movement_type IN ('ISSUE','RETURN')
-                     AND m.created_at >= now() - make_interval(days => $2::int)),0)::text AS issued
+                     AND m.created_at >= now() - make_interval(days => $2::int)),0))::text AS issued
            FROM supply_gap g JOIN warehouse w ON w.id=g.warehouse_id WHERE g.id=ANY($1::uuid[])`,
         [rows.map((row) => row.id), HISTORY_DAYS],
       ) as Promise<Array<{ id: string; latitude: number | null; longitude: number | null; available: string; issued: string }>>,
       this.dataSource.query("SELECT id, name FROM item WHERE status='ACTIVE' ORDER BY name LIMIT 60") as Promise<Array<{ id: string; name: string }>>,
       this.dataSource.query('SELECT code, display_name FROM unit') as Promise<Array<{ code: string; display_name: string }>>,
       this.dataSource.query(
-        `SELECT g.id AS gap_id, w.id AS warehouse_id, w.name, (b.on_hand - b.reserved)::text AS available
+        `SELECT g.id AS gap_id, w.id AS warehouse_id, w.name, COALESCE(
+                  (SELECT candidate->>'spare' FROM jsonb_array_elements(g.plan->'candidates') AS candidate
+                    WHERE candidate->>'id'=w.id::text),
+                  (b.on_hand - b.reserved)::text) AS available
            FROM supply_gap g JOIN warehouse w ON w.id=ANY(g.backup_warehouse_ids)
            JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=g.item_id
           WHERE g.id=ANY($1::uuid[]) ORDER BY w.name`,
         [rows.map((row) => row.id)],
       ) as Promise<Array<{ gap_id: string; warehouse_id: string; name: string; available: string }>>,
+      readReplenishmentParameters(this.dataSource),
     ]);
     const date = today();
     const forecasts = new Map(await Promise.all(stock.map(async (entry) => [
@@ -120,7 +125,7 @@ export class SupplyGapAdviceService {
           estimated_extra_need: view.forecast_demand!,
           backup_has_stock: row.backup_warehouse_ids.length > 0,
           issued_last_30_days: facts?.issued ?? '0',
-          days_of_stock: daysOfStock(Number(facts?.available ?? 0), Number(facts?.issued ?? 0), season?.soon ?? false),
+          days_of_stock: daysOfStock(Number(facts?.available ?? 0), Number(facts?.issued ?? 0), season?.soon ?? false, Number(policy.season_factor)),
           region: area?.name ?? 'Chưa rõ',
           area_hazards: area?.hazards ?? [],
           flood_season_now_or_soon: season?.soon ?? false,

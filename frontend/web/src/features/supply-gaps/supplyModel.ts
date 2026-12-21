@@ -24,6 +24,64 @@ export interface SupplyGapDraft {
   items?: SupplyGapDraftItem[];
 }
 
+export const sourceReasonLabels = {
+  INACTIVE: 'Kho ngừng hoạt động',
+  IN_ACTIVE_CAMPAIGN_AREA: 'Trong vùng chiến dịch đang hoạt động',
+  NO_LOCATION: 'Chưa có vị trí kho',
+  NO_SPARE: 'Không có hàng dư',
+};
+
+export interface ReplenishmentParameters {
+  min_days: number;
+  max_days: number;
+  history_days: number;
+  season_factor: string;
+  version: number;
+  updated_by: string | null;
+  updated_by_name?: string | null;
+  updated_at: string;
+}
+
+export interface ReplenishmentCandidate {
+  id: string;
+  name: string;
+  distance_km: number | null;
+  approximate: boolean;
+  spare: string;
+  eligible: boolean;
+  reason: keyof typeof sourceReasonLabels | null;
+  demand: string;
+  available: string;
+  incoming: string;
+  keep: string;
+  free_after_transfer: string;
+}
+
+export interface ReplenishmentPlan {
+  available: string;
+  pledges: string;
+  transfers: string;
+  incoming: string;
+  demand: string;
+  amc_total: string;
+  min: string;
+  max: string;
+  stock_position: string;
+  quantity: string;
+  urgent: string;
+  buffer: string;
+  has_history: boolean;
+  factor: string;
+  in_season: boolean;
+  parameters: Pick<ReplenishmentParameters, 'min_days' | 'max_days' | 'history_days' | 'season_factor' | 'version'>;
+  computed_at: string;
+  candidates: ReplenishmentCandidate[];
+  chosen_source_id: string | null;
+  transfer_qty: string;
+  drive_qty: string;
+  approved?: { source_warehouse_id: string | null; transfer_qty: string; drive_qty: string };
+}
+
 export interface SupplyGap {
   id: string;
   status: GapStatus;
@@ -45,6 +103,8 @@ export interface SupplyGap {
   reasons: SupplyGapReason[];
   draft: SupplyGapDraft;
   drive_id: string | null;
+  transfer_id?: string | null;
+  plan?: ReplenishmentPlan | null;
   dismissed_reason: string | null;
   dismissed_until: string | null;
   computed_at: string | null;

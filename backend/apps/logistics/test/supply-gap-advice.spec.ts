@@ -31,7 +31,8 @@ describe('supply gap advice', () => {
     expect(floodSeason('QUANG_BINH_NINH_THUAN', '2026-12-15')).toEqual({ label: '01/09 – 15/12', active: true, soon: true });
     expect(floodSeason('QUANG_BINH_NINH_THUAN', '2026-12-16').soon).toBe(false);
     expect(floodSeason('NORTH', '2026-06-01')).toMatchObject({ active: false, soon: true });
-    expect(daysOfStock(100, 150, true)).toBe(13);
-    expect(daysOfStock(100, 0, true)).toBeNull();
+    expect(daysOfStock(100, 150, true, 1.5)).toBe(13);
+    expect(daysOfStock(100, 150, true, 2)).toBe(10);
+    expect(daysOfStock(100, 0, true, 2)).toBeNull();
   });
 });

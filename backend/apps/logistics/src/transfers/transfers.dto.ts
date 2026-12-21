@@ -17,8 +17,8 @@ import {
 
 export class TransferLineDto {
   @IsUUID('all') item_id!: string;
-  @IsString() @Matches(/^\d{1,4}(\.\d{1,3})?$/) quantity!: string;
-  @IsOptional() @IsString() @Matches(/^\d{1,4}(\.\d{1,3})?$/) damaged_quantity?: string;
+  @IsString() @Matches(/^\d{1,15}(\.\d{1,3})?$/) quantity!: string;
+  @IsOptional() @IsString() @Matches(/^\d{1,15}(\.\d{1,3})?$/) damaged_quantity?: string;
 }
 
 class Lines {

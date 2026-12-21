@@ -17238,13 +17238,288 @@
                           },
                           "draft": {
                             "type": "object",
-                            "description": "Suggested donation drive for RED gaps; empty object for YELLOW warnings."
+                            "description": "Prefilled donation drive and legacy drive-only input."
                           },
                           "drive_id": {
                             "anyOf": [
                               {
                                 "type": "string",
                                 "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "transfer_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "plan": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "pledges": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "transfers": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "incoming": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "demand": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "amc_total": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "min": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "max": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "stock_position": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "urgent": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "buffer": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "has_history": {
+                                    "type": "boolean"
+                                  },
+                                  "in_season": {
+                                    "type": "boolean"
+                                  },
+                                  "factor": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "parameters": {
+                                    "type": "object",
+                                    "properties": {
+                                      "min_days": {
+                                        "type": "integer"
+                                      },
+                                      "max_days": {
+                                        "type": "integer"
+                                      },
+                                      "history_days": {
+                                        "type": "integer",
+                                        "const": 30
+                                      },
+                                      "season_factor": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "version": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "min_days",
+                                      "max_days",
+                                      "history_days",
+                                      "season_factor",
+                                      "version"
+                                    ]
+                                  },
+                                  "computed_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "candidates": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "distance_km": {
+                                          "anyOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "approximate": {
+                                          "type": "boolean"
+                                        },
+                                        "spare": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "eligible": {
+                                          "type": "boolean"
+                                        },
+                                        "reason": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "INACTIVE",
+                                                "IN_ACTIVE_CAMPAIGN_AREA",
+                                                "NO_LOCATION",
+                                                "NO_SPARE"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "available": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "incoming": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "demand": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "keep": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        },
+                                        "free_after_transfer": {
+                                          "type": "string",
+                                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "distance_km",
+                                        "approximate",
+                                        "spare",
+                                        "eligible",
+                                        "reason",
+                                        "available",
+                                        "incoming",
+                                        "demand",
+                                        "min",
+                                        "keep",
+                                        "free_after_transfer"
+                                      ]
+                                    }
+                                  },
+                                  "chosen_source_id": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "transfer_qty": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "drive_qty": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "approved": {
+                                    "type": "object",
+                                    "properties": {
+                                      "source_warehouse_id": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "transfer_qty": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "drive_qty": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      }
+                                    },
+                                    "required": [
+                                      "source_warehouse_id",
+                                      "transfer_qty",
+                                      "drive_qty"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "available",
+                                  "pledges",
+                                  "transfers",
+                                  "incoming",
+                                  "demand",
+                                  "amc_total",
+                                  "min",
+                                  "max",
+                                  "stock_position",
+                                  "quantity",
+                                  "urgent",
+                                  "buffer",
+                                  "has_history",
+                                  "in_season",
+                                  "factor",
+                                  "parameters",
+                                  "computed_at",
+                                  "candidates",
+                                  "chosen_source_id",
+                                  "transfer_qty",
+                                  "drive_qty"
+                                ]
                               },
                               {
                                 "type": "null"
@@ -17309,6 +17584,8 @@
                           "reasons",
                           "draft",
                           "drive_id",
+                          "transfer_id",
+                          "plan",
                           "dismissed_reason",
                           "dismissed_until",
                           "computed_at",
@@ -17590,13 +17867,288 @@
                     },
                     "draft": {
                       "type": "object",
-                      "description": "Suggested donation drive for RED gaps; empty object for YELLOW warnings."
+                      "description": "Prefilled donation drive and legacy drive-only input."
                     },
                     "drive_id": {
                       "anyOf": [
                         {
                           "type": "string",
                           "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "transfer_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "pledges": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "transfers": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "incoming": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "demand": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "amc_total": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "stock_position": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "urgent": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "buffer": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "has_history": {
+                              "type": "boolean"
+                            },
+                            "in_season": {
+                              "type": "boolean"
+                            },
+                            "factor": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "properties": {
+                                "min_days": {
+                                  "type": "integer"
+                                },
+                                "max_days": {
+                                  "type": "integer"
+                                },
+                                "history_days": {
+                                  "type": "integer",
+                                  "const": 30
+                                },
+                                "season_factor": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "version": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "min_days",
+                                "max_days",
+                                "history_days",
+                                "season_factor",
+                                "version"
+                              ]
+                            },
+                            "computed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "candidates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "distance_km": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "approximate": {
+                                    "type": "boolean"
+                                  },
+                                  "spare": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "eligible": {
+                                    "type": "boolean"
+                                  },
+                                  "reason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "INACTIVE",
+                                          "IN_ACTIVE_CAMPAIGN_AREA",
+                                          "NO_LOCATION",
+                                          "NO_SPARE"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "available": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "incoming": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "demand": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "min": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "keep": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "free_after_transfer": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "distance_km",
+                                  "approximate",
+                                  "spare",
+                                  "eligible",
+                                  "reason",
+                                  "available",
+                                  "incoming",
+                                  "demand",
+                                  "min",
+                                  "keep",
+                                  "free_after_transfer"
+                                ]
+                              }
+                            },
+                            "chosen_source_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "transfer_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "drive_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "approved": {
+                              "type": "object",
+                              "properties": {
+                                "source_warehouse_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "transfer_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "drive_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                }
+                              },
+                              "required": [
+                                "source_warehouse_id",
+                                "transfer_qty",
+                                "drive_qty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "pledges",
+                            "transfers",
+                            "incoming",
+                            "demand",
+                            "amc_total",
+                            "min",
+                            "max",
+                            "stock_position",
+                            "quantity",
+                            "urgent",
+                            "buffer",
+                            "has_history",
+                            "in_season",
+                            "factor",
+                            "parameters",
+                            "computed_at",
+                            "candidates",
+                            "chosen_source_id",
+                            "transfer_qty",
+                            "drive_qty"
+                          ]
                         },
                         {
                           "type": "null"
@@ -17661,6 +18213,8 @@
                     "reasons",
                     "draft",
                     "drive_id",
+                    "transfer_id",
+                    "plan",
                     "dismissed_reason",
                     "dismissed_until",
                     "computed_at",
@@ -17878,13 +18432,288 @@
                     },
                     "draft": {
                       "type": "object",
-                      "description": "Suggested donation drive for RED gaps; empty object for YELLOW warnings."
+                      "description": "Prefilled donation drive and legacy drive-only input."
                     },
                     "drive_id": {
                       "anyOf": [
                         {
                           "type": "string",
                           "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "transfer_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "pledges": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "transfers": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "incoming": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "demand": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "amc_total": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "stock_position": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "urgent": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "buffer": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "has_history": {
+                              "type": "boolean"
+                            },
+                            "in_season": {
+                              "type": "boolean"
+                            },
+                            "factor": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "properties": {
+                                "min_days": {
+                                  "type": "integer"
+                                },
+                                "max_days": {
+                                  "type": "integer"
+                                },
+                                "history_days": {
+                                  "type": "integer",
+                                  "const": 30
+                                },
+                                "season_factor": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "version": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "min_days",
+                                "max_days",
+                                "history_days",
+                                "season_factor",
+                                "version"
+                              ]
+                            },
+                            "computed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "candidates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "distance_km": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "approximate": {
+                                    "type": "boolean"
+                                  },
+                                  "spare": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "eligible": {
+                                    "type": "boolean"
+                                  },
+                                  "reason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "INACTIVE",
+                                          "IN_ACTIVE_CAMPAIGN_AREA",
+                                          "NO_LOCATION",
+                                          "NO_SPARE"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "available": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "incoming": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "demand": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "min": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "keep": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "free_after_transfer": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "distance_km",
+                                  "approximate",
+                                  "spare",
+                                  "eligible",
+                                  "reason",
+                                  "available",
+                                  "incoming",
+                                  "demand",
+                                  "min",
+                                  "keep",
+                                  "free_after_transfer"
+                                ]
+                              }
+                            },
+                            "chosen_source_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "transfer_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "drive_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "approved": {
+                              "type": "object",
+                              "properties": {
+                                "source_warehouse_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "transfer_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "drive_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                }
+                              },
+                              "required": [
+                                "source_warehouse_id",
+                                "transfer_qty",
+                                "drive_qty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "pledges",
+                            "transfers",
+                            "incoming",
+                            "demand",
+                            "amc_total",
+                            "min",
+                            "max",
+                            "stock_position",
+                            "quantity",
+                            "urgent",
+                            "buffer",
+                            "has_history",
+                            "in_season",
+                            "factor",
+                            "parameters",
+                            "computed_at",
+                            "candidates",
+                            "chosen_source_id",
+                            "transfer_qty",
+                            "drive_qty"
+                          ]
                         },
                         {
                           "type": "null"
@@ -17949,6 +18778,8 @@
                     "reasons",
                     "draft",
                     "drive_id",
+                    "transfer_id",
+                    "plan",
                     "dismissed_reason",
                     "dismissed_until",
                     "computed_at",
@@ -18092,7 +18923,7 @@
                     "summary": "SUPPLY_GAP_WARNING_ONLY",
                     "value": {
                       "code": "SUPPLY_GAP_WARNING_ONLY",
-                      "message": "Đây chỉ là cảnh báo sắp thiếu hàng, chưa có đề xuất quyên góp để chấp nhận.",
+                      "message": "Cảnh báo này chưa có phương án bổ sung phù hợp để duyệt.",
                       "correlation_id": "00000000-0000-4000-8000-000000000000"
                     }
                   },
@@ -18334,13 +19165,288 @@
                     },
                     "draft": {
                       "type": "object",
-                      "description": "Suggested donation drive for RED gaps; empty object for YELLOW warnings."
+                      "description": "Prefilled donation drive and legacy drive-only input."
                     },
                     "drive_id": {
                       "anyOf": [
                         {
                           "type": "string",
                           "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "transfer_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "pledges": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "transfers": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "incoming": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "demand": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "amc_total": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "stock_position": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "urgent": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "buffer": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "has_history": {
+                              "type": "boolean"
+                            },
+                            "in_season": {
+                              "type": "boolean"
+                            },
+                            "factor": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "properties": {
+                                "min_days": {
+                                  "type": "integer"
+                                },
+                                "max_days": {
+                                  "type": "integer"
+                                },
+                                "history_days": {
+                                  "type": "integer",
+                                  "const": 30
+                                },
+                                "season_factor": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "version": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "min_days",
+                                "max_days",
+                                "history_days",
+                                "season_factor",
+                                "version"
+                              ]
+                            },
+                            "computed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "candidates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "distance_km": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "approximate": {
+                                    "type": "boolean"
+                                  },
+                                  "spare": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "eligible": {
+                                    "type": "boolean"
+                                  },
+                                  "reason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "INACTIVE",
+                                          "IN_ACTIVE_CAMPAIGN_AREA",
+                                          "NO_LOCATION",
+                                          "NO_SPARE"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "available": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "incoming": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "demand": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "min": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "keep": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  },
+                                  "free_after_transfer": {
+                                    "type": "string",
+                                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "distance_km",
+                                  "approximate",
+                                  "spare",
+                                  "eligible",
+                                  "reason",
+                                  "available",
+                                  "incoming",
+                                  "demand",
+                                  "min",
+                                  "keep",
+                                  "free_after_transfer"
+                                ]
+                              }
+                            },
+                            "chosen_source_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "transfer_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "drive_qty": {
+                              "type": "string",
+                              "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                            },
+                            "approved": {
+                              "type": "object",
+                              "properties": {
+                                "source_warehouse_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "transfer_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "drive_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                }
+                              },
+                              "required": [
+                                "source_warehouse_id",
+                                "transfer_qty",
+                                "drive_qty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "pledges",
+                            "transfers",
+                            "incoming",
+                            "demand",
+                            "amc_total",
+                            "min",
+                            "max",
+                            "stock_position",
+                            "quantity",
+                            "urgent",
+                            "buffer",
+                            "has_history",
+                            "in_season",
+                            "factor",
+                            "parameters",
+                            "computed_at",
+                            "candidates",
+                            "chosen_source_id",
+                            "transfer_qty",
+                            "drive_qty"
+                          ]
                         },
                         {
                           "type": "null"
@@ -18405,6 +19511,8 @@
                     "reasons",
                     "draft",
                     "drive_id",
+                    "transfer_id",
+                    "plan",
                     "dismissed_reason",
                     "dismissed_until",
                     "computed_at",
@@ -24017,6 +25125,17 @@
                           "unread": {
                             "type": "boolean"
                           },
+                          "supply_gap_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid"
@@ -24530,6 +25649,17 @@
                     "unread": {
                       "type": "boolean"
                     },
+                    "supply_gap_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid"
@@ -25027,6 +26157,17 @@
                     "unread": {
                       "type": "boolean"
                     },
+                    "supply_gap_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid"
@@ -25487,6 +26628,17 @@
                     },
                     "unread": {
                       "type": "boolean"
+                    },
+                    "supply_gap_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "id": {
                       "type": "string",
@@ -26513,6 +27665,1105 @@
             }
           }
         }
+      }
+    },
+    "/supply-gaps/{id}/approve": {
+      "post": {
+        "operationId": "logisticsSupplyGapsApprove",
+        "summary": "SupplyGapsController.approve",
+        "description": "Requires SYSTEM SUPPLY_GAP_MANAGE. If the inventory or selected source changed, a 409 SUPPLY_GAP_STALE response includes the refreshed proposal in details.gap.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response projection; see the source API specification for visibility and pagination rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gap": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OPEN",
+                            "ACCEPTED",
+                            "DISMISSED",
+                            "EXPIRED"
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "YELLOW",
+                            "RED"
+                          ]
+                        },
+                        "warehouse_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "warehouse_name": {
+                          "type": "string"
+                        },
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "item_name": {
+                          "type": "string"
+                        },
+                        "unit_code": {
+                          "type": "string"
+                        },
+                        "scale": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        },
+                        "demand": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "supply": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "pledged": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "gap_qty": {
+                          "type": "string",
+                          "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                        },
+                        "forecast_demand": {
+                          "type": "string",
+                          "description": "ESTIMATED demand, shown for information only. Never part of demand or gap_qty."
+                        },
+                        "campaign_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "backup_warehouse_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "reason_codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        },
+                        "draft": {
+                          "type": "object",
+                          "description": "Prefilled donation drive and legacy drive-only input."
+                        },
+                        "drive_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "transfer_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "available": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "pledges": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "transfers": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "incoming": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "demand": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "amc_total": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "min": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "max": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "stock_position": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "urgent": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "buffer": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "has_history": {
+                                  "type": "boolean"
+                                },
+                                "in_season": {
+                                  "type": "boolean"
+                                },
+                                "factor": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "parameters": {
+                                  "type": "object",
+                                  "properties": {
+                                    "min_days": {
+                                      "type": "integer"
+                                    },
+                                    "max_days": {
+                                      "type": "integer"
+                                    },
+                                    "history_days": {
+                                      "type": "integer",
+                                      "const": 30
+                                    },
+                                    "season_factor": {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    "version": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "min_days",
+                                    "max_days",
+                                    "history_days",
+                                    "season_factor",
+                                    "version"
+                                  ]
+                                },
+                                "computed_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "candidates": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "distance_km": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "approximate": {
+                                        "type": "boolean"
+                                      },
+                                      "spare": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "eligible": {
+                                        "type": "boolean"
+                                      },
+                                      "reason": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "INACTIVE",
+                                              "IN_ACTIVE_CAMPAIGN_AREA",
+                                              "NO_LOCATION",
+                                              "NO_SPARE"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "available": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "incoming": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "demand": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "min": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "keep": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      },
+                                      "free_after_transfer": {
+                                        "type": "string",
+                                        "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "distance_km",
+                                      "approximate",
+                                      "spare",
+                                      "eligible",
+                                      "reason",
+                                      "available",
+                                      "incoming",
+                                      "demand",
+                                      "min",
+                                      "keep",
+                                      "free_after_transfer"
+                                    ]
+                                  }
+                                },
+                                "chosen_source_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "transfer_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "drive_qty": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "approved": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source_warehouse_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "transfer_qty": {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    },
+                                    "drive_qty": {
+                                      "type": "string",
+                                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                    }
+                                  },
+                                  "required": [
+                                    "source_warehouse_id",
+                                    "transfer_qty",
+                                    "drive_qty"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "available",
+                                "pledges",
+                                "transfers",
+                                "incoming",
+                                "demand",
+                                "amc_total",
+                                "min",
+                                "max",
+                                "stock_position",
+                                "quantity",
+                                "urgent",
+                                "buffer",
+                                "has_history",
+                                "in_season",
+                                "factor",
+                                "parameters",
+                                "computed_at",
+                                "candidates",
+                                "chosen_source_id",
+                                "transfer_qty",
+                                "drive_qty"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "dismissed_reason": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "dismissed_until": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "computed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "severity",
+                        "warehouse_id",
+                        "warehouse_name",
+                        "item_id",
+                        "item_name",
+                        "unit_code",
+                        "scale",
+                        "demand",
+                        "supply",
+                        "pledged",
+                        "gap_qty",
+                        "forecast_demand",
+                        "campaign_ids",
+                        "backup_warehouse_ids",
+                        "reason_codes",
+                        "reasons",
+                        "draft",
+                        "drive_id",
+                        "transfer_id",
+                        "plan",
+                        "dismissed_reason",
+                        "dismissed_until",
+                        "computed_at",
+                        "version",
+                        "created_at",
+                        "updated_at"
+                      ]
+                    },
+                    "transfer_code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "drive_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "gap",
+                    "transfer_code",
+                    "drive_id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "summary": "VALIDATION_FAILED",
+                    "value": {
+                      "code": "VALIDATION_FAILED",
+                      "message": "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại các trường được đánh dấu.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "QUANTITY_SCALE_INVALID": {
+                    "summary": "QUANTITY_SCALE_INVALID",
+                    "value": {
+                      "code": "QUANTITY_SCALE_INVALID",
+                      "message": "Số lượng có quá nhiều chữ số thập phân so với đơn vị tính.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "NOT_FOUND": {
+                    "summary": "NOT_FOUND",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "message": "Không tìm thấy dữ liệu yêu cầu.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "SUPPLY_GAP_STALE": {
+                    "summary": "SUPPLY_GAP_STALE",
+                    "value": {
+                      "code": "SUPPLY_GAP_STALE",
+                      "message": "Số liệu đã thay đổi, vui lòng xem lại đề xuất.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SUPPLY_GAP_NOT_OPEN": {
+                    "summary": "SUPPLY_GAP_NOT_OPEN",
+                    "value": {
+                      "code": "SUPPLY_GAP_NOT_OPEN",
+                      "message": "Đề xuất này không còn ở trạng thái chờ xử lý. Vui lòng tải lại danh sách.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SUPPLY_GAP_WARNING_ONLY": {
+                    "summary": "SUPPLY_GAP_WARNING_ONLY",
+                    "value": {
+                      "code": "SUPPLY_GAP_WARNING_ONLY",
+                      "message": "Cảnh báo này chưa có phương án bổ sung phù hợp để duyệt.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CAMPAIGN_NOT_ACTIVE": {
+                    "summary": "CAMPAIGN_NOT_ACTIVE",
+                    "value": {
+                      "code": "CAMPAIGN_NOT_ACTIVE",
+                      "message": "Chiến dịch hiện không hoạt động.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "RESPONSE_UNAVAILABLE": {
+                    "summary": "RESPONSE_UNAVAILABLE",
+                    "value": {
+                      "code": "RESPONSE_UNAVAILABLE",
+                      "message": "Dịch vụ tiếp nhận và điều phối tạm thời không khả dụng. Vui lòng thử lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/supply-gaps/supply-gaps.controller.ts#SupplyGapsController.approve",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                  },
+                  "source_warehouse_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "transfer_quantity": {
+                    "type": "string",
+                    "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                  },
+                  "drive": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "opens_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "closes_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/supply-gaps/parameters": {
+      "get": {
+        "operationId": "logisticsSupplyGapsParameters",
+        "summary": "SupplyGapsController.parameters",
+        "description": "Route exported from backend/apps/logistics/src/supply-gaps/supply-gaps.controller.ts#SupplyGapsController.parameters. Detailed request, response, and error contract: docs/backend/04-logistics-api.md. This export does not infer payload schemas.",
+        "responses": {
+          "200": {
+            "description": "Documented response projection; see the source API specification for visibility and pagination rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "min_days": {
+                      "type": "integer"
+                    },
+                    "max_days": {
+                      "type": "integer"
+                    },
+                    "history_days": {
+                      "type": "integer",
+                      "const": 30
+                    },
+                    "season_factor": {
+                      "type": "string",
+                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "updated_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "min_days",
+                    "max_days",
+                    "history_days",
+                    "season_factor",
+                    "version",
+                    "updated_by",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/supply-gaps/supply-gaps.controller.ts#SupplyGapsController.parameters",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "logisticsSupplyGapsUpdateParameters",
+        "summary": "SupplyGapsController.updateParameters",
+        "description": "Requires SYSTEM SUPPLY_GAP_MANAGE. The minimum must be below the maximum and the 30-day history window is fixed.",
+        "responses": {
+          "200": {
+            "description": "Documented response projection; see the source API specification for visibility and pagination rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "min_days": {
+                      "type": "integer"
+                    },
+                    "max_days": {
+                      "type": "integer"
+                    },
+                    "history_days": {
+                      "type": "integer",
+                      "const": 30
+                    },
+                    "season_factor": {
+                      "type": "string",
+                      "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "updated_by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_by_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "min_days",
+                    "max_days",
+                    "history_days",
+                    "season_factor",
+                    "version",
+                    "updated_by",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "summary": "VALIDATION_FAILED",
+                    "value": {
+                      "code": "VALIDATION_FAILED",
+                      "message": "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại các trường được đánh dấu.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "CSRF_INVALID": {
+                    "summary": "CSRF_INVALID",
+                    "value": {
+                      "code": "CSRF_INVALID",
+                      "message": "Yêu cầu không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "VERSION_CONFLICT": {
+                    "summary": "VERSION_CONFLICT",
+                    "value": {
+                      "code": "VERSION_CONFLICT",
+                      "message": "Dữ liệu đã được cập nhật. Vui lòng tải lại trước khi tiếp tục.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/supply-gaps/supply-gaps.controller.ts#SupplyGapsController.updateParameters",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": [],
+            "CsrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "min_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 89
+                  },
+                  "max_days": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 90
+                  },
+                  "season_factor": {
+                    "type": "string",
+                    "pattern": "^(?:[12]([.][0-9]{1,2})?|3(?:[.]0{1,2})?)$"
+                  }
+                },
+                "required": [
+                  "expected_version",
+                  "min_days",
+                  "max_days",
+                  "season_factor"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     }
   },

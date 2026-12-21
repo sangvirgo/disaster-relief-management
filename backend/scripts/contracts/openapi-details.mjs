@@ -720,7 +720,7 @@ const transferActions = ['source', 'decline', 'issue', 'assign', 'accept', 'reje
 const transferNullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 const transferView = object({
   group_code: text, split_count: integer(),
-  unread: boolean(),
+  unread: boolean(), supply_gap_id: transferNullable(id),
   id, code: text, qr_path: text, version, status: { type: 'string', enum: transferStatuses },
   actions: array({ type: 'string', enum: transferActions }),
   destination_warehouse_id: id, destination_name: text, source_warehouse_id: transferNullable(id), source_name: transferNullable(text),
@@ -802,6 +802,21 @@ const logisticsDetails = {
   logisticsSupplyRequestsQueue: {
     description: 'Warehouse queue for SUPPLY_REQUEST_HANDOVER: team name and reserved goods only. Never returns the SOS, mission, request, people, location or pickup code. READY rows are oldest first; other statuses newest first.',
   },
+  logisticsSupplyGapsApprove: {
+    description: 'Requires SYSTEM SUPPLY_GAP_MANAGE. If the inventory or selected source changed, a 409 SUPPLY_GAP_STALE response includes the refreshed proposal in details.gap.',
+    parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+    request: request(versionBody({
+    quantity, source_warehouse_id: id, transfer_quantity: quantity,
+    drive: object({ title: text, description: { type: ['string', 'null'] }, opens_at: dateTime, closes_at: dateTime }),
+  })) },
+  logisticsSupplyGapsUpdateParameters: {
+    description: 'Requires SYSTEM SUPPLY_GAP_MANAGE. The minimum must be below the maximum and the 30-day history window is fixed.',
+    parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+    request: request(object({
+    expected_version: version, min_days: { type: 'integer', minimum: 1, maximum: 89 },
+    max_days: { type: 'integer', minimum: 2, maximum: 90 },
+    season_factor: { type: 'string', pattern: '^(?:[12]([.][0-9]{1,2})?|3(?:[.]0{1,2})?)$' },
+  }, ['expected_version', 'min_days', 'max_days', 'season_factor'])) },
   logisticsSupplyGapsAccept: { request: request(object({ expected_version: version, overrides: object({ title: text, description: { anyOf: [text, { type: 'null' }] }, items: item({ item_id: id, target_quantity: quantity, acceptance_note: text }, ['item_id', 'target_quantity']), opens_at: dateTime, closes_at: dateTime }) }, ['expected_version'])) },
   logisticsSupplyGapsDismiss: { request: request(object({ expected_version: version, reason: { type: 'string', minLength: 1, maxLength: 500 }, dismissed_days: { type: 'integer', minimum: 1, maximum: 90 } }, ['expected_version', 'reason'])) },
   logisticsStockOpening: { request: request(object({ warehouse_id: id, lines: item({ item_id: id, quantity }, ['item_id', 'quantity']), note: text }, ['warehouse_id', 'lines', 'note'])) },
@@ -1034,6 +1049,26 @@ const campaignWarehouseViewSchema = object({
   proposed_primary_warehouse_id: { ...nullableValue(id), description: 'Non-persisted proposal; present only when no PRIMARY is stored.' },
   generated_at: dateTime,
 }, ['campaign_id', 'campaign_status', 'assignment_version', 'area', 'primary', 'warehouses', 'flags', 'generated_at']);
+const parameterFields = { min_days: integer(), max_days: integer(), history_days: { type: 'integer', const: 30 }, season_factor: quantity, version };
+const replenishmentParameters = object({
+  ...parameterFields, updated_by: nullableValue(id), updated_at: dateTime, updated_by_name: nullableValue(text),
+}, [...Object.keys(parameterFields), 'updated_by', 'updated_at']);
+const replenishmentCandidateFields = {
+  id, name: text, distance_km: nullableValue({ type: 'number' }), approximate: boolean(), spare: quantity,
+  eligible: boolean(), reason: nullableValue({ type: 'string', enum: ['INACTIVE', 'IN_ACTIVE_CAMPAIGN_AREA', 'NO_LOCATION', 'NO_SPARE'] }),
+  available: quantity, incoming: quantity, demand: quantity, min: quantity, keep: quantity, free_after_transfer: quantity,
+};
+const replenishmentSplit = { source_warehouse_id: nullableValue(id), transfer_qty: quantity, drive_qty: quantity };
+const replenishmentPlanFields = {
+  available: quantity, pledges: quantity, transfers: quantity, incoming: quantity, demand: quantity,
+  amc_total: quantity, min: quantity, max: quantity, stock_position: quantity, quantity, urgent: quantity, buffer: quantity,
+  has_history: boolean(), in_season: boolean(), factor: quantity, parameters: object(parameterFields, Object.keys(parameterFields)),
+  computed_at: dateTime, candidates: array(object(replenishmentCandidateFields, Object.keys(replenishmentCandidateFields))),
+  chosen_source_id: nullableValue(id), transfer_qty: quantity, drive_qty: quantity,
+};
+const replenishmentPlan = object({
+  ...replenishmentPlanFields, approved: object(replenishmentSplit, Object.keys(replenishmentSplit)),
+}, Object.keys(replenishmentPlanFields));
 const supplyGapViewSchema = object({
   id,
   status: { type: 'string', enum: ['OPEN', 'ACCEPTED', 'DISMISSED', 'EXPIRED'] },
@@ -1044,10 +1079,10 @@ const supplyGapViewSchema = object({
   forecast_demand: { ...quantity, description: 'ESTIMATED demand, shown for information only. Never part of demand or gap_qty.' },
   campaign_ids: array(id), backup_warehouse_ids: array(id), reason_codes: array({ type: 'string' }),
   reasons: array(object({ code: text, message: text }, ['code', 'message'])),
-  draft: { type: 'object', description: 'Suggested donation drive for RED gaps; empty object for YELLOW warnings.' },
-  drive_id: nullableValue(id), dismissed_reason: nullableValue(text), dismissed_until: nullableValue(dateTime),
+  draft: { type: 'object', description: 'Prefilled donation drive and legacy drive-only input.' },
+  drive_id: nullableValue(id), transfer_id: nullableValue(id), plan: nullableValue(replenishmentPlan), dismissed_reason: nullableValue(text), dismissed_until: nullableValue(dateTime),
   computed_at: dateTime, version: integer(), created_at: dateTime, updated_at: dateTime,
-}, ['id', 'status', 'severity', 'warehouse_id', 'warehouse_name', 'item_id', 'item_name', 'unit_code', 'scale', 'demand', 'supply', 'pledged', 'gap_qty', 'forecast_demand', 'campaign_ids', 'backup_warehouse_ids', 'reason_codes', 'reasons', 'draft', 'drive_id', 'dismissed_reason', 'dismissed_until', 'computed_at', 'version', 'created_at', 'updated_at']);
+}, ['id', 'status', 'severity', 'warehouse_id', 'warehouse_name', 'item_id', 'item_name', 'unit_code', 'scale', 'demand', 'supply', 'pledged', 'gap_qty', 'forecast_demand', 'campaign_ids', 'backup_warehouse_ids', 'reason_codes', 'reasons', 'draft', 'drive_id', 'transfer_id', 'plan', 'dismissed_reason', 'dismissed_until', 'computed_at', 'version', 'created_at', 'updated_at']);
 const receiptLineSchema = object({
   item_id: id, item_name: text, unit_code: text, unit_name: text, declared_quantity: nullableValue(quantity),
   counted_quantity: quantity, accepted_quantity: quantity, held_quantity: quantity, rejected_quantity: quantity,
@@ -1165,6 +1200,11 @@ const sharedLogisticsResponses = {
   logisticsSupplyRequestsRequestReturn: supplyReturnViewSchema,
   logisticsSupplyRequestsConfirmReturn: supplyReturnViewSchema,
   logisticsSupplyRequestsCancel: { anyOf: [supplyTeamViewSchema, supplyQueueViewSchema], description: 'Team view for the team or coordinator; queue view for warehouse staff.' },
+  logisticsSupplyGapsParameters: replenishmentParameters,
+  logisticsSupplyGapsUpdateParameters: replenishmentParameters,
+  logisticsSupplyGapsApprove: object({
+    gap: supplyGapViewSchema, transfer_code: nullableValue(text), drive_id: nullableValue(id),
+  }, ['gap', 'transfer_code', 'drive_id']),
   logisticsSupplyGapsAccept: supplyGapViewSchema,
   logisticsSupplyGapsDismiss: supplyGapViewSchema,
   logisticsDonationsTrack: object({
@@ -1418,6 +1458,8 @@ const routeErrorCodes = {
   logisticsSupplyRequestsCreate: ['QUANTITY_OVER_LIMIT', 'EXTERNAL_TEAM_SELF_SUPPLIED', 'VALIDATION_FAILED', 'QUANTITY_SCALE_INVALID', 'SUPPLY_DUPLICATE_ITEM', 'SUPPLY_MISSION_NOT_FOUND', 'SUPPLY_MISSION_NOT_ACTIVE', 'SUPPLY_REQUEST_EXISTS', 'SUPPLY_NO_STOCK', 'SUPPLY_CODE_BUSY', 'ITEM_NOT_ACTIVE', 'INSUFFICIENT_STOCK', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'REQUEST_NOT_VERIFIED', 'PENDING_SUPPLEMENT_REVIEW', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsHandOver: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_REQUEST_EXPIRED', 'SUPPLY_CODE_MISMATCH', 'SUPPLY_NOTHING_TO_HAND_OVER', 'CYCLE_FROZEN', 'CYCLE_SEALED', 'INSUFFICIENT_STOCK', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
   logisticsSupplyRequestsCancel: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID', 'SUPPLY_MISSION_NOT_FOUND', 'RESPONSE_UNAVAILABLE', 'FORBIDDEN', 'IDEMPOTENCY_KEY_INVALID'],
+  logisticsSupplyGapsApprove: ['VALIDATION_FAILED', 'NOT_FOUND', 'SUPPLY_GAP_STALE', 'SUPPLY_GAP_NOT_OPEN', 'SUPPLY_GAP_WARNING_ONLY', 'QUANTITY_SCALE_INVALID', 'CAMPAIGN_NOT_ACTIVE', 'RESPONSE_UNAVAILABLE'],
+  logisticsSupplyGapsUpdateParameters: ['VALIDATION_FAILED', 'VERSION_CONFLICT'],
   logisticsSupplyGapsAccept: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'SUPPLY_GAP_NOT_OPEN', 'SUPPLY_GAP_WARNING_ONLY', 'QUANTITY_SCALE_INVALID', 'CAMPAIGN_NOT_ACTIVE', 'RESPONSE_UNAVAILABLE'],
   logisticsSupplyGapsDismiss: ['VALIDATION_FAILED', 'NOT_FOUND', 'VERSION_CONFLICT', 'SUPPLY_GAP_NOT_OPEN'],
   logisticsDrivesPatch: ['DRIVE_LOCATION_OUTSIDE_AREA', 'QUANTITY_SCALE_INVALID', 'CAMPAIGN_NOT_ACTIVE', 'VALIDATION_FAILED', 'RESPONSE_UNAVAILABLE', 'VERSION_CONFLICT', 'STATE_TRANSITION_INVALID'],

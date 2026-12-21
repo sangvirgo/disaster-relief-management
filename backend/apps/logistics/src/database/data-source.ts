@@ -31,6 +31,7 @@ import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPubli
 import { TransferGroups1797920000000 } from './migrations/TransferGroups1797920000000';
 import { AddTransfers1797900000000 } from './migrations/AddTransfers1797900000000';
 import { TransferReadState1797910000000 } from './migrations/TransferReadState1797910000000';
+import { AddReplenishmentProposals1797930000000 } from "./migrations/AddReplenishmentProposals1797930000000";
 import { AddDisputeRecount1796860800000 } from './migrations/AddDisputeRecount1796860800000';
 
 export default new DataSource(postgresOptions([AllowResolverSelfRecount1797372800000, AllowSinglePersonReceiptPosting1797286400000, GenericCatalogNorms1796947200000,AddRoutedSupplyDelivery1796688000000, GroupRoutedSupplyByMission1796774400000,
@@ -59,4 +60,5 @@ export default new DataSource(postgresOptions([AllowResolverSelfRecount179737280
   AddTransfers1797900000000,
   TransferReadState1797910000000,
   TransferGroups1797920000000,
+  AddReplenishmentProposals1797930000000,
 ], 'logistics'));

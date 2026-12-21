@@ -71,6 +71,7 @@ export type Transfer = {
   code: string;
   qr_path: string;
   version: number;
+  supply_gap_id?: string | null;
   status: string;
   source_name?: string;
   destination_name: string;
@@ -84,12 +85,15 @@ export type Transfer = {
   actions: string[];
   lines: Line[];
 };
-export function amount(raw: string, scale: number, allowZero = false) {
+export function amount(raw: string, scale: number, allowZero = false, proposal = false) {
   const value = raw.trim().replace(',', '.');
-  if (!/^\d+(?:\.\d+)?$/.test(value) || Number(value) > 9999 || (!allowZero && Number(value) === 0))
-    return null;
-  if ((value.split('.')[1] || '').replace(/0+$/, '').length > scale) return null;
-  return String(Number(value));
+  if (!/^\d{1,15}(?:\.\d+)?$/.test(value)) return null;
+  const [whole, fractional = ''] = value.split('.');
+  const fraction = fractional.replace(/0+$/, '');
+  const integer = BigInt(whole);
+  if (fraction.length > scale || (!allowZero && integer === 0n && !fraction)
+    || (!proposal && (integer > 9999n || (integer === 9999n && fraction)))) return null;
+  return fraction ? `${integer}.${fraction}` : String(integer);
 }
 export const format = (value: string | null | undefined) =>
   value == null ? '—' : Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 6 });

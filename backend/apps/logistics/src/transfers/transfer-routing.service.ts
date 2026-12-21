@@ -1,3 +1,5 @@
+import { loadWarehouseInput, readReplenishmentParameters } from '../supply-gaps/replenishment-input';
+import { calculateWarehouseGaps } from '../supply-gaps/supply-gap.calculator';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -19,8 +21,8 @@ type Warehouse = {
   affected: boolean;
   stock: Record<string, string>;
   mapped: boolean;
-  coords: string;
-  destination: string;
+  coords: string | null;
+  destination: string | null;
 };
 
 type Demand = { item_id: string; quantity: string };
@@ -53,7 +55,6 @@ export function rankSources(rows: Warehouse[], road: Map<string, number>, lines:
     .sort(
       (a, b) =>
         Number(b.eligible) - Number(a.eligible) ||
-        Number(a.approximate) - Number(b.approximate) ||
         (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) ||
         a.id.localeCompare(b.id),
     );
@@ -78,8 +79,9 @@ export class TransferRoutingService {
   ) {}
 
   async sources(destinationId: string, lines: Demand[], manager?: EntityManager) {
+    const db = manager ?? this.db.manager;
     // Active campaign footprints are operational exclusion areas, not live weather polygons.
-    const rows: Warehouse[] = await (manager ?? this.db.manager).query(
+    const rows: Warehouse[] = await db.query(
       `SELECT w.id,w.name,
         ST_X(w.location::geometry)||','||ST_Y(w.location::geometry) coords,
         ST_X(d.location::geometry)||','||ST_Y(d.location::geometry) destination,
@@ -93,6 +95,24 @@ export class TransferRoutingService {
       WHERE w.status='ACTIVE' AND w.id<>d.id ORDER BY w.id`,
       [destinationId, lines.map(l=>l.item_id)],
     );
+    // A source gives only its spare stock: available minus its own unmet demand and its own max-min minimum level.
+    const policy = await readReplenishmentParameters(db);
+    const now = new Date();
+    const itemIds = lines.map(line => line.item_id);
+    for (const row of rows) {
+      if (!Object.keys(row.stock).length) continue;
+      const input = await loadWarehouseInput(db, row.id, policy, now, itemIds);
+      const { positions } = calculateWarehouseGaps(input);
+      const capped: Record<string, string> = {};
+      for (const [itemId, available] of Object.entries(row.stock)) {
+        const scale = input.items.find(item => item.item_id === itemId)?.scale ?? 3;
+        const spare = positions.get(itemId)?.spare ?? quantityUnits(available, scale);
+        const free = quantityUnits(available, scale);
+        const give = spare < free ? spare : free;
+        if (give > 0n) capped[itemId] = decimalFromUnits(give, scale);
+      }
+      row.stock = capped;
+    }
     const candidates = rows.filter(r => r.mapped && Object.keys(r.stock).length && !r.affected && r.destination);
     return rankSources(rows, await this.distances(candidates), lines);
   }

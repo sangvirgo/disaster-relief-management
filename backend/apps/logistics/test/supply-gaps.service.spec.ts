@@ -1,5 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { Request } from 'express';
+import { DEFAULT_POLICY, type SourceLocation } from '../src/supply-gaps/replenishment';
+import type { ReplenishmentPlan } from '../src/supply-gaps/replenishment-input';
+import { loadErrorCatalog } from '@c48/technical/errors/error-catalog';
 import { AppError } from '@c48/technical/errors/errors';
 import { SupplyGapsService } from '../src/supply-gaps/supply-gaps.service';
 import { SupplyGapQueriesService } from '../src/supply-gaps/supply-gap-queries.service';
@@ -29,6 +32,8 @@ interface GapRow {
   reason_codes: string[];
   draft: Record<string, unknown>;
   drive_id: string | null;
+  transfer_id?: string | null;
+  plan?: ReplenishmentPlan;
   dismissed_reason: string | null;
   dismissed_until: Date | null;
   version: number;
@@ -61,6 +66,9 @@ interface Scenario {
   pledges: Array<{ item_id: string; target_quantity: string; received: string }>;
   reevaluateCandidates: string[];
   warehouseIds: string[];
+  consumption?: string;
+  source?: SourceLocation;
+  sourceStock?: string;
 }
 
 function baseScenario(overrides: Partial<Scenario> = {}): Scenario {
@@ -116,18 +124,25 @@ class FakeDb {
       const rows = sql.includes('WHERE g.id=$3') ? this.rows.filter((row) => row.id === params[2]) : this.rows;
       return rows.map((row) => ({ ...row, forecast_demand: '0', cursor_created_at: '2026-11-18T01:00:00.000000Z' }));
     }
+    if (sql.includes('FROM replenishment_parameter WHERE id=1')) return [{ ...DEFAULT_POLICY, updated_by: null, updated_at: new Date() }];
+    if (sql.startsWith('SELECT warehouse_id FROM supply_gap')) return this.rows.filter(row => row.id === params[0]);
+    if (sql.includes('CROSS JOIN warehouse d')) return s.source ? [s.source] : [];
+    if (sql.includes('FROM stock_transfer_line l JOIN stock_transfer')) return [];
+    if (sql.includes('INSERT INTO stock_transfer (')) return [{ id: 'transfer-id' }];
+    if (sql.includes('INSERT INTO stock_transfer_line')) return [];
+    if (sql.includes('SELECT code FROM stock_transfer')) return [{ code: 'DC-000001' }];
     if (sql.includes('FOR UPDATE')) {
       const row = this.rows.find((candidate) => candidate.id === params[0]);
-      return row ? [{ id: row.id, warehouse_id: row.warehouse_id, item_id: row.item_id, status: row.status, severity: row.severity, version: row.version, draft: row.draft }] : [];
+      return row ? [{ id: row.id, warehouse_id: row.warehouse_id, item_id: row.item_id, status: row.status, severity: row.severity, version: row.version, draft: row.draft, plan: row.plan, reason_codes: row.reason_codes }] : [];
     }
     if (sql.includes('SELECT s.campaign_id FROM campaign_area_snapshot s')) return s.reevaluateCandidates.map((campaign_id) => ({ campaign_id }));
-    if (sql.includes('SELECT DISTINCT cw.warehouse_id')) return s.warehouseIds.map((warehouse_id) => ({ warehouse_id }));
-    if (sql.includes('SELECT status FROM warehouse')) return [{ status: s.warehouseStatus }];
-    if (sql.includes("cw.role='PRIMARY' AND s.status = ANY")) return s.primaries.map((campaign_id) => ({ campaign_id }));
-    if (sql.includes('SELECT DISTINCT c.campaign_id FROM supply_request s')) return s.shortfallCampaigns.map((campaign_id) => ({ campaign_id }));
-    if (sql.includes('fc.campaign_id, rn.item_id, rn.source')) return s.needs.map((need) => ({ ...need }));
-    if (sql.includes("cw.role='BACKUP'")) return s.backups.map((backup) => ({ ...backup }));
-    if (sql.includes('FROM stock_balance sb')) return s.stock.map((stock) => ({ ...stock }));
+    if (sql.includes("SELECT id AS warehouse_id FROM warehouse WHERE status='ACTIVE'")) return s.warehouseIds.map((warehouse_id) => ({ warehouse_id }));
+    if (sql.includes('SELECT status,ST_Y(')) return [{ status: s.warehouseStatus, lat: null, lon: null }];
+    if (sql.includes('WITH primary_campaign AS')) return params[0] === W ? s.needs.map(need => ({ ...need })) : [];
+    if (sql.includes('FROM stock_balance b JOIN item i')) return params[0] === W
+      ? s.stock.map(stock => ({ ...stock, name: 'Nước uống', scale: 0, consumption: s.consumption ?? '0' }))
+      : [{ warehouse_id: s.source?.id, item_id: WATER, on_hand: s.sourceStock ?? '0', reserved: '0',
+          name: 'Nước uống', scale: 0, consumption: '0' }];
     if (sql.includes('donation_delivery dd')) return s.pledges.map((pledge) => ({ ...pledge }));
     if (sql.includes("SELECT item_id, draft FROM supply_gap")) {
       return this.rows.filter((row) => row.warehouse_id === params[0] && row.status === 'OPEN').map((row) => ({ item_id: row.item_id, draft: row.draft }));
@@ -140,10 +155,10 @@ class FakeDb {
     }
     if (sql.includes('INSERT INTO supply_gap')) return [this.upsert(params)];
     if (sql.includes("SET status='EXPIRED'")) {
-      const [warehouseId, keep] = params as [string, string[]];
+      const [warehouseId, keep, onlyThese] = params as [string, string[], boolean];
       const expired: Array<{ id: string; severity: string }> = [];
       for (const row of this.rows) {
-        if (row.warehouse_id === warehouseId && row.status === 'OPEN' && !keep.includes(row.item_id)) {
+        if (row.warehouse_id === warehouseId && row.status === 'OPEN' && keep.includes(row.item_id) === onlyThese) {
           row.status = 'EXPIRED';
           row.version += 1;
           expired.push({ id: row.id, severity: row.severity });
@@ -152,10 +167,11 @@ class FakeDb {
       return expired;
     }
     if (sql.includes("SET status='ACCEPTED'")) {
-      const [id, driveId] = params as [string, string];
+      const [id, transferOrDrive, driveId] = params as [string, string, string?];
       const row = this.find(id);
       row.status = 'ACCEPTED';
-      row.drive_id = driveId;
+      row.drive_id = driveId === undefined ? transferOrDrive : driveId;
+      if (driveId !== undefined) row.transfer_id = transferOrDrive;
       row.version += 1;
       return [];
     }
@@ -177,17 +193,17 @@ class FakeDb {
 
   /** Mirrors ON CONFLICT (warehouse_id,item_id) WHERE status='OPEN': refresh in place, bump version only on change. */
   private upsert(params: unknown[]): { id: string; inserted: boolean } {
-    const [warehouseId, itemId, demand, supply, pledged, gap, severity, campaignIds, backupIds, reasonCodes, draftJson] = params as [
-      string, string, string, string, string, string, string, string[], string[], string[], string,
+    const [warehouseId, itemId, demand, supply, pledged, gap, severity, campaignIds, backupIds, reasonCodes, draftJson, planJson] = params as [
+      string, string, string, string, string, string, string, string[], string[], string[], string, string,
     ];
     const draft = JSON.parse(draftJson) as Record<string, unknown>;
     const existing = this.rows.find((row) => row.warehouse_id === warehouseId && row.item_id === itemId && row.status === 'OPEN');
-    const next = { demand, supply, pledged, gap_qty: gap, severity, campaign_ids: campaignIds, backup_warehouse_ids: backupIds, reason_codes: reasonCodes, draft };
+    const next = { demand, supply, pledged, gap_qty: gap, severity, campaign_ids: campaignIds, backup_warehouse_ids: backupIds, reason_codes: reasonCodes, draft, plan: JSON.parse(planJson) as ReplenishmentPlan };
     if (existing) {
       const changed = JSON.stringify([existing.demand, existing.supply, existing.pledged, existing.gap_qty, existing.severity,
-        existing.campaign_ids, existing.backup_warehouse_ids, existing.reason_codes, existing.draft])
+        existing.campaign_ids, existing.backup_warehouse_ids, existing.reason_codes, existing.draft, existing.plan])
         !== JSON.stringify([next.demand, next.supply, next.pledged, next.gap_qty, next.severity, next.campaign_ids,
-          next.backup_warehouse_ids, next.reason_codes, next.draft]);
+          next.backup_warehouse_ids, next.reason_codes, next.draft, next.plan]);
       if (changed) existing.version += 1;
       Object.assign(existing, next, { computed_at: new Date(), updated_at: new Date() });
       return { id: existing.id, inserted: false };
@@ -213,6 +229,7 @@ function fixtures(scenario: Scenario = baseScenario()) {
   let session = sessionFor('OPERATIONS_MANAGER');
   const sessions = { require: jest.fn(async () => session) };
   const drives = {
+    createInTransaction: jest.fn(async (_manager: unknown, _dto: unknown, _session: unknown, _context: unknown) => ({ id: DRIVE_ID })),
     create: jest.fn(async (_dto: unknown, _request: unknown) => ({ status: 201, value: { id: DRIVE_ID }, replay: false })),
   };
   const campaigns = { reevaluateCampaign: jest.fn(async (_campaignId: string, _reason?: string) => undefined) };
@@ -223,7 +240,7 @@ function fixtures(scenario: Scenario = baseScenario()) {
     }),
   };
   const service = new SupplyGapsService(
-    dataSource as never, idempotency as never, sessions as never, drives as never, campaigns as never,
+    dataSource as never, idempotency as never, sessions as never, drives as never, campaigns as never, {} as never,
   );
   const request = { idempotencyKey: KEY, headers: {} } as unknown as Request;
   return {
@@ -261,7 +278,7 @@ describe('SupplyGapsService.recompute', () => {
       intake_warehouse_id: W,
       campaign_id: CAMP_A,
       title: 'Quyên góp bổ sung Nước uống',
-      items: [{ item_id: WATER, target_quantity: '88' }],
+      items: [{ item_id: WATER, target_quantity: '80' }],
     });
     expect(db.audits.map((audit) => audit.action)).toEqual(['SUPPLY_GAP_OPENED']);
 
@@ -313,7 +330,7 @@ describe('SupplyGapsService.recompute', () => {
     const { db, service } = fixtures(scenario);
     await service.recompute();
     expect(db.rows[0]).toMatchObject({ campaign_ids: [CAMP_B, CAMP_A], demand: '120' });
-    expect(db.rows[0]?.draft).toMatchObject({ campaign_id: CAMP_B, items: [{ target_quantity: '132' }] });
+    expect(db.rows[0]?.draft).toMatchObject({ campaign_id: CAMP_B, items: [{ target_quantity: '120' }] });
     expect(db.rows[0]?.reason_codes).toContain('CAMPAIGN_CONTENTION');
   });
 
@@ -340,7 +357,7 @@ describe('SupplyGapsService.recompute', () => {
   it('does not throw when warehouse selection itself fails', async () => {
     const { service, dataSource } = fixtures();
     dataSource.query.mockImplementation(async (sql: string) => {
-      if (sql.includes('SELECT DISTINCT cw.warehouse_id')) throw new Error('connection reset');
+      if (sql.includes("SELECT id AS warehouse_id FROM warehouse WHERE status='ACTIVE'")) throw new Error('connection reset');
       return [];
     });
     await expect(service.recompute()).resolves.toEqual({ warehouses: 0, failed: 1 });
@@ -398,7 +415,7 @@ describe('SupplyGapsService.accept', () => {
       title: 'Quyên góp bổ sung Nước uống',
       intake_warehouse_id: W,
       campaign_id: CAMP_A,
-      items: [{ item_id: WATER, target_quantity: '88' }],
+      items: [{ item_id: WATER, target_quantity: '80' }],
     });
     expect(request).toBe(fx.request);
     expect(fx.db.find(gap.id)).toMatchObject({ status: 'ACCEPTED', drive_id: DRIVE_ID, version: 2 });
@@ -443,7 +460,7 @@ describe('SupplyGapsService.accept', () => {
   });
 
   it('refuses a YELLOW warning because it has no draft to accept', async () => {
-    const fx = fixtures(baseScenario({ stock: [{ warehouse_id: W, item_id: WATER, on_hand: '100.000', reserved: '0.000' }], needs: [
+    const fx = fixtures(baseScenario({ consumption: '100', stock: [{ warehouse_id: W, item_id: WATER, on_hand: '100.000', reserved: '0.000' }], needs: [
       { campaign_id: CAMP_A, item_id: WATER, source: 'DECLARED', requested: '85', committed: '0', item_name: 'Nước uống', scale: 0 },
     ] }));
     await fx.service.recompute();
@@ -525,7 +542,7 @@ describe('SupplyGapQueriesService', () => {
     expect(page).toMatchObject({ more: false, items: [expect.objectContaining({ id: gapId, severity: 'RED', demand: '100', gap_qty: '80' })] });
     const [item] = (page as { items: Array<{ reasons: Array<{ code: string; message: string }> }> }).items;
     expect(item?.reasons[0]).toMatchObject({ code: 'DEMAND_EXCEEDS_SUPPLY' });
-    expect(item?.reasons[0]?.message).toContain('tồn kho');
+    expect(item?.reasons[0]?.message).toContain('hàng đang về');
     await expect(queries.detail(gapId, fx.request)).resolves.toMatchObject({ id: gapId });
   });
 
@@ -534,5 +551,89 @@ describe('SupplyGapQueriesService', () => {
     const sessions = { require: jest.fn(async () => ({ userId: OPS_USER, grants: [{ role_code: 'OPERATIONS_MANAGER', scope_type: 'SYSTEM' }], identityHeaders: {} })) };
     const queries = new SupplyGapQueriesService(fx.dataSource as never, sessions as never);
     await expect(queries.list({ cursor: 'bm90LWEtY3Vyc29y' }, fx.request)).rejects.toMatchObject({ code: 'CURSOR_INVALID' });
+  });
+});
+
+describe('SupplyGapsService.approve', () => {
+  const source = { id: '22222222-2222-4222-8222-222222222222', name: 'Kho hỗ trợ', active: true,
+    mapped: true, affected: false, coords: null, destination: null, distance_km: 10 };
+
+  it('uses one transaction for a manager edit that produces a slip and a draft', async () => {
+    const fx = fixtures(baseScenario({ source, sourceStock: '60' }));
+    await fx.service.recompute(W);
+    const gap = fx.db.rows[0]!;
+    const result = await fx.service.approve(gap.id, { expected_version: 1, quantity: '50',
+      source_warehouse_id: source.id, transfer_quantity: '30', drive: { title: 'Nước sạch bổ sung' } }, fx.request);
+    expect(result.value).toMatchObject({ gap: { status: 'ACCEPTED' }, transfer_code: 'DC-000001', drive_id: DRIVE_ID });
+    expect(fx.drives.createInTransaction.mock.calls[0]?.[1]).toMatchObject({
+      title: 'Nước sạch bổ sung', items: [{ item_id: WATER, target_quantity: '20' }],
+    });
+    expect(fx.db.audits.at(-1)?.action).toBe('SUPPLY_GAP_APPROVED');
+  });
+
+  it('refreshes a plan when the chosen source spare changes, with the Vietnamese conflict', async () => {
+    const scenario = baseScenario({ source, sourceStock: '60' });
+    const fx = fixtures(scenario);
+    await fx.service.recompute(W);
+    scenario.sourceStock = '61';
+    await expect(fx.service.approve(fx.db.rows[0]!.id, { expected_version: 1 }, fx.request))
+      .rejects.toMatchObject({ status: 409, code: 'SUPPLY_GAP_STALE',
+        userMessage: 'Số liệu đã thay đổi, vui lòng xem lại đề xuất.',
+        details: { gap: { version: 2, plan: { transfer_qty: '61' } } } });
+    expect(fx.drives.createInTransaction).not.toHaveBeenCalled();
+  });
+
+  it('returns a refreshed expired row if other incoming supply covers the proposal', async () => {
+    const scenario = baseScenario({ source, sourceStock: '60' });
+    const fx = fixtures(scenario);
+    await fx.service.recompute(W);
+    scenario.pledges.push({ item_id: WATER, target_quantity: '100', received: '0' });
+    await expect(fx.service.approve(fx.db.rows[0]!.id, { expected_version: 1 }, fx.request))
+      .rejects.toMatchObject({ status: 409, code: 'SUPPLY_GAP_STALE', details: { gap: { status: 'EXPIRED' } } });
+    expect(fx.drives.createInTransaction).not.toHaveBeenCalled();
+  });
+
+  it('uses only a transfer when the chosen source covers the full quantity', async () => {
+    const fx = fixtures(baseScenario({ source, sourceStock: '100' }));
+    await fx.service.recompute(W);
+    const result = await fx.service.approve(fx.db.rows[0]!.id, { expected_version: 1 }, fx.request);
+    expect(result.value).toMatchObject({ gap: { status: 'ACCEPTED' }, transfer_code: 'DC-000001', drive_id: null });
+    expect(fx.drives.createInTransaction).not.toHaveBeenCalled();
+  });
+
+  it('provides local staff an explanation without other warehouse balances', async () => {
+    const fx = fixtures(baseScenario({ source, sourceStock: '60' }));
+    await fx.service.recompute(W);
+    const sessions = { require: async () => ({
+      userId: OPS_USER, grants: [{ role_code: 'WAREHOUSE_STAFF', scope_type: 'WAREHOUSE', warehouse_id: W }],
+    }) };
+    const queries = new SupplyGapQueriesService(fx.dataSource as never, sessions as never);
+    await expect(queries.detail(fx.db.rows[0]!.id, fx.request)).resolves.toMatchObject({
+      backup_warehouse_ids: [], plan: { chosen_source_id: null, candidates: [], transfer_qty: '60', drive_qty: '20' },
+    });
+  });
+
+  it('rejects excessive transfer edits with Vietnamese validation copy', async () => {
+    const fx = fixtures(baseScenario({ source, sourceStock: '60' }));
+    await fx.service.recompute(W);
+    await expect(fx.service.approve(fx.db.rows[0]!.id, { expected_version: 1, transfer_quantity: '61' }, fx.request))
+      .rejects.toMatchObject({ status: 400, code: 'VALIDATION_FAILED', userMessage: 'Số lượng hoặc kho nguồn không phù hợp với đề xuất.' });
+  });
+
+  it('rejects approval from a non-manager before starting a command', async () => {
+    const fx = fixtures();
+    fx.setRole('COORDINATOR');
+    await expect(fx.service.approve(GAP_ID, { expected_version: 1 }, fx.request))
+      .rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    expect(loadErrorCatalog().get('FORBIDDEN')).toMatchObject({ status: 403, message: expect.stringMatching(/quyền/u) });
+    expect(fx.db.sql).toEqual([]);
+  });
+});
+
+describe('SupplyGapsService.parameters', () => {
+  it('rejects a minimum greater than or equal to maximum with Vietnamese validation', async () => {
+    const fx = fixtures();
+    await expect(fx.service.updateParameters({ expected_version: 1, min_days: 14, max_days: 14, season_factor: '1.50' }, fx.request))
+      .rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400, userMessage: 'Số ngày tồn tối thiểu phải nhỏ hơn số ngày tồn tối đa.' });
   });
 });

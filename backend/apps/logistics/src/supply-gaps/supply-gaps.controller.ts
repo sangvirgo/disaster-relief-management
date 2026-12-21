@@ -1,10 +1,10 @@
 import {
-  Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, Res, UseInterceptors,
+  Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, Req, Res, UseInterceptors,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotency.interceptor';
 import { noStore, markIdempotentReplay as replay } from '@c48/technical/http/response-headers';
-import { AcceptSupplyGapDto, AddPrepareWarningDto, DismissSupplyGapDto, SupplyGapQueryDto } from './supply-gaps.dto';
+import { AcceptSupplyGapDto, AddPrepareWarningDto, ApproveSupplyGapDto, UpdateReplenishmentParametersDto, DismissSupplyGapDto, SupplyGapQueryDto } from './supply-gaps.dto';
 import { SupplyGapCommandRequest, SupplyGapsService } from './supply-gaps.service';
 import { SupplyGapQueriesService } from './supply-gap-queries.service';
 import { SupplyGapAdviceService } from './supply-gap-advice.service';
@@ -21,6 +21,22 @@ export class SupplyGapsController {
   list(@Query() query: SupplyGapQueryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.queries.list(query, request);
+  }
+
+  @Get('parameters')
+  parameters(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    return this.gaps.parameters(request);
+  }
+
+  @Put('parameters')
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async updateParameters(@Body() dto: UpdateReplenishmentParametersDto, @Req() request: SupplyGapCommandRequest,
+    @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    const result = await this.gaps.updateParameters(dto, request);
+    replay(response, result.replay);
+    return result.value;
   }
 
   @Get(':id')
@@ -50,6 +66,21 @@ export class SupplyGapsController {
   prepare(@Body() dto: AddPrepareWarningDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     return this.gaps.addPrepareWarning(dto, request);
+  }
+
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async approve(
+    @Param('id', new ParseUUIDPipe({ version: 'all' })) id: string,
+    @Body() dto: ApproveSupplyGapDto,
+    @Req() request: SupplyGapCommandRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.gaps.approve(id, dto, request);
+    replay(response, result.replay);
+    return result.value;
   }
 
   @Post(':id/accept')

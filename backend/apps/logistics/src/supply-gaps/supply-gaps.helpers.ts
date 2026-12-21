@@ -1,3 +1,4 @@
+import type { ReplenishmentPlan } from './replenishment-input';
 import { AppError } from '@c48/technical/errors/errors';
 import { hasPermission, Permission } from '@c48/identity-contracts/permissions';
 import type { AuthenticatedLogisticsSession } from '../auth/logistics-session.service';
@@ -37,7 +38,7 @@ export function supplyGapViewParams(): unknown[] {
 export const SUPPLY_GAP_VIEW_SQL = `
   SELECT g.id,g.status,g.severity,g.warehouse_id,w.name AS warehouse_name,g.item_id,i.name AS item_name,
          u.code AS unit_code,u.scale,g.demand::text AS demand,g.supply::text AS supply,g.pledged::text AS pledged,
-         g.gap_qty::text AS gap_qty,g.campaign_ids,g.backup_warehouse_ids,g.reason_codes,g.draft,g.drive_id,
+         g.gap_qty::text AS gap_qty,g.campaign_ids,g.backup_warehouse_ids,g.reason_codes,g.draft,g.drive_id,g.transfer_id,g.plan,
          g.dismissed_reason,g.dismissed_until,g.computed_at,g.version,g.created_at,g.updated_at,
          to_char(g.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
          (SELECT COALESCE(SUM(x.unmet),0)::text FROM (
@@ -73,6 +74,8 @@ export interface SupplyGapViewRow extends Record<string, unknown> {
   reason_codes: string[];
   draft: Record<string, unknown>;
   drive_id: string | null;
+  transfer_id: string | null;
+  plan: ReplenishmentPlan | null;
   dismissed_reason: string | null;
   dismissed_until: Date | string | null;
   computed_at: Date | string;
@@ -106,6 +109,8 @@ export function supplyGapView(row: SupplyGapViewRow): Record<string, unknown> {
     reasons: supplyGapReasonViews(row.reason_codes),
     draft: row.draft,
     drive_id: row.drive_id,
+    transfer_id: row.transfer_id ?? null,
+    plan: row.plan ? { ...row.plan, computed_at: iso(row.computed_at) } : null,
     dismissed_reason: row.dismissed_reason,
     dismissed_until: iso(row.dismissed_until),
     computed_at: iso(row.computed_at),
@@ -130,4 +135,13 @@ export async function readSupplyGap(
 
 export function assertSupplyGapOpen(status: string): void {
   if (status !== 'OPEN') throw new AppError('SUPPLY_GAP_NOT_OPEN', { status: 409 });
+}
+
+export function redactSupplyGap(gap: Record<string, unknown>): Record<string, unknown> {
+  const plan = gap.plan as (ReplenishmentPlan & { approved?: { source_warehouse_id: string | null } }) | null;
+  return {
+    ...gap, backup_warehouse_ids: [],
+    plan: plan ? { ...plan, candidates: [], chosen_source_id: null,
+      ...(plan.approved ? { approved: { ...plan.approved, source_warehouse_id: null } } : {}) } : null,
+  };
 }

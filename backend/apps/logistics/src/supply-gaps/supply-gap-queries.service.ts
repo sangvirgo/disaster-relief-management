@@ -8,7 +8,7 @@ import { decodeKeysetCursor, encodeKeysetCursor } from '@c48/technical/paginatio
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { SupplyGapQueryDto } from './supply-gaps.dto';
 import {
-  readSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_VIEW_SQL, SupplyGapViewRow, supplyGapView, supplyGapViewParams,
+  readSupplyGap, redactSupplyGap, requireSupplyGapPermission, SUPPLY_GAP_VIEW_SQL, SupplyGapViewRow, supplyGapView, supplyGapViewParams,
 } from './supply-gaps.helpers';
 import { searchPattern } from '@c48/technical/pagination/search';
 
@@ -67,7 +67,7 @@ export class SupplyGapQueriesService {
     const more = rows.length > limit;
     const last = page.at(-1);
     return {
-      items: page.map(row => local ? { ...supplyGapView(row), backup_warehouse_ids: [] } : supplyGapView(row)),
+      items: page.map(row => local ? redactSupplyGap(supplyGapView(row)) : supplyGapView(row)),
       more,
       ...(more && last ? { cursor: encodeKeysetCursor([last.cursor_created_at], last.id, filters) } : {}),
       generated_at: new Date().toISOString(),
@@ -80,6 +80,6 @@ export class SupplyGapQueriesService {
     if (!local) requireSupplyGapPermission(session, 'SUPPLY_GAP_VIEW');
     const gap = await readSupplyGap(this.dataSource, id);
     if (local && gap.warehouse_id !== local) throw new AppError('NOT_FOUND', { status: 404 });
-    return local ? { ...gap, backup_warehouse_ids: [] } : gap;
+    return local ? redactSupplyGap(gap) : gap;
   }
 }

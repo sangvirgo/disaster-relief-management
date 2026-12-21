@@ -6,7 +6,7 @@
  * NEED_ESTIMATE_CONFIRM generates estimated SOS goods needs and confirms or edits them (COORDINATOR; operations staff do not see SOS needs).
  * NEED_NORM_MANAGE reads and changes the per-person norm table; only OPERATIONS_MANAGER holds it, at system scope.
  * SUPPLY_GAP_VIEW reads supply-gap warnings across warehouses for operations managers or locally for warehouse staff.
- * SUPPLY_GAP_MANAGE accepts a suggested donation drive or dismisses a gap; only OPERATIONS_MANAGER holds it, at system scope.
+ * SUPPLY_GAP_MANAGE approves replenishment proposals, updates policy or dismisses a gap; only OPERATIONS_MANAGER holds it, at system scope.
  * SUPPLY_REQUEST_CREATE asks for goods for a mission and cancels an open request (user decision 2026-11-26). COORDINATOR holds
  * it to act on behalf of a team; a VOLUNTEER holds it too but may only act for a live mission of a team they belong to.
  * SUPPLY_REQUEST_HANDOVER reads the warehouse queue and hands goods over against the team's pickup code;

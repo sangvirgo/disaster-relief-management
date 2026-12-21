@@ -1,3 +1,4 @@
+import { reserveSupply } from './supply-reservation';
 import { allocateRouteStock } from './route-allocation';
 import { Injectable } from '@nestjs/common';
 import { assertNeedQuantityCap, type CapFacts } from '../needs/need-quantity-cap';
@@ -465,20 +466,7 @@ export class SupplyRequestsService {
           ? `${balance.warehouse} chỉ còn ${available} ${balance.unit} ${balance.name} sẵn sàng cấp, không đủ ${trimQuantity(balance.wanted)} ${balance.unit} đội yêu cầu. Hãy giảm số lượng hoặc báo điều phối chọn kho khác.`
           : 'Kho không còn đủ hàng sẵn sàng cấp cho yêu cầu này.' });
     }
-    const balanceId = balance.id;
-    const inserted = await manager.query(
-      `INSERT INTO commitment (relief_need_id,item_id,warehouse_id,quantity,created_by_user_id)
-       VALUES ($1,$2,$3,$4::numeric,$5) RETURNING id`,
-      [needId, itemId, warehouseId, quantity, actorId],
-    ) as Array<{ id: string }>;
-    const id = inserted[0]?.id;
-    if (!id) throw new AppError('INTERNAL_ERROR', { status: 500 });
-    await manager.query(
-      `INSERT INTO stock_movement (balance_id,movement_type,delta_on_hand,delta_reserved,commitment_id,operation_ref,actor_user_id)
-       VALUES ($1,'RESERVE',0,$2::numeric,$3,$4,$5)`,
-      [balanceId, quantity, id, `COMMITMENT_RESERVE:${id}`, actorId],
-    );
-    return id;
+    return reserveSupply(manager, { balanceId: balance.id, needId, itemId, warehouseId, quantity, actorId });
   }
 
   /**

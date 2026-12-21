@@ -66,6 +66,14 @@ export class LogisticsIdentityService implements OnModuleDestroy {
     return this.serviceTokens.get(audience);
   }
 
+  async displayName(userId: string): Promise<string | null> {
+    const token = await this.serviceTokens.get('identity');
+    const result = await this.client.post<{ items: Array<{ id: string; display_name: string }> }>(
+      '/api/v1/identity/internal/users:lookup', { ids: [userId] }, { headers: { authorization: `Bearer ${token}` } },
+    );
+    return result.status === 200 ? result.body?.items?.find(user => user.id === userId)?.display_name ?? null : null;
+  }
+
   onModuleDestroy(): void {
     this.client.close();
   }

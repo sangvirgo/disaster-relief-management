@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { DataSource, EntityManager } from 'typeorm';
 import { AppError } from '@c48/technical/errors/errors';
 import { canonicalRequestHash, IdempotencyService, IdempotentResult, ResourceRef } from '@c48/technical/idempotency/idempotency';
-import { assertQuantityCap } from '../common/quantity';
+import { assertQuantityCap, validateQuantity } from '../common/quantity';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { DriveItemDto, CreateDriveDto, PatchDriveDto, DriveReasonActionDto, DriveVersionActionDto } from './drives.dto';
 import { ResponseCampaign, LogisticsResponseCampaignClient } from '../integrations/response/response-campaign.client';
@@ -110,39 +110,52 @@ export class DrivesService {
     await this.findWarehouse(this.dataSource, dto.intake_warehouse_id);
     requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null, intake_warehouse_id: dto.campaign_id ? undefined : dto.intake_warehouse_id });
     const campaign = dto.campaign_id ? await this.activeCampaign(dto.campaign_id) : null;
-    const title = cleanDriveText(dto.title, true)!;
-    const description = cleanDriveText(dto.description);
-    const locationNote = cleanDriveText(dto.location_note);
-    if (dto.location) await this.assertInServiceArea(this.dataSource, dto.intake_warehouse_id, dto.location);
-    this.validateWindow(dto.opens_at ?? null, dto.closes_at ?? null);
-
     return this.idempotency.execute(this.dataSource, {
       scopeKey: `user:${session.userId}`,
       command: 'logistics.donation-drives.create',
       key: idempotencyKey(request),
       requestHash: canonicalRequestHash(dto),
       execute: async (manager) => {
-        await this.findWarehouse(manager, dto.intake_warehouse_id, true);
-        requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null, intake_warehouse_id: dto.campaign_id ? undefined : dto.intake_warehouse_id });
-        const items = await this.validateDriveItems(manager, dto.items);
-        const rows = await manager.query(
-          `INSERT INTO donation_drive
-             (intake_warehouse_id,campaign_id,campaign_status,campaign_status_at,title,description,opens_at,closes_at,location,location_note)
-           VALUES ($1,$2,$3,CASE WHEN $2::uuid IS NULL THEN NULL ELSE clock_timestamp() END,$4,$5,$6,$7,
-                   CASE WHEN $8::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($8,$9),4326)::geography END,$10)
-           RETURNING id`,
-          [dto.intake_warehouse_id, campaign?.id ?? null, campaign?.status ?? null,
-            title, description, dto.opens_at ?? null, dto.closes_at ?? null,
-            dto.location?.coordinates[0] ?? null, dto.location?.coordinates[1] ?? null, locationNote],
-        ) as Array<{ id: string }>;
-        const id = rows[0]!.id;
-        await this.insertDriveItems(manager, id, items);
-        const value = await readDrive(manager, id);
-        await writeAudit(manager, session.userId, 'DRIVE_CREATED', id, null, value);
+        const value = await this.createInTransaction(manager, dto, session, { campaign });
+        const id = String(value.id);
         return { status: 201, value, resource: { type: 'donation_drive', id } };
       },
       replay: (manager, resource) => this.replayDrive(manager, resource),
     });
+  }
+
+  /** Shared creation path for commands that already own a transaction and an idempotency record. */
+  async createInTransaction(manager: EntityManager, dto: CreateDriveDto, session: Awaited<ReturnType<LogisticsSessionService['require']>>,
+    context: { campaign: ResponseCampaign | null } | { replenishment: true }) {
+    await this.findWarehouse(manager, dto.intake_warehouse_id, true);
+    requireDrivePermission(session, 'DONATION_DRIVE_MANAGE', { campaign_id: dto.campaign_id ?? null, intake_warehouse_id: dto.campaign_id ? undefined : dto.intake_warehouse_id });
+    const fromReplenishment = 'replenishment' in context;
+    const campaign = fromReplenishment ? (dto.campaign_id ? await this.campaigns.getCampaign(dto.campaign_id) : null) : context.campaign;
+    if (campaign && campaign.status !== 'ACTIVE' && !(fromReplenishment && campaign.status === 'PAUSED')) {
+      throw new AppError('CAMPAIGN_NOT_ACTIVE', { status: 409 });
+    }
+    const title = cleanDriveText(dto.title, true)!;
+    const description = cleanDriveText(dto.description);
+    const locationNote = cleanDriveText(dto.location_note);
+    if (dto.location) await this.assertInServiceArea(manager, dto.intake_warehouse_id, dto.location);
+    this.validateWindow(dto.opens_at ?? null, dto.closes_at ?? null);
+
+    const items = await this.validateDriveItems(manager, dto.items, fromReplenishment);
+    const rows = await manager.query(
+      `INSERT INTO donation_drive
+         (intake_warehouse_id,campaign_id,campaign_status,campaign_status_at,title,description,opens_at,closes_at,location,location_note)
+       VALUES ($1,$2,$3,CASE WHEN $2::uuid IS NULL THEN NULL ELSE clock_timestamp() END,$4,$5,$6,$7,
+               CASE WHEN $8::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($8,$9),4326)::geography END,$10)
+       RETURNING id`,
+      [dto.intake_warehouse_id, campaign?.id ?? null, campaign?.status ?? null,
+        title, description, dto.opens_at ?? null, dto.closes_at ?? null,
+        dto.location?.coordinates[0] ?? null, dto.location?.coordinates[1] ?? null, locationNote],
+    ) as Array<{ id: string }>;
+    const id = rows[0]!.id;
+    await this.insertDriveItems(manager, id, items);
+    const value = await readDrive(manager, id);
+    await writeAudit(manager, session.userId, 'DRIVE_CREATED', id, null, value);
+    return value;
   }
 
   async patch(id: string, dto: PatchDriveDto, request: DriveCommandRequest): Promise<IdempotentResult<Record<string, unknown>>> {
@@ -278,7 +291,7 @@ export class DrivesService {
     }
   }
 
-  private async validateDriveItems(manager: Pick<EntityManager, 'query'>, items: DriveItemDto[]): Promise<DriveItemDto[]> {
+  private async validateDriveItems(manager: Pick<EntityManager, 'query'>, items: DriveItemDto[], fromReplenishment = false): Promise<DriveItemDto[]> {
     if (items.length > 50 || new Set(items.map((line) => line.item_id)).size !== items.length) {
       throw new AppError('VALIDATION_FAILED', { status: 400 });
     }
@@ -289,7 +302,11 @@ export class DrivesService {
     ) as Array<{ item_id: string; scale: number }>;
     if (rows.length !== items.length) throw new AppError('NOT_FOUND', { status: 404 });
     const scales = new Map(rows.map((row) => [row.item_id, row.scale]));
-    for (const line of items) assertQuantityCap(line.target_quantity, scales.get(line.item_id)!, 100000);
+    for (const line of items) {
+      const scale = scales.get(line.item_id)!;
+      if (fromReplenishment) validateQuantity(line.target_quantity, scale);
+      else assertQuantityCap(line.target_quantity, scale, 100000);
+    }
     return items;
   }
 

@@ -19,6 +19,7 @@ export interface Transfer {
   code: string;
   group_code: string;
   split_count: number;
+  supply_gap_id?: string | null;
   version: number;
   status: string;
   source_warehouse_id: string | null;
@@ -96,15 +97,15 @@ export function invalid(message: string): never {
   throw new AppError('VALIDATION_FAILED', { status: 400, userMessage: message });
 }
 
-export function count(value: string, scale: number, allowZero = false): bigint {
+export function count(value: string, scale: number, allowZero = false, proposal = false): bigint {
   const n = quantityUnits(validateQuantity(value, scale, { allowZero }), scale);
-  if (n > 9999n * 10n ** BigInt(scale)) invalid('Số lượng tối đa là 9.999 cho mỗi vật phẩm.');
+  if (!proposal && n > 9999n * 10n ** BigInt(scale)) invalid('Số lượng tối đa là 9.999 cho mỗi vật phẩm.');
   return n;
 }
 
-export function reconcile(line: Line, received: string, damaged: string) {
+export function reconcile(line: Line, received: string, damaged: string, proposal = false) {
   const scale = line.unit_scale;
-  const remaining = quantityUnits(line.issued_quantity!, scale) - count(received, scale, true) - count(damaged, scale, true);
+  const remaining = quantityUnits(line.issued_quantity!, scale) - count(received, scale, true, proposal) - count(damaged, scale, true, proposal);
   if (remaining < 0n) invalid('Tổng số hàng đạt và hư hỏng vượt số lượng xuất kho.');
   return { received_quantity: received, damaged_quantity: damaged, lost_quantity: decimalFromUnits(remaining, scale) };
 }

@@ -25,21 +25,23 @@ export class SupplyGapQueryDto {
 }
 
 /** Manager edits applied to the suggested draft before the existing drive rules validate it. */
-export class AcceptSupplyGapOverridesDto {
+export class SupplyGapDriveDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(200) @Matches(/\S/u)
   title?: string;
 
   @IsOptional() @IsString() @MaxLength(5000)
   description?: string | null;
 
-  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => DriveItemDto)
-  items?: DriveItemDto[];
-
   @IsOptional() @IsDateString({ strict: true })
   opens_at?: string;
 
   @IsOptional() @IsDateString({ strict: true })
   closes_at?: string;
+}
+
+export class AcceptSupplyGapOverridesDto extends SupplyGapDriveDto {
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => DriveItemDto)
+  items?: DriveItemDto[];
 }
 
 export class AcceptSupplyGapDto {
@@ -68,4 +70,35 @@ export class AddPrepareWarningDto {
 
   @IsUUID('all')
   item_id!: string;
+}
+
+export class ApproveSupplyGapDto {
+  @IsInt() @Min(1)
+  expected_version!: number;
+
+  @IsOptional() @IsString() @Matches(/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,3})?$/u)
+  quantity?: string;
+
+  @IsOptional() @IsUUID('all')
+  source_warehouse_id?: string;
+
+  @IsOptional() @IsString() @Matches(/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,3})?$/u)
+  transfer_quantity?: string;
+
+  @IsOptional() @ValidateNested() @Type(() => SupplyGapDriveDto)
+  drive?: SupplyGapDriveDto;
+}
+
+export class UpdateReplenishmentParametersDto {
+  @IsInt() @Min(1)
+  expected_version!: number;
+
+  @IsInt() @Min(1) @Max(89)
+  min_days!: number;
+
+  @IsInt() @Min(2) @Max(90)
+  max_days!: number;
+
+  @IsString() @Matches(/^(?:[12](\.[0-9]{1,2})?|3(?:\.0{1,2})?)$/u)
+  season_factor!: string;
 }

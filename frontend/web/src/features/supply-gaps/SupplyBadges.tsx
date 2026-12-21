@@ -120,7 +120,7 @@ export function SupplyGapWarningBadge({ user }: { user: Me }) {
             <p className="supply-warning__text">
               {top.warehouse_name} · {top.item_name}. {reasonText || 'Chưa có giải thích từ máy chủ.'}
             </p>
-            <p className="muted">Đang mở {summary.open} đề xuất. Quản lý vận hành sẽ quyết định việc quyên góp.</p>
+            <p className="muted">Đang mở {summary.open} đề xuất bổ sung.</p>
           </section>
         )}
         <Button type="button" variant="ghost" size="sm" onClick={refresh} disabled={loading} aria-label="Làm mới cảnh báo thiếu hàng">

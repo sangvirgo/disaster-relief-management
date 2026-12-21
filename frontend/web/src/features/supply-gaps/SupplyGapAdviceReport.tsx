@@ -93,7 +93,7 @@ export function SupplyGapAdviceReport({ advice, generatedAt, canManage, campaign
               {item.backups.map((backup) => <small key={backup.warehouse_id}>Kho dự phòng: {backup.name}, còn {quantity(backup.available)}</small>)}
             </td>
             <td><button type="button" className={accept ? 'button' : 'button secondary'} onClick={() => onOpenGap(item.gap_id, accept)}>
-              {accept ? 'Tạo đợt quyên góp' : 'Xem chi tiết'}</button></td>
+              {accept ? 'Xem đề xuất bổ sung' : 'Xem chi tiết'}</button></td>
           </tr>;
         })}</tbody>
       </ResponsiveTable>

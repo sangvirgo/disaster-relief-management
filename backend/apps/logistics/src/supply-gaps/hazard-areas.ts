@@ -57,7 +57,6 @@ export const HAZARD_AREAS: readonly HazardArea[] = [
 ];
 
 export const HISTORY_DAYS = 30;
-const SEASON_DEMAND_FACTOR = 1.5;
 const SOON_DAYS = 30;
 
 export function nearestArea(latitude: number, longitude: number): HazardArea {
@@ -81,7 +80,7 @@ export function floodSeason(basin: Basin, date: string): { label: string; active
 }
 
 /** Days the free stock lasts at the recent issue rate, raised in season. Null when nothing was issued recently. */
-export function daysOfStock(available: number, issued: number, inSeason: boolean): number | null {
+export function daysOfStock(available: number, issued: number, inSeason: boolean, seasonFactor: number): number | null {
   if (issued <= 0) return null;
-  return Math.floor(Math.max(0, available) / (issued / HISTORY_DAYS * (inSeason ? SEASON_DEMAND_FACTOR : 1)));
+  return Math.floor(Math.max(0, available) / (issued / HISTORY_DAYS * (inSeason ? seasonFactor : 1)));
 }

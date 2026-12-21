@@ -59,10 +59,10 @@ const gap = (overrides: Partial<SupplyGap>): SupplyGap => ({
 
 test('status, severity and need source map to Vietnamese labels and stable tones', () => {
   assert.equal(labelFor(supplyGapStatusLabels, 'OPEN', 'x'), 'Đang chờ xử lý');
-  assert.equal(labelFor(supplyGapStatusLabels, 'ACCEPTED', 'x'), 'Đã tạo đợt quyên góp');
+  assert.equal(labelFor(supplyGapStatusLabels, 'ACCEPTED', 'x'), 'Đã duyệt');
   assert.equal(labelFor(supplyGapStatusLabels, 'UNKNOWN_CODE', 'Chưa rõ trạng thái'), 'Chưa rõ trạng thái');
-  assert.equal(labelFor(severityLabels, 'RED', ''), 'Đỏ');
-  assert.equal(labelFor(severityLabels, 'YELLOW', ''), 'Vàng');
+  assert.equal(labelFor(severityLabels, 'RED', ''), 'Thiếu');
+  assert.equal(labelFor(severityLabels, 'YELLOW', ''), 'Sắp hết');
   assert.equal(severityTones.RED, 'danger');
   assert.equal(severityTones.YELLOW, 'warning');
   assert.equal(supplyGapStatusTones.ACCEPTED, 'success');

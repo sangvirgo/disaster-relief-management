@@ -1,4 +1,5 @@
 import { decimalFromUnits } from '../common/quantity';
+import { calculatePosition, DEFAULT_POLICY, positive, type ReplenishmentPolicy } from './replenishment';
 
 // Pure supply-gap arithmetic. All quantities are bigint units at the item's unit scale (never floats), so the same
 // item and unit are compared and nothing is summed across units. The I/O loader lives in supply-gaps.service.ts.
@@ -11,12 +12,6 @@ export type GapReasonCode =
   | 'MANUAL_PREPARE';
 export type NeedSource = 'DECLARED' | 'ESTIMATED' | 'CONFIRMED';
 
-/** Warning threshold: demand / supply >= 4 / 5 (0.8). */
-export const YELLOW_RATIO_NUMERATOR = 4n;
-export const YELLOW_RATIO_DENOMINATOR = 5n;
-/** Draft target = gap x 1.10, rounded up at the item scale: ceil(gap x 11 / 10). */
-const DRAFT_MARGIN_NUMERATOR = 11n;
-const DRAFT_MARGIN_DENOMINATOR = 10n;
 /** A dismissed gap reopens only when it grew by at least 25 percent (gap x 100 >= dismissed x 125). */
 const REOPEN_GROWTH_NUMERATOR = 125n;
 const REOPEN_GROWTH_DENOMINATOR = 100n;
@@ -58,7 +53,7 @@ export interface BackupFact {
 
 export interface WarehouseGapInput {
   warehouse_id: string;
-  /** Campaigns whose PRIMARY warehouse is warehouse_id. Demand from any other campaign is ignored. */
+  /** Campaigns whose local attributed needs or pickup shortfalls count as demand. */
   primary_campaign_ids: readonly string[];
   items: readonly ItemScale[];
   needs: readonly NeedFact[];
@@ -66,6 +61,10 @@ export interface WarehouseGapInput {
   stock: readonly StockFact[];
   pledges: readonly PledgeFact[];
   backups: readonly BackupFact[];
+  transfers?: ReadonlyMap<string, bigint>;
+  consumption?: ReadonlyMap<string, bigint>;
+  policy?: ReplenishmentPolicy;
+  in_season?: boolean;
 }
 
 export interface CampaignShare {
@@ -99,6 +98,7 @@ export interface ForecastLine {
 
 export interface WarehouseGapResult {
   gaps: WarehouseGap[];
+  positions: Map<string, ReturnType<typeof calculatePosition>>;
   forecasts: ForecastLine[];
 }
 
@@ -110,10 +110,6 @@ export function unmetUnits(requested: bigint, committed: bigint): bigint {
 
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function positive(value: bigint): bigint {
-  return value > 0n ? value : 0n;
 }
 
 export function calculateWarehouseGaps(input: WarehouseGapInput): WarehouseGapResult {
@@ -134,6 +130,7 @@ export function calculateWarehouseGaps(input: WarehouseGapInput): WarehouseGapRe
   const forecastByItem = new Map<string, bigint>();
   for (const need of input.needs) {
     if (!primary.has(need.campaign_id)) continue;
+    itemOf(need.item_id);
     const unmet = unmetUnits(need.requested, need.committed);
     if (unmet === 0n) continue;
     if (need.source === 'ESTIMATED') {
@@ -148,31 +145,29 @@ export function calculateWarehouseGaps(input: WarehouseGapInput): WarehouseGapRe
   }
 
   const gaps: WarehouseGap[] = [];
-  for (const itemId of [...demandByItem.keys()].sort(compareText)) {
+  const positions = new Map<string, ReturnType<typeof calculatePosition>>();
+  for (const itemId of [...itemById.keys()].sort(compareText)) {
     const item = itemOf(itemId);
-    const shares = demandByItem.get(itemId)!;
+    const shares = demandByItem.get(itemId) ?? new Map<string, bigint>();
     let demand = 0n;
     for (const unmet of shares.values()) demand += unmet;
-    if (demand === 0n) continue;
 
     const available = stockOf(input.warehouse_id, itemId);
     const pledged = input.pledges
       .filter((pledge) => pledge.warehouse_id === input.warehouse_id && pledge.item_id === itemId)
       .reduce((total, pledge) => total + positive(pledge.remaining), 0n);
-    const supply = available + pledged;
-    const gap = demand - supply;
-
-    // A pledge already covers part of the demand once a draft is accepted, so the 1.10 x gap draft would leave
-    // demand/supply near 0.91 and bring a YELLOW warning back. Pledged supply therefore silences YELLOW; RED is unchanged.
-    let severity: GapSeverity | null = null;
-    if (gap > 0n) severity = 'RED';
-    else if (pledged === 0n && supply > 0n && demand * YELLOW_RATIO_DENOMINATOR >= supply * YELLOW_RATIO_NUMERATOR) severity = 'YELLOW';
+    const position = calculatePosition(
+      available, pledged, input.transfers?.get(itemId) ?? 0n, demand, input.consumption?.get(itemId) ?? 0n,
+      input.in_season ?? false, input.policy ?? DEFAULT_POLICY,
+    );
+    positions.set(itemId, position);
+    const { severity, position: supply, quantity: gap } = position;
     if (!severity) continue;
 
     const campaignShares = [...shares.entries()]
       .map(([campaign_id, unmet]) => ({ campaign_id, unmet }))
       .sort((a, b) => (a.unmet === b.unmet ? compareText(a.campaign_id, b.campaign_id) : a.unmet > b.unmet ? -1 : 1));
-    const campaignIds = campaignShares.map((share) => share.campaign_id);
+    const campaignIds = campaignShares.map((share) => share.campaign_id).filter(Boolean);
 
     // Backup candidates: BACKUP warehouses of the contending campaigns that can cover the whole gap by themselves.
     // Nothing is transferred automatically; the manager decides.
@@ -212,7 +207,7 @@ export function calculateWarehouseGaps(input: WarehouseGapInput): WarehouseGapRe
   const forecasts: ForecastLine[] = [...forecastByItem.entries()]
     .sort(([left], [right]) => compareText(left, right))
     .map(([itemId, forecast]) => ({ item_id: itemId, scale: itemOf(itemId).scale, forecast }));
-  return { gaps, forecasts };
+  return { gaps, forecasts, positions };
 }
 
 export interface DismissedMarker {
@@ -235,14 +230,13 @@ export interface DriveDraftInput {
   warehouse_id: string;
   item: ItemScale;
   gap: bigint;
-  campaign_id: string;
+  campaign_id?: string;
   opens_at: Date;
   closes_at: Date;
 }
 
-/** Draft donation drive for a RED gap. Humans review and accept it; the system never creates the drive itself. */
+/** Prefilled donation drive for a proposal. Humans review and accept it; the system never creates the drive itself. */
 export function buildDriveDraft(input: DriveDraftInput): Record<string, unknown> {
-  const target = (input.gap * DRAFT_MARGIN_NUMERATOR + (DRAFT_MARGIN_DENOMINATOR - 1n)) / DRAFT_MARGIN_DENOMINATOR;
   const name = input.item.name.trim().normalize('NFC');
   return {
     title: Array.from(`Quyên góp bổ sung ${name}`.normalize('NFC')).slice(0, 200).join(''),
@@ -253,7 +247,7 @@ export function buildDriveDraft(input: DriveDraftInput): Record<string, unknown>
     closes_at: input.closes_at.toISOString(),
     items: [{
       item_id: input.item.item_id,
-      target_quantity: decimalFromUnits(target, input.item.scale),
+      target_quantity: decimalFromUnits(input.gap, input.item.scale),
       acceptance_note: 'Đề xuất bổ sung theo thiếu hụt tồn kho; cần người quản lý xác nhận.',
     }],
   };

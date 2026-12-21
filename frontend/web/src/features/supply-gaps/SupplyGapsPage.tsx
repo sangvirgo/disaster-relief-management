@@ -5,6 +5,7 @@ import { supplySections } from '../../app/routeViews';
 import { Tabs } from '../../components/ui/Tabs';
 import { ItemCatalogPage } from '../catalog/ItemCatalogPage';
 import { NormEditor } from './NormEditor';
+import { ReplenishmentParametersEditor } from './ReplenishmentParametersEditor';
 import { SupplyGapInbox } from './SupplyGapInbox';
 import '../supply/compact-operations.css';
 
@@ -33,7 +34,7 @@ export function SupplyGapsPage({ user }: { user: Me }) {
       <div role="tabpanel" id="supply-page-tabpanel" aria-labelledby={`supply-page-tab-${section}`} className="supply-page__content">
         {(!canManage || section === 'gaps') && <SupplyGapInbox user={user} />}
         {canManage && section === 'catalog' && <ItemCatalogPage user={user} />}
-        {canManage && section === 'norms' && <NormEditor user={user} />}
+        {canManage && section === 'norms' && <><NormEditor user={user} />{user.grants.some(grant => grant.role_code === 'OPERATIONS_MANAGER' && grant.scope_type === 'SYSTEM') && <ReplenishmentParametersEditor user={user} />}</>}
       </div>
     </div>
   );
