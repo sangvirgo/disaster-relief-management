@@ -5,7 +5,7 @@ import type { ReporterSession } from '../requests/reporter-session';
 import type {
   AuthorityReferralDto, ContactAttemptDto, ConcurRequestDto, DuplicateRequestDto,
   AttachCampaignDto, RejectRequestDto, RequestQueueQueryDto, RequestQueueSearchDto, RequestOperationPageDto, RequestVersionDto, TeamCandidatesQueryDto,
-  SupplementReviewDto, TriageRequestDto, VerifyRequestDto, FastTrackRequestDto,
+  SupplementReviewDto, TriageRequestDto, ChangeCategoryDto, VerifyRequestDto, FastTrackRequestDto,
 } from './request-operations.dto';
 import { loadOperationsConfig } from './request-operations.helpers';
 import type { RequestOperationsConfig } from './request-operations.types';
@@ -86,6 +86,10 @@ export class RequestOperationsService {
 
   async addContactAttempt(requestId: string, dto: ContactAttemptDto, key: string, request: Request): Promise<IdempotentResult<Record<string, unknown>>> {
     return this.verification.addContactAttempt(requestId, dto, key, request);
+  }
+
+  async changeCategory(requestId: string, dto: ChangeCategoryDto, key: string, request: Request): Promise<IdempotentResult<Record<string, unknown>>> {
+    return this.verification.changeCategory(requestId, dto, key, request);
   }
 
   async verify(requestId: string, dto: VerifyRequestDto, key: string, request: Request): Promise<IdempotentResult<Record<string, unknown>>> {

@@ -24,9 +24,10 @@ import type { OperationRequestRow, QueueRow, RequestEventRow, RequestOperationsC
 import { decisionView, eventView } from './request-operations.mapper';
 import { RequestOperationsPersistenceService } from './request-operations.persistence.service';
 import { canAccessRequest } from '../requests/request-scope';
-import { teamPhoneSql } from '../teams/teams.helpers';
+import { teamPhoneSql, teamLeaderIdSql, lookupDisplayNames } from '../teams/teams.helpers';
 
 type ScoredQueueRow = QueueRow & {
+  reported_incident?: string | null;
   supply_pending?: boolean;
   reporter_outcome_json?: { event_type: 'REPORTER_SAFE' | 'REPORTER_SENT_BY_MISTAKE'; occurred_at: Date | string } | null;
   handled_by: string | null;
@@ -128,7 +129,7 @@ export class RequestOperationsQueriesService {
     values.push(limit + 1);
     const rows = await this.dataSource.query(
       `SELECT r.id,COALESCE(r.dispatch_code,r.tracking_code) AS tracking_code,r.status,r.priority,r.campaign_id,r.campaign_match_state,r.campaign_candidate_ids,
-              r.handled_by,r.handled_at,r.review_lane,r.report_mode,r.incident_category_code AS category,
+              r.handled_by,r.handled_at,r.review_lane,r.report_mode,r.incident_category_code AS category,r.reported_incident,
               (SELECT jsonb_build_object('event_type',e.event_type,'occurred_at',e.occurred_at) FROM request_event e
                 WHERE e.request_id=r.id AND e.payload->>'work_cycle'=r.work_cycle::text
                   AND e.event_type IN ('REPORTER_SAFE','REPORTER_SENT_BY_MISTAKE')
@@ -154,7 +155,7 @@ export class RequestOperationsQueriesService {
     ) as ScoredQueueRow[];
     const more = rows.length > limit;
     const page = rows.slice(0, limit);
-    const holderNames = await this.holderNames(page.map((row) => row.handled_by));
+    const holderNames = await lookupDisplayNames(this.sessions, page.map((row) => row.handled_by));
     const items = page.map((row) => {
       const facts = {
         incidentCategoryCode: row.category,
@@ -181,7 +182,7 @@ export class RequestOperationsQueriesService {
         handled_by: isTerminalRequestStatus(row.status) ? null : row.handled_by ?? null,
         handled_at: isTerminalRequestStatus(row.status) || !row.handled_at ? null : toIso(row.handled_at),
         handled_by_name: row.handled_by && !isTerminalRequestStatus(row.status) ? holderNames.get(row.handled_by) ?? null : null,
-        review_lane: row.review_lane, category: row.category, people_affected: row.people_affected,
+        review_lane: row.review_lane, category: row.category, reported_incident: row.reported_incident, people_affected: row.people_affected,
         needs_rescue: row.needs_rescue, needs_relief_supplies: row.needs_relief_supplies,
         ...(isRelief(facts) ? { relief_items_text: row.relief_items_text ?? null } : {}),
         ...(row.supply_pending ? { supply_pending: true } : {}),
@@ -226,11 +227,14 @@ export class RequestOperationsQueriesService {
            FROM verification_decision WHERE request_id=$1 ORDER BY decided_at DESC,id DESC LIMIT 1`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
-        `SELECT id,status,mission_kind,created_at,team_id FROM mission_request_projection WHERE request_id=$1 AND status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') ORDER BY created_at,id LIMIT 6`, [row.id],
+        `SELECT m.id,m.status,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,
+                ${teamPhoneSql()} AS team_contact_phone,${teamLeaderIdSql()} AS leader_id
+           FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
+          WHERE m.request_id=$1 AND m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE') ORDER BY m.created_at,m.id LIMIT 6`, [row.id],
       ) as Promise<Array<Record<string, unknown>>>,
       this.dataSource.query(
         `SELECT m.id,CASE WHEN m.parent_status='DECLINED' THEN m.parent_status ELSE m.status END AS status,
-                m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,${teamPhoneSql()} AS team_contact_phone,t.reporting_mode AS team_reporting_mode,m.suggested_team_id,m.override_reason,
+                m.version,m.is_routed,m.work_cycle,m.mission_kind,m.created_at,m.team_id,t.name AS team_name,${teamPhoneSql()} AS team_contact_phone,${teamLeaderIdSql()} AS leader_id,t.reporting_mode AS team_reporting_mode,m.suggested_team_id,m.override_reason,
                 EXISTS (SELECT 1 FROM mission_request_projection completed
                          WHERE completed.request_id=$1 AND completed.work_cycle=$2 AND completed.status='COMPLETED') AS has_completed_mission_in_current_cycle,
                 e.to_status AS last_status,e.occurred_at AS last_occurred_at,e.reason AS last_reason,coalesce(m.stop_outcome_note,e.outcome_note) AS last_outcome_note,e.recorded_basis,e.reported_by
@@ -298,7 +302,15 @@ export class RequestOperationsQueriesService {
       ) AS priority_review_required FROM assistance_request WHERE id=$1`, [row.id],
     ) as Array<{ handled_by: string | null; handled_at: Date | string | null; current_referral?: { id: string; occurred_at: string } | null; priority_review_required?: boolean }>;
     const terminal = isTerminalRequestStatus(row.status);
-    const holderName = claim?.handled_by && !terminal ? (await this.holderNames([claim.handled_by])).get(claim.handled_by) ?? null : null;
+    const names = await lookupDisplayNames(this.sessions, [
+      terminal ? null : claim?.handled_by,
+      ...[...missionRows, ...missionHistory].map(m => typeof m.leader_id === 'string' ? m.leader_id : null),
+    ]);
+    const holderName = claim?.handled_by && !terminal ? names.get(claim.handled_by) ?? null : null;
+    const missionContact = ({ leader_id, ...mission }: Record<string, unknown>) => ({
+      ...mission, leader_name: typeof leader_id === 'string' ? names.get(leader_id) ?? null : null,
+      created_at: toIso(mission.created_at as Date | string),
+    });
     return {
       handled_by: terminal ? null : claim?.handled_by ?? null,
       handled_at: terminal || !claim?.handled_at ? null : toIso(claim.handled_at),
@@ -309,7 +321,7 @@ export class RequestOperationsQueriesService {
       id: row.id, tracking_code: row.tracking_code, report_mode: row.report_mode,
       status: row.status, version: Number(row.version), work_cycle: Number(row.work_cycle),
       priority: row.priority, priority_basis: row.priority_basis, review_lane: row.review_lane,
-      category: row.incident_category_code, description: row.description,
+      category: row.incident_category_code, reported_incident: row.reported_incident, description: row.description,
       reliefItemsText: row.relief_items_text,
         campaign_id: row.campaign_id, campaign_match_state: row.campaign_match_state,
         campaign_candidate_ids: row.campaign_candidate_ids, received_at: toIso(row.received_at),
@@ -350,9 +362,9 @@ export class RequestOperationsQueriesService {
       timeline: { items: safeEvents.map((event) => eventView(event)), more: eventPage.more },
       contact_attempts: { items: attempts.items, more: attempts.more },
       verification_decision: decisionRows[0] ? decisionView(decisionRows[0]) : null,
-      active_missions: { items: missionRows.slice(0, 5).map((mission) => ({ ...mission, created_at: toIso(mission.created_at as Date | string) })), more: missionRows.length > 5 },
+      active_missions: { items: missionRows.slice(0, 5).map(missionContact), more: missionRows.length > 5 },
       mission_history: {
-        items: missionHistory.slice(0, 20).map((mission) => ({ ...mission, created_at: toIso(mission.created_at as Date | string), last_occurred_at: mission.last_occurred_at == null ? null : toIso(mission.last_occurred_at as Date | string) })),
+        items: missionHistory.slice(0, 20).map((mission) => ({ ...missionContact(mission), last_occurred_at: mission.last_occurred_at == null ? null : toIso(mission.last_occurred_at as Date | string) })),
         more: missionHistory.length > 20,
         has_completed_mission_in_current_cycle: missionHistory[0]?.has_completed_mission_in_current_cycle === true,
       },
@@ -479,16 +491,6 @@ export class RequestOperationsQueriesService {
   }
 
   /** Resolves display names of claim holders through Identity; a lookup failure leaves names empty rather than failing the read. */
-  private async holderNames(ids: ReadonlyArray<string | null>): Promise<Map<string, string>> {
-    const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-    if (unique.length === 0) return new Map();
-    try {
-      const profiles = await this.sessions.lookupUsers(unique);
-      return new Map(profiles.map(({ id, display_name }) => [id, display_name]));
-    } catch {
-      return new Map();
-    }
-  }
 
   private async staffEvents(
     queryable: Pick<DataSource | EntityManager, 'query'>, requestId: string, rawCursor: string | undefined, limit: number,

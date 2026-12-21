@@ -160,6 +160,7 @@ export const statusLabels: Record<string, string> = {
   REPORTER_SAFE: 'Người báo cho biết đã an toàn',
   CONTACT_ATTEMPT_RECORDED: 'Đã ghi nhận lần liên hệ',
   VERIFICATION_STARTED: 'Đã bắt đầu xác minh',
+  CATEGORY_CORRECTED: 'Đã cập nhật loại sự cố',
   VERIFICATION_APPROVED: 'Đã xác minh thông tin',
   PROXY_ACTIVITY_FLAG: 'Hệ thống ghi nhận dấu hiệu bất thường',
   AUTHORITY_REFERRED: 'Đã chuyển cơ quan có thẩm quyền',

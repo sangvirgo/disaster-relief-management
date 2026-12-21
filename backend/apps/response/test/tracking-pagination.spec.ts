@@ -93,7 +93,9 @@ describe('reporter keyset pagination', () => {
   });
 
   it('returns the active accepted team contact on code-authorized tracking only', async () => {
-    const { service, access, dataSource } = makeService([]);
+    const { service, access, dataSource, sessions } = makeService([]);
+    const lookupUsers = jest.fn(async () => [{ id: 'leader-1', display_name: 'Nguyễn An' }]);
+    Object.assign(sessions, { lookupUsers });
     await expect(service.track('WRONG', {} as never)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(dataSource.query).not.toHaveBeenCalled();
     access.byTrackingCode.mockResolvedValue({
@@ -101,10 +103,11 @@ describe('reporter keyset pagination', () => {
       status: 'IN_PROGRESS', version: 4, received_at: publicTime,
     });
     dataSource.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{
-      assigned_team: { name: 'Đội cứu hộ', contact_phone: '+84912345678' },
+      assigned_team: { name: 'Đội cứu hộ', leader_id: 'leader-1', contact_phone: '+84912345678' },
     }]);
     const view = await service.track('01HJKMNPQR', {} as never);
-    expect(view.assigned_team).toEqual({ name: 'Đội cứu hộ', contact_phone: '+84912345678' });
+    expect(lookupUsers).toHaveBeenCalledWith(['leader-1']);
+    expect(view.assigned_team).toEqual({ name: 'Đội cứu hộ', leader_name: 'Nguyễn An', contact_phone: '+84912345678' });
     const sql = dataSource.query.mock.calls[2]?.[0];
     expect(sql).toContain("m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')");
     expect(sql).toContain('m.work_cycle=r.work_cycle');

@@ -1,5 +1,23 @@
 import { AppError } from '@c48/technical/errors/errors';
 import { hasPermission, type Grant } from '@c48/identity-contracts/permissions';
+import type { ReporterSessionService } from '../requests/reporter-session';
+
+export const teamLeaderIdSql = (alias = 't') => `(SELECT tm.user_id FROM team_member tm
+  WHERE tm.team_id=${alias}.id AND tm.member_role='LEADER' AND tm.left_at IS NULL)`;
+
+/** Identity is optional for display. Tracking and dispatch must still work during an outage. */
+export async function lookupDisplayNames(sessions: ReporterSessionService, ids: readonly (string | null | undefined)[]) {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const names = new Map<string, string>();
+  for (let offset = 0; offset < unique.length; offset += 100) {
+    try {
+      for (const profile of await sessions.lookupUsers(unique.slice(offset, offset + 100))) {
+        names.set(profile.id, profile.display_name);
+      }
+    } catch { /* Keep the team name and contact number available. */ }
+  }
+  return names;
+}
 
 export interface TeamRow extends Record<string, unknown> {
   id: string;
@@ -12,8 +30,10 @@ export interface TeamRow extends Record<string, unknown> {
   created_at: Date | string;
   cursor_id?: string;
   external_contact_note?: string | null;
+  extra_plates?: string[];
   vehicle_plate?: string | null;
   contact_phone?: string | null;
+  leader_id?: string | null;
   leader_phone?: string | null;
   has_leader?: boolean;
   skills: string[] | null;
@@ -46,6 +66,7 @@ export function teamView(
     id: row.id,
     name: row.name,
     kind: row.team_kind,
+    vehicle_plates: row.vehicle_plate ? [row.vehicle_plate, ...(row.extra_plates ?? [])] : [],
     vehicle_plate: row.vehicle_plate ?? null,
     reporting_mode: row.reporting_mode,
     availability: row.availability,
@@ -55,7 +76,7 @@ export function teamView(
     ...(includeTeamPhone ? { contact_phone: row.contact_phone ?? null } : {}),
     ...(includeLeaderPhone ? {
       leader_phone: row.leader_phone ?? null,
-      has_leader: row.has_leader ?? false,
+      has_leader: row.has_leader ?? Boolean(row.leader_id),
     } : {}),
     position,
     version: Number(row.version),

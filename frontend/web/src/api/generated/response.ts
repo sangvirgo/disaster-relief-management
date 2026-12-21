@@ -2144,6 +2144,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/incident-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * IncidentCategoriesController.list
+         * @description Route exported from backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.list. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        get: operations["responseIncidentCategoriesList"];
+        put?: never;
+        /**
+         * IncidentCategoriesController.save
+         * @description Route exported from backend/apps/response/src/requests/incident-categories.controller.ts#IncidentCategoriesController.save. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseIncidentCategoriesSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{id}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * RequestOperationsController.changeCategory
+         * @description Route exported from backend/apps/response/src/operations/request-operations.controller.ts#RequestOperationsController.changeCategory. Detailed request, response, and error contract: docs/backend/03-response-api.md. This export does not infer payload schemas.
+         */
+        post: operations["responseRequestOperationsChangeCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2181,6 +2225,7 @@ export interface components {
             /** @default false */
             needs_relief_supplies: boolean;
             relief_items_text?: string | null;
+            reported_incident?: string;
         };
         CreateProxyRequest: {
             incident_category_code: string;
@@ -2215,6 +2260,7 @@ export interface components {
             /** @default false */
             needs_relief_supplies: boolean;
             relief_items_text?: string | null;
+            reported_incident?: string;
         };
         CreatedSelfRequest: {
             /** Format: uuid */
@@ -2309,6 +2355,7 @@ export interface components {
             assigned_team?: {
                 name: string;
                 contact_phone: string | null;
+                leader_name?: string | null;
             };
             /** @description Newest READY evidence for this SOS, including only its own stop on a routed mission. Downloads accept this SOS tracking code. */
             mission_evidence?: components["schemas"]["Evidence"][];
@@ -2454,6 +2501,7 @@ export interface components {
             needs_rescue: boolean;
             needs_relief_supplies: boolean;
             relief_items_text?: string | null;
+            reported_incident?: string | null;
         };
         RequestQueuePage: {
             items: components["schemas"]["RequestQueueItem"][];
@@ -2553,6 +2601,8 @@ export interface components {
                     /** Format: uuid */
                     team_id?: string;
                     team_name?: string;
+                    leader_name?: string | null;
+                    team_contact_phone?: string | null;
                     suggested_team_id?: string | null;
                     override_reason?: string | null;
                     last_status?: string | null;
@@ -2656,6 +2706,7 @@ export interface components {
                 access_evidence: string;
             }[];
             relief_priority_reasons?: string[];
+            reported_incident?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -3031,6 +3082,7 @@ export interface components {
                 elderly_count: number | null;
             };
             is_routed?: boolean;
+            category_label?: string | null;
         };
         MissionDetail: {
             /** Format: uuid */
@@ -3081,6 +3133,7 @@ export interface components {
                 elderly_count: number | null;
             };
             is_routed?: boolean;
+            category_label?: string | null;
             timeline: {
                 items: {
                     [key: string]: unknown;
@@ -7388,8 +7441,10 @@ export interface operations {
                             /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                             external_contact_note?: string | null;
                             vehicle_plate?: string | null;
+                            vehicle_plates?: string[];
                             /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                             contact_phone?: string | null;
+                            leader_name?: string | null;
                             /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
                             leader_phone?: string | null;
                             /** @description Whether the team has a current roster leader. */
@@ -7463,6 +7518,7 @@ export interface operations {
                     leader_user_id?: string;
                     external_contact_note?: string;
                     vehicle_plate?: string | null;
+                    vehicle_plates?: string[];
                     contact_phone?: string | null;
                     skill_codes: string[];
                 };
@@ -7493,8 +7549,10 @@ export interface operations {
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
                         vehicle_plate?: string | null;
+                        vehicle_plates?: string[];
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        leader_name?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
                         leader_phone?: string | null;
                         /** @description Whether the team has a current roster leader. */
@@ -7578,8 +7636,10 @@ export interface operations {
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
                         vehicle_plate?: string | null;
+                        vehicle_plates?: string[];
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        leader_name?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
                         leader_phone?: string | null;
                         /** @description Whether the team has a current roster leader. */
@@ -7639,6 +7699,7 @@ export interface operations {
                     status?: "ACTIVE" | "INACTIVE";
                     external_contact_note?: string;
                     vehicle_plate?: string | null;
+                    vehicle_plates?: string[];
                     contact_phone?: string | null;
                     leader_phone?: string | null;
                 };
@@ -7669,8 +7730,10 @@ export interface operations {
                         /** @description Contact point of a coordinator-reported team; returned only to coordinators. */
                         external_contact_note?: string | null;
                         vehicle_plate?: string | null;
+                        vehicle_plates?: string[];
                         /** @description Shareable line returned here only to staff who manage this team. A valid SOS tracker may see it after acceptance. */
                         contact_phone?: string | null;
+                        leader_name?: string | null;
                         /** @description Dispatch phone for the current roster leader, returned on team management views to authorized managers. */
                         leader_phone?: string | null;
                         /** @description Whether the team has a current roster leader. */
@@ -11138,6 +11201,138 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseIncidentCategoriesList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            display_name: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    responseIncidentCategoriesSave: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    display_name: string;
+                    expected_version?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        display_name?: string;
+                        version?: number;
+                    };
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Documented error response; clients branch on the stable code. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    responseRequestOperationsChangeCategory: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    incident_category_code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Documented response shape. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        status: string;
+                        version: number;
+                    };
                 };
             };
             /** @description Documented error response; clients branch on the stable code. */

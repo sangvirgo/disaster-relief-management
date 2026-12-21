@@ -74,7 +74,7 @@ type MissionDetail = ResponseComponents['schemas']['MissionDetail'] & {
   reporter_outcome?: { event_type: 'REPORTER_SENT_BY_MISTAKE' | 'REPORTER_SAFE'; occurred_at: string };
 };
 type Team = {
-  vehicle_plate?: string | null;
+  vehicle_plates?: string[]; vehicle_plate?: string | null;
   id: string;
   name: string;
   version: number;
@@ -1080,7 +1080,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     </td>
                     <td>{mission.priority ? <PriorityBadge priority={mission.priority} /> : <span className="muted">—</span>}</td>
                     <td>
-                      <strong>{mission.category ? label(mission.category) : 'Chưa có loại sự cố'}</strong>
+                      <strong>{mission.category ? mission.category_label || label(mission.category) : 'Chưa có loại sự cố'}</strong>
                       {mission.mission_kind && <small className="mission-table-kind">{label(mission.mission_kind)}</small>}
                       {mission.mission_kind !== 'DELIVERY' && ['OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(mission.status) &&
                         (mission.current_situation ? mission.current_situation.declared_danger : mission.declared_danger) && <span className="mission-table-danger">Cần hỗ trợ khẩn cấp</span>}
@@ -1163,7 +1163,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     <div className="volunteer-team-overview">
                       <dl className="volunteer-team-facts">
                         <div><dt>Tình trạng nhiệm vụ</dt><dd>{selectedTeam.busy ? 'Đang có nhiệm vụ' : 'Không có nhiệm vụ đang hoạt động'}</dd></div>
-                        <div><dt>Biển số xe</dt><dd>{selectedTeam.vehicle_plate || 'Chưa nhập'}</dd></div>
+                        <div><dt>Biển số xe</dt><dd>{(selectedTeam.vehicle_plates?.join(', ') || selectedTeam.vehicle_plate) || 'Chưa nhập'}</dd></div>
                         <div><dt>Chế độ báo cáo</dt><dd>{label(selectedTeam.reporting_mode)}</dd></div>
                         <div><dt>Trạng thái hồ sơ</dt><dd>{selectedTeam.status === 'ACTIVE' ? 'Đang hoạt động' : label(selectedTeam.status)}</dd></div>
                         <div><dt>Vị trí gần nhất</dt><dd>{selectedTeamAddress}{selectedTeam.position && <small style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Cập nhật {positionAge(selectedTeam.position.age_s)} trước · {label(selectedTeam.position.source)}</small>}</dd></div>
@@ -1277,7 +1277,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                   <div className="volunteer-mission-summary">
                     <div className="volunteer-mission-summary__identity">
                       <small>{missionCode(activeMission.id)}{activeMission.tracking_code ? ` · Mã SOS: ${activeMission.tracking_code}` : ''} · Giao {timeLabel(activeMission.created_at)}</small>
-                      <h3>{activeMission.category ? label(activeMission.category) : `Nhiệm vụ ${missionCode(activeMission.id)}`}</h3>
+                      <h3>{activeMission.category ? activeMission.category_label || label(activeMission.category) : `Nhiệm vụ ${missionCode(activeMission.id)}`}</h3>
                       <p>{activeMission.team.name}{activeMission.mission_kind ? ` · ${label(activeMission.mission_kind)}` : ''}</p>
                     </div>
                     <div className="volunteer-mission-summary__badges">
@@ -1545,7 +1545,7 @@ export function Volunteer({ page, currentUserId, currentUsername = '', sharingTe
                     </div>
                     <div><dt>Mã SOS liên quan</dt><dd>{activeMission.tracking_code ? <code>{activeMission.tracking_code}</code> : 'Chưa có'}</dd></div>
                     {activeMission.reporter_outcome && <div><dt>Phản hồi của người báo</dt><dd>{label(activeMission.reporter_outcome.event_type)}</dd></div>}
-                    <div><dt>Loại sự cố</dt><dd>{activeMission.category ? label(activeMission.category) : 'Chưa xác định'}</dd></div>
+                    <div><dt>Loại sự cố</dt><dd>{activeMission.category ? activeMission.category_label || label(activeMission.category) : 'Chưa xác định'}</dd></div>
                     <div><dt>Loại nhiệm vụ</dt><dd>{activeMission.mission_kind ? label(activeMission.mission_kind) : 'Chưa xác định'}</dd></div>
                     <div><dt>Đội thực hiện</dt><dd>{activeMission.team.name}</dd></div>
                     <div>

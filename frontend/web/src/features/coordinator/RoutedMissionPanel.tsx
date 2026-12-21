@@ -585,6 +585,7 @@ export function RoutedMissionPanel({
                   maxLength={200}
                   onChange={(e) => { setReporter(e.target.value); saveTeamReporter(missionId, { name: e.target.value, basis }); }}
                 />
+                {view.team?.leader_name && <small>Đội trưởng {view.team.leader_name}</small>}
               </label>
               <label>
                 <span>Hình thức liên lạc</span>

@@ -16,18 +16,7 @@ import { clearSosDraft, readSosDraft, writeSosDraft, type SosDraft } from './sos
 import { shouldShowClientValidation } from './sosFormValidation';
 import { getPhoneFormatError } from './contactPhone';
 
-// Versioned demo catalog: docs/backend/seed/seed-response.sql (2026-10-18).
-// Replace with a public category contract before non-demo deployment.
-const categories = [
-  ['FLOOD', 'Ngập lụt'],
-  ['LANDSLIDE', 'Sạt lở đất'],
-  ['STORM', 'Bão, gió lốc'],
-  ['FIRE', 'Cháy'],
-  ['MEDICAL', 'Cấp cứu y tế'],
-  ['TRAPPED', 'Người bị mắc kẹt'],
-  ['OTHER', 'Khác'],
-  ['UNKNOWN', 'Chưa rõ'],
-] as const;
+import { useIncidentCategories } from '../IncidentCategories';
 type Created = ResponseComponents['schemas']['CreatedSelfRequest'] & { repeat_sos_warning?: boolean };
 type Pending = {
   key: string;
@@ -71,7 +60,9 @@ export function SosForm({
   const [initialDraft] = useState(() => readSosDraft(user?.id));
   const [restored, setRestored] = useState(Boolean(initialDraft));
   const [mode, setMode] = useState<'SELF' | 'PROXY'>(initialDraft?.mode ?? 'SELF');
-  const [category, setCategory] = useState(initialDraft?.category ?? '');
+  const catalog = useIncidentCategories();
+  const [category, setCategory] = useState(initialDraft?.category === 'UNKNOWN' ? 'OTHER' : initialDraft?.category ?? '');
+  const [reportedIncident, setReportedIncident] = useState('');
   const [description, setDescription] = useState(initialDraft?.description ?? '');
   const [people, setPeople] = useState(initialDraft?.people ?? '');
   const [children, setChildren] = useState(initialDraft?.children ?? '');
@@ -130,7 +121,7 @@ export function SosForm({
     setLocating(false);
     clearSosDraft(user?.id);
     setRestored(false);
-    setMode('SELF'); setCategory(''); setDescription(''); setPeople(''); setChildren('');
+    setMode('SELF'); setCategory(''); setReportedIncident(''); setDescription(''); setPeople(''); setChildren('');
     setElderly(''); setName(user?.display_name ?? ''); setPhone(''); setBeneficiaryPhone('');
     setAlternateName(''); setAlternatePhone(''); setDanger(false); setNeedsRescue(true);
     setNeedsRelief(false); setReliefItems(''); setLongitude(''); setLatitude(''); setSource('MANUAL_PIN');
@@ -187,10 +178,9 @@ export function SosForm({
   }
   function getClientErrors(): Record<string, string> {
     const errors: Record<string, string> = {};
+    if (category === 'OTHER' && !/[\p{L}\p{N}]/u.test(reportedIncident)) errors.reportedIncident = 'Hãy nhập tên sự cố.';
     if (!category) errors.category = 'Loại sự cố là bắt buộc.';
     if (description.trim().length > 2000) errors.description = 'Mô tả tình huống không được vượt quá 2.000 ký tự.';
-    else if (descriptionRequired && description.trim().length < 10)
-      errors.description = 'Với loại sự cố “Khác” hoặc “Chưa rõ”, hãy mô tả tình hình (ít nhất 10 ký tự) để đội cứu hộ hiểu cần làm gì.';
     if (needsRelief && reliefItems.trim().length > 500) errors.reliefItems = 'Vật phẩm cần hỗ trợ không được vượt quá 500 ký tự.';
     if (name.length > 200) errors.name = 'Họ tên người báo không được vượt quá 200 ký tự.';
     if (mode === 'SELF' && !user && !phone.trim())
@@ -230,7 +220,6 @@ export function SosForm({
     }
     return errors;
   }
-  const descriptionRequired = ['OTHER', 'UNKNOWN'].includes(category);
   const clientErrors = getClientErrors();
   const reporterPhoneRequired = mode === 'SELF' && !user;
   /** Counts are whole people: keep exponent, sign and decimal keys out of the number inputs. */
@@ -254,6 +243,7 @@ export function SosForm({
     };
     const body: Record<string, unknown> = {
       incident_category_code: category,
+      ...(category === 'OTHER' ? { reported_incident: reportedIncident.trim() } : {}),
       location,
       reporter_declared_danger: danger,
       needs_rescue: needsRescue,
@@ -485,19 +475,30 @@ export function SosForm({
                   value={category}
                   onChange={(e) => {
                     setCategory(e.target.value);
+                    if (e.target.value !== 'OTHER') setReportedIncident('');
                     setTouched((current) => ({ ...current, category: true }));
                     pending.current = null;
                   }}
                 >
                   <option value="">Chọn loại sự cố</option>
-                  {categories.map(([code, title]) => (
+                  {catalog.items.map(({ code, display_name: title }) => (
                     <option key={code} value={code}>
                       {title}
                     </option>
                   ))}
+                  <option value="OTHER">+ Nhập loại sự cố</option>
                 </Dropdown>
                 {fieldMessage('category')}
               </label>
+            {catalog.failed && <small role="alert">Chưa tải được danh mục. Bạn có thể nhập tên sự cố trực tiếp.</small>}
+            {category === 'OTHER' && <label>Tên sự cố *
+              <input required maxLength={60} autoComplete="off" placeholder="Ví dụ: Vỡ đê" value={reportedIncident}
+                data-sos-field="reportedIncident" aria-invalid={fieldInvalid('reportedIncident')}
+                onChange={e => { setReportedIncident(e.target.value); pending.current = null; }} />
+              <small>Tên này chỉ dùng cho SOS hiện tại.</small>
+              <small className="sos-char-count">{reportedIncident.length}/60 ký tự</small>
+              {fieldMessage('reportedIncident')}
+            </label>}
             <label className="sos-danger-check">
               <span className="sos-danger-symbol" aria-hidden="true">!</span>
               <span className="sos-danger-copy"><strong>Có ai đang bị đe dọa tính mạng?</strong></span>
@@ -539,12 +540,11 @@ export function SosForm({
               {fieldMessage('needs')}
             </fieldset>
             <label>
-              <span>Mô tả tình hình {descriptionRequired && <span className="required-mark" aria-hidden="true">*</span>}</span>
+              <span>Mô tả tình hình</span>
               <textarea
                 data-sos-field="description"
                 maxLength={2000}
                 rows={2}
-                required={descriptionRequired}
                 aria-invalid={fieldInvalid('description')}
                 value={description}
                 onChange={(e) => {

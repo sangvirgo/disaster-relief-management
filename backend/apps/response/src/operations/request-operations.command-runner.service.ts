@@ -9,6 +9,7 @@ import { RequestClaimGuard } from './request-claims.guard';
 /** Coordination commands that respect another coordinator's active claim (see request-claims.helpers). */
 export const CLAIM_GUARDED_COMMANDS: ReadonlySet<string> = new Set([
   'response.requests.start-verification',
+  'response.requests.change-category',
   'response.requests.verify',
   'response.requests.concur',
   'response.requests.reject',

@@ -1,3 +1,4 @@
+import { useIncidentCategories } from '../IncidentCategories';
 import { groupQueuePage } from './queueGroups';
 import { SosMoreActions } from './SosMoreActions';
 import { confirmAction } from '../../components/confirmAction';
@@ -56,6 +57,7 @@ type QueueItem = Pick<components['schemas']['RequestQueueItem'], 'needs_rescue' 
   campaign_match_state?: 'UNMATCHED' | 'AUTO_ATTACHED' | 'CONFLICT' | 'MANUAL';
   campaign_candidate_ids?: string[] | null;
   category: string;
+  reported_incident?: string | null;
   supply_pending?: boolean;
   received_at: string;
   review_lane: string;
@@ -176,7 +178,8 @@ type Detail = QueueItem & {
   timeline: { items: Event[]; more: boolean };
   proxy_activity_flags: unknown[];
   active_missions?: {
-    items: { id: string; status: string; created_at: string; team_id: string }[];
+    items: { id: string; status: string; created_at: string; team_id: string;
+      team_name?: string; team_contact_phone?: string | null; leader_name?: string | null }[];
   };
   mission_history?: {
     items: {
@@ -189,6 +192,7 @@ type Detail = QueueItem & {
       created_at: string;
       team_id: string;
       team_name: string;
+      leader_name?: string | null;
       team_contact_phone?: string | null;
       team_reporting_mode?: string;
       suggested_team_id?: string | null;
@@ -228,7 +232,7 @@ type Detail = QueueItem & {
   evidence?: { items: { id: string; state: string; size_bytes: number; detected_mime?: string; created_at: string }[] };
 };
 type Candidate = {
-  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; vehicle_plate?: string | null; external_contact_note?: string | null; contact_phone?: string | null };
+  team: { id: string; name: string; version: number; availability: 'AVAILABLE' | 'UNAVAILABLE'; reporting_mode: 'APP' | 'COORDINATOR'; vehicle_plates?: string[]; vehicle_plate?: string | null; external_contact_note?: string | null; contact_phone?: string | null };
   distance_m: number | null;
   position_age_s: number | null;
   recent_missions_24h: number;
@@ -280,6 +284,7 @@ type DuplicateCandidate = {
   id: string;
   tracking_code?: string;
   category: string;
+  reported_incident?: string | null;
   status: string;
   received_at: string;
   distance_m: number;
@@ -364,8 +369,8 @@ function recordedByLabel(basis?: string | null, reportedBy?: string | null): str
   return basis ? `Ghi nhận thay · ${recordedBasisLabel[basis] ?? 'Cách khác'}${reportedBy ? ` · người báo: ${reportedBy}` : ''}` : '';
 }
 
-function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onStale }: {
-  missionId: string; teamId: string; revision: number; onSuccess: () => void; onStale: () => void;
+function CoordinatorMissionControl({ missionId, teamId, leaderName, revision, onSuccess, onStale }: {
+  missionId: string; teamId: string; leaderName?: string | null; revision: number; onSuccess: () => void; onStale: () => void;
 }) {
   const [mission, setMission] = useState<{ is_routed?: boolean; status: string; version: number; can_record_on_behalf: boolean; team: { reporting_mode: string; external_contact_note?: string | null } } | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -451,7 +456,8 @@ function CoordinatorMissionControl({ missionId, teamId, revision, onSuccess, onS
         { name: 'recorded_basis', label: 'Nhận qua', type: 'select', required: true, initialValue: saved.basis,
           options: [{ value: 'RADIO', label: 'Bộ đàm' }, { value: 'PHONE', label: 'Điện thoại' },
             { value: 'IN_PERSON', label: 'Trao đổi trực tiếp' }, { value: 'OTHER', label: 'Cách khác' }] },
-        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: saved.name || 'Đầu mối của đội' },
+        { name: 'reported_by', label: 'Người báo', required: true, maxLength: 200, initialValue: saved.name || 'Đầu mối của đội',
+          hintFor: () => leaderName ? `Đội trưởng ${leaderName}` : '' },
         { name: 'reason', label: 'Lý do hoặc ghi chú', type: 'textarea', maxLength: 2000, requiredWhen: { field: 'to', values: ['FAILED'] } },
         { name: 'outcome_note', label: 'Kết quả nhiệm vụ', required: true, type: 'textarea', maxLength: 2000, initialValue: 'Đã hoàn thành hỗ trợ tại hiện trường.',
           visibleWhen: { field: 'to', value: 'COMPLETED' } },
@@ -613,8 +619,8 @@ function claimBlockedBy(detail: Pick<Detail, 'handled_by' | 'handled_at'>, curre
 }
 
 /** The rescue team's line, so a coordinator can call them from the SOS. */
-function TeamPhone({ phone }: { phone?: string | null }) {
-  return <small>{phone ? <a href={`tel:${phone}`}>Gọi đội {phone}</a> : <span className="field-error">Đội chưa có số điện thoại</span>}</small>;
+function TeamPhone({ phone, leader }: { phone?: string | null; leader?: string | null }) {
+  return <>{leader && <small>Đội trưởng {leader}</small>}<small>{phone ? <a href={`tel:${phone}`}>Gọi đội {phone}</a> : <span className="field-error">Đội chưa có số điện thoại</span>}</small></>;
 }
 
 export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnassigned = false,
@@ -624,6 +630,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   user?: Me;
   onRequestClosed?: () => void;
 }) {
+  const incidentCatalog = useIncidentCategories();
   // Reporting a team position for a team without GPS needs a system-wide coordinator grant (TEAM_POSITION_SET_ANY).
   const canReportTeamPosition = Boolean(user?.grants.some((grant) => grant.scope_type === 'SYSTEM'
     && grant.role_code === 'COORDINATOR'));
@@ -788,6 +795,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     return () => window.clearInterval(timer);
   }, [selected]);
   const hasActiveMissions = Boolean(detail?.active_missions?.items.length);
+  const assignedContact = detail?.active_missions?.items.find(m => ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(m.status));
   const hasPendingAi = [detail?.ai_advisory?.status, detail?.ai_priority_advisory?.status]
     .some((status) => status === 'QUEUED' || status === 'PROCESSING');
   // A completed rescue closes on the server right after the team's commit; keep the open detail in step until it does.
@@ -1250,7 +1258,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     }))
     : [...rankedCandidates, ...waiting]
       .filter(({ team }) => teamFilter === 'all' || team.reporting_mode === teamFilter)
-      .filter(({ team }) => [team.name, team.vehicle_plate, team.external_contact_note, team.contact_phone].some(
+      .filter(({ team }) => [team.name, (team.vehicle_plates?.join(', ') || team.vehicle_plate), team.external_contact_note, team.contact_phone].some(
         value => value?.toLocaleLowerCase('vi-VN').includes(teamSearch.trim().toLocaleLowerCase('vi-VN')),
       ));
   useEffect(() => {
@@ -1443,7 +1451,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <span className="muted">Đánh giá: {advisoryScoreLabel(item.priority_advisory.score, item.priority_advisory.level)}</span>}
                     {!showDanger(item) && item.review_lane === 'NORMAL' && !item.fast_track && !item.priority_advisory?.level && !item.tracking_code.startsWith('C48HM') && <span className="muted">—</span>}
                   </div></td>
-                  <td>{label(item.category)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span>
+                  <td>{incidentCatalog.name(item.category, item.reported_incident)}</td><td><span className={`chip chip--need chip--need-${needKind(item).toLowerCase()}`}>{item.supply_pending ? 'Giao bổ sung' : NEED_LABEL[needKind(item)]}</span>
                     {item.relief_items_text && <div className="muted" title={item.relief_items_text}>
                       {[...item.relief_items_text].length > 40 ? `${[...item.relief_items_text].slice(0, 40).join('')}…` : item.relief_items_text}
                     </div>}
@@ -1591,7 +1599,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </div>
               {/* One meta line replaces the boxed strip: category, time, campaign and who handles the SOS. */}
               <div className="sos-head__sub sos-head__meta">
-                <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{label(detail.category)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
+                <div className="sos-head__fact"><small>Sự cố · Tiếp nhận</small><strong>{incidentCatalog.name(detail.category, detail.reported_incident)}</strong><time dateTime={detail.received_at}>{timeLabel(detail.received_at)}</time></div>
                 <div className="sos-head__fact"><small>Chiến dịch</small><strong>{detail.campaign_id ? (attachedCampaign?.id === detail.campaign_id ? attachedCampaign.name : 'Chiến dịch đã gắn') : 'Chưa có chiến dịch'}</strong></div>
                 {!['RESOLVING', 'RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && <div className="sos-head__fact" aria-label="Người xử lý hồ sơ" role="status"><small>Người xử lý</small><strong>{detail.handled_by && claimActive(detail)
                   ? detail.handled_by === currentUserId ? 'Bạn' : detail.handled_by_name || 'Điều phối viên khác'
@@ -1692,7 +1700,8 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
               </section>}
               <RequestEvidencePanel key={detail.id} items={detail.evidence?.items ?? []} />
               <dl className="sos-profile__facts">
-                <div><dt>Sự cố</dt><dd>{label(detail.category)}</dd></div>
+                <div><dt>Sự cố</dt><dd>{incidentCatalog.name(detail.category, detail.reported_incident)}</dd></div>
+                {detail.reported_incident && detail.category !== 'OTHER' && <div><dt>Người dân nhập</dt><dd>{detail.reported_incident}</dd></div>}
                 <div><dt>Cần hỗ trợ</dt><dd>
                   {detail.subject.people_affected == null ? 'Chưa rõ số người' : `${detail.subject.people_affected} người`}
                   {detail.subject.children_count != null && detail.subject.children_count > 0 ? ` · ${detail.subject.children_count} trẻ em` : ''}
@@ -1708,6 +1717,11 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                     {SPLIT_NEED_LABEL[link.need]} {link.tracking_code}</button> · {requestStatusLabel(link.status)}
                 </dd></div>)}
                 <div><dt>Hình thức</dt><dd>{reportModeLabel(detail.report_mode)}</dd></div>
+                {assignedContact && <div><dt>Đội đã nhận nhiệm vụ</dt><dd>
+                  {assignedContact.team_name}
+                  {assignedContact.leader_name && <> · Đội trưởng {assignedContact.leader_name}</>}
+                  {assignedContact.team_contact_phone && <> · <a href={`tel:${assignedContact.team_contact_phone}`}>{assignedContact.team_contact_phone}</a></>}
+                </dd></div>}
                 <div><dt>Người báo</dt><dd>{detail.reporter.name || 'Chưa có tên'}{detail.reporter.contact_phone ? ` · ${detail.reporter.contact_phone}` : ' · Chưa có số liên hệ'}</dd></div>
                 <div><dt>Khu vực</dt><dd><NearbyAddress coordinates={detail.subject.location?.coordinates} /></dd></div>
                 {detail.report_mode === 'PROXY' && <div><dt>Báo hộ</dt><dd>{detail.subject.reporter_relationship || 'Chưa rõ quan hệ'}{detail.subject.beneficiary_contact_phone ? ` · ${detail.subject.beneficiary_contact_phone}` : ''}</dd></div>}
@@ -1728,6 +1742,16 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {!detail.fast_track && startVerification}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
+            {['SUBMITTED', 'VERIFYING'].includes(detail.status) && !claimBlockedBy(detail, currentUserId) &&
+              <details><summary>Chỉnh loại sự cố</summary>
+                <CommandForm key={detail.id + '-' + detail.version} spec={{
+                  title: 'Cập nhật loại sự cố', service: 'response', path: `/requests/${detail.id}/category`,
+                  version: detail.version, successMessage: 'Đã cập nhật loại sự cố.',
+                  fields: [{ name: 'incident_category_code', type: 'select', label: 'Loại sự cố', required: true,
+                    options: incidentCatalog.items.map(item => ({ value: item.code, label: item.display_name })),
+                    initialValue: incidentCatalog.items.some(item => item.code === detail.category) ? detail.category : '' }],
+                }} onSuccess={done} onStale={done} />
+              </details>}
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const relief = needKind(detail) === 'RELIEF';
@@ -1893,7 +1917,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                         <tbody>{duplicates.slice(Number(duplicateOffset), Number(duplicateOffset) + LIST_PAGE_SIZE).map((candidate) => (
                           <tr key={candidate.id}>
                             <th scope="row">{candidate.tracking_code || candidate.id}</th>
-                            <td>{label(candidate.category)}</td>
+                            <td>{incidentCatalog.name(candidate.category, candidate.reported_incident)}</td>
                             <td className="numeric">{Math.round(candidate.distance_m)}</td>
                             <td>{timeLabel(candidate.received_at)}</td>
                             <td><DuplicateComparison id={candidate.id} code={candidate.tracking_code || candidate.id.slice(0, 8)} />
@@ -2096,7 +2120,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <tr className={candidate.suggested ? 'dispatch-suggested' : ''}>
                       <th scope="row">
                         <strong>{candidate.team.name}</strong>
-                        {candidate.team.vehicle_plate && <small>Biển số xe {candidate.team.vehicle_plate}</small>}
+                        {(candidate.team.vehicle_plates?.join(', ') || candidate.team.vehicle_plate) && <small>Biển số xe {(candidate.team.vehicle_plates?.join(', ') || candidate.team.vehicle_plate)}</small>}
                         <small>{candidate.team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống · tự lo vật tư' : 'Đội dùng ứng dụng'}</small>
                         {!candidate.leader_phone && <TeamPhone phone={candidate.team.contact_phone} />}
                         {candidate.declined_for_request && <small className="dispatch-team-warning">{routePick?.groupIds
@@ -2193,10 +2217,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   <thead><tr><th scope="col">Đội / nhiệm vụ</th><th scope="col">Trạng thái</th><th scope="col">Thời điểm giao</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>{detail.active_missions.items.slice(Number(activeOffset || 0), Number(activeOffset || 0) + LIST_PAGE_SIZE).map(m => <Fragment key={m.id}>
                     <tr id={`active-mission-${m.id}`}>
-                      <th scope="row">{detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_name ?? 'Đội cứu hộ'}<small>{missionCode(m.id)}</small>
-                        <TeamPhone phone={detail.mission_history?.items.find(mission => mission.team_id === m.team_id)?.team_contact_phone} /></th>
+                      <th scope="row">{m.team_name ?? 'Đội cứu hộ'}<small>{missionCode(m.id)}</small>
+                        <TeamPhone phone={m.team_contact_phone} leader={m.leader_name} /></th>
                       <td><StatusBadge status={m.status} /></td><td>{timeLabel(m.created_at)}</td>
-                      <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} revision={revision} onSuccess={done} onStale={refreshAfterConflict} />
+                      <td><div className="dispatch-mission-controls"><CoordinatorMissionControl missionId={m.id} teamId={m.team_id} leaderName={m.leader_name} revision={revision} onSuccess={done} onStale={refreshAfterConflict} />
                         {canReportDispatchPosition && detail.mission_history?.items.some(mission => mission.id === m.id && mission.team_reporting_mode === 'COORDINATOR') &&
                           <button type="button" className="button secondary small" onClick={() => setPositionTeam({
                             id: m.team_id, name: detail.mission_history?.items.find(mission => mission.id === m.id)?.team_name ?? 'Đội ngoài hệ thống',
@@ -2240,7 +2264,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                             <th scope="row">
                               {mission.team_name}
                               <small>{missionCode(mission.id)} · {label(mission.mission_kind)}</small>
-                              <TeamPhone phone={mission.team_contact_phone} />
+                              <TeamPhone phone={mission.team_contact_phone} leader={mission.leader_name} />
                             </th>
                             <td>
                               {label(mission.status)}

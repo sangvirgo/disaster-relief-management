@@ -14,6 +14,8 @@ CREATE DOMAIN mission_status AS text CHECK (VALUE IN ('OFFERED','ACCEPTED','EN_R
 
 -- ---------- catalogs (natural text keys; labels are Vietnamese) ----------
 CREATE TABLE incident_category (
+  catalog_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
+  version integer NOT NULL DEFAULT 1,
   code text PRIMARY KEY CHECK (code ~ '^[A-Z0-9_]{2,40}$'),
   display_name text NOT NULL CHECK (is_clean_text(display_name))
 );   -- seed (data, not DDL): UNKNOWN / 'Chưa rõ' with no required skills, so a reporter is never forced to pick a wrong category
@@ -47,6 +49,7 @@ CREATE TABLE assistance_request (
   tracking_code           text NOT NULL UNIQUE CHECK (tracking_code ~ '^[0-9A-HJKMNP-TV-Z]{10,16}$'),   -- public identifier (Crockford base32, >= 40 bits), NOT a credential
   tracking_secret_hash    text,                                  -- purpose-bound hash; NULL when no guest secret was supplied
   campaign_id             uuid REFERENCES campaign(id),
+  reported_incident       varchar(60),
   incident_category_code  text NOT NULL REFERENCES incident_category(code),
   canonical_request_id    uuid REFERENCES assistance_request(id),
   report_mode             text NOT NULL CHECK (report_mode IN ('SELF','PROXY')),
@@ -213,6 +216,8 @@ CREATE TABLE rescue_team (
   team_kind                text NOT NULL CHECK (team_kind IN ('VOLUNTEER','MILITARY','GOVERNMENT','OTHER')),
   reporting_mode           text NOT NULL DEFAULT 'APP' CHECK (reporting_mode IN ('APP','COORDINATOR')),
   external_contact_note    text CHECK (external_contact_note IS NULL OR btrim(external_contact_note) <> ''),   -- PII (commander phone); never in list rows
+  extra_plates             varchar(20)[] NOT NULL DEFAULT '{}',
+  CHECK (cardinality(extra_plates) <= 49 AND (vehicle_plate IS NOT NULL OR cardinality(extra_plates)=0)),
   vehicle_plate            varchar(20) CHECK (vehicle_plate ~ '^[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$' AND vehicle_plate ~ '[0-9]'),
   contact_phone            text CHECK (contact_phone ~ '^[+]?[0-9]{8,15}$'), -- Shareable team line for active accepted SOS tracking
   affiliation_verified_at  timestamptz,

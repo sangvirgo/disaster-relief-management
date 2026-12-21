@@ -1,3 +1,4 @@
+import { useIncidentCategories } from '../IncidentCategories';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, newCommandKey } from '../../api/client';
@@ -17,7 +18,7 @@ import type { EvidenceMedia } from '../../components/EvidenceGallery';
 import { MissionRouteMap } from '../../maps/MissionRouteMap';
 import { DetailRecordTable } from '../../components/ui/DetailRecordTable';
 import { HeatmapPanel } from './HeatmapPanel';
-import { label, timeLabel } from '../../i18n/labels';
+import { timeLabel } from '../../i18n/labels';
 import { SosDrawer } from './SosDrawer';
 import './mission-planner.css';
 import { blockedBySecondP1, dispatchRefreshCodes, usesRoute } from './dispatchRules';
@@ -538,6 +539,7 @@ function QuickSosReview({
     fast_track?: { suggested_priority?: string };
     version: number;
     category?: string;
+    reported_incident?: string | null;
     received_at?: string;
     declared_danger?: boolean;
     needs_rescue?: boolean;
@@ -546,6 +548,7 @@ function QuickSosReview({
     ai_priority_advisory?: { status: string; suggested_priority: string | null; score: number | null; reasons: string[]; review_status: string | null } | null;
     ai_advisory?: { id: string; status: string; extracted_json?: { summary?: string } | null; review_status?: string | null } | null;
   };
+  const catalog = useIncidentCategories();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [priority, setPriority] = useState('');
   const [reason, setReason] = useState('');
@@ -652,7 +655,7 @@ function QuickSosReview({
           {detail.declared_danger && <p className="notice error" role="alert">Người báo cho biết có nguy hiểm tính mạng — kiểm tra ngay.</p>}
           <p className="quick-sos-review__story">{detail.description || 'Chưa có mô tả tình huống.'}</p>
           <dl className="quick-sos-review__facts">
-            <div><dt>Sự cố</dt><dd>{detail.category ? label(detail.category) : 'Chưa rõ'}</dd></div>
+            <div><dt>Sự cố</dt><dd>{detail.category ? catalog.name(detail.category, detail.reported_incident) : 'Chưa rõ'}</dd></div>
             <div><dt>Tiếp nhận</dt><dd>{detail.received_at ? timeLabel(detail.received_at) : 'Chưa rõ'}</dd></div>
             <div><dt>Số người</dt><dd>
               {detail.subject.people_affected == null ? 'Chưa rõ' : `${detail.subject.people_affected} người`}

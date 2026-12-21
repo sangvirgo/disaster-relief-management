@@ -1,3 +1,4 @@
+import { useIncidentCategories } from '../IncidentCategories';
 import { campaignMapPoints, type MapPoint } from './campaignMapPoints';
 import { DetailSurface } from '../../components/DetailSurface';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
@@ -12,10 +13,9 @@ import { CampaignAreaMap, type AreaAnimation } from '../../maps/CampaignAreaMap'
 import { toast } from '../../components/toast';
 import { Badge } from '../../components/ui/Badge';
 import { PriorityBadge } from '../../components/PriorityBadge';
-import { label } from '../../i18n/labels';
 import { useSosDensity, type DensityStatus } from './useSosDensity';
 
-const INCIDENT_CATEGORIES = ['FLOOD', 'STORM', 'LANDSLIDE', 'FIRE', 'TRAPPED', 'MEDICAL', 'SUPPLY_SHORTAGE', 'OTHER', 'UNKNOWN'] as const;
+
 
 type LatLng = { latitude: number; longitude: number };
 type NearestCampaign = {
@@ -84,6 +84,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
 }) {
   const [zoom, setZoom] = useState(6);
   const [densityStatus, setDensityStatus] = useState<DensityStatus>('unverified');
+  const incidentCatalog = useIncidentCategories();
   const [densityCategory, setDensityCategory] = useState('');
   const [legendOpen, setLegendOpen] = useState(false);
   const [data, setData] = useState<Suggestions | null>(null);
@@ -344,7 +345,7 @@ export function CommonQueueSuggestions({ onChanged, loads = [], density, onDensi
         </div>
         <Dropdown value={densityCategory} onChange={(event) => setDensityCategory(event.target.value)} aria-label="Lọc theo loại sự cố">
           <option value="">Mọi loại sự cố</option>
-          {INCIDENT_CATEGORIES.map((code) => <option key={code} value={code}>{label(code)}</option>)}
+          {incidentCatalog.items.map(({ code, display_name }) => <option key={code} value={code}>{display_name}</option>)}
         </Dropdown>
         <span role="status">{heat.loading ? 'Đang tải mật độ…' : <><strong>{heat.total}</strong> SOS · 7 ngày gần đây</>}</span>
         <span className="density-bar__legend">Ít <i aria-hidden="true" /> Nhiều</span>

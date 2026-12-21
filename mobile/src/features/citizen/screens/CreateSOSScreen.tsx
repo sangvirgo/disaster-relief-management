@@ -17,10 +17,9 @@ import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
-import type { SingleChoiceOption } from '../../../components/common/SingleChoicePicker';
+import { useIncidentCategories } from '../useIncidentCategories';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { useLocation } from '../../../hooks/useLocation';
-import { INCIDENT_CATEGORIES } from '../../../constants/labels';
 import { IncidentCategoryCode, CreateSOSPayload } from '../../../types/api';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -45,14 +44,7 @@ import {
   AlertCircle,
 } from 'lucide-react-native';
 
-const INCIDENT_CATEGORY_CODES: IncidentCategoryCode[] = [
-  'FLOOD', 'TRAPPED', 'LANDSLIDE', 'STORM', 'MEDICAL', 'FIRE', 'OTHER',
-];
-const INCIDENT_CATEGORY_OPTIONS: SingleChoiceOption<IncidentCategoryCode>[] = INCIDENT_CATEGORY_CODES.map((value) => ({
-  value,
-  label: INCIDENT_CATEGORIES[value]?.label || value,
-  description: INCIDENT_CATEGORIES[value]?.desc,
-}));
+
 
 const SELF_SOS_FIELD_ALIASES: Record<string, string> = {
   'location.coordinates': 'location',
@@ -81,7 +73,9 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     setLocationSnapshot,
   } = useLocation();
 
-  const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('FLOOD');
+  const categories = useIncidentCategories();
+  const [reportedIncident, setReportedIncident] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('');
   const [peopleAffected, setPeopleAffected] = useState<string>('');
   const [childrenCount, setChildrenCount] = useState<string>('');
   const [elderlyCount, setElderlyCount] = useState<string>('');
@@ -160,6 +154,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         }
         setPendingCommand(pending);
         setSelectedCategory(pending.payload.incident_category_code);
+        setReportedIncident(pending.payload.reported_incident ?? '');
         setPeopleAffected(pending.payload.people_affected == null ? '' : String(pending.payload.people_affected));
         setChildrenCount(pending.payload.children_count == null ? '' : String(pending.payload.children_count));
         setElderlyCount(pending.payload.elderly_count == null ? '' : String(pending.payload.elderly_count));
@@ -214,7 +209,8 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       await StorageService.clearPendingSOS(actorId);
       setPendingCommand(null);
       setAcknowledgedCode(null);
-      setSelectedCategory('FLOOD');
+      setSelectedCategory('');
+      setReportedIncident('');
       setPeopleAffected('');
       setChildrenCount('');
       setElderlyCount('');
@@ -277,6 +273,10 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     const suppliesValidationError = needsRelief ? reliefItemsError(reliefItemsText) : undefined;
     if (!pendingCommand && suppliesValidationError) errors.reliefItemsText = suppliesValidationError;
 
+    if (!pendingCommand && (!selectedCategory || (selectedCategory === 'OTHER' && !/[\p{L}\p{N}]/u.test(reportedIncident)))) {
+      Alert.alert('Thiếu loại sự cố', 'Hãy chọn hoặc nhập tên sự cố.');
+      return;
+    }
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
@@ -287,6 +287,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     try {
       const payload: CreateSOSPayload = pendingCommand?.payload || {
         incident_category_code: selectedCategory,
+        ...(selectedCategory === 'OTHER' ? { reported_incident: reportedIncident.trim() } : {}),
         description: combinedDescription || undefined,
         people_affected: headcount,
         ...(children === null ? {} : { children_count: children }),
@@ -512,10 +513,17 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         <SingleChoicePicker
           label="Loại sự cố / thiên tai đang gặp"
           value={selectedCategory}
-          options={INCIDENT_CATEGORY_OPTIONS}
-          onChange={setSelectedCategory}
+          options={categories}
+          onChange={value => {
+            setSelectedCategory(value);
+            if (value !== 'OTHER') setReportedIncident('');
+          }}
           required
         />
+        {selectedCategory === 'OTHER' && <CompactTextInput
+          label={`Tên sự cố (${reportedIncident.length}/60)`} required value={reportedIncident} onChangeText={setReportedIncident}
+          maxLength={60} autoComplete="off" placeholder="Ví dụ: Vỡ đê" editable={!pendingCommand}
+        />}
       </View>
 
       {/* 3. SỐ NGƯỜI CẦN CỨU & NGUY CƠ TÍNH MẠNG */}

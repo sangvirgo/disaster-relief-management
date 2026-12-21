@@ -104,6 +104,7 @@ const CampaignCoordination = React.lazy(() => import('./features/coordinator/Cam
 const Notices = React.lazy(() => import('./features/volunteer/Volunteer').then((module) => ({ default: module.Notices })));
 const Volunteer = React.lazy(() => import('./features/volunteer/Volunteer').then((module) => ({ default: module.Volunteer })));
 const Admin = React.lazy(() => import('./features/admin/Admin').then((module) => ({ default: module.Admin })));
+const IncidentCategories = React.lazy(() => import('./features/IncidentCategories').then(module => ({ default: module.IncidentCategories })));
 const CoordinatorTeams = React.lazy(() => import('./features/coordinator/CoordinatorTeams').then((module) => ({ default: module.CoordinatorTeams })));
 const Operations = React.lazy(() => import('./features/operations/Operations').then((module) => ({ default: module.Operations })));
 const SupplyGapsPage = React.lazy(() => import('./features/supply-gaps/SupplyGapsPage').then((module) => ({ default: module.SupplyGapsPage })));
@@ -2146,6 +2147,8 @@ function App() {
                   <AssetsHub key="assets-hub" user={user} />
                 ) : workspace === 'operations' && user ? (
                   <Operations key={selected.id} page={selected.id} user={user} />
+                ) : selected.id === 'incident-categories' && (workspace === 'admin' || workspace === 'coordinator') ? (
+                  <IncidentCategories />
                 ) : workspace === 'coordinator' && selected.id === 'teams' ? (
                   <CoordinatorTeams user={user!} />
                 ) : workspace === 'admin' && selected.id === 'teams' ? (

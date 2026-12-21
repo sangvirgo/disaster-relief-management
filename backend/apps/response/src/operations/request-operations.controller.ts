@@ -8,7 +8,7 @@ import { IdempotencyKeyInterceptor } from '@c48/technical/idempotency/idempotenc
 import {
   AuthorityReferralDto, ContactAttemptDto, ConcurRequestDto, DuplicateRequestDto,
   AttachCampaignDto, RejectRequestDto, RequestQueueQueryDto, RequestQueueSearchDto, RequestOperationPageDto, RequestVersionDto, TeamCandidatesQueryDto,
-  SupplementReviewDto, TriageRequestDto, VerifyRequestDto, FastTrackRequestDto,
+  SupplementReviewDto, TriageRequestDto, ChangeCategoryDto, VerifyRequestDto, FastTrackRequestDto,
 } from './request-operations.dto';
 import { RequestOperationsService } from './request-operations.service';
 import { RequestClaimService } from './request-claims.service';
@@ -148,6 +148,16 @@ export class RequestOperationsController {
   async addContactAttempt(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Body() dto: ContactAttemptDto, @Req() request: OperationRequest, @Res({ passthrough: true }) response: Response) {
     noStore(response);
     const result = await this.operations.addContactAttempt(id, dto, key(request), request);
+    replay(response, result.replay);
+    return result.value;
+  }
+
+  @Post('requests/:id/category')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(IdempotencyKeyInterceptor)
+  async changeCategory(@Param('id', new ParseUUIDPipe({ version: 'all' })) id: string, @Body() dto: ChangeCategoryDto, @Req() request: OperationRequest, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    const result = await this.operations.changeCategory(id, dto, key(request), request);
     replay(response, result.replay);
     return result.value;
   }

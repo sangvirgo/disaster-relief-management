@@ -45,6 +45,7 @@ export const pages: Record<Workspace, Page[]> = {
   coordinator: [
     { id: 'campaigns', title: 'Chiến dịch và điều phối', icon: 'campaign', service: 'response', path: '/campaigns/overview' },
     { id: 'dashboard', title: 'Bảng điều khiển', icon: 'home' },
+    { id: 'incident-categories', title: 'Loại sự cố', icon: 'notice' },
     { id: 'teams', title: 'Đội cứu hộ', icon: 'team', service: 'response', path: '/teams' },
     { id: 'notices', title: 'Thông báo', icon: 'notice', service: 'response', path: '/notices' },
   ],
@@ -59,6 +60,7 @@ export const pages: Record<Workspace, Page[]> = {
   admin: [
     { id: 'dashboard', title: 'Bảng điều khiển', icon: 'home' },
     { id: 'users', title: 'Người dùng', icon: 'users', service: 'identity', path: '/users' },
+    { id: 'incident-categories', title: 'Loại sự cố', icon: 'notice' },
     { id: 'teams', title: 'Đội cứu hộ', icon: 'team', service: 'response', path: '/teams' },
     {
       id: 'audit',

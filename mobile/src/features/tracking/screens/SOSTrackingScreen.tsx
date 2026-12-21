@@ -1044,6 +1044,7 @@ export const SOSTrackingScreen: React.FC = () => {
             {data.assigned_team && <View style={styles.duplicateBox}>
               <Text style={styles.duplicateTitle}>{data.branch_progress ? 'Đội đã nhận nhiệm vụ cứu hộ' : 'Đội đã nhận nhiệm vụ'}</Text>
               <Text style={styles.duplicateText}>{data.assigned_team.name}</Text>
+              {data.assigned_team.leader_name && <Text style={styles.duplicateText}>Đội trưởng {data.assigned_team.leader_name}</Text>}
               {data.assigned_team.contact_phone
                 ? <Text style={styles.copyBtnText} accessibilityRole="link" onPress={() => {
                   void Linking.openURL(`tel:${data.assigned_team?.contact_phone}`).catch(() =>

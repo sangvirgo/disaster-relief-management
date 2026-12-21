@@ -22,6 +22,9 @@ export class CreateSelfRequestDto {
   @IsString() @Matches(/^[A-Z0-9_]{2,40}$/)
   incident_category_code!: string;
 
+  @IsOptional() @IsString() @MaxLength(60) @Matches(/^[^\r\n]*[\p{L}\p{N}][^\r\n]*$/u)
+  declare reported_incident?: string;
+
   @IsOptional() @IsString() @MaxLength(2000)
   description?: string | null;
 

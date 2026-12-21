@@ -27,10 +27,10 @@ import { ListFilters } from '../../components/ui/ListFilters';
 const ignoreManageChange = () => {};
 
 type Team = {
-  vehicle_plate?: string | null;
+  vehicle_plates?: string[]; vehicle_plate?: string | null;
   id: string; name: string; availability: string; status: string; version: number; skills: string[];
   kind?: string; reporting_mode?: string; external_contact_note?: string | null; contact_phone?: string | null;
-  has_leader?: boolean; leader_phone?: string | null;
+  leader_name?: string | null; has_leader?: boolean; leader_phone?: string | null;
   position: { age_s: number; accuracy_m?: number | null; source?: string; location?: { coordinates: [number, number] } } | null;
 };
 const TEAM_KIND: Record<string, string> = { VOLUNTEER: 'Đội tình nguyện', MILITARY: 'Lực lượng vũ trang', GOVERNMENT: 'Lực lượng chính quyền', OTHER: 'Đơn vị khác' };
@@ -53,7 +53,8 @@ function TeamFacts({ team }: { team: Team }) {
         {team.position?.source && <small>{POSITION_SOURCE[team.position.source] ?? 'Nguồn khác'}{team.position.accuracy_m ? ` · sai số ~${Math.round(team.position.accuracy_m)} m` : ''}</small>}
       </dd></div>
       {team.external_contact_note && <div className="team-facts__wide"><dt>Đầu mối liên lạc</dt><dd>{team.external_contact_note}</dd></div>}
-      <div><dt>Biển số xe</dt><dd>{team.vehicle_plate || 'Chưa nhập'}</dd></div>
+      <div><dt>Biển số xe</dt><dd>{(team.vehicle_plates?.join(', ') || team.vehicle_plate) || 'Chưa nhập'}</dd></div>
+      {team.leader_name && <div><dt>Đội trưởng</dt><dd>{team.leader_name}</dd></div>}
       <div><dt>Số điện thoại đội</dt><dd>{team.contact_phone ? <a href={`tel:${team.contact_phone}`}>{team.contact_phone}</a> : <span className="field-error">Chưa có số điện thoại</span>}</dd></div>
     </dl>
   </section>;
@@ -134,12 +135,13 @@ export function CoordinatorTeams({ user }: { user: Me }) {
       {loading && <Skeleton label="Đang tải đội cứu hộ…" />}
       {error && <div className="notice error" role="alert">{error} <Button type="button" variant="secondary" onClick={refresh}>Thử lại</Button></div>}
       {!loading && teams.length > 0 && <><div className="team-table-scroll"><ResponsiveTable compact={[0, 1, 3, 5]} className="team-table">
-        <thead><tr><th scope="col">Tên đội</th><th scope="col">Tình trạng</th><th scope="col">Vị trí</th><th scope="col">Số điện thoại</th><th scope="col">Kỹ năng</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Tên đội</th><th scope="col">Tình trạng</th><th scope="col">Vị trí</th><th scope="col">Liên hệ</th><th scope="col">Kỹ năng</th><th scope="col" className="team-table-action-head">Thao tác</th></tr></thead>
         <tbody>{visibleTeams.map((team) => <tr key={team.id} className="team-table-row">
-          <th scope="row">{team.name}{team.vehicle_plate && <small>{team.vehicle_plate}</small>}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
+          <th scope="row">{team.name}{(team.vehicle_plates?.join(', ') || team.vehicle_plate) && <small>{(team.vehicle_plates?.join(', ') || team.vehicle_plate)}</small>}<small>{team.reporting_mode === 'COORDINATOR' ? 'Đội ngoài hệ thống' : 'Đội dùng ứng dụng'}</small></th>
           <td><span className={`team-status-dot${team.status !== 'ACTIVE' || team.availability !== 'AVAILABLE' ? ' is-inactive' : ''}`} />{team.status === 'ACTIVE' ? label(team.availability) : label(team.status)}</td>
           <td>{team.position ? positionAge(team.position.age_s) : 'Chưa có vị trí'}</td>
-          <td>{(team.contact_phone || team.leader_phone) ? <a href={`tel:${team.contact_phone || team.leader_phone}`}>{team.contact_phone || team.leader_phone}</a> : 'Chưa có số'}</td>
+          <td>{team.leader_name && <small>Đội trưởng {team.leader_name}</small>}
+            {(team.contact_phone || team.leader_phone) ? <a href={`tel:${team.contact_phone || team.leader_phone}`}>{team.contact_phone || team.leader_phone}</a> : 'Chưa có số'}</td>
           <td><div className="team-skill-tags">{skills.length > 0 && skills.every(skill => team.skills.includes(skill.code))
             ? 'Đủ kỹ năng'
             : skills.length > 0 ? skills.filter(skill => !team.skills.includes(skill.code)).map(skill => <span className="chip" key={skill.code}>Thiếu {skill.display_name || label(skill.code)}</span>) : 'Chưa tải được kỹ năng'}</div></td>

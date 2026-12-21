@@ -1,4 +1,5 @@
 import { CircuitBreakerClient } from '@c48/technical/http/service-client';
+import { IncidentCategoriesController } from './incident-categories.controller';
 import { Module } from '@nestjs/common';
 import { IdempotencyService } from '@c48/technical/idempotency/idempotency';
 import { loadReporterSessionConfig, REPORTER_SESSION_CONFIG, REPORTER_SESSION_CLIENT, ReporterSessionConfig, ReporterSessionService } from './reporter-session';
@@ -7,7 +8,7 @@ import { loadRequestIntakeConfig, REQUEST_INTAKE_CONFIG, RequestIntakeService } 
 import { CAMPAIGN_CONFLICT_NOTIFIER } from './campaign-conflict-notifier.token';
 
 @Module({
-  controllers: [RequestIntakeController],
+  controllers: [RequestIntakeController, IncidentCategoriesController],
   providers: [
     { provide: REQUEST_INTAKE_CONFIG, useFactory: () => loadRequestIntakeConfig() },
     { provide: REPORTER_SESSION_CONFIG, useFactory: () => loadReporterSessionConfig() },

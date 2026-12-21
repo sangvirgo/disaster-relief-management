@@ -18,11 +18,10 @@ import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCode
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
-import type { SingleChoiceOption } from '../../../components/common/SingleChoicePicker';
+import { useIncidentCategories } from '../useIncidentCategories';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { RequiredAsterisk } from '../../../components/common/RequiredAsterisk';
 import { useAuthStore } from '../../../store/authStore';
-import { INCIDENT_CATEGORIES } from '../../../constants/labels';
 import { IncidentCategoryCode, CreateProxySOSPayload, GeoLocation } from '../../../types/api';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../api/client';
@@ -61,14 +60,7 @@ const CONTACT_OPTIONS = {
 
 type SituationPickerMode = 'date' | 'time';
 
-const INCIDENT_CATEGORY_CODES: IncidentCategoryCode[] = [
-  'FLOOD', 'TRAPPED', 'LANDSLIDE', 'STORM', 'MEDICAL', 'FIRE', 'OTHER',
-];
-const INCIDENT_CATEGORY_OPTIONS: SingleChoiceOption<IncidentCategoryCode>[] = INCIDENT_CATEGORY_CODES.map((value) => ({
-  value,
-  label: INCIDENT_CATEGORIES[value]?.label || value,
-  description: INCIDENT_CATEGORIES[value]?.desc,
-}));
+
 
 const PROXY_SOS_FIELD_ALIASES: Record<string, string> = {
   'location.coordinates': 'location',
@@ -107,7 +99,9 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const { isAuthenticated, user } = useAuthStore();
   const actorId = user?.id ?? null;
 
-  const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('FLOOD');
+  const categories = useIncidentCategories();
+  const [reportedIncident, setReportedIncident] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<IncidentCategoryCode>('');
   const [relationship, setRelationship] = useState<string>('');
   const [peopleAffected, setPeopleAffected] = useState<string>('');
   const [childrenCount, setChildrenCount] = useState<string>('');
@@ -217,6 +211,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         setPendingCommand(pending);
         const { payload } = pending;
         setSelectedCategory(payload.incident_category_code);
+        setReportedIncident(payload.reported_incident ?? '');
         setRelationship(payload.relationship ?? '');
         setPeopleAffected(payload.people_affected == null ? '' : String(payload.people_affected));
         setChildrenCount(payload.children_count == null ? '' : String(payload.children_count));
@@ -296,7 +291,8 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       await StorageService.clearPendingProxySOS(actorId);
       setPendingCommand(null);
       setAcknowledgedCode(null);
-      setSelectedCategory('FLOOD');
+      setSelectedCategory('');
+      setReportedIncident('');
       setRelationship('');
       setPeopleAffected('');
       setChildrenCount('');
@@ -412,6 +408,10 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       errors.reliefItemsText = reliefItemsError(reliefItemsText)!;
     }
 
+    if (!pendingCommand && (!selectedCategory || (selectedCategory === 'OTHER' && !/[\p{L}\p{N}]/u.test(reportedIncident)))) {
+      Alert.alert('Thiếu loại sự cố', 'Hãy chọn hoặc nhập tên sự cố.');
+      return;
+    }
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
@@ -422,6 +422,7 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     try {
       const payload: CreateProxySOSPayload = pendingCommand?.payload || {
         incident_category_code: selectedCategory,
+        ...(selectedCategory === 'OTHER' ? { reported_incident: reportedIncident.trim() } : {}),
         description: combinedDescription || undefined,
         people_affected: headcount,
         ...(children === null ? {} : { children_count: children }),
@@ -696,10 +697,17 @@ export const ProxySOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <SingleChoicePicker
           label="Loại sự cố người thân đang gặp"
           value={selectedCategory}
-          options={INCIDENT_CATEGORY_OPTIONS}
-          onChange={setSelectedCategory}
+          options={categories}
+          onChange={value => {
+            setSelectedCategory(value);
+            if (value !== 'OTHER') setReportedIncident('');
+          }}
           required
         />
+        {selectedCategory === 'OTHER' && <CompactTextInput
+          label={`Tên sự cố (${reportedIncident.length}/60)`} required value={reportedIncident} onChangeText={setReportedIncident}
+          maxLength={60} autoComplete="off" placeholder="Ví dụ: Vỡ đê" editable={!pendingCommand}
+        />}
       </View>
 
       {/* 3. MÔ TẢ HIỆN TRƯỜNG */}

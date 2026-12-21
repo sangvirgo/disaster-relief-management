@@ -116,6 +116,11 @@ export class VerificationSourceRefsDto {
   declare request_ids?: string[];
 }
 
+export class ChangeCategoryDto extends RequestVersionDto {
+  @IsString() @Matches(/^[A-Z0-9_]{2,40}$/u)
+  incident_category_code!: string;
+}
+
 export class VerifyRequestDto extends RequestVersionDto {
   @IsIn(['CONTACT_CONFIRMED', 'CORROBORATED', 'EVIDENCE_REVIEWED', 'TWO_COORDINATOR_JUDGMENT'])
   basis!: string;

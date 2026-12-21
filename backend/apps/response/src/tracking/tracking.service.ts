@@ -23,7 +23,7 @@ import { assertRequestPermission } from '../requests/request-scope';
 import { clientRateKey } from '@c48/technical/http/client-rate-key';
 import { latestReporterOutcome, reporterOutcomeEvents } from '../requests/reporter-outcome';
 import { RequestResolutionLifecycleService } from '../resolution/request-resolution-lifecycle.service';
-import { teamPhoneSql } from '../teams/teams.helpers';
+import { teamPhoneSql, teamLeaderIdSql, lookupDisplayNames } from '../teams/teams.helpers';
 import { splitLinks } from '../operations/request-need-split';
 
 const cursorFilters = (requestId: string) => ({ request_id: requestId, visibility: 'REPORTER' });
@@ -487,7 +487,7 @@ export class TrackingService {
                 'active',count(*) FILTER (WHERE m.status IN ('OFFERED','ACCEPTED','EN_ROUTE','ON_SCENE')),
                 'completed',count(*) FILTER (WHERE m.status='COMPLETED'))
                FROM mission_request_projection m WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle) AS rescue_progress,
-              (SELECT json_build_object('name',t.name,'contact_phone',${teamPhoneSql()})
+              (SELECT json_build_object('name',t.name,'contact_phone',${teamPhoneSql()},'leader_id',${teamLeaderIdSql()})
                  FROM mission_request_projection m JOIN rescue_team t ON t.id=m.team_id
                 WHERE m.request_id=r.id AND m.work_cycle=r.work_cycle
                   AND m.status IN ('ACCEPTED','EN_ROUTE','ON_SCENE')
@@ -507,8 +507,10 @@ export class TrackingService {
       first_verified_description?: string | null;
       supply_pending?: boolean;
       rescue_progress?: { active: number; completed: number };
-      assigned_team?: { name: string; contact_phone: string | null } | null;
+      assigned_team?: { name: string; leader_id?: string | null; contact_phone: string | null } | null;
     }>;
+    const assigned = extra[0]?.assigned_team;
+    const names = await lookupDisplayNames(this.sessions, [assigned?.leader_id]);
     // Request attachments retain the reporter-only projection.
     const evidence = await this.dataSource.query(
       `SELECT id,state,size_bytes,detected_mime,checksum,created_at FROM evidence_metadata
@@ -555,7 +557,10 @@ export class TrackingService {
       } : {}),
       first_verified_description: extra[0]?.first_verified_description ?? null,
       ...(extra[0]?.rescue_progress ? { rescue_progress: extra[0].rescue_progress } : {}),
-      ...(extra[0]?.assigned_team ? { assigned_team: extra[0].assigned_team } : {}),
+      ...(assigned ? { assigned_team: {
+        name: assigned.name, contact_phone: assigned.contact_phone,
+        ...(assigned.leader_id ? { leader_name: names.get(assigned.leader_id) ?? null } : {}),
+      } } : {}),
       priority_visible: false,
       received_at: toIso(row.received_at),
       timeline: timeline.items,

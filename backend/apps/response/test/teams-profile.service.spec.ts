@@ -78,6 +78,18 @@ describe('TeamsProfileService', () => {
     }
   });
 
+  it('supports multiple vehicles and rejects duplicates with different punctuation', async () => {
+    const patch = (vehicle_plates: string[]) => plainToInstance(UpdateTeamDto, { expected_version: 4, vehicle_plates });
+    expect(await validate(patch(['43A-123.45', '43a12345']))).toMatchObject([{ property: 'vehicle_plates' }]);
+    const dto = patch(['43a-123.45', '43b-678.90']);
+    expect(await validate(dto)).toHaveLength(0);
+    const { service, managerQuery } = fixture();
+    managerQuery.mockImplementation(async (...args) => String(args[0]).includes('UPDATE rescue_team') ? [[{ id: teamId }], 1] : []);
+    await service.update(teamId, dto, idempotencyKey, request);
+    const update = managerQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE rescue_team'));
+    expect((update?.[1] as unknown[]).slice(-4)).toEqual([true, ['43B-678.90'], true, '43A-123.45']);
+  });
+
   it.each(['43A-123.45', null])('accepts a plate-only patch (%s) and audits it', async (vehicle_plate) => {
     const { service, managerQuery } = fixture();
     managerQuery.mockImplementation(async (...args) => String(args[0]).includes('UPDATE rescue_team') ? [[{ id: teamId }], 1] : []);

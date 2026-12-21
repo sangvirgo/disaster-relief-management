@@ -685,7 +685,7 @@ export const MissionDetailScreen: React.FC = () => {
           key={mission.id}
           missionId={mission.id}
           anchorRequestId={mission.request_id}
-          categoryLabel={categoryInfo.label}
+          categoryLabel={mission.category_label || categoryInfo.label}
           kindInfo={kindInfo}
           declaredDanger={mission.declared_danger}
           requestEvidence={requestEvidence}
@@ -712,7 +712,7 @@ export const MissionDetailScreen: React.FC = () => {
         <View style={styles.headerRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1, marginRight: 8 }}>
             <View style={styles.categoryPill}>
-              <Text style={styles.categoryText}>{categoryInfo.label}</Text>
+              <Text style={styles.categoryText}>{mission.category_label || categoryInfo.label}</Text>
             </View>
             {kindInfo && (
               <View style={[styles.kindPill, { backgroundColor: kindInfo.bg }]}>

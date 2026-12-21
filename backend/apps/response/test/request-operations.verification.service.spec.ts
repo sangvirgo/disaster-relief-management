@@ -26,6 +26,7 @@ function fixture(options: { reportMode?: 'SELF' | 'PROXY'; evidenceReady?: boole
       if (sql.includes('WHERE split_from_request_id=$1 AND status')) return [];
       if (sql.includes('INSERT INTO assistance_request')) return [{ id: splitId, tracking_code: '01HJKMNPQS', reporter_user_id: null }];
       if (sql.includes('FROM assistance_request WHERE id=$1')) return [row];
+      if (sql.includes('SELECT 1 FROM incident_category')) return _parameters[0] === 'FIRE' ? [{}] : [];
       if (sql.includes('FROM contact_attempt')) return [];
       if (sql.includes('FROM evidence_metadata')) return options.evidenceReady ? [{ id: evidenceId, uploader_user_id: null, upload_source_ip_hash: null }] : [];
       if (sql.includes('FROM assistance_request r JOIN request_subject')) {
@@ -45,10 +46,25 @@ function fixture(options: { reportMode?: 'SELF' | 'PROXY'; evidenceReady?: boole
   const runner = new RequestOperationsCommandRunner({} as never, idempotency as never, { assertCanCoordinate: jest.fn(async () => undefined) } as never);
   const service = new RequestOperationsVerificationService({} as never, sessions as never, new RequestOperationsPersistenceService(), runner);
   const verify = (body: Record<string, unknown>) => service.verify(requestId, { expected_version: 2, ...body } as never, '80000000-0000-4000-8000-000000000001', {} as never);
-  return { manager, verify };
+  const changeCategory = (incident_category_code: string) => service.changeCategory(requestId, {
+    incident_category_code, expected_version: 2,
+  }, '80000000-0000-4000-8000-000000000001', {} as never);
+  return { manager, verify, changeCategory };
 }
 
 describe('request verification without a phone-contact step', () => {
+  it('records a category correction without overwriting the original report or verifying the SOS', async () => {
+    const { changeCategory, manager } = fixture();
+    await changeCategory('FIRE');
+    expect(manager.query.mock.calls.some(([sql]) => sql.includes('SET incident_category_code=$2, version=version+1'))).toBe(true);
+    expect(manager.query.mock.calls.some(([, args]) => args?.includes('CATEGORY_CORRECTED'))).toBe(true);
+    expect(manager.query.mock.calls.some(([sql]) => sql.includes('INSERT INTO verification_decision'))).toBe(false);
+  });
+
+  it('rejects a non-catalog correction', async () => {
+    await expect(fixture().changeCategory('UNKNOWN')).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   it('verifies a SELF request from a stated review of the flagged location, information and images with no contact attempt', async () => {
     const { manager, verify } = fixture();
     const result = await verify({ basis: 'EVIDENCE_REVIEWED', reason: 'Đã đối chiếu vị trí, thông tin và hình ảnh.' });

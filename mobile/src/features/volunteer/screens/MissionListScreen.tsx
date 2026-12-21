@@ -215,7 +215,7 @@ export const MissionListScreen: React.FC = () => {
         <View style={styles.cardTopRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1, marginRight: 8 }}>
             <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{categoryInfo.label}</Text>
+              <Text style={styles.categoryText}>{item.category_label || categoryInfo.label}</Text>
             </View>
             {kindInfo && (
               <View style={[styles.kindBadge, { backgroundColor: kindInfo.bg }]}>
