@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -39,6 +39,8 @@ import {
   useCursorNav,
 } from "../../../components/common/ListNav";
 import { useTransportAccess } from "../TransportAccess";
+import { useAuthStore } from "../../../store/authStore";
+import { useNoticeRevision } from "../../../store/noticeCount";
 import { getApiErrorMessage, isApiErrorCode } from "../../../api/client";
 import {
   LogisticsApi,
@@ -288,7 +290,11 @@ function SlipSummary({
 }
 
 function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
-  const { refreshCount } = useTransportAccess();
+  const { count, refreshCount } = useTransportAccess();
+  const userId = useAuthStore((state) => state.user?.id);
+  const noticeRevision = useNoticeRevision(userId);
+  const requestUpdate = useRef<(() => void) | undefined>(undefined);
+  const [stale, setStale] = useState(false);
   const [page, setPage] = useState<CollectionPage<Slip>>();
   const [refreshing, setRefreshing] = useState(false);
   const [stack, setStack] = useState<string[]>([]);
@@ -318,15 +324,22 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
     },
   });
 
+  // A notice or badge change can arrive between polls, even during a slow read.
+  useEffect(() => {
+    requestUpdate.current?.();
+  }, [count, noticeRevision]);
+
   useFocusEffect(
     useCallback(() => {
       let live = true;
       let inFlight = false;
+      let queued = false;
       const queryKey = JSON.stringify([teamId, cursor ?? "", filter, statusFilter]);
       const queryChanged = lastQueryKey.current !== queryKey;
       lastQueryKey.current = queryKey;
       if (queryChanged) {
         setPage(undefined);
+        setStale(false);
       }
 
       const fetchPage = (silent: boolean) => {
@@ -345,35 +358,49 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
             const filteredItems = result.items.filter((t) => t.team_id === teamId);
             setPage({ ...result, items: filteredItems });
             setError("");
-            if (silent) void refreshCount();
+            setStale(false);
           })
           .catch((e) => {
-            if (live && !silent) {
+            if (!live) return;
+            if (silent) {
+              setStale(true);
+            } else {
               setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
             }
           })
           .finally(() => {
             inFlight = false;
             if (live) setRefreshing(false);
+            if (live && queued) {
+              queued = false;
+              update();
+            }
           });
       };
 
+      const update = () => {
+        if (AppState.currentState !== "active") return;
+        if (inFlight) queued = true;
+        else fetchPage(true);
+      };
+      requestUpdate.current = update;
       fetchPage(false);
       const timer = setInterval(() => {
         if (AppState.currentState === "active") fetchPage(true);
       }, 5000);
       const appStateSub = AppState.addEventListener("change", (state) => {
-        if (state === "active") fetchPage(true);
+        if (state === "active") update();
       });
 
       return () => {
         live = false;
+        requestUpdate.current = undefined;
         clearInterval(timer);
         appStateSub.remove();
       };
       // Refresh after a command even when the query stays the same.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cursor, filter, statusFilter, revision, teamId, refreshCount]),
+    }, [cursor, filter, statusFilter, revision, teamId]),
   );
 
   function refresh() {
@@ -503,6 +530,11 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
         </View>
       )}
 
+      {stale && page && !error && (
+        <Text style={styles.errorText} accessibilityLiveRegion="polite">
+          Chưa cập nhật được danh sách phiếu. Ứng dụng sẽ tự thử lại.
+        </Text>
+      )}
       {error ? (
         <View style={styles.emptyBox}>
           <View style={[styles.emptyIconCircle, { backgroundColor: colors.emergency.bg }]}>

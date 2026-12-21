@@ -50,12 +50,20 @@ export function TransportProvider({ children }: React.PropsWithChildren) {
   useEffect(() => {
     if (!userId) return;
     let live = true;
-    void carrierTeam(userId).then(result => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => void carrierTeam(userId).then(result => {
       if (live) setAccess({ userId, team: result });
     }).catch(() => {
-      if (live) setAccess({ userId, failed: true });
+      if (!live) return;
+      setAccess({ userId, failed: true });
+      if (path === '/transfers') {
+        timer = setTimeout(() => {
+          if (AppState.currentState === 'active') check();
+        }, 5000);
+      }
     });
-    return () => { live = false; };
+    check();
+    return () => { live = false; clearTimeout(timer); };
   }, [userId, path, revision]);
 
   const refreshCount = useCallback(() => {
