@@ -126,8 +126,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const supplementScrollRef = useRef<ScrollViewRef>(null);
   const supplementScrollOffsetRef = useRef(0);
-  const { height: keyboardHeight } = useKeyboardAutoScroll(supplementScrollRef, supplementScrollOffsetRef, 36);
-  const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
+  useKeyboardAutoScroll(supplementScrollRef, supplementScrollOffsetRef, 36);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   const [trackingCode, setTrackingCode] = useState<string>('');
@@ -1296,22 +1295,19 @@ export const SOSTrackingScreen: React.FC = () => {
           }
           onBack={() => setShowSupplementModal(false)}
           scrollable={false}
+          androidKeyboardInset={false}
         >
           <View style={styles.supplementPage}>
             <ScrollView
               ref={supplementScrollRef}
               style={styles.supplementFormScroll}
-              contentContainerStyle={[
-                styles.supplementFormContent,
-                modalKeyboardOffset > 0 ? { paddingBottom: 48 } : null,
-              ]}
+              contentContainerStyle={styles.supplementFormContent}
               onScroll={(event) => {
                 supplementScrollOffsetRef.current = event.nativeEvent.contentOffset.y;
               }}
               scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              showsVerticalScrollIndicator={false}
+              keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
             >
               <View style={styles.formCard}>
                 <View style={styles.supplementCardHeader}>
@@ -1334,7 +1330,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     if (supplementNote.length > 2000) setSupplementError('Ghi chú không được vượt quá 2.000 ký tự.');
                   }}
                   multiline
-                  numberOfLines={4}
+                  scrollEnabled={false}
                   maxLength={2001}
                   editable={!isSubmittingSupplement && !pendingSupplementCommand}
                 />
@@ -1407,6 +1403,7 @@ export const SOSTrackingScreen: React.FC = () => {
                         value={reliefItemsText}
                         onChangeText={setReliefItemsText}
                         multiline
+                        scrollEnabled={false}
                         maxLength={501}
                         editable={!isSubmittingSupplement && !pendingSupplementCommand}
                       />
@@ -1512,12 +1509,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     <Text style={styles.selectedEvidenceCount}>
                       Tệp của người báo (tối đa 100 MB). Minh chứng của đội được tính riêng.
                     </Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.selectedEvidenceRow}
-                      accessibilityLabel="Các tệp bằng chứng của hồ sơ"
-                    >
+                    <View style={styles.selectedEvidenceRow}>
                       {uploadedEvidence.map((item) => {
                         const isVideo = item.detected_mime === 'video/mp4';
                         const thumbUrl = evidenceThumbUrls[item.id];
@@ -1586,7 +1578,7 @@ export const SOSTrackingScreen: React.FC = () => {
                           </TouchableOpacity>
                         </View>
                       ))}
-                    </ScrollView>
+                    </View>
                   </>
                 )}
               </View>
@@ -2227,6 +2219,7 @@ const styles = StyleSheet.create({
   },
   selectedEvidenceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     paddingRight: 8,
   },

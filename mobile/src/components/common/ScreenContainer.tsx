@@ -27,6 +27,8 @@ interface ScreenContainerProps {
   title?: string;
   subtitle?: string;
   scrollable?: boolean;
+  /** Disable in native Android modals that resize their window for the keyboard. */
+  androidKeyboardInset?: boolean;
   onBack?: () => void;
   headerRight?: React.ReactNode;
   showLogo?: boolean;
@@ -38,6 +40,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   title,
   subtitle,
   scrollable = true,
+  androidKeyboardInset = true,
   onBack,
   headerRight,
   showLogo,
@@ -50,7 +53,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   const [enterOpacity] = useState(() => new Animated.Value(0));
   const [enterTranslateY] = useState(() => new Animated.Value(10));
   const { height: keyboardHeight } = useKeyboardAutoScroll(scrollViewRef, scrollOffsetRef, 56);
-  const androidKeyboardOffset = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight : 0;
+  const androidKeyboardOffset = Platform.OS === 'android' && androidKeyboardInset ? keyboardHeight : 0;
 
   useEffect(() => {
     Animated.parallel([
