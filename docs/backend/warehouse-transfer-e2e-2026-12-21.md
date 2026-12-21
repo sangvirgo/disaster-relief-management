@@ -1,5 +1,20 @@
 # Transfer E2E evidence · 2026-12-21
 
+## Private two-stage handover follow-up
+
+The earlier scenarios below predate the private credential change. DC numbers now identify slips only. The following checks used the current local APIs and PostgreSQL. Chrome used Web on port 5174. No live credential or QR is included in this report.
+
+| Local slips | Evidence |
+| --- | --- |
+| DC-000062 and DC-000063 | Checked manager, coordinator, administrator, other team and other warehouse denials. The first harness stopped on a validation field name and cancelled its slip. The corrected test distinguished a field label from a secret value. Reassignment revoked access and a previous code was rejected. Five incorrect attempts locked the handover. Replaying the same failed command counted once. Cancellation cleared the hold and private state. |
+| DC-000064 | Real Web pickup and delivery. Decoded both on-screen QR images in memory with ZXing and matched their digits. The two codes differed. A wrong pickup and a receipt attempt using the pickup code were refused. Each stage hid after use. The browser URL history captured by the harness, session storage and local storage did not contain the codes. Each warehouse posted its quantity once. |
+| DC-000065 | Returned the two items through a reverse transfer. After 5 failed attempts the correct code was also blocked. Waited 303 seconds without modifying the clock. A count difference prevented dispatch until the team corrected it. Premature receipt was refused. Concurrent identical receipts returned the same success and a stale new key failed. One credit was posted. Audit records had no private code or QR field. |
+| DC-000066 and DC-000067 | External carrier and reverse transfer. No application code could be revealed. The document reference was absent from standard views in transit. Wrong reference and legacy slip-only receipt were refused. Correct references posted both transfers. |
+| DC-000068 | The source display hid the secret after about 45 seconds in Chrome. An explicit second reveal returned the same valid pickup credential. Cancelling the transfer released the reservation once. |
+| DC-000069 | After removing the initial reveal button, opening the authorized detail displayed digits and QR automatically at both stages. The list did not fetch a code. QR decoding, timed hiding, redisplay, wrong-code refusal and one receipt credit passed on Web. |
+
+The test decoded rendered QR images rather than using physical cameras. Native device operation remains unverified. These checks do not establish protection against someone sharing a screenshot or deliberately revealing a code to the wrong person.
+
 FR-LOG-02 / UR-10 / TC-17. [Transfer plan](../c48-inter-warehouse-transfer-plan.md) and [Logistics contract](04-logistics-api.md).
 
 ## Environment and scope

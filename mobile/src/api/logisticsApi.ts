@@ -88,7 +88,7 @@ export interface TransferSlip {
   destination_name: string;
   status: string;
   reason: string | null;
-  qr_path: string;
+  can_reveal: 'PICKUP' | 'RECEIPT' | null;
   actions: string[];
   lines: {
     item_id: string;
@@ -105,6 +105,13 @@ export interface TransferSlip {
 }
 
 export const LogisticsApi = {
+  async getTransfer(id:string) {
+    return (await apiClient.get<TransferSlip>(`/logistics/transfers/${id}`)).data;
+  },
+
+  async getTransferHandover(id:string) {
+    return (await apiClient.get<{stage:'PICKUP'|'RECEIPT';handover_code:string;qr_path:string}>(`/logistics/transfers/${id}/handover-code`)).data;
+  },
   async getTransfers(limit: number, cursor?: string, q?: string) {
     return (await apiClient.get<CollectionPage<TransferSlip>>('/logistics/transfers', {
       params: { limit, cursor, q },
@@ -120,7 +127,7 @@ export const LogisticsApi = {
   },
 
   async updateTransfer(id: string, command: CarrierAction, body: { expected_version: number; reason?: string;
-    code?: string; lines?: { item_id: string; quantity: string }[] }, key: string) {
+    handover_code?: string; lines?: { item_id: string; quantity: string }[] }, key: string) {
     return (await apiClient.post<TransferSlip>(`/logistics/transfers/${id}/${command}`, body, {
       headers: { 'Idempotency-Key': key },
     })).data;

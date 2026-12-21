@@ -69,7 +69,7 @@ export type Transfer = {
   unread?: boolean;
   id: string;
   code: string;
-  qr_path: string;
+  can_reveal: 'PICKUP' | 'RECEIPT' | null;
   version: number;
   supply_gap_id?: string | null;
   status: string;
@@ -112,3 +112,6 @@ export function amount(raw: string, scale: number, allowZero = false, proposal =
 }
 export const format = (value: string | null | undefined) =>
   value == null ? '—' : Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+
+export const isHandoverCode = (code: unknown): code is string =>
+  typeof code === 'string' && /^\d{6}$/.test(code);

@@ -1,6 +1,8 @@
 import type { TransferSlip } from '../../../api/logisticsApi';
 import type { Mission, RescueTeam } from '../../../types/api';
 
+export const isHandoverCode=(code:unknown):code is string=>typeof code==='string'&&/^\d{6}$/.test(code);
+
 export function canCarryTransfers(team: RescueTeam, isLeader: boolean, isVolunteer: boolean) {
   return isLeader && isVolunteer && team.status === 'ACTIVE' && team.reporting_mode === 'APP';
 }

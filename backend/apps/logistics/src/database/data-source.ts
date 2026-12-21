@@ -29,6 +29,7 @@ import { ReplaceDistributionWithSupplyRequests1796515200000 } from './migrations
 import { UsePackagedItemUnits1796601600000 } from './migrations/UsePackagedItemUnits1796601600000';
 import { AddPublicDonationAttribution1796601600001 } from './migrations/AddPublicDonationAttribution1796601600001';
 import { TransferGroups1797920000000 } from './migrations/TransferGroups1797920000000';
+import { TransferHandover1797940000000 } from './migrations/TransferHandover1797940000000';
 import { AddTransfers1797900000000 } from './migrations/AddTransfers1797900000000';
 import { TransferReadState1797910000000 } from './migrations/TransferReadState1797910000000';
 import { AddReplenishmentProposals1797930000000 } from "./migrations/AddReplenishmentProposals1797930000000";
@@ -61,4 +62,5 @@ export default new DataSource(postgresOptions([AllowResolverSelfRecount179737280
   TransferReadState1797910000000,
   TransferGroups1797920000000,
   AddReplenishmentProposals1797930000000,
+  TransferHandover1797940000000,
 ], 'logistics'));

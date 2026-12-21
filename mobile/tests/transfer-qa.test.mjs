@@ -82,21 +82,25 @@ test('TC-17 read acknowledgement uses the displayed version and retries keep the
   const api = exports.LogisticsApi;
   for (const action of ['accept', 'reject', 'pickup', 'arrive']) {
     const payload = { expected_version: 3 };
-    if (action === 'pickup') Object.assign(payload, { code: 'TR2', lines: [{ item_id: 'water', quantity: '10000' }] });
+    if (action === 'pickup') Object.assign(payload, { handover_code: '000037', lines: [{ item_id: 'water', quantity: '10000' }] });
     if (action === 'reject') payload.reason = 'Đường ngập';
     await api.updateTransfer('child', action, payload, 'key-' + action);
     assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), [
       '/logistics/transfers/child/' + action, payload, { headers: { 'Idempotency-Key': 'key-' + action } },
     ]);
   }
-  await api.getTransfers(20, 'cursor', 'TR1');
+  await api.getTransferHandover('a');
+  await api.getTransfer('a');
+  await api.getTransfers(20, 'cursor', 'DC-000123');
   assert.equal(await api.getPendingTransferCount(), 3);
   await api.markTransferSeen('a', 4);
   const body = { expected_version: 4, reason: 'Đường ngập' };
   for (let i = 0; i < 2; i++) await api.updateTransfer('a', 'reject', body, 'retry-key');
   const command = ['/logistics/transfers/a/reject', body, { headers: { 'Idempotency-Key': 'retry-key' } }];
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
-    ['/logistics/transfers', { params: { limit: 20, cursor: 'cursor', q: 'TR1' } }],
+    ['/logistics/transfers/a/handover-code'],
+    ['/logistics/transfers/a'],
+    ['/logistics/transfers', { params: { limit: 20, cursor: 'cursor', q: 'DC-000123' } }],
     ['/logistics/transfers/pending/count'],
     ['/logistics/transfers/a/seen', { expected_version: 4 }],
     command, command,

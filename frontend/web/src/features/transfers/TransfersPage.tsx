@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import type { Me } from '../../auth/session';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, newCommandKey } from '../../api/client';
 import { sendRetryableCommand } from '../../api/retryableCommand';
 import { fetchAll } from '../../api/fetchAll';
 import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
@@ -26,6 +26,8 @@ import {
 } from './model';
 import { ListFilters } from '../../components/ui/ListFilters';
 import { SlipField, SlipScanner } from './SlipField';
+import { HandoverReveal } from './HandoverReveal';
+import { isHandoverCode } from './model';
 import './transfers.css';
 
 type Page = { items: Transfer[]; cursor?: string; more: boolean };
@@ -52,14 +54,17 @@ export default function TransfersPage({ user }: { user: Me }) {
   const [create, setCreate] = useState(staff && !!prefill.get('request_item'));
   const [cursor, go, back, index] = useCursorNav<string>('');
   const [status, setStatus] = useState('');
-  const [query, setQuery] = useState(prefill.get('q') ?? '');
+  const [query, setQuery] = useState(() => {
+    const value = prefill.get('q')?.trim().toUpperCase() ?? '';
+    return /^DC-\d+$/.test(value) ? value : '';
+  });
   const [revision, reload] = useState(0);
   const [data, setData] = useState<Page>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<Transfer>();
-  const [inputCode, setInputCode] = useState('');
+
   const [problem, setProblem] = useState('');
   const sending = useRef(false);
   const refresh = () => reload((x) => x + 1);
@@ -135,7 +140,6 @@ export default function TransfersPage({ user }: { user: Me }) {
     setSelected(undefined);
     setCreate(false);
     setProblem('');
-    setInputCode('');
   }
   async function save(action: string, payload: Record<string, unknown>) {
     if (sending.current) return;
@@ -144,12 +148,16 @@ export default function TransfersPage({ user }: { user: Me }) {
     setProblem('');
     const path = selected ? '/transfers/' + selected.id + '/' + action : '/transfers';
     try {
-      const t = await sendRetryableCommand<Transfer>(
-        user.id + path,
-        'logistics',
-        path,
-        selected ? { expected_version: selected.version, ...payload } : payload
-      );
+      const body = selected ? { expected_version: selected.version, ...payload } : payload;
+      // Keep credentials and external handover references out of the shared retry store.
+      const t =
+        'handover_code' in payload || 'reference' in payload
+          ? await api<Transfer>('logistics', path, {
+              method: 'POST',
+              body,
+              idempotencyKey: newCommandKey(),
+            })
+          : await sendRetryableCommand<Transfer>(user.id + path, 'logistics', path, body);
       window.dispatchEvent(new Event('transfer-updated'));
       setNotice(
         action === 'source' && (t.split_count ?? 0) > 1
@@ -162,7 +170,7 @@ export default function TransfersPage({ user }: { user: Me }) {
       );
       setSelected(undefined);
       setCreate(false);
-      setInputCode('');
+
       setStatus('');
       setQuery('');
       go('');
@@ -173,7 +181,7 @@ export default function TransfersPage({ user }: { user: Me }) {
         setNotice('Tồn kho đã thay đổi. Mở lại phiếu để xem phân bổ mới.');
       } else if (e instanceof ApiError && (e.code === 'VERSION_CONFLICT' || e.status === 404)) {
         setSelected(undefined);
-        setInputCode('');
+
         setNotice(
           e.status === 404
             ? 'Phiếu không còn trong danh sách của bạn. Hãy kiểm tra lại phân công.'
@@ -181,7 +189,15 @@ export default function TransfersPage({ user }: { user: Me }) {
         );
         window.dispatchEvent(new Event('transfer-updated'));
       } else {
-        setProblem(errorText(e));
+        if (
+          (action === 'pickup' || action === 'receive') &&
+          e instanceof ApiError &&
+          e.code === 'RATE_LIMITED'
+        ) {
+          setProblem('Đã nhập sai quá nhiều lần. Hãy chờ 5 phút rồi thử lại.');
+        } else if (e instanceof ApiError && e.code === 'SUPPLY_CODE_MISMATCH') {
+          setProblem('Mã hoặc chứng từ không khớp. Hãy kiểm tra với bên giao trước khi thử lại.');
+        } else setProblem(errorText(e));
       }
       refresh();
     } finally {
@@ -196,7 +212,16 @@ export default function TransfersPage({ user }: { user: Me }) {
         searchLabel="Mã phiếu điều chuyển"
         searchPlaceholder="Mã phiếu, ví dụ DC-000123"
         maxLength={30}
-        onSearch={(value) => { go(''); setQuery(value.toUpperCase()); }}
+        onSearch={(value) => {
+          const term = value.trim().toUpperCase();
+          if (term && !/^DC-\d+$/.test(term)) {
+            setError('Nhập mã phiếu dạng DC-000123.');
+            return;
+          }
+          setError('');
+          go('');
+          setQuery(term);
+        }}
         status={status}
         statuses={Object.entries(states)}
         onStatus={(value) => { go(''); setStatus(value); }}
@@ -259,7 +284,10 @@ export default function TransfersPage({ user }: { user: Me }) {
                   {t.lines.length === 1 && (
                     <small className="tr-quantity">
                       {t.lines[0].item_name} · {format(t.lines[0].quantity)}{' '}
-                      {itemUnitName(t.lines[0].item_id, t.lines[0].unit_name || t.lines[0].unit_code)}
+                      {itemUnitName(
+                        t.lines[0].item_id,
+                        t.lines[0].unit_name || t.lines[0].unit_code
+                      )}
                     </small>
                   )}
                 </td>
@@ -277,7 +305,6 @@ export default function TransfersPage({ user }: { user: Me }) {
                       setNotice('');
                       setSelected(t);
                       markSeen(t);
-                      setInputCode(query === t.code ? query : '');
                     }}
                   >
                     {verbs[t.actions.find((a) => a !== 'cancel') || ''] || 'Chi tiết'}
@@ -314,7 +341,12 @@ export default function TransfersPage({ user }: { user: Me }) {
             onChange={() => setProblem('')}
           >
             {selected ? (
-              <Detail slip={selected} save={save} initialCode={inputCode} />
+              <Detail
+                slip={selected}
+                save={save}
+                busy={busy}
+                key={selected.id + selected.version}
+              />
             ) : (
               <RequestForm prefill={prefill} save={save} user={user} />
             )}
@@ -478,15 +510,7 @@ function RequestForm({ prefill, user, save }: { prefill: URLSearchParams; user: 
   );
 }
 
-function Detail({
-  slip: t,
-  save,
-  initialCode,
-}: {
-  slip: Transfer;
-  save: Save;
-  initialCode: string;
-}) {
+function Detail({ slip: t, save, busy }: { slip: Transfer; save: Save; busy: boolean }) {
   const [action, setAction] = useState(t.actions.find((a) => a !== 'cancel') || '');
   const [edits, setEdits] = useState<Edits>({});
   const [sources, setSources] = useState<Source[]>([]);
@@ -496,7 +520,19 @@ function Detail({
   const [loading, setLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [error, setError] = useState('');
-  const [code, setCode] = useState(initialCode);
+  const [code, setCode] = useState('');
+  useEffect(() => {
+    const clear = () => setCode('');
+    const visibility = () => {
+      if (document.hidden) clear();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', clear);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', clear);
+    };
+  }, []);
   const [counts, setCounts] = useState(() =>
     t.lines.map((l) => initialCount(l, action === 'pickup'))
   );
@@ -509,8 +545,7 @@ function Detail({
     (l, i) =>
       Number(counts[i].replace(',', '.')) !== Number(l.issued_quantity) || Number(damaged[i]) > 0
   );
-  const reasonNeeded =
-    ['decline', 'reject', 'resolve'].includes(action) || (receiving && mismatch);
+  const reasonNeeded = ['decline', 'reject', 'resolve'].includes(action) || (receiving && mismatch);
   useEffect(() => {
     if (action !== 'assign' && action !== 'source') return;
     let live = true;
@@ -566,27 +601,22 @@ function Detail({
             </p>
           )}
           {t.carrier_name && (
-            <p>{[t.carrier_name, t.contact, t.reference].filter(Boolean).join(' · ')}</p>
+            <p>
+              {[
+                t.carrier_name,
+                t.contact,
+                t.status === 'RECEIVED' || t.status === 'DISCREPANCY' || t.status === 'RECONCILED'
+                  ? t.reference
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
           )}
           {t.note && <p>{t.note}</p>}
           {t.reason && <p>{t.reason}</p>}
         </div>
-        {t.qr_path && !['REQUESTED', 'SELECTED'].includes(t.status) && !picking && !receiving && (
-          <figure className="tr-qr">
-            <svg
-              role="img"
-              aria-label={'Mã QR ' + t.code}
-              width="116"
-              height="116"
-              viewBox="0 0 29 29"
-              shapeRendering="crispEdges"
-            >
-              <rect width="29" height="29" fill="white" />
-              <path d={t.qr_path} />
-            </svg>
-            <figcaption>Mã bàn giao</figcaption>
-          </figure>
-        )}
+        <HandoverReveal key={t.id + ':' + t.version} slip={t} busy={busy} />
       </div>
       <form
         key={action}
@@ -608,9 +638,9 @@ function Detail({
             if (!allocation.valid) return setError('Phân bổ đủ số lượng yêu cầu trước khi gửi.');
             payload.allocations = allocation.allocations;
           }
-          if (picking || receiving) {
-            if (code !== t.code) return setError('Mã không khớp. Hãy kiểm tra phiếu bàn giao.');
-            payload.code = code;
+          if (picking || (receiving && !t.carrier_name)) {
+            if (!isHandoverCode(code)) return setError('Nhập mã bàn giao gồm 6 chữ số.');
+            payload.handover_code = code;
           }
           if (counting) {
             const lines = t.lines.map((l, i) => ({
@@ -631,14 +661,37 @@ function Detail({
               return setError('Tổng hàng đạt và hỏng không được vượt số lượng đã xuất.');
             payload.lines = lines;
           }
+          setCode('');
           save(action, payload);
         }}
       >
-        {(receiving || picking) && (
+        {(picking || (receiving && !t.carrier_name)) && (
           <div>
-            <p>Nhập mã trên phiếu bàn giao</p>
-            <SlipField code={code} onChange={setCode} />
+            <p>
+              {picking
+                ? 'Nhập mã nhận hàng từ thủ kho xuất'
+                : 'Nhập mã giao hàng từ đội vận chuyển'}
+            </p>
+            <SlipField
+              secretLabel={picking ? 'Mã nhận hàng' : 'Mã giao hàng'}
+              code={code}
+              onChange={setCode}
+            />
           </div>
+        )}
+        {receiving && t.carrier_name && (
+          <label>
+            Mã chứng từ bàn giao
+            <input
+              type="password"
+              autoComplete="off"
+              required
+              maxLength={250}
+              name="reference"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </label>
         )}
         {action !== 'source' && (
           <div className="tr-lines" role="region" aria-label="Số lượng từng vật phẩm" tabIndex={0}>

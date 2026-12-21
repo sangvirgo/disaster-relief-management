@@ -4,6 +4,25 @@
   padding: 0;
   min-width: 0;
 }
+.tr-secret {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 240px;
+  text-align: center;
+}
+.tr-secret :is(output, span[aria-hidden]) {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  font-variant-numeric: tabular-nums;
+}
+.tr-secret small {
+  color: var(--color-text-secondary);
+}
+.tr-form input[type='password'] {
+  letter-spacing: 0.12em;
+}
 
 .tr-dialog .tr-form .ui-dropdown__trigger {
   min-width: 0;

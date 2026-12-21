@@ -117,8 +117,8 @@ Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật 
 | 2 | `vanhanh1` hoặc `vanhanh2` mở phiếu và chọn kho nguồn đủ hàng. | Ưu tiên kho gần ngoài vùng chiến dịch. Khoảng cách có ≈ là ước tính. Chọn kho khác nếu kho dự kiến không đủ điều kiện. |
 | 3 | Đăng nhập đúng tài khoản của kho vừa chọn. Ví dụ `khodanang2` cho Kho vùng Đà Nẵng – Quảng Ngãi. Kiểm tra và lập phiếu. | Giữ 3 tại kho nguồn. Kho nhận thấy số đỏ và phiếu **Chờ phân công**. Chưa cộng hàng vào kho nhận. |
 | 4 | `dieuphoi1` hoặc `dieuphoi2` chọn đội nội bộ rảnh. Ghi lại đội trưởng thực tế, ví dụ `doitruong2` nếu được chọn. | Hai kho thấy cùng đội, người phụ trách và biển số nếu có. Đội đang bận không được nhận thêm chuyến. |
-| 5 | Đội trưởng mở **Vận chuyển liên kho**, nhận nhiệm vụ, quét QR hoặc nhập đúng mã DC và xác nhận 3. Thủ kho nguồn nhấn **Xuất kho**. | Kho nguồn giảm tồn 3, giải phóng phần đã giữ. Phiếu chuyển sang **Đang vận chuyển**. |
-| 6 | Đội trưởng nhấn **Đã đến kho nhận**. `khohue` mở phiếu, nhập cùng mã DC, kiểm đếm và chọn **Nhập kho**. | Số đỏ báo lại khi đội đến. Nhận đủ thì kho đích tăng 3 đúng một lần, phiếu **Đã nhập kho** và đội được giải phóng. |
+| 5 | Đội trưởng nhận nhiệm vụ. Khi thủ kho nguồn mở phiếu, mã nhận hàng và QR tự hiện. Đội kiểm đếm, nhập 6 số hoặc quét QR đó và xác nhận 3. Thủ kho nguồn chọn **Xuất kho**. | Sau khi khớp số lượng, mã đầu hết hiệu lực. Khi xuất, kho nguồn giảm tồn 3 và giải phóng phần đã giữ. |
+| 6 | Đội trưởng nhấn **Đã đến kho nhận**, mở phiếu và đưa mã giao hàng tự hiện cho kho nhận. Thủ kho `khohue` đếm hàng, nhập mã mới hoặc quét QR của đội, rồi chọn **Nhập kho**. | Số đỏ báo lại khi đội đến. Nhận đủ thì kho đích tăng 3 đúng một lần. Mã thứ hai hết hiệu lực và đội được giải phóng. |
 
 ### Các tình huống nhiễu cần thử
 
@@ -132,7 +132,8 @@ Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật 
 - Nhập nhầm mã hoặc báo nhận 2 trong 3. Kho nguồn chưa được xuất. Mở lại phải còn số 2. Chỉ xác nhận đủ sau khi kiểm đếm lại thực tế.
 - Dùng hai tab cùng mở một phiếu, xác nhận ở tab đầu rồi thử lại ở tab cũ. Kiểm tra tồn chỉ biến động một lần. Hủy trước khi xuất phải trả phần giữ, sau xuất không được hủy trực tiếp.
 - Khi nhận 1 đạt, 1 hỏng, 1 thiếu, nhập 1 ở cột nhận đạt và 1 ở cột hỏng, ghi lý do. Kho chỉ tăng 1. Quản lý vận hành đối soát phần chênh lệch, không cộng thêm lần nữa.
-- Với đơn vị vận chuyển bên ngoài, ghi đơn vị và người liên hệ. Kho xuất phải có mã vận đơn hoặc chứng từ trước khi bàn giao. Kho nhận vẫn đối chiếu cùng mã DC.
+- Mã `DC-…` chỉ để tìm phiếu. Thử dùng mã nhận hàng ở kho đích, hệ thống phải từ chối. Mã tự ẩn sau 45 giây. Khi cần, bấm **Xem lại mã**. Nhập sai 5 lần thì phải đợi 5 phút. Không ghi mã thật vào tài liệu hay chụp lại QR đang dùng.
+- Với đơn vị bên ngoài, kho xuất ghi đơn vị, người liên hệ và số chứng từ. Kho nhận nhập số trên chứng từ được bàn giao. Hệ thống không hiện sẵn số này trước khi nhập kho.
 
 [Xem kết quả E2E local và đối chiếu sổ kho](docs/backend/warehouse-transfer-e2e-2026-12-21.md). Mã DC trong báo cáo thuộc máy local, không dùng lại trên máy chủ.
 

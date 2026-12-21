@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   RefreshControl,
   Pressable,
   StyleSheet,
@@ -23,7 +24,7 @@ import {
 import { THEME } from "../../../constants/theme";
 import { generateUUID } from "../../../utils/secureStore";
 import { LogisticsApi, type TransferSlip as Slip, type CarrierAction } from "../../../api/logisticsApi";
-import { pickupLines, pickupQuantity, transferFeedback } from "../utils/transport";
+import { pickupLines, pickupQuantity, transferFeedback, isHandoverCode } from "../utils/transport";
 import type { CollectionPage } from "../../../types/api";
 
 const states: Record<string, string> = {
@@ -195,6 +196,7 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   }
 
   function search(value: string) {
+    if(value.trim()&&!/^DC-\d+$/i.test(value.trim())){setNotice("Nhập mã phiếu dạng DC-000123.");return;}
     setFilter(value.trim().toUpperCase());
     setQuery(value);
     select(undefined);
@@ -272,6 +274,33 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
   const lock = useRef(false);
   const pending = useRef<{ key: string; body: string } | null>(null);
   const pickup = t.actions.includes("pickup");
+  const [reveal,setReveal]=useState(() => t.can_reveal === "RECEIPT" && AppState.currentState === "active");
+  const [secret,setSecret]=useState<Awaited<ReturnType<typeof LogisticsApi.getTransferHandover>>>();
+  const clear=useCallback(()=>{setCode("");setSecret(undefined);setReveal(false);setScan(false)},[]);
+  useFocusEffect(useCallback(()=>{
+    const listener=AppState.addEventListener("change",state=>{if(state!=="active")clear()});
+    const blur=AppState.addEventListener("blur",clear);
+    return ()=>{listener.remove();blur.remove();clear()};
+  },[clear]));
+  useFocusEffect(useCallback(()=>{
+    if(!reveal||t.can_reveal!=="RECEIPT"||busy)return;
+    let live=true;
+    const hide=()=>{live=false;clear()};
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    LogisticsApi.getTransferHandover(t.id).then(value=>{
+      if(!live)return;
+      if(AppState.currentState!=="active"||value.stage!=="RECEIPT"||!isHandoverCode(value.handover_code)||!value.qr_path)throw new Error();
+      setSecret(value);
+      timeout=setTimeout(hide,45000);
+    }).catch(()=>{if(live){hide();setError("Không thể hiện mã. Hãy kiểm tra lại trạng thái phiếu.")}});
+    const timer=setInterval(()=>{
+      if(!live)return;
+      LogisticsApi.getTransfer(t.id).then(row=>{
+        if(live&&(row.version!==t.version||row.can_reveal!=="RECEIPT"))hide();
+      }).catch(()=>{if(live)hide()});
+    },5000);
+    return ()=>{live=false;clearTimeout(timeout);clearInterval(timer)};
+  },[reveal,t.id,t.version,t.can_reveal,busy,clear]));
   const mismatch = t.lines.some(
     (l, i) => pickupQuantity(l.issued_quantity ?? "", l.unit_scale, Boolean(t.supply_gap_id)) !==
       pickupQuantity(counts[i], l.unit_scale, Boolean(t.supply_gap_id)),
@@ -282,11 +311,11 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
     setError("");
     const body: Parameters<typeof LogisticsApi.updateTransfer>[2] = { expected_version: t.version };
     if (action === "pickup") {
-      if (code !== t.code)
-        return setError("Hãy quét hoặc nhập đúng mã phiếu tại kho xuất.");
+      if (!isHandoverCode(code))
+        return setError("Hãy nhập mã nhận hàng gồm 6 chữ số từ kho xuất.");
       const checked = pickupLines(t, counts);
       if (!checked.lines) return setError(checked.error);
-      body.code = code;
+      body.handover_code = code;
       body.lines = checked.lines;
     }
     if (action === "reject") {
@@ -296,13 +325,25 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
     }
     lock.current = true;
     setBusy(true);
-    const fingerprint = action + JSON.stringify(body);
-    if (pending.current?.body !== fingerprint)
-      pending.current = { body: fingerprint, key: generateUUID() };
+    clear();
+    let key=generateUUID();
+    if(action!=="pickup"){
+      const fingerprint=action+JSON.stringify(body);
+      if(pending.current?.body!==fingerprint)pending.current={body:fingerprint,key};
+      key=pending.current.key;
+    }
     try {
-      const result = await LogisticsApi.updateTransfer(t.id, action, body, pending.current.key);
+      const result = await LogisticsApi.updateTransfer(t.id,action,body,key);
       done(transferFeedback(result));
     } catch (e) {
+      if (action === "pickup" && isApiErrorCode(e, "RATE_LIMITED")) {
+        setError("Đã nhập sai quá nhiều lần. Hãy chờ 5 phút rồi thử lại.");
+        return;
+      }
+      if (action === "pickup" && isApiErrorCode(e, "SUPPLY_CODE_MISMATCH")) {
+        setError("Mã nhận hàng không khớp. Hãy kiểm tra với thủ kho trước khi thử lại.");
+        return;
+      }
       if (isApiErrorCode(e, "VERSION_CONFLICT", "FORBIDDEN", "NOT_FOUND", "STATE_TRANSITION_INVALID")) {
         done(getApiErrorMessage(e, "Phiếu đã thay đổi. Hãy kiểm tra lại trạng thái mới."));
         return;
@@ -324,17 +365,23 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
       {pickup && (
         <>
           <Text style={styles.section}>Nhận hàng tại kho xuất</Text>
-          <Text style={styles.meta}>Quét QR tại kho hoặc nhập mã phiếu {t.code}.</Text>
+          <Text style={styles.meta}>Quét mã QR hoặc nhập 6 chữ số do thủ kho xuất cung cấp.</Text>
           <View style={styles.row}>
             <TextInput
-              accessibilityLabel="Mã phiếu"
+              accessibilityLabel="Mã nhận hàng"
               style={[styles.input, styles.grow]}
-              autoCapitalize="characters"
-              maxLength={30}
+              secureTextEntry
+              autoComplete="off"
+              textContentType="none"
+              keyboardType="number-pad"
+              maxLength={6}
               editable={!busy}
-              placeholder="Mã phiếu"
+              placeholder="6 chữ số"
               value={code}
-              onChangeText={(v) => setCode(v.trim().toUpperCase())}
+              onChangeText={(v) => {
+                setError("");
+                setCode(/^\d{0,6}$/.test(v) ? v : "");
+              }}
             />
             <Action
               label={scan ? "Dừng quét" : "Quét QR"}
@@ -349,9 +396,9 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
                     setScan(true);
                     setError("");
                   } else
-                    setError("Không có quyền dùng máy ảnh. Hãy nhập mã phiếu.");
+                    setError("Không có quyền dùng máy ảnh. Hãy nhập 6 chữ số của mã nhận hàng.");
                 } catch {
-                  setError("Không thể mở máy ảnh. Hãy nhập mã phiếu.");
+                  setError("Không thể mở máy ảnh. Hãy nhập 6 chữ số của mã nhận hàng.");
                 }
               }}
             />
@@ -362,12 +409,12 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
               onBarcodeScanned={(r) => {
                 setScan(false);
-                if (r.data === t.code) {
+                if (isHandoverCode(r.data) && AppState.currentState==='active') {
                   setCode(r.data);
                   setError("");
                 } else {
                   setCode("");
-                  setError("Mã không khớp phiếu này.");
+                  setError("Hãy quét mã nhận hàng gồm 6 chữ số.");
                 }
               }}
             />
@@ -399,18 +446,20 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
         </View>
       ))}
       <ListNav {...nav} />
-      {["IN_TRANSIT", "ARRIVED"].includes(t.status) && t.qr_path && (
+      {t.can_reveal === "RECEIPT" && !busy && (
         <View style={styles.qr}>
-        <Text style={styles.meta}>Đưa mã QR này cho kho nhận</Text>
-        <Svg
-          width={174}
-          height={174}
-          viewBox="0 0 29 29"
-          accessibilityLabel={"Mã QR " + t.code}
-        >
-          <Rect width="29" height="29" fill="white" />
-          <Path d={t.qr_path} fill="black" />
-        </Svg>
+          <Text style={styles.section}>Mã giao hàng</Text>
+          {secret && reveal ? (
+            <>
+              <Svg width={174} height={174} viewBox="0 0 29 29" accessibilityLabel="Mã QR bàn giao">
+                <Rect width="29" height="29" fill="white" />
+                <Path d={secret.qr_path} fill="black" />
+              </Svg>
+              <Text style={styles.title}>{secret.handover_code}</Text>
+            </>
+          ) : <Text style={styles.meta}>{reveal ? "Đang tải mã…" : "••••••"}</Text>}
+          {!reveal && <Action label="Xem lại mã" onPress={() => { setError(""); setReveal(true); }} />}
+          <Text style={styles.meta}>Chỉ đưa cho thủ kho nhận. Mã tự ẩn sau 45 giây.</Text>
         </View>
       )}
       {error && (

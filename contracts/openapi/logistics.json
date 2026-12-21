@@ -25143,8 +25143,19 @@
                           "code": {
                             "type": "string"
                           },
-                          "qr_path": {
-                            "type": "string"
+                          "can_reveal": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "PICKUP",
+                                  "RECEIPT"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "version": {
                             "type": "integer"
@@ -25470,7 +25481,7 @@
                         "required": [
                           "id",
                           "code",
-                          "qr_path",
+                          "can_reveal",
                           "version",
                           "status",
                           "destination_warehouse_id",
@@ -25667,8 +25678,19 @@
                     "code": {
                       "type": "string"
                     },
-                    "qr_path": {
-                      "type": "string"
+                    "can_reveal": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "PICKUP",
+                            "RECEIPT"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "version": {
                       "type": "integer"
@@ -25994,7 +26016,7 @@
                   "required": [
                     "id",
                     "code",
-                    "qr_path",
+                    "can_reveal",
                     "version",
                     "status",
                     "destination_warehouse_id",
@@ -26175,8 +26197,19 @@
                     "code": {
                       "type": "string"
                     },
-                    "qr_path": {
-                      "type": "string"
+                    "can_reveal": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "PICKUP",
+                            "RECEIPT"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "version": {
                       "type": "integer"
@@ -26502,7 +26535,7 @@
                   "required": [
                     "id",
                     "code",
-                    "qr_path",
+                    "can_reveal",
                     "version",
                     "status",
                     "destination_warehouse_id",
@@ -26647,8 +26680,19 @@
                     "code": {
                       "type": "string"
                     },
-                    "qr_path": {
-                      "type": "string"
+                    "can_reveal": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "PICKUP",
+                            "RECEIPT"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "version": {
                       "type": "integer"
@@ -26974,7 +27018,7 @@
                   "required": [
                     "id",
                     "code",
-                    "qr_path",
+                    "can_reveal",
                     "version",
                     "status",
                     "destination_warehouse_id",
@@ -27128,8 +27172,10 @@
                   "reason": {
                     "type": "string"
                   },
-                  "code": {
-                    "type": "string"
+                  "handover_code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$",
+                    "writeOnly": true
                   },
                   "lines": {
                     "type": "array",
@@ -28762,6 +28808,114 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
+    "/transfers/{id}/handover-code": {
+      "get": {
+        "operationId": "logisticsTransfersHandoverCode",
+        "summary": "TransfersController.handoverCode",
+        "description": "Private, no-store. Only source staff at pickup or the assigned team leader after dispatch can view the current code.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documented response shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "PICKUP",
+                        "RECEIPT"
+                      ]
+                    },
+                    "handover_code": {
+                      "type": "string",
+                      "pattern": "^[0-9]{6}$"
+                    },
+                    "qr_path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "handover_code",
+                    "qr_path"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "summary": "UNAUTHENTICATED",
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "Bạn cần đăng nhập để thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  },
+                  "SESSION_EXPIRED": {
+                    "summary": "SESSION_EXPIRED",
+                    "value": {
+                      "code": "SESSION_EXPIRED",
+                      "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Documented error response; clients branch on the stable code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "Bạn không có quyền thực hiện thao tác này.",
+                      "correlation_id": "00000000-0000-4000-8000-000000000000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-c48-contract-source": "docs/backend/04-logistics-api.md",
+        "x-c48-controller-source": "backend/apps/logistics/src/transfers/transfers.controller.ts#TransfersController.handoverCode",
+        "security": [
+          {
+            "NativeBearer": []
+          },
+          {
+            "WebAccessCookie": []
           }
         ]
       }

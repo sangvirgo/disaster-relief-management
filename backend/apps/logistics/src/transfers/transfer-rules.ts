@@ -53,6 +53,7 @@ export function actions(t: Transfer, s: Scope): string[] {
   const source = !!t.source_warehouse_id && s.warehouses.includes(t.source_warehouse_id);
   const destination = s.warehouses.includes(t.destination_warehouse_id);
   const leader = !!t.team_id && s.teams.includes(t.team_id);
+  const carrier = leader && !source && !destination && t.issued_by !== s.user && t.dispatched_by !== s.user;
   const allowed: string[] = [];
   switch (t.status) {
     case 'REQUESTED':
@@ -65,17 +66,19 @@ export function actions(t: Transfer, s: Scope): string[] {
       if (s.coordinator) allowed.push('assign');
       break;
     case 'ASSIGNED':
-      if (leader) allowed.push('accept', 'reject');
+      if (carrier) allowed.push('accept');
+      if (leader) allowed.push('reject');
       break;
     case 'ACCEPTED':
-      if (t.team_id && leader) allowed.push('pickup', 'reject');
+      if (carrier) allowed.push('pickup');
+      if (leader) allowed.push('reject');
       if (!t.team_id && source) allowed.push('dispatch');
       break;
     case 'PICKED_UP':
       if (source && !leader) allowed.push('dispatch');
       break;
     case 'IN_TRANSIT':
-      if (t.team_id && leader) allowed.push('arrive');
+      if (carrier) allowed.push('arrive');
       if (!t.team_id && destination && t.dispatched_by !== s.user) allowed.push('receive');
       break;
     case 'ARRIVED':

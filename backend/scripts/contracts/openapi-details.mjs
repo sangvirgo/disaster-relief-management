@@ -721,7 +721,7 @@ const transferNullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 const transferView = object({
   group_code: text, split_count: integer(),
   unread: boolean(), supply_gap_id: transferNullable(id),
-  id, code: text, qr_path: text, version, status: { type: 'string', enum: transferStatuses },
+  id, code: text, can_reveal: transferNullable({ type: 'string', enum: ['PICKUP','RECEIPT'] }), version, status: { type: 'string', enum: transferStatuses },
   actions: array({ type: 'string', enum: transferActions }),
   destination_warehouse_id: id, destination_name: text, source_warehouse_id: transferNullable(id), source_name: transferNullable(text),
   team_id: transferNullable(id), team: transferNullable(transferTeam), contact: transferNullable(text),
@@ -732,13 +732,17 @@ const transferView = object({
     issued_quantity: transferNullable(quantity), team_quantity: transferNullable(quantity), received_quantity: transferNullable(quantity),
     damaged_quantity: transferNullable(quantity), lost_quantity: transferNullable(quantity),
   }, ['item_id', 'item_name', 'unit_code', 'unit_name', 'unit_scale', 'quantity'])),
-}, ['id', 'code', 'qr_path', 'version', 'status', 'destination_warehouse_id', 'destination_name', 'actions', 'lines']);
+}, ['id', 'code', 'can_reveal', 'version', 'status', 'destination_warehouse_id', 'destination_name', 'actions', 'lines']);
 
 const logisticsDetails = {
   logisticsTransfersSeen: { request: request(object({ expected_version: version }, ['expected_version'])), response: response(object({ seen_version: version }, ['seen_version'])) },
   logisticsTransfersPending: { response: response(object({ count: integer() }, ['count'])) },
   logisticsTransfersList: { response: response(object({ items: array(transferView), more: boolean(), cursor: id }, ['items', 'more'])) },
   logisticsTransfersDetail: { response: response(transferView) },
+  logisticsTransfersHandoverCode: {
+    description: 'Private, no-store. Only source staff at pickup or the assigned team leader after dispatch can view the current code.',
+    response: response(object({stage: {type:'string',enum:['PICKUP','RECEIPT']}, handover_code: {type:'string', pattern:'^[0-9]{6}$'}, qr_path:text},['stage','handover_code','qr_path'])),
+  },
   logisticsTransfersSources: { response: response(object({ items: array(object({
     id, name: text, distance_km: transferNullable({ type: 'number' }), approximate: boolean(), eligible: boolean(), reason: text,
     lines: array(object({ item_id: id, available: quantity, suggested: quantity }, ['item_id', 'available', 'suggested'])),
@@ -753,7 +757,7 @@ const logisticsDetails = {
     description: 'Use an action returned by the current scoped transfer view. See Logistics API §19 for per-action fields.',
     request: request(versionBody({ source_warehouse_id: id, team_id: id, carrier_name: text, contact: text,
       allocations: { ...array(object({ source_warehouse_id: id, lines: transferLines }, ['source_warehouse_id','lines'])), minItems: 1, maxItems: 30 },
-      reference: text, reason: text, code: text, lines: transferLines })),
+      reference: text, reason: text, handover_code: {type:'string', pattern:'^[0-9]{6}$',writeOnly:true}, lines: transferLines })),
     response: response(transferView),
   },
   logisticsMissionSupplyRoutingPreview:{request:request(object({campaign_id:id,latitude:{type:'number'},longitude:{type:'number'},requests:{...item({request_id:id,work_cycle:integer()},['request_id','work_cycle']),minItems:1,maxItems:5}},['campaign_id','latitude','longitude','requests'])),response:response(object({warehouse:{type:['object','null']},targets:item({request_id:id,work_cycle:integer(),lines:item({item_id:id,quantity})})}))},

@@ -30,6 +30,12 @@ export class TransfersController {
     return this.transfers.detail(req, id);
   }
 
+  @Get(':id/handover-code')
+  handoverCode(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
+    noStore(res);
+    return this.transfers.handoverCode(req, id);
+  }
+
   @Get(':id/sources')
   sources(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
     noStore(res);

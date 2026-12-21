@@ -56,7 +56,7 @@ export class TransferCommandDto {
   @IsOptional() @IsString() @MaxLength(150) contact?: string;
   @IsOptional() @IsString() @MaxLength(250) reference?: string;
   @IsOptional() @IsString() @MaxLength(1000) reason?: string;
-  @IsOptional() @IsString() @MaxLength(30) code?: string;
+  @IsOptional() @IsString() @Matches(/^[0-9]{6}$/) handover_code?: string;
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)

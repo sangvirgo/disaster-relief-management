@@ -4,22 +4,40 @@ type Detector = new (opts: { formats: string[] }) => {
   detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
 };
 
-export function SlipField({ code, onChange }: { code: string; onChange: (s: string) => void }) {
+export function SlipField({
+  code,
+  onChange,
+  secretLabel,
+}: {
+  code: string;
+  onChange: (s: string) => void;
+  secretLabel: string;
+}) {
   return (
     <div className="tr-row">
       <input
         value={code}
-        aria-label="Mã phiếu điều chuyển"
-        placeholder="Mã phiếu, ví dụ DC-000123"
-        maxLength={30}
-        onChange={(e) => onChange(e.target.value.toUpperCase().trim())}
+        type="password"
+        inputMode="numeric"
+        autoComplete="off"
+        required
+        aria-label={secretLabel}
+        placeholder="6 chữ số"
+        maxLength={6}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
       />
-      <SlipScanner onChange={onChange} />
+      <SlipScanner secretLabel={secretLabel} onChange={onChange} />
     </div>
   );
 }
 
-export function SlipScanner({ onChange }: { onChange: (s: string) => void }) {
+export function SlipScanner({
+  onChange,
+  secretLabel,
+}: {
+  onChange: (s: string) => void;
+  secretLabel?: string;
+}) {
   const DetectorClass = (window as Window & { BarcodeDetector?: Detector }).BarcodeDetector;
   const video = useRef<HTMLVideoElement>(null);
   const [scan, setScan] = useState(false);
@@ -34,7 +52,7 @@ export function SlipScanner({ onChange }: { onChange: (s: string) => void }) {
     const fail = () => {
       if (live) {
         setScan(false);
-        setError('Không mở được máy quét. Hãy nhập mã in trên phiếu.');
+        setError('Không mở được máy quét. Hãy nhập mã bằng tay.');
       }
     };
     async function start() {
@@ -50,8 +68,17 @@ export function SlipScanner({ onChange }: { onChange: (s: string) => void }) {
         if (!live || !video.current) return;
         const [result] = await detector.detect(video.current);
         if (!live) return;
-        if (result && /^DC-\d+$/.test(result.rawValue)) {
-          onRead.current(result.rawValue);
+        if (result) {
+          if ((secretLabel ? /^\d{6}$/ : /^DC-\d+$/).test(result.rawValue))
+            onRead.current(result.rawValue);
+          else {
+            onRead.current('');
+            setError(
+              secretLabel
+                ? 'Hãy quét mã bàn giao gồm 6 chữ số.'
+                : 'Hãy quét mã phiếu bắt đầu bằng DC-.'
+            );
+          }
           setScan(false);
           return;
         }
@@ -59,13 +86,21 @@ export function SlipScanner({ onChange }: { onChange: (s: string) => void }) {
       }
       await read();
     }
+    const stop = () => {
+      if (document.hidden) {
+        live = false;
+        setScan(false);
+      }
+    };
+    document.addEventListener('visibilitychange', stop);
     void start().catch(fail);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', stop);
       clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [scan, DetectorClass]);
+  }, [scan, DetectorClass, secretLabel]);
   return (
     <>
       {DetectorClass && (

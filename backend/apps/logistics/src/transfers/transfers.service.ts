@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import type { Request } from 'express';
 import { AppError } from '@c48/technical/errors/errors';
-import { canonicalRequestHash, IdempotencyService } from '@c48/technical/idempotency/idempotency';
+import { IdempotencyService } from '@c48/technical/idempotency/idempotency';
 import { requireIdempotencyKey } from '@c48/technical/http/response-headers';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { quantityUnits } from '../common/quantity';
@@ -12,7 +12,7 @@ import { actions, actorScope, count, invalid, reconcile, type Scope, type Transf
 import { readLines, writeMovement } from './transfer-ledger';
 import { TransferRoutingService } from './transfer-routing.service';
 import { RequestTransferDto, TransferCommandDto, TransferQueryDto } from './transfers.dto';
-import { slipQrPath } from './slip-qr';
+import { checkHandover, handoverError, revealHandover, revealStage, transferRequestHash, transitionHandover } from './transfer-handover';
 import { selectSources } from './transfer-split';
 
 const select = `SELECT t.*,src.name AS source_name,dst.name AS destination_name,
@@ -41,7 +41,7 @@ function forbidden(): never {
   throw new AppError('FORBIDDEN', { status: 403 });
 }
 function view(t: Transfer, s: Scope) {
-  return { ...t, actions: actions(t, s), qr_path: slipQrPath(t.code) };
+  return { ...t, reference: t.received_by ? t.reference : null, actions: actions(t, s), can_reveal: revealStage(t,s) };
 }
 
 @Injectable()
@@ -146,6 +146,14 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
     return view(await this.load(this.db.manager, id, s), s);
   }
 
+  async handoverCode(req: Request, id: string) {
+    const s = await this.scope(req);
+    return this.db.transaction(async db => {
+      const row = await this.load(db,id,s,true);
+      return revealHandover(db,row,s);
+    });
+  }
+
   async candidates(req: Request, id: string, action: 'source' | 'assign') {
     const t = await this.detail(req, id);
     if (!t.actions.includes(action)) forbidden();
@@ -173,11 +181,11 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
         ? await this.prepareAssignment(id, cmd.team_id, cmd.expected_version)
         : false;
     try {
-      const result = await this.idem.execute(this.db, {
+      const result = await this.idem.execute<Record<string, unknown>>(this.db, {
         key,
         scopeKey: 'user:' + s.user,
         command: 'logistics.transfer.' + action,
-        requestHash: canonicalRequestHash({ id, dto }),
+        requestHash: transferRequestHash(id,cmd),
         databaseErrorMappings: { check: { stock_balance_check: 'INSUFFICIENT_STOCK' } },
         execute: async (db) => {
           let row: Transfer;
@@ -188,6 +196,10 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
             if (row.version !== cmd.expected_version) throw new AppError('VERSION_CONFLICT', { status: 409 });
             if (!actions(row, s).includes(action)) forbidden();
             before = row.status;
+            if (action === 'pickup' || action === 'receive') {
+              const status = await checkHandover(db,row,action,cmd);
+              if (status !== 200) return { status, value: {}, resource: {type:'stock_transfer',id} };
+            }
             if (action === 'assign' && cmd.team_id) {
               const pending =
                 prepared && (await db.query('SELECT 1 FROM transfer_release WHERE transfer_id=$1 AND team_id=$2', [id, cmd.team_id]));
@@ -200,6 +212,7 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
               await db.query('DELETE FROM transfer_release WHERE transfer_id=$1 AND team_id=$2', [id, cmd.team_id]);
             }
             await this.apply(db, row, s, action, cmd);
+            await transitionHandover(db,row,action);
             await db.query(
               `UPDATE stock_transfer SET status=$2,source_warehouse_id=$3,team_id=$4,team=$5,
               carrier_name=$6,contact=$7,reference=$8,reason=$9,issued_by=$10,dispatched_by=$11,received_by=$12,
@@ -242,8 +255,9 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
           );
           return { value: view(row, s), status: id ? 200 : 201, resource: { type: 'stock_transfer', id: row.id } };
         },
-        replay: async (db, ref) => view(await this.load(db, ref!.id, s), s),
+        replay: async (db, ref, status) => status >= 400 ? {} : view(await this.load(db, ref!.id, s), s),
       });
+      if (result.status >= 400) throw handoverError(result.status);
       if (id && ['reject', 'receive', 'cancel'].includes(action)) await this.flushReleases(id).catch(() => undefined);
       return result;
     } catch (err) {
@@ -309,8 +323,6 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
       if (!reason) invalid('Vui lòng nhập lý do.');
       t.reason = reason;
     }
-    if (['pickup', 'receive'].includes(action) && d.code?.trim().toUpperCase() !== t.code)
-      invalid('Mã phiếu không khớp với chuyến điều chuyển.');
     if (action === 'issue' || action === 'dispatch') {
       const warehouses = await db.query("SELECT id FROM warehouse WHERE id=ANY($1::uuid[]) AND status='ACTIVE' ORDER BY id FOR SHARE", [
         [t.source_warehouse_id, t.destination_warehouse_id],
@@ -405,7 +417,7 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
         break;
       case 'dispatch':
         if (!t.team_id && !d.reference?.trim()) invalid('Vui lòng nhập số chứng từ bàn giao.');
-        t.reference = d.reference?.trim() || null;
+        t.reference = t.team_id ? null : d.reference!.trim();
         for (const l of t.lines) await writeMovement(db, t, l, s.user, 'TRANSFER_OUT');
         t.dispatched_by = s.user;
         t.status = 'IN_TRANSIT';

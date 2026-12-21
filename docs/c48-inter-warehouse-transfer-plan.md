@@ -13,18 +13,18 @@ flowchart TD
     F --> Z["Split atomically into one slip per contributing warehouse"]
     Z --> G{"Each source checks its own prefilled quantities"}
     G -->|Decline with reason| F
-    G -->|Issue slip| H["Hold stock once, generate QR, notify destination and coordinator"]
+    G -->|Issue slip| H["Hold stock once and notify destination and coordinator"]
     H --> I{"Coordinator assigns transport"}
     I -->|Internal| J{"Team accepts?"}
     J -->|No| I
-    J -->|Yes| K["Team scans slip or enters code and checks prefilled count"]
+    J -->|Yes| K["Source reveals private pickup QR or six digits. Team enters it and checks the count"]
     K -->|Mismatch| L["Stop release and recount"]
     L --> K
     K -->|Match| M["Source confirms release"]
     I -->|External| N["Record provider, representative and handover reference"]
     N --> M
     M --> O["Debit source once and track goods in transit"]
-    O --> P["Carrier presents the same slip at destination"]
+    O --> P["Team shows a new receipt code on arrival. External carrier presents the document"]
     P --> Q["Destination verifies prefilled counts and edits differences"]
     Q -->|Match| R["Credit usable goods and close"]
     Q -->|Difference| S["Credit usable goods once and record discrepancy"]
@@ -40,7 +40,7 @@ flowchart TD
 - Display positive suggestions immediately. Each row has a warehouse dropdown and an editable quantity. Changing warehouse keeps the entered quantity and revalidates it. Other selected warehouses are unavailable for that item. Allow adding a new row, removing a row or restoring suggestions. Require exact coverage per item and at most 30 contributing warehouses. Show shortages without silently reducing the request.
 - A single manager command validates and locks the balances, then creates one independently actionable slip per contributing warehouse. The first keeps the original ID and code. The others refer to that code. Preserve the original quantities and allocation in audit history. A declined slip can be allocated again only for its own share. Cancelling an eligible slip takes a single click and affects only that slip.
 - Coordinator assigns an available APP team or identifies a third-party carrier. Never use COORDINATOR-reported rescue teams for warehouse pickup. Internal teams remain unavailable for competing missions during transport. Both warehouses see status, assigned team, leader, contact and current vehicle plate where available. Reassignment revokes previous access. No fleet, payload, seal or physical lot tracking.
-- A stable slip QR/code identifies one transfer. Authenticate and authorize every action separately. Keep the source declaration, team count and destination count independent. Pre-fill expected quantities, allow edits and preserve differences. No second OTP. External handover evidence replaces team account confirmation.
+- A stable DC number identifies the transfer. Internal pickup and receipt use distinct six-digit credentials. Only the source sees the first at ACCEPTED. Only the assigned team leader sees the second after dispatch. The destination may enter it after arrival. QR codes encode the same private digits. External carriers use a handover document instead. Keep all counts independent and authorize each operation separately.
 - Keep stock in Logistics and team availability in Response via service contracts. No SOS, relief commitment or supply request is created. No direct cross-service database reads.
 
 ## 3. Stock and audit

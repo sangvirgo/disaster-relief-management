@@ -1,7 +1,6 @@
-/** QR Model 2 version 1-L, byte mode, fixed mask 0. Slip codes are ASCII, up to 17 bytes.
- * Coordinates include the four-module quiet zone (29 x 29). No credentials are encoded. */
-export function slipQrPath(code: string): string {
-  if (!/^DC-[0-9]{1,14}$/.test(code)) throw new RangeError('TRANSFER_CODE_FORMAT');
+/** Private handover only. QR Model 2 version 1-L, byte mode, mask 0, 29 × 29 with quiet zone. */
+export function handoverQrPath(code: string): string {
+  if (!/^[0-9]{6}$/.test(code)) throw new RangeError('TRANSFER_CODE_FORMAT');
   const bits: number[] = [];
   const append = (value: number, count: number) => {
     for (let n = count - 1; n >= 0; n--) bits.push((value >>> n) & 1);
