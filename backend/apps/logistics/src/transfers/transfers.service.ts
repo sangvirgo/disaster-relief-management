@@ -12,8 +12,13 @@ import { readLines, writeMovement } from './transfer-ledger';
 import { TransferRoutingService } from './transfer-routing.service';
 import { RequestTransferDto, TransferCommandDto, TransferQueryDto } from './transfers.dto';
 import { slipQrPath } from './slip-qr';
+import { selectSources } from './transfer-split';
 
-const select = `SELECT t.*,src.name AS source_name,dst.name AS destination_name FROM stock_transfer t
+const select = `SELECT t.*,src.name AS source_name,dst.name AS destination_name,
+  COALESCE(t.root_code,t.code) AS group_code,
+  (SELECT count(*)::int FROM stock_transfer sibling WHERE
+     COALESCE(sibling.root_code,sibling.code)=COALESCE(t.root_code,t.code)) AS split_count
+  FROM stock_transfer t
   JOIN warehouse dst ON dst.id=t.destination_warehouse_id LEFT JOIN warehouse src ON src.id=t.source_warehouse_id`;
 const visible = `($1::boolean OR ($2::boolean AND t.issued_by IS NOT NULL)
   OR t.destination_warehouse_id=ANY($3::uuid[]) OR t.source_warehouse_id=ANY($3::uuid[])
@@ -361,14 +366,8 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
     }
     switch (action) {
       case 'source': {
-        if (!d.source_warehouse_id || d.source_warehouse_id === t.destination_warehouse_id)
-          invalid('Vui lòng chọn kho hỗ trợ khác kho nhận.');
-        const candidates = await this.routing.sources(t.destination_warehouse_id, t.lines);
-        if (!candidates.some((c) => c.id === d.source_warehouse_id && c.eligible))
-          invalid('Kho hỗ trợ không còn phù hợp. Vui lòng chọn lại.');
-        t.source_warehouse_id = d.source_warehouse_id;
-        t.reason = null;
-        t.status = 'SELECTED';
+        const candidates = await this.routing.sources(t.destination_warehouse_id, t.lines, db);
+        await selectSources(db,t,d,candidates,s.user);
         break;
       }
       case 'decline':

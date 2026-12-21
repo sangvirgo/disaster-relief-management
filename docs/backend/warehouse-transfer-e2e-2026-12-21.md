@@ -24,3 +24,18 @@ Post-run checks found zero team duties and zero pending releases. The demo team 
 2. Follow the table in order with fresh slips. Open the same action in two tabs before submitting one. Confirm the other is stale and compare actual movements by transfer line. Compare individual counts in the slip and audit history.
 3. Run the Web tests and build, plus Mobile TypeScript. The Web suite passed 220 tests. Independently decoded a rendered QR on four existing screenshots at 375, 768, 1280 and 1920 px using the installed ZXing reader. Physical camera and native device behavior remain unverified. Road routing was not verified against a live road service.
 4. These results cover the transfer flow only. They do not supersede the earlier failures in the separate backend operational script suite.
+
+## Multi-source follow-up · 500 raincoats
+
+Local Web port 5174, actual C48 API containers and primary databases. The public request was left untouched. Distances used the PostGIS estimate. The local campaign snapshot differs from the hosted demo.
+
+| Case | Observed |
+| --- | --- |
+| DC-000014 to DC-000020 | When every eligible source held 80, opening the manager form proposed six shares of 80 and one of 20. Submitting twice and attempting a stale tab submission produced only seven slips. The stale tab received 409. One internal and six documented external handovers credited 500 at Huế, increasing stock from 80 to 580. Separate reverse transfers returned the demo quantities. |
+| DC-000028 group | After rebuilding Web and all three services and restarting Vite, changed the last source from Hải Phòng to Khánh Hòa and changed 80/20 to 70/30. Verified seven selected slips in PostgreSQL, including 30 for Khánh Hòa and none for Hải Phòng. Selecting a duplicate was unavailable. Adding, removing and restoring rows worked. |
+| DC-000035 and DC-000036 | A competing reservation reduced one source from 80 to 10. Submission returned 409 without splitting the stale request. Reopening recomputed the missing share. A request for 9,999 showed a shortage and disabled submission. One click cancelled each eligible slip with no second dialog and released held stock. |
+| HTTP validation | Same source twice, destination as source, in-zone source, unknown or duplicate item, fractional raincoat, under/over totals, insufficient stock and wrong role were rejected. A mixed request for 100 raincoats and 0.5 kg of rice succeeded with three sources. Replay preserved the same group. A source decline and reallocation moved only its 20 raincoats. |
+| DC-000043 to DC-000047 | Inputs 1, 81, 161 and 500 produced 1, 2, 3 and 7 prefilled rows. Changing items preserved edits, validation covered the entire request and restoring defaults cleared manual changes. |
+| DC-000048 to DC-000054 | Final rebuilt Web run with editable warehouse dropdowns. Replaced Hải Phòng with Khánh Hòa and confirmed 70 + 5 × 80 + 30. All seven receipts reached RECEIVED, totaling 500 with no loss. The local demo was replenished by seven reverse transfers. PostgreSQL confirmed all 27 demo balances at 80, no reservations for raincoats, no pending team releases and no remaining team duties. |
+
+The option list aligned within 1 px of the control at viewport widths 375, 768, 1280 and 1920. The final Web suite passed 229 tests. All 19 targeted Logistics tests passed. The Compose environment and OpenAPI checks passed.

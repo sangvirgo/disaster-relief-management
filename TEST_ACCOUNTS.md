@@ -122,6 +122,10 @@ Các bước gửi phiếu và xác nhận dưới đây ghi dữ liệu thật 
 
 ### Các tình huống nhiễu cần thử
 
+- **500 áo mưa ở Huế.** Đăng nhập `khohue`, yêu cầu 500 áo mưa. Mở phiếu bằng `vanhanh1`. Nếu bảy kho gần nhất ngoài vùng chiến dịch đều còn 80 cái, bảng tự hiện 7 dòng, sáu dòng 80 và một dòng 20. Danh sách thực tế thay đổi theo tồn và vùng chiến dịch.
+- Bấm tên kho trên từng dòng để đổi kho. Chọn kho chưa có trên các dòng khác của cùng vật phẩm. Thử đổi 80 thành 70 và 20 thành 30. Giữ tổng đúng 500, không vượt tồn từng kho. **Dùng lại đề xuất** khôi phục cả tên kho và số lượng. Với nhiều vật phẩm, chuyển qua lại để kiểm tra từng bảng.
+- **Xác nhận phân bổ** tạo một phiếu riêng cho mỗi kho, cùng mã nhóm. Mỗi kho tiếp tục từ bước 3 với đúng phần mình nhận. **Hủy yêu cầu** có hiệu lực ngay trên phiếu đang mở, không hiện hộp xác nhận thứ hai và không hủy các phiếu khác trong nhóm.
+
 - Nhập 0, số âm, 10.000, số lẻ cho đơn vị chai hoặc chọn trùng vật phẩm. Không gửi được phiếu sai. Mỗi dòng cho phép tối đa 9.999 đơn vị.
 - Mở hai phiếu mới cùng lúc. Số đỏ tính từng phiếu chưa xem. Mở một phiếu chỉ giảm một đơn vị. Khi trang đang hiển thị, chờ khoảng 15 giây để nhận cập nhật từ tài khoản khác.
 - Cho đội từ chối rồi phân công lại. Đội cũ mất quyền nhận hàng. Chọn cùng đội cho hai chuyến đồng thời thì chỉ một chuyến thành công.

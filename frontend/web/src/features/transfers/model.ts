@@ -13,7 +13,7 @@ export const states: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 };
 export const verbs: Record<string, string> = {
-  source: 'Chọn kho hỗ trợ',
+  source: 'Phân bổ theo kho',
   decline: 'Từ chối hỗ trợ',
   issue: 'Lập phiếu điều chuyển',
   assign: 'Phân công vận chuyển',
@@ -34,6 +34,7 @@ export type Team = {
   vehicle_plate?: string;
 };
 export type Source = {
+  lines: { item_id: string; available: string; suggested: string }[];
   id: string;
   name: string;
   distance_km: number | null;
@@ -54,12 +55,17 @@ export type Line = {
   damaged_quantity: string | null;
   lost_quantity: string | null;
 };
-export function initialCount(line: Pick<Line, 'quantity' | 'issued_quantity' | 'team_quantity'>, pickup: boolean) {
+export function initialCount(
+  line: Pick<Line, 'quantity' | 'issued_quantity' | 'team_quantity'>,
+  pickup: boolean
+) {
   // A recount starts at the last observed value, including zero.
   const observed = pickup ? line.team_quantity : null;
   return String(Number(observed ?? line.issued_quantity ?? line.quantity));
 }
 export type Transfer = {
+  group_code?: string;
+  split_count?: number;
   unread?: boolean;
   id: string;
   code: string;

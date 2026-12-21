@@ -42,6 +42,11 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
       if (!rect || !menu || !trigger.current) return;
       const dialog = trigger.current?.closest('dialog');
       const bounds = dialog?.getBoundingClientRect();
+      const scroller = trigger.current.closest('.detail-surface-body')?.getBoundingClientRect();
+      if (scroller && (rect.bottom <= scroller.top || rect.top >= scroller.bottom)) {
+        setOpen(false);
+        return;
+      }
       // Measure the rendered portal. Fixed positioning inside an animated, scrolling
       // dialog has a different origin from fixed positioning in the page body.
       const scale = rect.width / trigger.current.offsetWidth || 1;
@@ -50,16 +55,18 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
       const bottomEdge = Math.min(window.innerHeight - 8, bounds?.bottom ?? window.innerHeight - 8);
       const below = bottomEdge - rect.bottom - 5;
       const above = rect.top - topEdge - 5;
-      const fullHeight = Math.min(260, menu.scrollHeight * scale);
+      const fullHeight = Math.min(260, (menu.scrollHeight + menu.offsetHeight - menu.clientHeight) * scale);
       const openAbove = below < fullHeight && above > below;
       const maxHeight = Math.max(0, Math.min(260, openAbove ? above : below));
       const visibleHeight = Math.min(fullHeight, maxHeight);
       const top = openAbove ? rect.top - visibleHeight - 5 : rect.bottom + 5;
       const left = Math.max(bounds?.left ?? 8, Math.min(rect.left, (bounds?.right ?? window.innerWidth - 8) - rect.width));
+      const renderedTop = parseFloat(menu.style.top) || 0;
+      const renderedLeft = parseFloat(menu.style.left) || 0;
       setPlacement((current) => {
         const next = {
-          top: current.top + (top - menuRect.top) / scale,
-          left: current.left + (left - menuRect.left) / scale,
+          top: renderedTop + (top - menuRect.top) / scale,
+          left: renderedLeft + (left - menuRect.left) / scale,
           width: rect.width / scale,
           maxHeight: maxHeight / scale,
         };
@@ -136,13 +143,13 @@ export function Dropdown({ children, value, onChange, onBlur, required, classNam
     </button>
     {open && createPortal(<div ref={list} id={listId} className="ui-dropdown__list" role="listbox" aria-label={rest['aria-label']}
       style={{ top: placement.top, left: placement.left, width: placement.width, maxHeight: placement.maxHeight }}
-      onKeyDown={onKeyDown} onBlur={(event) => {
+      onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}>
       {menuOptions.map((option, index) => <button key={`${option.value}-${index}`} type="button" role="option"
         aria-selected={option.value === String(value)} disabled={option.disabled}
         className={`ui-dropdown__option ${option.value === String(value) ? 'is-selected' : ''}`}
-        onClick={() => choose(option)}>{option.label}</button>)}
+        onClick={(event) => {event.preventDefault();choose(option);}}>{option.label}</button>)}
       {menuOptions.length === 0 && <p className="ui-dropdown__empty">Chưa có lựa chọn.</p>}
     </div>, trigger.current?.closest('dialog') ?? document.body)}
   </div>;

@@ -10266,6 +10266,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            group_code?: string;
+                            split_count?: number;
                             unread?: boolean;
                             /** Format: uuid */
                             id: string;
@@ -10390,6 +10392,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        group_code?: string;
+                        split_count?: number;
                         unread?: boolean;
                         /** Format: uuid */
                         id: string;
@@ -10487,6 +10491,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        group_code?: string;
+                        split_count?: number;
                         unread?: boolean;
                         /** Format: uuid */
                         id: string;
@@ -10586,6 +10592,18 @@ export interface operations {
                     team_id?: string;
                     carrier_name?: string;
                     contact?: string;
+                    allocations?: {
+                        /** Format: uuid */
+                        source_warehouse_id: string;
+                        lines: {
+                            /** Format: uuid */
+                            item_id: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            quantity: string;
+                            /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                            damaged_quantity?: string;
+                        }[];
+                    }[];
                     reference?: string;
                     reason?: string;
                     code?: string;
@@ -10608,6 +10626,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        group_code?: string;
+                        split_count?: number;
                         unread?: boolean;
                         /** Format: uuid */
                         id: string;
@@ -10713,6 +10733,14 @@ export interface operations {
                             approximate: boolean;
                             eligible: boolean;
                             reason?: string;
+                            lines: {
+                                /** Format: uuid */
+                                item_id: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                available: string;
+                                /** @description Decimal quantity encoded as a string and validated against the unit scale. */
+                                suggested: string;
+                            }[];
                         }[];
                     };
                 };

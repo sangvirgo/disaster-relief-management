@@ -719,6 +719,7 @@ const transferStatuses = ['REQUESTED', 'SELECTED', 'RESERVED', 'ASSIGNED', 'ACCE
 const transferActions = ['source', 'decline', 'issue', 'assign', 'accept', 'reject', 'pickup', 'dispatch', 'arrive', 'receive', 'resolve', 'cancel'];
 const transferNullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 const transferView = object({
+  group_code: text, split_count: integer(),
   unread: boolean(),
   id, code: text, qr_path: text, version, status: { type: 'string', enum: transferStatuses },
   actions: array({ type: 'string', enum: transferActions }),
@@ -740,7 +741,8 @@ const logisticsDetails = {
   logisticsTransfersDetail: { response: response(transferView) },
   logisticsTransfersSources: { response: response(object({ items: array(object({
     id, name: text, distance_km: transferNullable({ type: 'number' }), approximate: boolean(), eligible: boolean(), reason: text,
-  }, ['id', 'name', 'eligible', 'approximate'])) }, ['items'])) },
+    lines: array(object({ item_id: id, available: quantity, suggested: quantity }, ['item_id', 'available', 'suggested'])),
+  }, ['id', 'name', 'eligible', 'approximate', 'lines'])) }, ['items'])) },
   logisticsTransfersTeams: { response: response(object({ items: array(transferTeam) }, ['items'])) },
   logisticsTransfersCreate: {
     request: request(object({ destination_warehouse_id: id, lines: transferLines, note: text }, ['destination_warehouse_id', 'lines'])),
@@ -750,6 +752,7 @@ const logisticsDetails = {
     parameters: [{ in: 'path', name: 'action', required: true, schema: { type: 'string', enum: transferActions } }],
     description: 'Use an action returned by the current scoped transfer view. See Logistics API §19 for per-action fields.',
     request: request(versionBody({ source_warehouse_id: id, team_id: id, carrier_name: text, contact: text,
+      allocations: { ...array(object({ source_warehouse_id: id, lines: transferLines }, ['source_warehouse_id','lines'])), minItems: 1, maxItems: 30 },
       reference: text, reason: text, code: text, lines: transferLines })),
     response: response(transferView),
   },

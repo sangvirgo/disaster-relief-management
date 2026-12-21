@@ -36,7 +36,19 @@ export class RequestTransferDto extends Lines {
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 
+export class TransferAllocationDto extends Lines {
+  @IsUUID('all') source_warehouse_id!: string;
+}
+
 export class TransferCommandDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ArrayUnique((a: TransferAllocationDto) => a?.source_warehouse_id)
+  @ValidateNested({ each: true })
+  @Type(() => TransferAllocationDto)
+  allocations?: TransferAllocationDto[];
   @IsInt() @Min(1) @Max(2147483647) expected_version!: number;
   @IsOptional() @IsUUID('all') source_warehouse_id?: string;
   @IsOptional() @IsUUID('all') team_id?: string;

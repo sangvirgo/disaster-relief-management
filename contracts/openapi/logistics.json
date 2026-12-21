@@ -24008,6 +24008,12 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "group_code": {
+                            "type": "string"
+                          },
+                          "split_count": {
+                            "type": "integer"
+                          },
                           "unread": {
                             "type": "boolean"
                           },
@@ -24515,6 +24521,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "group_code": {
+                      "type": "string"
+                    },
+                    "split_count": {
+                      "type": "integer"
+                    },
                     "unread": {
                       "type": "boolean"
                     },
@@ -25006,6 +25018,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "group_code": {
+                      "type": "string"
+                    },
+                    "split_count": {
+                      "type": "integer"
+                    },
                     "unread": {
                       "type": "boolean"
                     },
@@ -25461,6 +25479,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "group_code": {
+                      "type": "string"
+                    },
+                    "split_count": {
+                      "type": "integer"
+                    },
                     "unread": {
                       "type": "boolean"
                     },
@@ -25902,6 +25926,50 @@
                   "contact": {
                     "type": "string"
                   },
+                  "allocations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source_warehouse_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "item_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              },
+                              "damaged_quantity": {
+                                "type": "string",
+                                "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                              }
+                            },
+                            "required": [
+                              "item_id",
+                              "quantity"
+                            ]
+                          },
+                          "minItems": 1,
+                          "maxItems": 30
+                        }
+                      },
+                      "required": [
+                        "source_warehouse_id",
+                        "lines"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
                   "reference": {
                     "type": "string"
                   },
@@ -26000,13 +26068,39 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "item_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "available": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                },
+                                "suggested": {
+                                  "type": "string",
+                                  "description": "Decimal quantity encoded as a string and validated against the unit scale."
+                                }
+                              },
+                              "required": [
+                                "item_id",
+                                "available",
+                                "suggested"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "id",
                           "name",
                           "eligible",
-                          "approximate"
+                          "approximate",
+                          "lines"
                         ]
                       }
                     }

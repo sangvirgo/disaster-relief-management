@@ -4,19 +4,126 @@
   padding: 0;
   min-width: 0;
 }
+.tr-row > .ui-dropdown {
+  width: min(100%, 230px);
+}
+.tr-dialog .tr-form .ui-dropdown__trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.tr-group {
+  display: block;
+  font-weight: 400;
+}
+.tr-quantity {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-text-muted, #475569);
+}
+.tr-dialog .tr-item .ui-dropdown__trigger,
+.tr-dialog .tr-item input {
+  min-height: 48px;
+}
+.tr-alert {
+  color: var(--color-danger, #ae241b);
+}
+.tr-dialog:has(.tr-alloc) .tr-summary {
+  margin: 0;
+}
+.tr-dialog:has(.tr-alloc) .tr-summary h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.tr-alloc .tr-row {
+  justify-content: space-between;
+}
+.tr-alloc h3,
+.tr-alloc p {
+  margin: 4px 0;
+}
+.tr-alloc table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.tr-alloc :is(th, td) {
+  padding: 3px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--color-border, #dae4ef);
+}
+.tr-alloc th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tr-alloc thead th:not(:first-child) { width: 120px; }
+.tr-dialog .tr-alloc .ui-dropdown__trigger {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-weight: 500;
+}
+.tr-dialog .tr-alloc .ui-dropdown__value { white-space: normal; }
+.tr-alloc small {
+  font-weight: 400;
+  margin-inline-start: 8px;
+  white-space: nowrap;
+}
+.tr-dialog .tr-alloc td input {
+  width: 90px;
+  min-height: 36px;
+  padding: 5px 8px;
+  text-align: right;
+}
+.tr-alloc td small {
+  display: block;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  .tr-alloc thead th:nth-child(2) { width: 62px; }
+  .tr-alloc thead th:last-child { width: 76px; }
+  .tr-dialog .tr-alloc .ui-dropdown__trigger { min-height: 44px; padding: 6px; gap: 6px; }
+  .tr-alloc small {
+    display: block;
+    margin-inline-start: 0;
+  }
+  .tr-alloc :is(td, th) {
+    padding: 4px 2px;
+  }
+  .tr-dialog .tr-alloc td input {
+    width: 68px;
+    min-height: 44px;
+  }
+}
 dialog.record-detail-dialog.tr-dialog {
-  container-type:inline-size;
-  max-width:min(calc(100% - 16px),calc((100dvw - 24px) / var(--app-ui-zoom,1)));
-  max-height:min(calc(100% - 16px),calc((100dvh - 24px) / var(--app-ui-zoom,1)));
+  container-type: inline-size;
+  max-width: min(calc(100% - 16px), calc((100dvw - 24px) / var(--app-ui-zoom, 1)));
+  max-height: min(calc(100% - 16px), calc((100dvh - 24px) / var(--app-ui-zoom, 1)));
 }
 @container (max-width:275px) {
-  dialog.tr-dialog .detail-surface-header {flex-wrap:wrap;gap:6px}
-  dialog.tr-dialog .detail-surface-header h2 {width:100%;flex-basis:100%;font-size:16px}
-  dialog.tr-dialog .detail-surface-header__actions {margin-inline-start:auto}
-  dialog.tr-dialog .tr-form .button {padding-inline:4px; min-width:0}
+  dialog.tr-dialog .detail-surface-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  dialog.tr-dialog .detail-surface-header h2 {
+    width: 100%;
+    flex-basis: 100%;
+    font-size: 16px;
+  }
+  dialog.tr-dialog .detail-surface-header__actions {
+    margin-inline-start: auto;
+  }
+  dialog.tr-dialog .tr-form .button {
+    padding-inline: 4px;
+    min-width: 0;
+  }
 }
-.tr-dialog .tr-form .button {white-space:normal;overflow-wrap:anywhere}
-.tr-dialog .tr-form :is(form,label) {grid-template-columns:minmax(0,1fr)}
+.tr-dialog .tr-form .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tr-dialog .tr-form :is(form, label) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .tr-row,
 .tr-item,
 .tr-summary {
@@ -31,19 +138,34 @@ dialog.record-detail-dialog.tr-dialog {
 .transfer-page {
   container-type: inline-size;
   display: grid;
-  grid-template-columns:minmax(0,1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
-.transfer-page .operations-record-table tbody th[scope=row] {white-space:nowrap}
-.transfer-page table.operations-record-table { min-width: 0; }
+.transfer-page .operations-record-table tbody th[scope='row'] {
+  white-space: nowrap;
+}
+.transfer-page table.operations-record-table {
+  min-width: 0;
+}
 .tr-summary {
   justify-content: space-between;
   margin-bottom: 14px;
 }
-.tr-qr { margin: 0; text-align: center; font-size: 0.875rem; }
-.tr-qr svg { display: block; }
-.tr-unread { display: block; color: var(--danger, #ac241e); font-size: 0.825rem; font-weight: 600; }
+.tr-qr {
+  margin: 0;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.tr-qr svg {
+  display: block;
+}
+.tr-unread {
+  display: block;
+  color: var(--danger, #ac241e);
+  font-size: 0.825rem;
+  font-weight: 600;
+}
 .tr-summary > div {
   flex: 1 1 200px;
   overflow-wrap: anywhere;
@@ -76,23 +198,25 @@ dialog.record-detail-dialog.tr-dialog {
 .tr-row :is(input, select) {
   min-width: 0;
   max-width: 100%;
-  min-height:44px;
+  min-height: 44px;
   padding: 9px 12px;
-  border: 1px solid var(--line,#c8d4e5);
+  border: 1px solid var(--line, #c8d4e5);
   border-radius: 9px;
-  background: var(--surface,#fff);
-  font:inherit;
-  color:inherit;
-  box-sizing:border-box;
+  background: var(--surface, #fff);
+  font: inherit;
+  color: inherit;
+  box-sizing: border-box;
 }
-.tr-form :is(select,input,textarea) {width:100%;}
-.tr-form :is(select,input,textarea):focus-visible,
-.tr-row :is(input,select):focus-visible {
-  outline: 2px solid var(--primary,#2563eb);
-  outline-offset:2px;
+.tr-form :is(select, input, textarea) {
+  width: 100%;
 }
-.tr-row>input[aria-label="Mã phiếu điều chuyển"] {
-  width:230px;
+.tr-form :is(select, input, textarea):focus-visible,
+.tr-row :is(input, select):focus-visible {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 2px;
+}
+.tr-row > input[aria-label='Mã phiếu điều chuyển'] {
+  width: 230px;
 }
 .tr-row input {
   flex: 1 1 190px;
@@ -102,19 +226,38 @@ dialog.record-detail-dialog.tr-dialog {
   max-width: 100%;
   min-width: 0;
 }
-.tr-lines table thead th { white-space: nowrap; overflow-wrap: normal; }
-.tr-lines table tbody td { white-space: nowrap; }
-.tr-lines table th[scope="row"] { min-width: 105px; overflow-wrap: break-word; }
+.tr-lines table thead th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.tr-lines table tbody td {
+  white-space: nowrap;
+}
+.tr-lines table th[scope='row'] {
+  min-width: 105px;
+  overflow-wrap: break-word;
+}
 @container (max-width: 770px) {
-  .transfer-page .operations-record-table:not(.responsive-table--compact) :is(td,th) { padding-inline: 8px; }
-  .transfer-page .operations-record-table tr > :nth-child(5) { display: none; }
+  .transfer-page .operations-record-table:not(.responsive-table--compact) :is(td, th) {
+    padding-inline: 8px;
+  }
+  .transfer-page .operations-record-table tr > :nth-child(5) {
+    display: none;
+  }
 }
 @container (max-width: 560px) {
-  .transfer-page .operations-record-table tr > :nth-child(3):not(:last-child) { display: none; }
+  .transfer-page .operations-record-table tr > :nth-child(3):not(:last-child) {
+    display: none;
+  }
 }
 @container (max-width: 420px) {
-  .transfer-page .tr-row input { width: 100%; min-width: 0; }
-  .transfer-page .tr-row > .tr-row { width:100%; }
+  .transfer-page .tr-row input {
+    width: 100%;
+    min-width: 0;
+  }
+  .transfer-page .tr-row > .tr-row {
+    width: 100%;
+  }
 }
 .tr-lines table {
   width: 100%;

@@ -17,6 +17,8 @@ export interface Line {
 export interface Transfer {
   id: string;
   code: string;
+  group_code: string;
+  split_count: number;
   version: number;
   status: string;
   source_warehouse_id: string | null;

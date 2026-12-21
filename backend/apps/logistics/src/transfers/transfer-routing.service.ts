@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
+import { decimalFromUnits, quantityUnits, trimTrailingFractionZeros } from '../common/quantity';
 import { AppError } from '@c48/technical/errors/errors';
 import { LogisticsIdentityService } from '../auth/logistics-identity.service';
 
@@ -16,19 +17,23 @@ type Warehouse = {
   name: string;
   distance_km: number | null;
   affected: boolean;
-  stocked: boolean;
+  stock: Record<string, string>;
   mapped: boolean;
   coords: string;
   destination: string;
 };
 
-export function rankSources(rows: Warehouse[], road: Map<string, number>) {
-  return rows
+type Demand = { item_id: string; quantity: string };
+
+// All stock balances use numeric(18,3). Compute at the ledger precision, without floating point.
+export function rankSources(rows: Warehouse[], road: Map<string, number>, lines: Demand[]) {
+  const remaining = new Map(lines.map(line => [line.item_id, quantityUnits(line.quantity, 3)]));
+  const ranked = rows
     .map((row) => {
       const reason = row.affected
         ? 'Trong vùng chiến dịch đang hoạt động'
-        : !row.stocked
-          ? 'Không đủ tồn khả dụng'
+        : !Object.keys(row.stock).length
+          ? 'Không còn vật phẩm cần cấp'
           : !row.mapped
             ? 'Chưa có vị trí kho'
             : road.get(row.id) === Infinity
@@ -38,6 +43,7 @@ export function rankSources(rows: Warehouse[], road: Map<string, number>) {
       return {
         id: row.id,
         name: row.name,
+        stock: row.stock,
         eligible: !reason,
         reason,
         distance_km: km !== undefined && Number.isFinite(km) ? km : row.distance_km,
@@ -51,6 +57,17 @@ export function rankSources(rows: Warehouse[], road: Map<string, number>) {
         (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) ||
         a.id.localeCompare(b.id),
     );
+  return ranked.map(({ stock, ...source }) => ({
+    ...source,
+    lines: lines.map(({ item_id }) => {
+      const available = trimTrailingFractionZeros(stock[item_id] ?? '0');
+      const free = source.eligible ? quantityUnits(available, 3) : 0n;
+      const outstanding = remaining.get(item_id)!;
+      const take = free < outstanding ? free : outstanding;
+      remaining.set(item_id, outstanding - take);
+      return { item_id, available, suggested: trimTrailingFractionZeros(decimalFromUnits(take, 3)) };
+    }),
+  }));
 }
 
 @Injectable()
@@ -60,23 +77,24 @@ export class TransferRoutingService {
     private readonly auth: LogisticsIdentityService,
   ) {}
 
-  async sources(destinationId: string, lines: { item_id: string; quantity: string }[]) {
+  async sources(destinationId: string, lines: Demand[], manager?: EntityManager) {
     // Active campaign footprints are operational exclusion areas, not live weather polygons.
-    const rows: Warehouse[] = await this.db.query(
+    const rows: Warehouse[] = await (manager ?? this.db.manager).query(
       `SELECT w.id,w.name,
         ST_X(w.location::geometry)||','||ST_Y(w.location::geometry) coords,
         ST_X(d.location::geometry)||','||ST_Y(d.location::geometry) destination,
         w.location IS NOT NULL AS mapped, ST_Distance(w.location,d.location)/1000 AS distance_km,
         EXISTS(SELECT 1 FROM campaign_area_snapshot s WHERE s.status='ACTIVE'
           AND ST_DWithin(s.center,w.location,s.radius_m)) affected,
-        NOT EXISTS(SELECT 1 FROM jsonb_to_recordset($2::jsonb) l(item_id uuid,quantity numeric)
-          LEFT JOIN stock_balance b ON b.warehouse_id=w.id AND b.item_id=l.item_id
-          WHERE COALESCE(b.on_hand-b.reserved,0)<l.quantity) stocked
+        COALESCE((SELECT jsonb_object_agg(b.item_id,(b.on_hand-b.reserved)::text)
+          FROM stock_balance b JOIN item i ON i.id=b.item_id AND i.status='ACTIVE'
+          WHERE b.warehouse_id=w.id AND b.item_id=ANY($2::uuid[]) AND b.on_hand>b.reserved),'{}'::jsonb) stock
       FROM warehouse w JOIN warehouse d ON d.id=$1
       WHERE w.status='ACTIVE' AND w.id<>d.id ORDER BY w.id`,
-      [destinationId, JSON.stringify(lines)],
+      [destinationId, lines.map(l=>l.item_id)],
     );
-    return rankSources(rows, await this.distances(rows.filter((r) => r.mapped && r.stocked && !r.affected && r.destination)));
+    const candidates = rows.filter(r => r.mapped && Object.keys(r.stock).length && !r.affected && r.destination);
+    return rankSources(rows, await this.distances(candidates), lines);
   }
 
   private async distances(rows: Warehouse[]) {

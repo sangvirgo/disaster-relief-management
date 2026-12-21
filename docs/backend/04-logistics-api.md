@@ -358,16 +358,17 @@ Verification: [evening fixes report](../frontend-web-evening-fixes-verification-
 
 Source suggestions exclude active campaign footprints as a planning proxy. Configure `C48_TRANSFER_LOCAL_ROUTER` only for a private OSRM endpoint (loopback, host.docker.internal or osrm). Without road data, the UI labels approximate PostGIS distances. Team suggestions prioritize fresh positions near the selected warehouse.
 
-See the [workflow](../c48-inter-warehouse-transfer-plan.md). One record starts as a replenishment request. Its code is stable across the source slip, assignment and final receipt. A scan identifies the record only. All actions require a live authenticated session and the relevant object relationship. No SOS, citizen, mission or relief commitment is created.
+See the [workflow](../c48-inter-warehouse-transfer-plan.md). A request becomes one or more slips. The first retains the request code and each additional source gets its own code. Views include `group_code` and `split_count`. Each slip keeps its own QR through final receipt. A scan identifies the record only. All actions require a live authenticated session and the relevant object relationship. No SOS, citizen, mission or relief commitment is created.
 
 - `GET /transfers?status=&q=&cursor=&limit=` returns a keyset page (`items`, `more`, optional `cursor`). Filter by exact slip code in `q`. `GET /transfers/{id}` returns the same projection, including permitted `actions`, QR SVG path (29 × 29 viewBox), assignment snapshot and ordered item counts. Warehouse staff see their own incoming and outgoing requests. SYSTEM operations managers can review all requests. SYSTEM coordinators see issued slips. Internal APP leaders see their assigned team slips.
-- `GET /transfers/{id}/sources` and `GET /transfers/{id}/teams` return candidate lists to the current source selector or coordinator. Source recommendations check stock for every line. Active campaign areas proxy operational exclusions. Approximate distances are marked explicitly.
+- `GET /transfers/{id}/sources` returns eligible warehouses first, ordered by distance. Each has `lines: [{item_id, available, suggested}]` with exact decimal strings. A source can cover part of a single item. Suggestions consume the nearest available stock per item. `GET /transfers/{id}/teams` returns team candidates for the coordinator.
+- `POST /transfers/{id}/source` accepts `expected_version` and `allocations: [{source_warehouse_id, lines: [{item_id, quantity}]}]`. The legacy single `source_warehouse_id` still requires full coverage. Submit only one form. Each allocation must include positive quantities at the item precision. Reject duplicate warehouses, duplicate items within a warehouse, ineligible sources, stale balances and any item total different from the request. The application invokes `lock_transfer_stock` before splitting. The audit event `TRANSFER_SPLIT` records the previous lines and new shares. An old version cannot create another set of siblings.
 - `POST /transfers` (Idem) accepts `destination_warehouse_id`, optional `note` and 1–30 distinct `lines` of `{item_id, quantity}` from destination staff. Quantities are decimal strings at unit precision up to 9,999 per item. Creating this request does not reserve stock.
 - `POST /transfers/{id}/{action}` (Idem, `expected_version`) returns the updated view. The table lists additional inputs. Changes are audited. Reads and retries never apply additional stock movements.
 
 | Action | Actor and fields | Result |
 | --- | --- | --- |
-| source | Manager selects eligible `source_warehouse_id` | REQUESTED → SELECTED |
+| source | Manager confirms 1–30 contributing warehouses | REQUESTED → SELECTED for each slip |
 | decline / issue | Source provides a decline `reason` or confirms all `lines` with positive quantities up to requested | REQUESTED on decline, otherwise RESERVED and one hold per item |
 | assign | Coordinator supplies either `team_id` or `carrier_name` and `contact` | ASSIGNED for an internal team held in Response, ACCEPTED for an external provider |
 | accept / reject | Assigned leader accepts or gives rejection `reason` before matching pickup | ACCEPTED or back to RESERVED, retaining the stock hold |
@@ -376,6 +377,6 @@ See the [workflow](../c48-inter-warehouse-transfer-plan.md). One record starts a
 | arrive | Internal leader reports arrival | ARRIVED |
 | receive | Destination staff submit `code`, all `lines` with usable `quantity` and optional `damaged_quantity`, plus `reason` on any difference. Internal requires ARRIVED, external requires IN_TRANSIT | Credit usable goods once. Missing = issued − usable − damaged. Refuse negative missing. RECEIVED or DISCREPANCY, release assigned team |
 | resolve | Manager distinct from dispatcher and receiver records `reason` | RECONCILED, no second debit or credit |
-| cancel | Manager before dispatch, or requesting warehouse while REQUESTED, supplies `reason` | CANCELLED, release any stock hold and team duty |
+| cancel | Manager before dispatch, or requesting warehouse while REQUESTED. Web supplies the audit reason on click | CANCELLED for this slip only, release any stock hold and team duty |
 
 The ledger references the transfer line for RESERVE, RELEASE, TRANSFER_OUT and TRANSFER_IN. A unique index per movement type and line protects against duplicate posting. Response duty release is retried from a durable pending-release table after the Logistics transaction commits.
