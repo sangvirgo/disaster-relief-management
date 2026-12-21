@@ -57,6 +57,7 @@ import { createEvidenceLinks } from '../../../utils/evidenceLinks';
 import { mergeTimeline } from '../mergeTimeline';
 import { useSosEvidenceUploads } from '../../citizen/sosEvidenceUploads';
 import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
+import { ListNav, useCursorNav } from '../../../components/common/ListNav';
 import {
   RefreshCw,
   Copy,
@@ -131,6 +132,8 @@ export const SOSTrackingScreen: React.FC = () => {
 
   const [trackingCode, setTrackingCode] = useState<string>('');
   const [data, setData] = useState<RequestTrackingDetail | null>(null);
+  const relatedRequests = [...(data?.split_from ? [data.split_from] : []), ...(data?.split_requests ?? [])];
+  const relatedNav = useCursorNav(relatedRequests.length);
   const [outcomeExpanded, setOutcomeExpanded] = useState(false);
   const [outcomeBusy, setOutcomeBusy] = useState(false);
   const [outcomeError, setOutcomeError] = useState<string | null>(null);
@@ -1026,9 +1029,9 @@ export const SOSTrackingScreen: React.FC = () => {
               </View>
             )}
 
-            {data.split_from || data.split_requests?.length ? <View style={styles.duplicateBox}>
+            {relatedRequests.length > 0 ? <View style={styles.duplicateBox}>
               <Text style={styles.duplicateTitle}>SOS liên quan</Text>
-              {[...(data.split_from ? [data.split_from] : []), ...(data.split_requests ?? [])].map(link => (
+              {relatedRequests.slice(relatedNav.offset, relatedNav.offset + MOBILE_PAGE_SIZE).map(link => (
                 <TouchableOpacity key={link.tracking_code} accessibilityRole="button"
                   style={styles.relatedRequest}
                   disabled={loading || outcomeBusy || isSubmittingSupplement}
@@ -1039,6 +1042,7 @@ export const SOSTrackingScreen: React.FC = () => {
                   <Text style={styles.copyBtnText}>Mở SOS {link.tracking_code}</Text>
                 </TouchableOpacity>
               ))}
+              <ListNav {...relatedNav} />
             </View> : null}
 
             {data.assigned_team && <View style={styles.duplicateBox}>

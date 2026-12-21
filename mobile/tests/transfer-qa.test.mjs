@@ -38,6 +38,18 @@ test('TC-17 pickup accepts zero, unit precision and decimal commas, rejects over
   }
 });
 
+test('TC-17 only replenishment pickups support 15 integer digits and exact thousandths', () => {
+  const slip = { lines: [{ item_id: 'water', item_name: 'Nước', unit_scale: 3 }] };
+  assert.match(pickupLines(slip, ['10000']).error, /9\.999/);
+  const proposal = { ...slip, supply_gap_id: 'gap' };
+  for (const fraction of ['001', '002']) {
+    assert.deepEqual(pickupLines(proposal, ['999999999999999,' + fraction]).lines,
+      [{ item_id: 'water', quantity: '999999999999999.' + fraction }]);
+  }
+  assert.match(pickupLines(proposal, ['1000000000000000']).error, /15 chữ số/);
+  assert.match(pickupLines(proposal, ['10000.0001']).error, /3 chữ số/);
+});
+
 test('TC-17 pickup validates every page and a mismatch stays available for recount', () => {
   const lines = Array.from({ length: 30 }, (_, i) => ({
     item_id: String(i), item_name: 'Hàng ' + i, unit_scale: 0, issued_quantity: '1', team_quantity: null,
@@ -68,6 +80,15 @@ test('TC-17 read acknowledgement uses the displayed version and retries keep the
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, { exports, require: () => ({ apiClient }) });
   const api = exports.LogisticsApi;
+  for (const action of ['accept', 'reject', 'pickup', 'arrive']) {
+    const payload = { expected_version: 3 };
+    if (action === 'pickup') Object.assign(payload, { code: 'TR2', lines: [{ item_id: 'water', quantity: '10000' }] });
+    if (action === 'reject') payload.reason = 'Đường ngập';
+    await api.updateTransfer('child', action, payload, 'key-' + action);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), [
+      '/logistics/transfers/child/' + action, payload, { headers: { 'Idempotency-Key': 'key-' + action } },
+    ]);
+  }
   await api.getTransfers(20, 'cursor', 'TR1');
   assert.equal(await api.getPendingTransferCount(), 3);
   await api.markTransferSeen('a', 4);

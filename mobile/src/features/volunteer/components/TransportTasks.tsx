@@ -20,7 +20,7 @@ import {
 import { THEME } from "../../../constants/theme";
 import { generateUUID } from "../../../utils/secureStore";
 import { LogisticsApi, type TransferSlip as Slip, type CarrierAction } from "../../../api/logisticsApi";
-import { pickupLines, transferFeedback } from "../utils/transport";
+import { pickupLines, pickupQuantity, transferFeedback } from "../utils/transport";
 import type { CollectionPage } from "../../../types/api";
 
 const states: Record<string, string> = {
@@ -188,6 +188,9 @@ export function TransportTasks({ teamId, refreshTeam }: {
                 {t.unread ? "Chưa xem · " : ""}{t.code} · {states[t.status] ?? "Xem phiếu"}
               </Text>
               <Text style={styles.route}>{t.source_name} → {t.destination_name}</Text>
+              {t.split_count > 1 && (
+                <Text style={styles.route}>Nhóm {t.group_code} · {t.split_count} phiếu</Text>
+              )}
             </Pressable>
             {selected === t.id && (
               <TaskDetails key={t.version} t={t} done={message => {
@@ -218,7 +221,8 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
   const pending = useRef<{ key: string; body: string } | null>(null);
   const pickup = t.actions.includes("pickup");
   const mismatch = t.lines.some(
-    (l, i) => Number(l.issued_quantity) !== Number(counts[i].replace(",", ".")),
+    (l, i) => pickupQuantity(l.issued_quantity ?? "", l.unit_scale, Boolean(t.supply_gap_id)) !==
+      pickupQuantity(counts[i], l.unit_scale, Boolean(t.supply_gap_id)),
   );
   const nav = useCursorNav(t.lines.length);
   async function submit(action: CarrierAction) {
@@ -267,7 +271,7 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
       {!!t.reason && <Text style={styles.route}>Ghi chú: {t.reason}</Text>}
       {pickup && (
         <>
-          <Text>Quét mã tại kho xuất hoặc nhập mã trên phiếu.</Text>
+          <Text>Quét mã tại kho xuất hoặc nhập mã phiếu {t.code}.</Text>
           <View style={styles.row}>
             <TextInput
               accessibilityLabel="Mã phiếu"

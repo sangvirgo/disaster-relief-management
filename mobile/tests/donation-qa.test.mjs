@@ -3,6 +3,19 @@ import test from 'node:test';
 import { formatDonationQuantity, normalizeDonationQuantity } from '../src/features/donation/donationQuantity.ts';
 import { buildDisputeRecountLines } from '../src/features/reviewer/disputeRecount.ts';
 import { countResult } from '../src/features/reviewer/countResult.ts';
+import { intakeAccess } from '../src/features/reviewer/intakeAccess.ts';
+
+test('UC-12 intake and review stay separate across campaigns', () => {
+  const manager = { role_code: 'OPERATIONS_MANAGER', scope_type: 'SYSTEM' };
+  const reviewer = { role_code: 'REVIEWER', scope_type: 'CAMPAIGN', campaign_id: 'a' };
+  assert.deepEqual(intakeAccess([manager]), { canCount: true, canReview: false });
+  assert.deepEqual(intakeAccess([manager, reviewer], 'a'), { canCount: true, canReview: true });
+  assert.deepEqual(intakeAccess([manager, reviewer], 'b'), { canCount: true, canReview: false });
+  assert.equal(intakeAccess([reviewer], null).canCount, false);
+  assert.equal(intakeAccess([reviewer]).canReview, true);
+  assert.equal(intakeAccess([{ role_code: 'WAREHOUSE_STAFF', scope_type: 'WAREHOUSE' }]).canCount, false);
+  assert.equal(intakeAccess([{ ...manager, scope_type: 'CAMPAIGN', campaign_id: 'a' }], 'b').canCount, false);
+});
 
 test('POSTED with held goods only does not claim stock was credited', () => {
   const held = { accepted_quantity: '0.000', held_quantity: '5' };

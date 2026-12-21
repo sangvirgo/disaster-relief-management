@@ -65,8 +65,9 @@ export const EmergencyHomeScreen: React.FC = () => {
     logout,
     getUserRoleName,
     isCitizen,
+    grants,
     isVolunteerOrLeader,
-    isReviewer,
+    usesIntakeHome,
   } = useAuthStore();
 
   const unreadNoticesCount = useUnreadCount(isAuthenticated ? user?.id : undefined);
@@ -98,7 +99,7 @@ export const EmergencyHomeScreen: React.FC = () => {
   };
 
   useFocusEffect(useCallback(() => {
-    if (!isAuthenticated || isVolunteerOrLeader() || isReviewer() || !user?.id) return;
+    if (!isAuthenticated || isVolunteerOrLeader() || usesIntakeHome() || !user?.id) return;
     let isCurrentUser = true;
     void ResponseApi.getMyTeams(user.id, 1)
       .then(({ items }) => {
@@ -113,12 +114,12 @@ export const EmergencyHomeScreen: React.FC = () => {
     return () => {
       isCurrentUser = false;
     };
-  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user]));
+  }, [isAuthenticated, usesIntakeHome, isVolunteerOrLeader, user]));
 
   const isTeamOrReviewerRole =
     isAuthenticated &&
     Boolean(user) &&
-    (isVolunteerOrLeader() || isReviewer() || teamMembershipUserId === user?.id);
+    (isVolunteerOrLeader() || usesIntakeHome() || teamMembershipUserId === user?.id);
 
   const isCheckingRoleRedirect =
     authLoading ||
@@ -126,7 +127,7 @@ export const EmergencyHomeScreen: React.FC = () => {
       Boolean(user?.id) &&
       !user?.must_change_password &&
       !isVolunteerOrLeader() &&
-      !isReviewer() &&
+      !usesIntakeHome() &&
       teamCheckedUserId !== user?.id);
 
   // Login owns navigation while the home screen is underneath it.
@@ -140,10 +141,10 @@ export const EmergencyHomeScreen: React.FC = () => {
       resetToRoute(router, '/team');
       return;
     }
-    if (isReviewer()) {
+    if (usesIntakeHome()) {
       resetToRoute(router, '/reviewer');
     }
-  }, [authLoading, isAuthenticated, isReviewer, isVolunteerOrLeader, router, teamMembershipUserId, user]));
+  }, [authLoading, isAuthenticated, usesIntakeHome, isVolunteerOrLeader, router, teamMembershipUserId, user]));
 
   const handleTrackSubmit = () => {
     const code = trackingCode.trim().toUpperCase();
@@ -218,7 +219,7 @@ export const EmergencyHomeScreen: React.FC = () => {
     isAuthenticated &&
     !isCitizen() &&
     !isVolunteerOrLeader() &&
-    !isReviewer() &&
+    !usesIntakeHome() &&
     teamMembershipUserId !== user?.id
   ) {
     return (
@@ -227,7 +228,7 @@ export const EmergencyHomeScreen: React.FC = () => {
           <ShieldAlert size={32} color={THEME.colors.warning.main} />
           <Text style={styles.accessNoticeTitle}>Vai trò này chưa được hỗ trợ trên ứng dụng</Text>
           <Text style={styles.accessNoticeBody}>
-            Ứng dụng di động dành cho Công dân, Tình nguyện viên và Người duyệt quyên góp.{' '}
+            Ứng dụng hỗ trợ công dân, thành viên đội cứu hộ và nhân sự tiếp nhận quyên góp.{' '}
             {getUserRoleName()} vui lòng sử dụng cổng điều phối trên Web.
           </Text>
           <TouchableOpacity
@@ -292,6 +293,14 @@ export const EmergencyHomeScreen: React.FC = () => {
           </View>
 
           {/* Lối tắt hỗ trợ nhanh: Đã đăng nhập -> Yêu cầu cứu trợ của tôi (Báo hộ đã tích hợp trong nút SOS) */}
+          {isAuthenticated && grants.some(g => g.role_code === 'OPERATIONS_MANAGER') && (
+            <View style={styles.sectionBlock}>
+              <TouchableOpacity accessibilityRole="button" style={styles.singleActionCard} onPress={() => router.push('/reviewer')}>
+                <ClipboardList size={21} color={THEME.colors.success.dark} />
+                <Text style={styles.actionTitle}>Kiểm đếm hàng quyên góp</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           {isAuthenticated ? (
             <View style={styles.sectionBlock}>
               <TouchableOpacity

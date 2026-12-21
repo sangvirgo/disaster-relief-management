@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { intakeAccess } from '../features/reviewer/intakeAccess';
 import { User, RoleGrant } from '../types/api';
 import { StorageService } from '../utils/secureStore';
 import { IdentityApi } from '../api/identityApi';
@@ -18,7 +19,7 @@ interface AuthState {
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
   isVolunteerOrLeader: () => boolean;
-  isReviewer: () => boolean;
+  usesIntakeHome: () => boolean;
   isCitizen: () => boolean;
   getUserRoleName: () => string;
   refreshMe: () => Promise<void>;
@@ -144,9 +145,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return grants.some((g) => g.role_code === 'VOLUNTEER');
   },
 
-  isReviewer: () => {
-    const { grants } = get();
-    return grants.some((g) => g.role_code === 'REVIEWER');
+  usesIntakeHome: () => {
+    const { canCount, canReview } = intakeAccess(get().grants);
+    return canReview || (canCount && !get().isCitizen());
   },
 
   isCitizen: () => {

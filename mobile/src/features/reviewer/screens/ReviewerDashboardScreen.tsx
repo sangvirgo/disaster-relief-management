@@ -42,6 +42,7 @@ import {
   FilterSection,
 } from '../../../components/common/FilterBottomSheet';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
+import { intakeAccess } from '../intakeAccess';
 import { useAuthStore } from '../../../store/authStore';
 import { CatalogItemOption, LogisticsApi } from '../../../api/logisticsApi';
 import { ReceiptCountEditor, EditableCountLine } from '../components/ReceiptCountEditor';
@@ -88,9 +89,11 @@ export const ReviewerDashboardScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const { user, isAuthenticated, isReviewer, logout } = useAuthStore();
+  const { user, isAuthenticated, grants, logout } = useAuthStore();
+  const { canCount, canReview } = intakeAccess(grants);
 
-  const [activeTab, setActiveTab] = useState<ReviewerTab>('deliveries');
+  const [selectedTab, setActiveTab] = useState<ReviewerTab>('deliveries');
+  const activeTab = canReview ? selectedTab : 'deliveries';
   const [dashboard, setDashboard] = useState<OperationsIntakeDashboard['intake'] | null>(null);
 
   // Deliveries state
@@ -225,17 +228,17 @@ export const ReviewerDashboardScreen: React.FC = () => {
 
   const refreshAll = useCallback(async () => {
     await Promise.all([
-      loadDashboard(),
+      canReview && loadDashboard(),
       loadDeliveries({ reset: true }),
-      loadDisputes({ reset: true }),
+      canReview && loadDisputes({ reset: true }),
     ]);
-  }, [loadDashboard, loadDeliveries, loadDisputes]);
+  }, [canReview, loadDashboard, loadDeliveries, loadDisputes]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!isAuthenticated || !isReviewer()) return;
+      if (!isAuthenticated || !canCount) return;
       void refreshAll();
-    }, [isAuthenticated, isReviewer, refreshAll]),
+    }, [isAuthenticated, canCount, refreshAll]),
   );
 
   const onPullRefresh = async () => {
@@ -316,6 +319,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
       params: {
         ...(item.receipt_id ? { receiptId: item.receipt_id } : {}),
         deliveryId: item.id,
+        ...(item.campaign_id ? { campaignId: item.campaign_id } : {}),
         warehouseId: item.intake_warehouse_id,
         driveId: item.drive_id,
         publicCode: item.public_code,
@@ -412,14 +416,14 @@ export const ReviewerDashboardScreen: React.FC = () => {
     router.replace('/login');
   };
 
-  if (!isAuthenticated || !isReviewer()) {
+  if (!isAuthenticated || !canCount) {
     return (
-      <ScreenContainer title="Người duyệt quyên góp">
+      <ScreenContainer title="Tiếp nhận quyên góp">
         <View style={styles.guardCard}>
           <ShieldCheck size={34} color={THEME.colors.warning.main} />
-          <Text style={styles.guardTitle}>Khu vực dành cho Người duyệt</Text>
+          <Text style={styles.guardTitle}>Cần quyền tiếp nhận quyên góp</Text>
           <Text style={styles.guardBody}>
-            Vui lòng đăng nhập bằng tài khoản có vai trò Người duyệt (REVIEWER) để kiểm đếm nhập kho và xử lý khiếu nại quyên góp.
+            Vui lòng đăng nhập bằng tài khoản quản lý vận hành hoặc người duyệt quyên góp.
           </Text>
           <TouchableOpacity
             style={styles.guardButton}
@@ -437,7 +441,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
 
   return (
     <ScreenContainer
-      title="Người duyệt quyên góp"
+      title={canReview ? 'Người duyệt quyên góp' : 'Tiếp nhận quyên góp'}
       subtitle={formatUserDisplayName(user, '')}
       scrollable
       headerRight={
@@ -477,7 +481,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
+        {canReview && <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'disputes' && styles.tabBtnActive]}
           onPress={() => setActiveTab('disputes')}
           activeOpacity={0.85}
@@ -489,7 +493,7 @@ export const ReviewerDashboardScreen: React.FC = () => {
           <Text style={[styles.tabText, activeTab === 'disputes' && styles.tabTextActive]}>
             Khiếu nại {openDisputesCount > 0 ? `(${openDisputesCount})` : ''}
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       {activeTab === 'deliveries' ? (

@@ -26,7 +26,7 @@ type MobileActor = 'citizen' | 'team' | 'reviewer' | 'unsupported' | 'unavailabl
 async function resolveMobileActor(): Promise<MobileActor> {
   const auth = useAuthStore.getState();
   if (auth.isVolunteerOrLeader()) return 'team';
-  if (auth.isReviewer()) return 'reviewer';
+  if (auth.usesIntakeHome()) return 'reviewer';
 
   // Thành viên đội cứu hộ có thể mang grant CITIZEN kèm quan hệ thành viên đội trong Response.
   // Kiểm tra quyền đội trước khi đưa về giao diện Công dân.
@@ -95,7 +95,7 @@ export const LoginScreen: React.FC = () => {
         }
         Alert.alert(
           'Vai trò chưa được hỗ trợ trên ứng dụng',
-          'Ứng dụng di động dành cho Công dân, thành viên đội cứu hộ và Người duyệt quyên góp. Vui lòng sử dụng cổng điều phối trên Web cho các vai trò quản lý khác.'
+          'Ứng dụng hỗ trợ công dân, thành viên đội cứu hộ và nhân sự tiếp nhận quyên góp. Vui lòng dùng cổng Web cho các vai trò khác.'
         );
         router.replace('/login');
         return;
@@ -148,7 +148,7 @@ export const LoginScreen: React.FC = () => {
         }
         Alert.alert(
           'Vai trò chưa được hỗ trợ trên ứng dụng',
-          'Ứng dụng di động dành cho Công dân, thành viên đội cứu hộ và Người duyệt quyên góp. Vui lòng sử dụng cổng điều phối trên Web cho các vai trò quản lý khác.'
+          'Ứng dụng hỗ trợ công dân, thành viên đội cứu hộ và nhân sự tiếp nhận quyên góp. Vui lòng dùng cổng Web cho các vai trò khác.'
         );
         router.replace('/login');
       }

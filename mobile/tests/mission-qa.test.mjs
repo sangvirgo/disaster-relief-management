@@ -7,6 +7,7 @@ import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettle
 import { rescueArrival } from '../src/features/volunteer/utils/rescueArrival.ts';
 import { missionSituation } from '../src/features/volunteer/utils/missionSituation.ts';
 import { parseVehiclePlates, vehiclePlateError } from '../src/utils/formValidation.ts';
+import { routeStopTask, stopCompletionTitle } from '../src/features/volunteer/utils/routeStopTask.ts';
 
 test('team vehicles use the same normalized uniqueness and capacity as the API', () => {
   assert.deepEqual(parseVehiclePlates(' 43a-12, 43B-34\n43c-56'), ['43A-12', '43B-34', '43C-56']);
@@ -47,8 +48,6 @@ test('team plates allow clearing, apply DTO normalization and enforce the 20-cha
     assert.match(vehiclePlateError(value), /Biển số/);
   }
 });
-import { routeStopTask, stopCompletionTitle } from '../src/features/volunteer/utils/routeStopTask.ts';
-
 test('rescue route forecasts stay relative until acceptance and ignore completed and legacy stops', () => {
   const start = Date.parse('2026-12-20T03:00:00Z');
   const stop = { request_id: 'sos', kind: 'SOS', status: 'PENDING' };

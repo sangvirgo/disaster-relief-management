@@ -77,6 +77,9 @@ export type CarrierAction = 'accept' | 'reject' | 'pickup' | 'arrive';
 
 export interface TransferSlip {
   id: string;
+  group_code: string;
+  split_count: number;
+  supply_gap_id?: string | null;
   team_id: string | null;
   code: string;
   version: number;

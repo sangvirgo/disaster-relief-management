@@ -7,7 +7,7 @@ export function getRoleHomeRoute(): RoleHomeRoute {
   const auth = useAuthStore.getState();
   if (auth.isAuthenticated) {
     if (auth.isVolunteerOrLeader()) return '/team';
-    if (auth.isReviewer()) return '/reviewer';
+    if (auth.usesIntakeHome()) return '/reviewer';
   }
   return '/';
 }

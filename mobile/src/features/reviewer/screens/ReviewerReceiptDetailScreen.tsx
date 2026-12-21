@@ -41,6 +41,7 @@ import {
   ReceiptCountLinePayload,
   ReceiptReviewDecision,
 } from '../../../types/api';
+import { intakeAccess } from '../intakeAccess';
 import { useAuthStore } from '../../../store/authStore';
 import { StorageService } from '../../../utils/secureStore';
 import { getEvidenceSizeLimitBytes, getSupportedEvidenceMimeType } from '../../../utils/evidence';
@@ -65,8 +66,9 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const { isAuthenticated, isReviewer } = useAuthStore();
+  const { isAuthenticated, grants } = useAuthStore();
   const params = useLocalSearchParams<{
+    campaignId?: string | string[];
     receiptId?: string | string[];
     deliveryId?: string | string[];
     warehouseId?: string | string[];
@@ -79,6 +81,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
     deliveryStatus?: string | string[];
   }>();
 
+  const { canCount, canReview } = intakeAccess(grants, firstParam(params.campaignId) || null);
   const initialReceiptId = firstParam(params.receiptId);
   const deliveryIdParam = firstParam(params.deliveryId);
   const warehouseIdParam = firstParam(params.warehouseId);
@@ -171,14 +174,14 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (!isAuthenticated || !isReviewer()) return;
+      if (!isAuthenticated || !canCount) return;
       if (receiptId) {
         void loadReceipt(receiptId);
       } else {
         void loadSupportingData(driveIdParam);
         void loadSavedEvidence(deliveryIdParam);
       }
-    }, [deliveryIdParam, driveIdParam, isAuthenticated, isReviewer, loadReceipt, loadSavedEvidence, loadSupportingData, receiptId]),
+    }, [deliveryIdParam, driveIdParam, isAuthenticated, canCount, loadReceipt, loadSavedEvidence, loadSupportingData, receiptId]),
   );
 
   const onRefresh = async () => {
@@ -431,7 +434,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   const isBlindMode = Boolean(
     status === 'PENDING_REVIEW' && count && !review && !isOwnCount,
   );
-  const canConfirmBlind = Boolean(isBlindMode && !isCountAuthor);
+  const canConfirmBlind = Boolean(canReview && isBlindMode && !isCountAuthor);
   const driveItemIds = useMemo(() => new Set(driveItems.map((item) => item.item_id)), [driveItems]);
   const hasHeldItems = Boolean(
     count?.lines?.some((line) => Number(line.held_quantity ?? 0) > 0),
@@ -523,6 +526,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
   }, [count]);
 
   const canReviewExplicitly = Boolean(
+    canReview &&
     receipt &&
       count &&
       !isCountAuthor &&
@@ -530,9 +534,9 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       status === 'PENDING_REVIEW',
   );
 
-  const canPost = Boolean(receipt && status === 'APPROVED' && !isCountAuthor);
+  const canPost = Boolean(canReview && receipt && status === 'APPROVED' && !isCountAuthor);
 
-  const canReleaseHeld = receipt?.can_release_held === true;
+  const canReleaseHeld = canReview && receipt?.can_release_held === true;
 
   const isWaitingOriginalCounterRecount = Boolean(
     receipt && status === 'COUNTING' && review?.decision === 'REQUEST_RECOUNT' && !isCountAuthor,
@@ -550,11 +554,11 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       hasHeldItems,
   );
 
-  if (!isAuthenticated || !isReviewer()) {
+  if (!isAuthenticated || !canCount) {
     return (
       <ScreenContainer title="Chi tiết biên nhận" onBack={() => router.back()}>
         <View style={styles.card}>
-          <Text style={styles.emptyText}>Vui lòng đăng nhập bằng tài khoản Người duyệt.</Text>
+          <Text style={styles.emptyText}>Bạn cần quyền kiểm đếm tại chiến dịch này.</Text>
         </View>
       </ScreenContainer>
     );

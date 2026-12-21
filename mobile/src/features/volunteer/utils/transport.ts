@@ -19,21 +19,25 @@ export function availabilityBlock(team: RescueTeam | null, missions: Mission[], 
   return null;
 }
 
-export function pickupQuantity(raw: string, scale: number) {
+export function pickupQuantity(raw: string, scale: number, proposal = false) {
   const value = raw.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(value) || Number(value) > 9999) return null;
+  if (!/^\d+(\.\d+)?$/.test(value)) return null;
   const [whole, fraction = ''] = value.split('.');
+  const integer = whole.replace(/^0+(?=\d)/, '');
   const digits = fraction.replace(/0+$/, '');
-  if (digits.length > Math.min(scale, 3)) return null;
-  return String(Number(whole)) + (digits ? '.' + digits : '');
+  if (integer.length > 15 || digits.length > Math.min(scale, 3)) return null;
+  if (!proposal && (integer.length > 4 || (integer === '9999' && digits))) return null;
+  return integer + (digits ? '.' + digits : '');
 }
 
 export function pickupLines(slip: TransferSlip, counts: string[]) {
   const lines: { item_id: string; quantity: string }[] = [];
   for (const [i, line] of slip.lines.entries()) {
-    const quantity = pickupQuantity(counts[i] ?? '', line.unit_scale);
+    const proposal = Boolean(slip.supply_gap_id);
+    const quantity = pickupQuantity(counts[i] ?? '', line.unit_scale, proposal);
     if (quantity === null) return { error: 'Kiểm tra số lượng ' + line.item_name +
-      ' (từ 0 đến 9.999, tối đa ' + line.unit_scale + ' chữ số thập phân).' };
+      (proposal ? ' (không âm, tối đa 15 chữ số phần nguyên' : ' (từ 0 đến 9.999') +
+      ', tối đa ' + line.unit_scale + ' chữ số thập phân).' };
     lines.push({ item_id: line.item_id, quantity });
   }
   return { lines };

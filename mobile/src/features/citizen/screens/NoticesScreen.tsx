@@ -41,7 +41,7 @@ export const NoticesScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const refreshMe = useAuthStore((s) => s.refreshMe);
   const isVolunteerOrLeader = useAuthStore((s) => s.isVolunteerOrLeader);
-  const isReviewer = useAuthStore((s) => s.isReviewer);
+  const usesIntakeHome = useAuthStore((s) => s.usesIntakeHome);
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const userId = useAuthStore(state => state.user?.id);
@@ -204,7 +204,7 @@ export const NoticesScreen: React.FC = () => {
     <ScreenContainer
       title="Thông Báo Khẩn"
       subtitle="Từ Ban Chỉ Huy Điều Phối Cứu Trợ"
-      onBack={!isVolunteerOrLeader() && !isReviewer() && router.canGoBack() ? () => goBackOrHome(router) : undefined}
+      onBack={!isVolunteerOrLeader() && !usesIntakeHome() && router.canGoBack() ? () => goBackOrHome(router) : undefined}
       scrollable={false}
       headerRight={
         <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>

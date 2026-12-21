@@ -22,6 +22,7 @@ import {
 } from 'lucide-react-native';
 import { THEME } from '../../constants/theme';
 import { useAuthStore } from '../../store/authStore';
+import { intakeAccess } from '../../features/reviewer/intakeAccess';
 import { ResponseApi } from '../../api/responseApi';
 import { formatUserDisplayName } from '../../constants/labels';
 
@@ -63,7 +64,8 @@ export const AppBottomNav: React.FC = () => {
     logout,
     getUserRoleName,
     isVolunteerOrLeader,
-    isReviewer,
+    usesIntakeHome,
+    grants,
   } = useAuthStore();
 
   const noticeUserId = isAuthenticated && !user?.must_change_password ? user?.id : undefined;
@@ -72,7 +74,7 @@ export const AppBottomNav: React.FC = () => {
   const unread = useUnreadCount(noticeUserId);
 
   useEffect(() => {
-    if (!isAuthenticated || isVolunteerOrLeader() || isReviewer() || !user?.id) {
+    if (!isAuthenticated || isVolunteerOrLeader() || usesIntakeHome() || !user?.id) {
       return;
     }
     let active = true;
@@ -89,17 +91,17 @@ export const AppBottomNav: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, isReviewer, isVolunteerOrLeader, user?.id, noticeRevision]);
+  }, [isAuthenticated, usesIntakeHome, isVolunteerOrLeader, user?.id, noticeRevision]);
 
   const normalizedPath = pathname === '' ? '/' : pathname.replace(/\/+$/, '') || '/';
   const isTeamRole = isAuthenticated && (isVolunteerOrLeader() || teamMemberUserId === user?.id);
-  const isReviewerRole = isAuthenticated && !isTeamRole && isReviewer();
+  const isIntakeRole = isAuthenticated && !isTeamRole && usesIntakeHome();
   const isRedirectingFromHome =
     normalizedPath === '/' &&
     (isLoading ||
       isTeamRole ||
-      isReviewerRole ||
-      (isAuthenticated && !isVolunteerOrLeader() && !isReviewer() && Boolean(user?.id) && teamCheckedUserId !== user?.id));
+      isIntakeRole ||
+      (isAuthenticated && !isVolunteerOrLeader() && !usesIntakeHome() && Boolean(user?.id) && teamCheckedUserId !== user?.id));
   const visible =
     shouldShowBottomNav(normalizedPath) &&
     !(isAuthenticated && user?.must_change_password) &&
@@ -107,15 +109,17 @@ export const AppBottomNav: React.FC = () => {
 
   if (!visible) return null;
 
+  const intakeTab: NavTabItem = { key: 'reviewer', label: 'Kiểm đếm', route: '/reviewer', Icon: ClipboardCheck };
   const tabs: NavTabItem[] = isTeamRole
     ? [
         { key: 'team', label: 'Đội cứu hộ', route: '/team', Icon: ShieldAlert },
         { key: 'missions', label: 'Nhiệm vụ', route: '/missions', Icon: ClipboardList },
+        ...(intakeAccess(grants).canCount ? [intakeTab] : []),
         { key: 'notices', label: 'Thông báo', route: '/notices', Icon: Bell },
       ]
-    : isReviewerRole
+    : isIntakeRole
       ? [
-          { key: 'reviewer', label: 'Duyệt phiếu', route: '/reviewer', Icon: ClipboardCheck },
+          intakeTab,
           { key: 'donations', label: 'Quyên góp', route: '/donations', Icon: HeartHandshake },
           { key: 'notices', label: 'Thông báo', route: '/notices', Icon: Bell },
         ]
@@ -233,7 +237,7 @@ export const AppBottomNav: React.FC = () => {
             </View>
 
             <View style={styles.accountMenuList}>
-              {!isTeamRole && !isReviewerRole && normalizedPath !== '/my-requests' ? (
+              {!isTeamRole && !isIntakeRole && normalizedPath !== '/my-requests' ? (
                 <TouchableOpacity
                   style={styles.accountMenuItem}
                   onPress={() => {
