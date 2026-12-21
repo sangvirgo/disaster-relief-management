@@ -25,7 +25,8 @@ import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/comm
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage } from '../../../api/client';
 import { Mission, MissionStatus } from '../../../types/api';
-import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS } from '../../../constants/labels';
+import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, PRIORITY_LABELS } from '../../../constants/labels';
+import { missionSituation } from '../utils/missionSituation';
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { AlertTriangle, Users, ChevronRight, Inbox } from 'lucide-react-native';
@@ -200,6 +201,8 @@ export const MissionListScreen: React.FC = () => {
     : missions;
 
   const renderMissionItem = ({ item }: { item: Mission }) => {
+    const situation = missionSituation(item);
+    const priority = item.priority && PRIORITY_LABELS[item.priority];
     const categoryInfo = INCIDENT_CATEGORIES[item.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };
     const kindInfo = item.mission_kind ? MISSION_KIND_LABELS[item.mission_kind] : null;
 
@@ -231,7 +234,8 @@ export const MissionListScreen: React.FC = () => {
           <StatusBadge missionStatus={item.status} />
         </View>
 
-        {item.declared_danger && (
+        {priority && <Text style={[styles.kindBadgeText, { color: priority.color }]}>{priority.badge}</Text>}
+        {situation.danger && (
           <View style={styles.dangerAlertBox}>
             <AlertTriangle size={16} color={THEME.colors.emergency.main} />
             <Text style={styles.dangerAlertText}>Cảnh báo: Có nguy cơ đe dọa tính mạng tức thời!</Text>
@@ -239,7 +243,7 @@ export const MissionListScreen: React.FC = () => {
         )}
 
         <Text style={styles.missionDesc} numberOfLines={2}>
-          {item.description || (item.mission_kind === 'DELIVERY'
+          {situation.description || (item.mission_kind === 'DELIVERY'
             ? 'Nhiệm vụ tiếp tế được giao, chưa có mô tả chi tiết.'
             : 'Yêu cầu cứu trợ chưa có mô tả chi tiết.')}
         </Text>
@@ -248,7 +252,7 @@ export const MissionListScreen: React.FC = () => {
           <View style={styles.metaItem}>
             <Users size={16} color={THEME.colors.text.secondary} />
             <Text style={styles.metaText}>
-              {item.people_affected == null ? 'Chưa rõ số người' : `${item.people_affected} người`}
+              {situation.people == null ? 'Chưa rõ số người' : `${situation.people} người`}
             </Text>
           </View>
 

@@ -33,6 +33,7 @@ import { ScreenContainer } from '../../../components/common/ScreenContainer';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
 import { CatalogItemOption, LogisticsApi } from '../../../api/logisticsApi';
 import { getApiErrorMessage, isApiErrorCode, MobileApiError } from '../../../api/client';
+import { countResult } from '../countResult';
 import {
   DonationDriveItem,
   DonationEvidenceReference,
@@ -250,18 +251,8 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       });
       await syncReceiptAfterMutation(updated, true);
       setShowHeldEditor(false);
-      Alert.alert(
-        updated.delivery.status === 'REJECTED'
-          ? 'Đã từ chối tiếp nhận'
-          : wasPosted
-            ? 'Đã nhập bổ sung hàng tạm giữ'
-            : 'Đã kiểm đếm và nhập kho',
-        updated.delivery.status === 'REJECTED'
-          ? 'Toàn bộ hàng quyên góp không đạt điều kiện tiếp nhận và đã được chuyển sang trạng thái Đã từ chối.'
-          : wasPosted
-            ? 'Phần hàng tạm giữ chuyển sang tiếp nhận đã được cộng vào tồn kho.'
-            : 'Kết quả kiểm đếm đã được ghi nhận và số hàng tiếp nhận đã cộng vào tồn kho.',
-      );
+      const result = countResult(updated.delivery.status, wasPosted, lines);
+      Alert.alert(result.title, result.message);
     } catch (err) {
       await handleMutationError(err, 'Không thể lưu kiểm đếm');
     } finally {
@@ -371,14 +362,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
       setReleaseReason('');
       Alert.alert('Đã nhập bổ sung hàng tạm giữ', 'Phần hàng được duyệt bổ sung đã cộng vào tồn kho.');
     } catch (err) {
-      if (isApiErrorCode(err, 'VALIDATION_FAILED')) {
-        Alert.alert(
-          'Chưa thể nhập bổ sung hàng tạm giữ',
-          'Chưa có lượt kiểm đếm chuyển hàng tạm giữ sang tiếp nhận được duyệt độc lập. Hãy bấm "Chuyển hàng tạm giữ sang tiếp nhận" trước, sau đó người duyệt độc lập xác nhận duyệt rồi mới nhập bổ sung vào kho.',
-        );
-      } else {
-        await handleMutationError(err, 'Không thể nhập bổ sung hàng tạm giữ');
-      }
+      await handleMutationError(err, 'Không thể nhập bổ sung hàng tạm giữ');
     } finally {
       setSubmitting(false);
     }
@@ -1074,7 +1058,7 @@ export const ReviewerReceiptDetailScreen: React.FC = () => {
                   activeOpacity={0.85}
                 >
                   <Text style={styles.outlineBtnText}>
-                    Mở form chuyển hàng tạm giữ sang tiếp nhận
+                    Chuyển hàng tạm giữ sang tiếp nhận
                   </Text>
                 </TouchableOpacity>
               ) : (

@@ -28,7 +28,8 @@ import {
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { FormFieldError } from '../../../components/common/FormFieldError';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
+import { ListNav, LIST_PAGE_SIZE, useCursorNav } from '../../../components/common/ListNav';
+import { INCIDENT_CATEGORIES } from '../../../constants/labels';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { MyRequestItem, RequestStatus } from '../../../types/api';
@@ -39,6 +40,7 @@ import {
   isValidTrackingCode,
 } from '../../../utils/formValidation';
 import { StorageService } from '../../../utils/secureStore';
+import { useAuthStore } from '../../../store/authStore';
 import { queueTrackingCodeForNavigation } from '../../../navigation/trackingCodeHandoff';
 import {
   ClipboardList,
@@ -66,6 +68,11 @@ const REQUEST_STATUS_FILTERS: { label: string; value: RequestStatus | '' }[] = [
 ];
 
 export const MyRequestsScreen: React.FC = () => {
+  const userId = useAuthStore(state => state.user?.id);
+  return <RequestHistory key={userId} />;
+};
+
+const RequestHistory: React.FC = () => {
   const router = useRouter();
   const keyboardHeight = useKeyboardHeight();
   const modalKeyboardOffset = Platform.OS === 'android' ? keyboardHeight : 0;
@@ -74,10 +81,8 @@ export const MyRequestsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const requestGeneration = useRef(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
   const [cursor, setCursor] = useState<string | undefined>();
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<RequestStatus | ''>('');
@@ -109,75 +114,67 @@ export const MyRequestsScreen: React.FC = () => {
     return () => { active = false; clearTimeout(timeout); };
   }, [claimTrackingCode, showClaimModal]);
 
-  const fetchMyRequests = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
+  const fetchMyRequests = useCallback(async (retainContent = false) => {
     const generation = ++requestGeneration.current;
     setErrorMsg(null);
-    setLoadMoreError(null);
-    if (append) setLoadingMore(true);
-    else if (!retainContent) setLoading(true);
+    if (!retainContent) setLoading(true);
     try {
       const result = await ResponseApi.getMyRequests(
-        MOBILE_PAGE_SIZE,
-        nextCursor,
+        LIST_PAGE_SIZE,
+        history.at(-1),
         searchTerm || undefined,
         statusFilter || undefined,
       );
       if (generation !== requestGeneration.current) return;
-      setItems((current) => append
-        ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))]
-        : result.items || []);
-      setCursor(result.cursor);
-      setHasMore(result.more);
+      setItems(result.items);
+      setCursor(result.more ? result.cursor : undefined);
     } catch (err: any) {
       if (generation !== requestGeneration.current) return;
       const message = getApiErrorMessage(err, 'Không thể tải danh sách yêu cầu. Vui lòng thử lại.');
-      if (append) setLoadMoreError(message);
-      else if (retainContent) Alert.alert('Không thể cập nhật danh sách', message);
+      if (retainContent) Alert.alert('Không thể cập nhật danh sách', message);
       else setErrorMsg(message);
     } finally {
       if (generation === requestGeneration.current) {
         setLoading(false);
         setRefreshing(false);
-        setLoadingMore(false);
       }
     }
-  }, [searchTerm, statusFilter]);
-
-  const hasLoadedOnce = useRef(false);
+  }, [history, searchTerm, statusFilter]);
 
   useFocusEffect(
     useCallback(() => {
-      const retain = hasLoadedOnce.current;
-      hasLoadedOnce.current = true;
-      void fetchMyRequests(undefined, false, retain);
+      void fetchMyRequests();
+      return () => { requestGeneration.current++; };
     }, [fetchMyRequests]),
   );
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchMyRequests(undefined, false, true);
+    void fetchMyRequests(true);
   };
 
-  const loadMoreRequests = () => {
-    if (!loading && !refreshing && !loadingMore && hasMore && cursor) {
-      void fetchMyRequests(cursor, true);
-    }
-  };
+  const visibleItems = items.filter(item => matchesDateRange(item.received_at, dateRange));
+  const nav = useCursorNav(visibleItems.length, {
+    page: history.length,
+    hasMore: Boolean(cursor),
+    onPrev: () => setHistory(history.slice(0, -1)),
+    onNext: () => { if (cursor) setHistory([...history, cursor]); },
+  });
 
   const submitSearch = () => {
     const nextTerm = searchInput.trim();
     setItems([]);
     setCursor(undefined);
-    if (nextTerm === searchTerm) void fetchMyRequests();
-    else setSearchTerm(nextTerm);
+    setHistory([]);
+    setSearchTerm(nextTerm);
   };
 
   const clearSearch = () => {
     setSearchInput('');
     setItems([]);
     setCursor(undefined);
-    if (!searchTerm) void fetchMyRequests();
-    else setSearchTerm('');
+    setHistory([]);
+    setSearchTerm('');
   };
 
   const handleClaim = async () => {
@@ -194,12 +191,12 @@ export const MyRequestsScreen: React.FC = () => {
       }
       Alert.alert(
         'Gắn yêu cầu thành công',
-        `Yêu cầu cứu hộ ${code} đã được gắn chính thức vào tài khoản của bạn.`
+        `SOS ${code} đã được gắn vào tài khoản của bạn.`
       );
       setClaimTrackingCode('');
       setClaimErrors({});
       setShowClaimModal(false);
-      fetchMyRequests(undefined, false, true);
+      setHistory([]);
     } catch (err: any) {
       if (isApiErrorCode(err, 'ALREADY_CLAIMED')) setClaimCheck({ code, canClaim: false });
       else Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể gắn yêu cầu. Vui lòng kiểm tra lại mã tra cứu.'));
@@ -209,6 +206,8 @@ export const MyRequestsScreen: React.FC = () => {
   };
 
   const renderItem = ({ item }: { item: MyRequestItem }) => {
+    const category = item.incident_category_code && INCIDENT_CATEGORIES[item.incident_category_code]?.label;
+    const mode = item.report_mode === 'PROXY' ? 'Báo hộ' : item.report_mode === 'SELF' ? 'Tự báo' : undefined;
     const formattedDate = new Date(item.received_at).toLocaleString('vi-VN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -233,6 +232,9 @@ export const MyRequestsScreen: React.FC = () => {
           </View>
           <StatusBadge status={item.status} />
         </View>
+        {(mode || category) && (
+          <Text style={styles.progressSummaryText}>{[mode, category].filter(Boolean).join(' · ')}</Text>
+        )}
 
         {item.rescue_progress && (item.rescue_progress.active > 0 || item.rescue_progress.completed > 0) ? (
           <Text style={styles.progressSummaryText}>
@@ -258,7 +260,7 @@ export const MyRequestsScreen: React.FC = () => {
 
   return (
     <ScreenContainer
-      title="Yêu Cầu Cứu Trợ Của Tôi"
+      title="SOS của tôi"
       scrollable={false}
       onBack={() => goBackOrHome(router)}
     >
@@ -273,7 +275,7 @@ export const MyRequestsScreen: React.FC = () => {
         activeOpacity={0.8}
       >
         <Link2 size={18} color={THEME.colors.primary.main} style={{ marginRight: 8 }} />
-        <Text style={styles.claimButtonText}>Gắn yêu cầu cứu trợ ẩn danh vào tài khoản</Text>
+        <Text style={styles.claimButtonText}>Gắn SOS ẩn danh vào tài khoản</Text>
       </TouchableOpacity>
 
       <SearchFilterBar
@@ -296,6 +298,7 @@ export const MyRequestsScreen: React.FC = () => {
                 onRemove: () => {
                   setItems([]);
                   setCursor(undefined);
+                  setHistory([]);
                   setStatusFilter('');
                 },
               },
@@ -314,6 +317,7 @@ export const MyRequestsScreen: React.FC = () => {
         onClearAllFilters={() => {
           setItems([]);
           setCursor(undefined);
+          setHistory([]);
           setStatusFilter('');
           setDateRange(EMPTY_DATE_RANGE);
         }}
@@ -332,7 +336,7 @@ export const MyRequestsScreen: React.FC = () => {
             <Text style={styles.retryText}>Thử lại</Text>
           </TouchableOpacity>
         </View>
-      ) : items.filter((item) => matchesDateRange(item.received_at, dateRange)).length === 0 && !hasMore && !loadMoreError ? (
+      ) : !visibleItems.length && !cursor && !nav.page ? (
         <View style={styles.emptyContainer}>
           <ClipboardList size={56} color={THEME.colors.text.muted} />
           {searchTerm || statusFilter || hasActiveDateRange(dateRange) ? (
@@ -353,9 +357,9 @@ export const MyRequestsScreen: React.FC = () => {
             </>
           ) : (
             <>
-              <Text style={styles.emptyTitle}>Chưa có yêu cầu cứu trợ nào</Text>
+              <Text style={styles.emptyTitle}>Bạn chưa có SOS nào</Text>
               <Text style={styles.emptyDesc}>
-                Các yêu cầu cứu nạn bản thân hoặc báo hộ người thân khi đăng nhập sẽ hiển thị tại đây để bạn tiện theo dõi.
+                Bạn có thể theo dõi cả SOS tự báo và SOS báo hộ tại đây.
               </Text>
               <TouchableOpacity
                 style={styles.createSOSButton}
@@ -369,10 +373,9 @@ export const MyRequestsScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
-          data={items.filter((item) => matchesDateRange(item.received_at, dateRange))}
-          ListEmptyComponent={hasMore ? (
-            <Text style={styles.emptyDesc}>Chưa có SOS phù hợp trong các trang đã tải. Hãy tải thêm để xem các hồ sơ cũ hơn.</Text>
-          ) : undefined}
+          key={nav.page}
+          data={visibleItems}
+          ListEmptyComponent={<Text style={styles.emptyDesc}>Không có SOS phù hợp trên trang này. Hãy chuyển trang hoặc đổi bộ lọc.</Text>}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           keyboardShouldPersistTaps="handled"
@@ -386,20 +389,7 @@ export const MyRequestsScreen: React.FC = () => {
           }
           contentContainerStyle={{ paddingBottom: 24 }}
           showsVerticalScrollIndicator={false}
-          onEndReached={() => {
-            if (!loadMoreError) loadMoreRequests();
-          }}
-          onEndReachedThreshold={0.4}
-          ListFooterComponent={
-            <ListPaginationFooter
-              hasMore={hasMore}
-              loadingMore={loadingMore}
-              error={loadMoreError}
-              itemCount={items.filter((item) => matchesDateRange(item.received_at, dateRange)).length}
-              noun="yêu cầu"
-              onLoadMore={loadMoreRequests}
-            />
-          }
+          ListFooterComponent={<ListNav {...nav} />}
         />
       )}
 
@@ -428,7 +418,7 @@ export const MyRequestsScreen: React.FC = () => {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>GẮN YÊU CẦU ẨN DANH</Text>
             <Text style={styles.modalSubtitle}>
-              Nếu bạn đã từng gửi yêu cầu cứu nạn khi chưa đăng nhập, hãy nhập mã tra cứu để liên kết vào tài khoản.
+              Nhập mã tra cứu của SOS bạn đã gửi khi chưa đăng nhập để gắn vào tài khoản.
             </Text>
 
             <View style={styles.modalInputGroup}>
@@ -492,7 +482,7 @@ export const MyRequestsScreen: React.FC = () => {
 
       <FilterBottomSheet
         visible={showFilterSheet}
-        title="Lọc yêu cầu cứu trợ"
+        title="Lọc SOS"
         sections={[
           {
             key: 'status',
@@ -502,7 +492,7 @@ export const MyRequestsScreen: React.FC = () => {
         ]}
         values={{ status: statusFilter }}
         enableDateFilter
-        dateFilterTitle="Ngày gửi yêu cầu"
+        dateFilterTitle="Ngày gửi SOS trên từng trang"
         dateRange={dateRange}
         onApply={(next, nextDate) => {
           setDateRange(nextDate);
@@ -510,6 +500,7 @@ export const MyRequestsScreen: React.FC = () => {
           if (nextStatus === statusFilter) return;
           setItems([]);
           setCursor(undefined);
+          setHistory([]);
           setStatusFilter(nextStatus);
         }}
         onClose={() => setShowFilterSheet(false)}

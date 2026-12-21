@@ -1,3 +1,11 @@
+export function vehiclePlateError(value: string): string | undefined {
+  const plate = value.trim().toUpperCase();
+  if (!plate) return undefined;
+  if (plate.length > 20 || !/^(?=.*[0-9])[A-Z0-9][A-Z0-9 .-]*[A-Z0-9]$/u.test(plate)) {
+    return 'Biển số cần 2–20 ký tự, có ít nhất một chữ số. Chỉ dùng chữ A–Z, số và dấu cách, chấm hoặc gạch ngang ở giữa.';
+  }
+}
+
 export function isValidEmail(value: string): boolean {
   const email = value.trim();
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

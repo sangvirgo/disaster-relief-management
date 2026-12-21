@@ -29,7 +29,8 @@ import { TimelineStep } from '../../../components/common/TimelineStep';
 import { ResponseApi } from '../../../api/responseApi';
 import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode, MobileApiError } from '../../../api/client';
 import { MissionDetail, MissionProgressTarget, MissionStatus } from '../../../types/api';
-import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, RECORDED_BASIS_LABELS, TIMELINE_EVENT_LABELS } from '../../../constants/labels';
+import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, MISSION_STATUS_LABELS, PRIORITY_LABELS, RECORDED_BASIS_LABELS, TIMELINE_EVENT_LABELS } from '../../../constants/labels';
+import { missionSituation } from '../utils/missionSituation';
 import { THEME } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/authStore';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
@@ -637,6 +638,8 @@ export const MissionDetailScreen: React.FC = () => {
 
   const categoryInfo = INCIDENT_CATEGORIES[mission.category ?? 'UNKNOWN'] || { label: 'Sự cố cứu hộ' };
   const kindInfo = mission.mission_kind ? MISSION_KIND_LABELS[mission.mission_kind] : null;
+  const situation = missionSituation(mission);
+  const priority = mission.priority && PRIORITY_LABELS[mission.priority];
   const timeline = [...mission.timeline.items].reverse();
   const evidence = mission.evidence.items;
   const requestEvidence = mission.request_evidence?.items ?? [];
@@ -680,6 +683,12 @@ export const MissionDetailScreen: React.FC = () => {
       }
     >
       {detailError && <Text style={styles.errorText} accessibilityLiveRegion="polite">{detailError}</Text>}
+      {mission.reporter_outcome && (
+        <Text style={styles.situationUpdateText} accessibilityLiveRegion="polite">
+          {mission.is_routed && mission.tracking_code ? `SOS ${mission.tracking_code} · ` : ''}
+          {TIMELINE_EVENT_LABELS[mission.reporter_outcome.event_type].title}
+        </Text>
+      )}
       {mission.is_routed ? (
         <RoutedMissionSection
           key={mission.id}
@@ -687,7 +696,7 @@ export const MissionDetailScreen: React.FC = () => {
           anchorRequestId={mission.request_id}
           categoryLabel={categoryInfo.label}
           kindInfo={kindInfo}
-          declaredDanger={mission.declared_danger}
+          declaredDanger={situation.danger}
           requestEvidence={requestEvidence}
           refreshToken={routeRefreshToken}
           selfSupplied={mission.team.reporting_mode === 'COORDINATOR'}
@@ -723,27 +732,22 @@ export const MissionDetailScreen: React.FC = () => {
           <StatusBadge missionStatus={mission.status} />
         </View>
 
-        {mission.declared_danger && (
+        {priority && <Text style={[styles.kindText, { color: priority.color }]}>{priority.badge}</Text>}
+        {situation.danger && (
           <View style={styles.dangerAlertBox}>
             <AlertTriangle size={18} color={THEME.colors.emergency.main} />
             <Text style={styles.dangerAlertText}>NGUY CƠ ĐE DỌA TÍNH MẠNG TỨC THỜI!</Text>
           </View>
         )}
 
-        {mission.reporter_outcome && (
-          <Text style={styles.situationUpdateText} accessibilityLiveRegion="polite">
-            {TIMELINE_EVENT_LABELS[mission.reporter_outcome.event_type].title}
-          </Text>
-        )}
-
         <Text style={styles.descText}>
-          {mission.description || 'Không có mô tả chi tiết từ người dân.'}
+          {situation.description || 'Không có mô tả chi tiết từ người dân.'}
         </Text>
 
         <View style={styles.metaRow}>
           <View style={styles.metaCol}>
             <Users size={18} color={THEME.colors.text.secondary} />
-            <Text style={styles.metaValue}>{mission.people_affected ?? 'Chưa rõ'}{mission.people_affected == null ? '' : ' người'}</Text>
+            <Text style={styles.metaValue}>{situation.people == null ? 'Chưa rõ' : `${situation.people} người`}</Text>
             <Text style={styles.metaLabel}>Số người liên quan</Text>
           </View>
 
@@ -756,20 +760,14 @@ export const MissionDetailScreen: React.FC = () => {
             <AlertTriangle size={16} color="#B45309" />
             <Text style={styles.situationUpdateTitle}>TÌNH HÌNH HIỆN TRƯỜNG ĐÃ CẬP NHẬT</Text>
           </View>
-          {mission.current_situation.declared_danger ? (
-            <Text style={styles.situationUpdateDanger}>Cảnh báo: Có nguy cơ đe dọa tính mạng tức thời.</Text>
-          ) : null}
-          {mission.current_situation.description ? (
-            <Text style={styles.situationUpdateText}>{mission.current_situation.description}</Text>
-          ) : null}
           <Text style={styles.situationUpdateMeta}>
-            Số người: {mission.current_situation.people_affected ?? 'Chưa rõ'}
+            Đã duyệt lúc {new Date(mission.current_situation.approved_at).toLocaleString('vi-VN')}
             {mission.current_situation.children_count != null ? ` · Trẻ em: ${mission.current_situation.children_count}` : ''}
             {mission.current_situation.elderly_count != null ? ` · Người cao tuổi: ${mission.current_situation.elderly_count}` : ''}
           </Text>
-          {mission.current_situation.location?.coordinates ? (
-            <Text style={styles.situationUpdateMeta}>
-              Đã cập nhật vị trí mới trên bản đồ
+          {situation.locationChanged ? (
+            <Text style={styles.situationUpdateDanger}>
+              Vị trí SOS mới khác điểm được giao. Bản đồ vẫn dùng điểm được giao. Hãy liên hệ điều phối viên để xác nhận.
             </Text>
           ) : null}
         </View>

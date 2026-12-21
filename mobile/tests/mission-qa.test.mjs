@@ -5,6 +5,40 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { missionSupplyBlock } from '../src/features/volunteer/utils/supplySettlement.ts';
 import { rescueArrival } from '../src/features/volunteer/utils/rescueArrival.ts';
+import { missionSituation } from '../src/features/volunteer/utils/missionSituation.ts';
+import { vehiclePlateError } from '../src/utils/formValidation.ts';
+
+test('approved reports replace stale values while dispatch retains the assigned point', () => {
+  const mission = {
+    description: 'Đang chờ', declared_danger: true, people_affected: 4,
+    location: { coordinates: [108, 16] },
+  };
+  assert.deepEqual(missionSituation(mission), {
+    description: 'Đang chờ', people: 4, danger: true, locationChanged: false,
+  });
+  const current = {
+    changed_since_assignment: true, declared_danger: false, people_affected: null,
+    description: null, location: { coordinates: [108, 16] },
+  };
+  mission.current_situation = current;
+  assert.deepEqual(missionSituation(mission), {
+    description: null, people: null, danger: false, locationChanged: false,
+  });
+  current.location.coordinates[1] = 16.01;
+  assert.equal(missionSituation(mission).locationChanged, true);
+  assert.deepEqual(mission.location.coordinates, [108, 16]);
+  current.location = null;
+  assert.equal(missionSituation(mission).locationChanged, false);
+});
+
+test('team plates allow clearing, apply DTO normalization and enforce the 20-character limit', () => {
+  for (const value of ['', '  ', ' 43a-123.45 ', 'AB 12', '1'.repeat(20)]) {
+    assert.equal(vehiclePlateError(value), undefined);
+  }
+  for (const value of ['A', '1', 'ABC', '-12', '12.', '43/12', '1'.repeat(21)]) {
+    assert.match(vehiclePlateError(value), /Biển số/);
+  }
+});
 import { routeStopTask, stopCompletionTitle } from '../src/features/volunteer/utils/routeStopTask.ts';
 
 test('rescue route forecasts stay relative until acceptance and ignore completed and legacy stops', () => {

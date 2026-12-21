@@ -210,6 +210,8 @@ export interface RequestReportUpdatePayload extends ReporterUpdateFields {
 }
 
 export interface MyRequestItem {
+  report_mode?: 'SELF' | 'PROXY';
+  incident_category_code?: IncidentCategoryCode;
   id: string;
   tracking_code: string;
   status: RequestStatus;
@@ -379,6 +381,8 @@ export interface MissionEvidencePage {
 }
 
 export interface Mission {
+  priority?: PriorityLevel | null;
+  tracking_code?: string | null;
   id: string;
   request_id: string;
   is_routed?: boolean;

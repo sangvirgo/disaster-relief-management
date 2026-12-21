@@ -29,6 +29,7 @@ import { getApiErrorMessage, getApiFieldErrors, isApiErrorCode } from '../../../
 import { GeoLocation, RescueTeamDetail, Mission, TeamSkillOption } from '../../../types/api';
 import { THEME } from '../../../constants/theme';
 import { reverseGeocodeCoordinates } from '../../../utils/locationGeocoding';
+import { vehiclePlateError } from '../../../utils/formValidation';
 import { RESCUE_TEAM_KIND_LABELS, RESCUE_SKILL_LABELS, formatUserDisplayName } from '../../../constants/labels';
 import { getTeamRoleFromMissionList, type TeamMembershipRole } from '../utils/teamMembershipRole';
 import {
@@ -84,6 +85,7 @@ export const TeamDashboardScreen: React.FC = () => {
   const [membershipRole, setMembershipRole] = useState<TeamMembershipRole>('UNKNOWN');
   const [showTeamProfileModal, setShowTeamProfileModal] = useState(false);
   const [plate, setPlate] = useState('');
+  const plateError = vehiclePlateError(plate);
   const [teamNameDraft, setTeamNameDraft] = useState('');
   const [teamSkillDraft, setTeamSkillDraft] = useState<string[]>([]);
   const [teamSkillsChanged, setTeamSkillsChanged] = useState(false);
@@ -344,7 +346,7 @@ export const TeamDashboardScreen: React.FC = () => {
   };
 
   const handleSaveTeamProfile = async () => {
-    if (!team || !isTeamLeader) return;
+    if (!team || !isTeamLeader || plateError || isSavingTeamProfile) return;
     const name = teamNameDraft.trim().normalize('NFC');
     if (!name) {
       setTeamProfileError('Vui lòng nhập tên đội cứu hộ.');
@@ -374,7 +376,7 @@ export const TeamDashboardScreen: React.FC = () => {
         setShowTeamProfileModal(false);
         Alert.alert('Hồ sơ đội đã thay đổi', 'Dữ liệu mới đã được tải. Hãy mở lại phần chỉnh sửa trước khi lưu.');
       } else {
-        const fieldErrors = getApiFieldErrors(err, { name: 'teamProfile', skill_codes: 'teamProfile' });
+        const fieldErrors = getApiFieldErrors(err, { name: 'teamProfile', skill_codes: 'teamProfile', vehicle_plate: 'teamProfile' });
         setTeamProfileError(Object.values(fieldErrors).join(' ') || getApiErrorMessage(err, 'Không thể cập nhật hồ sơ đội.'));
       }
     } finally {
@@ -864,11 +866,15 @@ export const TeamDashboardScreen: React.FC = () => {
                 label="Biển số xe"
                 style={styles.modalInput}
                 value={plate}
-                onChangeText={setPlate}
+                onChangeText={(value) => {
+                  setPlate(value);
+                  setTeamProfileError(undefined);
+                }}
                 placeholder="43A-123.45"
-                maxLength={20}
+                maxLength={21}
                 editable={!isSavingTeamProfile}
               />
+              <FormFieldError message={plateError} />
               <Text style={styles.skillPickerHeading}>KỸ NĂNG CHUYÊN MÔN</Text>
               {teamSkills.length > 0 ? teamSkills.map((skill) => {
                 const selected = teamSkillDraft.includes(skill.code);
@@ -903,9 +909,9 @@ export const TeamDashboardScreen: React.FC = () => {
                   <Text style={styles.modalCancelText}>Hủy</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modalSubmitBtn, (isSavingTeamProfile || !teamNameDraft.trim()) && { opacity: 0.5 }]}
+                  style={[styles.modalSubmitBtn, (isSavingTeamProfile || !teamNameDraft.trim() || !!plateError) && { opacity: 0.5 }]}
                   onPress={handleSaveTeamProfile}
-                  disabled={isSavingTeamProfile || !teamNameDraft.trim()}
+                  disabled={isSavingTeamProfile || !teamNameDraft.trim() || !!plateError}
                 >
                   {isSavingTeamProfile
                     ? <ActivityIndicator size="small" color="#FFFFFF" />

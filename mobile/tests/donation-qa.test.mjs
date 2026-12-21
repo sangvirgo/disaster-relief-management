@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatDonationQuantity, normalizeDonationQuantity } from '../src/features/donation/donationQuantity.ts';
 import { buildDisputeRecountLines } from '../src/features/reviewer/disputeRecount.ts';
+import { countResult } from '../src/features/reviewer/countResult.ts';
+
+test('POSTED with held goods only does not claim stock was credited', () => {
+  const held = { accepted_quantity: '0.000', held_quantity: '5' };
+  const accepted = { accepted_quantity: '0.001', held_quantity: '0' };
+  assert.match(countResult('POSTED', false, [held]).message, /Không có hàng nhập kho/);
+  assert.match(countResult('POSTED', false, [held, accepted]).message, /Hàng tạm giữ chưa/);
+  assert.match(countResult('POSTED', true, [accepted]).title, /nhập bổ sung/);
+  assert.match(countResult('REJECTED', false, []).title, /từ chối/);
+  assert.doesNotMatch(countResult('PENDING_REVIEW', false, [accepted]).title, /nhập kho/);
+});
 
 test('donation quantities keep the exact value and remove database padding', () => {
   assert.equal(normalizeDonationQuantity('10.000'), '10');

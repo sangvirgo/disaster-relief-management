@@ -148,7 +148,7 @@ export const EmergencyHomeScreen: React.FC = () => {
   const handleTrackSubmit = () => {
     const code = trackingCode.trim().toUpperCase();
     if (!code) {
-      setTrackingCodeError('Vui lòng nhập mã tra cứu cứu trợ.');
+      setTrackingCodeError('Vui lòng nhập mã tra cứu SOS.');
       return;
     }
     if (!isValidTrackingCode(code)) {
@@ -303,7 +303,7 @@ export const EmergencyHomeScreen: React.FC = () => {
                   <ClipboardList size={21} color={THEME.colors.success.dark} strokeWidth={2.2} />
                 </View>
                 <View style={styles.singleActionInfo}>
-                  <Text style={styles.actionTitle}>Yêu cầu cứu trợ của tôi</Text>
+                  <Text style={styles.actionTitle}>SOS của tôi</Text>
                   <Text style={styles.actionDesc}>
                     Theo dõi trạng thái và lịch sử các yêu cầu SOS bạn đã gửi.
                   </Text>
@@ -362,7 +362,7 @@ export const EmergencyHomeScreen: React.FC = () => {
                     disabled={isTrackDisabled}
                     activeOpacity={0.85}
                     accessibilityRole="button"
-                    accessibilityLabel="Tra cứu tiến độ cứu trợ"
+                    accessibilityLabel="Tra cứu tiến độ SOS"
                   >
                     <Search size={19} color="#FFFFFF" strokeWidth={2.4} />
                   </TouchableOpacity>

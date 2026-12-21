@@ -1016,7 +1016,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                         },
                       ]}
                     >
-                      {currentStop.priority}
+                      {PRIORITY_LABELS[currentStop.priority].badge}
                     </Text>
                   )}
                 </View>
@@ -1353,7 +1353,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                             },
                           ]}
                         >
-                          {stop.priority}
+                          {PRIORITY_LABELS[stop.priority].badge}
                         </Text>
                       )}
                     </View>
@@ -1591,7 +1591,7 @@ export const RoutedMissionSection: React.FC<RoutedMissionSectionProps> = ({
                               },
                             ]}
                           >
-                            {stop.priority}
+                            {PRIORITY_LABELS[stop.priority].badge}
                           </Text>
                         )}
                       </View>

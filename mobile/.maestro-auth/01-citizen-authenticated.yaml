@@ -9,14 +9,13 @@ url: http://localhost:8081/login
 - tapOn: "Mật khẩu.*"
 - inputText: "${TEST_PASSWORD}"
 - tapOn: "ĐĂNG NHẬP NGAY"
-# Sau khi đăng nhập Công dân sẽ về Trang chủ có mục "Yêu cầu cứu trợ của tôi"
+# Open the authenticated citizen's SOS history.
 - extendedWaitUntil:
-    visible: "Yêu cầu cứu trợ của tôi"
+    visible: "SOS của tôi"
     timeout: 20000
-# Mở màn hình Yêu cầu cứu trợ của tôi (/my-requests)
-- tapOn: "Yêu cầu cứu trợ của tôi"
+- tapOn: "SOS của tôi"
 - extendedWaitUntil:
-    visible: "Yêu Cầu Cứu Trợ Của Tôi"
+    visible: "Gắn SOS ẩn danh vào tài khoản"
     timeout: 15000
 # Quay lại Trang chủ và mở Gửi SOS -> tab Báo hộ người thân (đã đăng nhập nên không bị chặn)
 - tapOn: "Trang chủ"

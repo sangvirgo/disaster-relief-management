@@ -243,7 +243,7 @@ export const AppBottomNav: React.FC = () => {
                   activeOpacity={0.75}
                 >
                   <ClipboardList size={18} color={THEME.colors.primary.main} />
-                  <Text style={styles.accountMenuLabel}>Yêu cầu cứu trợ của tôi</Text>
+                  <Text style={styles.accountMenuLabel}>SOS của tôi</Text>
                   <ChevronRight size={17} color={THEME.colors.text.muted} />
                 </TouchableOpacity>
               ) : null}
