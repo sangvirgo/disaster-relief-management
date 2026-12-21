@@ -125,6 +125,16 @@ predeploy_dump() { # one extra dump before migrations; only the latest is kept, 
 }
 
 # The repository runs its db scripts through bash (they are not marked executable in Git).
+apply_demo_fixtures() {
+  local keep
+  keep="${C48_DEMO_KEEP_TEAM_POSITIONS:-$(env_value C48_DEMO_KEEP_TEAM_POSITIONS)}"
+  [[ "${keep:-on}" == on ]] || return 0
+  local seeds="$ROOT/docs/backend/seed"
+  [[ -s "$seeds/seed-team-workload-response.sql" && -s "$seeds/seed-priority-evaluation-response.sql" ]] || return 1
+  cat "$seeds/seed-team-workload-response.sql" "$seeds/seed-priority-evaluation-response.sql" |
+    main_compose exec -T postgres psql -X -1 -v ON_ERROR_STOP=1 -U response_migrator -d c48_response -f -
+}
+
 migrate() { bash "$ROOT/backend/scripts/db/migrate"; }
 
 # nginx.conf is bind-mounted as a single file: `git checkout` replaces it with a new inode, which the running container
@@ -281,7 +291,7 @@ cmd_deploy() {
       (( status == 0 )) || die "release $tag failed during the data reset and the data could not be restored. The dump from before the reset is in $STATE_DIR/pre-reset."
       recreate_nginx && wait_healthy && deployed=1
     fi
-  elif pull_app_images && predeploy_dump && migrate && start_stack && wait_healthy; then
+  elif pull_app_images && predeploy_dump && migrate && apply_demo_fixtures && start_stack && wait_healthy; then
     deployed=1
   fi
 

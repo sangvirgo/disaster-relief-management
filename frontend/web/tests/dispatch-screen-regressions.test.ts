@@ -75,11 +75,18 @@ test('the warehouse pickup hint uses the actual action for a pending or en-route
   assert.equal(model.routeTravelAction?.('ON_SCENE', 2), undefined);
 });
 
-test('dispatch keeps the score column and explains the primary action', () => {
+test('dispatch shows Vietnamese working hours, rest warnings and override guidance', () => {
   const view = source('features/coordinator/Coordinator.tsx');
-  assert.ok(view.includes('candidate.fit_score'));
+  assert.ok(view.includes('Giờ làm 24h'));
+  assert.ok(view.includes("candidate.worked_hours_24h.toLocaleString('vi-VN')"));
+  assert.match(view, /candidate.needs_rest && <span[^>]*>Cần nghỉ/);
+  assert.ok(view.includes('candidate.declined_for_request || candidate.needs_rest'));
+  assert.ok(view.includes('đều cần nghỉ hoặc đã từ chối'));
+  for (const form of [view, source('features/coordinator/MissionPlanner.tsx')]) {
+    assert.ok(form.includes('đã làm ít nhất 16 giờ trong 24 giờ qua'));
+  }
   assert.ok(view.includes('Ưu tiên hiển thị đội trong hệ thống.'));
-  assert.ok(source('styles/current-refinement.css').includes('.fit-score--high'));
+  assert.ok(source('styles/current-refinement.css').includes('.dispatch-rest'));
 });
 
 test('a coordinator can see what unlocks routing for an alternative team', () => {

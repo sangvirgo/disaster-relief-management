@@ -1,0 +1,121 @@
+case_id,label,note
+C-001,P1,Floodwater near roof; 5 trapped incl children
+C-002,P1,Family climbing roof; water rising; children trapped
+C-003,P1,Acute stroke elderly; ambulance blocked
+C-004,P1,Confirmed live people buried by landslide
+C-005,P1,Pinned under beam with major bleeding
+C-006,P1,Two elderly trapped in spreading fire
+C-007,P1,Drowned child not breathing
+C-008,P1,Unresponsive person pinned by tree
+C-009,P1,8 people in floodwater clinging to tree
+C-010,P2,Labour with ruptured membranes; isolated by flood
+C-011,P1,Child heard crying under collapsed building
+C-012,P1,Elderly man swept away in fast current
+C-013,P1,People buried; one with major bleeding
+C-014,P1,Electrocuted child motionless
+C-015,P1,Bus submerged with 20 people inside
+C-016,P1,Six trapped in smoke-filled house incl children
+C-017,P1,Person swept away and missing in floodwater
+C-018,P1,Head injury bleeding; elderly unresponsive
+C-019,P1,Seven trapped; water rising; exit blocked
+C-020,P1,Family buried under rubble; child weakening
+C-021,P2,Isolated two days without water; vulnerable people
+C-022,P2,Trapped without water; elderly and baby weakening
+C-023,P2,No drinking water two days; vulnerable cut off
+C-024,P2,Flood approaching home with two elderly
+C-025,P2,Diabetic elderly without insulin; symptomatic; cut off
+C-026,P2,Pregnant with mild pain; flood cut off
+C-027,P2,Stable fracture cut off for hours
+C-028,P2,Landslide crack approaching occupied house
+C-029,P2,Child high fever; isolated; no medicine
+C-030,P2,Disabled boat drifting in flood river
+C-031,P2,Children without food; house flooded
+C-032,P2,Fire approaching house with immobile elderly
+C-033,P2,Elderly cut off by tree and water; no injuries
+C-034,P2,Elderly alone wet and cold; hypothermia risk
+C-035,P2,Evacuation site flooding with children and elderly
+C-036,P2,House subsiding toward collapse; occupied
+C-037,P2,Elderly isolated without blood pressure medicine
+C-038,P2,Group cut off by rising stream incl children
+C-039,P2,Sick infant with no dry shelter
+C-040,P3,Roof damaged; family sheltered elsewhere
+C-041,P3,Roof damaged; family sheltered with relatives
+C-042,P3,Mud cleanup; no injuries
+C-043,P3,Precautionary boat request; water not at house
+C-044,P3,Tree blocking road; no injuries
+C-045,P3,Wall collapsed; family safe; needs reinforcement
+C-046,P3,Leaning pole check; no current danger
+C-047,P3,Precautionary evacuation; not flooded yet
+C-048,P3,Boat recovery; people fine
+C-049,P3,Kitchen roof collapse; no injuries; structural check
+C-050,P4,Road damage report; family has enough
+C-051,P3,Healthy elderly pre-storm relocation request
+C-052,P3,Well contamination check; everyone healthy
+C-053,P3,Move belongings; no danger
+C-054,P4,Safe; registering for later boat
+C-055,P4,Status question about earlier request
+C-056,P4,Status question about earlier request
+C-057,P4,Update; family already safe
+C-058,P4,Hazard report; no people nearby
+C-059,P4,Contact information update
+C-060,P4,Volunteer boat offer
+C-061,P4,Test submission; person fine
+C-062,P4,Status update; water receded; stable
+C-063,P4,Road reopened information
+C-064,P4,Already rescued and safe
+C-065,P4,Volunteer registration question
+C-066,P4,Duplicate request cancellation; family safe
+C-067,P4,Area cleared; no one remaining
+C-068,P4,Question about uploading damage photos
+C-069,P1,Gunshot with major bleeding; weak breathing
+C-070,P1,Gunshot to abdomen with heavy bleeding
+C-071,P1,Gunshot; heavy bleeding; unresponsive
+C-072,P1,Roof sheet impaled through torso; heavy bleeding
+C-073,P1,Impaled by metal sheet; heavy bleeding
+C-074,P1,Penetrating chest injury; breathing difficulty
+C-075,P1,Father pinned under roof; unresponsive
+C-076,P1,Two trapped in smoke; now silent
+C-077,P3,Minor electric shock; conscious; power cut
+C-078,P1,Smoke with elderly inside not responding
+C-079,P2,Escaped; fracture needs evacuation; stable
+C-080,P2,Rising flood; immobile elderly
+C-081,P2,Injured mother cut off by water
+C-082,P3,Roof lost; no injuries; sheltered elsewhere
+C-083,P3,Roof lost; family safe; needs cover
+C-084,P3,Kitchen roof collapse; no one hurt or trapped
+C-085,P3,Smoke check; everyone out and well
+C-086,P4,Correction; false alarm; family safe
+C-087,P4,Bleeding stopped; update only
+C-088,P4,Status question
+C-089,P4,Status question; no injuries
+C-090,P4,Water receded; family fine; info only
+C-091,P2,Infant out of formula; cut off
+C-092,P2,Infant out of formula; cut off
+C-093,P2,No drinking water; children and elderly
+C-094,P2,Elderly without BP medicine; dizzy
+C-095,P2,Evacuation site without food; children present
+C-096,P2,Isolated without water or food; vulnerable
+C-097,P3,Low rice supply; no urgency
+C-098,P3,Low rice supply; no urgency
+C-099,P3,Blankets and raincoats; eating normally
+C-100,P3,Tarp for leaking roof; family healthy
+C-101,P3,Cleaning supplies after flood
+C-102,P3,Clothing request; sheltered
+C-103,P3,Flashlights needed; everyone fine
+C-104,P3,Cooking equipment; food available
+C-105,P3,Condiments; other supplies available
+C-106,P3,Cleanup tools; no danger
+C-107,P4,Question about relief process
+C-108,P4,Received goods; no further need
+C-109,P4,Donation offer
+C-110,P4,Pre-registration; enough food now
+C-111,P4,Test submission
+C-112,P4,Distribution point finished; info only
+C-113,P1,Asthmatic child wheezing with cyanosis
+C-114,P1,Kidney failure; severe oedema; altered speech
+C-115,P2,Infant out of milk; cut off
+C-116,P2,No water two days; elderly and children
+C-117,P3,Out of rice; not yet hungry
+C-118,P3,Water for neighbourhood cleanup; no urgency
+C-119,INSUFFICIENT,Unclear secondhand report; needs unknown
+C-120,P4,Request cancelled; need met

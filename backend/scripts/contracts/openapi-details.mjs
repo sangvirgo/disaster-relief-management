@@ -394,7 +394,7 @@ const responseDetails = {
   },
   listTeamCandidates: {
     summary: 'Suggest eligible teams using distance bands and recent workload.',
-    description: 'P1 ranks eligible teams by distance, then workload. P2–P4 use the fit score within the proximity band and distance outside it. For supplies-only requests, APP teams come first when campaign stock can help. GPS freshness gates eligibility. Cancelled and declined missions do not count against workload. The first item is the suggestion.',
+    description: 'P1 orders by distance then worked hours. P2–P4 prefer fewer hours within 500 m (P2) or 2 km (P3/P4) of the closest non-resting, non-declining team, then distance outside. Supplies-only dispatch with campaign stock prefers APP teams. Teams needing rest and then declined teams follow, require an override reason and cannot be suggested. At most one team is suggested.',
     parameters: [
       { name: 'group_ids', in: 'query', required: false, style: 'form', explode: false, schema: { type: 'array', maxItems: 4, uniqueItems: true, items: id },
         description: 'Other SOS IDs in the same campaign and incident category. Rank using the highest-priority SOS, with the path SOS preferred on priority ties.' },
@@ -2006,11 +2006,13 @@ export function applyOpenApiDetails(document, service) {
     for (const name of ['TeamCandidate', 'UnknownPositionTeamCandidate']) {
       const schema = document.components.schemas[name];
       if (schema) {
-        schema.required = [...new Set([...(schema.required ?? []), 'recent_missions_7d', 'recent_history', 'declined_for_request'])];
+        schema.required = [...new Set([...(schema.required ?? []), 'recent_missions_7d', 'recent_history', 'declined_for_request', 'worked_hours_24h', 'needs_rest'])];
         schema.properties = {
           ...schema.properties,
           recent_missions_7d: { type: 'integer', minimum: 0 },
           recent_history: recentHistory,
+          worked_hours_24h: { type: 'number', minimum: 0, description: 'Hours from acceptance to terminal event or query time within the last 24 hours, rounded to one decimal.' },
+          needs_rest: { type: 'boolean', description: 'Worked hours meet or exceed shift_cap_hours.' },
           declined_for_request: { type: 'boolean', description: 'The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible.' },
         };
       }
@@ -2021,10 +2023,11 @@ export function applyOpenApiDetails(document, service) {
     if (candidate?.properties) {
       candidate.properties.leader_name = { anyOf: [text, { type: 'null' }], description: 'Display name of the assigned roster leader, visible only with MISSION_ASSIGN for this SOS.' };
       candidate.properties.leader_phone = { ...teamContactPhone, description: 'Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS.' };
-      candidate.properties.fit_score = { type: 'integer', minimum: 0, maximum: 100 };
     }
     const parameters = document.components.schemas.TeamCandidateParameters;
     if (parameters?.properties) {
+      parameters.required = [...new Set([...(parameters.required ?? []), 'shift_cap_hours'])];
+      parameters.properties.shift_cap_hours = { const: 16 };
       parameters.properties.reference_request_id = id;
       if (parameters.properties.radius_m) parameters.properties.radius_m.maximum = 10_000;
     }

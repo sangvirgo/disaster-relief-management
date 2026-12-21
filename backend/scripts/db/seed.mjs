@@ -113,7 +113,7 @@ async function hasApplicationData(client) {
        FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
-        AND c.relname NOT IN ('typeorm_migrations', 'replenishment_parameter')
+        AND c.relname NOT IN ('typeorm_migrations', 'replenishment_parameter', 'priority_evaluation_result')
         AND NOT EXISTS (
           SELECT 1 FROM pg_depend d
            WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
@@ -262,6 +262,8 @@ async function seedAll(hasData) {
   process.stdout.write('Ensured sample AI advice for seeded SOS (not provider output).\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-history-response.sql'));
   process.stdout.write('Ensured finished mission history for some teams.\n');
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-workload-response.sql'));
+  await runTransaction(clients.get('response'), prepareSql('response', 'seed-priority-evaluation-response.sql'));
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-full-skills-response.sql'));
   process.stdout.write('Gave every seeded team every skill.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-contacts-response.sql'));

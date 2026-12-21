@@ -39,7 +39,7 @@ type Sos = {
   needs_relief_supplies?: boolean;
   approx_location?: { latitude: number; longitude: number };
 };
-type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean };
+type RouteTeam = { team: { id: string; name: string; reporting_mode?: string }; suggested?: boolean; needs_rest?: boolean };
 /** Set while the dispatch needs a computed route; the shared team table then picks a team instead of assigning at once. */
 export type RoutePick<T> = { items: T[] | null; waiting: T[]; groupIds: string; referenceId: string; loading: boolean; teamId: string; busy: boolean; pick: (teamId: string) => void; selection: (teamId: string) => ReactNode };
 const invalidP1Draft = (draft: PreparedMission) => draft.status === 'READY' &&
@@ -302,6 +302,7 @@ export function MissionPlanner<T extends RouteTeam>({
       items: teams, waiting: currentGroupTeams?.waiting ?? [], groupIds, referenceId: currentGroupTeams?.referenceId ?? anchor.id,
       loading: Boolean(groupIds && !currentGroupTeams && !groupError), teamId, busy: busy || Boolean(draftId),
       selection: (id) => id === teamId && requiresOverride && chosenTeam ? <div className="form-stack">
+        {chosenTeam.needs_rest && <small>Đội đã làm ít nhất 16 giờ trong 24 giờ qua.</small>}
         <label>Lý do chọn đội (bắt buộc)
           <textarea required autoFocus value={reason} maxLength={1000} onChange={(event) => setReason(event.target.value)} />
         </label>

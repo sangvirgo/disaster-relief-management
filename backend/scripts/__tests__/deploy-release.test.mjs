@@ -13,6 +13,10 @@ function sandbox() {
   const bin = join(root, 'bin');
   const state = join(root, 'state');
   mkdirSync(bin);
+  mkdirSync(join(root, 'docs/backend/seed'), { recursive: true });
+  for (const file of ['seed-team-workload-response.sql', 'seed-priority-evaluation-response.sql']) {
+    cpSync(join(backend, '../docs/backend/seed', file), join(root, 'docs/backend/seed', file));
+  }
   for (const dir of ['scripts/deploy', 'scripts/dev', 'scripts/db']) mkdirSync(join(root, 'backend', dir), { recursive: true });
   cpSync(join(backend, 'scripts/deploy/release'), join(root, 'backend/scripts/deploy/release'));
   cpSync(join(backend, 'scripts/dev/lib.sh'), join(root, 'backend/scripts/dev/lib.sh'));
@@ -28,6 +32,7 @@ env_file=''
 for ((i = 1; i <= $#; i++)); do if [[ "\${!i}" == --env-file ]]; then j=$((i + 1)); env_file="\${!j}"; fi; done
 case "$*" in
   *"ps --status running --services"*) echo postgres ;;
+  *"exec -T postgres psql"*) cat > "${root}/fixtures.sql" ;;
   *pg_dump*) printf 'PGDMP-fake' ;;
   *"--force-recreate"*) [[ "$FAKE_NGINX_FAIL" == 1 && -n "$env_file" ]] && grep -q "^C48_IMAGE_TAG=bbb$" "$env_file" && exit 1; exit 0 ;;
   *" up "*) if [[ -n "$env_file" ]] && grep -q "^C48_IMAGE_TAG=$FAKE_FAIL_TAG$" "$env_file"; then exit 1; fi ;;
@@ -65,8 +70,22 @@ test('a first release records the tag, switches Git and keeps no previous releas
     assert.equal(box.release('previous'), null);
     const log = readFileSync(box.calls, 'utf8');
     assert.match(log, /git .*checkout --quiet --detach aaa/u);
+    assert.match(log, /exec -T postgres psql -X -1 -v ON_ERROR_STOP=1/u);
+    const sql = readFileSync(join(box.root, 'fixtures.sql'), 'utf8');
+    assert.match(sql, /GHEPDN0002/u);
+    assert.match(sql, /INSERT INTO priority_evaluation_result/u);
+    assert.doesNotMatch(sql, /TRUNCATE|DELETE FROM/u);
     assert.match(log, /pull identity-api response-api logistics-api web/u);
     assert.match(log, / up --no-build -d --wait --wait-timeout 1 identity-api response-api logistics-api web nginx/u);
+  } finally { box.cleanup(); }
+});
+
+test('non-demo releases skip both demo fixtures', () => {
+  const box = sandbox();
+  try {
+    const result = box.run('deploy', 'aaa', { C48_DEMO_KEEP_TEAM_POSITIONS: 'off' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(!existsSync(join(box.root, 'fixtures.sql')));
   } finally { box.cleanup(); }
 });
 

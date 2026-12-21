@@ -77,7 +77,7 @@ ALTER ROLE c48_grafana_ai_reader IN DATABASE c48_response SET statement_timeout 
 GRANT CONNECT ON DATABASE c48_response TO c48_grafana_ai_reader;
 GRANT USAGE ON SCHEMA public TO c48_grafana_ai_reader;
 SELECT format('GRANT SELECT ON %I TO c48_grafana_ai_reader', relname)
-FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ai_advisory','ai_advisory_comparison') \gexec
+FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('ai_advisory','ai_advisory_comparison','priority_evaluation_result') \gexec
 SELECT 'GRANT SELECT (id, received_at) ON public.assistance_request TO c48_grafana_ai_reader'
 WHERE to_regclass('public.assistance_request') IS NOT NULL \gexec
 SELECT 'GRANT SELECT (singleton, shadow_enabled) ON public.ai_console_settings TO c48_grafana_ai_reader'

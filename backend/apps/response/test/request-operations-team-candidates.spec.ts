@@ -1,13 +1,13 @@
 import { jest } from '@jest/globals';
-import { dispatchReference, fitScore, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
+import { dispatchReference, rankTeamCandidates } from '../src/operations/request-operations.team-candidates.helpers';
 import { RequestOperationsTeamCandidatesService } from '../src/operations/request-operations.team-candidates.service';
 
-function candidate(id: string, distance_m: number, recent_missions_24h: number) {
-  return { id, distance_m, recent_missions_24h };
+function candidate(id: string, distance_m: number, worked_hours_24h: number) {
+  return { id, distance_m, worked_hours_24h, recent_missions_24h: 0 };
 }
 
 describe('rankTeamCandidates', () => {
-  it.each(['P3', 'P4'])('%s suggests the best fit score, which balances distance and workload', () => {
+  it.each(['P3', 'P4'])('%s suggests the least-worked team in the band', () => {
     const result = rankTeamCandidates([
       candidate('near', 1_000, 5),
       candidate('lighter', 1_500, 1),
@@ -19,7 +19,7 @@ describe('rankTeamCandidates', () => {
     ]);
   });
 
-  it('keeps the nearest eligible team first for P1 even with a lower fit score', () => {
+  it('keeps the nearest eligible team first for P1 even with more hours', () => {
     const result = rankTeamCandidates([
       candidate('near', 1_000, 5),
       candidate('lighter', 1_001, 0),
@@ -30,10 +30,9 @@ describe('rankTeamCandidates', () => {
       { id: 'lighter', suggested: false, in_band: false },
     ]);
     expect(result[0]!.suggested).toBe(true);
-    expect(fitScore(result[0]!)).toBeLessThan(fitScore(result[1]!));
   });
 
-  it('never suggests a team with a lower displayed fit score than another eligible team', () => {
+  it('balances P2 by hours within 500 m', () => {
     const result = rankTeamCandidates([
       candidate('overloaded', 467, 3),
       candidate('idle', 958, 0),
@@ -41,10 +40,9 @@ describe('rankTeamCandidates', () => {
 
     expect(result.map(({ id }) => id)).toEqual(['idle', 'overloaded']);
     expect(result[0]).toMatchObject({ id: 'idle', suggested: true, in_band: true });
-    expect(fitScore(result[0]!)).toBeGreaterThanOrEqual(fitScore(result[1]!));
   });
 
-  it('breaks an equal fit score by raw distance when both displayed distances round to the same tenth', () => {
+  it('uses raw distance when both displayed distances round to the same tenth', () => {
     const nearestDistance = 100.03;
     const fartherDistance = 100.04;
     expect(Math.round(nearestDistance * 10) / 10).toBe(Math.round(fartherDistance * 10) / 10);
@@ -74,6 +72,13 @@ describe('rankTeamCandidates', () => {
     ]);
   });
 
+  it('breaks P1 distance ties by hours but ignores hours outside the P2 band', () => {
+    const rows = [candidate('a', 700, 4), candidate('b', 700, 2)];
+    expect(rankTeamCandidates(rows, 0).map(row => row.id)).toEqual(['b', 'a']);
+    expect(rankTeamCandidates([...rows, candidate('near', 150, 5)], 500).map(row => row.id))
+      .toEqual(['near', 'a', 'b']);
+  });
+
   it('breaks workload and distance ties by team id, including outside the band', () => {
     const result = rankTeamCandidates([
       candidate('b', 1_000, 1),
@@ -90,32 +95,41 @@ describe('rankTeamCandidates', () => {
     expect(rankTeamCandidates([], 2_000)).toEqual([]);
   });
 
-  it('recalculates the P2 band without the declining team and preserves that team’s fit score', () => {
+  it('recalculates the P2 band without the declining team and puts it last', () => {
     const declined = { ...candidate('declined', 200, 0), declined_for_request: true };
     const result = rankTeamCandidates([declined, candidate('busy', 1_000, 5), candidate('ready', 1_400, 0)], 500);
     expect(result.map(row => [row.id, row.suggested, row.in_band])).toEqual([
       ['ready', true, true], ['busy', false, true], ['declined', false, false],
     ]);
-    expect(fitScore(result[2]!)).toBe(fitScore(declined));
     expect(rankTeamCandidates([declined], 500)[0]?.suggested).toBe(false);
   });
 });
 
-describe('fitScore', () => {
-  it('uses distance and workload within a 0–100 score', () => {
-    const near = fitScore(candidate('near', 500, 0));
-    expect(fitScore(candidate('on-spot', 0, 0))).toBe(100);
-    expect(fitScore(candidate('far', 5000, 0))).toBeLessThan(near);
-    expect(fitScore({ ...candidate('busy', 500, 3), recent_missions_7d: 8 })).toBeLessThan(near);
-    expect(fitScore(candidate('furthest', 1000000, 50))).toBeGreaterThanOrEqual(0);
+describe('team rest', () => {
+  it('excludes resting teams from the band even with APP preference', () => {
+    const result = rankTeamCandidates([
+      { ...candidate('rest', 10, 16), reporting_mode: 'APP' },
+      candidate('near', 800, 15.9), candidate('edge', 1300, 1),
+    ], 500, true);
+    expect(result.map(row => [row.id, row.suggested, row.needs_rest, row.in_band])).toEqual([
+      ['edge', true, false, true], ['near', false, false, true], ['rest', false, true, false],
+    ]);
   });
 
-  it('keeps scores and ranks over five repeated reads as valid GPS positions age', () => {
+  it('keeps declined teams last and suggests nobody when all need rest or declined', () => {
+    const rows = rankTeamCandidates([{ ...candidate('declined', 5, 0), declined_for_request: true },
+      candidate('rest', 10, 17)], 0);
+    expect(rows.map(row => [row.id, row.suggested])).toEqual([['rest', false], ['declined', false]]);
+  });
+});
+
+describe('GPS freshness', () => {
+  it('keeps ranks over five repeated reads as valid GPS positions age', () => {
     const teams = [candidate('nearest', 1000, 0), candidate('second', 1500, 0)];
-    const before = rankTeamCandidates(teams, 0).map(row => [row.id, row.suggested, fitScore(row)]);
+    const before = rankTeamCandidates(teams, 0).map(row => [row.id, row.suggested]);
     for (let read = 1; read <= 5; read++) {
       const older = teams.map(row => ({ ...row, position_age_s: 300 + read * 75 }));
-      expect(rankTeamCandidates(older, 0).map(row => [row.id, row.suggested, fitScore(row)])).toEqual(before);
+      expect(rankTeamCandidates(older, 0).map(row => [row.id, row.suggested])).toEqual(before);
     }
   });
 });
@@ -132,16 +146,20 @@ describe('dispatchReference', () => {
 });
 
 it('returns the external team phone separately from the roster leader name and phone for staff dispatch', async () => {
-  const rows = [{ id: 'team', name: 'Đội ngoài', reporting_mode: 'COORDINATOR', distance_m: 900,
+  const rows = [{ id: 'team', name: 'Đội ngoài', reporting_mode: 'COORDINATOR', distance_m: 900, worked_hours_24h: 3.5,
     contact_phone: '0912345678', leader_id: 'leader', leader_phone: '0987654321', recent_missions_24h: 0,
     recent_missions_7d: 0, recent_history: [], position_age_s: 5, position_source: 'COORDINATOR_REPORTED' }];
-  const data = { query: async () => rows };
+  const data = { query: async () => [...rows, { ...rows[0], id: 'unknown', distance_m: null, worked_hours_24h: 16 }] };
   const sessions = { require: async () => ({}), lookupUsers: async () => [{ id: 'leader', display_name: 'Đội trưởng' }] };
   const persistence = { staffRequest: async () => ({ id: 'sos', priority: 'P2', needs_rescue: true }) };
   const service = new RequestOperationsTeamCandidatesService(data as never, sessions as never, persistence as never);
   const staff = await service.list('sos', {}, {} as never, true);
+  expect(staff.parameters).toMatchObject({ shift_cap_hours: 16 });
+  expect(staff.unknown_position).toEqual([expect.objectContaining({
+    worked_hours_24h: 16, needs_rest: true, suggested: false, in_band: false,
+  })]);
   expect(staff.items).toEqual([expect.objectContaining({
-    team: expect.objectContaining({ contact_phone: '0912345678' }), leader_name: 'Đội trưởng', leader_phone: '0987654321',
+    worked_hours_24h: 3.5, needs_rest: false, team: expect.objectContaining({ contact_phone: '0912345678' }), leader_name: 'Đội trưởng', leader_phone: '0987654321',
   })]);
   const internal = await service.list('sos', {}, {} as never);
   expect((internal.items as { team: object }[])[0].team).not.toHaveProperty('contact_phone');

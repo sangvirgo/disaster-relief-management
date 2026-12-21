@@ -253,7 +253,8 @@ type Candidate = {
   in_band: boolean;
   suggested: boolean;
   declined_for_request?: boolean;
-  fit_score?: number;
+  worked_hours_24h?: number;
+  needs_rest?: boolean;
   leader_name?: string | null;
   leader_phone?: string | null;
   dispatch_note?: string;
@@ -1066,7 +1067,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       version: detail!.version,
       staleCodes: dispatchRefreshCodes,
       ...(!candidate.suggested ? {
-        fields: [{ name: 'override_reason', label: 'Lý do chọn đội', type: 'textarea', required: true, maxLength: 2000 }],
+        fields: [{ name: 'override_reason', label: candidate.needs_rest ? 'Lý do chọn đội (đội đã làm ít nhất 16 giờ trong 24 giờ qua)' : 'Lý do chọn đội', type: 'textarea', required: true, maxLength: 2000 }],
       } : {}),
       build: (values) => ({
         team_id: candidate.team.id,
@@ -2103,12 +2104,12 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                   {browseExternal && externalDirectory.error && <p className="notice error" role="alert">{externalDirectory.error}</p>}
                   {teamListLoading && <p role="status">Đang tải đội…</p>}
                   {dispatchCandidates && !rankedCandidates.length && !browseExternal && <p className="notice warning">Chưa có đội đủ điều kiện. Đội cần sẵn sàng, đủ kỹ năng và có vị trí mới trong phạm vi 10 km.</p>}
-                  {!dispatchListLoading && rankedCandidates.length > 0 && rankedCandidates.every(candidate => candidate.declined_for_request) &&
-                    <p className="notice warning" role="status">Chưa có đội thay thế phù hợp.</p>}
+                  {!dispatchListLoading && rankedCandidates.length > 0 && rankedCandidates.every(candidate => candidate.declined_for_request || candidate.needs_rest) &&
+                    <p className="notice warning" role="status">Chưa có đội thay thế phù hợp. Tất cả đội đủ điều kiện đều cần nghỉ hoặc đã từ chối. Hãy ghi lý do nếu vẫn chọn đội.</p>}
                   {!teamListLoading && (browseExternal ? !externalDirectory.error : Boolean(dispatchCandidates)) && !listedCandidates.length && <p className="empty">Không có đội phù hợp với bộ lọc này.</p>}
                   {listedCandidates.length > 0 && <>
                   <div className="workspace-table-scroll dispatch-table-scroll"><ResponsiveTable compact={[0, 1, 2, 7]} className="workspace-table dispatch-table">
-                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Liên hệ</th><th scope="col">Điều kiện</th><th scope="col" className="numeric">Điểm</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
+                    <thead><tr><th scope="col">Đội cứu hộ</th><th scope="col">Liên hệ</th><th scope="col">Điều kiện</th><th scope="col" className="numeric">Giờ làm 24h</th><th scope="col" className="numeric">Cách SOS / GPS</th><th scope="col" className="numeric">Nhiệm vụ<small>24 giờ qua</small></th><th scope="col" className="numeric">Nhiệm vụ<small>7 ngày qua</small></th><th scope="col">Thao tác</th></tr></thead>
                     <tbody>{(browseExternal ? listedCandidates : listedCandidates.slice(Number(candidateOffset || 0), Number(candidateOffset || 0) + LIST_PAGE_SIZE)).map((candidate) => {
                       const eligible = eligibleTeamIds.has(candidate.team.id);
                       const failedHistory = detail.mission_history?.items.some(mission => mission.team_id === candidate.team.id &&
@@ -2141,7 +2142,10 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       <td>{eligible ? <span className={`badge ${candidate.suggested ? 'badge--success' : ''}`}>
                         {candidate.suggested ? 'Đề xuất' : 'Đủ điều kiện'}
                       </span> : <span className="muted">{candidate.dispatch_note ?? 'Cần cập nhật vị trí'}</span>}</td>
-                      <td className="numeric"><strong className={`fit-score ${(candidate.fit_score ?? 0) >= 70 ? 'fit-score--high' : (candidate.fit_score ?? 0) >= 45 ? 'fit-score--mid' : 'fit-score--low'}`}>{candidate.fit_score ?? '—'}</strong></td>
+                      <td className="numeric">
+                        {candidate.worked_hours_24h == null ? '—' : `${candidate.worked_hours_24h.toLocaleString('vi-VN')} giờ`}
+                        {candidate.needs_rest && <span className="dispatch-rest">Cần nghỉ</span>}
+                      </td>
                       <td className="numeric">
                         <div>{candidate.distance_m === null ? 'Chưa rõ' : candidate.distance_m < 1000 ? Math.round(candidate.distance_m) + ' m' : (candidate.distance_m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' km'}</div>
                         <small>{candidate.position_age_s === null ? 'Chưa có vị trí' : Math.round(candidate.position_age_s / 60) + ' phút trước'}</small>

@@ -38,6 +38,7 @@ Applies to every `COORDINATOR`-reported team (government, military and other out
 ## Demo behaviour (user decision, 2026-12-09)
 
 - `C48_DEMO_KEEP_TEAM_POSITIONS` (default `on` in Compose) keeps every saved team position inside the 30-minute window; set it to `off` outside demonstrations.
+- User decision (2026-12-21): the same flag keeps the two workload fixtures live. Team candidates project their offer and event times at read time because mission events are append-only. Normal demo releases apply the two additive workload and evaluation seeds after migration. Set `C48_DEMO_KEEP_TEAM_POSITIONS=off` outside demonstrations.
 - Routine actions run without a confirmation dialog; keep one only for destructive or hard-to-undo actions.
 - Proxy ("báo hộ") SOS follow the same verification and fast-track flow as self reports (2026-12-10): no second coordinator or independent source is required; quota lanes and activity flags stay as information.
 - Any active team's leader account may accept and report the team's mission, including a `COORDINATOR`-reported team that has one.

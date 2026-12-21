@@ -120,11 +120,26 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
     [historicalMissionId, coordinator.id],
   );
 
+  // Only the last 17.5 hours of this radio-reported mission fall inside the rolling window.
+  const clippedMissionId = randomUUID();
+  await responseDb.query(
+    `INSERT INTO mission (id,request_id,team_id,work_cycle,status,coordinator_user_id,verification_revision,created_at)
+     SELECT $1,r.id,$2,r.work_cycle,'CANCELLED',$3,$4,statement_timestamp()-interval '27 hours'
+       FROM assistance_request r WHERE r.id=$5`,
+    [clippedMissionId, missingTeam, coordinator.id, event.rows[0].id, request.value.id],
+  );
+  await responseDb.query(
+    `INSERT INTO mission_event (mission_id,actor_user_id,from_status,to_status,occurred_at,recorded_basis,reported_by,reason)
+     VALUES ($1,$2,'OFFERED','ACCEPTED',statement_timestamp()-interval '26 hours','RADIO','Đội trưởng','Báo qua bộ đàm'),
+            ($1,$2,'ACCEPTED','CANCELLED',statement_timestamp()-interval '390 minutes','RADIO','Đội trưởng','Đã hủy')`,
+    [clippedMissionId, coordinator.id],
+  );
+
   const candidates = await call(responseUrl, endpoint, { headers: { Authorization: `Bearer ${coordinator.token}` } });
   assert.equal(candidates.status, 200, JSON.stringify(candidates.value));
   assert.equal(candidates.headers.get('cache-control'), 'no-store');
   assert.deepEqual(candidates.value.parameters, {
-    radius_m: 10_000, position_max_age_s: 1_800, priority: null, reference_request_id: request.value.id, distance_tolerance_m: 2_000,
+    shift_cap_hours: 16, radius_m: 10_000, position_max_age_s: 1_800, priority: null, reference_request_id: request.value.id, distance_tolerance_m: 2_000,
   });
   const appCandidate = candidates.value.items.find((item) => item.team.id === appTeam.value.id);
   assert.ok(appCandidate, 'eligible fresh APP team is included');
@@ -134,6 +149,8 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
   assert.equal(appCandidate.position_age_s >= 0 && appCandidate.position_age_s <= 1_800, true);
   assert.equal(appCandidate.accuracy_m, null);
   assert.equal(appCandidate.recent_missions_24h, 1, 'server-recorded mission event counts once even when its occurred_at is old');
+  assert.equal(appCandidate.worked_hours_24h, 0);
+  assert.equal(appCandidate.needs_rest, false);
   assert.equal(appCandidate.has_active_work, false);
   assert.equal(appCandidate.in_band, true);
   assert.equal(appCandidate.suggested, true);
@@ -142,7 +159,11 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
   assert.ok(unknownIds.includes(staleTeam));
   assert.ok(unknownIds.includes(missingTeam));
   assert.ok(unknownIds.includes(futureTeam));
-  assert.equal(candidates.value.unknown_position.find((item) => item.team.id === missingTeam).position_age_s, null);
+  const missing = candidates.value.unknown_position.find((item) => item.team.id === missingTeam);
+  assert.equal(missing.position_age_s, null);
+  assert.equal(missing.worked_hours_24h, 17.5);
+  assert.equal(missing.needs_rest, true);
+  assert.equal(missing.suggested, false);
   assert.ok(candidates.value.unknown_position.find((item) => item.team.id === staleTeam).position_age_s > 1_800);
   assert.ok(candidates.value.unknown_position.find((item) => item.team.id === futureTeam).position_age_s < 0);
   assert.equal(unknownIds.includes(busyTeam), false, 'busy teams are not in unknown_position');
@@ -209,4 +230,39 @@ export async function runTeamCandidatesSmoke({ responseDb, responseUrl, reporter
   assert.equal(p1Candidates.value.items.find((item) => item.team.id === nearestTeamId).suggested, true);
   assert.equal(p1Candidates.value.items.find((item) => item.team.id === fartherTeamId).suggested, false);
   assert.equal(p1Candidates.value.items[0].distance_m, p1Candidates.value.items[1].distance_m);
+
+  // Reuse only our own unscoped probe. Never re-prioritize or claim the demo SOS.
+  const anchor = await responseDb.query(
+    "SELECT id FROM assistance_request WHERE tracking_code='GHEPDN0002'",
+  );
+  if (!anchor.rowCount) return;
+  const probe = p1Request.value.id;
+  try {
+    await responseDb.query(
+      'UPDATE request_subject SET location=(SELECT location FROM request_subject WHERE request_id=$2) WHERE request_id=$1',
+      [probe, anchor.rows[0].id],
+    );
+    for (const priority of ['P1', 'P2']) {
+      await responseDb.query(
+        "UPDATE assistance_request SET incident_category_code='FLOOD',priority=$2 WHERE id=$1",
+        [probe, priority],
+      );
+      const candidates = await call(responseUrl, `requests/${probe}/team-candidates`, {
+        headers: { Authorization: `Bearer ${coordinator.token}` },
+      });
+      assert.equal(candidates.status, 200);
+      const [tired, busy, fresh] = ['01', '02', '03'].map(number =>
+        candidates.value.items.find(item => item.team.name === 'Đội xuồng ' + number));
+      assert.ok(tired && busy && fresh, 'expected all three workload fixtures');
+      assert.deepEqual([tired, busy, fresh].map(item => item.worked_hours_24h), [16.5, 4, 0]);
+      assert.ok(tired.distance_m < busy.distance_m && busy.distance_m < fresh.distance_m);
+      assert.ok(tired.needs_rest && !tired.suggested);
+      assert.equal(busy.suggested, priority === 'P1');
+      assert.equal(fresh.suggested, priority === 'P2');
+      if (priority === 'P2') assert.ok(busy.in_band && fresh.in_band);
+    }
+  } finally {
+    await responseDb.query("UPDATE assistance_request SET incident_category_code='T8_TEAM_CANDIDATES',priority='P1' WHERE id=$1", [probe]);
+    await responseDb.query('UPDATE request_subject SET location=ST_SetSRID(ST_MakePoint(105.2,15.2),4326)::geography WHERE request_id=$1', [probe]);
+  }
 }

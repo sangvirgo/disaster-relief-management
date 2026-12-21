@@ -485,7 +485,7 @@ export interface paths {
         };
         /**
          * Suggest eligible teams for a request
-         * @description Read-only ranking scoped by MISSION_ASSIGN. Busy teams are omitted; stale or missing GPS is listed separately. P1 ranks by distance, then workload. P2–P4 use the fit score inside the proximity band and distance outside it. For supplies-only requests with campaign stock, APP teams are preferred. The first ranked row is the single suggestion. Leader contacts are visible only on this scoped dispatch view or to authorized team managers.
+         * @description Read-only ranking scoped by MISSION_ASSIGN. Busy teams are omitted; stale or missing GPS is listed separately. P1 orders by distance then worked hours. P2–P4 prefer fewer hours within 500 m (P2) or 2 km (P3/P4) of the closest non-resting, non-declining team, then distance outside. Supplies-only dispatch with campaign stock prefers APP teams. Teams needing rest and then declined teams follow, require an override reason and cannot be suggested. At most one team is suggested. Leader contacts are visible only on this scoped dispatch view or to authorized team managers.
          */
         get: operations["listTeamCandidates"];
         put?: never;
@@ -2992,9 +2992,12 @@ export interface components {
             leader_name?: string | null;
             /** @description Configured dispatch number for this leader, visible only with MISSION_ASSIGN for this SOS. */
             leader_phone?: string | null;
-            fit_score?: number;
             /** @description The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible. */
             declined_for_request: boolean;
+            /** @description Hours from acceptance to terminal event or query time within the last 24 hours, rounded to one decimal. */
+            worked_hours_24h: number;
+            /** @description Worked hours meet or exceed shift_cap_hours. */
+            needs_rest: boolean;
         };
         UnknownPositionTeamCandidate: {
             team: components["schemas"]["CandidateTeam"];
@@ -3024,6 +3027,10 @@ export interface components {
             }[];
             /** @description The team declined a mission for at least one selected SOS in its current work cycle. It remains manually assignable if eligible. */
             declined_for_request: boolean;
+            /** @description Hours from acceptance to terminal event or query time within the last 24 hours, rounded to one decimal. */
+            worked_hours_24h: number;
+            /** @description Worked hours meet or exceed shift_cap_hours. */
+            needs_rest: boolean;
         };
         TeamCandidateParameters: {
             radius_m: number;
@@ -3035,6 +3042,8 @@ export interface components {
             distance_tolerance_m: 0 | 500 | 2000;
             /** Format: uuid */
             reference_request_id?: string;
+            /** @constant */
+            shift_cap_hours: 16;
         };
         TeamCandidatePage: {
             parameters: components["schemas"]["TeamCandidateParameters"];
