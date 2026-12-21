@@ -2,130 +2,281 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
-  RefreshControl,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
-import { ChevronDown, ChevronUp, MapPin, Package, RefreshCw, Search, Truck, Warehouse, X } from "lucide-react-native";
-import { ScreenContainer } from "../../../components/common/ScreenContainer";
-import { useTransportAccess } from "../TransportAccess";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Eye,
+  Info,
+  MapPin,
+  Package,
+  PackageCheck,
+  QrCode,
+  RefreshCw,
+  Truck,
+  X,
+} from "lucide-react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
-import { getApiErrorMessage, isApiErrorCode } from "../../../api/client";
+import { ScreenContainer } from "../../../components/common/ScreenContainer";
+import { SearchFilterBar } from "../../../components/common/SearchFilterBar";
+import { FilterBottomSheet } from "../../../components/common/FilterBottomSheet";
 import {
   ListNav,
   LIST_PAGE_SIZE,
   useCursorNav,
 } from "../../../components/common/ListNav";
+import { useTransportAccess } from "../TransportAccess";
+import { getApiErrorMessage, isApiErrorCode } from "../../../api/client";
+import {
+  LogisticsApi,
+  type CarrierAction,
+  type TransferSlip as Slip,
+} from "../../../api/logisticsApi";
 import { THEME } from "../../../constants/theme";
 import { generateUUID } from "../../../utils/secureStore";
-import { LogisticsApi, type TransferSlip as Slip, type CarrierAction } from "../../../api/logisticsApi";
-import { pickupLines, pickupQuantity, transferFeedback, isHandoverCode } from "../utils/transport";
+import {
+  isHandoverCode,
+  pickupLines,
+  pickupQuantity,
+  transferFeedback,
+} from "../utils/transport";
 import type { CollectionPage } from "../../../types/api";
 
-const states: Record<string, string> = {
+const STATUS_LABELS: Record<string, string> = {
   ASSIGNED: "Chờ tiếp nhận",
   ACCEPTED: "Chờ nhận hàng",
-  PICKED_UP: "Chờ kho xác nhận xuất",
+  PICKED_UP: "Chờ kho xuất",
   IN_TRANSIT: "Đang vận chuyển",
-  ARRIVED: "Chờ kho nhận kiểm đếm",
+  ARRIVED: "Chờ kho kiểm đếm",
   RECEIVED: "Đã nhận đủ",
   DISCREPANCY: "Có chênh lệch",
   RECONCILED: "Đã đối soát",
   CANCELLED: "Đã hủy",
 };
-function Action({
+
+const STATUS_FILTER_OPTIONS = [
+  { label: "Tất cả trạng thái", value: "" },
+  { label: "Chờ tiếp nhận", value: "ASSIGNED" },
+  { label: "Chờ nhận hàng", value: "ACCEPTED" },
+  { label: "Chờ kho xuất", value: "PICKED_UP" },
+  { label: "Đang vận chuyển", value: "IN_TRANSIT" },
+  { label: "Chờ kho kiểm đếm", value: "ARRIVED" },
+  { label: "Đã nhận đủ", value: "RECEIVED" },
+  { label: "Có chênh lệch", value: "DISCREPANCY" },
+  { label: "Đã đối soát", value: "RECONCILED" },
+  { label: "Đã hủy", value: "CANCELLED" },
+];
+
+type ActionVariant = "primary" | "secondary" | "warning" | "danger" | "dangerOutline";
+
+function ActionButton({
   label,
   onPress,
   disabled = false,
-  secondary = false,
+  variant = "primary",
+  icon,
+  compact = false,
+  style,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  secondary?: boolean;
+  variant?: ActionVariant;
+  icon?: React.ReactNode;
+  compact?: boolean;
+  style?: object;
 }) {
+  const containerVariant =
+    variant === "secondary"
+      ? styles.btnSecondary
+      : variant === "warning"
+        ? styles.btnWarning
+        : variant === "danger"
+          ? styles.btnDanger
+          : variant === "dangerOutline"
+            ? styles.btnDangerOutline
+            : styles.btnPrimary;
+
+  const textVariant =
+    variant === "secondary"
+      ? styles.btnSecondaryText
+      : variant === "dangerOutline"
+        ? styles.btnDangerOutlineText
+        : styles.btnLightText;
+
   return (
-    <Pressable
+    <TouchableOpacity
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button, secondary && styles.secondary,
-        { opacity: disabled || pressed ? 0.55 : 1 },
+      activeOpacity={0.82}
+      style={[
+        styles.btnBase,
+        compact && styles.btnCompact,
+        containerVariant,
+        disabled && styles.btnDisabled,
+        style,
       ]}
     >
-      <Text style={[styles.action, secondary && styles.secondaryText]}>{label}</Text>
-    </Pressable>
+      {icon}
+      <Text style={[styles.btnText, textVariant]} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+function TransferStatusPill({ status }: { status: string }) {
+  const tone = ["RECEIVED", "RECONCILED"].includes(status)
+    ? colors.success
+    : ["ASSIGNED", "DISCREPANCY"].includes(status)
+      ? colors.warning
+      : status === "CANCELLED"
+        ? colors.emergency
+        : colors.primary;
+
+  return (
+    <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
+      <View style={[styles.statusDot, { backgroundColor: tone.dark }]} />
+      <Text style={[styles.statusPillText, { color: tone.dark }]} numberOfLines={1}>
+        {STATUS_LABELS[status] ?? "Xem phiếu"}
+      </Text>
+    </View>
   );
 }
 
 export function TransportScreen() {
   const { team, checking, failed, retry } = useTransportAccess();
   if (team) return <TransportTasks key={team.id} teamId={team.id} name={team.name} />;
+
   return (
-    <ScreenContainer title="Vận chuyển liên kho">
-      {checking ? <ActivityIndicator color={colors.primary.main} /> : (
-        <View style={styles.empty}>
-          <Truck size={32} color={colors.primary.main} />
-          <Text style={styles.route}>{failed ? "Không thể kiểm tra thông tin đội."
-            : "Vận chuyển liên kho dành cho đội trưởng của đội đang hoạt động trên ứng dụng."}</Text>
-          <Action label="Kiểm tra lại" onPress={retry} secondary />
+    <ScreenContainer title="Vận Chuyển Liên Kho">
+      {checking ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.primary.main} />
+          <Text style={styles.loadingText}>Đang kiểm tra thông tin đội...</Text>
+        </View>
+      ) : (
+        <View style={styles.emptyBox}>
+          <View style={styles.emptyIconCircle}>
+            {failed ? (
+              <AlertCircle size={32} color={colors.emergency.main} />
+            ) : (
+              <Truck size={32} color={colors.primary.main} />
+            )}
+          </View>
+          <Text style={styles.emptyTitle}>
+            {failed ? "Không thể kiểm tra thông tin đội" : "Chưa có quyền vận chuyển"}
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            {failed
+              ? "Vui lòng kiểm tra kết nối mạng và thử tải lại."
+              : "Vận chuyển liên kho dành cho đội trưởng của đội đang hoạt động trên ứng dụng."}
+          </Text>
+          <ActionButton
+            label="Kiểm tra lại"
+            onPress={retry}
+            variant="secondary"
+            compact
+            style={styles.emptyActionBtn}
+          />
         </View>
       )}
     </ScreenContainer>
   );
 }
 
-function SlipSummary({ t, expanded, onPress }: { t: Slip; expanded: boolean; onPress: () => void }) {
-  const tone = ["RECEIVED", "RECONCILED"].includes(t.status) ? colors.success
-    : ["ASSIGNED", "DISCREPANCY"].includes(t.status) ? colors.warning
-    : t.status === "CANCELLED" ? colors.emergency : colors.primary;
+function SlipSummary({
+  t,
+  expanded,
+  onPress,
+}: {
+  t: Slip;
+  expanded: boolean;
+  onPress: () => void;
+}) {
   const Chevron = expanded ? ChevronUp : ChevronDown;
   const first = t.lines[0];
+  const itemSummary =
+    t.lines.length === 1 && first
+      ? `${first.item_name} · ${first.issued_quantity ?? "0"} ${first.unit_name || first.unit_code}`
+      : `${t.lines.length} loại vật phẩm`;
+
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onPress}
-      style={({ pressed }) => [styles.summary, pressed && { opacity: 0.7 }]}>
-      <View style={styles.row}>
-        <View style={styles.inline}>
-          {t.unread && <View accessibilityLabel="Chưa xem" style={styles.dot} />}
-          <Text style={styles.title}>{t.code}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.summaryWrap, pressed && { opacity: 0.78 }]}
+    >
+      <View style={styles.cardTopRow}>
+        <View style={styles.codeBlock}>
+          <View style={styles.codeRow}>
+            {t.unread && <View accessibilityLabel="Chưa xem" style={styles.unreadDot} />}
+            <Text style={styles.slipCode} numberOfLines={1}>
+              {t.code}
+            </Text>
+          </View>
+          {t.split_count > 1 && (
+            <Text style={styles.groupMeta} numberOfLines={1}>
+              Nhóm {t.group_code} · {t.split_count} phiếu
+            </Text>
+          )}
         </View>
-        <Text style={[styles.badge, { color: tone.dark, backgroundColor: tone.bg }]}>
-          {states[t.status] ?? "Xem phiếu"}
-        </Text>
+        <TransferStatusPill status={t.status} />
       </View>
-      {t.split_count > 1 && <Text style={styles.meta}>Nhóm {t.group_code} · {t.split_count} phiếu</Text>}
-      <View style={styles.journey}>
-        <View style={styles.connector} />
-        <View style={styles.inline}>
-          <View style={styles.icon}><Warehouse size={17} color={colors.primary.main} /></View>
-          <View style={styles.grow}>
-            <Text style={styles.caption}>Kho xuất</Text>
-            <Text style={styles.location}>{t.source_name || "Chưa chọn kho"}</Text>
+
+      <View style={styles.routeBox}>
+        <View style={styles.routeStop}>
+          <View style={styles.routeRail}>
+            <View style={[styles.routeNode, { backgroundColor: colors.primary.main }]} />
+            <View style={styles.routeRailLine} />
+          </View>
+          <View style={styles.routeStopText}>
+            <Text style={styles.routeLabel}>Kho xuất</Text>
+            <Text style={styles.routeName} numberOfLines={2}>
+              {t.source_name || "Chưa chọn kho"}
+            </Text>
           </View>
         </View>
-        <View style={styles.inline}>
-          <View style={[styles.icon, { backgroundColor: colors.success.bg }]}>
-            <MapPin size={18} color={colors.success.dark} />
+
+        <View style={styles.routeStop}>
+          <View style={styles.routeRail}>
+            <View style={[styles.routeNode, { backgroundColor: colors.success.main }]} />
           </View>
-          <View style={styles.grow}>
-            <Text style={styles.caption}>Kho nhận</Text>
-            <Text style={styles.location}>{t.destination_name}</Text>
+          <View style={[styles.routeStopText, styles.routeStopLast]}>
+            <Text style={styles.routeLabel}>Kho nhận</Text>
+            <Text style={styles.routeName} numberOfLines={2}>
+              {t.destination_name}
+            </Text>
           </View>
         </View>
       </View>
-      <View style={[styles.inline, styles.footer]}>
-        <Package size={16} color={colors.text.secondary} />
-        <Text style={[styles.meta, styles.grow]}>{t.lines.length === 1 && first
-          ? [first.item_name, first.issued_quantity, first.unit_name || first.unit_code].join(" ")
-          : t.lines.length + " loại vật phẩm"}</Text>
-        <Text style={styles.link}>{expanded ? "Thu gọn" : "Chi tiết"}</Text>
-        <Chevron size={16} color={colors.primary.main} />
+
+      <View style={styles.cardFooter}>
+        <View style={styles.footerMeta}>
+          <Package size={15} color={colors.text.secondary} />
+          <Text style={styles.footerMetaText} numberOfLines={1}>
+            {itemSummary}
+          </Text>
+        </View>
+        <View style={styles.footerAction}>
+          <Text style={styles.footerLink}>{expanded ? "Thu gọn" : "Xem chi tiết"}</Text>
+          <Chevron size={16} color={colors.primary.main} />
+        </View>
       </View>
     </Pressable>
   );
@@ -141,12 +292,17 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   const [selected, select] = useState<string>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
 
   const cursor = stack.at(-1);
   const nav = useCursorNav(page?.items.length ?? 0, {
     page: stack.length,
     hasMore: Boolean(page?.more && page.cursor),
-    onPrev: () => { select(undefined); setStack(stack.slice(0, -1)); },
+    onPrev: () => {
+      select(undefined);
+      setStack(stack.slice(0, -1));
+    },
     onNext: () => {
       if (page?.cursor) {
         select(undefined);
@@ -155,26 +311,35 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
     },
   });
 
-  useFocusEffect(useCallback(() => {
-    let live = true;
-    setError("");
-    setPage(undefined);
-    LogisticsApi.getTransfers(LIST_PAGE_SIZE, cursor, filter || undefined)
-      .then(result => {
-        if (!live) return;
-        // A user can also hold warehouse or coordination grants.
-        setPage({ ...result, items: result.items.filter(t => t.team_id === teamId) });
-      })
-      .catch(e => {
-        if (live) setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
-      });
-    return () => { live = false; };
-    // Refresh after a command even when the query stays the same.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cursor, filter, revision, teamId]));
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      setError("");
+      setPage(undefined);
+      LogisticsApi.getTransfers(
+        LIST_PAGE_SIZE,
+        cursor,
+        filter || undefined,
+        statusFilter || undefined,
+      )
+        .then((result) => {
+          if (!live) return;
+          // A user can also hold warehouse or coordination grants.
+          setPage({ ...result, items: result.items.filter((t) => t.team_id === teamId) });
+        })
+        .catch((e) => {
+          if (live) setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
+        });
+      return () => {
+        live = false;
+      };
+      // Refresh after a command even when the query stays the same.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cursor, filter, statusFilter, revision, teamId]),
+  );
 
   function refresh() {
-    reload(v => v + 1);
+    reload((v) => v + 1);
     void refreshCount();
   }
 
@@ -185,10 +350,15 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
     if (!t.unread) return;
     try {
       await LogisticsApi.markTransferSeen(t.id, t.version);
-      setPage(current => current && ({
-        ...current, items: current.items.map(row => row.id === t.id && row.version === t.version
-          ? { ...row, unread: false } : row),
-      }));
+      setPage(
+        (current) =>
+          current && {
+            ...current,
+            items: current.items.map((row) =>
+              row.id === t.id && row.version === t.version ? { ...row, unread: false } : row,
+            ),
+          },
+      );
       void refreshCount();
     } catch {
       setNotice("Chưa đánh dấu được phiếu đã xem. Hãy mở lại phiếu để thử lại.");
@@ -196,66 +366,195 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   }
 
   function search(value: string) {
-    if(value.trim()&&!/^DC-\d+$/i.test(value.trim())){setNotice("Nhập mã phiếu dạng DC-000123.");return;}
-    setFilter(value.trim().toUpperCase());
-    setQuery(value);
+    const trimmed = value.trim();
+    if (trimmed && !/^DC-\d+$/i.test(trimmed)) {
+      setNotice("Nhập mã phiếu dạng DC-000123.");
+      return;
+    }
+    setFilter(trimmed.toUpperCase());
+    setQuery(trimmed ? value : "");
     select(undefined);
     setStack([]);
     setNotice("");
-    reload(v => v + 1);
+    reload((v) => v + 1);
   }
 
+  function applyStatusFilter(nextStatus: string) {
+    setStatusFilter(nextStatus);
+    select(undefined);
+    setStack([]);
+    setNotice("");
+  }
+
+  function clearAllFilters() {
+    setStatusFilter("");
+    search("");
+  }
+
+  const hasActiveFilter = Boolean(filter || statusFilter);
+  const activeStatusLabel =
+    STATUS_FILTER_OPTIONS.find((option) => option.value === statusFilter)?.label || statusFilter;
+
   return (
-    <ScreenContainer title="Vận chuyển liên kho" subtitle={name}
-      refreshControl={<RefreshControl refreshing={!page && !error && revision > 0} onRefresh={refresh} />}
+    <ScreenContainer
+      title="Vận Chuyển Liên Kho"
+      subtitle={name}
+      refreshControl={
+        <RefreshControl
+          refreshing={!page && !error && revision > 0}
+          onRefresh={refresh}
+          colors={[colors.primary.main]}
+        />
+      }
       headerRight={
-        <Pressable accessibilityRole="button" accessibilityLabel="Làm mới" style={styles.refresh} onPress={refresh}>
-          <RefreshCw size={19} color={colors.primary.main} />
-        </Pressable>
-      }>
-      <View style={styles.search}>
-        <Search size={19} color={colors.text.secondary} />
-        <TextInput style={[styles.searchInput, styles.grow]} placeholder="Mã phiếu, ví dụ DC-000123"
-          placeholderTextColor={colors.text.secondary} autoCorrect={false} returnKeyType="search"
-          accessibilityLabel="Tìm theo mã phiếu" value={query} maxLength={30}
-          autoCapitalize="characters" onChangeText={value => {
-            if (!value && filter) search("");
-            else setQuery(value);
-          }} onSubmitEditing={() => search(query)} />
-        {!!query && <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel="Xóa lọc" onPress={() => search("")}>
-          <X size={17} color={colors.text.secondary} />
-        </Pressable>}
-        <Pressable accessibilityRole="button" onPress={() => search(query)} style={styles.find}>
-          <Text style={styles.link}>Tìm</Text>
-        </Pressable>
-      </View>
-      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới"
+          style={styles.refreshBtn}
+          onPress={refresh}
+          activeOpacity={0.75}
+        >
+          <RefreshCw size={18} color={colors.primary.main} />
+        </TouchableOpacity>
+      }
+    >
+      <SearchFilterBar
+        value={query}
+        onChangeText={(value) => {
+          if (!value && filter) search("");
+          else setQuery(value);
+        }}
+        onSubmit={() => search(query)}
+        onClearText={() => search("")}
+        placeholder="Tìm theo mã phiếu (VD: DC-000123)..."
+        maxLength={30}
+        autoCapitalize="characters"
+        showFilterButton
+        activeFilterCount={statusFilter ? 1 : 0}
+        onPressFilter={() => setShowFilterSheet(true)}
+        activeChips={[
+          ...(filter
+            ? [{ key: "code", label: `Mã: ${filter}`, onRemove: () => search("") }]
+            : []),
+          ...(statusFilter
+            ? [
+                {
+                  key: "status",
+                  label: activeStatusLabel,
+                  onRemove: () => applyStatusFilter(""),
+                },
+              ]
+            : []),
+        ]}
+        onClearAllFilters={clearAllFilters}
+      />
+
+      {!!notice && (
+        <View style={styles.noticeBanner} accessibilityLiveRegion="polite">
+          <Info size={16} color={colors.primary.main} />
+          <Text style={styles.noticeText}>{notice}</Text>
+          <TouchableOpacity
+            onPress={() => setNotice("")}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Đóng thông báo"
+          >
+            <X size={15} color={colors.primary.dark} />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+        <View style={styles.emptyBox}>
+          <View style={[styles.emptyIconCircle, { backgroundColor: colors.emergency.bg }]}>
+            <AlertCircle size={32} color={colors.emergency.main} />
+          </View>
+          <Text style={styles.emptyTitle}>Không thể tải phiếu vận chuyển</Text>
+          <Text style={styles.emptySubtitle} accessibilityRole="alert">
+            {error}
+          </Text>
+          <ActionButton
+            label="Thử lại"
+            onPress={refresh}
+            variant="secondary"
+            compact
+            style={styles.emptyActionBtn}
+          />
+        </View>
       ) : !page ? (
-        <ActivityIndicator />
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.primary.main} />
+          <Text style={styles.loadingText}>Đang tải danh sách phiếu vận chuyển...</Text>
+        </View>
       ) : page.items.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={styles.emptyIcon}><Truck size={30} color={colors.primary.main} /></View>
-          <Text style={styles.title}>{filter ? "Không tìm thấy phiếu" : "Chưa có chuyến vận chuyển"}</Text>
-          <Text style={styles.meta}>{filter ? "Kiểm tra mã phiếu hoặc xóa bộ lọc."
-            : page.more || cursor ? "Không có phiếu của đội trên trang này." : "Phiếu sẽ hiển thị khi điều phối viên giao chuyến cho đội."}</Text>
-          {!!filter && <Action secondary label="Xóa bộ lọc" onPress={() => search("")} />}
+        <View style={styles.emptyBox}>
+          <View style={styles.emptyIconCircle}>
+            <Truck size={32} color={colors.text.muted} />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {hasActiveFilter ? "Không tìm thấy phiếu phù hợp" : "Chưa có chuyến vận chuyển"}
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            {hasActiveFilter
+              ? "Kiểm tra lại mã phiếu hoặc xóa bộ lọc đang chọn."
+              : page.more || cursor
+                ? "Không có phiếu của đội trên trang này."
+                : "Phiếu vận chuyển liên kho sẽ hiển thị tại đây khi điều phối viên giao chuyến cho đội."}
+          </Text>
+          {hasActiveFilter && (
+            <ActionButton
+              variant="secondary"
+              label="Xóa bộ lọc"
+              onPress={clearAllFilters}
+              compact
+              style={styles.emptyActionBtn}
+            />
+          )}
         </View>
       ) : (
-        page.items.map(t => (
-          <View key={t.id} style={[styles.entry, selected === t.id && styles.expanded]}>
-            <SlipSummary t={t} expanded={selected === t.id} onPress={() => void open(t)} />
-            {selected === t.id && (
-              <TaskDetails key={t.version} t={t} done={message => {
-                setNotice(message);
-                refresh();
-              }} />
-            )}
-          </View>
-        ))
+        page.items.map((t) => {
+          const isExpanded = selected === t.id;
+          return (
+            <View
+              key={t.id}
+              style={[
+                styles.entryCard,
+                t.unread && styles.entryUnread,
+                isExpanded && styles.entryExpanded,
+              ]}
+            >
+              <SlipSummary t={t} expanded={isExpanded} onPress={() => void open(t)} />
+              {isExpanded && (
+                <TaskDetails
+                  key={t.version}
+                  t={t}
+                  done={(message) => {
+                    setNotice(message);
+                    refresh();
+                  }}
+                />
+              )}
+            </View>
+          );
+        })
       )}
+
       <ListNav {...nav} />
+
+      <FilterBottomSheet
+        visible={showFilterSheet}
+        title="Lọc phiếu vận chuyển"
+        sections={[
+          {
+            key: "status",
+            title: "Trạng thái phiếu",
+            options: STATUS_FILTER_OPTIONS,
+          },
+        ]}
+        values={{ status: statusFilter }}
+        onApply={(next) => applyStatusFilter(next.status ?? "")}
+        onClose={() => setShowFilterSheet(false)}
+      />
     </ScreenContainer>
   );
 }
@@ -266,7 +565,7 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
   const [reason, setReason] = useState("");
   const [decline, setDecline] = useState(false);
   const [counts, setCounts] = useState(() =>
-    t.lines.map(l => l.team_quantity ?? l.issued_quantity ?? ""),
+    t.lines.map((l) => l.team_quantity ?? l.issued_quantity ?? ""),
   );
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
@@ -274,45 +573,97 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
   const lock = useRef(false);
   const pending = useRef<{ key: string; body: string } | null>(null);
   const pickup = t.actions.includes("pickup");
-  const [reveal,setReveal]=useState(() => t.can_reveal === "RECEIPT" && AppState.currentState === "active");
-  const [secret,setSecret]=useState<Awaited<ReturnType<typeof LogisticsApi.getTransferHandover>>>();
-  const clear=useCallback(()=>{setCode("");setSecret(undefined);setReveal(false);setScan(false)},[]);
-  useFocusEffect(useCallback(()=>{
-    const listener=AppState.addEventListener("change",state=>{if(state!=="active")clear()});
-    const blur=AppState.addEventListener("blur",clear);
-    return ()=>{listener.remove();blur.remove();clear()};
-  },[clear]));
-  useFocusEffect(useCallback(()=>{
-    if(!reveal||t.can_reveal!=="RECEIPT"||busy)return;
-    let live=true;
-    const hide=()=>{live=false;clear()};
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    LogisticsApi.getTransferHandover(t.id).then(value=>{
-      if(!live)return;
-      if(AppState.currentState!=="active"||value.stage!=="RECEIPT"||!isHandoverCode(value.handover_code)||!value.qr_path)throw new Error();
-      setSecret(value);
-      timeout=setTimeout(hide,45000);
-    }).catch(()=>{if(live){hide();setError("Không thể hiện mã. Hãy kiểm tra lại trạng thái phiếu.")}});
-    const timer=setInterval(()=>{
-      if(!live)return;
-      LogisticsApi.getTransfer(t.id).then(row=>{
-        if(live&&(row.version!==t.version||row.can_reveal!=="RECEIPT"))hide();
-      }).catch(()=>{if(live)hide()});
-    },5000);
-    return ()=>{live=false;clearTimeout(timeout);clearInterval(timer)};
-  },[reveal,t.id,t.version,t.can_reveal,busy,clear]));
+  const [reveal, setReveal] = useState(
+    () => t.can_reveal === "RECEIPT" && AppState.currentState === "active",
+  );
+  const [secret, setSecret] =
+    useState<Awaited<ReturnType<typeof LogisticsApi.getTransferHandover>>>();
+
+  const clear = useCallback(() => {
+    setCode("");
+    setSecret(undefined);
+    setReveal(false);
+    setScan(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const listener = AppState.addEventListener("change", (state) => {
+        if (state !== "active") clear();
+      });
+      const blur = AppState.addEventListener("blur", clear);
+      return () => {
+        listener.remove();
+        blur.remove();
+        clear();
+      };
+    }, [clear]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!reveal || t.can_reveal !== "RECEIPT" || busy) return;
+      let live = true;
+      const hide = () => {
+        live = false;
+        clear();
+      };
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      LogisticsApi.getTransferHandover(t.id)
+        .then((value) => {
+          if (!live) return;
+          if (
+            AppState.currentState !== "active" ||
+            value.stage !== "RECEIPT" ||
+            !isHandoverCode(value.handover_code) ||
+            !value.qr_path
+          ) {
+            throw new Error();
+          }
+          setSecret(value);
+          timeout = setTimeout(hide, 45000);
+        })
+        .catch(() => {
+          if (live) {
+            hide();
+            setError("Không thể hiện mã. Hãy kiểm tra lại trạng thái phiếu.");
+          }
+        });
+      const timer = setInterval(() => {
+        if (!live) return;
+        LogisticsApi.getTransfer(t.id)
+          .then((row) => {
+            if (live && (row.version !== t.version || row.can_reveal !== "RECEIPT")) hide();
+          })
+          .catch(() => {
+            if (live) hide();
+          });
+      }, 5000);
+      return () => {
+        live = false;
+        clearTimeout(timeout);
+        clearInterval(timer);
+      };
+    }, [reveal, t.id, t.version, t.can_reveal, busy, clear]),
+  );
+
   const mismatch = t.lines.some(
-    (l, i) => pickupQuantity(l.issued_quantity ?? "", l.unit_scale, Boolean(t.supply_gap_id)) !==
+    (l, i) =>
+      pickupQuantity(l.issued_quantity ?? "", l.unit_scale, Boolean(t.supply_gap_id)) !==
       pickupQuantity(counts[i], l.unit_scale, Boolean(t.supply_gap_id)),
   );
   const nav = useCursorNav(t.lines.length);
+
   async function submit(action: CarrierAction) {
     if (lock.current || !t.actions.includes(action)) return;
     setError("");
-    const body: Parameters<typeof LogisticsApi.updateTransfer>[2] = { expected_version: t.version };
+    const body: Parameters<typeof LogisticsApi.updateTransfer>[2] = {
+      expected_version: t.version,
+    };
     if (action === "pickup") {
-      if (!isHandoverCode(code))
+      if (!isHandoverCode(code)) {
         return setError("Hãy nhập mã nhận hàng gồm 6 chữ số từ kho xuất.");
+      }
       const checked = pickupLines(t, counts);
       if (!checked.lines) return setError(checked.error);
       body.handover_code = code;
@@ -320,20 +671,24 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
     }
     if (action === "reject") {
       if (!reason.trim()) return setError("Cần ghi lý do từ chối.");
-      if ([...reason.trim()].length > 1000) return setError("Lý do không được vượt quá 1.000 ký tự.");
+      if ([...reason.trim()].length > 1000) {
+        return setError("Lý do không được vượt quá 1.000 ký tự.");
+      }
       body.reason = reason.trim();
     }
     lock.current = true;
     setBusy(true);
     clear();
-    let key=generateUUID();
-    if(action!=="pickup"){
-      const fingerprint=action+JSON.stringify(body);
-      if(pending.current?.body!==fingerprint)pending.current={body:fingerprint,key};
-      key=pending.current.key;
+    let key = generateUUID();
+    if (action !== "pickup") {
+      const fingerprint = action + JSON.stringify(body);
+      if (pending.current?.body !== fingerprint) {
+        pending.current = { body: fingerprint, key };
+      }
+      key = pending.current.key;
     }
     try {
-      const result = await LogisticsApi.updateTransfer(t.id,action,body,key);
+      const result = await LogisticsApi.updateTransfer(t.id, action, body, key);
       done(transferFeedback(result));
     } catch (e) {
       if (action === "pickup" && isApiErrorCode(e, "RATE_LIMITED")) {
@@ -344,47 +699,72 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
         setError("Mã nhận hàng không khớp. Hãy kiểm tra với thủ kho trước khi thử lại.");
         return;
       }
-      if (isApiErrorCode(e, "VERSION_CONFLICT", "FORBIDDEN", "NOT_FOUND", "STATE_TRANSITION_INVALID")) {
+      if (
+        isApiErrorCode(
+          e,
+          "VERSION_CONFLICT",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "STATE_TRANSITION_INVALID",
+        )
+      ) {
         done(getApiErrorMessage(e, "Phiếu đã thay đổi. Hãy kiểm tra lại trạng thái mới."));
         return;
       }
       setError(
-        getApiErrorMessage(
-          e,
-          "Không cập nhật được phiếu. Hãy làm mới và thử lại.",
-        ),
+        getApiErrorMessage(e, "Không cập nhật được phiếu. Hãy làm mới và thử lại."),
       );
     } finally {
       setBusy(false);
       lock.current = false;
     }
   }
+
+  const canAccept = t.actions.includes("accept");
+  const canReject = t.actions.includes("reject");
+  const canArrive = t.actions.includes("arrive");
+
   return (
-    <View style={styles.fields}>
-      {!!t.reason && <Text style={styles.route}>Ghi chú: {t.reason}</Text>}
+    <View style={styles.detailWrap}>
+      {!!t.reason && (
+        <View style={styles.infoNoteBox}>
+          <Info size={15} color={colors.primary.dark} style={{ marginTop: 1 }} />
+          <Text style={styles.infoNoteText}>Ghi chú: {t.reason}</Text>
+        </View>
+      )}
+
       {pickup && (
-        <>
-          <Text style={styles.section}>Nhận hàng tại kho xuất</Text>
-          <Text style={styles.meta}>Quét mã QR hoặc nhập 6 chữ số do thủ kho xuất cung cấp.</Text>
-          <View style={styles.row}>
+        <View style={styles.panelBox}>
+          <View style={styles.panelHeader}>
+            <QrCode size={15} color={colors.primary.main} />
+            <Text style={styles.panelTitle}>NHẬN HÀNG TẠI KHO XUẤT</Text>
+          </View>
+          <Text style={styles.panelSub}>
+            Quét mã QR hoặc nhập 6 chữ số do thủ kho xuất cung cấp.
+          </Text>
+          <View style={styles.codeInputRow}>
             <TextInput
               accessibilityLabel="Mã nhận hàng"
-              style={[styles.input, styles.grow]}
+              style={styles.codeInput}
               secureTextEntry
               autoComplete="off"
               textContentType="none"
               keyboardType="number-pad"
               maxLength={6}
               editable={!busy}
-              placeholder="6 chữ số"
+              placeholder="••••••"
+              placeholderTextColor={colors.text.muted}
               value={code}
               onChangeText={(v) => {
                 setError("");
                 setCode(/^\d{0,6}$/.test(v) ? v : "");
               }}
             />
-            <Action
-              label={scan ? "Dừng quét" : "Quét QR"}
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={busy}
+              activeOpacity={0.8}
+              style={[styles.scanToggleBtn, scan && styles.scanToggleBtnActive]}
               onPress={async () => {
                 if (scan) {
                   setScan(false);
@@ -395,162 +775,887 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
                   if (p.granted) {
                     setScan(true);
                     setError("");
-                  } else
-                    setError("Không có quyền dùng máy ảnh. Hãy nhập 6 chữ số của mã nhận hàng.");
+                  } else {
+                    setError(
+                      "Không có quyền dùng máy ảnh. Hãy nhập 6 chữ số của mã nhận hàng.",
+                    );
+                  }
                 } catch {
                   setError("Không thể mở máy ảnh. Hãy nhập 6 chữ số của mã nhận hàng.");
                 }
               }}
-            />
+            >
+              {scan ? (
+                <X size={16} color={colors.primary.dark} />
+              ) : (
+                <QrCode size={16} color={colors.primary.main} />
+              )}
+              <Text style={styles.scanToggleText}>{scan ? "Đóng QR" : "Quét QR"}</Text>
+            </TouchableOpacity>
           </View>
           {scan && (
-            <CameraView
-              style={{ height: 220 }}
-              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={(r) => {
-                setScan(false);
-                if (isHandoverCode(r.data) && AppState.currentState==='active') {
-                  setCode(r.data);
-                  setError("");
-                } else {
-                  setCode("");
-                  setError("Hãy quét mã nhận hàng gồm 6 chữ số.");
-                }
-              }}
-            />
-          )}
-        </>
-      )}
-      <Text style={styles.section}>{pickup ? "Kiểm đếm hàng" : "Hàng vận chuyển"}</Text>
-      {pickup && <Text style={styles.meta}>Nhập số lượng thực đếm của từng vật phẩm.</Text>}
-      {t.lines.slice(nav.offset, nav.offset + LIST_PAGE_SIZE).map((line, i) => (
-        <View key={line.item_id} style={[styles.row, styles.goods]}>
-          <Text style={[styles.route, styles.grow]}>
-            {line.item_name} · {line.issued_quantity} {line.unit_name || line.unit_code}
-            {line.received_quantity != null && (
-              <Text>{"\n"}Kho nhận: {line.received_quantity} · Hỏng: {line.damaged_quantity ?? "0"} · Thiếu: {line.lost_quantity ?? "0"}</Text>
-            )}
-          </Text>
-          {pickup && (
-            <TextInput
-              accessibilityLabel={"Số lượng " + line.item_name}
-              keyboardType="decimal-pad"
-              editable={!busy}
-              value={counts[nav.offset + i]}
-              onChangeText={(v) =>
-                /^\d*(?:[.,]\d*)?$/.test(v) && setCounts(counts.map((n, j) => (j === nav.offset + i ? v : n)))
-              }
-              style={[styles.input, styles.count]}
-            />
+            <View style={styles.cameraFrame}>
+              <CameraView
+                style={styles.cameraView}
+                barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                onBarcodeScanned={(r) => {
+                  setScan(false);
+                  if (isHandoverCode(r.data) && AppState.currentState === "active") {
+                    setCode(r.data);
+                    setError("");
+                  } else {
+                    setCode("");
+                    setError("Hãy quét mã nhận hàng gồm 6 chữ số.");
+                  }
+                }}
+              />
+            </View>
           )}
         </View>
-      ))}
-      <ListNav {...nav} />
+      )}
+
+      <View style={styles.sectionBlock}>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.panelHeader}>
+            <Package size={15} color={colors.primary.main} />
+            <Text style={styles.panelTitle}>
+              {pickup ? "KIỂM ĐẾM HÀNG" : "HÀNG VẬN CHUYỂN"}
+            </Text>
+          </View>
+          <Text style={styles.countChip}>{t.lines.length} loại</Text>
+        </View>
+        {pickup && (
+          <Text style={styles.panelSub}>
+            Nhập số lượng thực đếm cho từng vật phẩm trước khi xác nhận.
+          </Text>
+        )}
+
+        <View style={styles.goodsCard}>
+          {t.lines.slice(nav.offset, nav.offset + LIST_PAGE_SIZE).map((line, i) => {
+            const idx = nav.offset + i;
+            const unit = line.unit_name || line.unit_code;
+            const rowMismatch =
+              pickup &&
+              pickupQuantity(
+                line.issued_quantity ?? "",
+                line.unit_scale,
+                Boolean(t.supply_gap_id),
+              ) !==
+                pickupQuantity(
+                  counts[idx],
+                  line.unit_scale,
+                  Boolean(t.supply_gap_id),
+                );
+            const hasDamaged = Number(line.damaged_quantity ?? 0) > 0;
+            const hasLost = Number(line.lost_quantity ?? 0) > 0;
+
+            return (
+              <View
+                key={line.item_id}
+                style={[styles.goodsRow, i > 0 && styles.goodsRowBorder]}
+              >
+                <View style={styles.goodsInfo}>
+                  <Text style={styles.goodsName}>{line.item_name}</Text>
+                  {pickup && (
+                    <Text style={styles.goodsSub}>
+                      Kho xuất: {line.issued_quantity ?? "0"} {unit}
+                    </Text>
+                  )}
+                  {line.received_quantity != null && (
+                    <View style={styles.reconcileRow}>
+                      <Text style={styles.reconcileText}>
+                        Kho nhận: {line.received_quantity}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.reconcileText,
+                          hasDamaged && { color: colors.warning.dark, fontWeight: "700" },
+                        ]}
+                      >
+                        · Hỏng: {line.damaged_quantity ?? "0"}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.reconcileText,
+                          hasLost && { color: colors.emergency.dark, fontWeight: "700" },
+                        ]}
+                      >
+                        · Thiếu: {line.lost_quantity ?? "0"}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {pickup ? (
+                  <View style={styles.qtyControl}>
+                    <TextInput
+                      accessibilityLabel={"Số lượng " + line.item_name}
+                      keyboardType="decimal-pad"
+                      editable={!busy}
+                      value={counts[idx]}
+                      onChangeText={(v) =>
+                        /^\d*(?:[.,]\d*)?$/.test(v) &&
+                        setCounts(counts.map((n, j) => (j === idx ? v : n)))
+                      }
+                      style={[styles.qtyInput, rowMismatch && styles.qtyInputMismatch]}
+                    />
+                    <Text style={styles.qtyUnit} numberOfLines={1}>
+                      {unit}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.goodsQty}>
+                    {line.issued_quantity ?? "0"} {unit}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+        <ListNav {...nav} />
+      </View>
+
       {t.can_reveal === "RECEIPT" && !busy && (
-        <View style={styles.qr}>
-          <Text style={styles.section}>Mã giao hàng</Text>
+        <View style={styles.handoverBox}>
+          <Text style={styles.handoverLabel}>MÃ BÀN GIAO TẠI KHO NHẬN</Text>
           {secret && reveal ? (
             <>
-              <Svg width={174} height={174} viewBox="0 0 29 29" accessibilityLabel="Mã QR bàn giao">
-                <Rect width="29" height="29" fill="white" />
-                <Path d={secret.qr_path} fill="black" />
-              </Svg>
-              <Text style={styles.title}>{secret.handover_code}</Text>
+              <View style={styles.qrCard}>
+                <Svg
+                  width={156}
+                  height={156}
+                  viewBox="0 0 29 29"
+                  accessibilityLabel="Mã QR bàn giao"
+                >
+                  <Rect width="29" height="29" fill="white" />
+                  <Path d={secret.qr_path} fill="black" />
+                </Svg>
+              </View>
+              <Text style={styles.handoverCode}>{secret.handover_code}</Text>
             </>
-          ) : <Text style={styles.meta}>{reveal ? "Đang tải mã…" : "••••••"}</Text>}
-          {!reveal && <Action label="Xem lại mã" onPress={() => { setError(""); setReveal(true); }} />}
-          <Text style={styles.meta}>Chỉ đưa cho thủ kho nhận. Mã tự ẩn sau 45 giây.</Text>
-        </View>
-      )}
-      {error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      {busy ? (
-        <ActivityIndicator />
-      ) : decline ? (
-        <>
-          <TextInput
-            style={styles.input}
-            maxLength={1001}
-            value={reason}
-            onChangeText={setReason}
-            placeholder="Lý do từ chối"
-            accessibilityLabel="Lý do từ chối"
-          />
-          <Action label="Gửi lý do từ chối" onPress={() => submit("reject")} />
-          <Action secondary label="Quay lại" onPress={() => setDecline(false)} />
-        </>
-      ) : (
-        <>
-          {t.actions.includes("accept") && (
-            <Action label="Nhận nhiệm vụ" onPress={() => submit("accept")} />
+          ) : (
+            <Text style={styles.handoverHidden}>
+              {reveal ? "Đang tải mã..." : "••••••"}
+            </Text>
           )}
-          {pickup && (
-            <Action
-              label={mismatch ? "Báo sai lệch" : "Xác nhận nhận đủ"}
-              onPress={() => submit("pickup")}
+          {!reveal && (
+            <ActionButton
+              label="Xem lại mã"
+              onPress={() => {
+                setError("");
+                setReveal(true);
+              }}
+              compact
+              icon={<Eye size={15} color="#FFFFFF" />}
             />
           )}
-          {t.actions.includes("arrive") && (
-            <Action label="Đã đến kho nhận" onPress={() => submit("arrive")} />
+          <View style={styles.handoverHintRow}>
+            <Clock size={13} color={colors.primary.dark} />
+            <Text style={styles.handoverHint}>
+              Chỉ đưa cho thủ kho nhận · Tự ẩn sau 45 giây
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {!!error && (
+        <View style={styles.errorBanner} accessibilityRole="alert">
+          <AlertTriangle size={15} color={colors.emergency.main} style={{ marginTop: 1 }} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
+
+      {busy ? (
+        <View style={styles.busyRow}>
+          <ActivityIndicator size="small" color={colors.primary.main} />
+          <Text style={styles.busyText}>Đang cập nhật phiếu...</Text>
+        </View>
+      ) : decline ? (
+        <View style={styles.declineBox}>
+          <Text style={styles.declineLabel}>Lý do từ chối chuyến vận chuyển</Text>
+          <TextInput
+            style={styles.reasonInput}
+            maxLength={1001}
+            multiline
+            value={reason}
+            onChangeText={setReason}
+            placeholder="Nhập lý do cụ thể để điều phối viên nắm thông tin..."
+            placeholderTextColor={colors.text.muted}
+            accessibilityLabel="Lý do từ chối"
+          />
+          <View style={styles.actionsRow}>
+            <ActionButton
+              variant="secondary"
+              label="Quay lại"
+              onPress={() => {
+                setDecline(false);
+                setError("");
+              }}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              variant="danger"
+              label="Gửi từ chối"
+              onPress={() => submit("reject")}
+              style={{ flex: 1.4 }}
+            />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.actionsStack}>
+          {canAccept && canReject ? (
+            <View style={styles.actionsRow}>
+              <ActionButton
+                variant="dangerOutline"
+                label="Từ chối"
+                onPress={() => {
+                  setDecline(true);
+                  setError("");
+                }}
+                style={{ flex: 1 }}
+              />
+              <ActionButton
+                variant="primary"
+                label="Nhận nhiệm vụ"
+                onPress={() => submit("accept")}
+                icon={<CheckCircle2 size={16} color="#FFFFFF" />}
+                style={{ flex: 1.5 }}
+              />
+            </View>
+          ) : (
+            <>
+              {canAccept && (
+                <ActionButton
+                  variant="primary"
+                  label="Nhận nhiệm vụ"
+                  onPress={() => submit("accept")}
+                  icon={<CheckCircle2 size={16} color="#FFFFFF" />}
+                />
+              )}
+              {pickup && (
+                <ActionButton
+                  variant={mismatch ? "warning" : "primary"}
+                  label={mismatch ? "Báo sai lệch" : "Xác nhận nhận đủ"}
+                  onPress={() => submit("pickup")}
+                  icon={
+                    mismatch ? (
+                      <AlertTriangle size={16} color="#FFFFFF" />
+                    ) : (
+                      <PackageCheck size={16} color="#FFFFFF" />
+                    )
+                  }
+                />
+              )}
+              {canArrive && (
+                <ActionButton
+                  variant="primary"
+                  label="Đã đến kho nhận"
+                  onPress={() => submit("arrive")}
+                  icon={<MapPin size={16} color="#FFFFFF" />}
+                />
+              )}
+              {canReject && (
+                <ActionButton
+                  variant="dangerOutline"
+                  label="Từ chối"
+                  onPress={() => {
+                    setDecline(true);
+                    setError("");
+                  }}
+                />
+              )}
+            </>
           )}
-          {t.actions.includes("reject") && (
-            <Action secondary label="Từ chối" onPress={() => setDecline(true)} />
-          )}
-        </>
+        </View>
       )}
     </View>
   );
 }
 
 const colors = THEME.colors;
+
 const styles = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
-  row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
-  inline: { flexDirection: "row", alignItems: "center", gap: 9 },
-  refresh: { width: 42, height: 42, backgroundColor: colors.primary.bg, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  search: {
-    flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: colors.surface.card,
-    paddingLeft: 13, paddingRight: 5, marginBottom: 16, borderRadius: 14,
-    borderColor: colors.surface.border, borderWidth: 1,
+  refreshBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.surface.background,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  searchInput: { minHeight: 50, fontSize: 14, color: colors.text.primary },
-  find: { minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.primary.bg },
-  empty: { padding: 22, alignItems: "center", gap: 12, marginTop: 32 },
-  emptyIcon: { backgroundColor: colors.primary.bg, padding: 16, borderRadius: 24 },
-  entry: {
-    borderWidth: 1, borderColor: colors.surface.border, borderRadius: 18,
-    backgroundColor: colors.surface.card, marginBottom: 14, ...THEME.shadows.sm,
+  centerBox: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 48,
   },
-  expanded: { borderColor: colors.primary.light },
-  summary: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary.main },
-  title: { fontSize: 17, fontWeight: "800", color: colors.text.primary },
-  badge: { fontSize: 12, fontWeight: "700", borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
-  journey: { gap: 15, marginVertical: 6 },
-  connector: { position: "absolute", left: 16, top: 19, bottom: 19, width: 2, backgroundColor: colors.surface.border },
-  icon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primary.bg, alignItems: "center", justifyContent: "center" },
-  caption: { fontSize: 12, color: colors.text.secondary, marginBottom: 3 },
-  location: { fontSize: 15, lineHeight: 21, color: colors.text.primary, fontWeight: "700" },
-  footer: { borderTopWidth: 1, borderTopColor: colors.surface.border, paddingVertical: 13, gap: 6 },
-  link: { fontSize: 14, color: colors.primary.main, fontWeight: "700" },
-  meta: { fontSize: 14, lineHeight: 20, color: colors.text.secondary },
-  section: { fontSize: 15, fontWeight: "700", color: colors.text.primary },
-  button: { justifyContent: "center", alignItems: "center", minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.primary.main },
-  action: { color: colors.text.inverse, fontSize: 15, fontWeight: "700" },
-  secondary: { backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.surface.divider },
-  secondaryText: { color: colors.text.secondary },
-  route: { color: colors.text.primary, fontSize: 15, lineHeight: 21, flexShrink: 1 },
-  fields: { gap: 12, padding: 16, borderTopWidth: 1, borderTopColor: colors.surface.border },
-  count: { width: "40%", textAlign: "right" },
-  goods: { padding: 12, backgroundColor: colors.surface.background, borderRadius: 12 },
-  qr: { alignItems: "center", gap: 12, paddingVertical: 10 },
-  input: {
-    fontSize: 16, color: colors.text.primary, borderWidth: 1, borderColor: colors.surface.divider,
-    backgroundColor: colors.surface.card, borderRadius: 12, paddingHorizontal: 12, minWidth: 86, minHeight: 48,
+  loadingText: {
+    fontSize: THEME.typography.fontSizes.sm,
+    color: colors.text.secondary,
+    marginTop: 10,
   },
-  notice: { color: colors.primary.dark, backgroundColor: colors.primary.bg, lineHeight: 20, padding: 12, borderRadius: 12, marginBottom: 14 },
-  error: { color: colors.emergency.dark, backgroundColor: colors.emergency.bg, padding: 12, borderRadius: 12 },
+  emptyBox: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    paddingVertical: 44,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.surface.card,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+    ...THEME.shadows.sm,
+  },
+  emptyTitle: {
+    fontSize: THEME.typography.fontSizes.base,
+    fontWeight: "700",
+    color: colors.text.primary,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    fontSize: THEME.typography.fontSizes.xs + 1,
+    color: colors.text.secondary,
+    textAlign: "center",
+    marginTop: 6,
+    lineHeight: 19,
+  },
+  emptyActionBtn: {
+    marginTop: 14,
+    minWidth: 132,
+  },
+  noticeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.primary.bg,
+    borderWidth: 1,
+    borderColor: colors.primary.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 12,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.primary.dark,
+    fontWeight: "600",
+  },
+  entryCard: {
+    backgroundColor: colors.surface.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    marginBottom: 12,
+    ...THEME.shadows.sm,
+  },
+  entryUnread: {
+    borderColor: colors.primary.border,
+  },
+  entryExpanded: {
+    borderColor: colors.primary.light,
+  },
+  summaryWrap: {
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    gap: 10,
+  },
+  cardTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  codeBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  codeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary.main,
+  },
+  slipCode: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text.primary,
+    letterSpacing: 0.2,
+  },
+  groupMeta: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+    fontWeight: "500",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(15, 23, 42, 0.08)",
+    maxWidth: "56%",
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
+  },
+  statusPillText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  routeBox: {
+    backgroundColor: colors.surface.background,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  routeStop: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 9,
+  },
+  routeRail: {
+    width: 12,
+    alignItems: "center",
+    paddingTop: 5,
+  },
+  routeNode: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  routeRailLine: {
+    flex: 1,
+    width: 1.5,
+    backgroundColor: colors.surface.divider,
+    marginVertical: 3,
+    minHeight: 14,
+  },
+  routeStopText: {
+    flex: 1,
+    minWidth: 0,
+    paddingBottom: 8,
+  },
+  routeStopLast: {
+    paddingBottom: 0,
+  },
+  routeLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.text.muted,
+    marginBottom: 1,
+  },
+  routeName: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  cardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: colors.surface.border,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  footerMeta: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  footerMetaText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: colors.text.secondary,
+  },
+  footerAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  footerLink: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.primary.main,
+  },
+  detailWrap: {
+    padding: 14,
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.surface.border,
+  },
+  infoNoteBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 7,
+    backgroundColor: colors.primary.bg,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: colors.primary.border,
+  },
+  infoNoteText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.primary.dark,
+  },
+  panelBox: {
+    backgroundColor: colors.surface.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    padding: 12,
+    gap: 8,
+  },
+  panelHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  panelTitle: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    color: colors.text.primary,
+  },
+  panelSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.text.secondary,
+  },
+  codeInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  codeInput: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.surface.divider,
+    backgroundColor: colors.surface.card,
+    paddingHorizontal: 12,
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: 3,
+    color: colors.text.primary,
+  },
+  scanToggleBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.primary.border,
+    backgroundColor: colors.primary.bg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  scanToggleBtnActive: {
+    backgroundColor: colors.surface.card,
+    borderColor: colors.primary.main,
+  },
+  scanToggleText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primary.main,
+  },
+  cameraFrame: {
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.primary.border,
+    backgroundColor: "#0F172A",
+  },
+  cameraView: {
+    height: 200,
+    width: "100%",
+  },
+  sectionBlock: {
+    gap: 6,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  countChip: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: colors.text.secondary,
+    backgroundColor: colors.surface.background,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: "hidden",
+  },
+  goodsCard: {
+    backgroundColor: colors.surface.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    overflow: "hidden",
+  },
+  goodsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  goodsRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: colors.surface.border,
+  },
+  goodsInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  goodsName: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  goodsSub: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+  },
+  reconcileRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 5,
+    marginTop: 2,
+  },
+  reconcileText: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+  },
+  goodsQty: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  qtyControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  qtyInput: {
+    width: 78,
+    height: 38,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: colors.surface.divider,
+    borderRadius: 9,
+    backgroundColor: colors.surface.card,
+    textAlign: "right",
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  qtyInputMismatch: {
+    borderColor: colors.warning.main,
+    backgroundColor: colors.warning.bg,
+  },
+  qtyUnit: {
+    fontSize: 12,
+    color: colors.text.secondary,
+    maxWidth: 48,
+  },
+  handoverBox: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.primary.border,
+    backgroundColor: colors.primary.bg,
+  },
+  handoverLabel: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    color: colors.primary.dark,
+  },
+  qrCard: {
+    backgroundColor: "#FFFFFF",
+    padding: 10,
+    borderRadius: 12,
+    ...THEME.shadows.sm,
+  },
+  handoverCode: {
+    fontSize: 28,
+    fontWeight: "900",
+    letterSpacing: 6,
+    color: colors.primary.dark,
+  },
+  handoverHidden: {
+    fontSize: 20,
+    fontWeight: "800",
+    letterSpacing: 4,
+    color: colors.text.secondary,
+    paddingVertical: 6,
+  },
+  handoverHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  handoverHint: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: colors.primary.dark,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 7,
+    backgroundColor: colors.emergency.bg,
+    borderWidth: 1,
+    borderColor: colors.emergency.border,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.emergency.dark,
+  },
+  busyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 10,
+  },
+  busyText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.text.secondary,
+  },
+  declineBox: {
+    backgroundColor: colors.surface.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    padding: 12,
+    gap: 10,
+  },
+  declineLabel: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  reasonInput: {
+    minHeight: 74,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.surface.divider,
+    backgroundColor: colors.surface.card,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    fontSize: 13.5,
+    color: colors.text.primary,
+    textAlignVertical: "top",
+  },
+  actionsStack: {
+    gap: 8,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  btnBase: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  btnCompact: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+  },
+  btnPrimary: {
+    backgroundColor: colors.primary.main,
+  },
+  btnWarning: {
+    backgroundColor: colors.warning.main,
+  },
+  btnDanger: {
+    backgroundColor: colors.emergency.main,
+  },
+  btnSecondary: {
+    backgroundColor: colors.surface.background,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+  },
+  btnDangerOutline: {
+    backgroundColor: colors.emergency.bg,
+    borderWidth: 1,
+    borderColor: colors.emergency.border,
+  },
+  btnDisabled: {
+    opacity: 0.45,
+  },
+  btnText: {
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  btnLightText: {
+    color: colors.text.inverse,
+  },
+  btnSecondaryText: {
+    color: colors.text.primary,
+  },
+  btnDangerOutlineText: {
+    color: colors.emergency.dark,
+  },
 });

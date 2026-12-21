@@ -112,9 +112,9 @@ export const LogisticsApi = {
   async getTransferHandover(id:string) {
     return (await apiClient.get<{stage:'PICKUP'|'RECEIPT';handover_code:string;qr_path:string}>(`/logistics/transfers/${id}/handover-code`)).data;
   },
-  async getTransfers(limit: number, cursor?: string, q?: string) {
+  async getTransfers(limit: number, cursor?: string, q?: string, status?: string) {
     return (await apiClient.get<CollectionPage<TransferSlip>>('/logistics/transfers', {
-      params: { limit, cursor, q },
+      params: { limit, cursor, q, ...(status ? { status } : {}) },
     })).data;
   },
 

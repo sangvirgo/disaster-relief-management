@@ -157,9 +157,11 @@ export const AppBottomNav: React.FC = () => {
   const displayName = isAuthenticated && user ? formatUserDisplayName(user) : 'Bạn';
   const roleLabel = isAuthenticated ? getUserRoleName() : 'Khách vãng lai';
 
+  const isCompactBar = tabs.length >= 4;
+
   return (
     <>
-      <View style={[styles.outerBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={[styles.outerBar, isCompactBar && styles.outerBarCompact, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View style={styles.barRow}>
           {tabs.map((tab) => {
             const count = tab.key === 'notices' ? unread : tab.key === 'transfers' ? transport.count : 0;
@@ -175,7 +177,7 @@ export const AppBottomNav: React.FC = () => {
                 accessibilityState={{ selected }}
                 accessibilityLabel={count ? `${tab.label}, ${count} chưa xem` : tab.label}
               >
-                <View style={[styles.iconPill, selected && styles.activeIconPill]}>
+                <View style={[styles.iconPill, isCompactBar && styles.iconPillCompact, selected && styles.activeIconPill]}>
                   <IconComponent
                     size={20}
                     color={selected ? THEME.colors.primary.main : THEME.colors.text.secondary}
@@ -190,7 +192,7 @@ export const AppBottomNav: React.FC = () => {
             );
           })}
 
-          {/* Tab 4: Tài khoản / Đăng nhập */}
+          {/* Tab tài khoản / đăng nhập */}
           <TouchableOpacity
             style={styles.tabItem}
             onPress={handleAccountPress}
@@ -199,7 +201,7 @@ export const AppBottomNav: React.FC = () => {
             accessibilityState={{ selected: showAccountModal }}
             accessibilityLabel={isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}
           >
-            <View style={[styles.iconPill, showAccountModal && styles.activeIconPill]}>
+            <View style={[styles.iconPill, isCompactBar && styles.iconPillCompact, showAccountModal && styles.activeIconPill]}>
               <View style={styles.iconWithBadge}>
                 <User
                   size={20}
@@ -304,6 +306,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
+  outerBarCompact: {
+    paddingHorizontal: 6,
+  },
   barRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -320,6 +325,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: 999,
+  },
+  iconPillCompact: {
+    paddingHorizontal: 10,
   },
   activeIconPill: {
     backgroundColor: THEME.colors.primary.bg,
