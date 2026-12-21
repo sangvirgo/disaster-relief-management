@@ -56,6 +56,42 @@ Mọi thứ cho buổi demo 12 phút nằm trong file này: 1 Tài khoản · 2 
 - Người dân đã đăng nhập gắn SOS chưa có chủ bằng `POST /requests/claim` với mã theo dõi; mã mất thì không có cách tra cứu qua số điện thoại.
 - Đừng reset dữ liệu chỉ để một tài khoản đăng nhập được: kiểm tra mật khẩu `SEED_PASSWORD` trước.
 
+## 1.1. Tài khoản thủ kho theo danh sách 27 kho demo
+
+Mỗi tài khoản chỉ nhận quyền `WAREHOUSE_STAFF` tại kho ở cùng dòng. Mật khẩu lấy từ `SEED_PASSWORD` của môi trường demo. Bảng này mô tả cấu hình seed. Kiểm tra kết quả workflow để biết máy chủ đã nạp hay chưa.
+
+| Tài khoản | Kho phụ trách |
+| --- | --- |
+| `khohcm1` | Kho trung tâm A |
+| `khodanang1` | Kho B |
+| `khohcm` | Kho phân phối TP. Hồ Chí Minh |
+| `khohn` | Kho vùng Đồng bằng sông Hồng |
+| `khotb` | Kho vùng Tây Bắc |
+| `khotnt` | Kho vùng Thanh – Nghệ – Tĩnh |
+| `khoqbh` | Kho vùng Quảng Bình – Huế |
+| `khodanang2` | Kho vùng Đà Nẵng – Quảng Ngãi |
+| `khoquynhon1` | Kho vùng Quy Nhơn |
+| `khohcm2` | Kho vùng Đông Nam Bộ |
+| `khoct` | Kho vùng Đồng bằng sông Cửu Long |
+| `khodanang` | Kho demo Đà Nẵng |
+| `khoqb` | Kho demo Quảng Bình |
+| `khoht` | Kho demo Hà Tĩnh |
+| `khoqng` | Kho demo Quảng Ngãi |
+| `khoquynhon` | Kho demo Quy Nhơn |
+| `khohue` | Kho demo Huế |
+| `khohg` | Kho demo Hà Giang |
+| `khodb` | Kho demo Điện Biên |
+| `khoqn` | Kho demo Quảng Ninh |
+| `khohp` | Kho demo Hải Phòng |
+| `khoth` | Kho demo Thanh Hóa |
+| `khopy` | Kho demo Phú Yên |
+| `khokh` | Kho demo Khánh Hòa |
+| `khogl` | Kho demo Gia Lai |
+| `khold` | Kho demo Lâm Đồng |
+| `khoag` | Kho demo An Giang |
+
+Kho trung tâm A và Kho B được đặt tên tài khoản theo tọa độ tại TP.HCM và Đà Nẵng. Kho vùng Đồng bằng sông Hồng đặt tại Hà Nội. Kho vùng Đông Nam Bộ dùng địa điểm mẫu TP.HCM. Chưa có kho riêng cho Đồng Nai hay Quảng Trị.
+
 # 2. Chuẩn bị trước giờ demo
 
 1. **Reset dữ liệu sáng ngày demo** (thời gian tiếp nhận của SOS tính từ lúc seed; mỗi mã SOS chỉ dùng được một lần): trên máy chủ `bash backend/scripts/deploy/reset-demo-data --reset`.

@@ -4,6 +4,7 @@ import pg from 'pg';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { seedMode } from './seed-mode.mjs';
+import { seedWarehouseStaff } from './warehouse-staff.mjs';
 
 const { Client } = pg;
 if (process.env.NODE_ENV === 'production') {
@@ -139,10 +140,16 @@ async function runTransaction(client, sql) {
   }
 }
 
+const staffOnly = process.argv[2] === '--warehouse-staff';
+const operation = process.argv[3];
+if (process.argv.length > 2 && (!staffOnly || !['preview', 'apply'].includes(operation) || process.argv.length !== 4)) {
+  throw new Error('Use seed.mjs [--warehouse-staff preview|apply].');
+}
 const clients = new Map();
 try {
   let hasData = false;
   for (const [service, user, passwordKey, database] of services) {
+    if (staffOnly && service === 'response') continue;
     const client = new Client({
       host: process.env.PGHOST ?? 'postgres',
       port: Number(process.env.PGPORT ?? 5432),
@@ -153,9 +160,22 @@ try {
     });
     clients.set(service, client);
     await client.connect();
-    hasData = await hasApplicationData(client) || hasData;
+    if (!staffOnly) hasData = await hasApplicationData(client) || hasData;
   }
 
+  if (staffOnly) {
+    const preview = operation === 'preview';
+    const result = await seedWarehouseStaff(clients.get('identity'), clients.get('logistics'),
+      preview ? null : await createPasswordHash(), { strict: true, preview });
+    process.stdout.write('Warehouse staff ' + operation + ': ' + JSON.stringify(result) + '\n');
+  } else {
+    await seedAll(hasData);
+  }
+} finally {
+  await Promise.all([...clients.values()].map((client) => client.end()));
+}
+
+async function seedAll(hasData) {
   if (seedMode(hasData) === 'full') {
     passwordHash = await createPasswordHash();
     for (const [service] of services) {
@@ -219,7 +239,8 @@ try {
   await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-central-team-leaders-identity.sql'));
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-central-demo-response.sql'));
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-central-demo-logistics.sql'));
-  await runTransaction(clients.get('identity'), prepareSql('identity', 'seed-warehouse-staff.sql'));
+  const staff = await seedWarehouseStaff(clients.get('identity'), clients.get('logistics'), passwordHash);
+  process.stdout.write('Warehouse demo accounts: ' + JSON.stringify(staff) + '\n');
   process.stdout.write('Ensured central Vietnam dispatch demo data.\n');
   await runTransaction(clients.get('logistics'), prepareSql('logistics', 'seed-goods-catalog-logistics.sql'));
   process.stdout.write('Ensured the wider relief goods catalog and its demo stock.\n');
@@ -246,6 +267,4 @@ try {
   process.stdout.write('Gave every seeded team every skill.\n');
   await runTransaction(clients.get('response'), prepareSql('response', 'seed-team-contacts-response.sql'));
   process.stdout.write('Gave seeded teams demo phones and vehicle plates where missing.\n');
-} finally {
-  await Promise.all([...clients.values()].map((client) => client.end()));
 }

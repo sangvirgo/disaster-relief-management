@@ -1,5 +1,13 @@
 # Reliva Deployment Runbook (AWS single host, Docker Compose, GitHub Actions)
 
+## Add warehouse accounts on the Reliva demo host
+
+Use **Actions → seed-warehouse-staff → Run workflow** on `main`. The default `preview` checks the [27 reviewed warehouse assignments](../TEST_ACCOUNTS.md) without writing. Choose `apply` to preview again and create missing accounts only. The exact single-line main commit message `ops: preview and seed 27 Reliva demo warehouse accounts` also requests this operation after that commit's successful ci-cd push run. Ordinary deploys do not run it. The host, deployed revision, release lock and production environment checks still apply.
+
+The existing Compose seed job runs only the warehouse command. It checks active warehouse IDs and names in Logistics and all matching users and grants in Identity. A missing, renamed or extra active warehouse, a conflicting account, or a revoked assignment stops the strict batch. Existing valid warehouse staff remain unchanged. Check the aggregate preview and apply counts. The job uses the demo host's `SEED_PASSWORD` and never accepts a password in workflow inputs. Never use shared demo credentials for real operations. No reset, migration, object deletion or API restart is needed for this command.
+
+To adapt the roster, review the explicit ID mapping in `backend/scripts/db/warehouse-staff.mjs` and update the roster size, tests and account guide together. Never reuse a username for a different warehouse.
+
 | Attribute | Value |
 |---|---|
 | Status | **Implemented and exercised on the real host.** A successful deployment and a pre-migration rollback have run; migration-failure rollback and database restore drills remain open. Written 2026-11-22 and updated 2026-12-01. |

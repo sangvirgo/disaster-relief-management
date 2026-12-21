@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Add only the reviewed synthetic warehouse staff roster, under the deployment lock.
+set -euo pipefail
+umask 077
+source "$(dirname -- "$0")/../dev/lib.sh"
+require_env_file
+release=${1:-}
+mode=${2:-}
+[[ "$release" =~ ^[a-f0-9]{40}$ && ( "$mode" == preview || "$mode" == apply ) ]] || exit 2
+exec 9>/var/lib/c48/release.lock
+flock -n 9 || { echo 'Another release is in progress.' >&2; exit 1; }
+[[ "$(git -C "$ROOT" rev-parse HEAD)" == "$release" ]] &&
+  grep -Fxq "C48_IMAGE_TAG=$release" "$ROOT/backend/.env" ||
+  { echo 'Release mismatch. Deploy this revision before seeding.' >&2; exit 1; }
+
+# Use the existing demo seed job and the running release's image. No other service is started.
+staff_job() {
+  NODE_ENV=development main_compose --profile seed run --rm -T --no-deps --pull never seed \
+    node scripts/db/seed.mjs --warehouse-staff "$1" </dev/null
+}
+staff_job preview
+if [[ "$mode" == apply ]]; then
+  staff_job apply
+fi
