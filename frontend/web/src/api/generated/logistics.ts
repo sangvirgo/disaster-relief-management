@@ -10673,11 +10673,20 @@ export interface operations {
                             created_at?: string;
                             /** Format: date-time */
                             updated_at?: string;
+                            dispatched_at?: string | null;
+                            received_at?: string | null;
                             /** Format: uuid */
                             created_by?: string;
                             issued_by?: string | null;
                             dispatched_by?: string | null;
                             received_by?: string | null;
+                            events?: {
+                                action: string;
+                                status?: string | null;
+                                reason?: string | null;
+                                /** Format: date-time */
+                                created_at: string;
+                            }[];
                             lines: {
                                 /** Format: uuid */
                                 id?: string;
@@ -10800,11 +10809,20 @@ export interface operations {
                         created_at?: string;
                         /** Format: date-time */
                         updated_at?: string;
+                        dispatched_at?: string | null;
+                        received_at?: string | null;
                         /** Format: uuid */
                         created_by?: string;
                         issued_by?: string | null;
                         dispatched_by?: string | null;
                         received_by?: string | null;
+                        events?: {
+                            action: string;
+                            status?: string | null;
+                            reason?: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                        }[];
                         lines: {
                             /** Format: uuid */
                             id?: string;
@@ -10900,11 +10918,20 @@ export interface operations {
                         created_at?: string;
                         /** Format: date-time */
                         updated_at?: string;
+                        dispatched_at?: string | null;
+                        received_at?: string | null;
                         /** Format: uuid */
                         created_by?: string;
                         issued_by?: string | null;
                         dispatched_by?: string | null;
                         received_by?: string | null;
+                        events?: {
+                            action: string;
+                            status?: string | null;
+                            reason?: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                        }[];
                         lines: {
                             /** Format: uuid */
                             id?: string;
@@ -11036,11 +11063,20 @@ export interface operations {
                         created_at?: string;
                         /** Format: date-time */
                         updated_at?: string;
+                        dispatched_at?: string | null;
+                        received_at?: string | null;
                         /** Format: uuid */
                         created_by?: string;
                         issued_by?: string | null;
                         dispatched_by?: string | null;
                         received_by?: string | null;
+                        events?: {
+                            action: string;
+                            status?: string | null;
+                            reason?: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                        }[];
                         lines: {
                             /** Format: uuid */
                             id?: string;

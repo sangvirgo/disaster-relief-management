@@ -14,6 +14,12 @@ export interface Line {
   damaged_quantity: string | null;
   lost_quantity: string | null;
 }
+export interface TransferEvent {
+  action: string;
+  status: string | null;
+  reason: string | null;
+  created_at: string;
+}
 export interface Transfer {
   id: string;
   code: string;
@@ -30,6 +36,11 @@ export interface Transfer {
   contact: string | null;
   reference: string | null;
   reason: string | null;
+  created_at?: Date | string;
+  updated_at?: Date | string;
+  dispatched_at?: string | null;
+  received_at?: string | null;
+  events?: TransferEvent[];
   lines: Line[];
   issued_by: string | null;
   dispatched_by: string | null;

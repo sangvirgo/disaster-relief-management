@@ -82,7 +82,7 @@ export function TransportProvider({ children }: React.PropsWithChildren) {
     void refreshCount();
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') void refreshCount();
-    }, 15000);
+    }, 5000);
     return () => { clearInterval(timer); requests.value++; };
   }, [owner, refreshCount]);
 

@@ -63,6 +63,59 @@ export function initialCount(
   const observed = pickup ? line.team_quantity : null;
   return String(Number(observed ?? line.issued_quantity ?? line.quantity));
 }
+export type TransferEvent = {
+  action: string;
+  status: string | null;
+  reason: string | null;
+  created_at: string;
+};
+export const TRANSFER_UPDATED_STORAGE_KEY = 'c48:transfer-updated';
+export function announceTransferUpdate() {
+  window.dispatchEvent(new Event('transfer-updated'));
+  try {
+    localStorage.setItem(TRANSFER_UPDATED_STORAGE_KEY, `${Date.now()}:${Math.random()}`);
+  } catch {
+    /* Regular server polling remains active. */
+  }
+}
+export function eventLabel(event: TransferEvent): string {
+  switch (event.action) {
+    case 'TRANSFER_CREATE':
+      return 'Tạo phiếu điều chuyển';
+    case 'TRANSFER_SOURCE':
+      return 'Chọn kho nguồn hỗ trợ';
+    case 'TRANSFER_SPLIT':
+      return 'Tách phiếu theo nhiều kho nguồn';
+    case 'TRANSFER_DECLINE':
+      return 'Kho nguồn từ chối hỗ trợ';
+    case 'TRANSFER_ISSUE':
+      return 'Kho nguồn lập phiếu & giữ hàng';
+    case 'TRANSFER_ASSIGN':
+      return 'Phân công đơn vị vận chuyển';
+    case 'TRANSFER_ACCEPT':
+      return 'Đội vận chuyển nhận nhiệm vụ';
+    case 'TRANSFER_REJECT':
+      return 'Đội vận chuyển từ chối nhiệm vụ';
+    case 'TRANSFER_PICKUP':
+      return event.status === 'ACCEPTED'
+        ? 'Đội báo chênh lệch kiểm đếm tại kho xuất'
+        : 'Đội đã kiểm đếm nhận hàng tại kho xuất';
+    case 'TRANSFER_DISPATCH':
+      return 'Xuất kho';
+    case 'TRANSFER_ARRIVE':
+      return 'Đội đã đến kho nhận';
+    case 'TRANSFER_RECEIVE':
+      return event.status === 'DISCREPANCY'
+        ? 'Nhập kho (ghi nhận chênh lệch)'
+        : 'Nhập kho';
+    case 'TRANSFER_RESOLVE':
+      return 'Hoàn tất đối soát chênh lệch';
+    case 'TRANSFER_CANCEL':
+      return 'Hủy phiếu điều chuyển';
+    default:
+      return event.status && states[event.status] ? states[event.status] : 'Cập nhật phiếu';
+  }
+}
 export type Transfer = {
   group_code?: string;
   split_count?: number;
@@ -81,7 +134,11 @@ export type Transfer = {
   note?: string;
   reason?: string;
   reference?: string;
+  created_at?: string;
   updated_at: string;
+  dispatched_at?: string | null;
+  received_at?: string | null;
+  events?: TransferEvent[];
   actions: string[];
   lines: Line[];
 };

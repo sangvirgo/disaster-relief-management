@@ -726,7 +726,11 @@ const transferView = object({
   destination_warehouse_id: id, destination_name: text, source_warehouse_id: transferNullable(id), source_name: transferNullable(text),
   team_id: transferNullable(id), team: transferNullable(transferTeam), contact: transferNullable(text),
   carrier_name: transferNullable(text), reference: transferNullable(text), note: transferNullable(text), reason: transferNullable(text),
-  created_at: dateTime, updated_at: dateTime, created_by: id, issued_by: transferNullable(id), dispatched_by: transferNullable(id), received_by: transferNullable(id),
+  created_at: dateTime, updated_at: dateTime, dispatched_at: transferNullable(dateTime), received_at: transferNullable(dateTime),
+  created_by: id, issued_by: transferNullable(id), dispatched_by: transferNullable(id), received_by: transferNullable(id),
+  events: array(object({
+    action: text, status: transferNullable(text), reason: transferNullable(text), created_at: dateTime,
+  }, ['action', 'created_at'])),
   lines: array(object({
     id, transfer_id: id, item_id: id, item_name: text, unit_code: text, unit_name: text, unit_scale: integer(), quantity,
     issued_quantity: transferNullable(quantity), team_quantity: transferNullable(quantity), received_quantity: transferNullable(quantity),

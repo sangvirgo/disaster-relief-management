@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amount, format, initialCount, quantityDraft, requestQuantityError, states, verbs } from '../src/features/transfers/model.ts';
+import { amount, eventLabel, format, initialCount, quantityDraft, requestQuantityError, states, verbs } from '../src/features/transfers/model.ts';
 
 test('quantity editing rejects text and validates the complete number at item precision', () => {
   for (const draft of ['3a', '3e1', '-3', '3,1.2', 'ba']) assert.equal(quantityDraft('3', draft), '3');
@@ -43,4 +43,7 @@ test('explicit zero counts and missing counts remain distinct', () => {
 test('labels cover each transfer state and role action', () => {
   for (const key of ['REQUESTED','SELECTED','RESERVED','ASSIGNED','ACCEPTED','PICKED_UP','IN_TRANSIT','ARRIVED','RECEIVED','DISCREPANCY','RECONCILED','CANCELLED']) assert.ok(states[key]);
   for (const key of ['source','decline','issue','assign','accept','reject','pickup','dispatch','arrive','receive','resolve','cancel']) assert.ok(verbs[key]);
+  assert.equal(eventLabel({ action: 'TRANSFER_CREATE', status: 'REQUESTED', reason: null, created_at: '2026-12-21T15:00:00.000Z' }), 'Tạo phiếu điều chuyển');
+  assert.equal(eventLabel({ action: 'TRANSFER_DISPATCH', status: 'IN_TRANSIT', reason: null, created_at: '2026-12-21T15:30:00.000Z' }), 'Xuất kho');
+  assert.equal(eventLabel({ action: 'TRANSFER_RECEIVE', status: 'RECEIVED', reason: null, created_at: '2026-12-21T15:48:45.000Z' }), 'Nhập kho');
 });

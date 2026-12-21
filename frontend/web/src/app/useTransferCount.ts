@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { TRANSFER_UPDATED_STORAGE_KEY } from '../features/transfers/model';
 
 export function useTransferCount(userId: string | null) {
   const [count,setCount] = useState(0);
@@ -20,15 +21,22 @@ export function useTransferCount(userId: string | null) {
         if (queued) { queued=false; void refresh(); }
       }
     };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TRANSFER_UPDATED_STORAGE_KEY) void refresh();
+    };
     void refresh();
-    const timer=window.setInterval(refresh,15000);
+    const timer=window.setInterval(refresh,5000);
     document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('focus',refresh);
     window.addEventListener('transfer-updated',refresh);
+    window.addEventListener('storage',onStorage);
     return () => {
       live=false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('focus',refresh);
       window.removeEventListener('transfer-updated',refresh);
+      window.removeEventListener('storage',onStorage);
     };
   },[userId]);
   return count;

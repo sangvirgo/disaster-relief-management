@@ -75,6 +75,13 @@ export interface DonationDisputeResolution {
 
 export type CarrierAction = 'accept' | 'reject' | 'pickup' | 'arrive';
 
+export interface TransferEvent {
+  action: string;
+  status: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
 export interface TransferSlip {
   id: string;
   group_code: string;
@@ -88,6 +95,11 @@ export interface TransferSlip {
   destination_name: string;
   status: string;
   reason: string | null;
+  created_at?: string;
+  updated_at?: string;
+  dispatched_at?: string | null;
+  received_at?: string | null;
+  events?: TransferEvent[];
   can_reveal: 'PICKUP' | 'RECEIPT' | null;
   actions: string[];
   lines: {

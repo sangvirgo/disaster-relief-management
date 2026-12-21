@@ -310,6 +310,99 @@ dialog.record-detail-dialog.tr-dialog {
 .tr-form [role='alert'] {
   color: var(--danger, #ac241e);
 }
+.tr-milestones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #dae4ef);
+  background: var(--surface-subtle, #f8fafc);
+}
+.tr-milestones > div {
+  min-width: 0;
+}
+.tr-milestones dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #475569);
+  margin-bottom: 3px;
+}
+.tr-milestones dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary, #0f172a);
+  overflow-wrap: anywhere;
+}
+.tr-milestones dd.tr-milestone-pending {
+  font-weight: 500;
+  color: var(--color-text-muted, #64748b);
+}
+.tr-timeline {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #dae4ef);
+}
+.tr-timeline h4 {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #0f172a);
+}
+.tr-timeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--line, #dae4ef);
+  display: grid;
+  gap: 10px;
+}
+.tr-timeline li {
+  position: relative;
+}
+.tr-timeline li::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary, #2563eb);
+  box-shadow: 0 0 0 3px var(--surface, #fff);
+}
+.tr-timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.tr-timeline__head strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary, #0f172a);
+}
+.tr-timeline__head time {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary, #475569);
+}
+.tr-timeline__reason {
+  margin: 3px 0 0;
+  font-size: 0.825rem;
+  color: var(--color-text-secondary, #475569);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 520px) {
+  .tr-milestones {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
 @media (max-width: 640px) {
 
   .tr-row {

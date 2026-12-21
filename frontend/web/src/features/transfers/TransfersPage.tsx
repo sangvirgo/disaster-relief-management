@@ -14,11 +14,14 @@ import { itemUnitName } from '../../i18n/units';
 import { timeLabel } from '../../i18n/labels';
 import {
   amount,
+  announceTransferUpdate,
+  eventLabel,
   quantityDraft,
   requestQuantityError,
   format,
   initialCount,
   states,
+  TRANSFER_UPDATED_STORAGE_KEY,
   verbs,
   type Transfer,
   type Source,
@@ -67,6 +70,7 @@ export default function TransfersPage({ user }: { user: Me }) {
 
   const [problem, setProblem] = useState('');
   const sending = useRef(false);
+  const lastQueryKey = useRef('');
   const refresh = () => reload((x) => x + 1);
   function markSeen(slip: Transfer) {
     if (!slip.unread) return;
@@ -84,7 +88,7 @@ export default function TransfersPage({ user }: { user: Me }) {
               ),
             }
         );
-        window.dispatchEvent(new Event('transfer-updated'));
+        announceTransferUpdate();
       })
       .catch(() => {
         setNotice('Chưa lưu được trạng thái đã xem. Bạn vẫn có thể xử lý phiếu.');
@@ -96,17 +100,32 @@ export default function TransfersPage({ user }: { user: Me }) {
     if (cursor) params.set('cursor', cursor);
     if (query) params.set('q', query);
     if (status) params.set('status', status);
-    setData(undefined);
+    const queryKey = user.id + '?' + params.toString();
+    if (lastQueryKey.current !== queryKey) {
+      lastQueryKey.current = queryKey;
+      setData(undefined);
+    }
     setError('');
     let refreshing = false;
     const load = () => {
-      if (refreshing) return;
+      if (!live || refreshing) return;
       refreshing = true;
       void api<Page>('logistics', '/transfers?' + params)
         .then((p) => {
-          if (live) {
-            setData(p);
-            setError('');
+          if (!live) return;
+          setData(p);
+          setError('');
+          if (!sending.current) {
+            setSelected((current) => {
+              if (!current) return current;
+              const updated = p.items.find((row) => row.id === current.id);
+              if (!updated) return current;
+              const changed =
+                updated.version !== current.version ||
+                (updated.events?.length ?? 0) !== (current.events?.length ?? 0) ||
+                updated.unread !== current.unread;
+              return changed ? updated : current;
+            });
           }
         })
         .catch((e) => {
@@ -125,16 +144,53 @@ export default function TransfersPage({ user }: { user: Me }) {
     };
     load();
     const tick = () => {
-      if (document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) load();
+      if (document.visibilityState === 'visible') load();
     };
-    const timer = window.setInterval(tick, 15000);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TRANSFER_UPDATED_STORAGE_KEY && document.visibilityState === 'visible') load();
+    };
+    const timer = window.setInterval(tick, 5000);
     document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    window.addEventListener('transfer-updated', tick);
+    window.addEventListener('storage', onStorage);
     return () => {
       live = false;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+      window.removeEventListener('transfer-updated', tick);
+      window.removeEventListener('storage', onStorage);
     };
   }, [cursor, status, query, revision, user]);
+
+  useEffect(() => {
+    if (!selected) return;
+    let live = true;
+    const id = selected.id;
+    const refreshDetail = () => {
+      if (!live || document.visibilityState !== 'visible' || sending.current) return;
+      void api<Transfer>('logistics', '/transfers/' + id)
+        .then((fresh) => {
+          if (!live || sending.current) return;
+          setSelected((current) => {
+            if (!current || current.id !== id) return current;
+            const changed =
+              fresh.version !== current.version ||
+              (fresh.events?.length ?? 0) !== (current.events?.length ?? 0);
+            return changed ? fresh : current;
+          });
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refreshDetail, 5000);
+    window.addEventListener('focus', refreshDetail);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshDetail);
+    };
+  }, [selected?.id]);
   function close() {
     if (sending.current) return;
     setSelected(undefined);
@@ -158,7 +214,7 @@ export default function TransfersPage({ user }: { user: Me }) {
               idempotencyKey: newCommandKey(),
             })
           : await sendRetryableCommand<Transfer>(user.id + path, 'logistics', path, body);
-      window.dispatchEvent(new Event('transfer-updated'));
+      announceTransferUpdate();
       setNotice(
         action === 'source' && (t.split_count ?? 0) > 1
           ? 'Đã phân bổ cho ' + t.split_count + ' kho · Nhóm ' + (t.group_code || t.code)
@@ -187,7 +243,7 @@ export default function TransfersPage({ user }: { user: Me }) {
             ? 'Phiếu không còn trong danh sách của bạn. Hãy kiểm tra lại phân công.'
             : 'Phiếu đã thay đổi ở nơi khác. Hãy mở lại phiếu để xem thông tin mới.'
         );
-        window.dispatchEvent(new Event('transfer-updated'));
+        announceTransferUpdate();
       } else {
         if (
           (action === 'pickup' || action === 'receive') &&
@@ -618,6 +674,24 @@ function Detail({ slip: t, save, busy }: { slip: Transfer; save: Save; busy: boo
         </div>
         <HandoverReveal key={t.id + ':' + t.version} slip={t} busy={busy} />
       </div>
+      <dl className="tr-milestones" aria-label="Các mốc thời gian chính">
+        <div>
+          <dt>Tạo phiếu</dt>
+          <dd>{t.created_at ? timeLabel(t.created_at) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Xuất kho</dt>
+          <dd className={t.dispatched_at ? undefined : 'tr-milestone-pending'}>
+            {t.dispatched_at ? timeLabel(t.dispatched_at) : 'Chưa xuất kho'}
+          </dd>
+        </div>
+        <div>
+          <dt>Nhập kho</dt>
+          <dd className={t.received_at ? undefined : 'tr-milestone-pending'}>
+            {t.received_at ? timeLabel(t.received_at) : 'Chưa nhập kho'}
+          </dd>
+        </div>
+      </dl>
       <form
         key={action}
         onChange={() => setError('')}
@@ -887,6 +961,22 @@ function Detail({ slip: t, save, busy }: { slip: Transfer; save: Save; busy: boo
           ))}
         </div>
       </form>
+      {t.events && t.events.length > 0 && (
+        <section className="tr-timeline" aria-label="Lịch sử xử lý phiếu">
+          <h4>Lịch sử xử lý phiếu</h4>
+          <ol>
+            {t.events.map((ev, index) => (
+              <li key={ev.action + ':' + ev.created_at + ':' + index}>
+                <div className="tr-timeline__head">
+                  <strong>{eventLabel(ev)}</strong>
+                  <time dateTime={ev.created_at}>{timeLabel(ev.created_at)}</time>
+                </div>
+                {ev.reason && <p className="tr-timeline__reason">{ev.reason}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </>
   );
 }

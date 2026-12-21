@@ -9,7 +9,7 @@ import { requireIdempotencyKey } from '@c48/technical/http/response-headers';
 import { LogisticsSessionService } from '../auth/logistics-session.service';
 import { quantityUnits } from '../common/quantity';
 import { actions, actorScope, count, invalid, reconcile, type Scope, type Transfer } from './transfer-rules';
-import { readLines, writeMovement } from './transfer-ledger';
+import { readEvents, readLines, writeMovement } from './transfer-ledger';
 import { TransferRoutingService } from './transfer-routing.service';
 import { RequestTransferDto, TransferCommandDto, TransferQueryDto } from './transfers.dto';
 import { checkHandover, handoverError, revealHandover, revealStage, transferRequestHash, transitionHandover } from './transfer-handover';
@@ -118,17 +118,24 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
     const rows = (await this.db.query(
       `SELECT t.*, ${unread('$9')} AS unread FROM (${select} WHERE ${visible}
       AND ($5::text IS NULL OR t.status=$5) AND ($6::text IS NULL OR t.code=$6)
-      AND ($7::uuid IS NULL OR (t.created_at,t.id)<(SELECT created_at,id FROM stock_transfer WHERE id=$7))
-      ORDER BY t.created_at DESC,t.id DESC LIMIT $8) t ORDER BY t.created_at DESC,t.id DESC`,
+      AND ($7::uuid IS NULL OR (t.updated_at,t.id)<(SELECT updated_at,id FROM stock_transfer WHERE id=$7))
+      ORDER BY t.updated_at DESC,t.id DESC LIMIT $8) t ORDER BY t.updated_at DESC,t.id DESC`,
       [...params(s), q.status || null, q.q?.trim().toUpperCase() || null, q.cursor ?? null, limit + 1,s.user],
     )) as Transfer[];
     const more = rows.length > limit;
     if (more) rows.pop();
-    const lines = await readLines(
-      this.db.manager,
-      rows.map((r) => r.id),
-    );
-    return { items: rows.map((r) => view({ ...r, lines: lines.get(r.id)! }, s)), more, ...(more ? { cursor: rows.at(-1)!.id } : {}) };
+    const [lines, timelines] = await Promise.all([
+      readLines(
+        this.db.manager,
+        rows.map((r) => r.id),
+      ),
+      readEvents(this.db.manager, rows),
+    ]);
+    return {
+      items: rows.map((r) => view({ ...r, lines: lines.get(r.id)!, ...timelines.get(r.id) }, s)),
+      more,
+      ...(more ? { cursor: rows.at(-1)!.id } : {}),
+    };
   }
 
   private async load(db: EntityManager, id: string, s: Scope, lock = false) {
@@ -138,6 +145,7 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
     ])) as Transfer[];
     if (!row) throw new AppError('NOT_FOUND', { status: 404 });
     row.lines = (await readLines(db, [id])).get(id)!;
+    if (!lock) Object.assign(row, (await readEvents(db, [row])).get(id));
     return row;
   }
 
@@ -253,6 +261,7 @@ export class TransfersService implements OnModuleInit, OnModuleDestroy {
               row.reason,
             ],
           );
+          Object.assign(row, (await readEvents(db, [row])).get(row.id));
           return { value: view(row, s), status: id ? 200 : 201, resource: { type: 'stock_transfer', id: row.id } };
         },
         replay: async (db, ref, status) => status >= 400 ? {} : view(await this.load(db, ref!.id, s), s),

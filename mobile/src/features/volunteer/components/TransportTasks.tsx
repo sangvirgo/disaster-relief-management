@@ -67,6 +67,11 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Đã hủy",
 };
 
+function formatTransferTime(iso?: string | null): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return "—";
+  return new Date(iso).toLocaleString("vi-VN");
+}
+
 const STATUS_FILTER_OPTIONS = [
   { label: "Tất cả trạng thái", value: "" },
   { label: "Chờ tiếp nhận", value: "ASSIGNED" },
@@ -285,6 +290,7 @@ function SlipSummary({
 function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   const { refreshCount } = useTransportAccess();
   const [page, setPage] = useState<CollectionPage<Slip>>();
+  const [refreshing, setRefreshing] = useState(false);
   const [stack, setStack] = useState<string[]>([]);
   const [revision, reload] = useState(0);
   const [error, setError] = useState("");
@@ -294,6 +300,7 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const lastQueryKey = useRef("");
 
   const cursor = stack.at(-1);
   const nav = useCursorNav(page?.items.length ?? 0, {
@@ -314,31 +321,63 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      setError("");
-      setPage(undefined);
-      LogisticsApi.getTransfers(
-        LIST_PAGE_SIZE,
-        cursor,
-        filter || undefined,
-        statusFilter || undefined,
-      )
-        .then((result) => {
-          if (!live) return;
-          // A user can also hold warehouse or coordination grants.
-          setPage({ ...result, items: result.items.filter((t) => t.team_id === teamId) });
-        })
-        .catch((e) => {
-          if (live) setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
-        });
+      let inFlight = false;
+      const queryKey = JSON.stringify([teamId, cursor ?? "", filter, statusFilter]);
+      const queryChanged = lastQueryKey.current !== queryKey;
+      lastQueryKey.current = queryKey;
+      if (queryChanged) {
+        setPage(undefined);
+      }
+
+      const fetchPage = (silent: boolean) => {
+        if (!live || inFlight) return;
+        inFlight = true;
+        if (!silent) setError("");
+        LogisticsApi.getTransfers(
+          LIST_PAGE_SIZE,
+          cursor,
+          filter || undefined,
+          statusFilter || undefined,
+        )
+          .then((result) => {
+            if (!live) return;
+            // A user can also hold warehouse or coordination grants.
+            const filteredItems = result.items.filter((t) => t.team_id === teamId);
+            setPage({ ...result, items: filteredItems });
+            setError("");
+            if (silent) void refreshCount();
+          })
+          .catch((e) => {
+            if (live && !silent) {
+              setError(getApiErrorMessage(e, "Không tải được phiếu vận chuyển."));
+            }
+          })
+          .finally(() => {
+            inFlight = false;
+            if (live) setRefreshing(false);
+          });
+      };
+
+      fetchPage(false);
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") fetchPage(true);
+      }, 5000);
+      const appStateSub = AppState.addEventListener("change", (state) => {
+        if (state === "active") fetchPage(true);
+      });
+
       return () => {
         live = false;
+        clearInterval(timer);
+        appStateSub.remove();
       };
       // Refresh after a command even when the query stays the same.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cursor, filter, statusFilter, revision, teamId]),
+    }, [cursor, filter, statusFilter, revision, teamId, refreshCount]),
   );
 
   function refresh() {
+    setRefreshing(true);
     reload((v) => v + 1);
     void refreshCount();
   }
@@ -401,7 +440,7 @@ function TransportTasks({ teamId, name }: { teamId: string; name: string }) {
       subtitle={name}
       refreshControl={
         <RefreshControl
-          refreshing={!page && !error && revision > 0}
+          refreshing={refreshing}
           onRefresh={refresh}
           colors={[colors.primary.main]}
         />
@@ -914,6 +953,33 @@ function TaskDetails({ t, done }: { t: Slip; done: (message: string) => void }) 
         </View>
         <ListNav {...nav} />
       </View>
+
+      {(t.created_at || t.dispatched_at || t.received_at) && (
+        <View style={styles.milestoneBox}>
+          <View style={styles.panelHeader}>
+            <Clock size={14} color={colors.primary.main} />
+            <Text style={styles.panelTitle}>MỐC THỜI GIAN</Text>
+          </View>
+          <View style={styles.milestoneList}>
+            <View style={styles.milestoneRow}>
+              <Text style={styles.milestoneLabel}>Tạo phiếu</Text>
+              <Text style={styles.milestoneValue}>{formatTransferTime(t.created_at)}</Text>
+            </View>
+            <View style={styles.milestoneRow}>
+              <Text style={styles.milestoneLabel}>Xuất kho</Text>
+              <Text style={[styles.milestoneValue, !t.dispatched_at && styles.milestonePending]}>
+                {t.dispatched_at ? formatTransferTime(t.dispatched_at) : "Chưa xuất kho"}
+              </Text>
+            </View>
+            <View style={styles.milestoneRow}>
+              <Text style={styles.milestoneLabel}>Nhập kho</Text>
+              <Text style={[styles.milestoneValue, !t.received_at && styles.milestonePending]}>
+                {t.received_at ? formatTransferTime(t.received_at) : "Chưa nhập kho"}
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
 
       {t.can_reveal === "RECEIPT" && !busy && (
         <View style={styles.handoverBox}>
@@ -1499,6 +1565,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.text.secondary,
     maxWidth: 48,
+  },
+  milestoneBox: {
+    backgroundColor: colors.surface.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    padding: 12,
+    gap: 8,
+  },
+  milestoneList: {
+    gap: 6,
+  },
+  milestoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  milestoneLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text.secondary,
+  },
+  milestoneValue: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.text.primary,
+  },
+  milestonePending: {
+    fontWeight: "500",
+    color: colors.text.muted,
   },
   handoverBox: {
     alignItems: "center",

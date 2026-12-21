@@ -1,5 +1,7 @@
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
+import type { EntityManager } from 'typeorm';
 import { actions, actorScope, count, reconcile, type Line, type Transfer } from '../src/transfers/transfer-rules';
+import { readEvents } from '../src/transfers/transfer-ledger';
 
 const destination = actorScope(
   { userId: 'dest', grants: [{ role_code: 'WAREHOUSE_STAFF', scope_type: 'WAREHOUSE', warehouse_id: 'B' }] },
@@ -41,5 +43,27 @@ describe('Transfer boundaries', () => {
     expect(reconcile(l, '0', '500').lost_quantity).toBe('0');
     expect(() => reconcile(l, '500', '1')).toThrow();
     expect(reconcile({ ...l, issued_quantity: '0.3', unit_scale: 3 }, '0.1', '0.2').lost_quantity).toBe('0.000');
+  });
+  it('derives creation, dispatch and receipt timestamps from audit and movement history', async () => {
+    const query = jest
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce([
+        { transfer_id: 't1', action: 'TRANSFER_SOURCE', status: 'SELECTED', reason: null, created_at: '2026-12-21T15:10:00.000Z' },
+        { transfer_id: 't1', action: 'TRANSFER_DISPATCH', status: 'IN_TRANSIT', reason: null, created_at: '2026-12-21T15:30:00.000Z' },
+        { transfer_id: 't1', action: 'TRANSFER_RECEIVE', status: 'RECEIVED', reason: null, created_at: '2026-12-21T15:48:45.000Z' },
+      ])
+      .mockResolvedValueOnce([]);
+    const db = { query } as unknown as EntityManager;
+    const map = await readEvents(db, [{ id: 't1', created_at: '2026-12-21T15:00:00.000Z' }]);
+    const timeline = map.get('t1')!;
+    expect(timeline.dispatched_at).toBe('2026-12-21T15:30:00.000Z');
+    expect(timeline.received_at).toBe('2026-12-21T15:48:45.000Z');
+    expect(timeline.events.map((e) => e.action)).toEqual([
+      'TRANSFER_CREATE',
+      'TRANSFER_SOURCE',
+      'TRANSFER_DISPATCH',
+      'TRANSFER_RECEIVE',
+    ]);
+    expect(timeline.events[0]!.created_at).toBe('2026-12-21T15:00:00.000Z');
   });
 });
