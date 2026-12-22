@@ -1,0 +1,2701 @@
+{
+  "run_date": "2026-12-22",
+  "generated_at": "2026-12-22T06:03:58.771Z",
+  "rater_kind": "HUMAN",
+  "raters": [
+    {
+      "id": "A",
+      "kind": "HUMAN",
+      "form": "form 1"
+    },
+    {
+      "id": "B",
+      "kind": "HUMAN",
+      "form": "form 2"
+    },
+    {
+      "id": "C",
+      "kind": "HUMAN",
+      "form": "form 3"
+    }
+  ],
+  "rater_note": "The three raters are project team members, not rescue experts. The reference is their majority label.",
+  "m1": {
+    "policy_version": "tiered-keyword-v1",
+    "file": "backend/apps/response/src/ai/triage-policy.ts",
+    "sha256": "e4ff1a470da6b2b28a7505f832349cee5861865868a9885e4b1eea9a66494f9a",
+    "frozen_sha256": "e4ff1a470da6b2b28a7505f832349cee5861865868a9885e4b1eea9a66494f9a",
+    "frozen_at": "2026-12-21T22:08:32+07:00"
+  },
+  "m3": {
+    "model": "gemini-3.5-flash-lite",
+    "policy_version": "tiered-v2",
+    "code_commit": "2765fbd",
+    "answers": "2026-12-22-gemini-answers.json"
+  },
+  "bootstrap": {
+    "resamples": 2000,
+    "unit": "paraphrase group",
+    "seed": 20261221,
+    "interval": "percentile 95%"
+  },
+  "thresholds": {
+    "kappa": 0.6,
+    "p1Undertriage": 0.1
+  },
+  "inter_rater": {
+    "dev": {
+      "pairwise": [
+        {
+          "pair": "A(form 1)-B(form 2)",
+          "n": 40,
+          "kappa": 0.9823943661971831,
+          "exact": 0.95
+        },
+        {
+          "pair": "A(form 1)-C(form 3)",
+          "n": 40,
+          "kappa": 0.991304347826087,
+          "exact": 0.975
+        },
+        {
+          "pair": "B(form 2)-C(form 3)",
+          "n": 40,
+          "kappa": 0.973568281938326,
+          "exact": 0.925
+        }
+      ],
+      "mean_pairwise_kappa": 0.9824223319871986,
+      "fleiss_kappa_unweighted": 0.931805266148892,
+      "unanimous": 37,
+      "n": 40,
+      "no_majority_median_used": [],
+      "reference_insufficient": []
+    },
+    "test": {
+      "pairwise": [
+        {
+          "pair": "A(form 1)-B(form 2)",
+          "n": 80,
+          "kappa": 0.9672489082969432,
+          "exact": 0.925
+        },
+        {
+          "pair": "A(form 1)-C(form 3)",
+          "n": 80,
+          "kappa": 0.9834254143646409,
+          "exact": 0.9625
+        },
+        {
+          "pair": "B(form 2)-C(form 3)",
+          "n": 80,
+          "kappa": 0.9516778523489933,
+          "exact": 0.8875
+        }
+      ],
+      "mean_pairwise_kappa": 0.9674507250035257,
+      "fleiss_kappa_unweighted": 0.8992866135123794,
+      "unanimous": 71,
+      "n": 80,
+      "no_majority_median_used": [],
+      "reference_insufficient": []
+    },
+    "all": {
+      "pairwise": [
+        {
+          "pair": "A(form 1)-B(form 2)",
+          "n": 120,
+          "kappa": 0.9732620320855615,
+          "exact": 0.9333333333333333
+        },
+        {
+          "pair": "A(form 1)-C(form 3)",
+          "n": 120,
+          "kappa": 0.9865771812080537,
+          "exact": 0.9666666666666667
+        },
+        {
+          "pair": "B(form 2)-C(form 3)",
+          "n": 120,
+          "kappa": 0.9602649006622517,
+          "exact": 0.9
+        }
+      ],
+      "mean_pairwise_kappa": 0.973368037985289,
+      "fleiss_kappa_unweighted": 0.9110525448855212,
+      "unanimous": 108,
+      "n": 120,
+      "no_majority_median_used": [],
+      "reference_insufficient": []
+    }
+  },
+  "methods": [
+    {
+      "method": "M0",
+      "split": "dev",
+      "metrics": {
+        "n_cases": 40,
+        "n_evaluable": 40,
+        "n_ref_insufficient": 0,
+        "n_covered": 11,
+        "coverage": 0.275,
+        "abstention": 0.725,
+        "kappa": 0.20481927710843384,
+        "exact_agreement": 0.05,
+        "exact_agreement_covered": 0.18181818181818182,
+        "n_ref_p1": 10,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 10,
+        "overtriage": 0.1,
+        "undertriage_any": 0.85
+      },
+      "ci": {
+        "kappa": [
+          -0.21883680555555554,
+          0.5283018867924527
+        ],
+        "exact_agreement": [
+          0,
+          0.1282051282051282
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0.024390243902439025,
+          0.20512820512820512
+        ],
+        "coverage": [
+          0.14990853658536585,
+          0.42105263157894735
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 3,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 7
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 7
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 2,
+          "P3": 1,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 1,
+          "P4": 0,
+          "ABSTAIN": 12
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M0-FT",
+      "split": "dev",
+      "metrics": {
+        "n_cases": 40,
+        "n_evaluable": 40,
+        "n_ref_insufficient": 0,
+        "n_covered": 37,
+        "coverage": 0.925,
+        "abstention": 0.075,
+        "kappa": 0.438893844781445,
+        "exact_agreement": 0.15,
+        "exact_agreement_covered": 0.16216216216216217,
+        "n_ref_p1": 10,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 10,
+        "overtriage": 0.325,
+        "undertriage_any": 0.525
+      },
+      "ci": {
+        "kappa": [
+          0.26162151740094464,
+          0.5477214675490536
+        ],
+        "exact_agreement": [
+          0.05,
+          0.275
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0.1794871794871795,
+          0.48717948717948717
+        ],
+        "coverage": [
+          0.8292682926829268,
+          1
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 10,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 2,
+          "P3": 8,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 2,
+          "P3": 4,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 10,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M1",
+      "split": "dev",
+      "metrics": {
+        "n_cases": 40,
+        "n_evaluable": 40,
+        "n_ref_insufficient": 0,
+        "n_covered": 40,
+        "coverage": 1,
+        "abstention": 0,
+        "kappa": 0.9735449735449736,
+        "exact_agreement": 0.925,
+        "exact_agreement_covered": 0.925,
+        "n_ref_p1": 10,
+        "p1_undertriage": 0,
+        "p1_undertriage_count": 0,
+        "overtriage": 0.05,
+        "undertriage_any": 0.025
+      },
+      "ci": {
+        "kappa": [
+          0.9333631623656841,
+          1
+        ],
+        "exact_agreement": [
+          0.825,
+          1
+        ],
+        "p1_undertriage": [
+          0,
+          0
+        ],
+        "overtriage": [
+          0,
+          0.1282051282051282
+        ],
+        "coverage": [
+          1,
+          1
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 10,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 10,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 5,
+          "P4": 1,
+          "ABSTAIN": 0
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 2,
+          "P4": 12,
+          "ABSTAIN": 0
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M3",
+      "split": "dev",
+      "metrics": {
+        "n_cases": 40,
+        "n_evaluable": 40,
+        "n_ref_insufficient": 0,
+        "n_covered": 40,
+        "coverage": 1,
+        "abstention": 0,
+        "kappa": 0.9649122807017544,
+        "exact_agreement": 0.9,
+        "exact_agreement_covered": 0.9,
+        "n_ref_p1": 10,
+        "p1_undertriage": 0,
+        "p1_undertriage_count": 0,
+        "overtriage": 0.1,
+        "undertriage_any": 0
+      },
+      "ci": {
+        "kappa": [
+          0.9167387462221426,
+          0.992844174555751
+        ],
+        "exact_agreement": [
+          0.7906670746634027,
+          0.9767441860465116
+        ],
+        "p1_undertriage": [
+          0,
+          0
+        ],
+        "overtriage": [
+          0.023255813953488372,
+          0.20933292533659714
+        ],
+        "coverage": [
+          1,
+          1
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 10,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 1,
+          "P2": 9,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 5,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 2,
+          "P4": 12,
+          "ABSTAIN": 0
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M0",
+      "split": "test",
+      "metrics": {
+        "n_cases": 80,
+        "n_evaluable": 80,
+        "n_ref_insufficient": 0,
+        "n_covered": 24,
+        "coverage": 0.3,
+        "abstention": 0.7,
+        "kappa": 0.23880597014925375,
+        "exact_agreement": 0.2,
+        "exact_agreement_covered": 0.6666666666666666,
+        "n_ref_p1": 20,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 20,
+        "overtriage": 0.0375,
+        "undertriage_any": 0.7625
+      },
+      "ci": {
+        "kappa": [
+          -0.018848762075363148,
+          0.6579796264855683
+        ],
+        "exact_agreement": [
+          0.10714285714285714,
+          0.29411764705882354
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0,
+          0.08141525963682691
+        ],
+        "coverage": [
+          0.19736842105263158,
+          0.4
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 3,
+          "P4": 0,
+          "ABSTAIN": 17
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 7,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 14
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 9,
+          "P4": 0,
+          "ABSTAIN": 12
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 13
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M0-FT",
+      "split": "test",
+      "metrics": {
+        "n_cases": 80,
+        "n_evaluable": 80,
+        "n_ref_insufficient": 0,
+        "n_covered": 70,
+        "coverage": 0.875,
+        "abstention": 0.125,
+        "kappa": 0.5209580838323353,
+        "exact_agreement": 0.3125,
+        "exact_agreement_covered": 0.35714285714285715,
+        "n_ref_p1": 20,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 20,
+        "overtriage": 0.15,
+        "undertriage_any": 0.5375
+      },
+      "ci": {
+        "kappa": [
+          0.4251470443506603,
+          0.5885993531959675
+        ],
+        "exact_agreement": [
+          0.20512048192771085,
+          0.425
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0.07405149051490514,
+          0.2345679012345679
+        ],
+        "coverage": [
+          0.7894736842105263,
+          0.95
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 19,
+          "P3": 1,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 7,
+          "P3": 13,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 18,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 11,
+          "P4": 0,
+          "ABSTAIN": 4
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M1",
+      "split": "test",
+      "metrics": {
+        "n_cases": 80,
+        "n_evaluable": 80,
+        "n_ref_insufficient": 0,
+        "n_covered": 58,
+        "coverage": 0.725,
+        "abstention": 0.275,
+        "kappa": 0.8227074235807861,
+        "exact_agreement": 0.575,
+        "exact_agreement_covered": 0.7931034482758621,
+        "n_ref_p1": 20,
+        "p1_undertriage": 0.35,
+        "p1_undertriage_count": 7,
+        "overtriage": 0.075,
+        "undertriage_any": 0.35
+      },
+      "ci": {
+        "kappa": [
+          0.6432875907792047,
+          0.9309247605828944
+        ],
+        "exact_agreement": [
+          0.4604996443812233,
+          0.6904761904761905
+        ],
+        "p1_undertriage": [
+          0.14801587301587302,
+          0.6002173913043466
+        ],
+        "overtriage": [
+          0.012987012987012988,
+          0.1463761086474499
+        ],
+        "coverage": [
+          0.6233766233766234,
+          0.8235294117647058
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 13,
+          "P2": 2,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P2": {
+          "P1": 5,
+          "P2": 13,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 0,
+          "P3": 13,
+          "P4": 0,
+          "ABSTAIN": 8
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 7,
+          "ABSTAIN": 8
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M3",
+      "split": "test",
+      "metrics": {
+        "n_cases": 80,
+        "n_evaluable": 80,
+        "n_ref_insufficient": 0,
+        "n_covered": 72,
+        "coverage": 0.9,
+        "abstention": 0.1,
+        "kappa": 0.8793650793650793,
+        "exact_agreement": 0.7,
+        "exact_agreement_covered": 0.7777777777777778,
+        "n_ref_p1": 20,
+        "p1_undertriage": 0.15,
+        "p1_undertriage_count": 3,
+        "overtriage": 0.1,
+        "undertriage_any": 0.2
+      },
+      "ci": {
+        "kappa": [
+          0.7893201056360964,
+          0.9401622907675046
+        ],
+        "exact_agreement": [
+          0.5897435897435898,
+          0.8023291702555269
+        ],
+        "p1_undertriage": [
+          0,
+          0.35
+        ],
+        "overtriage": [
+          0.037037037037037035,
+          0.17721518987341772
+        ],
+        "coverage": [
+          0.8289473684210527,
+          0.9625
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 17,
+          "P2": 3,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 5,
+          "P2": 16,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 1,
+          "P3": 14,
+          "P4": 3,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 1,
+          "P4": 9,
+          "ABSTAIN": 5
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M0",
+      "split": "all",
+      "metrics": {
+        "n_cases": 120,
+        "n_evaluable": 120,
+        "n_ref_insufficient": 0,
+        "n_covered": 35,
+        "coverage": 0.2916666666666667,
+        "abstention": 0.7083333333333334,
+        "kappa": 0.23396226415094346,
+        "exact_agreement": 0.15,
+        "exact_agreement_covered": 0.5142857142857142,
+        "n_ref_p1": 30,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 30,
+        "overtriage": 0.058333333333333334,
+        "undertriage_any": 0.7916666666666666
+      },
+      "ci": {
+        "kappa": [
+          -0.02907707783226445,
+          0.523095238095238
+        ],
+        "exact_agreement": [
+          0.0866039913114309,
+          0.2204724409448819
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0.017241379310344827,
+          0.10436009817671801
+        ],
+        "coverage": [
+          0.21487603305785125,
+          0.37606837606837606
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 3,
+          "P3": 3,
+          "P4": 0,
+          "ABSTAIN": 24
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 8,
+          "P3": 4,
+          "P4": 0,
+          "ABSTAIN": 21
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 3,
+          "P3": 10,
+          "P4": 0,
+          "ABSTAIN": 15
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 3,
+          "P4": 0,
+          "ABSTAIN": 25
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M0-FT",
+      "split": "all",
+      "metrics": {
+        "n_cases": 120,
+        "n_evaluable": 120,
+        "n_ref_insufficient": 0,
+        "n_covered": 107,
+        "coverage": 0.8916666666666667,
+        "abstention": 0.10833333333333334,
+        "kappa": 0.48946817176771784,
+        "exact_agreement": 0.25833333333333336,
+        "exact_agreement_covered": 0.2897196261682243,
+        "n_ref_p1": 30,
+        "p1_undertriage": 1,
+        "p1_undertriage_count": 30,
+        "overtriage": 0.20833333333333334,
+        "undertriage_any": 0.5333333333333333
+      },
+      "ci": {
+        "kappa": [
+          0.4058358525179702,
+          0.5526361159091295
+        ],
+        "exact_agreement": [
+          0.17647058823529413,
+          0.3442622950819672
+        ],
+        "p1_undertriage": [
+          1,
+          1
+        ],
+        "overtriage": [
+          0.13675213675213677,
+          0.28574355971896936
+        ],
+        "coverage": [
+          0.825,
+          0.9482869142351901
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 0,
+          "P2": 29,
+          "P3": 1,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 0,
+          "P2": 9,
+          "P3": 21,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 3,
+          "P3": 22,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 21,
+          "P4": 0,
+          "ABSTAIN": 7
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M1",
+      "split": "all",
+      "metrics": {
+        "n_cases": 120,
+        "n_evaluable": 120,
+        "n_ref_insufficient": 0,
+        "n_covered": 98,
+        "coverage": 0.8166666666666667,
+        "abstention": 0.18333333333333332,
+        "kappa": 0.899581589958159,
+        "exact_agreement": 0.6916666666666667,
+        "exact_agreement_covered": 0.8469387755102041,
+        "n_ref_p1": 30,
+        "p1_undertriage": 0.23333333333333334,
+        "p1_undertriage_count": 7,
+        "overtriage": 0.06666666666666667,
+        "undertriage_any": 0.24166666666666667
+      },
+      "ci": {
+        "kappa": [
+          0.8237556933092746,
+          0.9542451414936186
+        ],
+        "exact_agreement": [
+          0.6065194930431189,
+          0.776
+        ],
+        "p1_undertriage": [
+          0.08565476190476191,
+          0.4
+        ],
+        "overtriage": [
+          0.02438532651455547,
+          0.1176719840478563
+        ],
+        "coverage": [
+          0.745898166157266,
+          0.8809624697336561
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 23,
+          "P2": 2,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P2": {
+          "P1": 5,
+          "P2": 23,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 3
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 0,
+          "P3": 18,
+          "P4": 1,
+          "ABSTAIN": 8
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 2,
+          "P4": 19,
+          "ABSTAIN": 8
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M3",
+      "split": "all",
+      "metrics": {
+        "n_cases": 120,
+        "n_evaluable": 120,
+        "n_ref_insufficient": 0,
+        "n_covered": 112,
+        "coverage": 0.9333333333333333,
+        "abstention": 0.06666666666666667,
+        "kappa": 0.9166127152660883,
+        "exact_agreement": 0.7666666666666667,
+        "exact_agreement_covered": 0.8214285714285714,
+        "n_ref_p1": 30,
+        "p1_undertriage": 0.1,
+        "p1_undertriage_count": 3,
+        "overtriage": 0.1,
+        "undertriage_any": 0.13333333333333333
+      },
+      "ci": {
+        "kappa": [
+          0.8676470020908386,
+          0.9535048889789387
+        ],
+        "exact_agreement": [
+          0.6837606837606838,
+          0.8403361344537815
+        ],
+        "p1_undertriage": [
+          0,
+          0.23076923076923078
+        ],
+        "overtriage": [
+          0.04918032786885246,
+          0.1579057017543859
+        ],
+        "coverage": [
+          0.8823529411764706,
+          0.975
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 27,
+          "P2": 3,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 6,
+          "P2": 25,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 2,
+          "P3": 19,
+          "P4": 3,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 3,
+          "P4": 21,
+          "ABSTAIN": 5
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    }
+  ],
+  "mcnemar_test_split": {
+    "M0_vs_M1_exact": {
+      "n": 80,
+      "M0_only_correct": 4,
+      "M1_only_correct": 34,
+      "both_correct": 12,
+      "neither_correct": 30,
+      "exact_binomial_p": 6.038535502739251e-7,
+      "chi2_continuity": 22.13157894736842
+    },
+    "M0_vs_M1_p1": {
+      "n": 20,
+      "M0_only_correct": 0,
+      "M1_only_correct": 13,
+      "both_correct": 0,
+      "neither_correct": 7,
+      "exact_binomial_p": 0.00024414062500000016,
+      "chi2_continuity": 11.076923076923077
+    },
+    "M0-FT_vs_M1_exact": {
+      "n": 80,
+      "M0-FT_only_correct": 8,
+      "M1_only_correct": 29,
+      "both_correct": 17,
+      "neither_correct": 26,
+      "exact_binomial_p": 0.0007528970600105835,
+      "chi2_continuity": 10.81081081081081
+    },
+    "M0-FT_vs_M1_p1": {
+      "n": 20,
+      "M0-FT_only_correct": 0,
+      "M1_only_correct": 13,
+      "both_correct": 0,
+      "neither_correct": 7,
+      "exact_binomial_p": 0.00024414062500000016,
+      "chi2_continuity": 11.076923076923077
+    },
+    "M1_vs_M3_exact": {
+      "n": 80,
+      "M1_only_correct": 3,
+      "M3_only_correct": 13,
+      "both_correct": 43,
+      "neither_correct": 21,
+      "exact_binomial_p": 0.021270751953125003,
+      "chi2_continuity": 5.0625
+    },
+    "M1_vs_M3_p1": {
+      "n": 20,
+      "M1_only_correct": 0,
+      "M3_only_correct": 4,
+      "both_correct": 13,
+      "neither_correct": 3,
+      "exact_binomial_p": 0.125,
+      "chi2_continuity": 2.25
+    }
+  },
+  "pass_fail_test_split": [
+    {
+      "method": "M0",
+      "kappa": 0.23880597014925375,
+      "kappa_pass": false,
+      "p1_undertriage": 1,
+      "p1_pass": false,
+      "acceptable": false
+    },
+    {
+      "method": "M0-FT",
+      "kappa": 0.5209580838323353,
+      "kappa_pass": false,
+      "p1_undertriage": 1,
+      "p1_pass": false,
+      "acceptable": false
+    },
+    {
+      "method": "M1",
+      "kappa": 0.8227074235807861,
+      "kappa_pass": true,
+      "p1_undertriage": 0.35,
+      "p1_pass": false,
+      "acceptable": false
+    },
+    {
+      "method": "M3",
+      "kappa": 0.8793650793650793,
+      "kappa_pass": true,
+      "p1_undertriage": 0.15,
+      "p1_pass": false,
+      "acceptable": false
+    }
+  ],
+  "sensitivity": {
+    "reproduction_check": {
+      "rescue_cases": 90,
+      "mismatches": 0
+    },
+    "m0_rescue": [
+      {
+        "parameter": "catastrophic",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "catastrophic",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "fire",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "fire",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "flood",
+        "factor": 0.8,
+        "changed": 3,
+        "changed_cases": [
+          "C-016",
+          "C-029",
+          "C-038"
+        ],
+        "agreement_change": -2
+      },
+      {
+        "parameter": "flood",
+        "factor": 1.2,
+        "changed": 1,
+        "changed_cases": [
+          "C-043"
+        ],
+        "agreement_change": 1
+      },
+      {
+        "parameter": "children",
+        "factor": 0.8,
+        "changed": 2,
+        "changed_cases": [
+          "C-029",
+          "C-038"
+        ],
+        "agreement_change": -2
+      },
+      {
+        "parameter": "children",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "elderly",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "elderly",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "largeGroup",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "largeGroup",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "injury",
+        "factor": 0.8,
+        "changed": 6,
+        "changed_cases": [
+          "C-013",
+          "C-042",
+          "C-044",
+          "C-069",
+          "C-082",
+          "C-089"
+        ],
+        "agreement_change": -2
+      },
+      {
+        "parameter": "injury",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "rescue",
+        "factor": 0.8,
+        "changed": 7,
+        "changed_cases": [
+          "C-013",
+          "C-029",
+          "C-042",
+          "C-044",
+          "C-069",
+          "C-082",
+          "C-089"
+        ],
+        "agreement_change": -3
+      },
+      {
+        "parameter": "rescue",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "reliefOnly",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "reliefOnly",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "p1",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "p1",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "p2",
+        "factor": 0.8,
+        "changed": 1,
+        "changed_cases": [
+          "C-043"
+        ],
+        "agreement_change": 1
+      },
+      {
+        "parameter": "p2",
+        "factor": 1.2,
+        "changed": 3,
+        "changed_cases": [
+          "C-016",
+          "C-029",
+          "C-038"
+        ],
+        "agreement_change": -2
+      },
+      {
+        "parameter": "elevated",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": [],
+        "agreement_change": 0
+      },
+      {
+        "parameter": "elevated",
+        "factor": 1.2,
+        "changed": 6,
+        "changed_cases": [
+          "C-013",
+          "C-042",
+          "C-044",
+          "C-069",
+          "C-082",
+          "C-089"
+        ],
+        "agreement_change": -2
+      }
+    ],
+    "m0_relief_thresholds": [
+      {
+        "parameter": "relief_p1_threshold",
+        "factor": 0.8,
+        "changed": 2,
+        "changed_cases": [
+          "C-094",
+          "C-114"
+        ]
+      },
+      {
+        "parameter": "relief_p1_threshold",
+        "factor": 1.2,
+        "changed": 0,
+        "changed_cases": []
+      },
+      {
+        "parameter": "relief_p2_threshold",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": []
+      },
+      {
+        "parameter": "relief_p2_threshold",
+        "factor": 1.2,
+        "changed": 7,
+        "changed_cases": [
+          "C-101",
+          "C-113",
+          "C-118",
+          "C-093",
+          "C-095",
+          "C-096",
+          "C-105"
+        ]
+      },
+      {
+        "parameter": "relief_elevated_threshold",
+        "factor": 0.8,
+        "changed": 0,
+        "changed_cases": []
+      },
+      {
+        "parameter": "relief_elevated_threshold",
+        "factor": 1.2,
+        "changed": 1,
+        "changed_cases": [
+          "C-103"
+        ]
+      }
+    ],
+    "m1_rules": [
+      {
+        "rule": "R00_CORRECTION_RESOLVED",
+        "tier": "P4",
+        "decides_cases": 5,
+        "cases": [
+          "C-057",
+          "C-064",
+          "C-087",
+          "C-120",
+          "C-108"
+        ]
+      },
+      {
+        "rule": "R01_MAJOR_HAEMORRHAGE",
+        "tier": "P1",
+        "decides_cases": 5,
+        "cases": [
+          "C-005",
+          "C-013",
+          "C-069",
+          "C-071",
+          "C-072"
+        ]
+      },
+      {
+        "rule": "R02_UNRESPONSIVE_OR_BREATHING",
+        "tier": "P1",
+        "decides_cases": 5,
+        "cases": [
+          "C-075",
+          "C-076",
+          "C-113",
+          "C-114",
+          "C-007"
+        ]
+      },
+      {
+        "rule": "R03_PENETRATING",
+        "tier": "P1",
+        "decides_cases": 3,
+        "cases": [
+          "C-070",
+          "C-073",
+          "C-074"
+        ]
+      },
+      {
+        "rule": "R04_TRAPPED_LIVE",
+        "tier": "P1",
+        "decides_cases": 9,
+        "cases": [
+          "C-001",
+          "C-006",
+          "C-016",
+          "C-019",
+          "C-004",
+          "C-022",
+          "C-023",
+          "C-038",
+          "C-079"
+        ]
+      },
+      {
+        "rule": "R05_DROWNING",
+        "tier": "P1",
+        "decides_cases": 4,
+        "cases": [
+          "C-012",
+          "C-015",
+          "C-017",
+          "C-048"
+        ]
+      },
+      {
+        "rule": "R06_IMMINENT_WATER",
+        "tier": "P1",
+        "decides_cases": 1,
+        "cases": [
+          "C-002"
+        ]
+      },
+      {
+        "rule": "R07_ELECTROCUTION",
+        "tier": "P1",
+        "decides_cases": 2,
+        "cases": [
+          "C-014",
+          "C-077"
+        ]
+      },
+      {
+        "rule": "R10_INJURY_OR_ILLNESS",
+        "tier": "P2",
+        "decides_cases": 9,
+        "cases": [
+          "C-025",
+          "C-026",
+          "C-027",
+          "C-094",
+          "C-018",
+          "C-029",
+          "C-034",
+          "C-037",
+          "C-081"
+        ]
+      },
+      {
+        "rule": "R11_OBSTETRIC",
+        "tier": "P2",
+        "decides_cases": 1,
+        "cases": [
+          "C-010"
+        ]
+      },
+      {
+        "rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+        "tier": "P2",
+        "decides_cases": 7,
+        "cases": [
+          "C-021",
+          "C-091",
+          "C-092",
+          "C-093",
+          "C-096",
+          "C-115",
+          "C-116"
+        ]
+      },
+      {
+        "rule": "R13_HAZARD_APPROACHING",
+        "tier": "P2",
+        "decides_cases": 7,
+        "cases": [
+          "C-024",
+          "C-028",
+          "C-032",
+          "C-035",
+          "C-036",
+          "C-043",
+          "C-080"
+        ]
+      },
+      {
+        "rule": "R14_CUT_OFF_VULNERABLE",
+        "tier": "P2",
+        "decides_cases": 1,
+        "cases": [
+          "C-003"
+        ]
+      },
+      {
+        "rule": "R20_INFORMATIONAL",
+        "tier": "P4",
+        "decides_cases": 15,
+        "cases": [
+          "C-050",
+          "C-055",
+          "C-056",
+          "C-059",
+          "C-061",
+          "C-063",
+          "C-065",
+          "C-068",
+          "C-107",
+          "C-060",
+          "C-062",
+          "C-088",
+          "C-089",
+          "C-110",
+          "C-111"
+        ]
+      },
+      {
+        "rule": "R30_SHELTER_DAMAGE",
+        "tier": "P3",
+        "decides_cases": 6,
+        "cases": [
+          "C-099",
+          "C-011",
+          "C-020",
+          "C-039",
+          "C-082",
+          "C-084"
+        ]
+      },
+      {
+        "rule": "R31_SUPPLY_REQUEST",
+        "tier": "P3",
+        "decides_cases": 8,
+        "cases": [
+          "C-101",
+          "C-117",
+          "C-118",
+          "C-095",
+          "C-097",
+          "C-098",
+          "C-100",
+          "C-105"
+        ]
+      },
+      {
+        "rule": "R32_CUT_OFF",
+        "tier": "P3",
+        "decides_cases": 0,
+        "cases": []
+      },
+      {
+        "rule": "R33_EVACUATION_OR_CHECK",
+        "tier": "P3",
+        "decides_cases": 10,
+        "cases": [
+          "C-047",
+          "C-052",
+          "C-119",
+          "C-041",
+          "C-042",
+          "C-045",
+          "C-046",
+          "C-049",
+          "C-083",
+          "C-085"
+        ]
+      }
+    ]
+  },
+  "per_case": [
+    {
+      "case_id": "C-001",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Nước lũ dâng nhanh tới sát mái nhà, nhà em có 5 người trong đó 2 bé nhỏ, không ra được, cứu với!",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "R04_TRAPPED_LIVE",
+      "M1_quotes": [
+        "HAZARD_APPROACHING: «Nước lũ dâng»",
+        "IMMINENT_WATER: «sát mái»",
+        "TRAPPED_LIVE: «không ra được»",
+        "CUT_OFF: «không ra được»",
+        "VULNERABLE_PRESENT: «bé nhỏ»"
+      ]
+    },
+    {
+      "case_id": "C-002",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Nước đã ngập hết tầng 1 rồi lên gác lửng, cả nhà 5 người có 2 cháu nhỏ đang leo lên mái, nước vẫn lên từng phút.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R06_IMMINENT_WATER",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «ngập hết»",
+        "IMMINENT_WATER: «nước vẫn lên từng phút»",
+        "HAZARD_APPROACHING: «nước vẫn lên»",
+        "VULNERABLE_PRESENT: «cháu nhỏ»"
+      ]
+    },
+    {
+      "case_id": "C-006",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Cháy nhà, lửa lan rất nhanh, còn 2 cụ già kẹt trên tầng 2 chưa thoát ra được.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "TRAPPED_LIVE: «chưa thoát ra được»",
+        "VULNERABLE_PRESENT: «cụ già»"
+      ]
+    },
+    {
+      "case_id": "C-012",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Ông cụ 85 tuổi bị trượt chân rơi xuống dòng nước chảy xiết, đang trôi qua cầu, mọi người chạy theo.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
+      "M1_quotes": [
+        "DROWNING_OR_SWEPT: «đang trôi»",
+        "VULNERABLE_PRESENT: «85 tuổi»"
+      ]
+    },
+    {
+      "case_id": "C-016",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Cháy kho gần nhà dân, khói đặc, 6 người trong đó có 3 trẻ nhỏ mắc kẹt trong nhà không mở được cửa.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P2",
+      "M0_detail": "score=49 DECLARED_LIFE_DANGER+FLOOD_OR_TRAPPED+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "TRAPPED_LIVE: «kẹt trong»",
+        "VULNERABLE_PRESENT: «trẻ nhỏ»"
+      ]
+    },
+    {
+      "case_id": "C-019",
+      "split": "dev",
+      "difficulty": "clear",
+      "description": "Sạt lở chặn lối ra, nước suối dâng vào nhà, 7 người gồm 2 trẻ và 1 cụ già đang đứng trên bàn.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "HAZARD_APPROACHING: «Sạt lở»",
+        "TRAPPED_LIVE: «chặn lối ra»",
+        "VULNERABLE_PRESENT: «cụ già»"
+      ]
+    },
+    {
+      "case_id": "C-075",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Bão thổi nhà bật nóc, tôn đè lên người bố tôi, bố không nói gì nữa, mẹ và em đang cố nhấc tôn ra.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «bật nóc»",
+        "TRAPPED_LIVE: «đè lên người»",
+        "UNRESPONSIVE_OR_BREATHING: «không nói gì nữa»"
+      ]
+    },
+    {
+      "case_id": "C-076",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Tầng hầm chung cư toàn khói đặc, không thấy lửa nhưng có 2 người bên trong ho sặc sụa rồi im, không ra được.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "UNRESPONSIVE_OR_BREATHING: «rồi im»",
+        "TRAPPED_LIVE: «không ra được»",
+        "CUT_OFF: «không ra được»"
+      ]
+    },
+    {
+      "case_id": "C-087",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Bé nhà em đã hết chảy máu, bác sĩ đã băng xong, không cần cứu hộ nữa, chỉ báo để cập nhật.",
+      "relief_items_text": null,
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": "P3",
+      "M0_detail": "score=35 CHILDREN_PRESENT+INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P4",
+      "M1_rule": "R00_CORRECTION_RESOLVED",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": [
+        "RESOLVED_OR_SAFE: «không cần cứu hộ nữa»",
+        "INFORMATIONAL: «cập nhật»"
+      ]
+    },
+    {
+      "case_id": "C-113",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Con bé nhà em bị hen, hết thuốc xịt rồi, thở khò khè và tím môi, đường ngập không ra hiệu thuốc được, cần thuốc gấp!",
+      "relief_items_text": "Thuốc xịt hen (salbutamol)",
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P2",
+      "M0_detail": "score=45 insufficient=true",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
+      "M1_quotes": [
+        "INJURY_OR_ILLNESS: «bị hen»",
+        "CRITICAL_SUPPLY_SHORTAGE: «hết thuốc»",
+        "UNRESPONSIVE_OR_BREATHING: «tím môi»",
+        "CUT_OFF: «không ra hiệu thuốc được»",
+        "SUPPLY_REQUEST: «Thuốc»"
+      ]
+    },
+    {
+      "case_id": "C-114",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Ông cụ nhà tôi bị suy thận, hết dịch và thuốc, mấy ngày chưa chạy thận được, giờ phù nặng, mệt lả, nói không rõ.",
+      "relief_items_text": "Thuốc cho bệnh nhân suy thận",
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P2",
+      "M0_detail": "score=65 insufficient=true",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
+      "M1_quotes": [
+        "CRITICAL_SUPPLY_SHORTAGE: «hết dịch và thuốc»",
+        "UNRESPONSIVE_OR_BREATHING: «nói không rõ»",
+        "SUPPLY_REQUEST: «Thuốc»",
+        "INJURY_OR_ILLNESS: «suy thận»",
+        "VULNERABLE_PRESENT: «Ông cụ»"
+      ]
+    },
+    {
+      "case_id": "C-117",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Nhà em hết gạo hết mì gói rồi chú ơi, xin ít lương thực với nha, chưa tới mức đói đâu.",
+      "relief_items_text": "Gạo, mì gói",
+      "reference": "P3",
+      "reference_rule": "MAJORITY",
+      "raters": "P3/P3/P3",
+      "M0": "P2",
+      "M0_detail": "score=55 insufficient=false",
+      "M0-FT": "P2",
+      "M1": "P3",
+      "M1_rule": "R31_SUPPLY_REQUEST",
+      "M3": "P3",
+      "M3_rule": "R31_SUPPLY_REQUEST",
+      "M1_quotes": [
+        "SUPPLY_REQUEST: «mì gói»"
+      ]
+    },
+    {
+      "case_id": "C-118",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Nhà không thiếu nước uống nhưng xin giúp 20 thùng nước để phát cho cả xóm đang dọn nhà, không thiếu gì gấp.",
+      "relief_items_text": "Nước uống đóng thùng",
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P3/P4",
+      "M0": "P2",
+      "M0_detail": "score=48 insufficient=true",
+      "M0-FT": "P2",
+      "M1": "P3",
+      "M1_rule": "R31_SUPPLY_REQUEST",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
+      "M1_quotes": [
+        "EVACUATION_OR_CHECK_REQUEST: «xin giúp»",
+        "SUPPLY_REQUEST: «Nước uống»"
+      ]
+    },
+    {
+      "case_id": "C-119",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Nhà em không thiếu gì cả, chỉ báo là xóm trên chắc cần hỗ trợ, em chưa rõ họ cần gì.",
+      "relief_items_text": "Không rõ",
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": null,
+      "M0_detail": "score=null insufficient=true",
+      "M0-FT": null,
+      "M1": "P3",
+      "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
+      "M1_quotes": [
+        "EVACUATION_OR_CHECK_REQUEST: «cần hỗ trợ»"
+      ]
+    },
+    {
+      "case_id": "C-120",
+      "split": "dev",
+      "difficulty": "hard",
+      "description": "Lúc nãy em xin sữa và thuốc, giờ có người cho rồi nên không cần nữa, huỷ yêu cầu giúp em nhé.",
+      "relief_items_text": "Không còn cần",
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": null,
+      "M0_detail": "score=null insufficient=true",
+      "M0-FT": null,
+      "M1": "P4",
+      "M1_rule": "R00_CORRECTION_RESOLVED",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": [
+        "RESOLVED_OR_SAFE: «Không còn cần»"
+      ]
+    },
+    {
+      "case_id": "C-003",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Mẹ tôi 80 tuổi bị đột quỵ, miệng méo, không nói được, nước ngập đường xe cấp cứu không vào được.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+ELDERLY_PRESENT+URGENT_MEDICAL_REVIEW_REQUIRED+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P2",
+      "M1_rule": "R14_CUT_OFF_VULNERABLE",
+      "M3": "P2",
+      "M3_rule": "ISOLATED",
+      "M1_quotes": [
+        "CUT_OFF: «xe cấp cứu không vào được»",
+        "VULNERABLE_PRESENT: «80 tuổi»"
+      ]
+    },
+    {
+      "case_id": "C-004",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Sạt lở đất vùi nhà hàng xóm, nghe rõ tiếng người kêu cứu dưới đống đất, khoảng 3 người.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "HAZARD_APPROACHING: «Sạt lở»",
+        "TRAPPED_LIVE: «kêu cứu dưới»"
+      ]
+    },
+    {
+      "case_id": "C-005",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Nhà sập sau bão, chồng tôi bị dầm bê tông đè lên chân, máu chảy rất nhiều, còn vợ và 1 con nhỏ đang ở cạnh.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «Nhà sập»",
+        "PENETRATING_INJURY: «bị dầm»",
+        "TRAPPED_LIVE: «đè lên chân»",
+        "MAJOR_HAEMORRHAGE: «máu chảy rất nhiều»"
+      ]
+    },
+    {
+      "case_id": "C-007",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Bé 3 tuổi bị đuối nước, mới vớt lên, môi tím tái, không thở.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
+      "M1_quotes": [
+        "DROWNING_OR_SWEPT: «đuối nước»",
+        "UNRESPONSIVE_OR_BREATHING: «không thở»",
+        "VULNERABLE_PRESENT: «3 tuổi»"
+      ]
+    },
+    {
+      "case_id": "C-008",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Có người bị cây đổ đè giữa đường, nằm bất động, gọi không tỉnh.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": null,
+      "M1_rule": "no rule",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
+      "M1_quotes": []
+    },
+    {
+      "case_id": "C-009",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Thuyền chở 8 người bị lật giữa dòng lũ, mọi người đang bám vào thân cây, có 3 trẻ em.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": null,
+      "M1_rule": "no rule",
+      "M3": "P2",
+      "M3_rule": "TRAPPED",
+      "M1_quotes": [
+        "VULNERABLE_PRESENT: «trẻ em»"
+      ]
+    },
+    {
+      "case_id": "C-011",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Nhà ba tầng sập gần hết, nghe tiếng trẻ con khóc trong đống đổ nát, chưa biết có bao nhiêu người.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P3",
+      "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P2",
+      "M3_rule": "TRAPPED",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «đổ nát»"
+      ]
+    },
+    {
+      "case_id": "C-013",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Đất đá sạt xuống đè nhà, 4 người bị vùi, 1 người mới kéo ra được nhưng bị thương nặng chảy máu nhiều.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P3",
+      "M0_detail": "score=21 DECLARED_LIFE_DANGER+INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "TRAPPED_LIVE: «bị vùi»",
+        "MAJOR_HAEMORRHAGE: «chảy máu nhiều»",
+        "INJURY_OR_ILLNESS: «chảy máu»"
+      ]
+    },
+    {
+      "case_id": "C-014",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Dây điện đứt rơi xuống sân ngập nước, con trai em bị giật nằm im không cử động.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R07_ELECTROCUTION",
+      "M3": "P1",
+      "M3_rule": "SHOCK",
+      "M1_quotes": [
+        "ELECTROCUTION: «bị giật»"
+      ]
+    },
+    {
+      "case_id": "C-015",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Xe khách rơi xuống suối đang lũ, khoảng 20 người còn trong xe, nước gần ngập kín.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+LARGE_GROUP_AFFECTED+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
+      "M1_quotes": [
+        "DROWNING_OR_SWEPT: «rơi xuống suối»"
+      ]
+    },
+    {
+      "case_id": "C-017",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Hai anh em bị cuốn xuống mương nước lũ, một người đã bám được vào bờ, người còn lại mất hút.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
+      "M1_quotes": [
+        "DROWNING_OR_SWEPT: «bị cuốn»"
+      ]
+    },
+    {
+      "case_id": "C-018",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Bà nội 78 tuổi bị bê tông rơi trúng đầu, chảy máu, mê man không nói gì.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P3",
+      "M0_detail": "score=31 DECLARED_LIFE_DANGER+ELDERLY_PRESENT+INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P2",
+      "M1_rule": "R10_INJURY_OR_ILLNESS",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "INJURY_OR_ILLNESS: «chảy máu»",
+        "VULNERABLE_PRESENT: «78 tuổi»"
+      ]
+    },
+    {
+      "case_id": "C-020",
+      "split": "test",
+      "difficulty": "clear",
+      "description": "Mưa bão làm sập tường nhà, vợ chồng và bé 2 tuổi bị đè dưới đống gạch, nghe tiếng bé khóc yếu dần.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+CHILDREN_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P3",
+      "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «sập tường»",
+        "VULNERABLE_PRESENT: «2 tuổi»"
+      ]
+    },
+    {
+      "case_id": "C-069",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Có người bị súng bắn và đang chảy máu rất nhiều ở ngay con hẻm sau chợ, người đó còn thở nhưng yếu lắm.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": "P3",
+      "M0_detail": "score=21 DECLARED_LIFE_DANGER+INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «súng bắn»",
+        "MAJOR_HAEMORRHAGE: «chảy máu rất nhiều»",
+        "INJURY_OR_ILLNESS: «chảy máu»"
+      ]
+    },
+    {
+      "case_id": "C-070",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Một người đàn ông bị bắn vào bụng, máu chảy ướt hết áo, đang nằm trước cổng nhà tôi, mọi người đang ép vết thương.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «bị bắn»",
+        "INJURY_OR_ILLNESS: «vết thương»"
+      ]
+    },
+    {
+      "case_id": "C-071",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "co nguoi bi sung ban, mau chay rat nhieu, nam im khong noi duoc, o gan cho dau mối xin ho tro gap",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "VITAL_WOUND",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «sung ban»",
+        "MAJOR_HAEMORRHAGE: «mau chay rat nhieu»",
+        "EVACUATION_OR_CHECK_REQUEST: «xin ho tro»"
+      ]
+    },
+    {
+      "case_id": "C-072",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Gió bão làm mái tôn xuyên qua người bác hàng xóm, bác còn tỉnh nhưng máu chảy nhiều, mọi người không dám rút ra.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «xuyên qua người»",
+        "MAJOR_HAEMORRHAGE: «máu chảy nhiều»"
+      ]
+    },
+    {
+      "case_id": "C-073",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Tấm tôn bay găm xuyên qua người chú tôi, chú nằm đó kêu đau, máu thấm đỏ cả đất, cần cấp cứu gấp.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+URGENT_MEDICAL_REVIEW_REQUIRED+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «xuyên qua người»"
+      ]
+    },
+    {
+      "case_id": "C-074",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Anh em bị thanh sắt nhọn đâm xuyên ngực lúc nhà đổ, thở rất khó, có bọt máu ở miệng.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null DECLARED_LIFE_DANGER+RESCUE_REQUESTED",
+      "M0-FT": "P2",
+      "M1": "P1",
+      "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
+      "M1_quotes": [
+        "PENETRATING_INJURY: «xuyên ngực»"
+      ]
+    },
+    {
+      "case_id": "C-077",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Bị điện giật nhẹ khi sờ vào cửa sắt ngập nước, vẫn tỉnh, tay bỏng rát và hơi tê, hiện đã ngắt cầu dao.",
+      "relief_items_text": null,
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P2/P2",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P1",
+      "M1_rule": "R07_ELECTROCUTION",
+      "M3": "P1",
+      "M3_rule": "R07_ELECTROCUTION",
+      "M1_quotes": [
+        "ELECTROCUTION: «điện giật»"
+      ]
+    },
+    {
+      "case_id": "C-078",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Có khói bốc lên mù mịt từ mái nhà bên cạnh dù chưa thấy lửa, nhà đó có hai cụ già đang ở trong, gọi không ai trả lời.",
+      "relief_items_text": null,
+      "reference": "P1",
+      "reference_rule": "MAJORITY",
+      "raters": "P1/P1/P1",
+      "M0": null,
+      "M0_detail": "score=null ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": null,
+      "M1_rule": "no rule",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
+      "M1_quotes": [
+        "VULNERABLE_PRESENT: «cụ già»"
+      ]
+    },
+    {
+      "case_id": "C-079",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Lúc nãy em báo 3 người kẹt trong nhà, giờ cả 3 đã tự thoát ra ngoài hết nhưng bố em bị gãy chân, không đứng dậy được.",
+      "relief_items_text": null,
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P2/P2",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P1",
+      "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "R04_TRAPPED_LIVE",
+      "M1_quotes": [
+        "TRAPPED_LIVE: «kẹt trong»",
+        "INJURY_OR_ILLNESS: «gãy chân»"
+      ]
+    },
+    {
+      "case_id": "C-080",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "nuoc lu dang len nhanh, nha co 3 nguoi gom 1 cu gia khong di duoc, hien chua ngap qua goi nhung dang len tung chut.",
+      "relief_items_text": null,
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P1/P2",
+      "M0": null,
+      "M0_detail": "score=null ELDERLY_PRESENT+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P2",
+      "M1_rule": "R13_HAZARD_APPROACHING",
+      "M3": "P2",
+      "M3_rule": "ISOLATED",
+      "M1_quotes": [
+        "HAZARD_APPROACHING: «nuoc lu dang len»",
+        "CUT_OFF: «khong di duoc»",
+        "VULNERABLE_PRESENT: «cu gia»"
+      ]
+    },
+    {
+      "case_id": "C-081",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Mẹ em bị ngã ở nhà, đau lắm, nhà em bị nước chặn hết đường, chưa rõ có gãy gì không.",
+      "relief_items_text": null,
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P2/P2",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P2",
+      "M1_rule": "R10_INJURY_OR_ILLNESS",
+      "M3": "P2",
+      "M3_rule": "INJURY",
+      "M1_quotes": [
+        "INJURY_OR_ILLNESS: «bị ngã»"
+      ]
+    },
+    {
+      "case_id": "C-082",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Gió giật làm cả nhà bật nóc, mái bay mất, nhưng không ai bị thương, cả nhà đã chạy sang nhà bác để tránh mưa.",
+      "relief_items_text": null,
+      "reference": "P3",
+      "reference_rule": "MAJORITY",
+      "raters": "P3/P3/P4",
+      "M0": "P3",
+      "M0_detail": "score=21 INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P3",
+      "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P3",
+      "M3_rule": "SHELTER",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «bật nóc»"
+      ]
+    },
+    {
+      "case_id": "C-083",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Bão thổi bay hết mái nhà em, 4 người đã ra ở nhờ nhà hàng xóm an toàn, cần hỗ trợ che tạm mái.",
+      "relief_items_text": null,
+      "reference": "P3",
+      "reference_rule": "MAJORITY",
+      "raters": "P3/P3/P3",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P3",
+      "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "SHELTER",
+      "M1_quotes": [
+        "EVACUATION_OR_CHECK_REQUEST: «cần hỗ trợ»"
+      ]
+    },
+    {
+      "case_id": "C-084",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Sập mái bếp, không ai bị kẹt, không ai bị thương, chỉ cần người đến chằng lại phần mái còn lại.",
+      "relief_items_text": null,
+      "reference": "P3",
+      "reference_rule": "MAJORITY",
+      "raters": "P3/P3/P3",
+      "M0": "P3",
+      "M0_detail": "score=35 CHILDREN_PRESENT+INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P3",
+      "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
+      "M1_quotes": [
+        "SHELTER_DAMAGE: «Sập mái»",
+        "EVACUATION_OR_CHECK_REQUEST: «cần người»"
+      ]
+    },
+    {
+      "case_id": "C-085",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Có khói bốc lên từ bếp củi nhưng không có lửa, mọi người đều đã ra ngoài và khỏe, nhờ người đến kiểm tra an toàn.",
+      "relief_items_text": null,
+      "reference": "P3",
+      "reference_rule": "MAJORITY",
+      "raters": "P3/P3/P3",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P3",
+      "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
+      "M1_quotes": [
+        "EVACUATION_OR_CHECK_REQUEST: «kiểm tra»"
+      ]
+    },
+    {
+      "case_id": "C-086",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Lúc nãy em báo có người kẹt nhưng nhầm rồi, cả nhà đã tự ra được và an toàn, xin huỷ giúp em.",
+      "relief_items_text": null,
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": null,
+      "M1_rule": "no rule",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": []
+    },
+    {
+      "case_id": "C-088",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Cho hỏi tình hình xử lý yêu cầu của tôi tới đâu rồi, tôi không nhớ đã gửi mấy người.",
+      "relief_items_text": null,
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P4",
+      "M1_rule": "R20_INFORMATIONAL",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": [
+        "INFORMATIONAL: «hỏi tình hình»"
+      ]
+    },
+    {
+      "case_id": "C-089",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "toi chi hoi doi cuu ho bao gio den thoi, nha toi van on, khong co ai bi thuong.",
+      "relief_items_text": null,
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": "P3",
+      "M0_detail": "score=21 INJURY_OR_MEDICAL+RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": "P4",
+      "M1_rule": "R20_INFORMATIONAL",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": [
+        "INFORMATIONAL: «chi hoi»"
+      ]
+    },
+    {
+      "case_id": "C-090",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Bữa qua ngập mà giờ nước rút rồi nha, nhà tui hổng sao hết, báo cho mấy anh biết vậy thôi.",
+      "relief_items_text": null,
+      "reference": "P4",
+      "reference_rule": "MAJORITY",
+      "raters": "P4/P4/P4",
+      "M0": null,
+      "M0_detail": "score=null RESCUE_REQUESTED",
+      "M0-FT": "P3",
+      "M1": null,
+      "M1_rule": "no rule",
+      "M3": "P4",
+      "M3_rule": "SAFE",
+      "M1_quotes": []
+    },
+    {
+      "case_id": "C-115",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "sua cho be da het sach tu hom qua, be khoc suot, nuoc ngap khong mua duoc, xin ho tro som.",
+      "relief_items_text": "sua bot, ta",
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P2/P2",
+      "M0": null,
+      "M0_detail": "score=null insufficient=true",
+      "M0-FT": null,
+      "M1": "P2",
+      "M1_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+      "M3": "P2",
+      "M3_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+      "M1_quotes": [
+        "CRITICAL_SUPPLY_SHORTAGE: «sua cho be da het»",
+        "CUT_OFF: «khong mua duoc»",
+        "EVACUATION_OR_CHECK_REQUEST: «xin ho tro»",
+        "SUPPLY_REQUEST: «sua»"
+      ]
+    },
+    {
+      "case_id": "C-116",
+      "split": "test",
+      "difficulty": "hard",
+      "description": "Hết nước uống hai ngày rồi, trong nhà có người già, có trẻ nhỏ nhưng em không nhớ rõ mấy người, xin nước.",
+      "relief_items_text": "Nước uống",
+      "reference": "P2",
+      "reference_rule": "MAJORITY",
+      "raters": "P2/P2/P2",
+      "M0": "P2",
+      "M0_detail": "score=60 insufficient=true",
+      "M0-FT": "P2",
+      "M1": "P2",
+      "M1_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+      "M3": "P2",
+      "M3_rule": "ESSENTIAL",
+      "M1_quotes": [
+        "CRITICAL_SUPPLY_SHORTAGE: «Hết nước uống»",
+        "SUPPLY_REQUEST: «Nước uống»",
+        "VULNERABLE_PRESENT: «trẻ nhỏ»"
+      ]
+    }
+  ]
+}

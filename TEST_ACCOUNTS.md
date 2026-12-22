@@ -468,16 +468,16 @@ Yêu cầu giữ hàng quá hạn bị một job chạy 5 phút một lần (`su
 
 ## 8.6 AI
 
-Grafana hàng ⑥ hiển thị kết quả thử với ba AI chấm. Trên 80 ca, M1 đạt κ 0,800 nhưng bỏ sót 35% P1. Chưa phương pháp nào đạt cả hai ngưỡng. Xem cách tính ở [bộ hỏi đáp](BAO_VE_HOI_DAP.md).
+Grafana hàng ⑥ hiển thị kết quả thử với nhãn do ba thành viên nhóm chấm. Trên 80 ca, Gemini kết hợp bảng luật (M3) đạt κ 0,879 nhưng bỏ sót 15% P1; bảng từ khóa M1 đạt κ 0,823 và bỏ sót 35%. Chưa phương pháp nào đạt cả hai ngưỡng. Xem cách tính ở [bộ hỏi đáp](BAO_VE_HOI_DAP.md).
 
 
-- **Vai trò.** Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội.
+- **Vai trò.** Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Lời kể sai chính tả được đọc thêm một lần và chỉ được nâng mức. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội.
 - **Minh họa.** Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “Có người mắc kẹt «không thể ra ngoài»”. Hỏi thêm người trong nhà còn trả lời được không, có khói, nước dâng hay nguy cơ sập không. Khi hồ sơ thay đổi và kết quả cũ hết hiệu lực, chọn **Yêu cầu AI đánh giá**. Nếu lần trước lỗi, chọn **Gửi lại cho AI đánh giá**.
 - **Dữ liệu gửi ra ngoài:** loại sự cố, mô tả đã được che (tên, địa chỉ, số điện thoại, tọa độ, URL…), số người, cờ nguy hiểm. **Không gửi** số liên lạc, tọa độ chính xác, ảnh. Thời tiết lấy từ Open-Meteo theo ô lưới thô.
 - **Chạy nền:** SOS mới vào hàng đợi AI, worker xử lý dần, nên gửi SOS không phải chờ AI (gửi khoảng 1,3 giây, AI xong sau khoảng 8 giây).
 - **Dự phòng:** có nhiều khóa Gemini (`GEMINI_API_KEYS`), lỗi hoặc hết hạn mức thì chuyển khóa, rồi chuyển model phụ (`GEMINI_BACKUP_MODEL`). Cuối cùng là Ollama chạy tại chỗ (`qwen3.5:0.8b-q8_0`, bật bằng `C48_AI_FALLBACK=on`). Kết quả của Ollama qua cùng bước kiểm tra và được gắn nhãn là kết quả dự phòng. Có trần số lần gọi mỗi ngày (`GEMINI_DAILY_CALL_LIMIT`, mặc định 2000).
 - **Dữ liệu thay đổi:** khi thông tin SOS thay đổi, gợi ý cũ chuyển `STALE` và bị ẩn.
-- **Code:** `response/src/ai/ai-advisory.service.ts`, `tiered-v2.ts`, `ai-risk.ts`, `packages/technical/src/ai/gemini-json-client.ts`, `ollama-json-client.ts`.
+- **Code:** `response/src/ai/ai-advisory.service.ts`, `tiered-v2.ts`, `safety-scope.ts`, `spelling.ts`, `ai-risk.ts`, `packages/technical/src/ai/gemini-json-client.ts`, `ollama-json-client.ts`.
 
 ## 8.7 Các nhà cung cấp bên ngoài
 

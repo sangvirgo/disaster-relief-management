@@ -307,7 +307,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT concat(\n  (SELECT count(DISTINCT request_id) FROM ai_advisory_comparison\n    WHERE source <> 'warmup' AND prompt_version = (SELECT prompt_version FROM ai_advisory_comparison ORDER BY created_at DESC LIMIT 1)),\n  ' / ', (SELECT count(*) FROM assistance_request)) AS \"Tiến độ\""
+          "rawSql": "SELECT concat(\n  (SELECT count(DISTINCT request_id) FROM ai_advisory_comparison c\n    WHERE EXISTS (SELECT 1 FROM assistance_request r WHERE r.id = c.request_id) AND source <> 'warmup' AND prompt_version = (SELECT prompt_version FROM ai_advisory_comparison ORDER BY created_at DESC LIMIT 1)),\n  ' / ', (SELECT count(*) FROM assistance_request)) AS \"Tiến độ\""
         }
       ],
       "description": "Số SOS đã có kết quả bằng prompt của lượt so sánh mới nhất, trên tổng số SOS."
@@ -2272,7 +2272,7 @@
     {
       "id": 40,
       "type": "row",
-      "title": "⑥ Đánh giá phân loại ưu tiên (người chấm: AI)",
+      "title": "⑥ Đánh giá phân loại ưu tiên (người chấm: thành viên nhóm)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -2286,7 +2286,7 @@
       "id": 41,
       "type": "stat",
       "title": "Bỏ sót P1 · tập test (đạt khi ≤ 10%)",
-      "description": "Tỉ lệ ca tham chiếu P1 mà phương pháp xếp P2–P4 hoặc không đề xuất, lượt mới nhất. Người chấm tham chiếu là 3 tác tử AI độc lập (Sonnet, Haiku, Opus), không phải chuyên gia. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Số ca tham chiếu P1 mà phương pháp xếp P2–P4 hoặc không đề xuất, chia cho 20 ca tham chiếu P1 của tập test. Càng thấp càng tốt. Ngưỡng 10% do nhóm tự đặt. M0, M0-FT và M1 không gọi AI. M3 là luồng ứng dụng đang dùng: Gemini trích dữ kiện, bảng luật xếp mức; đo một lượt ngày 22/12/2026. Bảng luật của M3 đã được sửa sau khi xem lỗi trên tập test nên số của M3 có thể lạc quan. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2342,7 +2342,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, p1_undertriage AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
+          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'M3' THEN 'M3 · Gemini + bảng luật (đang dùng)' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, p1_undertriage AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
         }
       ]
     },
@@ -2350,7 +2350,7 @@
       "id": 42,
       "type": "stat",
       "title": "Kappa có trọng số · tập test (đạt khi ≥ 0,6)",
-      "description": "Kappa bậc hai so với nhãn đa số của người chấm, tính trên các ca có đề xuất. Người chấm tham chiếu là 3 tác tử AI độc lập (Sonnet, Haiku, Opus), không phải chuyên gia. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Mức khớp với nhãn đa số sau khi trừ phần khớp ngẫu nhiên; lệch càng nhiều mức bị phạt càng nặng (bình phương số mức lệch). 1 là khớp hoàn toàn, 0 là ngang ngẫu nhiên. Chỉ tính ca có đề xuất, nên phải đọc cùng độ phủ và bỏ sót P1. Ngưỡng 0,6 do nhóm tự đặt. M0, M0-FT và M1 không gọi AI. M3 là luồng ứng dụng đang dùng: Gemini trích dữ kiện, bảng luật xếp mức; đo một lượt ngày 22/12/2026. Bảng luật của M3 đã được sửa sau khi xem lỗi trên tập test nên số của M3 có thể lạc quan. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2406,7 +2406,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, kappa AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
+          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'M3' THEN 'M3 · Gemini + bảng luật (đang dùng)' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, kappa AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
         }
       ]
     },
@@ -2414,7 +2414,7 @@
       "id": 43,
       "type": "stat",
       "title": "Độ phủ · tập test",
-      "description": "Tỉ lệ ca phương pháp đưa ra mức ưu tiên (không từ chối đề xuất). Người chấm tham chiếu là 3 tác tử AI độc lập (Sonnet, Haiku, Opus), không phải chuyên gia. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Số ca phương pháp đưa ra được mức P1–P4, chia cho 80 ca của tập test. Không có ngưỡng đạt. M0, M0-FT và M1 không gọi AI. M3 là luồng ứng dụng đang dùng: Gemini trích dữ kiện, bảng luật xếp mức; đo một lượt ngày 22/12/2026. Bảng luật của M3 đã được sửa sau khi xem lỗi trên tập test nên số của M3 có thể lạc quan. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2466,15 +2466,15 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, coverage AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
+          "rawSql": "SELECT CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'M3' THEN 'M3 · Gemini + bảng luật (đang dùng)' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS metric, coverage AS value\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1) AND split = 'test' AND method <> 'INTER_RATER'\nORDER BY method"
         }
       ]
     },
     {
       "id": 44,
       "type": "table",
-      "title": "Đánh giá phân loại ưu tiên · lượt mới nhất (người chấm: AI)",
-      "description": "Mỗi dòng là một phương pháp trên một tập. CI là khoảng tin cậy 95% bootstrap theo nhóm diễn đạt. Cột “Người chấm” cho biết nhãn tham chiếu đến từ AI hay chuyên gia. Người chấm tham chiếu là 3 tác tử AI độc lập (Sonnet, Haiku, Opus), không phải chuyên gia. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "title": "Đánh giá phân loại ưu tiên · lượt mới nhất (người chấm: thành viên nhóm)",
+      "description": "Mỗi dòng là một phương pháp trên một tập. CI là khoảng tin cậy 95%, lấy mẫu lại 2.000 lần theo nhóm diễn đạt. Khớp đúng mức, bỏ sót P1 và xếp cao hơn tính trên mọi ca, ca không đề xuất không được coi là đúng; kappa chỉ tính ca có đề xuất. Dòng độ đồng thuận so ba người chấm với nhau, không so với máy. Cột “Người chấm” cho biết nhãn tham chiếu đến từ AI hay thành viên nhóm. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2652,7 +2652,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS \"Phương pháp\",\n  policy_version AS \"Phiên bản\",\n  CASE split WHEN 'dev' THEN 'Phát triển (dev)' WHEN 'test' THEN 'Kiểm tra (test)' WHEN 'all' THEN 'Gộp' END AS \"Tập\",\n  CASE rater_kind WHEN 'LLM_AGENT' THEN 'AI (tác tử LLM)' WHEN 'HUMAN' THEN 'Chuyên gia' END AS \"Người chấm\",\n  n AS \"Số ca\",\n  coverage AS \"Độ phủ\",\n  round(kappa, 3) AS \"Kappa\",\n  round(kappa_ci_low, 3) AS \"Kappa CI thấp\",\n  round(kappa_ci_high, 3) AS \"Kappa CI cao\",\n  exact_agreement AS \"Khớp đúng mức\",\n  p1_undertriage AS \"Bỏ sót P1\",\n  p1_undertriage_ci_low AS \"Bỏ sót P1 CI thấp\",\n  p1_undertriage_ci_high AS \"Bỏ sót P1 CI cao\",\n  overtriage AS \"Xếp cao hơn\",\n  abstention AS \"Không đề xuất\",\n  created_at AS \"Thời điểm chạy\",\n  left(run_id::text, 8) AS \"Lượt\"\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1)\nORDER BY CASE split WHEN 'test' THEN 0 WHEN 'dev' THEN 1 ELSE 2 END, method"
+          "rawSql": "SELECT\n  CASE method WHEN 'M0' THEN 'M0 · luật cộng điểm cũ' WHEN 'M0-FT' THEN 'M0-FT · gợi ý xử lý nhanh (không AI)' WHEN 'M1' THEN 'M1 · bảng quyết định theo tầng' WHEN 'M3' THEN 'M3 · Gemini + bảng luật (đang dùng)' WHEN 'INTER_RATER' THEN 'Độ đồng thuận giữa người chấm' ELSE method END AS \"Phương pháp\",\n  policy_version AS \"Phiên bản\",\n  CASE split WHEN 'dev' THEN 'Phát triển (dev)' WHEN 'test' THEN 'Kiểm tra (test)' WHEN 'all' THEN 'Gộp' END AS \"Tập\",\n  CASE rater_kind WHEN 'LLM_AGENT' THEN 'AI (tác tử LLM)' WHEN 'HUMAN' THEN 'Thành viên nhóm' END AS \"Người chấm\",\n  n AS \"Số ca\",\n  coverage AS \"Độ phủ\",\n  round(kappa, 3) AS \"Kappa\",\n  round(kappa_ci_low, 3) AS \"Kappa CI thấp\",\n  round(kappa_ci_high, 3) AS \"Kappa CI cao\",\n  exact_agreement AS \"Khớp đúng mức\",\n  p1_undertriage AS \"Bỏ sót P1\",\n  p1_undertriage_ci_low AS \"Bỏ sót P1 CI thấp\",\n  p1_undertriage_ci_high AS \"Bỏ sót P1 CI cao\",\n  overtriage AS \"Xếp cao hơn\",\n  abstention AS \"Không đề xuất\",\n  created_at AS \"Thời điểm chạy\",\n  left(run_id::text, 8) AS \"Lượt\"\nFROM priority_evaluation_result\nWHERE run_id = (SELECT run_id FROM priority_evaluation_result ORDER BY created_at DESC, run_id LIMIT 1)\nORDER BY CASE split WHEN 'test' THEN 0 WHEN 'dev' THEN 1 ELSE 2 END, method"
         }
       ]
     }

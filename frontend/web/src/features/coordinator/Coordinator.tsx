@@ -597,9 +597,9 @@ const advisoryStatusLabels: Record<string, string> = {
   UNKNOWN: 'Chưa rõ trạng thái đánh giá AI',
 };
 const advisoryFailureLabels: Record<string, string> = {
-  AI_PROVIDER_ERROR: 'Dịch vụ AI tạm thời không phản hồi. Lượt đánh giá này đã thất bại; không còn chờ kết quả.',
+  AI_PROVIDER_ERROR: 'Dịch vụ AI tạm thời không phản hồi. Hệ thống sẽ tự gửi lại.',
   AI_DAILY_LIMIT: 'Đã hết lượt gọi AI trong ngày. Hãy tiếp tục xác minh thủ công.',
-  AI_INVALID_OUTPUT: 'AI đã trả dữ liệu không hợp lệ nên hệ thống không sử dụng kết quả.',
+  AI_INVALID_OUTPUT: 'AI trả dữ liệu không hợp lệ nên kết quả không được dùng. Hệ thống sẽ tự gửi lại.',
   AI_DISABLED: 'Chức năng AI hiện chưa được bật.',
 };
 
@@ -798,7 +798,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
   const hasActiveMissions = Boolean(detail?.active_missions?.items.length);
   const assignedContact = detail?.active_missions?.items.find(m => ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(m.status));
   const hasPendingAi = [detail?.ai_advisory?.status, detail?.ai_priority_advisory?.status]
-    .some((status) => status === 'QUEUED' || status === 'PROCESSING');
+    .some((status) => ['QUEUED', 'PROCESSING', 'FAILED', 'STALE', 'SKIPPED'].includes(status ?? ''));
   // A completed rescue closes on the server right after the team's commit; keep the open detail in step until it does.
   const awaitingAutoClose = Boolean(detail && (detail.status === 'RESOLVING' || (['TRIAGED', 'DISPATCHED', 'IN_PROGRESS'].includes(detail.status)
     && detail.mission_history?.items.some((mission) => mission.status === 'COMPLETED' && mission.work_cycle === detail.work_cycle))));
@@ -1133,7 +1133,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
     const weather = done ? weatherImpactText(extracted?.weather_impact) : null;
     const emptyMessage = pending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.'
       : status === 'FAILED' || status === 'SKIPPED'
-        ? `${advisoryFailureLabels[detail.ai_advisory?.error_code ?? ''] ?? 'Chưa có kết quả AI dùng được.'} Hãy xác minh thủ công.`
+        ? `${advisoryFailureLabels[detail.ai_advisory?.error_code ?? ''] ?? 'Chưa có kết quả AI dùng được.'} Bạn có thể xác minh ngay, không cần chờ.`
         : 'Chưa có đánh giá AI dùng được cho SOS này. Hãy xác minh thủ công.';
     return (
       <section className="sos-decision__ai" data-state={done ? 'done' : pending ? 'pending' : 'none'} aria-label="Đánh giá của AI">
@@ -1161,7 +1161,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
           </div>}
           <p className="sos-decision__ai-summary muted"><small>AI chỉ hỗ trợ trích dữ kiện. Điều phối viên xác minh, quyết định mức ưu tiên và giao đội.</small></p>
         </> : <p className="sos-decision__ai-summary muted">{emptyMessage}</p>}
-        {!['RESOLVED', 'CLOSED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(detail.status) && aiResubmitAction(status)}
+        {![...TERMINAL_SOS_STATUSES, 'RESOLVING'].includes(detail.status) && aiResubmitAction(status)}
         {relief && !!detail.relief_priority_reasons?.length && (
           <div className="sos-decision__relief-reasons">
             {detail.relief_priority_reasons.map((reason, index) => <p key={index}>{reason}</p>)}
@@ -1744,16 +1744,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {!detail.fast_track && startVerification}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
-            {['SUBMITTED', 'VERIFYING'].includes(detail.status) && !claimBlockedBy(detail, currentUserId) &&
-              <details><summary>Chỉnh loại sự cố</summary>
-                <CommandForm key={detail.id + '-' + detail.version} spec={{
-                  title: 'Cập nhật loại sự cố', service: 'response', path: `/requests/${detail.id}/category`,
-                  version: detail.version, successMessage: 'Đã cập nhật loại sự cố.',
-                  fields: [{ name: 'incident_category_code', type: 'select', label: 'Loại sự cố', required: true,
-                    options: incidentCatalog.items.map(item => ({ value: item.code, label: item.display_name })),
-                    initialValue: incidentCatalog.items.some(item => item.code === detail.category) ? detail.category : '' }],
-                }} onSuccess={done} onStale={done} />
-              </details>}
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const relief = needKind(detail) === 'RELIEF';

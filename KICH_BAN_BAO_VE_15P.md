@@ -12,7 +12,7 @@ Quy tắc nói xuyên suốt (2026-12-15): **cứu hộ** là đưa đội đế
 
 | Người | Việc |
 |---|---|
-| Sang | Nói slide 1–16 và 24–25, dẫn lời trong lúc demo |
+| Sang | Nói slide 1–17 và 24–25, dẫn lời trong lúc demo |
 | Sơn | Thao tác Web (laptop chiếu lên màn hình) |
 | Trí | Cầm 2 điện thoại, đưa lên camera hoặc chiếu qua scrcpy |
 
@@ -47,12 +47,12 @@ Nếu đã tập mà không reset được: ở D1 đổi sang loại **Mắc k�
 | 1:40–3:20 | 6–10 | Kiến trúc và dữ liệu | Sang |
 | 3:20–4:10 | 11–12 | Vai trò, tách SOS | Sang |
 | 4:10–5:50 | 13–14 | Ưu tiên và kết quả thử nghiệm | Sang |
-| 5:50–6:30 | 15–16 | Cứu hộ và chọn đội | Sang |
+| 5:50–6:30 | 15–17 | Cứu hộ, ví dụ và công thức chọn đội | Sang |
 | 6:30–13:30 | Web và Mobile | Demo | Sơn, Trí, Sang |
 | 13:30–14:30 | 24 | Kết quả và hướng phát triển | Sang |
 | 14:30–15:00 | 25 | Cảm ơn, mời hỏi | Sang |
 
-Để trang 17–23 cho phần hỏi đáp về tuyến và kho. Nếu chậm, bỏ D5.
+Để trang 18–23 cho phần hỏi đáp về tuyến và kho. Nếu chậm, bỏ D5.
 
 ## 3. Lời nói theo slide
 
@@ -66,11 +66,13 @@ Nếu đã tập mà không reset được: ở D1 đổi sang loại **Mắc k�
 
 **13.** “Gemini trích nguyên văn «bất tỉnh». Bảng theo tầng gợi ý P1. Điều phối viên xác minh và quyết định. Nếu mô hình lỗi vẫn có luật từ khóa.”
 
-**14.** “Ba AI chấm thử, chưa có chuyên gia đối chứng. Trên 80 ca kiểm tra, hai cách cũ M0 và M0-FT không nhận ra ca nào trong 20 ca P1. Bảng theo tầng M1 đạt κ 0,800 nhưng bỏ sót 7 ca, vượt giới hạn 2 ca. Chưa phương pháp nào đạt. Có thể xem lại ở Grafana hàng ⑥.”
+**14.** “Ba thành viên nhóm chấm nhãn, chưa có chuyên gia đối chứng. Trên 80 ca kiểm tra, hai cách cũ M0 và M0-FT không nhận ra ca nào trong 20 ca P1. Bảng từ khóa M1 đạt κ 0,823 nhưng bỏ sót 7 ca. Gemini kết hợp bảng luật, luồng đang chạy, đạt κ 0,879 và bỏ sót 3 ca, vẫn vượt giới hạn 2 ca. Chưa phương pháp nào đạt, nên con người quyết định mức cuối. Có thể xem lại ở Grafana hàng ⑥.”
 
-**15–16.** “Điều phối quyết định mức ưu tiên. P1 xét gần nhất sau khi loại đội cần nghỉ khỏi gợi ý. P2 cho phép thêm 500 mét để ưu tiên đội ít giờ làm. Em sẽ chỉ ngay trên Web.”
+**15–16.** “Điều phối quyết định mức ưu tiên. P1 xét gần nhất sau khi loại đội cần nghỉ khỏi gợi ý. P2 cho phép thêm 500 mét để ưu tiên đội ít giờ làm.”
 
-## 4. Demo (7 phút): để slide 16 trên màn hình rồi chuyển sang laptop
+**17.** “Đây là công thức tổng quát. Mốc 16 giờ dựa trên quy định làm 2 giờ nghỉ 1 giờ, còn 500 mét và 2 km do nhóm chọn. Em sẽ chỉ ngay trên Web.” Lời nói đầy đủ (khoảng 1 phút rưỡi) nằm trong ghi chú slide 17, dùng khi hội đồng hỏi sâu.
+
+## 4. Demo (7 phút): để slide 17 trên màn hình rồi chuyển sang laptop
 
 Ký hiệu: 📱A = điện thoại người dân, 📱B = điện thoại đội trưởng, 💻 = Web điều phối.
 

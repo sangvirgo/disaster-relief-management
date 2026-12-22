@@ -65,7 +65,7 @@ Chọn thử **01** để chỉ ô **Lý do chọn đội (bắt buộc)**. Ví 
 
 Cứ 5 phút hệ thống kiểm tra tuổi vị trí. Khi đọc danh sách, hệ thống dịch mốc giờ của hai nhiệm vụ mẫu theo giờ hiện tại, giữ nguyên nhật ký chỉ được ghi thêm. Tắt bằng `C48_DEMO_KEEP_TEAM_POSITIONS=off` ngoài demo.
 
-A normal demo release from the matching checkout runs `bash backend/scripts/deploy/release deploy "$(git rev-parse HEAD)"`. After migration it applies only the two additive SQL files to the existing Response database in one transaction. This assumes the standard demo SOS already exists. It never reopens consumed requests. Full and expansion seeds also load the fixtures. The frozen evaluation has 12 rows (three methods and inter-rater agreement across three splits). Regenerate with `node backend/scripts/db/emit-priority-seed.mjs` from the original pilot JSON. Use a separate published run for new measurements.
+A normal demo release from the matching checkout runs `bash backend/scripts/deploy/release deploy "$(git rev-parse HEAD)"`. After migration it applies only the two additive SQL files to the existing Response database in one transaction. This assumes the standard demo SOS already exists. It never reopens consumed requests. Full and expansion seeds also load the fixtures. The frozen evaluation has 12 rows (three methods and inter-rater agreement across three splits). Regenerate with `node backend/scripts/db/emit-priority-seed.mjs` from `docs/evaluation/results/2026-12-22-results.json` (labels by three project team members). Use a separate published run for new measurements.
 
 ## Screenshots
 

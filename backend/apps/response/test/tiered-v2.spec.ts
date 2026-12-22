@@ -1,5 +1,5 @@
 import { aiPriorityAdvisory } from '../src/ai/ai-priority-advisory';
-import { assess, decide, validatedFacts, responseSchema } from '../src/ai/tiered-v2';
+import { assess, caseFor, decide, validatedFacts, responseSchema } from '../src/ai/tiered-v2';
 import { classifyByKeywords } from '../src/ai/triage-policy';
 import { assessFastTrack, ruleAdvisory } from '../src/operations/request-operations.fast-track';
 
@@ -115,5 +115,42 @@ describe('Gemini response schema budget', () => {
     const items = responseSchema.properties.facts.items.properties;
     expect(responseSchema.properties.facts.maxItems).toBeLessThanOrEqual(12);
     expect(Object.entries(items).filter(([, v]) => (v as { enum?: string[] }).enum).map(([k]) => k)).toEqual(['concept']);
+  });
+});
+
+describe('safety phrases, courtesy words and address masking never hide a danger', () => {
+  const run = (description: string) => assess(caseFor({ description, needsRescue: true }));
+
+  it.each([
+    'Bố tôi chảy máu rất nhiều. Hàng xóm đã an toàn',
+    'Bố tôi chảy máu rất nhiều. Vợ tôi đã an toàn',
+    'Còn 3 người kẹt trên mái, đã được cứu 2 người',
+    'Bố tôi chảy máu nhiều, không cần lương thực nữa',
+    'Cảm ơn mọi người, thuyền lật có người chìm',
+    'Cho tôi hỏi khi nào đội cứu hộ tới, bố tôi bất tỉnh',
+    'Số nhà 5 ngõ 3 mẹ tôi bất tỉnh cần cấp cứu gấp',
+    'Mọi người đã an toàn. Giờ bố tôi khó thở',
+  ])('rates "%s" as P1', (description) => {
+    expect(run(description).suggested_priority).toBe('P1');
+  });
+
+  it('keeps P1 when the model quotes the bleeding correctly', () => {
+    const description = 'Bố tôi chảy máu rất nhiều. Hàng xóm đã an toàn';
+    const result = assess(caseFor({ description, needsRescue: true }), [
+      { concept: 'SEVERE_BLEEDING', quote: 'chảy máu rất nhiều' }, { concept: 'PEOPLE_SAFE', quote: 'Hàng xóm đã an toàn' },
+    ]);
+    expect(result.suggested_priority).toBe('P1');
+    expect(result.model_priority).toBe('P1');
+    expect(result.questions).toContain('Ai đã an toàn, còn ai đang gặp nguy hiểm không?');
+  });
+
+  it.each(['Vợ tôi an toàn rồi nhưng con tôi còn kẹt', 'Đã an toàn rồi, nhưng nước lại đang lên nhanh',
+    'Cảm ơn mọi người, mẹ tôi méo miệng', 'Cho tôi hỏi, mẹ tôi hơi đau ngực, vã mồ hôi'])('never rates "%s" as P4', (description) => {
+    expect(run(description).suggested_priority).not.toBe('P4');
+  });
+
+  it.each(['Mọi người đã an toàn, không cần cứu hộ nữa', 'Lúc nãy bị kẹt, giờ đã được cứu ra an toàn',
+    'Em muốn hỏi cách đăng ký làm tình nguyện viên hỗ trợ sau lũ.'])('still rates "%s" as P4', (description) => {
+    expect(run(description).suggested_priority).toBe('P4');
   });
 });

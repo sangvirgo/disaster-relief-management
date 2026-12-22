@@ -72,6 +72,11 @@ describe('Gemini assessment input', () => {
     expect(sanitized).toContain('2 người cần cứu.');
   });
 
+  it('masks the address but keeps the emergency that follows it without a comma', () => {
+    expect(sanitizeAiDescription('Số nhà 5 ngõ 3 mẹ tôi bất tỉnh cần cấp cứu gấp')).toBe('[đã ẩn địa chỉ] mẹ tôi bất tỉnh cần cấp cứu gấp');
+    expect(sanitizeAiDescription('Địa chỉ: 12 Lê Lợi, Cần Thơ')).not.toContain('Lê Lợi');
+  });
+
   it('does not truncate the incident narrative before sending it to Gemini', () => {
     const narrative = `${'x'.repeat(2_000)}; cần cứu.`;
     expect(sanitizeAiDescription(narrative)).toBe(narrative);

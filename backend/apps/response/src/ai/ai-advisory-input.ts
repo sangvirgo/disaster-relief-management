@@ -50,13 +50,14 @@ export async function loadAssessmentFacts(manager: Pick<EntityManager, 'query'>,
 
 export const assessmentFields = ['description', 'relief_items_text', 'people_affected', 'children_count', 'elderly_count', 'reporter_declared_danger', 'needs_rescue', 'needs_relief_supplies'];
 
-// Call inside the fact-update transaction: the hash always describes persisted values.
-export async function enqueueAiAdvisory(manager: Pick<EntityManager, 'query'>, requestId: string): Promise<void> {
+// Call inside the fact-update transaction: the hash always describes persisted values. False when these facts are already recorded.
+export async function enqueueAiAdvisory(manager: Pick<EntityManager, 'query'>, requestId: string): Promise<boolean> {
   const facts = await loadAssessmentFacts(manager, requestId);
-  await manager.query(
+  const created = await manager.query(
     `INSERT INTO ai_advisory (request_id,request_version,input_hash,model,prompt_version,schema_version,risk_score,reason_codes)
-     VALUES ($1,$2,$3,$4,$7,'v5',$5,$6) ON CONFLICT (request_id,input_hash) DO NOTHING`,
+     VALUES ($1,$2,$3,$4,$7,'v5',$5,$6) ON CONFLICT (request_id,input_hash) DO NOTHING RETURNING id`,
     [requestId, Number(facts.version), aiAssessmentHash(facts, facts.version, facts.workCycle),
       process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite', null, [], advisoryPromptVersion(facts)],
-  );
+  ) as unknown[] | undefined;
+  return Boolean(created?.length);
 }

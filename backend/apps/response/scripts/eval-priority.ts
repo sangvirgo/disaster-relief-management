@@ -10,7 +10,10 @@
  *               Refuses to score test unless the M1 policy file matches the frozen sha256.
  * --publish     inserts one row per method x split into priority_evaluation_result (C48_RESPONSE_DATABASE_URL).
  *
- * The three raters are independent LLM agents (A = Sonnet, B = Haiku, C = Opus), not human experts.
+ * --human       uses the project team members' labels (labels/human-<n>.csv) and writes 2026-12-22-results.json only.
+ *               Also scores M3, the deployed Gemini flow, from the answers stored by eval-gemini.ts (no call is made here).
+ *
+ * Default raters are LLM agents (A = Sonnet, B = Haiku, C = Opus). Neither rater set is a panel of rescue experts.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -24,13 +27,16 @@ import { classifyByKeywords, TRIAGE_POLICY_VERSION, TRIAGE_RULES, type TriageRes
 // ---------------------------------------------------------------- configuration
 const FROZEN_M1_SHA256 = 'e4ff1a470da6b2b28a7505f832349cee5861865868a9885e4b1eea9a66494f9a';
 const FROZEN_AT = '2026-12-21T22:08:32+07:00';
-const RUN_DATE = '2026-12-21';
+const HUMAN = process.argv.includes('--human');
+const RATER_KIND = HUMAN ? 'HUMAN' : 'LLM_AGENT';
+const RATER_NOTE = HUMAN ? 'project team members, forms 1-3' : 'LLM agents A=Sonnet B=Haiku C=Opus';
+const RUN_DATE = HUMAN ? '2026-12-22' : '2026-12-21';
 const BOOTSTRAP = 2000;
 const SEED = 20261221;
 const RATERS = [
-  { id: 'A', model: 'Sonnet' },
-  { id: 'B', model: 'Haiku' },
-  { id: 'C', model: 'Opus' },
+  { id: 'A', model: HUMAN ? 'form 1' : 'Sonnet', file: HUMAN ? 'human-1' : 'rater-A' },
+  { id: 'B', model: HUMAN ? 'form 2' : 'Haiku', file: HUMAN ? 'human-2' : 'rater-B' },
+  { id: 'C', model: HUMAN ? 'form 3' : 'Opus', file: HUMAN ? 'human-3' : 'rater-C' },
 ] as const;
 const THRESHOLDS = { kappa: 0.6, p1Undertriage: 0.1 };
 
@@ -66,7 +72,7 @@ const declared = (value: EvalCase['reporter_declared_danger']) => value === true
 
 function readLabels(rater: string): Map<string, Label> {
   const map = new Map<string, Label>();
-  const lines = readFileSync(join(evalDir, `labels/rater-${rater}.csv`), 'utf8').trim().split(/\r?\n/u).slice(1);
+  const lines = readFileSync(join(evalDir, `labels/${rater}.csv`), 'utf8').trim().split(/\r?\n/u).slice(1);
   for (const line of lines) {
     const [id, label] = line.split(',');
     if (!id || !label) continue;
@@ -76,7 +82,7 @@ function readLabels(rater: string): Map<string, Label> {
   }
   return map;
 }
-const labels = Object.fromEntries(RATERS.map(rater => [rater.id, readLabels(rater.id)])) as Record<'A' | 'B' | 'C', Map<string, Label>>;
+const labels = Object.fromEntries(RATERS.map(rater => [rater.id, readLabels(rater.file)])) as Record<'A' | 'B' | 'C', Map<string, Label>>;
 const raterLabels = (id: string): Label[] => RATERS.map(rater => {
   const value = labels[rater.id].get(id);
   if (!value) throw new Error(`Missing label for ${id} (rater ${rater.id})`);
@@ -102,8 +108,8 @@ const facts = (item: EvalCase): RiskFacts => ({
 const levelToP = { CRITICAL: 'P1', HIGH: 'P2', ELEVATED: 'P3', STANDARD: 'P4' } as const;
 
 interface MethodOutput { pred: Pred; path: string; detail: string }
-type MethodId = 'M0' | 'M0-FT' | 'M1' | 'M2';
-const METHODS: MethodId[] = ['M0', 'M0-FT', 'M1'];
+type MethodId = 'M0' | 'M0-FT' | 'M1' | 'M2' | 'M3';
+const METHODS: MethodId[] = HUMAN ? ['M0', 'M0-FT', 'M1', 'M3'] : ['M0', 'M0-FT', 'M1'];
 
 // Keep the 2026-12-21 baselines independent of the live policy.
 function ruleAdvisory(input: RiskFacts) {
@@ -137,6 +143,18 @@ function runM2(item:EvalCase):MethodOutput {
   const input=m1Input(item);
   const result=decide(input,keywordFacts(input));
   return {pred:result.winner?.tier??null,path:'tiered-v2',detail:result.winner?.id??'no rule'};
+}
+interface GeminiAnswers {
+  model: string; policy_version: string; code_commit: string;
+  answers: Array<{ case_id: string; suggested_priority: Pred; model_priority: Pred; rule_id: string | null; insufficient: boolean | null; error: string | null }>;
+}
+const gemini = HUMAN ? JSON.parse(readFileSync(join(resultsDir, '2026-12-22-gemini-answers.json'), 'utf8')) as GeminiAnswers : null;
+const geminiAnswers = new Map(gemini?.answers.map(answer => [answer.case_id, answer]));
+function runM3(item: EvalCase): MethodOutput {
+  if (!gemini) return { pred: null, path: 'not scored', detail: '' };
+  const answer = geminiAnswers.get(item.case_id);
+  if (!answer) throw new Error(`Missing Gemini answer for ${item.case_id}; run eval-gemini.ts`);
+  return { pred: answer.suggested_priority, path: `${gemini.model} + ${gemini.policy_version}`, detail: answer.error ?? answer.rule_id ?? 'no rule' };
 }
 function runM1(item: EvalCase): MethodOutput & { result: TriageResult } {
   const result = classifyByKeywords(m1Input(item));
@@ -222,7 +240,7 @@ function buildRows(cases: EvalCase[]): Row[] {
   return cases.map(item => {
     const ref = reference(item.case_id);
     return { item, raters: raterLabels(item.case_id), ref: ref.label, refRule: ref.rule,
-      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item), M2: runM2(item) } };
+      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item), M2: runM2(item), M3: runM3(item) } };
   });
 }
 
@@ -447,7 +465,7 @@ for (const result of methodResults) {
 }
 for (const name of splits) {
   const r = raterResults[name]!;
-  console.log(`${name} inter-rater (LLM agents): ${r.pairwise.map(pair => `${pair.pair} qwk=${fmt(pair.kappa)}`).join('; ')}; mean=${fmt(r.mean_pairwise_kappa)} fleiss=${fmt(r.fleiss_kappa_unweighted)} median-ref=${r.no_majority_median_used.length} ref-INSUFFICIENT=${r.reference_insufficient.length}`);
+  console.log(`${name} inter-rater (${RATER_KIND}): ${r.pairwise.map(pair => `${pair.pair} qwk=${fmt(pair.kappa)}`).join('; ')}; mean=${fmt(r.mean_pairwise_kappa)} fleiss=${fmt(r.fleiss_kappa_unweighted)} median-ref=${r.no_majority_median_used.length} ref-INSUFFICIENT=${r.reference_insufficient.length}`);
 }
 if (!scoreTest) {
   console.log(`dev only: nothing written. M1 sha256 ${sha}${sha === FROZEN_M1_SHA256 ? ' (frozen)' : ' (NOT the frozen version)'}`);
@@ -463,6 +481,10 @@ const mcnemarResults = {
   'M0_vs_M1_p1': mcnemar(test, 'M0', 'M1', p1Correct, row => row.ref === 'P1'),
   'M0-FT_vs_M1_exact': mcnemar(test, 'M0-FT', 'M1', exactCorrect, evaluable),
   'M0-FT_vs_M1_p1': mcnemar(test, 'M0-FT', 'M1', p1Correct, row => row.ref === 'P1'),
+  ...(gemini ? {
+    'M1_vs_M3_exact': mcnemar(test, 'M1', 'M3', exactCorrect, evaluable),
+    'M1_vs_M3_p1': mcnemar(test, 'M1', 'M3', p1Correct, row => row.ref === 'P1'),
+  } : {}),
 };
 const sens = sensitivity(rowsBySplit.all!);
 const passFail = METHODS.map(method => {
@@ -475,24 +497,27 @@ const perCase = rowsBySplit.all!.filter(row => row.item.difficulty === 'hard' ||
   case_id: row.item.case_id, split: row.item.split, difficulty: row.item.difficulty, description: row.item.description,
   relief_items_text: row.item.relief_items_text, reference: row.ref, reference_rule: row.refRule, raters: row.raters.join('/'),
   M0: row.preds.M0.pred, M0_detail: row.preds.M0.detail, 'M0-FT': row.preds['M0-FT'].pred, M1: row.preds.M1.pred, M1_rule: row.preds.M1.detail,
+  ...(gemini ? { M3: row.preds.M3.pred, M3_rule: row.preds.M3.detail } : {}),
   M1_quotes: (row.preds.M1 as ReturnType<typeof runM1>).result.concepts.map(hit => `${hit.concept}: «${hit.quote}»`),
 }));
 
 Object.assign(results, {
   run_date: RUN_DATE, generated_at: new Date().toISOString(),
-  rater_kind: 'LLM_AGENT', raters: RATERS.map(rater => ({ id: rater.id, kind: 'LLM_AGENT', model_family: rater.model })),
-  rater_note: 'The three raters are independent LLM agents (A=Sonnet, B=Haiku, C=Opus), not human experts. The reference is an LLM consensus.',
+  rater_kind: RATER_KIND, raters: RATERS.map(rater => HUMAN ? { id: rater.id, kind: RATER_KIND, form: rater.model } : { id: rater.id, kind: RATER_KIND, model_family: rater.model }),
+  rater_note: HUMAN ? 'The three raters are project team members, not rescue experts. The reference is their majority label.'
+    : 'The three raters are independent LLM agents (A=Sonnet, B=Haiku, C=Opus), not human experts. The reference is an LLM consensus.',
   m1: { policy_version: TRIAGE_POLICY_VERSION, file: 'backend/apps/response/src/ai/triage-policy.ts', sha256: sha, frozen_sha256: FROZEN_M1_SHA256, frozen_at: FROZEN_AT },
+  ...(gemini ? { m3: { model: gemini.model, policy_version: gemini.policy_version, code_commit: gemini.code_commit, answers: '2026-12-22-gemini-answers.json' } } : {}),
   bootstrap: { resamples: BOOTSTRAP, unit: 'paraphrase group', seed: SEED, interval: 'percentile 95%' },
   thresholds: THRESHOLDS, inter_rater: raterResults, methods: methodResults, mcnemar_test_split: mcnemarResults,
   pass_fail_test_split: passFail, sensitivity: sens, per_case: perCase,
 });
 mkdirSync(resultsDir, { recursive: true });
 writeFileSync(join(resultsDir, `${RUN_DATE}-results.json`), `${JSON.stringify(results, null, 2)}\n`);
-writeFileSync(join(resultsDir, `${RUN_DATE}-report.md`), renderReport());
+if (!HUMAN) writeFileSync(join(resultsDir, `${RUN_DATE}-report.md`), renderReport());
 console.log(`McNemar (test): ${JSON.stringify(mcnemarResults)}`);
 console.log(`Pass/fail (test): ${JSON.stringify(passFail)}`);
-console.log(`Wrote docs/evaluation/results/${RUN_DATE}-results.json and -report.md`);
+console.log(`Wrote docs/evaluation/results/${RUN_DATE}-results.json${HUMAN ? '' : ' and -report.md'}`);
 
 if (publish) {
   void publishResults().then(() => console.log('Published to priority_evaluation_result.')).catch((error: unknown) => {
@@ -517,11 +542,11 @@ async function publishResults() {
       await client.query(
         `INSERT INTO priority_evaluation_result (run_id, method, policy_version, split, rater_kind, n, coverage, kappa, kappa_ci_low, kappa_ci_high,
            exact_agreement, p1_undertriage, p1_undertriage_ci_low, p1_undertriage_ci_high, overtriage, abstention, details)
-         VALUES ($1,$2,$3,$4,'LLM_AGENT',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
-        [runId, result.method, result.method === 'M1' ? TRIAGE_POLICY_VERSION : result.method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
+         VALUES ($1,$2,$3,$4,'${RATER_KIND}',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [runId, result.method, result.method === 'M1' ? TRIAGE_POLICY_VERSION : result.method === 'M3' ? 'gemini+tiered-v2' : result.method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
           result.split, m.n_cases, num(m.coverage), num(m.kappa), num(result.ci.kappa[0]), num(result.ci.kappa[1]), num(m.exact_agreement),
           num(m.p1_undertriage), num(result.ci.p1_undertriage[0]), num(result.ci.p1_undertriage[1]), num(m.overtriage), num(m.abstention),
-          JSON.stringify({ metrics: m, ci: result.ci, confusion: result.confusion, m1_sha256: sha, raters: 'LLM agents A=Sonnet B=Haiku C=Opus' })],
+          JSON.stringify({ metrics: m, ci: result.ci, confusion: result.confusion, m1_sha256: sha, raters: RATER_NOTE })],
       );
     }
     for (const name of splits) {
@@ -529,7 +554,7 @@ async function publishResults() {
       await client.query(
         `INSERT INTO priority_evaluation_result (run_id, method, policy_version, split, rater_kind, n, coverage, kappa, kappa_ci_low, kappa_ci_high,
            exact_agreement, p1_undertriage, p1_undertriage_ci_low, p1_undertriage_ci_high, overtriage, abstention, details)
-         VALUES ($1,'INTER_RATER','llm-raters-v1',$2,'LLM_AGENT',$3,1,$4,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,$5)`,
+         VALUES ($1,'INTER_RATER','${HUMAN ? 'team-raters-v1' : 'llm-raters-v1'}',$2,'${RATER_KIND}',$3,1,$4,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,$5)`,
         [runId, name, r.n, num(r.mean_pairwise_kappa), JSON.stringify(r)],
       );
     }

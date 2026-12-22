@@ -134,17 +134,49 @@ Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “C
 
 **Nhãn chuẩn lấy ở đâu?** Trong `backend/apps/response/scripts/eval-priority.ts`, `reference()` lấy đa số của ba người chấm, dùng quy tắc trung vị khi không có đa số. `weightedKappa()` tính κ có trọng số. `fleissKappa()` đo đồng thuận nhiều người không trọng số. `bootstrap()` lấy mẫu có hoàn lại 2.000 lần theo nhóm tình huống để các cách diễn đạt cùng một ca đi cùng nhau, từ đó tính khoảng tin cậy 95%.
 
-**McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. Với M1 và M0, 34 ca chỉ M1 đúng mức và 4 ca chỉ M0 đúng. `mcnemar()` kiểm tra chênh lệch này. Thắng khi so cặp vẫn có thể trượt ngưỡng an toàn.
+**Các số trên Grafana lấy từ đâu?** 120 tình huống tự soạn, ba thành viên nhóm chấm nhãn P1–P4, nhãn đa số làm tham chiếu. M0, M0-FT, M1 và M3 xử lý cùng các ca đó rồi so với tham chiếu. Kết quả chính tính trên 80 ca kiểm tra, trong đó 20 ca là P1. M0, M0-FT và M1 không gọi AI. **M3 là Gemini kết hợp bảng luật, luồng đang chạy thật.**
 
-**Vì sao AI chấm thay chuyên gia?** Đây là thử nghiệm ban đầu. Nhóm đã chuẩn bị quy trình và phiếu để người thật chấm độc lập. Ba tác tử có thể cùng thiên lệch, nên κ có trọng số trung bình theo cặp khoảng 0,98 không chứng minh chuyên gia đồng thuận.
+| 80 ca kiểm tra | M0 | M0-FT | M1 | M3 (Gemini + luật) |
+|---|---:|---:|---:|---:|
+| Có trả lời (độ phủ) | 24 (30,0%) | 70 (87,5%) | 58 (72,5%) | 72 (90,0%) |
+| Đúng mức / 80 | 16 (20,0%) | 25 (31,3%) | 46 (57,5%) | 56 (70,0%) |
+| Bỏ sót P1 / 20 | 20 (100%) | 20 (100%) | 7 (35%) | 3 (15%) |
+| κ trên ca có trả lời | 0,239 | 0,521 | 0,823 | 0,879 |
+| KTC 95% của κ | −0,02 đến 0,66 | 0,43 đến 0,59 | 0,64 đến 0,93 | 0,79 đến 0,94 |
 
-**Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,215 và 0,528, đều bỏ sót 20/20 P1. M1 đạt 0,800 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
+**Vì sao M1 có κ 0,823 mà vẫn không đạt?** κ chỉ tính trên 58 ca M1 có trả lời. Bỏ sót P1 tính trên cả 20 ca P1, kể cả ca không trả lời. M1 xếp nhầm 4 ca P1 xuống P2 hoặc P3 và không trả lời 3 ca, nên sót 7/20. κ cao không chứng minh an toàn.
 
-**Có thể suy ra độ chính xác thực tế từ M0 không?** M0 là cách cộng điểm cũ, bỏ sót 20/20 ca P1 tham chiếu trong tập kiểm tra. Kết quả đó không đo phiên bản đang dùng. M1 là bảng từ khóa dự phòng. Chưa đánh giá kết hợp Gemini với bảng mới bằng nhãn chuyên gia.
+**Tính tay κ của M1.** Tham chiếu của 58 ca là 17, 20, 14, 7 (P1 đến P4). M1 gợi ý 19, 15, 17, 7. Tổng bình phương độ lệch quan sát là 2×1 + 2×4 + 5×1 + 2×1 + 1×4 = 21. Giá trị dự kiến do ngẫu nhiên là 6.870/58 ≈ 118,45. κ = 1 − 21/118,45 ≈ 0,823. Hệ số 1/9 của trọng số có ở cả tử và mẫu nên triệt tiêu.
 
-**Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `labels/rater-A.csv`, `rater-B.csv`, `rater-C.csv` và `labels/template.csv`. Mở `results/2026-12-21-results.json`, `results/2026-12-21-report.md` và `results/2026-12-21-tom-tat.md`.
+**Ngưỡng 0,60 và 10% từ đâu ra?** Nhóm tự đặt cho thử nghiệm và ghi trong `priority-protocol.md`, không phải tiêu chuẩn của ngành cứu hộ. Phải đạt cả hai. Không nói đây là "chuẩn quốc tế". Quy trình và kết quả lượt đầu nằm cùng một commit, nên nếu bị hỏi thì nói rõ git không tự chứng minh ngưỡng có trước.
 
-**Chạy lại thế nào?** Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all` để tính lại và ghi báo cáo. Thêm `--publish` khi muốn ghi lượt mới vào C48 Response qua `C48_RESPONSE_DATABASE_URL`. Với bản mẫu đã khóa, chạy `node scripts/db/emit-priority-seed.mjs --check` để đối chiếu SQL với JSON gốc. Không dùng kết quả test để sửa luật rồi coi là đánh giá độc lập.
+**Khoảng tin cậy 95% đọc thế nào?** Đó là khoảng sai số do chỉ có 80 ca. Với M1, bỏ sót P1 là 35%, KTC từ 15% đến 60%. Cận dưới vẫn trên 10%, nên kết luận "chưa đạt" không phụ thuộc vào vài ca may rủi. KTC κ của M0 chứa 0, nên chưa đủ căn cứ để nói M0 tốt hơn ngẫu nhiên.
+
+**McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. M1 so với M0: 34 ca chỉ M1 đúng, 4 ca chỉ M0 đúng (p ≈ 6·10⁻⁷). M1 so với M0-FT: 29 và 8 ca (p ≈ 0,0008). M1 tốt hơn luật cũ trên bộ ca này nhưng vẫn trượt ngưỡng an toàn.
+
+**Ai chấm nhãn, vì sao không phải chuyên gia?** Ba thành viên nhóm chấm đủ 120 ca theo tiêu chí P1–P4 trong `priority-protocol.md`. Trên cả 120 ca, κ có trọng số trung bình theo cặp là 0,973, ba phiếu giống nhau ở 108 ca. Riêng 80 ca kiểm tra là 0,967 và 71 ca. Đồng thuận cao chỉ cho thấy ba phiếu hiểu tiêu chí giống nhau, không thay cho nhãn của chuyên gia cấp cứu hoặc cứu hộ. Lượt 21/12 dùng ba AI chấm, được giữ lại để đối chiếu và cho cùng kết luận.
+
+**Gemini kết hợp bảng luật (M3) đạt bao nhiêu?** κ 0,879, đúng 56/80 ca, bỏ sót 3/20 ca P1 (15%). Tốt hơn M1 nhưng **vẫn chưa đạt** ngưỡng 10%. KTC của tỉ lệ bỏ sót từ 0% đến 35% vì chỉ có 20 ca P1. Ba ca sót là đột quỵ (C-003), lật thuyền (C-009) và tiếng khóc trong đống đổ nát (C-011); cả ba đều được xếp P2, không bị bỏ trống. Vì vậy điều phối viên vẫn phải quyết định mức cuối cùng.
+
+**Gemini làm gì trong M3?** Gemini chỉ trích dữ kiện kèm câu trích dẫn, bảng luật mới xếp mức. Bỏ Gemini thì luồng này đúng 44 ca và sót 5 ca P1. Có Gemini thì đúng 56 ca và sót 3 ca.
+
+**Số của M3 có khách quan không?** Chưa hoàn toàn, nên tự nói trước khi bị hỏi. Bảng luật của M3 được sửa sau khi xem lỗi trên tập kiểm tra, nên số có thể lạc quan. Mới đo một lượt với `gemini-3.5-flash-lite`. Cần bộ ca mới để có số khách quan. Câu trả lời gốc của Gemini nằm ở `results/2026-12-22-gemini-answers.json`.
+
+**Vì sao có chỗ từng ghi κ 0,884?** Đó là số trước khi sửa luật "một người an toàn không có nghĩa là tất cả an toàn". Chấm lại cùng câu trả lời của Gemini, một ca đúng P4 (C-062) chuyển thành cần hỏi thêm, nên κ còn 0,879. Nhóm chấp nhận giảm nhẹ để không hạ nhầm ca nguy hiểm. Số ca P1 sót vẫn là 3/20.
+
+**Người dân viết không dấu hoặc sai chính tả vì quá gấp thì sao?** Ba lớp:
+
+1. Luật từ khóa bỏ dấu trước khi so, nên "co nguoi bi chay mau nhieu" vẫn ra P1 (`foldVietnamese()` trong `triage-policy.ts`).
+2. `correctSpelling()` trong `spelling.ts` nhận các lỗi thường gặp như "ng", "nhiu", "xập", "mắt kẹt", "nhiềuuuu". Lần đọc lại này chỉ được nâng mức, không được hạ mức và không kết luận an toàn.
+3. Gemini hiểu theo ngữ cảnh. Nếu Gemini tự sửa chính tả khi trích, `locateQuote()` tìm lại đúng chữ người dân đã gõ; câu bịa, sai số hoặc sai phủ định vẫn bị loại.
+
+Không nhận ra gì thì hệ thống báo thiếu dữ kiện và đưa câu hỏi, không tự xếp là ca nhẹ. Người báo cũng có thể đánh dấu nguy hiểm để được gợi ý ít nhất P2. Thử nhanh 20 câu viết sai nặng: Gemini kết hợp luật nhận ra 9/10 ca P1, chỉ luật từ khóa nhận ra 6/10 (trước đó 1/10). Đây là mẫu nhỏ do trợ lý AI soạn, không phải nhãn của nhóm, nên chỉ nói là kiểm tra ban đầu.
+
+**Gemini lỗi thì SOS có bị bỏ quên không?** Không. SOS vào hàng đợi AI ngay khi gửi. Mỗi phút hệ thống quét các SOS đang mở. SOS chưa có đánh giá, có đánh giá đã cũ, bị bỏ qua hoặc bị lỗi được gửi lại, tối đa 10 SOS mỗi phút. Lượt lỗi được thử lại sau khoảng 1 phút, rồi giãn dần đến tối đa 1 giờ một lần, cho tới khi có kết quả hoặc SOS kết thúc. Trong lúc chờ, luật từ khóa vẫn đưa gợi ý và điều phối viên vẫn xác minh được. Khi hết hạn mức gọi trong ngày, SOS nằm chờ sang ngày sau.
+
+**Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `phieu-cham/`, `labels/human-1.csv`, `human-2.csv`, `human-3.csv`. Mở `results/2026-12-22-bao-cao-phieu-cham.md` và `results/2026-12-22-results.json`. Lượt AI chấm trước đó nằm ở các tệp `results/2026-12-21-*`.
+
+**Chạy lại thế nào?** Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human` để tính lại từ nhãn của nhóm và ghi tệp JSON. Script chỉ chạy với đúng bản `triage-policy.ts` đã khóa (commit `50923dc`). Thêm `--publish` khi muốn ghi lượt mới vào C48 Response qua `C48_RESPONSE_DATABASE_URL`. Với bản mẫu đã khóa, chạy `node scripts/db/emit-priority-seed.mjs --check` để đối chiếu SQL với JSON gốc. Không dùng kết quả test để sửa luật rồi coi là đánh giá độc lập.
 
 ## D. Chọn đội và giao nhiệm vụ
 

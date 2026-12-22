@@ -190,7 +190,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
             </tr></thead>
             <tbody>{items.map(gap => <tr key={gap.id} className={gap.status === 'OPEN' && !seenProposals.has(gap.id) ? 'supply-gap-row--new' : undefined}>
               <th scope="row">{gap.item_name}</th><td>{gap.warehouse_name}</td><td><SeverityBadge severity={gap.severity} /></td>
-              <td>{quantityText(gap.gap_qty, unitFor(gap))}</td><td>{proposalText(gap.plan ?? null)}</td>
+              <td>{quantityText(gap.gap_qty, unitFor(gap))}</td><td>{proposalText(gap.plan ?? null, true)}</td>
               <td><Badge tone={labelFor(supplyGapStatusTones, gap.status, 'neutral') as BadgeTone}>
                 {labelFor(supplyGapStatusLabels, gap.status, 'Chưa rõ trạng thái')}
               </Badge></td>
@@ -224,7 +224,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
             </a></p>}
             {detail.drive_id && <p><a href={`?workspace=operations&page=assets&view=${staff ? 'drives' : 'warehouses'}&focus_drive=${encodeURIComponent(detail.drive_id)}`}>Mở đợt quyên góp</a></p>}
             {canManage && detail.status === 'OPEN' && detail.plan && /[1-9]/u.test(detail.plan.quantity) &&
-              <ApproveProposal key={`${detail.id}:${detail.version}`} gap={{ ...detail, plan: detail.plan }}
+              <ApproveProposal unit={unitFor(detail)} key={`${detail.id}:${detail.version}`} gap={{ ...detail, plan: detail.plan }}
                 onApproved={result => {
                   setApproval(result); setDetail(result.gap); setDismiss(false);
                   setDetailNotice('Đã duyệt đề xuất bổ sung.'); setRevision(value => value + 1);

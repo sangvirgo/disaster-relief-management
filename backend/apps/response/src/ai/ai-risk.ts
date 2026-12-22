@@ -89,6 +89,9 @@ export function riskAttentionLevel(score: number | null): RiskAttentionLevel | n
   return 'STANDARD';
 }
 
+// The address ends where the report about people or danger starts, so masking never hides an emergency from the model.
+const reportStart = /(?<!\p{L})(?:(?:mẹ|bố|ba|cha|má|vợ|chồng|con|ông|bà|cháu|em|anh|chị|bé)\s+(?:tôi|tui|mình|em|trai|gái)|tôi|chúng\s+tôi|cả\s+nhà|gia\s+đình|mọi\s+người|nhà\s+(?:tôi|đang|bị|có)|có\s+(?:\S+\s+){0,2}(?:người|cụ|bé|cháu|trẻ)|\d+\s+người|đang|bị|cần(?!\s+(?:thơ|giờ|giuộc|đước))|cứu(?!\s+quốc)|cháy|sập|ngập|sạt\s+lở|lũ|nước\s+(?:dâng|lên|lũ|ngập|đang|tới)|hết|bất\s+tỉnh|khó\s+thở|chảy\s+máu|mắc\s+kẹt|kẹt)(?!\p{L})/iu;
+
 export function sanitizeAiDescription(value: string): string {
   return value
     .replace(introducedName, (_match, _intro: string, name: string) => {
@@ -97,7 +100,10 @@ export function sanitizeAiDescription(value: string): string {
       while (nameWordCount < words.length && /^\p{Lu}/u.test(words[nameWordCount]!)) nameWordCount++;
       return ['[đã ẩn tên]', ...words.slice(nameWordCount)].join(' ');
     })
-    .replace(/(?:địa\s+chỉ|số\s+nhà|ở\s+số)\s*[:#]?\s*[^,;\n]{1,100}/giu, '[đã ẩn địa chỉ]')
+    .replace(/(?:địa\s+chỉ|số\s+nhà|ở\s+số)\s*[:#]?\s*[^,;\n]{1,100}/giu, (match) => {
+      const stop = reportStart.exec(match)?.index;
+      return stop === undefined ? '[đã ẩn địa chỉ]' : `[đã ẩn địa chỉ] ${match.slice(stop)}`;
+    })
     .replace(/(?:tọa\s*độ|gps|coordinates?)\s*[:=]?\s*[+-]?\d{1,3}(?:\.\d+)?\s*[,; ]+\s*[+-]?\d{1,3}(?:\.\d+)?/giu, '[đã ẩn tọa độ]')
     .replace(/\b(?:https?|s3):\/\/[^\s<>"'`]+/giu, '[đã ẩn liên kết]')
     .replace(/\b(?:authorization|(?:x-)?tracking[-_ ]?(?:secret|code)|(?:access|refresh)[-_ ]?token|api[-_ ]?key|secret|token)["']?\s*[:=]\s*["']?(?:bearer\s+)?[^\s,;}"']+/giu, '[đã ẩn thông tin xác thực]')

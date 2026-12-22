@@ -5,7 +5,7 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { timeLabel } from '../../i18n/labels';
-import { formatDailyConsumption, formatQuantity } from '../../i18n/quantity';
+import { formatDailyConsumption, formatQuantity, quantityFitsScale, remainingQuantity } from '../../i18n/quantity';
 import { sourceReasonLabels, type ReplenishmentPlan, type SupplyGap } from './supplyModel';
 
 export type Approval = { gap: SupplyGap; transfer_code: string | null; drive_id: string | null };
@@ -13,10 +13,11 @@ export const qty = (value: string) => formatQuantity(value);
 const positive = (value: string) => /[1-9]/u.test(value) && !value.startsWith('-');
 const sourceFor = (plan: ReplenishmentPlan) => plan.candidates.find(row => row.id === plan.chosen_source_id);
 
-export function proposalText(plan: ReplenishmentPlan | null): string {
+export function proposalText(plan: ReplenishmentPlan | null, compact = false): string {
   if (!plan) return '—';
   const transfer = plan.approved?.transfer_qty ?? plan.transfer_qty;
   const drive = plan.approved?.drive_qty ?? plan.drive_qty;
+  if (compact) return [positive(transfer) && `Chuyển ${qty(transfer)}`, positive(drive) && `Quyên góp ${qty(drive)}`].filter(Boolean).join(' · ') || '—';
   const source = plan.approved ? plan.candidates.find(row => row.id === plan.approved?.source_warehouse_id) : sourceFor(plan);
   const parts = [];
   if (positive(transfer)) parts.push(`Điều chuyển ${qty(transfer)}${source ? ` từ ${source.name}` : ''}`);
@@ -75,22 +76,6 @@ export function ReplenishmentDetails({ gap, unit }: { gap: SupplyGap; unit: stri
         <tbody>{rows.map(([label, ...values]) => <tr key={label}><th scope="row">{label}</th>{values.map((value, i) => <td key={i}>{value}</td>)}</tr>)}</tbody>
       </ResponsiveTable>
     </div>
-    <h3>Cách tính</h3>
-    <dl className="supply-facts">
-      <div><dt>Hàng đang về</dt><dd>{qty(p.pledges)} quyên góp + {qty(p.transfers)} điều chuyển = {qty(p.incoming)}</dd></div>
-      <div><dt>Vị thế tồn kho</dt><dd>{qty(p.available)} khả dụng + {qty(p.incoming)} đang về = {qty(p.stock_position)}</dd></div>
-      <div><dt>Cơ sở tính dự trữ mỗi ngày</dt><dd>{qty(p.amc_total)} ÷ {rules.history_days} ngày × {qty(p.factor)} (hệ số mùa)</dd></div>
-      <div><dt>Hệ số mùa lũ áp dụng</dt><dd>{qty(p.factor)} · {p.in_season ? 'Đang hoặc sắp vào mùa lũ' : 'Ngoài mùa lũ'} · Tham số {qty(rules.season_factor)}</dd></div>
-      <div><dt>Tồn tối thiểu</dt><dd>{qty(p.min)} · Lấy mức cao hơn giữa dự trữ mặc định và nhu cầu {rules.min_days} ngày</dd></div>
-      <div><dt>Tồn tối đa</dt><dd>{qty(p.max)} · Nhu cầu {rules.max_days} ngày, ít nhất bằng tồn tối thiểu</dd></div>
-      <div><dt>Cần bổ sung</dt><dd>Tối đa (0, {qty(p.demand)} + {qty(p.max)} − {qty(p.stock_position)}) = {qty(p.quantity)}</dd></div>
-      <div><dt>Cần ngay và dự trữ</dt><dd>{qty(p.urgent)} + {qty(p.buffer)}</dd></div>
-      <div><dt>Mức cảnh báo</dt><dd>{gap.severity === 'RED'
-        ? `${qty(p.stock_position)} vị thế tồn kho thấp hơn ${qty(p.demand)} nhu cầu đã biết`
-        : `Phần còn lại sau nhu cầu thấp hơn ${qty(p.min)} tồn tối thiểu`}</dd></div>
-      <div><dt>Nhu cầu ước tính riêng</dt><dd>{qty(gap.forecast_demand)}</dd></div>
-    </dl>
-    <p>Phương pháp: hệ thống tồn kho max-min (USAID | DELIVER, The Logistics Handbook); điều chuyển ngang giữa các kho (Paterson và cộng sự, 2011); mùa lũ theo Quyết định 18/2021/QĐ-TTg.</p>
     <p>Số liệu lúc {new Date(p.computed_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}</p>
     {p.candidates.length > 0 && <section>
       <h3>Kho ứng viên</h3>
@@ -111,8 +96,8 @@ export function ReplenishmentDetails({ gap, unit }: { gap: SupplyGap; unit: stri
   </>;
 }
 
-export function ApproveProposal({ gap, onApproved, onStale }: {
-  gap: SupplyGap & { plan: ReplenishmentPlan }; onApproved: (result: Approval) => void; onStale: (message: string) => void;
+export function ApproveProposal({ gap, unit, onApproved, onStale }: {
+  unit: string; gap: SupplyGap & { plan: ReplenishmentPlan }; onApproved: (result: Approval) => void; onStale: (message: string) => void;
 }) {
   const plan = gap.plan;
   const [quantity, setQuantity] = useState(plan.quantity);
@@ -146,9 +131,13 @@ export function ApproveProposal({ gap, onApproved, onStale }: {
     } finally { setBusy(false); }
   }
   const step = gap.scale ? decimal(1n, gap.scale) : '1';
-  return <form className="command-form" onSubmit={submit}>
+  const moved = source ? transfer : '0';
+  const drive = quantityFitsScale(quantity, gap.scale) && quantityFitsScale(moved, gap.scale)
+    && remainingQuantity(moved, quantity) === '0' ? remainingQuantity(quantity, moved) : null;
+  const suffix = unit ? ' (' + unit + ')' : '';
+  return <form className="command-form supply-approval" onSubmit={submit}>
     <h3>Duyệt đề xuất</h3>
-    <label>Số lượng bổ sung<input type="number" required min={step} max={plan.quantity} step={step}
+    <label>Tổng cần bổ sung{suffix}<input type="number" required min={step} max={plan.quantity} step={step}
       value={quantity} onChange={event => {
         const value = event.target.value;
         setQuantity(value);
@@ -158,9 +147,12 @@ export function ApproveProposal({ gap, onApproved, onStale }: {
       <option value="">Chỉ quyên góp</option>
       {choices.map(row => <option key={row.id} value={row.id}>{row.name} · Dư {qty(row.spare)}</option>)}
     </select></label>
-    <label>Số lượng điều chuyển<input type="number" required disabled={!source} min="0" max={sourceRow?.spare ?? '0'} step={step}
+    <label>Số lượng điều chuyển{suffix}<input type="number" required disabled={!source} min="0" max={sourceRow?.spare ?? '0'} step={step}
       value={transfer} onChange={event => setTransfer(event.target.value)} /></label>
-    <label>Tên đợt quyên góp<input value={title} maxLength={200} onChange={event => setTitle(event.target.value)} /></label>
+    <p role="status">Cần quyên góp <strong>{drive === null ? '—' : [qty(drive), unit].join(' ')}</strong>
+      {drive === '0' && ' · Không cần mở đợt quyên góp'}
+    </p>
+    {drive !== '0' && <label className="supply-approval__title">Tên đợt quyên góp<textarea rows={2} value={title} maxLength={200} onChange={event => setTitle(event.target.value)} /></label>}
     {error && <p className="notice error" role="alert">{error}</p>}
     <button type="submit" className="button primary" disabled={busy}>{busy ? 'Đang duyệt…' : 'Duyệt đề xuất'}</button>
   </form>;
