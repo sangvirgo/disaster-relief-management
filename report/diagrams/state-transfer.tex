@@ -1,0 +1,32 @@
+\begin{tikzpicture}[scale=.87,transform shape,ststate/.append style={text width=2.6cm,minimum height=1.05cm}]
+\node[stinit] (i) at (-2.2,0) {};
+\node[ststate] (req) at (0,0) {REQUESTED};
+\node[ststate] (sel) at (5.2,0) {SELECTED};
+\node[ststate] (res) at (10.4,0) {RESERVED};
+\node[ststate] (asg) at (10.4,-3.2) {ASSIGNED};
+\node[ststate] (acc) at (5.2,-3.2) {ACCEPTED};
+\node[ststate] (pick) at (0,-3.2) {PICKED\_UP};
+\node[ststate] (tran) at (0,-6.4) {IN\_TRANSIT};
+\node[ststate] (arr) at (5.2,-6.4) {ARRIVED};
+\node[ststate] (rcv) at (10.4,-6.4) {RECEIVED};
+\node[ststate] (dis) at (5.2,-9.4) {DISCREPANCY};
+\node[ststate] (rec) at (10.4,-9.4) {RECONCILED};
+\node[ststate] (can) at (0,-9.4) {CANCELLED};
+\draw[starrow] (i)--(req);
+\draw[starrow] ([yshift=2mm]req.east)--node[stlabel,above]{chọn kho}([yshift=2mm]sel.west);
+\draw[starrow] ([yshift=-2mm]sel.west)--node[stlabel,below]{từ chối cấp}([yshift=-2mm]req.east);
+\draw[starrow] (sel)--node[stlabel,above]{cấp hàng}(res);
+\draw[starrow] ([xshift=2mm]res.south)--node[stlabel,right]{phân công đội}([xshift=2mm]asg.north);
+\draw[starrow] ([xshift=-2mm]asg.north)--node[stlabel,left]{đội từ chối}([xshift=-2mm]res.south);
+\draw[starrow] (asg)--node[stlabel,above]{đội nhận việc}(acc);
+\draw[starrow] (acc)--node[stlabel,above]{đội lấy hàng}(pick);
+\draw[starrow] (pick)--node[stlabel,left]{xuất vận chuyển}(tran);
+\draw[starrow] (tran)--node[stlabel,above]{đến nơi}(arr);
+\draw[starrow] (arr)--node[stlabel,above]{nhận đủ}(rcv);
+\draw[starrow] (arr)--node[stlabel,right]{lệch số}(dis);
+\draw[starrow] (dis)--node[stlabel,above]{đối chiếu}(rec);
+\draw[starrow] (req.west)--(-2.2,-0.6)--(-2.2,-7.6)--node[stlabel,right]{hủy [chưa xuất]}(-2.2,-9.4)--(can.west);
+\node[stfinal] (z1) at (12.6,-6.4) {};\draw[starrow](rcv)--(z1);
+\node[stfinal] (z2) at (12.6,-9.4) {};\draw[starrow](rec)--(z2);
+\node[stfinal] (z3) at (0,-10.8) {};\draw[starrow](can)--(z3);
+\end{tikzpicture}

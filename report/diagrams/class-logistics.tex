@@ -27,4 +27,8 @@
     \draw[clsrel] (sr.east) -- node[mult,near start,above] {1} node[mult,near end,above] {1..*} (srl.west);
     \draw[clsrel] (sr.south) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (srt.north);
     \draw[clsrel] (sr.south east) -- node[mult,near start,right] {1} node[mult,near end,right] {0..*} (sret.north west);
+    \node[cls,text width=3.9cm] (tr) at (-5.5,-15.8) {\textbf{StockTransfer}\nodepart{second}code, status\\source\_warehouse\_id\\destination\_warehouse\_id\\team\_id};
+    \node[cls] (trl) at (-5.5,-19.4) {\textbf{StockTransferLine}\nodepart{second}item\_id\\quantity\\received\_quantity};
+    \draw[clsrel] (wh.west) -- (-8.2,-4.6) -- node[mult,near end,left] {2} (-8.2,-15.8) -- node[mult,near end,above] {0..*} (tr.west);
+    \draw[clsrel] (tr.south) -- node[mult,near start,right] {1} node[mult,near end,right] {1..30} (trl.north);
   \end{tikzpicture}

@@ -12,6 +12,9 @@
 \node[tbl] (item_type) at (0,-8) {item\_type};
 \node[tbl] (need_extraction_log) at (-5,-11.5) {need\_extraction\_log};
 \node[tbl] (need_extraction_daily_usage) at (5,-11.5) {need\_extraction\_daily\_usage};
+\node[tbl] (replenishment_parameter) at (0,-11.5) {replenishment\_parameter};
+\node[tbl] (stock_transfer) at (5,-8) {stock\_transfer};
+\draw[rel] (supply_gap) -- node[lab,near start,above]{0..1} node[lab,near end,above]{0..1} (stock_transfer);
 \draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (campaign_warehouse);
 \draw[rel] (warehouse) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (supply_gap);
 \draw[rel] (donation_drive) -- node[lab,near start,above]{0..1} node[lab,near end,below]{0..*} (supply_gap);

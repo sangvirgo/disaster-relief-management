@@ -14,6 +14,8 @@
 \node[tbl] (mission_event) at (-5,-9) {mission\_event};
 \node[tbl] (mission_stop) at (0,-9) {mission\_stop};
 \node[tbl] (mission_stop_event) at (5,-9) {mission\_stop\_event};
+\node[tbl] (team_member_invitation) at (5,3) {team\_member\_invitation};
+\draw[rel] (rescue_team.north east) -- node[lab,near start,left]{1} (2.5,-1.9) -- (2.5,3) -- node[lab,above]{0..*} (team_member_invitation.west);
 \draw[rel] (skill) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (team_skill);
 \draw[rel] (rescue_team) -- node[lab,near start,left]{1} node[lab,near end,right]{0..*} (team_skill);
 \draw[rel] (rescue_team) -- node[lab,near start,above]{1} node[lab,near end,below]{0..*} (team_member);

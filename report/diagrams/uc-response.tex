@@ -2,7 +2,7 @@
  usecase/.append style={text width=6.1cm,font=\small,minimum height=.95cm},
  ucline/.append style={line width=.65pt},
  gen/.style={-{Triangle[open,length=3mm,width=3mm]},line width=.8pt}]
-\draw[line width=.8pt] (-2,1.3) rectangle (7,-24.3);
+\draw[line width=.8pt] (-2,1.3) rectangle (7,-26.5);
 \node[font=\small\bfseries,anchor=north] at (2.5,1.15) {Phân hệ ứng cứu};
 \draw[line width=.8pt] (8.7,.9) rectangle (12.4,-4.1);
 \node[font=\footnotesize\bfseries,anchor=north] at (10.55,.8) {Chức năng công khai};
@@ -44,23 +44,27 @@
 \draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator4.west);
 \node[usecase] (coordinator5) at (2.5,-15.7) {Đội ngoài: vị trí, tiến độ};
 \draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator5.west);
-\ucactor{volunteer}{-4.4,-18.05}{Tình nguyện viên}
-\node[usecase] (volunteer0) at (2.5,-17.5) {UC-17: Xem nhiệm vụ đội};
+\node[usecase] (coordinator6) at (2.5,-16.8) {Phân công đội chở hàng};
+\draw[ucline] ($(coordinator)+(.35,.25)$)--(coordinator6.west);
+\ucactor{volunteer}{-4.4,-19.15}{Tình nguyện viên}
+\node[usecase] (volunteer0) at (2.5,-18.6) {UC-17: Xem nhiệm vụ đội};
 \draw[ucline] ($(volunteer)+(.35,.25)$)--(volunteer0.west);
-\node[usecase] (volunteer1) at (2.5,-18.6) {UC-18: Xem hồ sơ đội};
+\node[usecase] (volunteer1) at (2.5,-19.7) {UC-18: Xem hồ sơ đội};
 \draw[ucline] ($(volunteer)+(.35,.25)$)--(volunteer1.west);
-\ucactor{leader}{-4.4,-21.95}{Đội trưởng}
-\node[usecase] (leader0) at (2.5,-20.3) {Nhận / từ chối nhiệm vụ};
+\ucactor{leader}{-4.4,-23.05}{Đội trưởng}
+\node[usecase] (leader0) at (2.5,-21.4) {Nhận / từ chối nhiệm vụ};
 \draw[ucline] ($(leader)+(.35,.25)$)--(leader0.west);
-\node[usecase] (leader1) at (2.5,-21.4) {Cập nhật tiến độ};
+\node[usecase] (leader1) at (2.5,-22.5) {Cập nhật tiến độ};
 \draw[ucline] ($(leader)+(.35,.25)$)--(leader1.west);
-\node[usecase] (leader2) at (2.5,-22.5) {Xin vật tư, xác nhận giao hàng};
+\node[usecase] (leader2) at (2.5,-23.6) {Xin vật tư, xác nhận giao hàng};
 \draw[ucline] ($(leader)+(.35,.25)$)--(leader2.west);
-\node[usecase] (leader3) at (2.5,-23.6) {Quản lý thành viên};
+\node[usecase] (leader3) at (2.5,-24.7) {Quản lý thành viên};
 \draw[ucline] ($(leader)+(.35,.25)$)--(leader3.west);
+\node[usecase] (leader4) at (2.5,-25.8) {Vận chuyển hàng điều chuyển};
+\draw[ucline] ($(leader)+(.35,.25)$)--(leader4.west);
 \draw[ucline] ($(citizen)+(-.35,.25)$)--(-5.8,-5.95);
 \draw[ucline] ($(coordinator)+(-.35,.25)$)--(-5.8,-12.7);
-\draw[ucline] ($(volunteer)+(-.35,.25)$)--(-5.8,-17.8);
-\draw[gen] (-5.8,-17.8)--(-5.8,-.85)--($(user)+(-.35,.25)$);
+\draw[ucline] ($(volunteer)+(-.35,.25)$)--(-5.8,-18.9);
+\draw[gen] (-5.8,-18.9)--(-5.8,-.85)--($(user)+(-.35,.25)$);
 \draw[gen] ($(leader)+(0,.85)$)--($(volunteer)+(0,-1.05)$);
 \end{tikzpicture}

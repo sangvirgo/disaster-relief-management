@@ -1,0 +1,402 @@
+\documentclass[12pt,a4paper,oneside]{article}
+
+% BÁO CÁO TÓM TẮT ĐỒ ÁN TỐT NGHIỆP (toàn văn) – Mẫu 11, Phụ lục 3, QĐ 449/QĐ-HV.
+% Độ dài theo quy định: 8–16 trang. Biên dịch bằng XeLaTeX hai lượt.
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=2cm,headheight=17pt,headsep=0.45cm,footskip=1cm]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFontExistsTF{SVN-Times New Roman}{\setmainfont{SVN-Times New Roman}}{\setmainfont{Liberation Serif}}}
+\usepackage{setspace}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage[xetex]{graphicx}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{newfloat}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,calc}
+\usepackage[unicode,pdfencoding=auto,hidelinks]{hyperref}
+
+% Cỡ chữ nội dung 13 như Mẫu 11.
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{13}{15.6}%
+  \abovedisplayskip 8pt plus 2pt minus 4pt \belowdisplayskip \abovedisplayskip
+  \abovedisplayshortskip 4pt plus 2pt \belowdisplayshortskip 6pt plus 2pt}
+\renewcommand{\small}{\@setfontsize\small{12}{14.4}}
+\makeatother
+\normalsize
+
+\DeclareFloatingEnvironment[fileext=lod,name={Sơ đồ}]{diagram}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% Paragraph: Justified; before/after 3 pt; line spacing multiple 1,1–1,2.
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1cm}
+\setstretch{1.15}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.2}
+
+% Đề mục 1..6 của Mẫu 11 và mục con: đậm, cỡ 13.
+\titleformat{\section}{\normalfont\bfseries\fontsize{13}{16}\selectfont}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\bfseries\fontsize{13}{16}\selectfont}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Đồ án tốt nghiệp Đại học}
+\fancyhead[R]{\small Báo cáo tóm tắt đồ án tốt nghiệp}
+\fancyfoot[L]{\footnotesize Nguyễn Lưu Tấn Sang, Vũ Ngọc Sơn, Đỗ Xuân Trí – Lớp D22CQCNPM01-N}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\captionsetup{font=normalsize,labelfont=bf,justification=centering,skip=6pt}
+\captionsetup[table]{position=top}
+
+\tikzset{
+  flowbox/.style={rectangle,draw,thick,fill=white,align=center,text width=4.1cm,minimum height=1.25cm,inner sep=3pt,font=\footnotesize},
+  flowarrow/.style={-{Stealth[length=2.4mm]},thick},
+  flowlabel/.style={font=\footnotesize\itshape,fill=white,inner sep=1.5pt},
+  database/.style={cylinder,shape border rotate=90,aspect=0.2,draw,thick,fill=white,align=center,minimum width=3.4cm,minimum height=1.1cm,font=\footnotesize},
+}
+
+\begin{document}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+\begin{center}
+  {\bfseries\fontsize{14}{17}\selectfont BÁO CÁO TÓM TẮT ĐỒ ÁN TỐT NGHIỆP}
+\end{center}
+
+\section{Tên đồ án tốt nghiệp:}
+Hệ thống quản lý ứng phó khẩn cấp và cứu trợ thiên tai.
+
+\section{Nhóm sinh viên:}
+\noindent
+\begin{tabular}{@{}l@{\hspace{0.6cm}}l@{}}
+  - Mã sinh viên: N22DCCN068 & - Họ và tên: Nguyễn Lưu Tấn Sang \\
+  \quad Lớp: D22CQCNPM01-N & \\
+  - Mã sinh viên: N22DCCN071 & - Họ và tên: Vũ Ngọc Sơn \\
+  \quad Lớp: D22CQCNPM01-N & \\
+  - Mã sinh viên: N22DCCN088 & - Họ và tên: Đỗ Xuân Trí \\
+  \quad Lớp: D22CQCNPM01-N & \\
+\end{tabular}
+
+\section{Giáo viên hướng dẫn:}
+ThS. Trương Thị Mỹ Ngọc.
+
+\section{Mục tiêu của đồ án tốt nghiệp:}
+\subsection{Lý do chọn đề tài}
+Trong các đợt mưa bão, yêu cầu trợ giúp đến từ điện thoại, tin nhắn và mạng xã hội. Thông tin phân tán khiến khó biết yêu cầu nào đã được tiếp nhận, ai phụ trách xác minh, đội nào đang xử lý và hàng cứu trợ đã đến đâu. Vị trí và số điện thoại của người gặp nạn cũng dễ bị chia sẻ công khai. Đề tài đối chiếu Ushahidi, Sahana Eden, trang cuuhomientrung.info, bản đồ Zalo SOS và cách làm thủ công, từ đó chọn hướng quản lý một yêu cầu xuyên suốt từ lúc tiếp nhận đến khi có kết quả, có phân quyền và lưu vết.
+
+\subsection{Mục tiêu và đề cương}
+Xây dựng hệ thống Web/Mobile quản lý cứu trợ thiên tai, kết nối người dân, tình nguyện viên, đội cứu hộ và cơ quan quản lý, theo đề cương dưới đây.
+
+\noindent\textbf{Nội dung lý thuyết:}
+\begin{enumerate}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+  \item Phân tích bài toán quản lý cứu trợ thiên tai và các vấn đề trong quy trình phối hợp cứu hộ.
+  \item Nghiên cứu mô hình hệ thống thông tin tập trung kết nối người dân, tình nguyện viên, đội cứu hộ và cơ quan quản lý.
+  \item Phân tích yêu cầu phần mềm: User Requirement, Functional Requirement, Non-functional Requirement.
+  \item Thiết kế kiến trúc hệ thống Web App và Mobile App phục vụ quản lý cứu trợ.
+  \item Nghiên cứu quản lý dữ liệu vị trí GPS, phân quyền người dùng, quản lý tài nguyên và báo cáo thống kê.
+  \item Tìm hiểu khả năng ứng dụng AI trong hỗ trợ ưu tiên xử lý tình huống khẩn cấp.
+\end{enumerate}
+
+\noindent\textbf{Nội dung thực hành:}
+\begin{enumerate}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+  \item Xây dựng hệ thống Web/Mobile quản lý cứu trợ thiên tai.
+  \item Phát triển chức năng gửi SOS, tạo yêu cầu hỗ trợ, cập nhật trạng thái cứu hộ.
+  \item Xây dựng module quản lý tình nguyện viên, đội cứu hộ và nhiệm vụ được giao.
+  \item Phát triển dashboard quản lý chiến dịch cứu trợ, kho hàng, phân phối nguồn lực.
+  \item Thiết kế database, API, giao diện người dùng và kiểm thử hệ thống.
+  \item Triển khai tài liệu SRS, SDD, Test Case và hướng dẫn sử dụng phần mềm.
+\end{enumerate}
+
+\subsection{Phạm vi và phương pháp}
+Đồ án gồm tiếp nhận SOS, điều phối cứu hộ và cứu trợ hiện vật; không bao gồm quyên góp tiền hoặc thanh toán. Hệ thống là công cụ hỗ trợ, không thay thế các số khẩn cấp 112, 113, 114, 115 hay mệnh lệnh của cơ quan chỉ huy. Phương pháp gồm phân tích yêu cầu, khảo sát tài liệu công khai, mô hình hóa tác nhân và ca sử dụng, thiết kế, xây dựng, kiểm thử tự động và đánh giá gợi ý ưu tiên trên bộ tình huống có nhãn.
+
+\section{Kết quả đã thực hiện được:}
+Nhóm đã hoàn thành toàn bộ nội dung đề cương (Bảng~\ref{tab:decuong}).
+
+{\small
+\begin{longtable}{|L{9.6cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{2.6cm}|}
+  \caption{Đối chiếu kết quả thực hiện với đề cương}\label{tab:decuong}\\
+    \hline
+    \centering\textbf{Nội dung đề cương} & \textbf{Mục} & \textbf{Kết quả} \\ \hline
+    \endfirsthead
+    \hline
+    \centering\textbf{Nội dung đề cương} & \textbf{Mục} & \textbf{Kết quả} \\ \hline
+    \endhead
+    \multicolumn{3}{|l|}{\textbf{Nội dung lý thuyết}} \\ \hline
+    1. Phân tích bài toán quản lý cứu trợ thiên tai và các vấn đề trong quy trình phối hợp cứu hộ. & \ref{r:pt} & Đã hoàn thành \\ \hline
+    2. Nghiên cứu mô hình hệ thống thông tin tập trung kết nối người dân, tình nguyện viên, đội cứu hộ và cơ quan quản lý. & \ref{r:pt}, \ref{r:kt} & Đã hoàn thành \\ \hline
+    3. Phân tích yêu cầu phần mềm: User Requirement, Functional Requirement, Non-functional Requirement. & \ref{r:yc} & Đã hoàn thành \\ \hline
+    4. Thiết kế kiến trúc hệ thống Web App và Mobile App phục vụ quản lý cứu trợ. & \ref{r:kt} & Đã hoàn thành \\ \hline
+    5. Nghiên cứu quản lý dữ liệu vị trí GPS, phân quyền người dùng, quản lý tài nguyên và báo cáo thống kê. & \ref{r:gps}, \ref{r:kho} & Đã hoàn thành \\ \hline
+    6. Tìm hiểu khả năng ứng dụng AI trong hỗ trợ ưu tiên xử lý tình huống khẩn cấp. & \ref{r:ai} & Đã hoàn thành \\ \hline
+    \multicolumn{3}{|l|}{\textbf{Nội dung thực hành}} \\ \hline
+    1. Xây dựng hệ thống Web/Mobile quản lý cứu trợ thiên tai. & \ref{r:kt}, \ref{r:db} & Đã hoàn thành \\ \hline
+    2. Phát triển chức năng gửi SOS, tạo yêu cầu hỗ trợ, cập nhật trạng thái cứu hộ. & \ref{r:sos} & Đã hoàn thành \\ \hline
+    3. Xây dựng module quản lý tình nguyện viên, đội cứu hộ và nhiệm vụ được giao. & \ref{r:doi} & Đã hoàn thành \\ \hline
+    4. Phát triển dashboard quản lý chiến dịch cứu trợ, kho hàng, phân phối nguồn lực. & \ref{r:kho}, \ref{r:gps} & Đã hoàn thành \\ \hline
+    5. Thiết kế database, API, giao diện người dùng và kiểm thử hệ thống. & \ref{r:db}, \ref{r:test} & Đã hoàn thành \\ \hline
+    6. Triển khai tài liệu SRS, SDD, Test Case và hướng dẫn sử dụng phần mềm. & \ref{r:tl} & Đã hoàn thành \\ \hline
+\end{longtable}}
+
+\subsection{Phân tích bài toán và mô hình phối hợp}\label{r:pt}
+Bài toán có bốn khó khăn chính: thông tin vị trí và hiện trường không đầy đủ; báo cáo trùng lặp; người báo không theo dõi được tiến độ; hàng tiếp nhận và hàng phân phối khó đối soát. Hệ thống giải quyết bằng mô hình thông tin tập trung: các bên làm việc trên cùng một hồ sơ yêu cầu, mỗi bên chỉ thấy phần dữ liệu thuộc quyền của mình, mỗi quyết định được lưu người thực hiện và thời điểm.
+
+Người dân dùng Web hoặc Mobile để gửi và theo dõi SOS. Đội tình nguyện nhận nhiệm vụ trên ứng dụng. Đội của quân đội, chính quyền hoặc tổ chức bên ngoài không cần dùng ứng dụng: điều phối viên giao việc và ghi nhận tiến độ thay đội; đội tự mang và quản lý vật tư.
+
+\subsection{Yêu cầu phần mềm}\label{r:yc}
+Yêu cầu được gán mã để truy vết: yêu cầu người dùng (UR), yêu cầu chức năng (FR), yêu cầu phi chức năng (NFR), ca sử dụng (UC) và ca kiểm thử (TC).
+
+\begin{table}[H]
+  \centering
+  \caption{Các nhóm yêu cầu chính}
+  \small
+  \begin{tabularx}{\textwidth}{|L{3.6cm}|Y|}
+    \hline
+    \centering\textbf{Nhóm} & \centering\arraybackslash\textbf{Nội dung} \\ \hline
+    Tài khoản, phân quyền & Đăng ký, đăng nhập (mật khẩu hoặc Google), đặt lại mật khẩu bằng mã một lần, quyền theo phạm vi. \\ \hline
+    SOS và cứu hộ & Gửi, báo hộ, xác minh, báo trùng, ưu tiên, giao đội, theo dõi tiến độ, giải quyết yêu cầu. \\ \hline
+    Đội và nhiệm vụ & Thành viên, kỹ năng, vị trí, biển số phương tiện, nhiệm vụ đơn và nhiệm vụ theo tuyến. \\ \hline
+    Cứu trợ, hậu cần & Chiến dịch, kho, danh mục, quyên góp, nhu cầu, cấp phát, điều chuyển liên kho, bổ sung hàng. \\ \hline
+    Giám sát, báo cáo & Bản đồ, bảng điều khiển, thông báo, xuất Excel, PDF, bản in, nhật ký kiểm toán. \\ \hline
+    Phi chức năng & Bảo mật, riêng tư, gửi lại không trùng, tồn kho không âm, giao diện và thông báo tiếng Việt, khả năng khôi phục. \\ \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Kiến trúc hệ thống}\label{r:kt}
+Phía máy chủ gồm ba service độc lập Identity, Response và Logistics, mỗi service sở hữu một cơ sở dữ liệu và trao đổi qua giao diện lập trình ứng dụng (API) kiểu REST (Sơ đồ~\ref{dia:arch}). NestJS được chọn sau khi đối chiếu với Spring Boot, Django, FastAPI và Flask để dùng thống nhất TypeScript ở máy chủ và giao diện.
+
+\begin{diagram}[H]
+  \centering
+  \begin{tikzpicture}
+    \node[flowbox] (web) at (-2.8,0) {\textbf{Web}\\React, Vite};
+    \node[flowbox] (mob) at (2.8,0) {\textbf{Mobile}\\React Native, Expo};
+    \node[flowbox,text width=9.7cm,minimum height=0.9cm] (gw) at (0,-1.9) {\textbf{Nginx}: cổng truy cập chung, định tuyến API};
+    \node[flowbox] (id) at (-5.4,-4.3) {\textbf{Identity}\\Tài khoản, phân quyền};
+    \node[flowbox] (re) at (0,-4.3) {\textbf{Response}\\SOS, đội, nhiệm vụ};
+    \node[flowbox] (lo) at (5.4,-4.3) {\textbf{Logistics}\\Quyên góp, kho, vật tư};
+    \node[database] (d1) at (-5.4,-6.4) {PostgreSQL};
+    \node[database] (d2) at (0,-6.4) {PostgreSQL, PostGIS};
+    \node[database] (d3) at (5.4,-6.4) {PostgreSQL};
+    \draw[flowarrow] (web)--(web |- gw.north);
+    \draw[flowarrow] (mob)--(mob |- gw.north);
+    \draw[flowarrow] (gw.south)--(re.north);
+    \draw[flowarrow] (gw.south)--++(0,-0.5)-|(id.north);
+    \draw[flowarrow] (gw.south)--++(0,-0.5)-|(lo.north);
+    \draw[<->,thick] (id)--(re);
+    \draw[<->,thick] (re)--(lo);
+    \draw[flowarrow] (id)--(d1);
+    \draw[flowarrow] (re)--(d2);
+    \draw[flowarrow] (lo)--(d3);
+  \end{tikzpicture}
+  \caption{Kiến trúc tổng quan của hệ thống}\label{dia:arch}
+\end{diagram}
+
+\begin{table}[H]
+  \centering
+  \caption{Công nghệ và dịch vụ sử dụng}
+  \small
+  \begin{tabularx}{\textwidth}{|L{3.9cm}|Y|}
+    \hline
+    \centering\textbf{Thành phần} & \centering\arraybackslash\textbf{Công nghệ, dịch vụ} \\ \hline
+    Giao diện Web & React, Vite, TypeScript \\ \hline
+    Ứng dụng di động & React Native, Expo, TypeScript \\ \hline
+    Máy chủ & NestJS, TypeORM, API REST \\ \hline
+    Cơ sở dữ liệu & PostgreSQL, PostGIS \\ \hline
+    Lưu trữ tệp & Amazon S3 trên môi trường AWS; MinIO Community ở môi trường cục bộ \\ \hline
+    Bản đồ, thời tiết, AI & OSRM, Open-Meteo, Gemini, Ollama \\ \hline
+    Triển khai, giám sát & Docker Compose, GitHub Actions, Cloudflare Tunnel; Prometheus, Grafana, Alertmanager \\ \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Phân quyền, vị trí GPS và báo cáo thống kê}\label{r:gps}
+Hệ thống có bảy vai trò. Quyền được kiểm tra tại máy chủ theo ba yếu tố: quyền của vai trò, phạm vi (toàn hệ thống, chiến dịch hoặc kho) và quan hệ với đối tượng. Đội trưởng là một vị trí trong đội, không phải vai trò riêng.
+
+\begin{table}[H]
+  \centering
+  \caption{Vai trò và trách nhiệm chính}
+  \small
+  \begin{tabularx}{\textwidth}{|L{3.6cm}|Y|}
+    \hline
+    \centering\textbf{Vai trò} & \centering\arraybackslash\textbf{Trách nhiệm chính} \\ \hline
+    Người dân & Gửi SOS (không bắt buộc tài khoản), báo hộ (cần đăng nhập), theo dõi, khai báo quyên góp. \\ \hline
+    Tình nguyện viên & Xem nhiệm vụ của đội; đội trưởng nhận, cập nhật tiến độ, xác nhận giao hàng. \\ \hline
+    Điều phối viên & Xác minh, xếp ưu tiên, giao đội, lập chiến dịch. Điều phối viên phụ chỉ xử lý SOS trong chiến dịch đang tham gia (tối đa ba). \\ \hline
+    Quản lý vận hành & Kho, danh mục, đợt quyên góp, định mức, duyệt đề xuất bổ sung và điều chỉnh tồn. \\ \hline
+    Nhân viên kho & Thao tác trong kho được phân công: bàn giao, nhận hàng trả, điều chuyển. \\ \hline
+    Người thẩm định & Kiểm đếm hàng quyên góp, xử lý phản ánh sai lệch. \\ \hline
+    Quản trị viên & Tài khoản, phân quyền, đội cứu hộ, nhật ký; không xem chi tiết người gặp nạn. \\ \hline
+  \end{tabularx}
+\end{table}
+
+Vị trí được lưu dạng tọa độ địa lý bằng PostGIS. SOS dùng GPS kèm độ chính xác hoặc ghim tay trên bản đồ, sau đó được đối chiếu với vùng chiến dịch đang hoạt động. Vị trí đội chỉ dùng để gợi ý khi được cập nhật trong 30 phút gần nhất. Bản đồ nhiệt chỉ hiển thị số liệu tổng hợp, không lộ thông tin định danh. Bảng điều khiển và báo cáo theo từng vai trò có thể xuất Excel, PDF hoặc in; người dân xem được cảnh báo mưa, gió và dự báo tại vị trí đã chọn từ Open-Meteo.
+
+\subsection{Gửi SOS và cập nhật trạng thái cứu hộ}\label{r:sos}
+Người báo nhận mã tra cứu; gửi lại dùng cùng khóa chống trùng nên không tạo yêu cầu lặp. Điều phối viên xác minh, từ chối có lý do hoặc liên kết báo trùng, chọn mức P1–P4 và giao đội (Sơ đồ~\ref{dia:sos}). Người báo được bổ sung thông tin, báo đã an toàn hoặc báo gửi nhầm.
+
+Cứu hộ (đưa đội đến với người) và cứu trợ (đưa hàng) là hai luồng riêng: một SOS đã xác minh chỉ phục vụ một nhu cầu. Báo cáo cần cả hai được tách thành SOS cứu hộ và một SOS cứu trợ con có mã tra cứu riêng. Hoàn thành nhiệm vụ không tự đóng SOS; điều phối viên xác nhận kết quả.
+
+\begin{diagram}[H]
+  \centering
+  \begin{tikzpicture}
+    \node[flowbox] (a) at (0,0) {\textbf{1. Tiếp nhận}\\Cấp mã tra cứu, gắn chiến dịch};
+    \node[flowbox] (b) at (5.5,0) {\textbf{2. Xác minh}\\Liên hệ, đối chiếu bằng chứng};
+    \node[flowbox] (c) at (11,0) {\textbf{3. Xếp ưu tiên}\\P1–P4 do điều phối viên chọn};
+    \node[flowbox] (r) at (5.5,-2.3) {Từ chối có lý do hoặc\\liên kết báo trùng};
+    \node[flowbox] (d) at (11,-4.6) {\textbf{4. Giao đội}\\Nhiệm vụ đơn hoặc theo tuyến};
+    \node[flowbox] (e) at (5.5,-4.6) {\textbf{5. Ứng cứu}\\Đội cập nhật tiến độ, bằng chứng};
+    \node[flowbox] (f) at (0,-4.6) {\textbf{6. Giải quyết và đóng}\\Điều phối viên xác nhận};
+    \draw[flowarrow] (a)--(b);
+    \draw[flowarrow] (b)--(c);
+    \draw[flowarrow] (b)--node[flowlabel]{Không hợp lệ}(r);
+    \draw[flowarrow] (c)--(d);
+    \draw[flowarrow] (d)--(e);
+    \draw[flowarrow] (e)--(f);
+  \end{tikzpicture}
+  \caption{Quy trình xử lý một yêu cầu SOS}\label{dia:sos}
+\end{diagram}
+
+\subsection{Quản lý tình nguyện viên, đội cứu hộ và nhiệm vụ}\label{r:doi}
+Mỗi đội có đội trưởng, thành viên, kỹ năng, vị trí, biển số phương tiện và trạng thái sẵn sàng. Đội được gợi ý phải đủ kỹ năng, còn khả năng nhận việc, có vị trí mới trong bán kính tối đa 10 km. Với P1, hệ thống xếp theo khoảng cách. Với P2–P4, các đội gần tương đương (chênh tối đa 500 m đối với P2, 2 km đối với P3, P4) được xếp theo số giờ đã làm trong 24 giờ gần nhất, sau đó mới đến khoảng cách; đội đã làm từ 16 giờ được xếp sau. Điều phối viên chọn đội khác phải ghi lý do.
+
+Một tuyến nhiệm vụ gồm tối đa năm SOS cùng chiến dịch, cùng loại sự cố, cùng loại nhu cầu, không quá một điểm P1 và không quá một kho. Đường đi lấy từ OSRM (Open Source Routing Machine). Hệ thống duyệt các thứ tự ghé hợp lệ, ưu tiên đến điểm khẩn cấp sớm nhất, rồi giảm tổng thời gian chờ có trọng số; điểm cần hàng chỉ được ghé sau kho. Tuyến cứu hộ không đi qua kho. Đội cập nhật trạng thái, kết quả và minh chứng tại từng điểm.
+
+\subsection{Chiến dịch, kho hàng và phân phối nguồn lực}\label{r:kho}
+Điều phối viên lập chiến dịch và vẽ khu vực từ bản đồ SOS; quản lý vận hành chỉ định kho phụ trách.
+
+\textbf{Quyên góp.} Người tặng khai báo hàng đã bàn giao, khai báo chưa làm tăng tồn. Một nhân viên được cấp quyền kiểm đếm, phần được chấp nhận được ghi vào kho ngay. Khi người tặng phản ánh sai lệch, việc xem xét do người không tham gia lần giao đó thực hiện.
+
+\textbf{Nhu cầu và cấp phát.} AI trích vật phẩm được xin từ nội dung SOS, kết hợp bảng định mức theo số người để ước tính; điều phối viên xác nhận. Yêu cầu cấp phát giữ hàng tại kho và sinh mã nhận sáu chữ số; đội nhận hàng, xác nhận giao tại từng điểm và trả phần chưa phát.
+
+\textbf{Điều chuyển liên kho.} Kho thiếu lập yêu cầu; hệ thống gợi ý kho nguồn còn dư theo khoảng cách, có thể chia nhiều kho. Đội vận chuyển nhận và giao hàng bằng mã bàn giao hai chặng; chênh lệch được ghi nhận và đối soát.
+
+\textbf{Đề xuất bổ sung hàng.} Hệ thống áp dụng phương pháp tồn kho tối thiểu – tối đa (max-min). Với tồn khả dụng $A$, hàng đang về $I$, nhu cầu chưa đáp ứng $D$ và mức tồn tối đa $M$, lượng cần đặt là
+\begin{equation}
+  Q = \max\bigl(0,\; D + M - (A + I)\bigr)
+\end{equation}
+Mức tối thiểu, tối đa được tính từ lượng tiêu thụ 30 ngày, có hệ số mùa lũ. Đề xuất gồm kho nguồn có thể điều chuyển và phần còn lại cần mở đợt quyên góp; quản lý vận hành duyệt một lần.
+
+\subsection{Ứng dụng AI hỗ trợ xếp ưu tiên}\label{r:ai}
+Với SOS cứu hộ, mô hình Gemini chỉ trích dữ kiện kèm đoạn trích nguyên văn từ báo cáo, không tự chọn mức. Đoạn trích không có trong báo cáo bị loại. Một bảng luật phân tầng có dẫn nguồn (CDC, INSARAG, SALT/MUCC, Sphere) quyết định gợi ý P1–P4, nêu lý do và đặt câu hỏi khi thiếu thông tin; lớp luật từ khóa làm phương án bảo vệ. SOS cứu trợ được đánh giá riêng theo vật phẩm, mức thiếu, khả năng tiếp cận nguồn hàng và người dễ tổn thương. Ollama chạy cục bộ làm phương án dự phòng. Điều phối viên là người quyết định; AI không giao đội.
+
+Nhóm đánh giá trên 80 tình huống kiểm tra tự soạn, nhãn là mức được ít nhất hai trong ba thành viên chọn (Bảng~\ref{tab:eval}). Ngưỡng nhóm tự đặt là kappa từ 0,60 trở lên và bỏ sót P1 không quá 10\%.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả đánh giá gợi ý mức ưu tiên}\label{tab:eval}
+  \small
+  \begin{tabularx}{\textwidth}{|Y|>{\centering\arraybackslash}p{2.2cm}|>{\centering\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{2.0cm}|}
+    \hline
+    \centering\textbf{Phương pháp} & \textbf{Kappa} & \textbf{Bỏ sót P1} & \textbf{Độ phủ} \\ \hline
+    Cộng điểm (cách cũ) & 0,24 & 20/20 & 30\% \\ \hline
+    Bảng luật từ khóa & 0,82 & 7/20 & 72,5\% \\ \hline
+    Gemini kết hợp bảng luật (đang dùng) & 0,88 & 3/20 (15\%) & 90\% \\ \hline
+  \end{tabularx}
+\end{table}
+
+Chưa phương pháp nào đạt đủ hai ngưỡng. Người chấm không phải chuyên gia cứu hộ, và tập kiểm tra đã được xem khi viết bảng luật hiện tại nên kết quả có thể lạc quan.
+
+\subsection{Cơ sở dữ liệu, API và giao diện}\label{r:db}
+Ba cơ sở dữ liệu có 86 bảng ứng dụng (Bảng~\ref{tab:db}), cung cấp 269 thao tác API. Tham chiếu giữa các service chỉ dùng mã định danh, không tạo khóa ngoại liên cơ sở dữ liệu. Tồn kho được tính từ sổ biến động.
+
+\begin{table}[H]
+  \centering
+  \caption{Số bảng và số thao tác API theo service}\label{tab:db}
+  \small
+  \begin{tabularx}{\textwidth}{|L{2.4cm}|>{\centering\arraybackslash}p{1.7cm}|>{\centering\arraybackslash}p{1.7cm}|Y|}
+    \hline
+    \centering\textbf{Service} & \textbf{Bảng} & \textbf{API} & \centering\arraybackslash\textbf{Dữ liệu chính} \\ \hline
+    Identity & 11 & 32 & Tài khoản, quyền, phiên, nhật ký. \\ \hline
+    Response & 33 & 125 & SOS, xác minh, chiến dịch, đội, nhiệm vụ, AI. \\ \hline
+    Logistics & 42 & 112 & Kho, quyên góp, tồn kho, nhu cầu, cấp phát, điều chuyển. \\ \hline
+    \textbf{Tổng} & \textbf{86} & \textbf{269} & \\ \hline
+  \end{tabularx}
+\end{table}
+
+Giao diện Web phục vụ điều phối, vận hành, kho, thẩm định, quản trị và người dân. Ứng dụng Mobile phục vụ người dân, đội cứu hộ và người thẩm định. Toàn bộ nội dung hiển thị bằng tiếng Việt.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.82\textwidth,height=.34\textheight,keepaspectratio]{images/web-coordinator-route-progress-20261208.jpg}
+  \caption{Tuyến nhiệm vụ gồm hai SOS và tiến độ từng điểm trên Web}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \begin{minipage}{.46\textwidth}\centering
+    \includegraphics[height=.40\textheight]{images/mobile-citizen-create-sos-2026.png}
+  \end{minipage}\hfill
+  \begin{minipage}{.46\textwidth}\centering
+    \includegraphics[height=.40\textheight]{images/mobile-citizen-tracking-2026.png}
+  \end{minipage}
+  \caption{Gửi yêu cầu SOS (trái) và theo dõi tiến độ (phải) trên Mobile}
+\end{figure}
+
+\subsection{Triển khai và kiểm thử}\label{r:test}
+Hệ thống chạy bằng Docker Compose trên một máy chủ Amazon Web Services (AWS), truy cập qua Cloudflare Tunnel, lưu tệp và bản sao lưu trên Amazon S3, phát hành qua GitHub Actions. Prometheus, Grafana và Alertmanager giám sát và gửi cảnh báo qua Telegram.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả kiểm thử tự động ngày 22/12/2026}
+  \small
+  \begin{tabularx}{\textwidth}{|L{5.2cm}|Y|}
+    \hline
+    \centering\textbf{Phần kiểm thử} & \centering\arraybackslash\textbf{Kết quả} \\ \hline
+    Máy chủ (Jest) & 1.614 ca đạt, 20 ca bỏ qua, 0 ca lỗi. \\ \hline
+    Kịch bản vận hành & 170/170 ca đạt. \\ \hline
+    Ứng dụng Web & 227/228 đạt; một tệp không nạp được trên Node.js 26 của máy chạy thử. \\ \hline
+    Ứng dụng Mobile & 54/54 ca đạt. \\ \hline
+    Đo tải k6 (23/11/2026) & Chưa đạt ngưỡng do hết hạn phiên và giới hạn chống gửi SOS liên tục; cần đo lại. \\ \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Tài liệu và hướng dẫn sử dụng}\label{r:tl}
+Đặc tả yêu cầu phần mềm (SRS) và mô tả thiết kế phần mềm (SDD) được trình bày qua các phần yêu cầu, ca sử dụng, kiến trúc, dữ liệu và giao diện của đồ án; API được mô tả theo chuẩn OpenAPI; ca kiểm thử được gán mã TC. Các bước sử dụng cơ bản:
+\begin{itemize}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+  \item \textbf{Người dân:} chọn “Gửi SOS”, xác nhận vị trí, nhập tình huống và nhu cầu, gửi và lưu mã tra cứu để theo dõi.
+  \item \textbf{Điều phối viên:} mở hàng đợi, xác minh, chọn mức ưu tiên, giao đội, theo dõi và xác nhận kết quả.
+  \item \textbf{Đội trưởng:} nhận nhiệm vụ, đi theo thứ tự điểm, cập nhật kết quả, giao và trả hàng nếu có.
+  \item \textbf{Quản lý vận hành:} quản lý kho, mở đợt quyên góp, bàn giao hàng, duyệt đề xuất bổ sung.
+\end{itemize}
+
+\section{Kết luận – Hướng phát triển của đồ án:}
+\subsection{Kết luận}
+Đồ án đã hoàn thành các nội dung trong đề cương: xây dựng hệ thống Web/Mobile với ba service, đáp ứng luồng từ gửi SOS, xác minh, xếp ưu tiên, giao đội đến ghi nhận kết quả, cùng phân hệ chiến dịch, quyên góp, kho, cấp phát và điều chuyển. Đóng góp chính là liên kết yêu cầu, nhiệm vụ và vật tư trong một quy trình có lưu vết; bảo vệ thông tin người gặp nạn bằng phân quyền; đưa AI và thuật toán vào hỗ trợ nhưng giữ quyền quyết định cho con người.
+
+\subsection{Hạn chế}
+\begin{itemize}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+  \item Các service và cơ sở dữ liệu dùng chung một máy chủ, chưa có cơ chế dự phòng hay tự động mở rộng.
+  \item Ứng dụng di động phụ thuộc kết nối mạng, chưa lưu tạm ngoại tuyến và chưa có thông báo đẩy.
+  \item Kiểm thử chủ yếu dùng dữ liệu mẫu, chưa đánh giá thực tế tại khu vực chịu ảnh hưởng thiên tai.
+  \item Phương tiện mới được ghi nhận bằng biển số, chưa theo dõi hành trình; chưa quản lý điểm cứu trợ.
+  \item Gợi ý ưu tiên còn bỏ sót một phần ca P1, chưa được chuyên gia cứu hộ đánh giá.
+\end{itemize}
+
+\subsection{Hướng phát triển}
+\begin{enumerate}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+  \item Bổ sung lưu trữ cục bộ và đồng bộ nền để gửi SOS, cập nhật tiến độ khi mạng không ổn định.
+  \item Tích hợp thông báo đẩy và kết nối thời gian thực khi SOS đổi trạng thái, có nhiệm vụ mới hoặc cảnh báo thiếu hàng.
+  \item Tách cơ sở dữ liệu sang dịch vụ quản trị độc lập và bổ sung bộ nhớ đệm để tăng khả năng chịu tải.
+  \item Đưa dữ liệu ngập lụt, thời tiết vào bộ tìm đường; bổ sung theo dõi hành trình phương tiện.
+  \item Đánh giá gợi ý ưu tiên trên bộ tình huống mới với nhãn của chuyên gia.
+\end{enumerate}
+
+\subsection{Kiến nghị}
+Trước khi vận hành chính thức, hệ thống cần được cơ quan có thẩm quyền cho phép sử dụng và chỉ định đơn vị chịu trách nhiệm. Đơn vị vận hành cần thống nhất tiêu chí phân loại ưu tiên, thỏa thuận phối hợp với lực lượng cứu hộ, phạm vi chia sẻ vị trí và thời hạn lưu trữ dữ liệu cá nhân.
+
+\end{document}

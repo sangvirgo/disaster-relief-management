@@ -2,7 +2,7 @@
  usecase/.append style={text width=3.0cm,font=\small,minimum height=1.0cm},
  ucline/.append style={line width=.65pt},
  gen/.style={-{Triangle[open,length=3mm,width=3mm]},line width=.8pt}]
-\draw[line width=.8pt] (-5.25,.3) rectangle (5.25,-21.1);
+\draw[line width=.8pt] (-5.25,.3) rectangle (5.25,-22.8);
 \node[font=\small\bfseries,anchor=north] at (0,-2.3) {Cứu trợ hiện vật và quản trị};
 \coordinate (user) at (0,2.1);
 \pic at (user) {ucactor};
@@ -17,7 +17,7 @@
 \coordinate (reviewer) at (-6.7,-15);
 \pic at (reviewer) {ucactor};
 \node[font=\footnotesize,align=center,anchor=south] at ($(reviewer)+(0,.88)$) {Người thẩm\\định};
-\coordinate (admin) at (6.7,-15);
+\coordinate (admin) at (6.7,-17);
 \pic at (admin) {ucactor};
 \node[font=\footnotesize,align=center,anchor=south] at ($(admin)+(0,.88)$) {Quản trị\\viên};
 \node[usecase,text width=2.1cm] (login) at (-3.45,-1.1) {Đăng nhập};
@@ -27,7 +27,7 @@
 \node[usecase,text width=2.1cm] (weather) at (3.45,-1.1) {Bản đồ, thời tiết};
 \draw[ucline] (0,.7) -- (weather.north);
 \node[usecase] (c1) at (-2.65,-3.5) {Xem đợt nhận,\\điểm quyên góp};
-\node[usecase] (o6) at (2.65,-11.9) {Thiếu hụt, AI,\\báo cáo kho};
+\node[usecase] (o6) at (2.65,-11.9) {Đề xuất bổ sung,\\báo cáo kho};
 \draw[ucline] ($(operations)+(-.35,.25)$)--(o6.east);
 \draw[ucline] ($(citizen)+(.35,.25)$) -- (c1.west);
 \node[usecase] (c2) at (-2.65,-5.2) {UC-11\\Khai báo hàng tặng};
@@ -48,9 +48,9 @@
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o4.east);
 \node[usecase] (o5) at (2.65,-10.3) {Xác nhận trả,\\điều chỉnh tồn};
 \draw[ucline] ($(operations)+(-.35,.25)$) -- (o5.east);
-\node[usecase] (r1) at (-2.65,-12.5) {UC-12\\Kiểm đếm độc lập};
+\node[usecase] (r1) at (-2.65,-12.5) {UC-12\\Kiểm đếm biên nhận};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r1.west);
-\node[usecase] (r2) at (-2.65,-14.2) {Duyệt / từ chối biên nhận};
+\node[usecase] (r2) at (-2.65,-14.2) {Đếm lại sau phản ánh};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r2.west);
 \node[usecase] (r3) at (-2.65,-15.9) {Theo dõi biên nhận};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r3.west);
@@ -58,19 +58,27 @@
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r4.west);
 \node[usecase] (r5) at (-2.65,-19.3) {Xử lý phản ánh sai lệch};
 \draw[ucline] ($(reviewer)+(.35,.25)$) -- (r5.west);
-\node[usecase] (a1) at (2.65,-13.5) {UC-06\\Quản lý tài khoản};
+\node[usecase] (a1) at (2.65,-15.3) {UC-06\\Quản lý tài khoản};
 \draw[ucline] ($(admin)+(-.35,.25)$) -- (a1.east);
-\node[usecase] (a2) at (2.65,-15.1) {Cấp, thu hồi quyền};
+\node[usecase] (a2) at (2.65,-16.9) {Cấp, thu hồi quyền};
 \draw[ucline] ($(admin)+(-.35,.25)$) -- (a2.east);
-\node[usecase] (a3) at (2.65,-16.7) {Tạo, quản lý\\đội cứu hộ};
+\node[usecase] (a3) at (2.65,-18.5) {Tạo, quản lý\\đội cứu hộ};
 \draw[ucline] ($(admin)+(-.35,.25)$) -- (a3.east);
-\node[usecase] (a4) at (2.65,-18.3) {UC-05\\Bảng điều hành};
+\node[usecase] (a4) at (2.65,-20.1) {UC-05\\Bảng điều hành};
 \draw[ucline] ($(admin)+(-.35,.25)$) -- (a4.east);
-\node[usecase] (a5) at (2.65,-19.9) {Xem nhật ký kiểm toán};
+\node[usecase] (a5) at (2.65,-21.7) {Xem nhật ký kiểm toán};
 \draw[ucline] ($(admin)+(-.35,.25)$) -- (a5.east);
 \draw[ucline] ($(citizen)+(-.35,.25)$)--(-7.65,-5.75)--(-7.65,3.3)--(0,3.3);
 \draw[ucline] ($(reviewer)+(-.35,.25)$)--(-7.65,-14.75)--(-7.65,-5.75);
 \draw[ucline] ($(operations)+(.35,.25)$)--(7.65,-5.75)--(7.65,3.3)--(0,3.3);
-\draw[ucline] ($(admin)+(.35,.25)$)--(7.65,-14.75)--(7.65,-5.75);
+\draw[ucline] ($(admin)+(.35,.25)$)--(7.65,-16.75)--(7.65,-5.75);
+\coordinate (staff) at (6.7,-11);
+\pic at (staff) {ucactor};
+\node[font=\footnotesize,align=center,anchor=south] at ($(staff)+(0,.88)$) {Nhân viên\\kho};
+\node[usecase] (o7) at (2.65,-13.6) {Điều chuyển hàng\\giữa các kho};
+\draw[ucline] ($(operations)+(-.35,.25)$) -- (o7.east);
+\foreach \n in {o4,o5,o6,o7} \draw[ucline] ($(staff)+(-.35,.25)$) -- (\n.east);
+\draw[ucline] ($(staff)+(.35,.25)$)--(7.65,-10.75);
+\draw[ucline] (r1.east)--(0,-12.5)--(0,-6.05)--($(operations)+(-.35,.05)$);
 \draw[gen] (0,3.3)--($(user)+(0,.85)$);
 \end{tikzpicture}

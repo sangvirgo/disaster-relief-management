@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+ tbl/.style={rectangle,draw=black,line width=.8pt,fill=white,font=\small,align=center,minimum width=4.2cm,minimum height=1.0cm},
+ rel/.style={draw=black,line width=.7pt},
+ lab/.style={font=\footnotesize,inner sep=2pt}]
+\node[tbl] (warehouse) at (-5.7,0) {warehouse};
+\node[tbl] (stock_transfer) at (0,0) {stock\_transfer};
+\node[tbl] (supply_gap) at (5.7,0) {supply\_gap};
+\node[tbl] (transfer_release) at (-5.7,-3.5) {transfer\_release};
+\node[tbl] (stock_transfer_line) at (0,-3.5) {stock\_transfer\_line};
+\node[tbl] (item) at (5.7,-3.5) {item};
+\node[tbl] (transfer_handover) at (-5.7,-7) {transfer\_handover};
+\node[tbl] (stock_movement) at (0,-7) {stock\_movement};
+\node[tbl] (transfer_read_state) at (5.7,-7) {transfer\_read\_state};
+\draw[rel] (warehouse) -- node[lab,near start,above]{1} node[lab,near end,above]{0..*} (stock_transfer);
+\draw[rel] (supply_gap) -- node[lab,near start,above]{0..1} node[lab,near end,above]{0..1} (stock_transfer);
+\draw[rel] (stock_transfer) -- node[lab,near start,left]{1} node[lab,near end,right]{1..30} (stock_transfer_line);
+\draw[rel] (stock_transfer) -- node[lab,near start,above]{1} node[lab,near end,above]{0..1} (transfer_release);
+\draw[rel] (item) -- node[lab,near start,above]{1} node[lab,near end,above]{0..*} (stock_transfer_line);
+\draw[rel] (stock_transfer_line) -- node[lab,near start,left]{0..1} node[lab,near end,right]{0..*} (stock_movement);
+\draw[rel] (stock_transfer.south west) -- node[lab,near end,right]{0..1} (transfer_handover.north east);
+\draw[rel] (stock_transfer.south east) -- node[lab,near end,left]{0..*} (transfer_read_state.north west);
+\draw[rel] (stock_transfer.north west) -- (-1.8,1.3) -- node[lab,above]{Phiếu cùng nhóm: 1 — 0..*} (1.8,1.3) -- (stock_transfer.north east);
+\end{tikzpicture}

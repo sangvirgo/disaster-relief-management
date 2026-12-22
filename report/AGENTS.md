@@ -4,6 +4,10 @@ These instructions apply only to files under `report/`. Follow the parent C48 `A
 
 ## Source authority
 
+### Report refresh to the current code (2026-12-22)
+
+This supersedes conflicting statements in the dated notes below. Donation counting is single-person (parent `AGENTS.md`, 2026-12-16): one authorized counter (`DONATION_INTAKE` or `DONATION_REVIEW`) counts and posts; disputes go to someone not involved in that delivery. The report describes seven roles (adds warehouse staff), warehouse scope, inter-warehouse transfers (state diagram `dia:state-transfer`, ERD `fig:erd-logistics-transfers`), replenishment proposals, the rescue/relief split, tiered priority rules with the 22/12 evaluation, automatic resolution after team completion, SSE updates, report exports and the 113 hotline. Table counts: Identity 11, Response 33, Logistics 42 (86). Screenshots dated 2026-12-08 predate these changes; retake them before final printing.
+
 ### Academic review and separate assignment sheet (2026-12-09)
 
 The owner's latest instructions supersede the older report order and diagram framing below. `main.tex` excludes the task-assignment sheet; build `task-assignment.tex` separately for printing. Section 2.7 (implementation status) is removed. The report's operational workflow assigns donation counting to two distinct independent reviewers, never to the operations manager. Matching counts automatically approve and post accepted goods. Keep this allocation consistent in prose, UR-09, UC-12, the responsibility matrix and every diagram. This is a report-only decision; do not change application permissions as part of report editing. Sequence diagrams have no outer interaction border; retain UML alternative/optional fragment frames. Sequence 3.11 labels its lead actor `Đội trưởng đội tình nguyện`. Float-only diagram pages align at the top. Real flood photographs in Chapter 1 are attributed in the prose and bibliography, with provenance in `images/flood-photos-sources.md`.

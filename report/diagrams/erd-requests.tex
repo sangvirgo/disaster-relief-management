@@ -16,7 +16,10 @@
 \draw[rel](r.west)--(-7.5,0)--(-7.5,-6)--node[lab,near end,above]{0..*}(i.west);
 \node[lab,above] at (-3,0) {1};
 \draw[rel](r.east)--(7.5,0)--(7.5,-6)--node[lab,near end,above]{0..*}(rec.east);
-\node[lab,above] at (3,0) {1};
+\node[lab,below] at (3,0) {1};
 \draw[rel](r.south east)--(2.6,-1.8)--(2.6,-6)--node[lab,near end,above]{0..*}(ev.east);
 \node[lab,above] at (2.6,-1.5) {0..1};
+\draw[rel] ($(r.north east)+(-.4,0)$)--(1.7,.85)--(3.0,.85)--(3.0,.25)--($(r.east)+(0,.25)$);
+\node[lab] at (1.45,.72) {0..1};
+\node[lab] at (3.35,.6) {0..1};
 \end{tikzpicture}

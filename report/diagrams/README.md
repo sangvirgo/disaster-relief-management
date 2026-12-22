@@ -55,3 +55,7 @@ Read-only `pg_constraint` queries on the main local `c48_identity` and `c48_resp
 - An existing 3.48 pt overfull text box in the Chapter 2 comparison table remains outside diagram scope; it is not a diagram overflow.
 
 Backend side request: existing main-stack containers auto-started when Docker Desktop opened. Identity/Response/Logistics `/health/ready` on ports 3001/3002/3003 and ingress `/health/live` on 8080 returned HTTP 200 with `{"status":"ok"}`. This verifies the running local images, not a rebuild of the latest commit.
+
+## Refresh to current code — 2026-12-22
+
+Use cases add warehouse staff, transfers and single-person counting; receipt sequence shows one counter with an `alt` for full rejection; class diagrams add the request split self-association, team plate and stock transfer; new transfer state diagram and transfer ERD. Evidence: Logistics `transfers/transfer-rules.ts` (actions per state), database migrations of all three services (table names and foreign keys).
