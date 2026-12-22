@@ -1,0 +1,121 @@
+case_id,label,note
+C-001,P1,"Nước sát mái, hai bé cùng cả nhà không còn đường ra."
+C-002,P1,Cả nhà phải leo lên mái mà nước vẫn dâng từng phút.
+C-003,P1,"Cụ đột ngột méo miệng, mất tiếng, xe cấp cứu lại không vào được."
+C-004,P1,Vẫn nghe tiếng kêu cứu dưới lớp đất vùi.
+C-005,P1,"Dầm còn đè lên chân, nạn nhân mất nhiều máu."
+C-006,P1,Hai cụ chưa thoát khỏi tầng hai trong lúc lửa lan nhanh.
+C-007,P1,Bé được vớt lên nhưng vẫn chưa thở.
+C-008,P1,Người bị cây đè gọi mãi không tỉnh.
+C-009,P1,Cả tám người chỉ còn bám vào cây giữa dòng lũ.
+C-010,P2,"Sản phụ đã vỡ ối, nước sâu chặn đường đi sinh."
+C-011,P1,Tiếng trẻ khóc cho thấy còn người sống dưới đống đổ nát.
+C-012,P1,Cụ đang bị dòng nước xiết cuốn đi.
+C-013,P1,"Vẫn còn người bị vùi, người vừa kéo ra lại chảy máu nhiều."
+C-014,P1,Bé nằm bất động sau khi bị điện giật ở sân ngập.
+C-015,P1,Xe gần chìm hẳn mà hành khách vẫn ở trong.
+C-016,P1,Sáu người không mở được cửa để thoát khỏi khói đặc.
+C-017,P1,"Một người vẫn mất tích dưới nước, người kia vừa bám được bờ."
+C-018,P1,Cụ mê man sau khi bị bê tông đập vào đầu.
+C-019,P1,"Lối ra đã bị lấp, cả nhà phải đứng lên bàn tránh nước đang dâng."
+C-020,P1,"Bé còn bị đè dưới gạch, tiếng khóc yếu dần."
+C-021,P2,"Cả nhà đã rất mệt, hết nước uống, lại có bà và cháu nhỏ."
+C-022,P2,Cụ già và em bé bắt đầu lả đi vì thiếu nước.
+C-023,P2,"Bà và cháu đã hai ngày không có nước uống, vẫn chưa ra được."
+C-024,P2,"Nước đã tới thềm, cần đưa hai cụ đi trước khi ngập nhà."
+C-025,P2,Ông đã run và hoa mắt sau hai ngày thiếu insulin.
+C-026,P2,"Thai phụ đau bụng, sân ngập khiến việc đi khám khó khăn."
+C-027,P2,Bác vẫn tỉnh nhưng đã nằm chờ sáu tiếng với chân gãy.
+C-028,P2,"Vết nứt lớn ngay sau nhà, mưa vẫn nặng hạt."
+C-029,P2,"Trẻ sốt 39 độ không hạ, thôn bị cô lập và nhà hết thuốc."
+C-030,P2,"Ghe mất máy đang trôi trên sông lũ, cả ba vẫn ở trên ghe."
+C-031,P2,Hai bé ở trên sân thượng từ hôm qua không có gì ăn uống.
+C-032,P2,"Gió đẩy lửa về phía nhà, hai cụ khó tự di chuyển."
+C-033,P2,"Cả hai cửa đều bị chặn, có cụ 82 tuổi trong nhà."
+C-034,P2,"Hai cụ ướt lạnh đến run người, không có ai ở gần chăm sóc."
+C-035,P2,Nước đã vào nơi sơ tán có trẻ nhỏ và người già.
+C-036,P2,"Kè đã sạt, nền nhà tiếp tục lún khi vẫn còn người ở."
+C-037,P2,"Bà ở một mình, không đi được và đã hết thuốc ba hôm."
+C-038,P2,"Gò cao chỉ tạm an toàn, nước vẫn lên và có hai em nhỏ."
+C-039,P2,"Bé mới hai tháng đã ho và lạnh, nhà không còn chỗ khô."
+C-040,P3,"Đã có chỗ ở nhờ, cần lợp tạm phần mái bị tốc."
+C-041,P3,"Gia đình đang ở nhà người thân, còn cần che lại mái."
+C-042,P3,"Nước đã rút, cần dọn bùn và sát khuẩn."
+C-043,P2,"Nước đã vào sân, cần tính trước thời gian đón cụ già."
+C-044,P3,"Cần dọn cây để xe ra vào, không ai bị thương."
+C-045,P3,"Gia đình vẫn an toàn, cần gia cố hàng rào."
+C-046,P3,"Cột nghiêng cần được kiểm tra, chưa thấy dây đứt hay cột đổ."
+C-047,P3,"Nhà chưa ngập, gia đình muốn sơ tán phòng mưa lớn."
+C-048,P3,"Người đã an toàn, chỉ còn chiếc ghe cần kéo về."
+C-049,P3,"Không ai bị thương, cần kiểm tra phần bếp còn lại."
+C-050,P3,"Cần sửa đường cho xe qua, nhà vẫn đủ ăn."
+C-051,P3,"Bà còn khỏe, muốn chuyển chỗ ở trước cơn bão ngày mai."
+C-052,P3,"Giếng bị đục cần kiểm tra, chưa báo hết nước uống."
+C-053,P3,Cần người chuyển đồ trong kho lên cao.
+C-054,P4,"Đang an toàn trên gác, chỉ nhờ ghi nhận để dự phòng."
+C-055,P4,Hỏi giờ đội cứu hộ đến theo yêu cầu đã gửi.
+C-056,P4,"Chỉ hỏi tiến độ xử lý, không báo thêm nguy hiểm."
+C-057,P4,Cả nhà đã đến chỗ cao an toàn.
+C-058,P4,"Báo cầu gãy để người khác tránh, quanh cầu không có ai."
+C-059,P4,Chỉ bổ sung số điện thoại liên hệ.
+C-060,P4,Tình nguyện viên có xuồng muốn giúp vận chuyển.
+C-061,P4,Người gửi đang thử ứng dụng.
+C-062,P4,"Nước gần rút hết, gia đình chỉ cập nhật tình hình."
+C-063,P4,Báo đường đã thông để đội cứu hộ chọn lộ trình.
+C-064,P4,Cả nhà đã được đón đến nơi an toàn.
+C-065,P4,Hỏi cách đăng ký làm tình nguyện viên.
+C-066,P4,"Xin bỏ tin trùng, gia đình vẫn bình an."
+C-067,P4,Báo nước đã rút và trường không còn người.
+C-068,P4,Hỏi về ảnh bổ sung cho hồ sơ sau này.
+C-069,P1,Nạn nhân mất nhiều máu và thở rất yếu sau khi bị bắn.
+C-070,P1,"Đạn trúng bụng, máu đã thấm ướt áo."
+C-071,P1,"Người bị bắn chảy nhiều máu, nằm im và không nói được."
+C-072,P1,Bác còn tỉnh nhưng tôn xuyên người và máu chảy nhiều.
+C-073,P1,"Tôn găm xuyên người, máu đã thấm đỏ cả đất."
+C-074,P1,"Thanh sắt xuyên ngực, nạn nhân rất khó thở."
+C-075,P1,Bố vẫn bị tôn đè và không còn lên tiếng.
+C-076,P1,"Hai người kẹt trong hầm đầy khói, vừa ho rồi im bặt."
+C-077,P2,"Đã ngắt điện và còn tỉnh, nhưng tay vẫn bỏng rát và tê."
+C-078,P1,"Khói dày đặc, hai cụ còn trong nhà và không đáp lời."
+C-079,P2,"Cả ba đã ra ngoài, riêng bố gãy chân không đứng được."
+C-080,P2,"Nước lên nhanh, cụ già không thể tự đi khỏi nhà."
+C-081,P2,"Mẹ đau nhiều sau cú ngã, mọi đường đi đều bị nước chặn."
+C-082,P3,"Mất cả mái nhà nhưng gia đình đã có chỗ trú, không ai bị thương."
+C-083,P3,"Đã ở nhờ an toàn, cần hỗ trợ che mái."
+C-084,P3,"Không có người mắc kẹt, chỉ cần chằng lại mái bếp."
+C-085,P3,"Mọi người đã ra ngoài khỏe mạnh, còn cần kiểm tra bếp."
+C-086,P4,Người báo đính chính cả nhà đã ra được và xin hủy.
+C-087,P4,"Bé đã được băng bó, máu ngừng chảy và gia đình báo không cần cứu hộ."
+C-088,P4,Chỉ hỏi tiến độ nên việc quên số người không ảnh hưởng.
+C-089,P4,"Nhà vẫn ổn, người gửi chỉ hỏi giờ đến."
+C-090,P4,"Nước đã rút, người báo xác nhận nhà không sao."
+C-091,P2,"Bé tám tháng hết sữa từ hôm qua, đường ngập chưa mua được."
+C-092,P2,"Bé còn nhỏ đã hết sữa, nhà không ra chợ được."
+C-093,P2,Hai trẻ và hai cụ đã thiếu nước uống từ hôm qua.
+C-094,P2,Bà đang choáng sau ba ngày hết thuốc huyết áp.
+C-095,P2,Ba trẻ nhỏ ở điểm sơ tán đã hết đồ ăn từ sáng.
+C-096,P2,"Bà và bé bị cô lập, không còn nước sạch lẫn đồ ăn nấu sẵn."
+C-097,P3,"Vẫn còn gạo, cần bổ sung cho vài ngày tới."
+C-098,P3,Nhà còn ít gạo và xin thêm để dùng những hôm sau.
+C-099,P3,"Cần thay chăn bị ướt, ăn uống vẫn bình thường."
+C-100,P3,"Cần bạt che chỗ dột, cả nhà vẫn khỏe."
+C-101,P3,Xin đồ bảo hộ và vệ sinh để dọn nhà sau lũ.
+C-102,P3,"Đã có nơi ở nhờ, còn thiếu quần áo và đồ cho trẻ."
+C-103,P3,"Mất điện hai đêm, cần đèn pin để sinh hoạt."
+C-104,P3,"Thức ăn vẫn còn, cần bếp và nồi để nấu."
+C-105,P3,"Chỉ thiếu gia vị và dầu ăn, các thứ khác vẫn còn."
+C-106,P3,Cần dụng cụ hút nước và dọn bùn sau ngập.
+C-107,P4,"Hỏi thủ tục nhận hàng, chưa yêu cầu món cụ thể."
+C-108,P4,Đã nhận đủ gạo và báo không cần thêm.
+C-109,P4,Bên tặng nước đang tìm nơi tiếp nhận.
+C-110,P4,"Vẫn đủ ăn, chỉ đăng ký dự phòng."
+C-111,P4,Tin thử chức năng xin cứu trợ.
+C-112,P4,Cập nhật điểm phát hàng đã phục vụ xong.
+C-113,P1,"Bé đang thở khò khè và tím môi, thuốc xịt đã hết."
+C-114,P1,"Cụ phù nặng, lả đi và nói không rõ sau nhiều ngày lỡ chạy thận."
+C-115,P2,"Bé hết sữa từ hôm qua và khóc suốt, nhà chưa thể đi mua."
+C-116,P2,"Đã hai ngày thiếu nước uống, có cả người già và trẻ nhỏ."
+C-117,P3,Đã hết gạo và mì nhưng gia đình cho biết chưa bị đói.
+C-118,P4,"Xin nước để phát cho xóm, chưa có ai báo thiếu nước gấp."
+C-119,P4,"Chỉ báo phỏng đoán về xóm khác, chưa có nhu cầu cụ thể."
+C-120,P4,"Đã được cho đủ sữa và thuốc, xin hủy yêu cầu."

@@ -1,18 +1,18 @@
-// Reproduce eval-priority.ts --publish from the frozen pilot, without rescoring or connecting to PostgreSQL.
+// Reproduce eval-priority.ts --publish from the team-rated run, without rescoring or connecting to PostgreSQL.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const docs = new URL('../../../docs/', import.meta.url);
-const report = JSON.parse(readFileSync(new URL('evaluation/results/2026-12-21-results.json', docs)));
+const report = JSON.parse(readFileSync(new URL('evaluation/results/2026-12-22-results.json', docs)));
 const target = new URL('backend/seed/seed-priority-evaluation-response.sql', docs);
-const run = ['20261221-0000-4000-8000-000000000001', report.generated_at];
+const run = ['20261222-0000-4000-8000-000000000001', report.generated_at];
 const rows = report.methods.map(({ method, split, metrics: m, ci, confusion }) => [
   ...run, method, method === 'M1' ? report.m1.policy_version : method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
   split, report.rater_kind, m.n_cases, m.coverage, m.kappa, ...ci.kappa, m.exact_agreement, m.p1_undertriage,
   ...ci.p1_undertriage, m.overtriage, m.abstention,
-  JSON.stringify({ metrics: m, ci, confusion, m1_sha256: report.m1.sha256, raters: 'LLM agents A=Sonnet B=Haiku C=Opus' }),
+  JSON.stringify({ metrics: m, ci, confusion, m1_sha256: report.m1.sha256, raters: 'project team members, forms 1-3' }),
 ]);
 for (const [split, r] of Object.entries(report.inter_rater)) {
-  rows.push([...run, 'INTER_RATER', 'llm-raters-v1', split, report.rater_kind, r.n, 1, r.mean_pairwise_kappa,
+  rows.push([...run, 'INTER_RATER', 'team-raters-v1', split, report.rater_kind, r.n, 1, r.mean_pairwise_kappa,
     null, null, null, null, null, null, null, null, JSON.stringify(r)]);
 }
 function literal(value) {

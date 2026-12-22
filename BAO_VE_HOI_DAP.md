@@ -136,15 +136,15 @@ Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “C
 
 **McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. Với M1 và M0, 34 ca chỉ M1 đúng mức và 4 ca chỉ M0 đúng. `mcnemar()` kiểm tra chênh lệch này. Thắng khi so cặp vẫn có thể trượt ngưỡng an toàn.
 
-**Vì sao AI chấm thay chuyên gia?** Đây là thử nghiệm ban đầu. Nhóm đã chuẩn bị quy trình và phiếu để người thật chấm độc lập. Ba tác tử có thể cùng thiên lệch, nên κ có trọng số trung bình theo cặp khoảng 0,98 không chứng minh chuyên gia đồng thuận.
+**Ai chấm nhãn, vì sao không phải chuyên gia?** Ba thành viên nhóm chấm đủ 120 ca theo tiêu chí P1–P4 trong `priority-protocol.md`. κ có trọng số trung bình theo cặp khoảng 0,97, ba phiếu giống nhau ở 108/120 ca. Đây là thử nghiệm ban đầu nên mức đồng thuận này không thay cho nhãn của chuyên gia cấp cứu hoặc cứu hộ. Lượt thử ngày 21/12 dùng ba AI chấm, được giữ lại để đối chiếu và cho cùng kết luận.
 
-**Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,215 và 0,528, đều bỏ sót 20/20 P1. M1 đạt 0,800 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
+**Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,239 và 0,521, đều bỏ sót 20/20 P1. M1 đạt 0,823 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
 
 **Có thể suy ra độ chính xác thực tế từ M0 không?** M0 là cách cộng điểm cũ, bỏ sót 20/20 ca P1 tham chiếu trong tập kiểm tra. Kết quả đó không đo phiên bản đang dùng. M1 là bảng từ khóa dự phòng. Chưa đánh giá kết hợp Gemini với bảng mới bằng nhãn chuyên gia.
 
-**Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `labels/rater-A.csv`, `rater-B.csv`, `rater-C.csv` và `labels/template.csv`. Mở `results/2026-12-21-results.json`, `results/2026-12-21-report.md` và `results/2026-12-21-tom-tat.md`.
+**Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `phieu-cham/`, `labels/human-1.csv`, `human-2.csv`, `human-3.csv`. Mở `results/2026-12-22-bao-cao-phieu-cham.md` và `results/2026-12-22-results.json`. Lượt AI chấm trước đó nằm ở các tệp `results/2026-12-21-*`.
 
-**Chạy lại thế nào?** Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all` để tính lại và ghi báo cáo. Thêm `--publish` khi muốn ghi lượt mới vào C48 Response qua `C48_RESPONSE_DATABASE_URL`. Với bản mẫu đã khóa, chạy `node scripts/db/emit-priority-seed.mjs --check` để đối chiếu SQL với JSON gốc. Không dùng kết quả test để sửa luật rồi coi là đánh giá độc lập.
+**Chạy lại thế nào?** Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human` để tính lại từ nhãn của nhóm và ghi tệp JSON. Script chỉ chạy với đúng bản `triage-policy.ts` đã khóa (commit `50923dc`). Thêm `--publish` khi muốn ghi lượt mới vào C48 Response qua `C48_RESPONSE_DATABASE_URL`. Với bản mẫu đã khóa, chạy `node scripts/db/emit-priority-seed.mjs --check` để đối chiếu SQL với JSON gốc. Không dùng kết quả test để sửa luật rồi coi là đánh giá độc lập.
 
 ## D. Chọn đội và giao nhiệm vụ
 

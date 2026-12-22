@@ -468,7 +468,7 @@ Yêu cầu giữ hàng quá hạn bị một job chạy 5 phút một lần (`su
 
 ## 8.6 AI
 
-Grafana hàng ⑥ hiển thị kết quả thử với ba AI chấm. Trên 80 ca, M1 đạt κ 0,800 nhưng bỏ sót 35% P1. Chưa phương pháp nào đạt cả hai ngưỡng. Xem cách tính ở [bộ hỏi đáp](BAO_VE_HOI_DAP.md).
+Grafana hàng ⑥ hiển thị kết quả thử với nhãn do ba thành viên nhóm chấm. Trên 80 ca, M1 đạt κ 0,823 nhưng bỏ sót 35% P1. Chưa phương pháp nào đạt cả hai ngưỡng. Xem cách tính ở [bộ hỏi đáp](BAO_VE_HOI_DAP.md).
 
 
 - **Vai trò.** Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội.
