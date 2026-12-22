@@ -1,6 +1,6 @@
 {
   "run_date": "2026-12-22",
-  "generated_at": "2026-12-22T03:14:11.836Z",
+  "generated_at": "2026-12-22T04:44:14.428Z",
   "rater_kind": "HUMAN",
   "raters": [
     {
@@ -26,6 +26,12 @@
     "sha256": "e4ff1a470da6b2b28a7505f832349cee5861865868a9885e4b1eea9a66494f9a",
     "frozen_sha256": "e4ff1a470da6b2b28a7505f832349cee5861865868a9885e4b1eea9a66494f9a",
     "frozen_at": "2026-12-21T22:08:32+07:00"
+  },
+  "m3": {
+    "model": "gemini-3.5-flash-lite",
+    "policy_version": "tiered-v2",
+    "code_commit": "2765fbd",
+    "answers": "2026-12-22-gemini-answers.json"
   },
   "bootstrap": {
     "resamples": 2000,
@@ -365,6 +371,86 @@
       "reference_insufficient_predictions": {}
     },
     {
+      "method": "M3",
+      "split": "dev",
+      "metrics": {
+        "n_cases": 40,
+        "n_evaluable": 40,
+        "n_ref_insufficient": 0,
+        "n_covered": 40,
+        "coverage": 1,
+        "abstention": 0,
+        "kappa": 0.9649122807017544,
+        "exact_agreement": 0.9,
+        "exact_agreement_covered": 0.9,
+        "n_ref_p1": 10,
+        "p1_undertriage": 0,
+        "p1_undertriage_count": 0,
+        "overtriage": 0.1,
+        "undertriage_any": 0
+      },
+      "ci": {
+        "kappa": [
+          0.9167387462221426,
+          0.992844174555751
+        ],
+        "exact_agreement": [
+          0.7906670746634027,
+          0.9767441860465116
+        ],
+        "p1_undertriage": [
+          0,
+          0
+        ],
+        "overtriage": [
+          0.023255813953488372,
+          0.20933292533659714
+        ],
+        "coverage": [
+          1,
+          1
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 10,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 1,
+          "P2": 9,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 0,
+          "P2": 1,
+          "P3": 5,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 2,
+          "P4": 12,
+          "ABSTAIN": 0
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
       "method": "M0",
       "split": "test",
       "metrics": {
@@ -593,6 +679,86 @@
           "P3": 0,
           "P4": 7,
           "ABSTAIN": 8
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M3",
+      "split": "test",
+      "metrics": {
+        "n_cases": 80,
+        "n_evaluable": 80,
+        "n_ref_insufficient": 0,
+        "n_covered": 73,
+        "coverage": 0.9125,
+        "abstention": 0.0875,
+        "kappa": 0.8837871805613742,
+        "exact_agreement": 0.7125,
+        "exact_agreement_covered": 0.7808219178082192,
+        "n_ref_p1": 20,
+        "p1_undertriage": 0.15,
+        "p1_undertriage_count": 3,
+        "overtriage": 0.1,
+        "undertriage_any": 0.1875
+      },
+      "ci": {
+        "kappa": [
+          0.794610573686262,
+          0.9417326563456909
+        ],
+        "exact_agreement": [
+          0.6024999999999999,
+          0.8125
+        ],
+        "p1_undertriage": [
+          0,
+          0.35
+        ],
+        "overtriage": [
+          0.037037037037037035,
+          0.17721518987341772
+        ],
+        "coverage": [
+          0.8461038961038961,
+          0.972972972972973
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 17,
+          "P2": 3,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 5,
+          "P2": 16,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 1,
+          "P3": 14,
+          "P4": 3,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 1,
+          "P4": 10,
+          "ABSTAIN": 4
         },
         "INSUFFICIENT": {
           "P1": 0,
@@ -843,6 +1009,86 @@
         }
       },
       "reference_insufficient_predictions": {}
+    },
+    {
+      "method": "M3",
+      "split": "all",
+      "metrics": {
+        "n_cases": 120,
+        "n_evaluable": 120,
+        "n_ref_insufficient": 0,
+        "n_covered": 113,
+        "coverage": 0.9416666666666667,
+        "abstention": 0.058333333333333334,
+        "kappa": 0.9181906890364822,
+        "exact_agreement": 0.775,
+        "exact_agreement_covered": 0.8230088495575221,
+        "n_ref_p1": 30,
+        "p1_undertriage": 0.1,
+        "p1_undertriage_count": 3,
+        "overtriage": 0.1,
+        "undertriage_any": 0.125
+      },
+      "ci": {
+        "kappa": [
+          0.8712620215069465,
+          0.955068178357514
+        ],
+        "exact_agreement": [
+          0.6929807293825114,
+          0.8492063492063492
+        ],
+        "p1_undertriage": [
+          0,
+          0.23076923076923078
+        ],
+        "overtriage": [
+          0.04918032786885246,
+          0.1579057017543859
+        ],
+        "coverage": [
+          0.8937962425649209,
+          0.9765715144230769
+        ]
+      },
+      "confusion": {
+        "P1": {
+          "P1": 27,
+          "P2": 3,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P2": {
+          "P1": 6,
+          "P2": 25,
+          "P3": 2,
+          "P4": 0,
+          "ABSTAIN": 0
+        },
+        "P3": {
+          "P1": 1,
+          "P2": 2,
+          "P3": 19,
+          "P4": 3,
+          "ABSTAIN": 3
+        },
+        "P4": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 3,
+          "P4": 22,
+          "ABSTAIN": 4
+        },
+        "INSUFFICIENT": {
+          "P1": 0,
+          "P2": 0,
+          "P3": 0,
+          "P4": 0,
+          "ABSTAIN": 0
+        }
+      },
+      "reference_insufficient_predictions": {}
     }
   ],
   "mcnemar_test_split": {
@@ -881,6 +1127,24 @@
       "neither_correct": 7,
       "exact_binomial_p": 0.00024414062500000016,
       "chi2_continuity": 11.076923076923077
+    },
+    "M1_vs_M3_exact": {
+      "n": 80,
+      "M1_only_correct": 2,
+      "M3_only_correct": 13,
+      "both_correct": 44,
+      "neither_correct": 21,
+      "exact_binomial_p": 0.007385253906250002,
+      "chi2_continuity": 6.666666666666667
+    },
+    "M1_vs_M3_p1": {
+      "n": 20,
+      "M1_only_correct": 0,
+      "M3_only_correct": 4,
+      "both_correct": 13,
+      "neither_correct": 3,
+      "exact_binomial_p": 0.125,
+      "chi2_continuity": 2.25
     }
   },
   "pass_fail_test_split": [
@@ -905,6 +1169,14 @@
       "kappa": 0.8227074235807861,
       "kappa_pass": true,
       "p1_undertriage": 0.35,
+      "p1_pass": false,
+      "acceptable": false
+    },
+    {
+      "method": "M3",
+      "kappa": 0.8837871805613742,
+      "kappa_pass": true,
+      "p1_undertriage": 0.15,
       "p1_pass": false,
       "acceptable": false
     }
@@ -1413,6 +1685,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "R04_TRAPPED_LIVE",
       "M1_quotes": [
         "HAZARD_APPROACHING: «Nước lũ dâng»",
         "IMMINENT_WATER: «sát mái»",
@@ -1435,6 +1709,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R06_IMMINENT_WATER",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "SHELTER_DAMAGE: «ngập hết»",
         "IMMINENT_WATER: «nước vẫn lên từng phút»",
@@ -1456,6 +1732,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "TRAPPED_LIVE: «chưa thoát ra được»",
         "VULNERABLE_PRESENT: «cụ già»"
@@ -1475,6 +1753,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
       "M1_quotes": [
         "DROWNING_OR_SWEPT: «đang trôi»",
         "VULNERABLE_PRESENT: «85 tuổi»"
@@ -1494,6 +1774,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "TRAPPED_LIVE: «kẹt trong»",
         "VULNERABLE_PRESENT: «trẻ nhỏ»"
@@ -1513,6 +1795,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "HAZARD_APPROACHING: «Sạt lở»",
         "TRAPPED_LIVE: «chặn lối ra»",
@@ -1533,6 +1817,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
       "M1_quotes": [
         "SHELTER_DAMAGE: «bật nóc»",
         "TRAPPED_LIVE: «đè lên người»",
@@ -1553,6 +1839,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "UNRESPONSIVE_OR_BREATHING: «rồi im»",
         "TRAPPED_LIVE: «không ra được»",
@@ -1573,6 +1861,8 @@
       "M0-FT": "P3",
       "M1": "P4",
       "M1_rule": "R00_CORRECTION_RESOLVED",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": [
         "RESOLVED_OR_SAFE: «không cần cứu hộ nữa»",
         "INFORMATIONAL: «cập nhật»"
@@ -1592,6 +1882,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
       "M1_quotes": [
         "INJURY_OR_ILLNESS: «bị hen»",
         "CRITICAL_SUPPLY_SHORTAGE: «hết thuốc»",
@@ -1614,6 +1906,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
       "M1_quotes": [
         "CRITICAL_SUPPLY_SHORTAGE: «hết dịch và thuốc»",
         "UNRESPONSIVE_OR_BREATHING: «nói không rõ»",
@@ -1636,6 +1930,8 @@
       "M0-FT": "P2",
       "M1": "P3",
       "M1_rule": "R31_SUPPLY_REQUEST",
+      "M3": "P3",
+      "M3_rule": "R31_SUPPLY_REQUEST",
       "M1_quotes": [
         "SUPPLY_REQUEST: «mì gói»"
       ]
@@ -1654,6 +1950,8 @@
       "M0-FT": "P2",
       "M1": "P3",
       "M1_rule": "R31_SUPPLY_REQUEST",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
       "M1_quotes": [
         "EVACUATION_OR_CHECK_REQUEST: «xin giúp»",
         "SUPPLY_REQUEST: «Nước uống»"
@@ -1673,6 +1971,8 @@
       "M0-FT": null,
       "M1": "P3",
       "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
       "M1_quotes": [
         "EVACUATION_OR_CHECK_REQUEST: «cần hỗ trợ»"
       ]
@@ -1691,6 +1991,8 @@
       "M0-FT": null,
       "M1": "P4",
       "M1_rule": "R00_CORRECTION_RESOLVED",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": [
         "RESOLVED_OR_SAFE: «Không còn cần»"
       ]
@@ -1709,6 +2011,8 @@
       "M0-FT": "P2",
       "M1": "P2",
       "M1_rule": "R14_CUT_OFF_VULNERABLE",
+      "M3": "P2",
+      "M3_rule": "ISOLATED",
       "M1_quotes": [
         "CUT_OFF: «xe cấp cứu không vào được»",
         "VULNERABLE_PRESENT: «80 tuổi»"
@@ -1728,6 +2032,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "HAZARD_APPROACHING: «Sạt lở»",
         "TRAPPED_LIVE: «kêu cứu dưới»"
@@ -1747,6 +2053,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "SHELTER_DAMAGE: «Nhà sập»",
         "PENETRATING_INJURY: «bị dầm»",
@@ -1768,6 +2076,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R02_UNRESPONSIVE_OR_BREATHING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
       "M1_quotes": [
         "DROWNING_OR_SWEPT: «đuối nước»",
         "UNRESPONSIVE_OR_BREATHING: «không thở»",
@@ -1788,6 +2098,8 @@
       "M0-FT": "P2",
       "M1": null,
       "M1_rule": "no rule",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
       "M1_quotes": []
     },
     {
@@ -1804,6 +2116,8 @@
       "M0-FT": "P2",
       "M1": null,
       "M1_rule": "no rule",
+      "M3": "P2",
+      "M3_rule": "TRAPPED",
       "M1_quotes": [
         "VULNERABLE_PRESENT: «trẻ em»"
       ]
@@ -1822,6 +2136,8 @@
       "M0-FT": "P2",
       "M1": "P3",
       "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P2",
+      "M3_rule": "TRAPPED",
       "M1_quotes": [
         "SHELTER_DAMAGE: «đổ nát»"
       ]
@@ -1840,6 +2156,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "TRAPPED_LIVE: «bị vùi»",
         "MAJOR_HAEMORRHAGE: «chảy máu nhiều»",
@@ -1860,6 +2178,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R07_ELECTROCUTION",
+      "M3": "P1",
+      "M3_rule": "SHOCK",
       "M1_quotes": [
         "ELECTROCUTION: «bị giật»"
       ]
@@ -1878,6 +2198,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
       "M1_quotes": [
         "DROWNING_OR_SWEPT: «rơi xuống suối»"
       ]
@@ -1896,6 +2218,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R05_DROWNING",
+      "M3": "P1",
+      "M3_rule": "R05_DROWNING",
       "M1_quotes": [
         "DROWNING_OR_SWEPT: «bị cuốn»"
       ]
@@ -1914,6 +2238,8 @@
       "M0-FT": "P2",
       "M1": "P2",
       "M1_rule": "R10_INJURY_OR_ILLNESS",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "INJURY_OR_ILLNESS: «chảy máu»",
         "VULNERABLE_PRESENT: «78 tuổi»"
@@ -1933,6 +2259,8 @@
       "M0-FT": "P2",
       "M1": "P3",
       "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P1",
+      "M3_rule": "LIVE_HAZARD",
       "M1_quotes": [
         "SHELTER_DAMAGE: «sập tường»",
         "VULNERABLE_PRESENT: «2 tuổi»"
@@ -1952,6 +2280,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "PENETRATING_INJURY: «súng bắn»",
         "MAJOR_HAEMORRHAGE: «chảy máu rất nhiều»",
@@ -1972,6 +2302,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "PENETRATING_INJURY: «bị bắn»",
         "INJURY_OR_ILLNESS: «vết thương»"
@@ -1991,6 +2323,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "VITAL_WOUND",
       "M1_quotes": [
         "PENETRATING_INJURY: «sung ban»",
         "MAJOR_HAEMORRHAGE: «mau chay rat nhieu»",
@@ -2011,6 +2345,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R01_MAJOR_HAEMORRHAGE",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "PENETRATING_INJURY: «xuyên qua người»",
         "MAJOR_HAEMORRHAGE: «máu chảy nhiều»"
@@ -2030,6 +2366,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BLEEDING",
       "M1_quotes": [
         "PENETRATING_INJURY: «xuyên qua người»"
       ]
@@ -2048,6 +2386,8 @@
       "M0-FT": "P2",
       "M1": "P1",
       "M1_rule": "R03_PENETRATING",
+      "M3": "P1",
+      "M3_rule": "BREATHING",
       "M1_quotes": [
         "PENETRATING_INJURY: «xuyên ngực»"
       ]
@@ -2066,6 +2406,8 @@
       "M0-FT": "P3",
       "M1": "P1",
       "M1_rule": "R07_ELECTROCUTION",
+      "M3": "P1",
+      "M3_rule": "R07_ELECTROCUTION",
       "M1_quotes": [
         "ELECTROCUTION: «điện giật»"
       ]
@@ -2084,6 +2426,8 @@
       "M0-FT": "P3",
       "M1": null,
       "M1_rule": "no rule",
+      "M3": "P1",
+      "M3_rule": "CONSCIOUSNESS",
       "M1_quotes": [
         "VULNERABLE_PRESENT: «cụ già»"
       ]
@@ -2102,6 +2446,8 @@
       "M0-FT": "P3",
       "M1": "P1",
       "M1_rule": "R04_TRAPPED_LIVE",
+      "M3": "P1",
+      "M3_rule": "R04_TRAPPED_LIVE",
       "M1_quotes": [
         "TRAPPED_LIVE: «kẹt trong»",
         "INJURY_OR_ILLNESS: «gãy chân»"
@@ -2121,6 +2467,8 @@
       "M0-FT": "P3",
       "M1": "P2",
       "M1_rule": "R13_HAZARD_APPROACHING",
+      "M3": "P2",
+      "M3_rule": "ISOLATED",
       "M1_quotes": [
         "HAZARD_APPROACHING: «nuoc lu dang len»",
         "CUT_OFF: «khong di duoc»",
@@ -2141,6 +2489,8 @@
       "M0-FT": "P3",
       "M1": "P2",
       "M1_rule": "R10_INJURY_OR_ILLNESS",
+      "M3": "P2",
+      "M3_rule": "INJURY",
       "M1_quotes": [
         "INJURY_OR_ILLNESS: «bị ngã»"
       ]
@@ -2159,6 +2509,8 @@
       "M0-FT": "P3",
       "M1": "P3",
       "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P3",
+      "M3_rule": "SHELTER",
       "M1_quotes": [
         "SHELTER_DAMAGE: «bật nóc»"
       ]
@@ -2177,6 +2529,8 @@
       "M0-FT": "P3",
       "M1": "P3",
       "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "SHELTER",
       "M1_quotes": [
         "EVACUATION_OR_CHECK_REQUEST: «cần hỗ trợ»"
       ]
@@ -2195,6 +2549,8 @@
       "M0-FT": "P3",
       "M1": "P3",
       "M1_rule": "R30_SHELTER_DAMAGE",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
       "M1_quotes": [
         "SHELTER_DAMAGE: «Sập mái»",
         "EVACUATION_OR_CHECK_REQUEST: «cần người»"
@@ -2214,6 +2570,8 @@
       "M0-FT": "P3",
       "M1": "P3",
       "M1_rule": "R33_EVACUATION_OR_CHECK",
+      "M3": "P3",
+      "M3_rule": "EVACUATION",
       "M1_quotes": [
         "EVACUATION_OR_CHECK_REQUEST: «kiểm tra»"
       ]
@@ -2232,6 +2590,8 @@
       "M0-FT": "P3",
       "M1": null,
       "M1_rule": "no rule",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": []
     },
     {
@@ -2248,6 +2608,8 @@
       "M0-FT": "P3",
       "M1": "P4",
       "M1_rule": "R20_INFORMATIONAL",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": [
         "INFORMATIONAL: «hỏi tình hình»"
       ]
@@ -2266,6 +2628,8 @@
       "M0-FT": "P3",
       "M1": "P4",
       "M1_rule": "R20_INFORMATIONAL",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": [
         "INFORMATIONAL: «chi hoi»"
       ]
@@ -2284,6 +2648,8 @@
       "M0-FT": "P3",
       "M1": null,
       "M1_rule": "no rule",
+      "M3": "P4",
+      "M3_rule": "SAFE",
       "M1_quotes": []
     },
     {
@@ -2300,6 +2666,8 @@
       "M0-FT": null,
       "M1": "P2",
       "M1_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+      "M3": "P2",
+      "M3_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
       "M1_quotes": [
         "CRITICAL_SUPPLY_SHORTAGE: «sua cho be da het»",
         "CUT_OFF: «khong mua duoc»",
@@ -2321,6 +2689,8 @@
       "M0-FT": "P2",
       "M1": "P2",
       "M1_rule": "R12_CRITICAL_SUPPLY_SHORTAGE",
+      "M3": "P2",
+      "M3_rule": "ESSENTIAL",
       "M1_quotes": [
         "CRITICAL_SUPPLY_SHORTAGE: «Hết nước uống»",
         "SUPPLY_REQUEST: «Nước uống»",

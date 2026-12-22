@@ -3,7 +3,8 @@
 ## 1. Kết luận chính
 
 - Trên 80 ca kiểm tra, **chưa phương pháp nào đạt** đồng thời hai ngưỡng ghi trong quy trình: kappa ≥ 0,60 và bỏ sót P1 ≤ 10%.
-- M1 (bảng từ khoá theo tầng) tốt nhất trong ba phương pháp chính: kappa 0,82, nhưng vẫn bỏ sót 7/20 ca P1 (35%).
+- **M3 (Gemini + bảng luật, luồng ứng dụng đang dùng) có số cao nhất**: kappa 0,88, trả lời 91,3% số ca, nhưng vẫn bỏ sót 3/20 ca P1 (15%). Số này có thể lạc quan, xem mục 5.
+- M1 (bảng từ khoá theo tầng) tốt nhất trong ba phương pháp không dùng AI: kappa 0,82, bỏ sót 7/20 ca P1 (35%).
 - M0 và M0-FT (cách cộng điểm cũ) bỏ sót cả 20/20 ca P1.
 - Thay nhãn AI ngày 21/12 bằng nhãn từ ba phiếu **không làm đổi kết luận nào**. Tập ca P1 của hai bộ nhãn giống hệt nhau.
 
@@ -21,6 +22,7 @@ Người chấm là thành viên nhóm, không phải chuyên gia cấp cứu ho
   - **M0**: luật cộng điểm cũ.
   - **M0-FT**: gợi ý xử lý nhanh cũ khi không có AI, có mức sàn P2 khi người báo đánh dấu nguy hiểm.
   - **M1**: bảng quyết định theo tầng `tiered-keyword-v1`, bản đã khoá trước khi chấm tập kiểm tra.
+  - **M3**: đúng luồng ứng dụng đang chạy ở commit `2765fbd`. Gemini trích dữ kiện kèm trích dẫn, bảng `tiered-v2` xếp mức, luật từ khoá và mức sàn P2 của cờ nguy hiểm làm lớp bảo vệ. Gemini không tự chọn mức. Đo bổ sung sau ba phương pháp trên.
   - **M2**: bảng `tiered-v2` chỉ dùng dữ kiện trích bằng từ khoá. Phần này mang tính thăm dò, không nằm trong lần đánh giá chính.
 
 ### Định nghĩa từng thông số
@@ -95,6 +97,7 @@ Phiếu 2 chấm khẩn hơn ở 8 ca, phiếu 3 chấm nhẹ hơn ở 4 ca.
 | M0 | 0,239 [−0,02; 0,66] | 20/20 = 100% | 30,0% | 20,0% | 3,8% | Không |
 | M0-FT | 0,521 [0,43; 0,59] | 20/20 = 100% | 87,5% | 31,3% | 15,0% | Không |
 | **M1** | **0,823** [0,64; 0,93] | **7/20 = 35%** [15%; 60%] | 72,5% | 57,5% | 7,5% | Không (trượt P1) |
+| **M3** | **0,884** [0,80; 0,94] | **3/20 = 15%** [0%; 35%] | 91,3% | 71,3% | 10,0% | Không (trượt P1) |
 
 Số ca tương ứng:
 
@@ -103,6 +106,7 @@ Số ca tương ứng:
 | M0 | 24 | 16 | 3 | 5 | 56 | 80 |
 | M0-FT | 70 | 25 | 12 | 33 | 10 | 80 |
 | M1 | 58 | 46 | 6 | 6 | 22 | 80 |
+| M3 | 73 | 57 | 8 | 8 | 7 | 80 |
 
 - Tính riêng ca có trả lời, M1 đúng 46/58 (79,3%). Tính cả 80 ca là 57,5%.
 - 7 ca P1 mà M1 bỏ sót gồm 2 ca xếp P2, 2 ca xếp P3 và 3 ca không trả lời. Cận dưới của KTC là 14,8%, vẫn cao hơn ngưỡng 10%.
@@ -122,6 +126,36 @@ M1 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M1):
 - **M1 so với M0-FT**: 29 ca chỉ M1 đúng, 8 ca chỉ M0-FT đúng (p ≈ 0,0008).
 - **Nhận ra P1**: M1 đúng 13 ca mà cả M0 và M0-FT đều bỏ sót (p ≈ 0,0002).
 - **Tập phát triển**: M1 khớp 92,5% và không bỏ sót P1. Trên tập kiểm tra chỉ còn 57,5%, cho thấy luật từ khoá chưa bao quát được cách diễn đạt mới.
+
+### Gemini kết hợp bảng luật (M3)
+
+**Cách đo.** `eval-gemini.ts` gọi chính `AiAdvisoryService` của ứng dụng, nên lời nhắc, khuôn dữ liệu, bước kiểm tra và bảng luật là bản đang chạy. Mô hình `gemini-3.5-flash-lite`, nhiệt độ 0, mỗi ca một lượt có trả lời. Chỉ gọi lại khi nhà cung cấp lỗi (429, 503); câu trả lời sai định dạng tính là không đề xuất, nhưng không có ca nào như vậy trong 120 ca. Script này không đọc nhãn. Câu trả lời gốc lưu ở `2026-12-22-gemini-answers.json`.
+
+M3 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M3):
+
+| | P1 | P2 | P3 | P4 | Không trả lời |
+|---|---:|---:|---:|---:|---:|
+| **P1** | 17 | 3 | 0 | 0 | 0 |
+| **P2** | 5 | 16 | 2 | 0 | 0 |
+| **P3** | 1 | 1 | 14 | 3 | 3 |
+| **P4** | 0 | 0 | 1 | 10 | 4 |
+
+- **So với M1**: 13 ca chỉ M3 đúng, 2 ca chỉ M1 đúng (p ≈ 0,007). Riêng P1, M3 nhận thêm 4 ca và không mất ca nào, nhưng 4 ca là quá ít để kết luận (p = 0,125).
+- **3 ca P1 bị sót đều được xếp P2**: C-003 (đột quỵ), C-009 (lật thuyền, bám cây), C-011 (tiếng trẻ khóc trong đống đổ nát). Với C-003, bảng luật không có dữ kiện về đột quỵ. Với C-009 và C-011, Gemini nhận ra có người mắc kẹt nhưng thiếu dữ kiện để luật xếp P1.
+- **6 ca bị xếp nhầm lên P1** (C-022, C-023, C-038, C-048, C-077, C-079) đều do lớp luật từ khoá, không phải do dữ kiện của Gemini.
+- 26/80 ca có cờ "thiếu thông tin": 7 ca không có gợi ý và 19 ca vẫn có gợi ý kèm câu hỏi cần xác minh.
+
+**Gemini đóng góp bao nhiêu?** Chạy cùng luồng khi bỏ phần Gemini:
+
+| Tập kiểm tra | Có trả lời | Khớp đúng mức | Bỏ sót P1 | Kappa |
+|---|---:|---:|---:|---:|
+| Luồng đầy đủ (M3) | 73/80 | 57/80 | 3/20 | 0,884 |
+| Bỏ Gemini, chỉ còn luật và cờ nguy hiểm | 60/80 | 46/80 | 5/20 | 0,855 |
+| Chỉ dữ kiện của Gemini, bỏ lớp bảo vệ | 46/80 | 35/80 | 5/20 | 0,889 |
+
+Hai phần bù cho nhau: Gemini giúp đúng thêm 11 ca và bớt sót 2 ca P1; lớp bảo vệ cũng bớt sót 2 ca P1 mà Gemini bỏ qua.
+
+**Vì sao số của M3 có thể lạc quan.** Bảng `tiered-v2` được viết sau khi đã xem lỗi của M1 trên tập kiểm tra, và có thêm một số từ từng bị sót như "bất động", "gọi không tỉnh". Vì vậy tập này không còn là dữ liệu mới đối với M3, và chênh lệch so với M1 không phải so sánh công bằng hoàn toàn. Muốn có số khách quan phải đo trên bộ ca mới.
 
 ### Kết quả thăm dò của M2
 
@@ -158,13 +192,15 @@ Hai bộ nhãn tham chiếu giống nhau ở 114/120 ca (95%). Sáu ca khác:
 - Tập kiểm tra đã được dùng ngày 21/12. Lần này chấm lại cùng phương pháp bằng nhãn khác, không phải một lần kiểm tra trên dữ liệu mới.
 - Nhóm ghi ngưỡng và cách tính trong `../priority-protocol.md`. Tệp này và kết quả lượt 21/12 nằm trong cùng một commit (`50923dc`), nên lịch sử git không tự chứng minh ngưỡng có trước kết quả.
 - M1 được viết theo cùng bộ tiêu chí mà người chấm dùng, điều này có lợi cho M1 khi so với M0.
-- Gemini kết hợp bảng `tiered-v2`, tức luồng AI chính của ứng dụng, **chưa được đo** vì script đánh giá chỉ chạy các phương pháp không gọi AI. Không suy ra độ chính xác của ứng dụng từ báo cáo này.
+- M3 đo trên tập kiểm tra đã được xem khi viết bảng `tiered-v2`, nên có thể lạc quan.
+- M3 mới đo một lượt với một mô hình. Gemini có thể trả lời hơi khác ở lượt sau, kể cả khi nhiệt độ bằng 0.
+- M3 gửi từng ca riêng, không có dữ liệu thời tiết và để loại sự cố là chưa rõ. Khi nhiều SOS đến cùng lúc, ứng dụng gộp tối đa 5 SOS mỗi lượt gọi; cách gộp và mô hình dự phòng Ollama chưa được đo.
 
 ## 8. Việc tiếp theo
 
-1. Đo Gemini kết hợp `tiered-v2` với cùng tiêu chí và ngưỡng, tốt nhất trên bộ ca mới.
+1. Đo lại M3 trên bộ ca mới chưa ai dùng để sửa luật.
 2. Mời chuyên gia cấp cứu hoặc cứu hộ gán nhãn để đối chiếu.
 
 ## Phụ lục: cách tính
 
-Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human`, thêm `--m2` để xem M2. Kết quả máy đọc nằm ở `2026-12-22-results.json`. Script chỉ chấm khi `triage-policy.ts` đúng bản M1 đã khoá ở commit `50923dc` (sha256 `e4ff1a47…4f9a`); các bản sau chỉ đổi phần trích dẫn nguồn, không đổi luật. Grafana hàng ⑥ hiển thị cùng số liệu qua `docs/backend/seed/seed-priority-evaluation-response.sql`.
+Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human`, thêm `--m2` để xem M2. M3 được chấm từ câu trả lời đã lưu nên không gọi lại Gemini; muốn thu lại câu trả lời thì xoá tệp đó và chạy `npx tsx --env-file=.env apps/response/scripts/eval-gemini.ts` (khoảng 120 lượt gọi). Kết quả máy đọc nằm ở `2026-12-22-results.json`. Script chỉ chấm khi `triage-policy.ts` đúng bản M1 đã khoá ở commit `50923dc` (sha256 `e4ff1a47…4f9a`); các bản sau chỉ đổi phần trích dẫn nguồn, không đổi luật. Grafana hàng ⑥ hiển thị cùng số liệu qua `docs/backend/seed/seed-priority-evaluation-response.sql`.

@@ -66,7 +66,7 @@ Nếu đã tập mà không reset được: ở D1 đổi sang loại **Mắc k�
 
 **13.** “Gemini trích nguyên văn «bất tỉnh». Bảng theo tầng gợi ý P1. Điều phối viên xác minh và quyết định. Nếu mô hình lỗi vẫn có luật từ khóa.”
 
-**14.** “Ba thành viên nhóm chấm nhãn, chưa có chuyên gia đối chứng. Trên 80 ca kiểm tra, hai cách cũ M0 và M0-FT không nhận ra ca nào trong 20 ca P1. Bảng theo tầng M1 đạt κ 0,823 nhưng bỏ sót 7 ca, vượt giới hạn 2 ca. Chưa phương pháp nào đạt. Có thể xem lại ở Grafana hàng ⑥.”
+**14.** “Ba thành viên nhóm chấm nhãn, chưa có chuyên gia đối chứng. Trên 80 ca kiểm tra, hai cách cũ M0 và M0-FT không nhận ra ca nào trong 20 ca P1. Bảng từ khóa M1 đạt κ 0,823 nhưng bỏ sót 7 ca. Gemini kết hợp bảng luật, luồng đang chạy, đạt κ 0,884 và bỏ sót 3 ca, vẫn vượt giới hạn 2 ca. Chưa phương pháp nào đạt, nên con người quyết định mức cuối. Có thể xem lại ở Grafana hàng ⑥.”
 
 **15–16.** “Điều phối quyết định mức ưu tiên. P1 xét gần nhất sau khi loại đội cần nghỉ khỏi gợi ý. P2 cho phép thêm 500 mét để ưu tiên đội ít giờ làm. Em sẽ chỉ ngay trên Web.”
 

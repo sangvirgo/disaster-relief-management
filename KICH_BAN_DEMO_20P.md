@@ -112,4 +112,4 @@ Như **D4** của bản 15 phút: `GHEPDN0002` → **Gộp SOS vào một tuyế
 
 **Nếu cần minh họa gợi ý ưu tiên.** Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “Có người mắc kẹt «không thể ra ngoài»”. Hỏi thêm người trong nhà còn trả lời được không, có khói, nước dâng hay nguy cơ sập không. Gemini trích dữ kiện kèm nguyên văn. Nếu Gemini lỗi, Ollama dùng cùng mẫu. Máy chủ bỏ trích dẫn không có trong lời báo và tra bảng theo tầng từ P1 đến P4. Hệ thống giữ mức gấp hơn khi đối chiếu với luật từ khóa. Nếu cả hai mô hình lỗi, luật từ khóa vẫn hoạt động. Điều phối viên xác minh, chốt ưu tiên và giao đội.
 
-**Khi mở Grafana hàng ⑥**, nói “Ba thành viên nhóm chấm nhãn 80 ca kiểm tra. M1 đạt κ 0,823 nhưng bỏ sót 7/20 P1 nên chưa đạt. Điều phối viên quyết định.”
+**Khi mở Grafana hàng ⑥**, nói “Ba thành viên nhóm chấm nhãn 80 ca kiểm tra. Gemini kết hợp bảng luật đạt κ 0,884 nhưng bỏ sót 3/20 P1 nên chưa đạt ngưỡng 10%. Điều phối viên quyết định.”

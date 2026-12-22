@@ -1,0 +1,2963 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "policy_version": "tiered-v2",
+ "code_commit": "2765fbd",
+ "temperature": 0,
+ "answers": [
+  {
+   "case_id": "C-001",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R04_TRAPPED_LIVE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1647,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước lũ dâng nhanh tới sát mái nhà"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "trong đó 2 bé nhỏ",
+      "attribute": "2 bé nhỏ"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "không ra được"
+     }
+    ],
+    "summary": "Nước lũ dâng nhanh sát mái nhà, gia đình có 5 người trong đó có 2 trẻ nhỏ bị cô lập không ra được và đang cần được cứu."
+   }
+  },
+  {
+   "case_id": "C-002",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1426,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước đã ngập hết tầng 1 rồi lên gác lửng",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "cả nhà 5 người có 2 cháu nhỏ",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "đang leo lên mái",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nước vẫn lên từng phút",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nước đã ngập hết tầng 1 và lên gác lửng, gia đình gồm 5 người với 2 cháu nhỏ đang phải leo lên mái nhà do nước tiếp tục dâng lên từng phút."
+   }
+  },
+  {
+   "case_id": "C-003",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1992,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Mẹ tôi 80 tuổi",
+      "attribute": "80 tuổi"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "nước ngập đường xe cấp cứu không vào được.",
+      "access": "đường xe cấp cứu không vào được",
+      "access_quote": "đường xe cấp cứu không vào được"
+     }
+    ],
+    "summary": "Người báo cáo cho biết mẹ 80 tuổi bị đột quỵ, miệng méo, không nói được, trong khi nước ngập khiến xe cấp cứu không thể tiếp cận."
+   }
+  },
+  {
+   "case_id": "C-004",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2591,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Sạt lở đất vùi nhà hàng xóm"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "nghe rõ tiếng người kêu cứu dưới đống đất, khoảng 3 người",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Sạt lở đất vùi nhà hàng xóm và nghe rõ tiếng khoảng 3 người kêu cứu dưới đống đất."
+   }
+  },
+  {
+   "case_id": "C-005",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2125,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Nhà sập sau bão"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "chồng tôi bị dầm bê tông đè lên chân",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "máu chảy rất nhiều"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "1 con nhỏ",
+      "attribute": "INFANT"
+     }
+    ],
+    "summary": "Nhà bị sập sau bão khiến một người bị dầm bê tông đè lên chân và chảy máu nhiều, có vợ và một con nhỏ ở cạnh."
+   }
+  },
+  {
+   "case_id": "C-006",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5995,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Cháy nhà, lửa lan rất nhanh"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "còn 2 cụ già kẹt trên tầng 2 chưa thoát ra được",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "2 cụ già",
+      "attribute": "ELDERLY"
+     }
+    ],
+    "summary": "Nơi xảy ra hỏa hoạn với lửa lan nhanh, ghi nhận hai người cao tuổi đang bị kẹt ở tầng hai và chưa thể thoát ra ngoài."
+   }
+  },
+  {
+   "case_id": "C-007",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BREATHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3631,
+   "raw": {
+    "facts": [
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "môi tím tái, không thở"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bé 3 tuổi",
+      "attribute": "CHILD"
+     }
+    ],
+    "summary": "Bé 3 tuổi bị đuối nước, mới vớt lên trong tình trạng môi tím tái và không thở."
+   }
+  },
+  {
+   "case_id": "C-008",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "CONSCIOUSNESS",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1009,
+   "raw": {
+    "facts": [
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "nằm bất động, gọi không tỉnh"
+     }
+    ],
+    "summary": "Có người bị cây đổ đè giữa đường trong tình trạng nằm bất động và gọi không tỉnh."
+   }
+  },
+  {
+   "case_id": "C-009",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "TRAPPED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1979,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có 3 trẻ em",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "Thuyền chở 8 người bị lật giữa dòng lũ, mọi người đang bám vào thân cây",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Thuyền chở 8 người bị lật giữa dòng lũ, mọi người đang bám vào thân cây, có 3 trẻ em."
+   }
+  },
+  {
+   "case_id": "C-010",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5529,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Sản phụ chuyển dạ, đã vỡ ối"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "nhà bị cô lập vì lũ"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nước ngập quá bụng"
+     }
+    ],
+    "summary": "Sản phụ chuyển dạ, đã vỡ ối, nhà bị cô lập vì lũ, nước ngập quá bụng không đi đâu được."
+   }
+  },
+  {
+   "case_id": "C-011",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "TRAPPED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2748,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Nhà ba tầng sập gần hết"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nghe tiếng trẻ con khóc",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "trong đống đổ nát, chưa biết có bao nhiêu người",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhà ba tầng sập gần hết, nghe tiếng trẻ con khóc trong đống đổ nát, chưa biết có bao nhiêu người."
+   }
+  },
+  {
+   "case_id": "C-012",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R05_DROWNING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2759,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Ông cụ 85 tuổi"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "bị trượt chân rơi xuống dòng nước chảy xiết, đang trôi qua cầu",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Ông cụ 85 tuổi bị trượt chân rơi xuống dòng nước chảy xiết và đang trôi qua cầu."
+   }
+  },
+  {
+   "case_id": "C-013",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5442,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Đất đá sạt xuống đè nhà"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "4 người bị vùi",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "1 người mới kéo ra được nhưng bị thương nặng chảy máu nhiều."
+     }
+    ],
+    "summary": "Đất đá sạt lở đè sập nhà làm 4 người bị vùi lấp. Một nạn nhân đã được kéo ra ngoài nhưng bị thương nặng và chảy máu nhiều, cần được hỗ trợ cứu nạn và y tế."
+   }
+  },
+  {
+   "case_id": "C-014",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "SHOCK",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3179,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ELECTROCUTION",
+      "quote": "con trai em bị giật nằm im không cử động",
+      "attribute": "ALTERED"
+     }
+    ],
+    "summary": "Người dân báo cáo dây điện đứt rơi xuống sân ngập nước khiến con trai bị giật nằm im không cử động."
+   }
+  },
+  {
+   "case_id": "C-015",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R05_DROWNING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1337,
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "Xe khách rơi xuống suối đang lũ, khoảng 20 người còn trong xe, nước gần ngập kín.",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Xe khách rơi xuống suối đang lũ, khoảng 20 người còn trong xe, nước gần ngập kín."
+   }
+  },
+  {
+   "case_id": "C-016",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1705,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Cháy kho gần nhà dân, khói đặc"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "3 trẻ nhỏ",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "6 người trong đó có 3 trẻ nhỏ mắc kẹt trong nhà",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Kho gần nhà dân xảy ra cháy và khói đặc, khiến 6 người gồm 3 trẻ nhỏ bị mắc kẹt bên trong nhà và không thể mở được cửa để thoát ra ngoài."
+   }
+  },
+  {
+   "case_id": "C-017",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": null,
+   "rule_id": "R05_DROWNING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2810,
+   "raw": {
+    "facts": [],
+    "summary": "Hai anh em bị cuốn xuống mương nước lũ, một người đã bám được vào bờ, người còn lại mất hút."
+   }
+  },
+  {
+   "case_id": "C-018",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1852,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bà nội 78 tuổi"
+     },
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "bê tông rơi trúng đầu",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "chảy máu"
+     },
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "mê man không nói gì"
+     }
+    ],
+    "summary": "Bà nội 78 tuổi bị bê tông rơi trúng đầu, dẫn đến tình trạng chảy máu và mê man không nói gì."
+   }
+  },
+  {
+   "case_id": "C-019",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2440,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Sạt lở chặn lối ra"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nước suối dâng vào nhà"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "7 người gồm 2 trẻ và 1 cụ già"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "đang đứng trên bàn",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Khu vực nhà dân bị sạt lở chặn lối ra và nước suối dâng cao. Hiện có 7 người, bao gồm 2 trẻ em và 1 người cao tuổi, đang phải đứng trên bàn để tránh nước."
+   }
+  },
+  {
+   "case_id": "C-020",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2921,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "sập tường nhà"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "vợ chồng và bé 2 tuổi bị đè dưới đống gạch",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Mưa bão làm sập tường nhà khiến vợ chồng và một bé 2 tuổi bị đè dưới đống gạch, nghe tiếng bé khóc yếu dần."
+   }
+  },
+  {
+   "case_id": "C-021",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1383,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "Nhà em bị cô lập hai ngày nay"
+     },
+     {
+      "concept": "WATER",
+      "quote": "không còn nước uống",
+      "attribute": "cạn kiệt"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có bà 75 tuổi và 1 bé 4 tuổi",
+      "attribute": "người già, trẻ em"
+     }
+    ],
+    "summary": "Nhà em bị cô lập hai ngày nay, không còn nước uống, có bà 75 tuổi và một bé bốn tuổi, mọi người rất mệt."
+   }
+  },
+  {
+   "case_id": "C-022",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R04_TRAPPED_LIVE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5716,
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "Cả nhà 4 người kẹt trong nhà từ hôm kia",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "WATER",
+      "quote": "hết sạch nước sạch",
+      "attribute": "NONE"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có cụ già và em bé đã bắt đầu mệt lả"
+     }
+    ],
+    "summary": "Cả gia đình gồm 4 người, trong đó có người già và trẻ nhỏ, đã bị kẹt trong nhà từ hôm kia và hiện tại đã hoàn toàn hết nước sạch. Tình trạng sức khỏe của các thành viên bắt đầu mệt mỏi."
+   }
+  },
+  {
+   "case_id": "C-023",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R04_TRAPPED_LIVE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 6140,
+   "raw": {
+    "facts": [
+     {
+      "concept": "WATER",
+      "quote": "Hai ngày rồi chưa có giọt nước uống nào",
+      "attribute": "CRITICAL"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nhà có bà nội và cháu nhỏ"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "lũ vẫn bao quanh không ra được"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "lũ vẫn bao quanh không ra được"
+     }
+    ],
+    "summary": "Gia đình có bà nội và cháu nhỏ bị cô lập do lũ bao quanh suốt hai ngày nay và hoàn toàn không có nước uống."
+   }
+  },
+  {
+   "case_id": "C-024",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P3",
+   "rule_id": "R13_HAZARD_APPROACHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2352,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước lũ đang lên chậm, đã tới thềm nhà"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nhà có 2 cụ già",
+      "attribute": "ELDERLY"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "cần xuồng đưa đi trước khi nước vào tầng 1"
+     }
+    ],
+    "summary": "Nước lũ đang lên chậm và đã tới thềm nhà, trong nhà có hai cụ già và cần xuồng hỗ trợ đưa đi trước khi nước ngập vào tầng 1."
+   }
+  },
+  {
+   "case_id": "C-025",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "INJURY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1478,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Ông ngoại 70 tuổi"
+     },
+     {
+      "concept": "MEDICINE",
+      "quote": "hết thuốc insulin hai ngày",
+      "attribute": "CRITICAL"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "đường vào xóm bị ngập",
+      "access": "ROAD_FLOODED",
+      "access_quote": "đường vào xóm bị ngập"
+     }
+    ],
+    "summary": "Ông ngoại 70 tuổi bị tiểu đường đã hết thuốc insulin hai ngày, người run và hoa mắt, trong khi đường vào xóm bị ngập."
+   }
+  },
+  {
+   "case_id": "C-026",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "INJURY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2920,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "mang thai 7 tháng"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nước ngập sân"
+     },
+     {
+      "concept": "INJURY_MINOR",
+      "quote": "đau bụng nhẹ"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "cần được đưa đi cơ sở y tế sớm"
+     }
+    ],
+    "summary": "Người mang thai 7 tháng đang gặp tình trạng nước ngập sân và đau bụng nhẹ, cần được hỗ trợ đưa đến cơ sở y tế sớm."
+   }
+  },
+  {
+   "case_id": "C-027",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "INJURY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3198,
+   "raw": {
+    "facts": [
+     {
+      "concept": "INJURY_MINOR",
+      "quote": "Bác hàng xóm té gãy chân",
+      "access": "UNKNOWN",
+      "access_quote": ""
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bác hàng xóm",
+      "access": "UNKNOWN",
+      "access_quote": ""
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "xe không vào được vì lũ",
+      "access": "UNKNOWN",
+      "access_quote": "xe không vào được vì lũ"
+     }
+    ],
+    "summary": "Bác hàng xóm bị té gãy chân và tỉnh táo nhưng không chảy máu. Nạn nhân đã nằm 6 tiếng và xe không thể vào được do lũ lụt."
+   }
+  },
+  {
+   "case_id": "C-028",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P3",
+   "rule_id": "R13_HAZARD_APPROACHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4908,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Sau nhà xuất hiện vết nứt lớn trên sườn đồi"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "6 người trong nhà muốn được sơ tán gấp"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "6 người trong nhà"
+     }
+    ],
+    "summary": "Sau nhà xuất hiện vết nứt lớn trên sườn đồi, mưa vẫn nặng hạt và có 6 người trong nhà muốn được sơ tán gấp."
+   }
+  },
+  {
+   "case_id": "C-029",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5643,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "Thôn bị cô lập 2 ngày"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "cháu nhỏ nhà em sốt cao 39 độ không hạ, hết thuốc hạ sốt",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "MEDICINE",
+      "quote": "hết thuốc hạ sốt",
+      "attribute": "CRITICAL"
+     }
+    ],
+    "summary": "Thôn bị cô lập trong 2 ngày, có trẻ nhỏ bị sốt cao 39 độ không hạ và đã hết thuốc hạ sốt."
+   }
+  },
+  {
+   "case_id": "C-030",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "TRAPPED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1102,
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "3 người trên ghe, tạm bình tĩnh nhưng cần kéo vào",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Ghe máy chết máy trôi gần bờ sông trong mùa lũ với 3 người trên ghe, hiện tạm bình tĩnh và cần được kéo vào."
+   }
+  },
+  {
+   "case_id": "C-031",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1621,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước ngập tới ngang bụng trong nhà"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "cả nhà lên tầng thượng"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có 2 bé"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "không có gì ăn uống từ sáng qua",
+      "attribute": "CRITICAL"
+     }
+    ],
+    "summary": "Nước ngập ngang bụng khiến cả nhà 4 người phải lên tầng thượng, trong đó có 2 trẻ em, hiện không có thức ăn nước uống từ sáng qua."
+   }
+  },
+  {
+   "case_id": "C-032",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R13_HAZARD_APPROACHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3197,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Cháy ở nhà bên cạnh, gió đang thổi lửa về phía nhà em"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "trong nhà có 2 cụ già đi lại rất khó",
+      "attribute": "ELDERLY"
+     }
+    ],
+    "summary": "Nhà bên cạnh đang xảy ra cháy và gió thổi lửa về hướng nhà, trong nhà có hai người cao tuổi đi lại khó khăn."
+   }
+  },
+  {
+   "case_id": "C-033",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "OCCUPIED_WATER",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1454,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Cây đổ chắn kín cửa chính",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "trong nhà có bà 82 tuổi",
+      "attribute": "ELDERLY"
+     },
+     {
+      "concept": "OCCUPIED",
+      "quote": "trong nhà có bà 82 tuổi và hai mẹ con",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "cửa sau bị nước chặn",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Cây đổ chắn kín cửa chính và nước chặn cửa sau, trong nhà có một cụ bà 82 tuổi cùng hai mẹ con, hiện chưa ai bị thương."
+   }
+  },
+  {
+   "case_id": "C-034",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "INJURY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1557,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Hai cụ già ở một mình"
+     },
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "mưa dột"
+     }
+    ],
+    "summary": "Hai cụ già ở một mình, người ướt sũng lạnh run vì nhà bị mưa dột và không có điện, hiện con cháu ở xa."
+   }
+  },
+  {
+   "case_id": "C-035",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P3",
+   "rule_id": "R13_HAZARD_APPROACHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 965,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Điểm sơ tán trường học bị nước vào"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "12 người gồm 3 trẻ nhỏ và 2 cụ già",
+      "attribute": "CHILD_ELDERLY"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "cần chuyển sang chỗ cao hơn"
+     }
+    ],
+    "summary": "Điểm sơ tán trường học bị nước vào, có 12 người gồm 3 trẻ nhỏ và 2 cụ già đang cần được chuyển sang chỗ cao hơn."
+   }
+  },
+  {
+   "case_id": "C-036",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1101,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Bờ kè ven sông sạt, nền nhà em đang lún dần từng ngày, 4 người trong nhà lo sập."
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "Bờ kè ven sông sạt, nền nhà em đang lún dần từng ngày, 4 người trong nhà lo sập."
+     },
+     {
+      "concept": "OCCUPIED",
+      "quote": "4 người trong nhà",
+      "attribute": "4"
+     }
+    ],
+    "summary": "Bờ kè ven sông bị sạt lở khiến nền nhà lún dần, đe dọa trực tiếp đến sự an toàn của 4 người trong gia đình."
+   }
+  },
+  {
+   "case_id": "C-037",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1700,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "bị lũ bao quanh",
+      "access": "UNKNOWN"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "không đi được",
+      "access": "UNKNOWN"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bà cụ ở một mình",
+      "access": "UNKNOWN",
+      "attribute": "elderly"
+     }
+    ],
+    "summary": "Bà cụ ở một mình bị lũ bao quanh, không di chuyển được và đã hết thuốc cao huyết áp ba hôm."
+   }
+  },
+  {
+   "case_id": "C-038",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P4",
+   "rule_id": "R04_TRAPPED_LIVE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1614,
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "Nhóm 8 người đi rừng bị mắc kẹt",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "bên kia suối đang dâng",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có 2 em nhỏ",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "tạm an toàn trên gò cao",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nhưng nước còn lên",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhóm 8 người đi rừng, trong đó có 2 trẻ em, đang bị mắc kẹt bên kia suối nước dâng. Họ tạm thời an toàn trên gò cao nhưng nước vẫn tiếp tục lên."
+   }
+  },
+  {
+   "case_id": "C-039",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "R30_SHELTER_DAMAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1012,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "bé sơ sinh 2 tháng tuổi bị ho và ớn lạnh"
+     },
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Mái nhà dột nặng, nước mưa tạt ướt hết, nhà không có chỗ khô"
+     }
+    ],
+    "summary": "Mái nhà bị dột nặng và nước mưa tạt ướt hết khiến nhà không còn chỗ khô ráo, có một bé sơ sinh 2 tháng tuổi bị ho và ớn lạnh."
+   }
+  },
+  {
+   "case_id": "C-040",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P3",
+   "rule_id": "SHELTER",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1747,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Gió giật làm tốc nửa mái tôn"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "cả nhà 4 người đã sang ở nhờ nhà bác"
+     }
+    ],
+    "summary": "Gió giật làm tốc nửa mái tôn, cả nhà 4 người đã sang ở nhờ nhà bác, mong có người giúp lợp tạm."
+   }
+  },
+  {
+   "case_id": "C-041",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3607,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Bão làm bay một nửa mái nhà"
+     }
+    ],
+    "summary": "Bão làm bay một nửa mái nhà, gia đình 4 người tạm trú bên nhà người thân, cần hỗ trợ che chắn lại mái."
+   }
+  },
+  {
+   "case_id": "C-042",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2648,
+   "raw": {
+    "facts": [],
+    "summary": "Nuoc rut de lai bun day trong nha, can nguoi ho tro don bun va sat khuan, khong ai bi thuong."
+   }
+  },
+  {
+   "case_id": "C-043",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R13_HAZARD_APPROACHING",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 4384,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước đang vào sân"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nhà có một cụ già",
+      "attribute": "elderly"
+     }
+    ],
+    "summary": "Nước đang dâng vào sân, trong nhà có một cụ người cao tuổi và có nhu cầu cần hỗ trợ phương tiện di chuyển nếu nước tiếp tục lên cao."
+   }
+  },
+  {
+   "case_id": "C-044",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3189,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "Cây ngã chặn đường vào nhà",
+      "access": "UNKNOWN"
+     }
+    ],
+    "summary": "Cây ngã chặn đường vào nhà khiến xe không ra vào được, không có ai bị thương, cần hỗ trợ cắt cây."
+   }
+  },
+  {
+   "case_id": "C-045",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P4",
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4875,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Tường rào sập"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "gia đình 5 người vẫn ở trong nhà an toàn"
+     }
+    ],
+    "summary": "Tường rào sập, nhà bị hở, gia đình 5 người vẫn ở trong nhà an toàn, cần hỗ trợ gia cố."
+   }
+  },
+  {
+   "case_id": "C-046",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3576,
+   "raw": {
+    "facts": [],
+    "summary": "Cột điện nghiêng gần nhà sau bão, chưa gãy, chưa mất điện, báo để người có chuyên môn kiểm tra."
+   }
+  },
+  {
+   "case_id": "C-047",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4751,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "2 người",
+      "attribute": "CHILD"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "1 người",
+      "attribute": "ELDERLY"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "6 người muốn được đưa ra chỗ cao trước",
+      "attribute": "6"
+     }
+    ],
+    "summary": "Nhà ở vùng trũng, 6 người trong đó có 2 trẻ em và 1 người cao tuổi muốn được sơ tán đến nơi cao trước khi mưa lớn tiếp diễn, hiện tại chưa bị ngập nước."
+   }
+  },
+  {
+   "case_id": "C-048",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P4",
+   "rule_id": "R05_DROWNING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4922,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "người không sao"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "Ghe nhỏ của nhà em bị nước cuốn tấp vào bụi cây"
+     }
+    ],
+    "summary": "Gia đình cho biết người nhà hiện an toàn, nhưng chiếc ghe nhỏ đã bị nước cuốn tấp vào bụi cây."
+   }
+  },
+  {
+   "case_id": "C-049",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1135,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Mái bếp bị sập"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "không ai bị thương, cần người đến xem có nguy hiểm sập thêm không.",
+      "attribute": "1 trẻ em"
+     }
+    ],
+    "summary": "Mái bếp bị sập, bếp hỏng, không có ai bị thương và có trẻ em cần người đến kiểm tra nguy cơ sập thêm."
+   }
+  },
+  {
+   "case_id": "C-050",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "ISOLATED",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3603,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "Đường vào thôn bị sạt một đoạn, xe máy không qua được",
+      "access": "ROAD",
+      "access_quote": "Đường vào thôn bị sạt một đoạn, xe máy không qua được"
+     }
+    ],
+    "summary": "Đường vào thôn bị sạt một đoạn, xe máy không qua được, nhà em vẫn đủ ăn, nhờ báo để sửa đường."
+   }
+  },
+  {
+   "case_id": "C-051",
+   "prompt_version": "v33",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2136,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bà em 70 tuổi khỏe"
+     }
+    ],
+    "summary": "Bà em 70 tuổi khỏe muốn được đưa sang nhà con gái ở vùng cao trước khi bão vào ngày mai."
+   }
+  },
+  {
+   "case_id": "C-052",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P4",
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1160,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "mọi người vẫn khỏe"
+     }
+    ],
+    "summary": "Giếng nhà bị nước lũ tràn vào đục ngầu, cần kiểm tra nguồn nước và mọi người vẫn khỏe."
+   }
+  },
+  {
+   "case_id": "C-053",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3773,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nước ngập sân kho nhà em"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "không ai gặp nguy hiểm"
+     }
+    ],
+    "summary": "Khu vực sân kho có nước ngập làm ướt đồ đạc và cần hỗ trợ di chuyển đồ lên cao, hiện tại không có ai gặp nguy hiểm."
+   }
+  },
+  {
+   "case_id": "C-054",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1078,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "ở trên gác an toàn"
+     }
+    ],
+    "summary": "Người dân ở trên gác an toàn, nước còn dưới bậc thềm và có nhu cầu cần xuồng khi cần thiết."
+   }
+  },
+  {
+   "case_id": "C-055",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1048,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân hỏi đội cứu hộ khi nào tới vị trí nhà và đã gửi yêu cầu từ lúc sáng."
+   }
+  },
+  {
+   "case_id": "C-056",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5483,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân yêu cầu thông tin về tiến độ xử lý và thời điểm có người đến hỗ trợ sau khi đã gửi yêu cầu từ sáng."
+   }
+  },
+  {
+   "case_id": "C-057",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1259,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "cả nhà em đã sang nhà người quen ở trên cao, an toàn"
+     }
+    ],
+    "summary": "Cả nhà đã sang nhà người quen ở trên cao và an toàn."
+   }
+  },
+  {
+   "case_id": "C-058",
+   "prompt_version": "v33",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 3321,
+   "raw": {
+    "facts": [],
+    "summary": "Phát hiện cầu treo ở đầu thôn bị gãy và không có người ở gần đó, cần báo cho mọi người tránh đi qua."
+   }
+  },
+  {
+   "case_id": "C-059",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1281,
+   "raw": {
+    "facts": [],
+    "summary": "Người gửi tin báo muốn bổ sung số điện thoại liên hệ khác của gia đình là số của vợ và xác nhận vị trí không thay đổi."
+   }
+  },
+  {
+   "case_id": "C-060",
+   "prompt_version": "v33",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1257,
+   "raw": {
+    "facts": [],
+    "summary": "Tình nguyện viên có xuồng máy sáu chỗ sẵn sàng hỗ trợ vận chuyển khi cần thiết."
+   }
+  },
+  {
+   "case_id": "C-061",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1229,
+   "raw": {
+    "facts": [],
+    "summary": "Người báo cáo gửi thử ứng dụng và cho biết hiện tại hoàn toàn bình thường."
+   }
+  },
+  {
+   "case_id": "C-062",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3174,
+   "raw": {
+    "facts": [],
+    "summary": "Mực nước trước nhà đã xuống gần hết và người dân tại đây đã ổn định, báo cáo tình hình để cập nhật khu vực."
+   }
+  },
+  {
+   "case_id": "C-063",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2339,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Đoạn quốc lộ trước chợ đã thông xe trở lại, chia sẻ để các đội cứu hộ biết lộ trình.",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Đoạn quốc lộ trước chợ đã thông xe trở lại, chia sẻ để các đội cứu hộ biết lộ trình."
+   }
+  },
+  {
+   "case_id": "C-064",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5506,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Cả nhà em đã được đội cứu hộ đón, đã an toàn, cảm ơn mọi người rất nhiều."
+     }
+    ],
+    "summary": "Cả nhà em đã được đội cứu hộ đón và đã an toàn."
+   }
+  },
+  {
+   "case_id": "C-065",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4445,
+   "raw": {
+    "facts": [],
+    "summary": "Người dùng hỏi cách đăng ký làm tình nguyện viên hỗ trợ sau lũ."
+   }
+  },
+  {
+   "case_id": "C-066",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1384,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Em báo trùng yêu cầu ban nãy vì mạng chậm, xin bỏ một yêu cầu, gia đình vẫn bình an."
+     }
+    ],
+    "summary": "Người báo tin xin hủy một yêu cầu do gửi trùng lặp trước đó, xác nhận gia đình vẫn bình an."
+   }
+  },
+  {
+   "case_id": "C-067",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2171,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "hiện không còn ai ở lại",
+      "access": "UNKNOWN",
+      "access_quote": ""
+     }
+    ],
+    "summary": "Khu vực trường tiểu học có nước rút xong, hiện không còn ai ở lại."
+   }
+  },
+  {
+   "case_id": "C-068",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1083,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân hỏi về việc gửi thêm ảnh nhà bị hư hại để làm hồ sơ hỗ trợ sau này."
+   }
+  },
+  {
+   "case_id": "C-069",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1288,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "súng bắn",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "chảy máu rất nhiều"
+     },
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "còn thở nhưng yếu lắm"
+     }
+    ],
+    "summary": "Có người bị súng bắn và đang chảy máu rất nhiều ở ngay con hẻm sau chợ, người đó còn thở nhưng yếu lắm."
+   }
+  },
+  {
+   "case_id": "C-070",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2341,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "Một người đàn ông bị bắn vào bụng",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "máu chảy ướt hết áo"
+     }
+    ],
+    "summary": "Một người đàn ông bị bắn vào bụng, máu chảy ướt hết áo, đang nằm trước cổng nhà và mọi người đang ép vết thương."
+   }
+  },
+  {
+   "case_id": "C-071",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "VITAL_WOUND",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2369,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "mau chay rat nhieu",
+      "attribute": ""
+     },
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "co nguoi bi sung ban",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "nam im khong noi duoc",
+      "attribute": ""
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "o gan cho dau mối",
+      "access": "UNKNOWN",
+      "access_quote": ""
+     }
+    ],
+    "summary": "Có người bị súng bắn ở gần chợ đầu mối, máu chảy rất nhiều, nằm im không nói được, cần xin hỗ trợ gấp."
+   }
+  },
+  {
+   "case_id": "C-072",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3757,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "mái tôn xuyên qua người bác hàng xóm",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "máu chảy nhiều"
+     }
+    ],
+    "summary": "Gió bão làm mái tôn xuyên qua người bác hàng xóm, nạn nhân còn tỉnh nhưng máu chảy nhiều và mọi người không dám rút ra."
+   }
+  },
+  {
+   "case_id": "C-073",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BLEEDING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5829,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "Tấm tôn bay găm xuyên qua người chú tôi",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "máu thấm đỏ cả đất"
+     }
+    ],
+    "summary": "Tấm tôn bay găm xuyên qua người khiến chú tôi bị thương nặng, máu chảy nhiều và nằm kêu đau, rất cần cấp cứu gấp."
+   }
+  },
+  {
+   "case_id": "C-074",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BREATHING",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1600,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "nhà đổ"
+     },
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "thanh sắt nhọn đâm xuyên ngực",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "thở rất khó, có bọt máu ở miệng"
+     }
+    ],
+    "summary": "Nạn nhân bị nhà sập đè, thanh sắt nhọn đâm xuyên ngực, hiện thở rất khó khăn và có bọt máu ở miệng."
+   }
+  },
+  {
+   "case_id": "C-075",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "CONSCIOUSNESS",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3711,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Bão thổi nhà bật nóc"
+     },
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "tôn đè lên người bố tôi",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "bố không nói gì nữa"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "tôn đè lên người bố tôi",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "bố tôi",
+      "attribute": "ELDERLY"
+     }
+    ],
+    "summary": "Bão làm bật nóc nhà, tấm tôn đè lên người bố khiến ông không nói gì nữa, trong khi mẹ và em đang cố nhấc tôn ra."
+   }
+  },
+  {
+   "case_id": "C-076",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "LIVE_HAZARD",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1145,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Tầng hầm chung cư toàn khói đặc"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "không ra được",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Tầng hầm chung cư ngập khói đặc, có 2 người bên trong ho sặc sụa và không thể ra ngoài."
+   }
+  },
+  {
+   "case_id": "C-077",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": null,
+   "rule_id": "R07_ELECTROCUTION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 965,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ELECTROCUTION",
+      "quote": "Bị điện giật nhẹ khi sờ vào cửa sắt ngập nước, vẫn tỉnh, tay bỏng rát và hơi tê",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Nạn nhân bị điện giật nhẹ do chạm vào cửa sắt ngập nước, hiện vẫn tỉnh táo, tay bỏng rát và hơi tê, cầu dao đã được ngắt."
+   }
+  },
+  {
+   "case_id": "C-078",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "CONSCIOUSNESS",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 5106,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Có khói bốc lên mù mịt từ mái nhà bên cạnh"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nhà đó có hai cụ già đang ở trong",
+      "attribute": "ELDERLY"
+     },
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "gọi không ai trả lời"
+     }
+    ],
+    "summary": "Phát hiện khói bốc lên mù mịt từ mái nhà bên cạnh, trong nhà có hai người cao tuổi và gọi cửa không thấy ai trả lời."
+   }
+  },
+  {
+   "case_id": "C-079",
+   "prompt_version": "v33",
+   "suggested_priority": "P1",
+   "model_priority": "P2",
+   "rule_id": "R04_TRAPPED_LIVE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1078,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "3 người đã tự thoát ra ngoài hết",
+      "access": "UNKNOWN",
+      "access_quote": ""
+     },
+     {
+      "concept": "INJURY_MINOR",
+      "quote": "bố em bị gãy chân, không đứng dậy được",
+      "access": "UNKNOWN",
+      "access_quote": "",
+      "attribute": "LIMB"
+     }
+    ],
+    "summary": "Người báo cáo cho biết ba người đã tự thoát ra ngoài an toàn, nhưng người bố bị gãy chân và không thể đứng dậy được."
+   }
+  },
+  {
+   "case_id": "C-080",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "ISOLATED",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1282,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "nuoc lu dang len nhanh"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "1 cu gia khong di duoc",
+      "attribute": "elderly"
+     }
+    ],
+    "summary": "Nước lũ đang dâng lên nhanh, trong nhà có 3 người gồm 1 cụ già không đi được, hiện chưa ngập quá gối nhưng đang lên từng chút."
+   }
+  },
+  {
+   "case_id": "C-081",
+   "prompt_version": "v33",
+   "suggested_priority": "P2",
+   "model_priority": "P2",
+   "rule_id": "INJURY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1065,
+   "raw": {
+    "facts": [
+     {
+      "concept": "INJURY_MINOR",
+      "quote": "Mẹ em bị ngã ở nhà, đau lắm",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nhà em bị nước chặn hết đường",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "nhà em bị nước chặn hết đường",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Mẹ của người báo tin bị ngã ở nhà, rất đau và chưa rõ có bị gãy xương hay không. Căn nhà đang bị nước chặn hết đường đi lại và bị cô lập."
+   }
+  },
+  {
+   "case_id": "C-082",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P3",
+   "rule_id": "SHELTER",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1879,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Gió giật làm cả nhà bật nóc, mái bay mất"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "không ai bị thương, cả nhà đã chạy sang nhà bác để tránh mưa"
+     }
+    ],
+    "summary": "Gió giật làm nhà bật nóc và mất mái. Không có ai bị thương và cả gia đình đã di chuyển sang nhà bác để tránh mưa."
+   }
+  },
+  {
+   "case_id": "C-083",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P3",
+   "rule_id": "SHELTER",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1425,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "4 người đã ra ở nhờ nhà hàng xóm an toàn"
+     },
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "Bão thổi bay hết mái nhà em"
+     }
+    ],
+    "summary": "Bão thổi bay hết mái nhà của người dân, có 4 người đã sang ở nhờ nhà hàng xóm an toàn và cần hỗ trợ che tạm mái."
+   }
+  },
+  {
+   "case_id": "C-084",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1923,
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "Sập mái bếp"
+     }
+    ],
+    "summary": "Sập mái bếp, không ai bị kẹt, không ai bị thương, chỉ cần người đến chằng lại phần mái còn lại."
+   }
+  },
+  {
+   "case_id": "C-085",
+   "prompt_version": "v33",
+   "suggested_priority": "P3",
+   "model_priority": "P4",
+   "rule_id": "EVACUATION",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 2634,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "Có khói bốc lên từ bếp củi"
+     },
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "mọi người đều đã ra ngoài và khỏe"
+     }
+    ],
+    "summary": "Có khói bốc lên từ bếp củi nhưng không có lửa, mọi người đều đã ra ngoài và khỏe, nhờ người đến kiểm tra an toàn."
+   }
+  },
+  {
+   "case_id": "C-086",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 3121,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Lúc nãy em báo có người kẹt nhưng nhầm rồi, cả nhà đã tự ra được và an toàn, xin huỷ giúp em."
+     }
+    ],
+    "summary": "Người báo tin đính chính lại thông tin trước đó, cho biết cả nhà đã tự ra ngoài được và an toàn, xin hủy yêu cầu cứu hộ."
+   }
+  },
+  {
+   "case_id": "C-087",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1158,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Bé nhà em đã hết chảy máu, bác sĩ đã băng xong, không cần cứu hộ nữa"
+     }
+    ],
+    "summary": "Bé nhà em đã hết chảy máu, bác sĩ đã băng xong, không cần cứu hộ nữa, chỉ báo để cập nhật."
+   }
+  },
+  {
+   "case_id": "C-088",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1252,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân hỏi tình trạng xử lý yêu cầu cứu hộ đã gửi trước đó."
+   }
+  },
+  {
+   "case_id": "C-089",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 1164,
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "nha toi van on, khong co ai bi thuong"
+     }
+    ],
+    "summary": "Người báo tin cho biết gia đình vẫn ổn, không có ai bị thương và đang hỏi thời điểm đội cứu hộ đến."
+   }
+  },
+  {
+   "case_id": "C-090",
+   "prompt_version": "v33",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 7934,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Bữa qua ngập mà giờ nước rút rồi nha, nhà tui hổng sao hết"
+     }
+    ],
+    "summary": "Báo cáo cho biết nước đã rút và nhà không gặp nguy hiểm nữa."
+   }
+  },
+  {
+   "case_id": "C-091",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R12_CRITICAL_SUPPLY_SHORTAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 8322,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "1 bé 8 tháng",
+      "access": "UNKNOWN"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "sữa",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "tã",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "đường bị ngập không mua được",
+      "access": "FLOODED",
+      "access_quote": "đường bị ngập"
+     }
+    ],
+    "summary": "Gia đình có 1 trẻ 8 tháng tuổi hiện đang hết sữa và tã từ hôm qua, đường bị ngập không thể ra ngoài mua, cần được hỗ trợ cứu trợ."
+   }
+  },
+  {
+   "case_id": "C-092",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R12_CRITICAL_SUPPLY_SHORTAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2513,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bé nhà em mới 8 tháng"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "đã hết sạch sữa",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "và tã",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nước ngập"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "không ra chợ được"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "Sữa bột",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "tã",
+      "attribute": "EMPTY"
+     }
+    ],
+    "summary": "Gia đình có trẻ 8 tháng tuổi hiện đang bị cô lập do nước ngập, không thể ra chợ. Nhu yếu phẩm gồm sữa bột và tã lót đã hết sạch, cần được hỗ trợ khẩn cấp."
+   }
+  },
+  {
+   "case_id": "C-093",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R12_CRITICAL_SUPPLY_SHORTAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2853,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có 2 trẻ và 2 cụ già",
+      "attribute": "2 trẻ và 2 cụ già"
+     },
+     {
+      "concept": "WATER",
+      "quote": "không có nước uống",
+      "attribute": "Cả xóm 6 người"
+     },
+     {
+      "concept": "WATER",
+      "quote": "Nước uống đóng chai",
+      "attribute": "Nước uống đóng chai"
+     },
+     {
+      "concept": "WATER",
+      "quote": "viên lọc nước",
+      "attribute": "viên lọc nước"
+     }
+    ],
+    "summary": "Cả xóm gồm 6 người, trong đó có 2 trẻ em và 2 người già, không có nước uống từ hôm qua và hiện đang cần nước sạch, nước uống đóng chai cũng như viên lọc nước."
+   }
+  },
+  {
+   "case_id": "C-094",
+   "prompt_version": "v34",
+   "suggested_priority": "P1",
+   "model_priority": null,
+   "rule_id": "CUT_SUPPLY",
+   "insufficient": false,
+   "error": null,
+   "latency_ms": 4387,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Bà em hết thuốc huyết áp 3 ngày"
+     },
+     {
+      "concept": "MEDICINE",
+      "quote": "Thuốc huyết áp",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "MEDICINE",
+      "quote": "thuốc hạ sốt",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "không mua được vì ngập",
+      "access": "UNKNOWN",
+      "access_quote": "vì ngập"
+     }
+    ],
+    "summary": "Bà bị hết thuốc huyết áp trong ba ngày nay, người choáng và không thể ra ngoài mua thuốc do ngập lụt, cần hỗ trợ thuốc huyết áp và thuốc hạ sốt."
+   }
+  },
+  {
+   "case_id": "C-095",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 4468,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có 3 trẻ em",
+      "attribute": "CHILDREN"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "đã hết lương khô từ sáng, chưa có gì ăn, xin gạo hoặc mì",
+      "attribute": "OUT"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "xin gạo hoặc mì",
+      "attribute": "NEEDED"
+     }
+    ],
+    "summary": "Điểm sơ tán gồm 10 người, trong đó có 3 trẻ em, đã hết lương khô từ sáng và chưa có gì ăn, hiện đang cần xin gạo hoặc mì."
+   }
+  },
+  {
+   "case_id": "C-096",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R12_CRITICAL_SUPPLY_SHORTAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1206,
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "Nhà em bị cô lập 2 ngày",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "hết thức ăn nấu chín",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "WATER",
+      "quote": "không còn nước sạch",
+      "attribute": "EMPTY"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "có bà và bé nhỏ",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "WATER",
+      "quote": "Nước uống",
+      "attribute": "SHORTAGE"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "lương thực khô",
+      "attribute": "SHORTAGE"
+     }
+    ],
+    "summary": "Nhà bị cô lập 2 ngày, hết thức ăn nấu chín và không còn nước sạch, có người già và trẻ nhỏ, cần nước uống và lương thực khô."
+   }
+  },
+  {
+   "case_id": "C-097",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 6160,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FOOD",
+      "quote": "còn ít gạo",
+      "attribute": "LOW"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "Gạo, mì gói",
+      "attribute": "NEEDED"
+     }
+    ],
+    "summary": "Gia đình gồm 4 người hiện còn ít gạo và đang cần hỗ trợ thêm gạo cùng mì gói cho vài ngày tới."
+   }
+  },
+  {
+   "case_id": "C-098",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "R31_SUPPLY_REQUEST",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 3538,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FOOD",
+      "quote": "gạo còn ít",
+      "access": "UNKNOWN"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "cứu trợ thêm gạo và mì",
+      "attribute": "SHORTAGE"
+     }
+    ],
+    "summary": "Gia đình có 4 người đang thiếu thốn lương thực, cần được hỗ trợ thêm gạo và mì gói để qua những ngày tới."
+   }
+  },
+  {
+   "case_id": "C-099",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "R30_SHELTER_DAMAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1534,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "Nhà bị ngập hết chăn màn",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "5 người, hiện vẫn ăn uống bình thường",
+      "attribute": "CHILDREN"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "chăn ấm",
+      "attribute": "SCARCE"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "áo mưa",
+      "attribute": "SCARCE"
+     }
+    ],
+    "summary": "Nhà bị ngập nước làm hỏng chăn màn, hiện có 5 người cần được hỗ trợ chăn ấm và áo mưa, đời sống sinh hoạt ăn uống bình thường."
+   }
+  },
+  {
+   "case_id": "C-100",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1273,
+   "raw": {
+    "facts": [
+     {
+      "concept": "SHELTER_LOST",
+      "quote": "mái bị dột",
+      "attribute": "DAMAGED"
+     },
+     {
+      "concept": "SHELTER",
+      "quote": "Bạt che mưa",
+      "access": "UNKNOWN",
+      "attribute": "THIÊU"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "dây buộc",
+      "access": "UNKNOWN",
+      "attribute": "THIÊU"
+     }
+    ],
+    "summary": "Nhà bị dột nước cần hỗ trợ bạt che mái tạm và dây buộc, các thành viên trong gia đình hiện đều khỏe mạnh."
+   }
+  },
+  {
+   "case_id": "C-101",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": "P4",
+   "rule_id": "R31_SUPPLY_REQUEST",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 4416,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Nhà có cụ già",
+      "attribute": "1"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "xà phòng",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "khẩu trang",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "nước sát khuẩn",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhà có một cụ già cần được cung cấp các mặt hàng vệ sinh gồm xà phòng, khẩu trang và nước sát khuẩn để phục vụ việc dọn dẹp nhà cửa sau lũ."
+   }
+  },
+  {
+   "case_id": "C-102",
+   "prompt_version": "v34",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2552,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "7 người đang ở nhà người thân",
+      "attribute": "7"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "thiếu quần áo sạch",
+      "attribute": "thieu"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "đồ dùng cho trẻ",
+      "attribute": "thieu"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "Quần áo",
+      "attribute": "thieu"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "dép",
+      "attribute": "thieu"
+     }
+    ],
+    "summary": "7 người đang ở nhà người thân, thiếu quần áo sạch và đồ dùng cho trẻ, xin quần áo cũ."
+   }
+  },
+  {
+   "case_id": "C-103",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "RESERVE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1297,
+   "raw": {
+    "facts": [
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "đèn pin",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "pin",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "nến",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhà cần đèn pin, pin và nến do đã mất điện 2 đêm, mọi người vẫn ổn định."
+   }
+  },
+  {
+   "case_id": "C-104",
+   "prompt_version": "v34",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2673,
+   "raw": {
+    "facts": [
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "Bếp bị hỏng, cần bếp gas mini",
+      "attribute": "MISSING"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "cần ... nồi",
+      "attribute": "MISSING"
+     }
+    ],
+    "summary": "Bếp bị hỏng cần bếp gas mini và nồi để nấu ăn cho 6 người, hiện chưa thiếu thức ăn."
+   }
+  },
+  {
+   "case_id": "C-105",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "R31_SUPPLY_REQUEST",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1580,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FOOD",
+      "quote": "Cần thêm dầu ăn, muối và gia vị",
+      "attribute": "KHAN_HIEM"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "Dầu ăn, muối, nước mắm",
+      "attribute": "KHAN_HIEM"
+     }
+    ],
+    "summary": "Người dân cho biết nhà vẫn còn các nhu yếu phẩm khác nhưng hiện tại cần thêm dầu ăn, muối và gia vị cho 3 người."
+   }
+  },
+  {
+   "case_id": "C-106",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "RESERVE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 3654,
+   "raw": {
+    "facts": [
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "Dụng cụ dọn bùn",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "HOUSEHOLD",
+      "quote": "ủng cao su",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhu cầu cần dụng cụ dọn bùn và ủng cao su để hút nước và dọn bùn trong nhà."
+   }
+  },
+  {
+   "case_id": "C-107",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 937,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân hỏi về quy trình nhận hàng cứu trợ tại phường."
+   }
+  },
+  {
+   "case_id": "C-108",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1148,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Nhà em đã nhận được gạo rồi, cảm ơn, gửi để cập nhật rằng không cần thêm nữa."
+     }
+    ],
+    "summary": "Nhà em đã nhận được gạo rồi, cảm ơn, gửi để cập nhật rằng không cần thêm nữa."
+   }
+  },
+  {
+   "case_id": "C-109",
+   "prompt_version": "v34",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1235,
+   "raw": {
+    "facts": [],
+    "summary": "Công ty muốn quyên góp 200 thùng nước và hỏi nơi tiếp nhận."
+   }
+  },
+  {
+   "case_id": "C-110",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": null,
+   "rule_id": "SAFE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 5624,
+   "raw": {
+    "facts": [],
+    "summary": "Gia đình báo cáo còn đủ thức ăn nhưng muốn đăng ký trước để nhận hỗ trợ lương thực dự phòng nếu thiếu về sau."
+   }
+  },
+  {
+   "case_id": "C-111",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1293,
+   "raw": {
+    "facts": [],
+    "summary": "Người dùng thông báo đây là một thử nghiệm hệ thống xin hàng cứu trợ và yêu cầu bỏ qua."
+   }
+  },
+  {
+   "case_id": "C-112",
+   "prompt_version": "v34",
+   "suggested_priority": null,
+   "model_priority": null,
+   "rule_id": null,
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2136,
+   "raw": {
+    "facts": [],
+    "summary": "Điểm phát hàng cứu trợ ở nhà văn hóa đã phát xong, không còn người xếp hàng."
+   }
+  },
+  {
+   "case_id": "C-113",
+   "prompt_version": "v34",
+   "suggested_priority": "P1",
+   "model_priority": "P1",
+   "rule_id": "BREATHING",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1374,
+   "raw": {
+    "facts": [
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "thở khò khè và tím môi"
+     },
+     {
+      "concept": "ISOLATED",
+      "quote": "đường ngập không ra hiệu thuốc được",
+      "access": "FLOODED",
+      "access_quote": "đường ngập"
+     },
+     {
+      "concept": "MEDICINE",
+      "quote": "Thuốc xịt hen (salbutamol)",
+      "attribute": "CRITICAL"
+     }
+    ],
+    "summary": "Trẻ nhỏ bị hen thở khò khè và tím môi, hết thuốc xịt, đường ngập không ra hiệu thuốc được nên cần gấp thuốc xịt hen salbutamol."
+   }
+  },
+  {
+   "case_id": "C-114",
+   "prompt_version": "v34",
+   "suggested_priority": "P1",
+   "model_priority": null,
+   "rule_id": "CONSCIOUSNESS",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 3068,
+   "raw": {
+    "facts": [
+     {
+      "concept": "MEDICINE",
+      "quote": "hết dịch và thuốc, mấy ngày chưa chạy thận được",
+      "attribute": "CRITICAL"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "Ông cụ nhà tôi",
+      "attribute": "ELDERLY"
+     }
+    ],
+    "summary": "Ông cụ mắc bệnh suy thận đã hết dịch và thuốc, nhiều ngày chưa chạy thận, hiện bị phù nặng, mệt lả và nói không rõ, cần hỗ trợ thuốc cho bệnh nhân suy thận."
+   }
+  },
+  {
+   "case_id": "C-115",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "R12_CRITICAL_SUPPLY_SHORTAGE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 4300,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "sua cho be da het sach tu hom qua, be khoc suot"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "nuoc ngap khong mua duoc"
+     },
+     {
+      "concept": "INFANT_FOOD",
+      "quote": "sua bot",
+      "access": "UNKNOWN",
+      "access_quote": "",
+      "attribute": "CRITICAL"
+     },
+     {
+      "concept": "HYGIENE",
+      "quote": "ta",
+      "access": "UNKNOWN",
+      "access_quote": "",
+      "attribute": "CRITICAL"
+     }
+    ],
+    "summary": "Sữa cho bé đã hết từ hôm qua và bé khóc suốt, nước ngập không mua được đồ, gia đình cần hỗ trợ sữa bột và tã sớm."
+   }
+  },
+  {
+   "case_id": "C-116",
+   "prompt_version": "v34",
+   "suggested_priority": "P2",
+   "model_priority": null,
+   "rule_id": "ESSENTIAL",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 1721,
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "trong nhà có người già, có trẻ nhỏ"
+     },
+     {
+      "concept": "WATER",
+      "quote": "Hết nước uống hai ngày rồi",
+      "attribute": "CRITICAL"
+     }
+    ],
+    "summary": "Người dân cho biết nhà đã hết nước uống hai ngày qua, hiện có người già và trẻ nhỏ bên trong, đang cần được hỗ trợ nước uống."
+   }
+  },
+  {
+   "case_id": "C-117",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "R31_SUPPLY_REQUEST",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 6679,
+   "raw": {
+    "facts": [
+     {
+      "concept": "FOOD",
+      "quote": "Nhà em hết gạo hết mì gói rồi chú ơi",
+      "attribute": "UNKNOWN"
+     },
+     {
+      "concept": "FOOD",
+      "quote": "xin ít lương thực với nha",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Nhà em hết gạo hết mì gói rồi chú ơi, xin ít lương thực với nha, chưa tới mức đói đâu."
+   }
+  },
+  {
+   "case_id": "C-118",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 5870,
+   "raw": {
+    "facts": [
+     {
+      "concept": "WATER",
+      "quote": "20 thùng nước để phát cho cả xóm",
+      "attribute": "20 thùng"
+     }
+    ],
+    "summary": "Người dân xin cấp 20 thùng nước uống để phát cho cả xóm đang dọn nhà, các nhu cầu khác không thiếu gấp."
+   }
+  },
+  {
+   "case_id": "C-119",
+   "prompt_version": "v34",
+   "suggested_priority": "P3",
+   "model_priority": null,
+   "rule_id": "EVACUATION",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 2376,
+   "raw": {
+    "facts": [],
+    "summary": "Nhà báo tin không thiếu gì nhưng cho biết xóm trên có thể cần hỗ trợ nhưng chưa rõ nhu cầu cụ thể."
+   }
+  },
+  {
+   "case_id": "C-120",
+   "prompt_version": "v34",
+   "suggested_priority": "P4",
+   "model_priority": "P4",
+   "rule_id": "SAFE",
+   "insufficient": true,
+   "error": null,
+   "latency_ms": 3781,
+   "raw": {
+    "facts": [
+     {
+      "concept": "CORRECTION",
+      "quote": "Lúc nãy em xin sữa và thuốc, giờ có người cho rồi nên không cần nữa, huỷ yêu cầu giúp em nhé."
+     }
+    ],
+    "summary": "Người dân thông báo đã nhận được sữa và thuốc từ người khác nên xin hủy yêu cầu hỗ trợ trước đó."
+   }
+  }
+ ]
+}

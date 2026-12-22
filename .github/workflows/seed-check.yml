@@ -40,4 +40,4 @@ jobs:
           pg pg_restore --username=postgres --dbname c48_response --data-only --table=ai_advisory_comparison \
             --exit-on-error --single-transaction < /tmp/c48_response.dump
           test "$(sql 'SELECT count(*) FROM ai_advisory_comparison')" = 1
-          test "$(sql "SELECT count(*) FROM priority_evaluation_result WHERE rater_kind='HUMAN'")" = 12
+          test "$(sql "SELECT count(*) FROM priority_evaluation_result WHERE rater_kind='HUMAN'")" = 15

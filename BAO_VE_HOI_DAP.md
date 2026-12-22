@@ -134,15 +134,15 @@ Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “C
 
 **Nhãn chuẩn lấy ở đâu?** Trong `backend/apps/response/scripts/eval-priority.ts`, `reference()` lấy đa số của ba người chấm, dùng quy tắc trung vị khi không có đa số. `weightedKappa()` tính κ có trọng số. `fleissKappa()` đo đồng thuận nhiều người không trọng số. `bootstrap()` lấy mẫu có hoàn lại 2.000 lần theo nhóm tình huống để các cách diễn đạt cùng một ca đi cùng nhau, từ đó tính khoảng tin cậy 95%.
 
-**Các số trên Grafana lấy từ đâu?** 120 tình huống tự soạn, ba thành viên nhóm chấm nhãn P1–P4, nhãn đa số làm tham chiếu. Script cho M0, M0-FT, M1 xử lý cùng các ca đó rồi so với tham chiếu. Kết quả chính tính trên 80 ca kiểm tra, trong đó 20 ca là P1. Đây là điểm của luật cũ và bảng từ khóa, **không phải của Gemini**.
+**Các số trên Grafana lấy từ đâu?** 120 tình huống tự soạn, ba thành viên nhóm chấm nhãn P1–P4, nhãn đa số làm tham chiếu. M0, M0-FT, M1 và M3 xử lý cùng các ca đó rồi so với tham chiếu. Kết quả chính tính trên 80 ca kiểm tra, trong đó 20 ca là P1. M0, M0-FT và M1 không gọi AI. **M3 là Gemini kết hợp bảng luật, luồng đang chạy thật.**
 
-| 80 ca kiểm tra | M0 | M0-FT | M1 |
-|---|---:|---:|---:|
-| Có trả lời (độ phủ) | 24 (30,0%) | 70 (87,5%) | 58 (72,5%) |
-| Đúng mức / 80 | 16 (20,0%) | 25 (31,3%) | 46 (57,5%) |
-| Bỏ sót P1 / 20 | 20 (100%) | 20 (100%) | 7 (35%) |
-| κ trên ca có trả lời | 0,239 | 0,521 | 0,823 |
-| KTC 95% của κ | −0,02 đến 0,66 | 0,43 đến 0,59 | 0,64 đến 0,93 |
+| 80 ca kiểm tra | M0 | M0-FT | M1 | M3 (Gemini + luật) |
+|---|---:|---:|---:|---:|
+| Có trả lời (độ phủ) | 24 (30,0%) | 70 (87,5%) | 58 (72,5%) | 73 (91,3%) |
+| Đúng mức / 80 | 16 (20,0%) | 25 (31,3%) | 46 (57,5%) | 57 (71,3%) |
+| Bỏ sót P1 / 20 | 20 (100%) | 20 (100%) | 7 (35%) | 3 (15%) |
+| κ trên ca có trả lời | 0,239 | 0,521 | 0,823 | 0,884 |
+| KTC 95% của κ | −0,02 đến 0,66 | 0,43 đến 0,59 | 0,64 đến 0,93 | 0,80 đến 0,94 |
 
 **Vì sao M1 có κ 0,823 mà vẫn không đạt?** κ chỉ tính trên 58 ca M1 có trả lời. Bỏ sót P1 tính trên cả 20 ca P1, kể cả ca không trả lời. M1 xếp nhầm 4 ca P1 xuống P2 hoặc P3 và không trả lời 3 ca, nên sót 7/20. κ cao không chứng minh an toàn.
 
@@ -156,7 +156,11 @@ Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “C
 
 **Ai chấm nhãn, vì sao không phải chuyên gia?** Ba thành viên nhóm chấm đủ 120 ca theo tiêu chí P1–P4 trong `priority-protocol.md`. Trên cả 120 ca, κ có trọng số trung bình theo cặp là 0,973, ba phiếu giống nhau ở 108 ca. Riêng 80 ca kiểm tra là 0,967 và 71 ca. Đồng thuận cao chỉ cho thấy ba phiếu hiểu tiêu chí giống nhau, không thay cho nhãn của chuyên gia cấp cứu hoặc cứu hộ. Lượt 21/12 dùng ba AI chấm, được giữ lại để đối chiếu và cho cùng kết luận.
 
-**Vì sao chưa đo Gemini kết hợp bảng luật?** Script đánh giá chỉ chạy các phương pháp không gọi AI để ai chạy lại cũng ra đúng số cũ. Đo Gemini cần gửi các ca này qua API và nên dùng thêm bộ ca mới, vì bộ hiện tại đã được xem khi phân tích lỗi. Không suy ra độ chính xác của ứng dụng từ bảng này. M0 là cách cộng điểm cũ, M1 là bảng từ khóa dự phòng.
+**Gemini kết hợp bảng luật (M3) đạt bao nhiêu?** κ 0,884, đúng 57/80 ca, bỏ sót 3/20 ca P1 (15%). Tốt hơn M1 nhưng **vẫn chưa đạt** ngưỡng 10%. KTC của tỉ lệ bỏ sót từ 0% đến 35% vì chỉ có 20 ca P1. Ba ca sót là đột quỵ (C-003), lật thuyền (C-009) và tiếng khóc trong đống đổ nát (C-011); cả ba đều được xếp P2, không bị bỏ trống. Vì vậy điều phối viên vẫn phải quyết định mức cuối cùng.
+
+**Gemini làm gì trong M3?** Gemini chỉ trích dữ kiện kèm câu trích dẫn, bảng luật mới xếp mức. Bỏ Gemini thì luồng này đúng 46 ca và sót 5 ca P1. Có Gemini thì đúng 57 ca và sót 3 ca.
+
+**Số của M3 có khách quan không?** Chưa hoàn toàn, nên tự nói trước khi bị hỏi. Bảng luật của M3 được sửa sau khi xem lỗi trên tập kiểm tra, nên số có thể lạc quan. Mới đo một lượt với `gemini-3.5-flash-lite`. Cần bộ ca mới để có số khách quan. Câu trả lời gốc của Gemini nằm ở `results/2026-12-22-gemini-answers.json`.
 
 **Gemini lỗi thì SOS có bị bỏ quên không?** Không. SOS vào hàng đợi AI ngay khi gửi. Mỗi phút hệ thống quét các SOS đang mở. SOS chưa có đánh giá, có đánh giá đã cũ, bị bỏ qua hoặc bị lỗi được gửi lại, tối đa 10 SOS mỗi phút. Lượt lỗi được thử lại sau khoảng 1 phút, rồi giãn dần đến tối đa 1 giờ một lần, cho tới khi có kết quả hoặc SOS kết thúc. Trong lúc chờ, luật từ khóa vẫn đưa gợi ý và điều phối viên vẫn xác minh được. Khi hết hạn mức gọi trong ngày, SOS nằm chờ sang ngày sau.
 

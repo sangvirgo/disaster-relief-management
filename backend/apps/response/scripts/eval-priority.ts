@@ -11,6 +11,7 @@
  * --publish     inserts one row per method x split into priority_evaluation_result (C48_RESPONSE_DATABASE_URL).
  *
  * --human       uses the project team members' labels (labels/human-<n>.csv) and writes 2026-12-22-results.json only.
+ *               Also scores M3, the deployed Gemini flow, from the answers stored by eval-gemini.ts (no call is made here).
  *
  * Default raters are LLM agents (A = Sonnet, B = Haiku, C = Opus). Neither rater set is a panel of rescue experts.
  */
@@ -107,8 +108,8 @@ const facts = (item: EvalCase): RiskFacts => ({
 const levelToP = { CRITICAL: 'P1', HIGH: 'P2', ELEVATED: 'P3', STANDARD: 'P4' } as const;
 
 interface MethodOutput { pred: Pred; path: string; detail: string }
-type MethodId = 'M0' | 'M0-FT' | 'M1' | 'M2';
-const METHODS: MethodId[] = ['M0', 'M0-FT', 'M1'];
+type MethodId = 'M0' | 'M0-FT' | 'M1' | 'M2' | 'M3';
+const METHODS: MethodId[] = HUMAN ? ['M0', 'M0-FT', 'M1', 'M3'] : ['M0', 'M0-FT', 'M1'];
 
 // Keep the 2026-12-21 baselines independent of the live policy.
 function ruleAdvisory(input: RiskFacts) {
@@ -142,6 +143,18 @@ function runM2(item:EvalCase):MethodOutput {
   const input=m1Input(item);
   const result=decide(input,keywordFacts(input));
   return {pred:result.winner?.tier??null,path:'tiered-v2',detail:result.winner?.id??'no rule'};
+}
+interface GeminiAnswers {
+  model: string; policy_version: string; code_commit: string;
+  answers: Array<{ case_id: string; suggested_priority: Pred; model_priority: Pred; rule_id: string | null; insufficient: boolean | null; error: string | null }>;
+}
+const gemini = HUMAN ? JSON.parse(readFileSync(join(resultsDir, '2026-12-22-gemini-answers.json'), 'utf8')) as GeminiAnswers : null;
+const geminiAnswers = new Map(gemini?.answers.map(answer => [answer.case_id, answer]));
+function runM3(item: EvalCase): MethodOutput {
+  if (!gemini) return { pred: null, path: 'not scored', detail: '' };
+  const answer = geminiAnswers.get(item.case_id);
+  if (!answer) throw new Error(`Missing Gemini answer for ${item.case_id}; run eval-gemini.ts`);
+  return { pred: answer.suggested_priority, path: `${gemini.model} + ${gemini.policy_version}`, detail: answer.error ?? answer.rule_id ?? 'no rule' };
 }
 function runM1(item: EvalCase): MethodOutput & { result: TriageResult } {
   const result = classifyByKeywords(m1Input(item));
@@ -227,7 +240,7 @@ function buildRows(cases: EvalCase[]): Row[] {
   return cases.map(item => {
     const ref = reference(item.case_id);
     return { item, raters: raterLabels(item.case_id), ref: ref.label, refRule: ref.rule,
-      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item), M2: runM2(item) } };
+      preds: { M0: runM0(item), 'M0-FT': runM0FT(item), M1: runM1(item), M2: runM2(item), M3: runM3(item) } };
   });
 }
 
@@ -468,6 +481,10 @@ const mcnemarResults = {
   'M0_vs_M1_p1': mcnemar(test, 'M0', 'M1', p1Correct, row => row.ref === 'P1'),
   'M0-FT_vs_M1_exact': mcnemar(test, 'M0-FT', 'M1', exactCorrect, evaluable),
   'M0-FT_vs_M1_p1': mcnemar(test, 'M0-FT', 'M1', p1Correct, row => row.ref === 'P1'),
+  ...(gemini ? {
+    'M1_vs_M3_exact': mcnemar(test, 'M1', 'M3', exactCorrect, evaluable),
+    'M1_vs_M3_p1': mcnemar(test, 'M1', 'M3', p1Correct, row => row.ref === 'P1'),
+  } : {}),
 };
 const sens = sensitivity(rowsBySplit.all!);
 const passFail = METHODS.map(method => {
@@ -480,6 +497,7 @@ const perCase = rowsBySplit.all!.filter(row => row.item.difficulty === 'hard' ||
   case_id: row.item.case_id, split: row.item.split, difficulty: row.item.difficulty, description: row.item.description,
   relief_items_text: row.item.relief_items_text, reference: row.ref, reference_rule: row.refRule, raters: row.raters.join('/'),
   M0: row.preds.M0.pred, M0_detail: row.preds.M0.detail, 'M0-FT': row.preds['M0-FT'].pred, M1: row.preds.M1.pred, M1_rule: row.preds.M1.detail,
+  ...(gemini ? { M3: row.preds.M3.pred, M3_rule: row.preds.M3.detail } : {}),
   M1_quotes: (row.preds.M1 as ReturnType<typeof runM1>).result.concepts.map(hit => `${hit.concept}: «${hit.quote}»`),
 }));
 
@@ -489,6 +507,7 @@ Object.assign(results, {
   rater_note: HUMAN ? 'The three raters are project team members, not rescue experts. The reference is their majority label.'
     : 'The three raters are independent LLM agents (A=Sonnet, B=Haiku, C=Opus), not human experts. The reference is an LLM consensus.',
   m1: { policy_version: TRIAGE_POLICY_VERSION, file: 'backend/apps/response/src/ai/triage-policy.ts', sha256: sha, frozen_sha256: FROZEN_M1_SHA256, frozen_at: FROZEN_AT },
+  ...(gemini ? { m3: { model: gemini.model, policy_version: gemini.policy_version, code_commit: gemini.code_commit, answers: '2026-12-22-gemini-answers.json' } } : {}),
   bootstrap: { resamples: BOOTSTRAP, unit: 'paraphrase group', seed: SEED, interval: 'percentile 95%' },
   thresholds: THRESHOLDS, inter_rater: raterResults, methods: methodResults, mcnemar_test_split: mcnemarResults,
   pass_fail_test_split: passFail, sensitivity: sens, per_case: perCase,
@@ -524,7 +543,7 @@ async function publishResults() {
         `INSERT INTO priority_evaluation_result (run_id, method, policy_version, split, rater_kind, n, coverage, kappa, kappa_ci_low, kappa_ci_high,
            exact_agreement, p1_undertriage, p1_undertriage_ci_low, p1_undertriage_ci_high, overtriage, abstention, details)
          VALUES ($1,$2,$3,$4,'${RATER_KIND}',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
-        [runId, result.method, result.method === 'M1' ? TRIAGE_POLICY_VERSION : result.method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
+        [runId, result.method, result.method === 'M1' ? TRIAGE_POLICY_VERSION : result.method === 'M3' ? 'gemini+tiered-v2' : result.method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
           result.split, m.n_cases, num(m.coverage), num(m.kappa), num(result.ci.kappa[0]), num(result.ci.kappa[1]), num(m.exact_agreement),
           num(m.p1_undertriage), num(result.ci.p1_undertriage[0]), num(result.ci.p1_undertriage[1]), num(m.overtriage), num(m.abstention),
           JSON.stringify({ metrics: m, ci: result.ci, confusion: result.confusion, m1_sha256: sha, raters: RATER_NOTE })],
