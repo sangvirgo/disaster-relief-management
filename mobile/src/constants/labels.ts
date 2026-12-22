@@ -1,4 +1,4 @@
-import { RequestStatus, MissionStatus, MissionStopStatus, PriorityLevel } from '../types/api';
+import type { RequestStatus, MissionStatus, MissionStopStatus, PriorityLevel } from '../types/api';
 
 // Phân loại lực lượng cứu hộ
 export const RESCUE_TEAM_KIND_LABELS: Record<string, string> = {
@@ -140,7 +140,7 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Người báo xác nhận đã an toàn. Xem trạng thái hiện tại của hồ sơ để biết kết quả xử lý.',
   },
   RECEIVED: {
-    title: 'Hệ thống đã tiếp nhận tin báo cứu hộ',
+    title: 'Đã tiếp nhận SOS',
     desc: 'Đã ghi nhận vị trí được báo và chuyển hồ sơ đến trung tâm điều phối.',
   },
   REQUEST_VERIFYING: {
@@ -152,8 +152,8 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Điều phối viên phụ trách đã tiếp nhận hồ sơ.',
   },
   REQUEST_VERIFIED: {
-    title: 'Đã xác minh chính xác hiện trường',
-    desc: 'Hồ sơ đã được phê duyệt hợp lệ để lên phương án cứu trợ.',
+    title: 'Đã xác minh SOS',
+    desc: 'Điều phối viên đã xác minh thông tin để lên phương án hỗ trợ.',
   },
   REQUEST_TRIAGED: {
     title: 'Đã xếp mức độ ưu tiên',
@@ -236,8 +236,12 @@ export const TIMELINE_EVENT_LABELS: Record<string, { title: string; desc: string
     desc: 'Hồ sơ gốc đã thay đổi trạng thái. Điều phối viên sẽ xem xét lại yêu cầu này độc lập.',
   },
   REQUEST_REJECTED: {
-    title: 'Yêu cầu không thuộc diện cứu nạn khẩn cấp',
+    title: 'Yêu cầu đã bị từ chối',
     desc: 'Điều phối viên đã xem xét và ghi chú lý do từ chối.',
+  },
+  REQUEST_REOPENED: {
+    title: 'Đã mở lại SOS',
+    desc: 'Điều phối viên đã mở lại hồ sơ để tiếp tục xử lý.',
   },
   REQUEST_CLAIMED: {
     title: 'Đã liên kết hồ sơ vào tài khoản công dân',
@@ -250,6 +254,7 @@ export function formatNoticeDisplay(notice: any): {
   title: string;
   message: string;
   requestId?: string;
+  trackingCode?: string;
   missionId?: string;
   invitationId?: string;
   invitationStatus?: string;
@@ -290,7 +295,9 @@ export function formatNoticeDisplay(notice: any): {
   }
 
   const requestId = payload.request_id || payload.requestId || notice.request_id;
-  const trackingCode = typeof payload.tracking_code === 'string' ? payload.tracking_code : '';
+  // Response enriches team notices with the SOS credential too. Only the reporter uses it.
+  const reporterNotice = notice.notice_type === 'REQUEST_STATUS_CHANGED' || notice.notice_type === 'SUPPLEMENT_REVIEWED';
+  const trackingCode = reporterNotice && typeof payload.tracking_code === 'string' ? payload.tracking_code : '';
 
   const NOTICES_MAP: Record<string, { title: string; message: string; isUrgent?: boolean }> = {
     MISSION_DECLINED: {
@@ -375,8 +382,8 @@ export function formatNoticeDisplay(notice: any): {
       isUrgent: true,
     },
     MISSION_OFFERED: {
-      title: 'Nhiệm Vụ Cứu Hộ Mới',
-      message: 'Đội của bạn vừa nhận được lời mời tham gia nhiệm vụ cứu hộ khẩn cấp. Vui lòng phản hồi sớm.',
+      title: 'Nhiệm vụ mới',
+      message: 'Đội của bạn vừa được giao nhiệm vụ. Hãy xem chi tiết và phản hồi sớm.',
       isUrgent: true,
     },
     MISSION_ASSIGNED: {
@@ -389,8 +396,8 @@ export function formatNoticeDisplay(notice: any): {
       message: 'Hệ thống đã ghi nhận đội cứu hộ tiếp nhận nhiệm vụ.',
     },
     MISSION_EN_ROUTE: {
-      title: 'Đội Cứu Hộ Đang Di Chuyển',
-      message: 'Phương tiện cứu trợ (xuồng máy/xe lội nước) đang trên lộ trình tiếp cận hiện trường.',
+      title: 'Đội đang di chuyển',
+      message: 'Đội đang trên đường đến địa điểm được giao.',
       isUrgent: true,
     },
     MISSION_ON_SCENE: {
@@ -452,7 +459,8 @@ export function formatNoticeDisplay(notice: any): {
     title: finalTitle,
     message: finalMessage,
     requestId: requestId ? String(requestId) : undefined,
-    missionId: payload.mission_id ? String(payload.mission_id) : undefined,
+    trackingCode: trackingCode || undefined,
+    missionId: !reporterNotice && payload.mission_id ? String(payload.mission_id) : undefined,
     isUrgent: matched?.isUrgent || false,
   };
 }

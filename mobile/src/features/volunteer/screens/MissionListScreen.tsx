@@ -21,9 +21,9 @@ import {
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
+import { ListNav, LIST_PAGE_SIZE, useCursorNav } from '../../../components/common/ListNav';
 import { ResponseApi } from '../../../api/responseApi';
-import { getApiErrorMessage } from '../../../api/client';
+import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { Mission, MissionStatus } from '../../../types/api';
 import { INCIDENT_CATEGORIES, MISSION_KIND_LABELS, PRIORITY_LABELS } from '../../../constants/labels';
 import { missionSituation } from '../utils/missionSituation';
@@ -39,15 +39,11 @@ export const MissionListScreen: React.FC = () => {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const generation = useRef(0);
-  const fetching = useRef(false);
-  const lastQuery = useRef<string | undefined>(undefined);
-  const hasAppendedPages = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<string | undefined>();
-  const [hasMore, setHasMore] = useState<boolean>(false);
+  const refreshPage = useRef<() => void>(() => {});
+  const [history, setHistory] = useState<{ query: string; cursors: string[] }>({ query: '', cursors: [] });
+  const [cursor, setCursor] = useState<string>();
+  const lastPage = useRef('');
   const [activeTab, setActiveTab] = useState<'OFFERED' | 'ACTIVE' | 'COMPLETED'>(initialTab);
   const [hasTeam, setHasTeam] = useState<boolean | null>(null);
   const [searchInput, setSearchInput] = useState('');
@@ -78,127 +74,75 @@ export const MissionListScreen: React.FC = () => {
         { label: 'Đã bị hủy', value: 'CANCELLED' },
       ];
 
-  const fetchMissions = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
-    const request = ++generation.current;
-    fetching.current = true;
-    setErrorMessage(null);
-    setLoadMoreError(null);
-    if (append) setLoadingMore(true);
-    else if (!retainContent) setLoading(true);
-    try {
-      const isTeamMember = Boolean(userId && (await ResponseApi.getMyTeams(userId, 1)).items.length);
-      if (request !== generation.current) return;
-      setHasTeam(isTeamMember);
-      if (!isTeamMember) {
-        setMissions([]);
-        setCursor(undefined);
-        setHasMore(false);
-        return;
-      }
-      const { from, to } = dateRangeToApiBounds(dateRange);
-      const page = await ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, nextCursor, {
-        view: viewForTab,
-        status: statusFilter || undefined,
-        q: searchTerm || undefined,
-        from,
-        to,
-      });
-      if (request !== generation.current) return;
-      if (append) {
-        hasAppendedPages.current = true;
-      } else {
-        hasAppendedPages.current = false;
-      }
-      setMissions((current) => append
-        ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]
-        : page.items);
-      setCursor(page.cursor);
-      setHasMore(page.more);
-    } catch (e) {
-      if (request !== generation.current) return;
-      const message = getApiErrorMessage(e, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.');
-      if (append) setLoadMoreError(message);
-      else setErrorMessage(message);
-    } finally {
-      if (request === generation.current) {
-        fetching.current = false;
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+  const query = JSON.stringify([userId, viewForTab, statusFilter, searchTerm, dateRange]);
+  if (history.query !== query) setHistory({ query, cursors: [] });
+  const cursors = history.query === query ? history.cursors : [];
+  const currentCursor = cursors.at(-1);
+  const pageKey = JSON.stringify([query, currentCursor]);
+  const nav = useCursorNav(missions.length, {
+    page: cursors.length,
+    hasMore: Boolean(cursor),
+    onPrev: () => setHistory({ query, cursors: cursors.slice(0, -1) }),
+    onNext: () => { if (cursor) setHistory({ query, cursors: [...cursors, cursor] }); },
+  });
+
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    let fetching = false;
+    if (lastPage.current !== pageKey) {
+      setLoading(true);
+      setMissions([]);
+      setCursor(undefined);
+    }
+    lastPage.current = pageKey;
+    const timer = setInterval(() => void load(true), 8000);
+    async function load(background = false) {
+      if (fetching) return;
+      fetching = true;
+      try {
+        const { items } = userId ? await ResponseApi.getMyTeams(userId, 1) : { items: [] };
+        if (!live) return;
+        setHasTeam(items.length > 0);
+        if (!items.length) {
+          setMissions([]);
+          setCursor(undefined);
+          setErrorMessage(null);
+          return;
+        }
+        const { from, to } = dateRangeToApiBounds(dateRange);
+        const page = await ResponseApi.getMyMissions(LIST_PAGE_SIZE, currentCursor, {
+          view: viewForTab, status: statusFilter || undefined, q: searchTerm || undefined, from, to,
+        });
+        if (!live) return;
+        setMissions(page.items);
+        setCursor(page.more ? page.cursor : undefined);
+        setErrorMessage(null);
+      } catch (error) {
+        if (!live) return;
+        const lostAccess = isApiErrorCode(error, 'FORBIDDEN', 'SESSION_EXPIRED');
+        if (lostAccess) {
+          setMissions([]);
+          setCursor(undefined);
+        }
+        if (!background || lostAccess) setErrorMessage(getApiErrorMessage(error, 'Không thể tải danh sách nhiệm vụ. Vui lòng thử lại.'));
+      } finally {
+        fetching = false;
+        if (live) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     }
-  }, [dateRange, searchTerm, statusFilter, userId, viewForTab]);
+    refreshPage.current = () => {
+      if (fetching) return;
+      setRefreshing(true);
+      void load();
+    };
+    void load();
+    return () => { live = false; clearInterval(timer); };
+  }, [currentCursor, dateRange, pageKey, searchTerm, statusFilter, userId, viewForTab]));
 
-  const handleLoadMore = useCallback(() => {
-    if (!loading && !loadingMore && hasMore && cursor) {
-      void fetchMissions(cursor, true);
-    }
-  }, [cursor, fetchMissions, hasMore, loading, loadingMore]);
-
-  useFocusEffect(
-    useCallback(() => {
-      const query = JSON.stringify([userId, viewForTab, statusFilter, searchTerm, dateRange]);
-      const retain = lastQuery.current === query;
-      lastQuery.current = query;
-      if (!retain) {
-        setMissions([]);
-        setCursor(undefined);
-        setHasMore(false);
-        hasAppendedPages.current = false;
-      }
-      void fetchMissions(undefined, false, retain);
-
-      // Tự động làm mới nhẹ trang đầu mỗi 8 giây để nhiệm vụ mới giao xuất hiện ngay (khớp với Web).
-      let live = true;
-      let polling = false;
-      const timer = setInterval(() => {
-        if (!live || polling || !userId || fetching.current || hasAppendedPages.current) return;
-        polling = true;
-        const request = ++generation.current;
-        void ResponseApi.getMyTeams(userId, 1)
-          .then(({ items }) => {
-            if (!live || request !== generation.current || hasAppendedPages.current) return;
-            setHasTeam(items.length > 0);
-            if (!items.length) {
-              setMissions([]);
-              setCursor(undefined);
-              setHasMore(false);
-              return;
-            }
-            const { from, to } = dateRangeToApiBounds(dateRange);
-            return ResponseApi.getMyMissions(MOBILE_PAGE_SIZE, undefined, {
-              view: viewForTab,
-              status: statusFilter || undefined,
-              q: searchTerm || undefined,
-              from,
-              to,
-            });
-          })
-          .then((page) => {
-            if (!live || request !== generation.current || !page || hasAppendedPages.current) return;
-            setMissions(page.items);
-            setCursor(page.cursor);
-            setHasMore(page.more);
-          })
-          .catch(() => undefined)
-          .finally(() => { polling = false; });
-      }, 8000);
-      return () => {
-        live = false;
-        generation.current++;
-        clearInterval(timer);
-      };
-    }, [dateRange, fetchMissions, searchTerm, statusFilter, userId, viewForTab]),
-  );
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    void fetchMissions(undefined, false, true);
-  };
-
-  const filteredMissions = activeTab === 'COMPLETED'
-    ? [...missions].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    : missions;
+  const onRefresh = () => refreshPage.current();
 
   const renderMissionItem = ({ item }: { item: Mission }) => {
     const situation = missionSituation(item);
@@ -354,11 +298,12 @@ export const MissionListScreen: React.FC = () => {
           <Inbox size={48} color={THEME.colors.emergency.main} />
           <Text style={styles.emptyTitle}>Không thể tải nhiệm vụ</Text>
           <Text style={styles.emptySubtitle}>{errorMessage}</Text>
-          <TouchableOpacity onPress={() => fetchMissions()} style={styles.retryButton}>
+          <TouchableOpacity onPress={onRefresh} style={styles.retryButton}>
             <Text style={styles.retryButtonText}>Thử lại</Text>
           </TouchableOpacity>
+          {nav.page > 0 && <ListNav {...nav} pageCount={nav.page + 1} />}
         </View>
-      ) : filteredMissions.length === 0 ? (
+      ) : missions.length === 0 ? (
         <View style={styles.emptyBox}>
           <Inbox size={44} color={THEME.colors.text.muted} />
           <Text style={styles.emptyTitle}>{hasTeam === false ? 'Bạn chưa tham gia đội cứu hộ' : 'Chưa có nhiệm vụ nào'}</Text>
@@ -369,19 +314,12 @@ export const MissionListScreen: React.FC = () => {
                 ? 'Hiện tại không có nhiệm vụ mới đang chờ tiếp nhận.'
                 : 'Không có nhiệm vụ trong mục này.'}
           </Text>
-          {hasTeam !== false && hasMore ? (
-            <TouchableOpacity
-              style={styles.retryButton}
-              onPress={() => cursor && fetchMissions(cursor, true)}
-              disabled={loadingMore || !cursor}
-            >
-              {loadingMore ? <ActivityIndicator color={THEME.colors.primary.main} /> : <Text style={styles.retryButtonText}>Tải thêm</Text>}
-            </TouchableOpacity>
-          ) : null}
+          {hasTeam && <ListNav {...nav} />}
         </View>
       ) : (
         <FlatList
-          data={filteredMissions}
+          key={pageKey}
+          data={missions}
           keyExtractor={(item) => item.id}
           renderItem={renderMissionItem}
           contentContainerStyle={{ paddingBottom: 20 }}
@@ -395,20 +333,7 @@ export const MissionListScreen: React.FC = () => {
               colors={[THEME.colors.primary.main]}
             />
           }
-          onEndReached={() => {
-            if (!loadMoreError) handleLoadMore();
-          }}
-          onEndReachedThreshold={0.4}
-          ListFooterComponent={
-            <ListPaginationFooter
-              hasMore={hasMore}
-              loadingMore={loadingMore}
-              error={loadMoreError}
-              itemCount={filteredMissions.length}
-              noun="nhiệm vụ"
-              onLoadMore={handleLoadMore}
-            />
-          }
+          ListFooterComponent={<ListNav {...nav} />}
         />
       )}
 

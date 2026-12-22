@@ -57,6 +57,7 @@ const SELF_SOS_FIELD_ALIASES: Record<string, string> = {
   needs_rescue: 'needs',
   needs_relief_supplies: 'needs',
   relief_items_text: 'reliefItemsText',
+  reporter_name: 'reporterName',
   reporter_contact_phone: 'reporterPhone',
   description: 'description',
 };
@@ -102,7 +103,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [selectedEvidence, setSelectedEvidence] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
   const headcountError = (value: string) => {
-    if (value.length > 5) return 'Số người cần cứu nạn không được vượt quá 5 ký tự.';
+    if (value.length > 5) return 'Số người cần hỗ trợ không được vượt quá 5 chữ số.';
     const text = value.trim();
     if (!text) return undefined;
     const amount = Number(text);
@@ -527,7 +528,7 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       <View style={styles.card}>
         <View style={styles.peopleCountHeading}>
           <Users size={18} color={THEME.colors.text.secondary} />
-          <Text style={styles.peopleCountHeadingText}>Số người cần cứu nạn</Text>
+          <Text style={styles.peopleCountHeadingText}>Số người cần hỗ trợ</Text>
         </View>
         <View style={styles.peopleCountFields}>
           <CompactTextInput
@@ -670,6 +671,21 @@ export const CreateSOSScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
       {/* 4. THÔNG TIN LIÊN HỆ & MÔ TẢ */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>THÔNG TIN LIÊN LẠC</Text>
+
+        <View style={styles.inputGroup}>
+          <CompactTextInput
+            label="Tên người báo (không bắt buộc)"
+            style={styles.textInput}
+            value={reporterName}
+            onChangeText={(value) => {
+              setReporterName(value);
+              setFormErrors((current) => ({ ...current, reporterName: undefined }));
+            }}
+            maxLength={200}
+            editable={!pendingCommand && !restoringPending}
+          />
+          <FormFieldError message={formErrors.reporterName} />
+        </View>
 
         <View style={styles.inputGroup}>
           <CompactTextInput

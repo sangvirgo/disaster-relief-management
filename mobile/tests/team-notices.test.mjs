@@ -4,9 +4,28 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { createStore } from 'zustand/vanilla';
+import { formatNoticeDisplay, TIMELINE_EVENT_LABELS } from '../src/constants/labels.ts';
 import { normalizeDonationQuantity } from '../src/features/donation/donationQuantity.ts';
 
 const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('team notifications never offer reporter access even with an enriched tracking code', () => {
+  const tracking_code = 'PRIVATE-TEST';
+  const offer = formatNoticeDisplay({ notice_type: 'MISSION_OFFERED', payload: { tracking_code, mission_id: 'm1' } });
+  assert.equal(offer.missionId, 'm1');
+  assert.equal(offer.trackingCode, undefined);
+  assert.doesNotMatch(offer.message, /PRIVATE-TEST|cứu hộ khẩn cấp/);
+  const outcome = formatNoticeDisplay({ notice_type: 'REQUEST_REPORTER_OUTCOME', payload: { tracking_code, text_code: 'REPORTER_SAFE' } });
+  assert.match(outcome.title, /an toàn/);
+  assert.equal(outcome.trackingCode, undefined);
+  assert.doesNotMatch(outcome.message, /PRIVATE-TEST/);
+  for (const [notice_type, text_code] of [['REQUEST_STATUS_CHANGED', 'REQUEST_NEED_SPLIT'], ['SUPPLEMENT_REVIEWED', 'SUPPLEMENT_ACCEPT']]) {
+    const own = formatNoticeDisplay({ notice_type, payload: { tracking_code, text_code } });
+    assert.equal(own.trackingCode, tracking_code);
+    assert.match(own.message, /PRIVATE-TEST/);
+  }
+  assert.match(TIMELINE_EVENT_LABELS.REQUEST_REOPENED.title, /mở lại/);
+});
 
 test('single and routed supply suggestions use editable quantities without padding', () => {
   for (const name of ['MissionSupplyCard', 'RoutedMissionSection']) {

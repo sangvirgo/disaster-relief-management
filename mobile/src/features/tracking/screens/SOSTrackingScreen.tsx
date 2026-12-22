@@ -56,8 +56,7 @@ import { watchTracking } from '../watchTracking';
 import { createEvidenceLinks } from '../../../utils/evidenceLinks';
 import { mergeTimeline } from '../mergeTimeline';
 import { useSosEvidenceUploads } from '../../citizen/sosEvidenceUploads';
-import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
-import { ListNav, useCursorNav } from '../../../components/common/ListNav';
+import { ListNav, LIST_PAGE_SIZE as MOBILE_PAGE_SIZE, useCursorNav } from '../../../components/common/ListNav';
 import {
   RefreshCw,
   Copy,
@@ -149,6 +148,7 @@ export const SOSTrackingScreen: React.FC = () => {
   const [trackingCodeError, setTrackingCodeError] = useState<string | undefined>();
   const [eventsCursor, setEventsCursor] = useState<string | undefined>();
   const [eventsMore, setEventsMore] = useState(false);
+  const [eventsPage, setEventsPage] = useState(0);
   const [loadingOlderEvents, setLoadingOlderEvents] = useState(false);
   const [olderEventsError, setOlderEventsError] = useState<string | null>(null);
 
@@ -327,6 +327,7 @@ export const SOSTrackingScreen: React.FC = () => {
       setEvidenceTab(null);
       setEventsCursor(undefined);
       setEventsMore(false);
+      setEventsPage(0);
       setOutcomeError(null);
       setSentOutcome(null);
       setOutcomeExpanded(false);
@@ -354,16 +355,7 @@ export const SOSTrackingScreen: React.FC = () => {
       if (!isCurrentLookup()) return;
       const timelineSignature = JSON.stringify(result.timeline);
       const replaceTimeline = !background || timelineSignature !== latestTimeline.current;
-      let page = { items: result.timeline, cursor: result.cursor, more: result.more };
-      // The snapshot already includes the newest public events. Only re-page long histories.
-      if (replaceTimeline && (result.more || result.timeline.length > MOBILE_PAGE_SIZE)) {
-        try {
-          const eventsRes = await ResponseApi.getRequestEvents(result.id, result.tracking_code, undefined, MOBILE_PAGE_SIZE);
-          page = { ...eventsRes, cursor: eventsRes.cursor };
-        } catch {
-          // The tracking snapshot includes its own timeline and cursor.
-        }
-      }
+      const page = { items: result.timeline, cursor: result.cursor, more: result.more };
       const evidence = result.evidence ?? await StorageService.getRequestEvidence(result.id).catch(() => []);
       if (!isCurrentLookup()) return;
       if (!background) {
@@ -377,8 +369,9 @@ export const SOSTrackingScreen: React.FC = () => {
         setOlderEventsError(null);
         const current = loadedTimeline.current;
         const merged = mergeTimeline(page.items, current.items);
+        if (!merged.overlaps) setEventsPage(0);
         loadedTimeline.current = {
-          items: merged.items,
+          items: merged.overlaps ? merged.items : page.items,
           ...(merged.overlaps && current.items.length ? { cursor: current.cursor, more: current.more } : { cursor: page.cursor, more: Boolean(page.more) }),
         };
         setEventsCursor(loadedTimeline.current.cursor);
@@ -475,11 +468,14 @@ export const SOSTrackingScreen: React.FC = () => {
     try {
       const page = await ResponseApi.getRequestEvents(data.id, data.tracking_code, eventsCursor, MOBILE_PAGE_SIZE);
       if (!isCurrentPage()) return;
-      const merged = mergeTimeline(loadedTimeline.current.items, page.items);
-      loadedTimeline.current = { items: merged.items, cursor: page.cursor, more: page.more };
+      // The server cursor includes the event ID, which is omitted from public rows.
+      // Separate events with identical timestamps and labels must survive a page boundary.
+      const items = [...loadedTimeline.current.items, ...page.items];
+      loadedTimeline.current = { items, cursor: page.cursor, more: page.more };
       setData((current) => current?.id === data.id
-        ? { ...current, timeline: merged.items }
+        ? { ...current, timeline: items }
         : current);
+      if (items.length > (eventsPage + 1) * MOBILE_PAGE_SIZE) setEventsPage(eventsPage + 1);
       setEventsCursor(page.cursor);
       setEventsMore(page.more);
     } catch (error) {
@@ -490,6 +486,25 @@ export const SOSTrackingScreen: React.FC = () => {
       if (isCurrentPage()) setLoadingOlderEvents(false);
     }
   };
+
+  const eventsEnd = (eventsPage + 1) * MOBILE_PAGE_SIZE;
+  const cachedEvents = data?.timeline ?? [];
+  const visibleEvents = cachedEvents.slice(eventsEnd - MOBILE_PAGE_SIZE, eventsEnd);
+  const eventsNav = useCursorNav(cachedEvents.length, {
+    page: eventsPage,
+    hasMore: cachedEvents.length > eventsEnd || Boolean(eventsMore && eventsCursor),
+    onPrev: () => {
+      if (loadingOlderEvents) return;
+      setOlderEventsError(null);
+      setEventsPage(Math.max(0, eventsPage - 1));
+    },
+    onNext: () => {
+      if (loadingOlderEvents) return;
+      if (eventsMore && eventsCursor && cachedEvents.length < eventsEnd + MOBILE_PAGE_SIZE) {
+        void loadOlderEvents();
+      } else if (cachedEvents.length > eventsEnd) setEventsPage(eventsPage + 1);
+    },
+  });
 
   useEffect(() => {
     if (!showSupplementModal || !supplementLocation?.coordinates) return;
@@ -1144,8 +1159,8 @@ export const SOSTrackingScreen: React.FC = () => {
           <View style={styles.timelineCard}>
             <Text style={styles.sectionTitle}>{data.branch_progress ? 'LỊCH SỬ HỒ SƠ CỨU HỘ' : 'LỊCH SỬ XỬ LÝ SOS'}</Text>
 
-            {data.timeline && data.timeline.length > 0 ? (
-              data.timeline.map((evt, idx) => {
+            {visibleEvents.length > 0 ? (
+              visibleEvents.map((evt, idx) => {
                 const info =
                   TIMELINE_EVENT_LABELS[evt.public_text_code] ||
                   TIMELINE_EVENT_LABELS[evt.event_type] || {
@@ -1163,7 +1178,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     timeStr = `${hh}:${mm} · ${dd}/${mo}`;
                   }
                 }
-                const isLastItem = idx === data.timeline.length - 1;
+                const isLastItem = idx === visibleEvents.length - 1;
 
                 return (
                   <TimelineStep
@@ -1172,7 +1187,7 @@ export const SOSTrackingScreen: React.FC = () => {
                     description={info.desc}
                     timestamp={timeStr}
                     isCompleted={true}
-                    isCurrent={idx === 0}
+                    isCurrent={eventsPage === 0 && idx === 0}
                     isLast={isLastItem}
                   />
                 );
@@ -1196,16 +1211,9 @@ export const SOSTrackingScreen: React.FC = () => {
                   isLast={true}
                 />
             )}
-            {eventsMore && (
-              <ListPaginationFooter
-                hasMore
-                loadingMore={loadingOlderEvents}
-                error={olderEventsError}
-                itemCount={data.timeline.length}
-                noun="cập nhật trước đó"
-                onLoadMore={() => void loadOlderEvents()}
-              />
-            )}
+            {olderEventsError && <FormFieldError message={olderEventsError} />}
+            {loadingOlderEvents ? <ActivityIndicator accessibilityLabel="Đang tải lịch sử SOS" />
+              : <ListNav {...eventsNav} />}
           </View>
 
           {(trackingEvidence.length > 0 || hasUploadNotice) && (

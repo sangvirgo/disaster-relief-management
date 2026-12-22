@@ -15,6 +15,7 @@ import {
 import { Alert } from '../../../components/common/AppAlert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { NoticeBadge } from '../../../components/common/NoticeBadge';
+import { LIST_PAGE_SIZE } from '../../../components/common/ListNav';
 import { refreshUnreadCount, useUnreadCount } from '../../../store/noticeCount';
 import { startTeamGps, stopTeamGps, useTeamGps } from '../../../store/teamGps';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
@@ -66,6 +67,7 @@ export const TeamDashboardScreen: React.FC = () => {
 
   const [team, setTeam] = useState<RescueTeamDetail | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
+  const [missionCounts, setMissionCounts] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -152,9 +154,9 @@ export const TeamDashboardScreen: React.FC = () => {
       // Only team members can read missions. Fetch independent views and detail together.
       const [detail, ...pages] = firstTeam ? await Promise.all([
         ResponseApi.getTeamDetail(firstTeam.id).catch(() => firstTeam),
-        ResponseApi.getMyMissions(50, undefined, { view: 'new' }),
-        ResponseApi.getMyMissions(50, undefined, { view: 'active' }),
-        ResponseApi.getMyMissions(50, undefined, { view: 'history' }),
+        ResponseApi.getMyMissions(LIST_PAGE_SIZE, undefined, { view: 'new' }),
+        ResponseApi.getMyMissions(LIST_PAGE_SIZE, undefined, { view: 'active' }),
+        ResponseApi.getMyMissions(LIST_PAGE_SIZE, undefined, { view: 'history' }),
       ] as const) : [null] as const;
       if (generation !== loadGeneration.current) return;
       const unique = new Map<string, Mission>();
@@ -169,6 +171,7 @@ export const TeamDashboardScreen: React.FC = () => {
       setRosterRevision(generation);
       setIsAvailable(detail?.availability === 'AVAILABLE');
       setMissions([...unique.values()]);
+      setMissionCounts(pages.map(page => String(page.items.length) + (page.more ? '+' : '')));
       setLoadedFor(userId);
     } catch (e) {
       if (generation === loadGeneration.current) {
@@ -561,9 +564,7 @@ export const TeamDashboardScreen: React.FC = () => {
   // =========================================================================
   // TRƯỜNG HỢP 2 & 3: ĐÃ GIA NHẬP ĐỘI (ĐỘI TRƯỞNG HOẶC THÀNH VIÊN ĐỘI)
   // =========================================================================
-  const offeredCount = missions.filter((m) => m.status === 'OFFERED').length;
-  const activeCount = missions.filter((m) => ['ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(m.status)).length;
-  const completedCount = missions.filter((m) => ['COMPLETED', 'PARTIALLY_COMPLETED'].includes(m.status)).length;
+  const [offeredCount, activeCount, historyCount] = missionCounts;
 
   return (
     <ScreenContainer
@@ -816,8 +817,8 @@ export const TeamDashboardScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <CheckCircle2 size={20} color={THEME.colors.success.main} />
-              <Text style={[styles.statNumber, { color: THEME.colors.success.dark }]}>{completedCount}</Text>
-              <Text style={styles.statLabel}>Hoàn thành</Text>
+              <Text style={[styles.statNumber, { color: THEME.colors.success.dark }]}>{historyCount}</Text>
+              <Text style={styles.statLabel}>Lịch sử</Text>
             </TouchableOpacity>
           </View>
 

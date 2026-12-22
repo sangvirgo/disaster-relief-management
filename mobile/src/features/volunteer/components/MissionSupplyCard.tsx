@@ -24,7 +24,7 @@ import {
 import { getApiErrorMessage, isApiErrorCode } from '../../../api/client';
 import { SingleChoicePicker } from '../../../components/common/SingleChoicePicker';
 import { CompactTextInput } from '../../../components/common/CompactTextInput';
-import { ListPaginationFooter } from '../../../components/common/ListPaginationFooter';
+import { ListNav, useCursorNav } from '../../../components/common/ListNav';
 import { THEME } from '../../../constants/theme';
 import { generateUUID } from '../../../utils/secureStore';
 import { missionSupplyBlock, needsSupplySettlement } from '../utils/supplySettlement';
@@ -145,7 +145,6 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
     return () => { live = false; };
   }, [missionId, cursor]));
 
-  if (hidden) return null;
   const open = data?.items.find((item) => item.status === 'READY') ?? null;
   const visiblePage = cursor ? historyPage : data;
   const liveItems = data?.items ?? [];
@@ -162,6 +161,20 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
   const canRequest = !refreshing && Boolean(data?.can_request) && LIVE_MISSION.includes(missionStatus);
   const returnOnly = missionStatus === 'CANCELLED' || missionStatus === 'FAILED';
   const nextCursor = visiblePage?.more ? visiblePage.cursor : undefined;
+  const historyNav = useCursorNav(visiblePage?.items.length ?? 0, {
+    page: historyCursors.length,
+    hasMore: Boolean(nextCursor),
+    onPrev: () => {
+      setHistoryPage(null);
+      setHistoryCursors(current => current.slice(0, -1));
+    },
+    onNext: () => {
+      if (!nextCursor) return;
+      setHistoryPage(null);
+      setHistoryCursors(current => [...current, nextCursor]);
+    },
+  });
+  if (hidden) return null;
   const isDelivered = Boolean(last?.status === 'HANDED_OVER' && last.delivered_at);
   const isReturned = Boolean(last?.returns?.some((entry) => entry.status === 'CONFIRMED'));
 
@@ -309,18 +322,7 @@ export function MissionSupplyCard({ missionId, missionStatus, refreshToken, coll
             </Text>
           </View>
         ))}
-        {cursor && <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" disabled={refreshing}
-          onPress={() => {
-            setHistoryPage(null);
-            setHistoryCursors(current => current.slice(0, -1));
-          }}>
-          <Text style={styles.primaryText}>Xem trang phiếu mới hơn</Text>
-        </TouchableOpacity>}
-        {nextCursor && <ListPaginationFooter hasMore loadingMore={refreshing} error={error || null} itemCount={visiblePage?.items.length ?? 0}
-          noun="phiếu hàng cũ hơn" onLoadMore={error ? load : () => {
-            setHistoryPage(null);
-            setHistoryCursors(current => [...current, nextCursor]);
-          }} />}
+        {!refreshing && visiblePage && <ListNav {...historyNav} />}
       </>}
     </View>
   );

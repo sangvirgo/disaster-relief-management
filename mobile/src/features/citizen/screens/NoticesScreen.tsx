@@ -25,7 +25,7 @@ import {
   matchesDateRange,
 } from '../../../components/common/FilterBottomSheet';
 import { SearchFilterBar } from '../../../components/common/SearchFilterBar';
-import { ListPaginationFooter, MOBILE_PAGE_SIZE } from '../../../components/common/ListPaginationFooter';
+import { ListNav, LIST_PAGE_SIZE, useCursorNav } from '../../../components/common/ListNav';
 import { ResponseApi } from '../../../api/responseApi';
 import { refreshUnreadCount, updateUnreadCount, useNoticeRevision, useUnreadCount } from '../../../store/noticeCount';
 import { getApiErrorMessage } from '../../../api/client';
@@ -58,72 +58,68 @@ export const NoticesScreen: React.FC = () => {
   const [searchInput, setSearchInput] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
-  const lastLoadedRevision = useRef<{ userId: string; revision: number; noticeRevision: number } | null>(null);
+  const query = JSON.stringify([userId, revision, filterUnread, searchTerm, dateRange]);
+  const [history, setHistory] = useState<{ query: string; cursors: string[] }>({ query, cursors: [] });
+  if (history.query !== query) setHistory({ query, cursors: [] });
+  const currentCursor = history.cursors.at(-1);
+  const pageKey = JSON.stringify([query, currentCursor]);
+  const lastPage = useRef<{ key: string; revision: number } | null>(null);
   const requestGeneration = useRef(0);
-  const [cursor, setCursor] = useState<string | undefined>();
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [cursor, setCursor] = useState<string>();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const nav = useCursorNav(notices.length, {
+    page: history.cursors.length,
+    hasMore: Boolean(cursor),
+    onPrev: () => setHistory({ query, cursors: history.cursors.slice(0, -1) }),
+    onNext: () => { if (cursor) setHistory({ query, cursors: [...history.cursors, cursor] }); },
+  });
 
-  const fetchNotices = useCallback(async (nextCursor?: string, append = false, retainContent = false) => {
+  const fetchNotices = useCallback(async (retain = false) => {
     const generation = ++requestGeneration.current;
     setErrorMessage(null);
-    setLoadMoreError(null);
-    if (append) setLoadingMore(true);
-    else {
-      if (!retainContent) {
-        setCursor(undefined);
-        setLoading(true);
-        setNotices([]);
-      }
+    if (!retain) {
+      setCursor(undefined);
+      setLoading(true);
+      setNotices([]);
     }
     try {
       const res = await ResponseApi.getNotices(
-        filterUnread ? true : undefined,
-        MOBILE_PAGE_SIZE,
-        nextCursor,
-        searchTerm || undefined,
+        filterUnread ? true : undefined, LIST_PAGE_SIZE, currentCursor, searchTerm || undefined,
       );
       if (generation !== requestGeneration.current) return;
-      setNotices((current) => append
-        ? [...current, ...res.items.filter((item) => !current.some((existing) => existing.id === item.id))]
-        : res.items || []);
-      setCursor(res.cursor);
-      setHasMore(res.more);
+      setNotices(res.items);
+      setCursor(res.more ? res.cursor : undefined);
       updateUnreadCount(userId, res.unread_count ?? 0);
     } catch (error) {
-      if (generation !== requestGeneration.current) return;
-      const message = getApiErrorMessage(error, 'Không thể tải danh sách thông báo. Vui lòng thử lại.');
-      if (append) setLoadMoreError(message);
-      else setErrorMessage(message);
+      if (generation === requestGeneration.current) {
+        setErrorMessage(getApiErrorMessage(error, 'Không thể tải danh sách thông báo. Vui lòng thử lại.'));
+      }
     } finally {
       if (generation === requestGeneration.current) {
         setLoading(false);
         setRefreshing(false);
-        setLoadingMore(false);
       }
     }
-  }, [filterUnread, searchTerm, userId]);
+  }, [currentCursor, filterUnread, searchTerm, userId]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!userId) return;
-      const retain = lastLoadedRevision.current?.userId === userId && lastLoadedRevision.current.revision === revision;
-      lastLoadedRevision.current = { userId, revision, noticeRevision };
-      void fetchNotices(undefined, false, retain);
-    }, [fetchNotices, userId, revision, noticeRevision]),
+      if (!userId) {
+        setNotices([]);
+        setSelectedNotice(null);
+        return;
+      }
+      const retain = lastPage.current?.key === pageKey && lastPage.current.revision <= noticeRevision;
+      lastPage.current = { key: pageKey, revision: noticeRevision };
+      if (!retain) setSelectedNotice(null);
+      void fetchNotices(retain);
+      return () => { requestGeneration.current++; };
+    }, [fetchNotices, userId, pageKey, noticeRevision]),
   );
 
   const onRefresh = () => {
     setRefreshing(true);
-    void fetchNotices(undefined, false, true);
-  };
-
-  const loadMoreNotices = () => {
-    if (!loading && !refreshing && !loadingMore && !markingAllRead && hasMore && cursor) {
-      void fetchNotices(cursor, true);
-    }
+    void fetchNotices(true);
   };
 
   const handleMarkAllRead = async () => {
@@ -267,8 +263,9 @@ export const NoticesScreen: React.FC = () => {
           <TouchableOpacity style={styles.loadMoreButton} onPress={() => void fetchNotices()} accessibilityRole="button">
             <Text style={styles.loadMoreText}>Thử tải lại</Text>
           </TouchableOpacity>
+          <ListNav {...nav} />
         </View>
-      ) : visibleNotices.length === 0 && !hasMore && !loadMoreError ? (
+      ) : visibleNotices.length === 0 && !cursor && !nav.page ? (
         <View style={styles.emptyCard}>
           <Bell size={44} color={THEME.colors.text.muted} />
           <Text style={styles.emptyTitle}>Chưa có thông báo phù hợp</Text>
@@ -278,20 +275,15 @@ export const NoticesScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
+          key={pageKey}
           style={{ flex: 1 }}
           data={visibleNotices}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          ListEmptyComponent={hasMore ? (
-            <Text style={styles.emptySubtitle}>Chưa có thông báo phù hợp trong các trang đã tải. Hãy tải thêm để xem thông báo cũ hơn.</Text>
-          ) : undefined}
+          ListEmptyComponent={<Text style={styles.emptySubtitle}>Không có thông báo phù hợp trên trang này.</Text>}
           keyExtractor={(item) => item.id}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.colors.primary.main]} />}
           ListHeaderComponent={errorMessage ? <Text style={styles.loadMoreError}>{errorMessage}</Text> : undefined}
-          onEndReached={() => {
-            if (!loadMoreError) loadMoreNotices();
-          }}
-          onEndReachedThreshold={0.4}
           renderItem={({ item }) => {
             const isUnread = !item.read_at;
             const formatted = formatNoticeDisplay(item);
@@ -342,16 +334,7 @@ export const NoticesScreen: React.FC = () => {
               </TouchableOpacity>
             );
           }}
-          ListFooterComponent={
-            <ListPaginationFooter
-              hasMore={hasMore}
-              loadingMore={loadingMore}
-              error={loadMoreError}
-              itemCount={visibleNotices.length}
-              noun="thông báo"
-              onLoadMore={loadMoreNotices}
-            />
-          }
+          ListFooterComponent={<ListNav {...nav} />}
         />
       )}
 
@@ -360,10 +343,8 @@ export const NoticesScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           {(() => {
             const formatted = selectedNotice ? formatNoticeDisplay(selectedNotice) : null;
-            const noticeCode = selectedNotice?.payload?.tracking_code;
-            const isOwnReportNotice = selectedNotice?.notice_type?.startsWith('REQUEST_');
-            const trackingCode = typeof noticeCode === 'string' && isValidTrackingCode(noticeCode) &&
-              (isOwnReportNotice || !formatted?.missionId || !isVolunteerOrLeader()) ? noticeCode : undefined;
+            const noticeCode = formatted?.trackingCode;
+            const trackingCode = noticeCode && isValidTrackingCode(noticeCode) ? noticeCode : undefined;
             const missionId = trackingCode ? undefined : formatted?.missionId;
             const hasDestination = Boolean(missionId || trackingCode);
             return (
