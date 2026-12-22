@@ -4,7 +4,7 @@ name: seed-check
 
 on:
   push:
-    paths: ['docs/backend/seed/**', 'backend/scripts/db/**', '.github/workflows/seed-check.yml']
+    paths: ['docs/backend/seed/**', 'backend/scripts/db/**', 'backend/scripts/deploy/reset-demo-data', '.github/workflows/seed-check.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,3 +27,17 @@ jobs:
           echo "SEED_PASSWORD=$(openssl rand -hex 12)" >> .env
       - name: Migrate and seed
         run: bash backend/scripts/db/seed
+
+      # Same pg_dump and pg_restore calls as reset-demo-data, for a run whose SOS is gone after the reset.
+      - name: AI comparison history survives a reset
+        run: |
+          pg() { docker compose -p c48 --env-file backend/.env -f backend/infra/compose.yaml exec -T postgres "$@"; }
+          sql() { pg psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d c48_response -c "$1"; }
+          sql "INSERT INTO ai_advisory_comparison (run_id,slot,request_id,input_hash,advisory_input_hash,prompt_version,model,provider,source,status,latency_ms,valid_extraction,counts_match_input,has_vietnamese)
+               VALUES (gen_random_uuid(),1,gen_random_uuid(),repeat('a',64),'x','v33','test','gemini','manual','COMPLETED',1,true,true,true)"
+          pg pg_dump --username=postgres --format=custom --dbname c48_response > /tmp/c48_response.dump
+          sql 'TRUNCATE ai_advisory_comparison'
+          pg pg_restore --username=postgres --dbname c48_response --data-only --table=ai_advisory_comparison \
+            --exit-on-error --single-transaction < /tmp/c48_response.dump
+          test "$(sql 'SELECT count(*) FROM ai_advisory_comparison')" = 1
+          test "$(sql "SELECT count(*) FROM priority_evaluation_result WHERE rater_kind='HUMAN'")" = 12

@@ -307,7 +307,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT concat(\n  (SELECT count(DISTINCT request_id) FROM ai_advisory_comparison\n    WHERE source <> 'warmup' AND prompt_version = (SELECT prompt_version FROM ai_advisory_comparison ORDER BY created_at DESC LIMIT 1)),\n  ' / ', (SELECT count(*) FROM assistance_request)) AS \"Tiến độ\""
+          "rawSql": "SELECT concat(\n  (SELECT count(DISTINCT request_id) FROM ai_advisory_comparison c\n    WHERE EXISTS (SELECT 1 FROM assistance_request r WHERE r.id = c.request_id) AND source <> 'warmup' AND prompt_version = (SELECT prompt_version FROM ai_advisory_comparison ORDER BY created_at DESC LIMIT 1)),\n  ' / ', (SELECT count(*) FROM assistance_request)) AS \"Tiến độ\""
         }
       ],
       "description": "Số SOS đã có kết quả bằng prompt của lượt so sánh mới nhất, trên tổng số SOS."

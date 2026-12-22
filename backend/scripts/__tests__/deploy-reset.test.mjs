@@ -31,6 +31,7 @@ printf 'docker %s\\n' "$*" >> "${calls}"
 case "$*" in
   *"ps --status running --services"*) echo postgres ;;
   *pg_dump*) printf 'PGDMP-fake' ;;
+  *pg_restore*--data-only*) exit "\${FAKE_KEEP_STATUS:-0}" ;;
   *pg_restore*--dbname*) exit "\${FAKE_RESTORE_STATUS:-0}" ;;
   *"volume inspect"*) exit 0 ;;
 esac
@@ -111,6 +112,7 @@ test('a full reset dumps first, removes only c48_pgdata, migrates, seeds as deve
       index(entries, / up .*--exit-code-from db-init db-init$/u),
       index(entries, /^MIGRATE$/u),
       index(entries, /^SEED /u),
+      index(entries, /pg_restore .*--dbname c48_response --data-only --table=ai_advisory_comparison .*--single-transaction$/u),
       index(entries, / up .*--wait.* identity-api response-api logistics-api web nginx$/u),
     ];
     assert.ok(order.every((position) => position >= 0), `missing steps: ${JSON.stringify(order)}\n${box.log()}`);
@@ -146,6 +148,15 @@ test('a failing migration restores the safety dump, starts the stack again and e
     const restore = index(entries, /pg_restore .*--dbname c48_logistics .*--single-transaction/u);
     const start = index(entries, / up .*--wait.* identity-api response-api logistics-api web nginx$/u);
     assert.ok(restore >= 0 && start > restore, box.log());
+    assert.match(result.stdout, /rollback complete/u);
+  } finally { box.cleanup(); }
+});
+
+test('a reset that cannot keep the AI comparison history is rolled back', () => {
+  const box = sandbox();
+  try {
+    const result = box.run(['--reset'], { env: { SEED_PASSWORD: PASSWORD, FAKE_KEEP_STATUS: '1' } });
+    assert.equal(result.status, 3, result.stdout + result.stderr);
     assert.match(result.stdout, /rollback complete/u);
   } finally { box.cleanup(); }
 });
