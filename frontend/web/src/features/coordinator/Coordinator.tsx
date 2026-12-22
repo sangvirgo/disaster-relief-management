@@ -1744,16 +1744,6 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
             {!detail.fast_track && startVerification}
             </div>
             <div className="sos-tab-group" hidden={activeTab !== 'overview'}>
-            {['SUBMITTED', 'VERIFYING'].includes(detail.status) && !claimBlockedBy(detail, currentUserId) &&
-              <details><summary>Chỉnh loại sự cố</summary>
-                <CommandForm key={detail.id + '-' + detail.version} spec={{
-                  title: 'Cập nhật loại sự cố', service: 'response', path: `/requests/${detail.id}/category`,
-                  version: detail.version, successMessage: 'Đã cập nhật loại sự cố.',
-                  fields: [{ name: 'incident_category_code', type: 'select', label: 'Loại sự cố', required: true,
-                    options: incidentCatalog.items.map(item => ({ value: item.code, label: item.display_name })),
-                    initialValue: incidentCatalog.items.some(item => item.code === detail.category) ? detail.category : '' }],
-                }} onSuccess={done} onStale={done} />
-              </details>}
             {detail.fast_track && ['SUBMITTED', 'VERIFYING'].includes(detail.status) && (() => {
               const ft = detail.fast_track;
               const relief = needKind(detail) === 'RELIEF';
