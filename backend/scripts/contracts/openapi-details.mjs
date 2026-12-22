@@ -1952,6 +1952,7 @@ export function applyOpenApiDetails(document, service) {
         }, ['name', 'category', 'shortage', 'evidence', 'quantity', 'unit', 'supply_access', 'access_evidence'])),
         relief_priority_reasons: array(text),
         supply_categories: { type: 'array', items: { type: 'string', enum: ['WATER', 'FOOD'] } },
+        description_supply_terms: { ...array(text), description: 'Supplies that a rescue-only SOS asks for in its description, while the need can still be corrected. A reminder only.' },
         split_from: { anyOf: [staffSplitLink, { type: 'null' }], description: 'The SOS this one was split from at verification.' },
         split_requests: { ...array(staffSplitLink), description: 'SOS split from this one at verification: a verified SOS serves either rescue or relief.' },
         priority_advisory: priorityAdvisory,

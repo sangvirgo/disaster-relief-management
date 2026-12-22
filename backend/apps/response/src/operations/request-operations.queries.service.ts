@@ -15,6 +15,7 @@ import { assessFastTrack, hasPossibleDuplicate, ruleAdvisory as priorityAdvisory
 import { hasPendingSupplement, visibleEvidenceRequestIdsSql } from './request-operations.verification.helpers';
 import { ReporterSessionService } from '../requests/reporter-session';
 import { latestReporterOutcome } from '../requests/reporter-outcome';
+import { descriptionSupplyHint } from './description-supply-hint';
 import { statedSupplyCategoriesForRequest } from '@c48/technical/text/stated-supply-categories';
 import type { ReporterSession } from '../requests/reporter-session';
 import type { RequestOperationPageDto, RequestQueueQueryDto, RequestQueueSearchDto } from './request-operations.dto';
@@ -338,6 +339,7 @@ export class RequestOperationsQueriesService {
       } : {}),
       supply_categories: supplyFacts[0]
         ? statedSupplyCategoriesForRequest(supplyFacts[0].relief_items_text, supplyFacts[0].description) : [],
+      description_supply_terms: descriptionSupplyHint(row),
       priority_advisory: requestPriorityAdvisory,
       ai_priority_advisory: aiView,
       fast_track: assessFastTrack({

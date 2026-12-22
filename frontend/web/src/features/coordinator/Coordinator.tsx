@@ -36,6 +36,7 @@ import { operationIdFromTimeline, ResolutionOperationPanel } from './ResolutionO
 import { RequestTimeline } from './RequestTimeline';
 import { supplementChanges } from './supplementChanges';
 import { RequestEvidencePanel } from './RequestEvidencePanel';
+import { fastTrackSupplyHint, supplyHint } from './supplyHint';
 import { SOS_NEED_OPTIONS, sosNeed, VerifyPriorityAction } from './VerifyPriorityAction';
 import { countNeedsReview, reportModeLabel, ruleSuggestedPriority } from './verificationDisplay';
 import { AttachCampaignPopup } from './AttachCampaignPopup';
@@ -156,6 +157,7 @@ type Detail = QueueItem & {
   relief_items?: Array<{ name: string; quantity: string; unit: string }>;
   relief_priority_reasons?: string[];
   supply_categories?: Array<'WATER' | 'FOOD'>;
+  description_supply_terms?: string[];
   report_mode: string;
   campaign_id?: string | null;
   needs_rescue: boolean | null;
@@ -1349,6 +1351,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
       required: true,
       options: SOS_NEED_OPTIONS,
       initialValue: sosNeed(detail.needs_rescue, detail.needs_relief_supplies),
+      hintFor: (values) => supplyHint(detail.description_supply_terms, values.need) || undefined,
     }],
     build: (values, uploadedIds) => ({
       basis: 'EVIDENCE_REVIEWED',
@@ -1790,6 +1793,9 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                 {rulePriority && aiDone && ai.suggested_priority && ai.suggested_priority !== rulePriority && <p className="notice warning" role="status">
                   Theo từ khóa: {rulePriority}. Sau khi đối chiếu dữ kiện: {ai.suggested_priority}. Đối chiếu lời kể trước khi quyết định mức ưu tiên.
                 </p>}
+                {ft.eligible && fastTrackSupplyHint(detail.description_supply_terms, detail.status) && <p className="notice warning" role="status">
+                  {fastTrackSupplyHint(detail.description_supply_terms, detail.status)}
+                </p>}
                 <div className="sos-decision__actions" key={`${aiStatus ?? 'NONE'}:${detail.ai_advisory?.id ?? ''}`}>
                   {ft.eligible ? command({
                       title: `Xác nhận ${ft.suggested_priority} và chọn đội`,
@@ -1803,7 +1809,7 @@ export function Coordinator({ page, initialRequestId, currentUserId, canSeeUnass
                       }] : undefined,
                       build: (values) => ({ confirmed: true, ...(urgentMedicalReview ? { note: values.note } : {}) }),
                     }, () => { done(); changeTab('dispatch'); }) : <VerifyPriorityAction requestId={detail.id} suggested={suggestedPriority ?? undefined}
-                      need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)}
+                      need={sosNeed(detail.needs_rescue, detail.needs_relief_supplies)} supplyTerms={detail.description_supply_terms}
                       basis={ft.suggested_priority_basis} evidenceIds={(detail.evidence?.items ?? []).filter(item => item.state === 'READY').map(item => item.id)}
                       disabled={claimBlockedBy(detail, currentUserId)}
                       onSuccess={() => { done(); changeTab('dispatch'); }} />}

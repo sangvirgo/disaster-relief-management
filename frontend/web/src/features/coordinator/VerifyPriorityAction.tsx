@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api, newCommandKey } from '../../api/client';
 import { DetailSurface } from '../../components/DetailSurface';
 import { Dropdown } from '../../components/ui/Dropdown';
+import { supplyHint } from './supplyHint';
 import { verifyAndPrioritize } from './verificationPriority';
 
 type Priority = 'P1' | 'P2' | 'P3' | 'P4';
@@ -14,9 +15,9 @@ export const SOS_NEED_OPTIONS: Array<{ value: SosNeed; label: string }> = [
 export function sosNeed(needsRescue: boolean | null | undefined, needsRelief: boolean | null | undefined): SosNeed {
   return needsRescue && needsRelief ? 'BOTH' : needsRelief ? 'RELIEF' : 'RESCUE';
 }
-export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds, disabled, onSuccess, need: reportedNeed }: {
+export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds, disabled, onSuccess, need: reportedNeed, supplyTerms }: {
   requestId: string; suggested?: Priority; basis: 'COMPLETE' | 'INCOMPLETE_INFO'; evidenceIds: string[];
-  disabled: boolean; onSuccess: () => void; need: SosNeed;
+  disabled: boolean; onSuccess: () => void; need: SosNeed; supplyTerms?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [priority, setPriority] = useState<Priority | ''>(suggested ?? '');
@@ -55,6 +56,7 @@ export function VerifyPriorityAction({ requestId, suggested, basis, evidenceIds,
           <label><span>Căn cứ dữ kiện *</span><Dropdown value={priorityBasis} onChange={event => setPriorityBasis(event.target.value as typeof priorityBasis)}><option value="COMPLETE">Đã đủ thông tin</option><option value="INCOMPLETE_INFO">Thông tin còn thiếu</option></Dropdown></label>
         </div>
         <label><span>Loại hỗ trợ *</span><Dropdown value={need} onChange={event => setNeed(event.target.value as SosNeed)}>{SOS_NEED_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Dropdown></label>
+        {supplyHint(supplyTerms, need) && <p className="notice warning" role="status">{supplyHint(supplyTerms, need)}</p>}
         {need === 'BOTH' && <p className="muted" role="status">Phần nhu yếu phẩm sẽ được tách thành một SOS cứu trợ riêng. Mức ưu tiên đang chọn áp dụng cho SOS cứu hộ này.</p>}
         <label><span>Nội dung đã đối chiếu và căn cứ chọn ưu tiên *</span><textarea required maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} rows={3} /></label>
         {error && <p className="notice error" role="alert">{error}</p>}

@@ -24672,6 +24672,13 @@
                 "type": "null"
               }
             ]
+          },
+          "description_supply_terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Supplies that a rescue-only SOS asks for in its description, while the need can still be corrected. A reminder only."
           }
         },
         "additionalProperties": true

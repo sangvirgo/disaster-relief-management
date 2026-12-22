@@ -2787,6 +2787,8 @@ export interface components {
             }[];
             relief_priority_reasons?: string[];
             reported_incident?: string | null;
+            /** @description Supplies that a rescue-only SOS asks for in its description, while the need can still be corrected. A reminder only. */
+            description_supply_terms?: string[];
         } & {
             [key: string]: unknown;
         };
