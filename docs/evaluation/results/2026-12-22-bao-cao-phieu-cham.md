@@ -3,7 +3,7 @@
 ## 1. Kết luận chính
 
 - Trên 80 ca kiểm tra, **chưa phương pháp nào đạt** đồng thời hai ngưỡng ghi trong quy trình: kappa ≥ 0,60 và bỏ sót P1 ≤ 10%.
-- **M3 (Gemini + bảng luật, luồng ứng dụng đang dùng) có số cao nhất**: kappa 0,88, trả lời 91,3% số ca, nhưng vẫn bỏ sót 3/20 ca P1 (15%). Số này có thể lạc quan, xem mục 5.
+- **M3 (Gemini + bảng luật, luồng ứng dụng đang dùng) có số cao nhất**: kappa 0,88, trả lời 90% số ca, nhưng vẫn bỏ sót 3/20 ca P1 (15%). Số này có thể lạc quan, xem mục 5.
 - M1 (bảng từ khoá theo tầng) tốt nhất trong ba phương pháp không dùng AI: kappa 0,82, bỏ sót 7/20 ca P1 (35%).
 - M0 và M0-FT (cách cộng điểm cũ) bỏ sót cả 20/20 ca P1.
 - Thay nhãn AI ngày 21/12 bằng nhãn từ ba phiếu **không làm đổi kết luận nào**. Tập ca P1 của hai bộ nhãn giống hệt nhau.
@@ -22,7 +22,7 @@ Người chấm là thành viên nhóm, không phải chuyên gia cấp cứu ho
   - **M0**: luật cộng điểm cũ.
   - **M0-FT**: gợi ý xử lý nhanh cũ khi không có AI, có mức sàn P2 khi người báo đánh dấu nguy hiểm.
   - **M1**: bảng quyết định theo tầng `tiered-keyword-v1`, bản đã khoá trước khi chấm tập kiểm tra.
-  - **M3**: đúng luồng ứng dụng đang chạy ở commit `2765fbd`. Gemini trích dữ kiện kèm trích dẫn, bảng `tiered-v2` xếp mức, luật từ khoá và mức sàn P2 của cờ nguy hiểm làm lớp bảo vệ. Gemini không tự chọn mức. Đo bổ sung sau ba phương pháp trên.
+  - **M3**: đúng luồng ứng dụng đang chạy. Câu trả lời của Gemini thu ở commit `2765fbd`, sau đó chấm lại bằng bảng luật hiện tại (xem mục 5). Gemini trích dữ kiện kèm trích dẫn, bảng `tiered-v2` xếp mức, luật từ khoá và mức sàn P2 của cờ nguy hiểm làm lớp bảo vệ. Gemini không tự chọn mức. Đo bổ sung sau ba phương pháp trên.
   - **M2**: bảng `tiered-v2` chỉ dùng dữ kiện trích bằng từ khoá. Phần này mang tính thăm dò, không nằm trong lần đánh giá chính.
 
 ### Định nghĩa từng thông số
@@ -97,7 +97,7 @@ Phiếu 2 chấm khẩn hơn ở 8 ca, phiếu 3 chấm nhẹ hơn ở 4 ca.
 | M0 | 0,239 [−0,02; 0,66] | 20/20 = 100% | 30,0% | 20,0% | 3,8% | Không |
 | M0-FT | 0,521 [0,43; 0,59] | 20/20 = 100% | 87,5% | 31,3% | 15,0% | Không |
 | **M1** | **0,823** [0,64; 0,93] | **7/20 = 35%** [15%; 60%] | 72,5% | 57,5% | 7,5% | Không (trượt P1) |
-| **M3** | **0,884** [0,80; 0,94] | **3/20 = 15%** [0%; 35%] | 91,3% | 71,3% | 10,0% | Không (trượt P1) |
+| **M3** | **0,879** [0,79; 0,94] | **3/20 = 15%** [0%; 35%] | 90,0% | 70,0% | 10,0% | Không (trượt P1) |
 
 Số ca tương ứng:
 
@@ -106,7 +106,7 @@ Số ca tương ứng:
 | M0 | 24 | 16 | 3 | 5 | 56 | 80 |
 | M0-FT | 70 | 25 | 12 | 33 | 10 | 80 |
 | M1 | 58 | 46 | 6 | 6 | 22 | 80 |
-| M3 | 73 | 57 | 8 | 8 | 7 | 80 |
+| M3 | 72 | 56 | 8 | 8 | 8 | 80 |
 
 - Tính riêng ca có trả lời, M1 đúng 46/58 (79,3%). Tính cả 80 ca là 57,5%.
 - 7 ca P1 mà M1 bỏ sót gồm 2 ca xếp P2, 2 ca xếp P3 và 3 ca không trả lời. Cận dưới của KTC là 14,8%, vẫn cao hơn ngưỡng 10%.
@@ -131,6 +131,8 @@ M1 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M1):
 
 **Cách đo.** `eval-gemini.ts` gọi chính `AiAdvisoryService` của ứng dụng, nên lời nhắc, khuôn dữ liệu, bước kiểm tra và bảng luật là bản đang chạy. Mô hình `gemini-3.5-flash-lite`, nhiệt độ 0, mỗi ca một lượt có trả lời. Chỉ gọi lại khi nhà cung cấp lỗi (429, 503); câu trả lời sai định dạng tính là không đề xuất, nhưng không có ca nào như vậy trong 120 ca. Script này không đọc nhãn. Câu trả lời gốc lưu ở `2026-12-22-gemini-answers.json`.
 
+**Chấm lại sau khi sửa luật (cùng ngày).** Bảng luật được sửa hai việc: một người an toàn không còn làm mất nguy hiểm của người khác, và lời kể sai chính tả được đọc thêm một lần. Lời nhắc và nội dung gửi Gemini của cả 120 ca không đổi, nên câu trả lời đã lưu được chấm lại bằng `eval-gemini.ts --rescore`, không gọi lại mô hình. Chỉ một ca đổi: C-062 từ P4 (đúng) thành không có gợi ý. Trước khi sửa, M3 có κ 0,884, đúng 57/80, trả lời 73/80. Số ca P1 bị sót không đổi. Phần chính tả không làm đổi ca nào.
+
 M3 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M3):
 
 | | P1 | P2 | P3 | P4 | Không trả lời |
@@ -138,24 +140,36 @@ M3 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M3):
 | **P1** | 17 | 3 | 0 | 0 | 0 |
 | **P2** | 5 | 16 | 2 | 0 | 0 |
 | **P3** | 1 | 1 | 14 | 3 | 3 |
-| **P4** | 0 | 0 | 1 | 10 | 4 |
+| **P4** | 0 | 0 | 1 | 9 | 5 |
 
-- **So với M1**: 13 ca chỉ M3 đúng, 2 ca chỉ M1 đúng (p ≈ 0,007). Riêng P1, M3 nhận thêm 4 ca và không mất ca nào, nhưng 4 ca là quá ít để kết luận (p = 0,125).
+- **So với M1**: 13 ca chỉ M3 đúng, 3 ca chỉ M1 đúng (p ≈ 0,02). Riêng P1, M3 nhận thêm 4 ca và không mất ca nào, nhưng 4 ca là quá ít để kết luận (p = 0,125).
 - **3 ca P1 bị sót đều được xếp P2**: C-003 (đột quỵ), C-009 (lật thuyền, bám cây), C-011 (tiếng trẻ khóc trong đống đổ nát). Với C-003, bảng luật không có dữ kiện về đột quỵ. Với C-009 và C-011, Gemini nhận ra có người mắc kẹt nhưng thiếu dữ kiện để luật xếp P1.
 - **6 ca bị xếp nhầm lên P1** (C-022, C-023, C-038, C-048, C-077, C-079) đều do lớp luật từ khoá, không phải do dữ kiện của Gemini.
-- 26/80 ca có cờ "thiếu thông tin": 7 ca không có gợi ý và 19 ca vẫn có gợi ý kèm câu hỏi cần xác minh.
+- 27/80 ca có cờ "thiếu thông tin": 8 ca không có gợi ý và 19 ca vẫn có gợi ý kèm câu hỏi cần xác minh.
 
 **Gemini đóng góp bao nhiêu?** Chạy cùng luồng khi bỏ phần Gemini:
 
 | Tập kiểm tra | Có trả lời | Khớp đúng mức | Bỏ sót P1 | Kappa |
 |---|---:|---:|---:|---:|
-| Luồng đầy đủ (M3) | 73/80 | 57/80 | 3/20 | 0,884 |
-| Bỏ Gemini, chỉ còn luật và cờ nguy hiểm | 60/80 | 46/80 | 5/20 | 0,855 |
-| Chỉ dữ kiện của Gemini, bỏ lớp bảo vệ | 46/80 | 35/80 | 5/20 | 0,889 |
+| Luồng đầy đủ (M3) | 72/80 | 56/80 | 3/20 | 0,879 |
+| Bỏ Gemini, chỉ còn luật và cờ nguy hiểm | 58/80 | 44/80 | 5/20 | 0,834 |
+| Chỉ dữ kiện của Gemini, bỏ lớp bảo vệ | 45/80 | 35/80 | 5/20 | 0,918 |
 
-Hai phần bù cho nhau: Gemini giúp đúng thêm 11 ca và bớt sót 2 ca P1; lớp bảo vệ cũng bớt sót 2 ca P1 mà Gemini bỏ qua.
+Hai phần bù cho nhau: Gemini giúp đúng thêm 12 ca và bớt sót 2 ca P1; lớp bảo vệ cũng bớt sót 2 ca P1 mà Gemini bỏ qua.
 
 **Vì sao số của M3 có thể lạc quan.** Bảng `tiered-v2` được viết sau khi đã xem lỗi của M1 trên tập kiểm tra, và có thêm một số từ từng bị sót như "bất động", "gọi không tỉnh". Vì vậy tập này không còn là dữ liệu mới đối với M3, và chênh lệch so với M1 không phải so sánh công bằng hoàn toàn. Muốn có số khách quan phải đo trên bộ ca mới.
+
+### Kiểm tra nhanh lời kể sai chính tả
+
+Thử riêng 20 câu viết sai nặng, 10 câu có mức đúng là P1. Câu và mức đúng do trợ lý AI của nhóm soạn, không phải nhãn của ba thành viên, và chỉ chạy một lượt. **Không gộp vào 80 ca kiểm tra.** Dữ liệu ở `2026-12-22-misspelling-check.json`.
+
+| | Trước khi có lớp chính tả | Sau |
+|---|---:|---:|
+| Gemini + bảng luật: đúng mức | 15/20 | 16/20 |
+| Gemini + bảng luật: nhận ra P1 | 8/10 | 9/10 |
+| Chỉ luật từ khóa: nhận ra P1 | 1/10 | 6/10 |
+
+Vẫn sai 4 câu. Đáng chú ý nhất là "ngừi bị đất đá dùi lắp còn xống cíu gấp" (vùi lấp), chỉ được P2.
 
 ### Kết quả thăm dò của M2
 
@@ -203,4 +217,4 @@ Hai bộ nhãn tham chiếu giống nhau ở 114/120 ca (95%). Sáu ca khác:
 
 ## Phụ lục: cách tính
 
-Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human`, thêm `--m2` để xem M2. M3 được chấm từ câu trả lời đã lưu nên không gọi lại Gemini; muốn thu lại câu trả lời thì xoá tệp đó và chạy `npx tsx --env-file=.env apps/response/scripts/eval-gemini.ts` (khoảng 120 lượt gọi). Kết quả máy đọc nằm ở `2026-12-22-results.json`. Script chỉ chấm khi `triage-policy.ts` đúng bản M1 đã khoá ở commit `50923dc` (sha256 `e4ff1a47…4f9a`); các bản sau chỉ đổi phần trích dẫn nguồn, không đổi luật. Grafana hàng ⑥ hiển thị cùng số liệu qua `docs/backend/seed/seed-priority-evaluation-response.sql`.
+Từ `backend`, chạy `npx tsx apps/response/scripts/eval-priority.ts --split all --human`, thêm `--m2` để xem M2. M3 được chấm từ câu trả lời đã lưu nên không gọi lại Gemini; muốn thu lại câu trả lời thì xoá tệp đó và chạy `npx tsx --env-file=.env apps/response/scripts/eval-gemini.ts` (khoảng 120 lượt gọi). Kết quả máy đọc nằm ở `2026-12-22-results.json`. Dùng `eval-gemini.ts --rescore` để áp luật hiện tại lên câu trả lời đã lưu. Script chỉ chấm khi `triage-policy.ts` đúng bản M1 đã khoá ở commit `50923dc` (sha256 `e4ff1a47…4f9a`); các bản sau chỉ đổi phần trích dẫn nguồn, không đổi luật. Grafana hàng ⑥ hiển thị cùng số liệu qua `docs/backend/seed/seed-priority-evaluation-response.sql`.

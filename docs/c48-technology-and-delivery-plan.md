@@ -1025,7 +1025,7 @@ stateDiagram-v2
 
 - Priority is separate from status and is a human decision recorded after verification. The criteria below are **Reliva simulation rules proposed by the team, not rescue-authority policy** (R-07); they need domain review before any real use and imply no guaranteed SLA.
 
-**FR-REQ-05 advisory policy, agreed 2026-12-21.** Response evaluates the first matching tier of `tiered-v2` separately for quoted model facts and deterministic facts. During transition it keeps the most urgent of those results and frozen `tiered-keyword-v1`. The declaration of life danger imposes a P2 floor on the suggestion alone. With no match the coordinator receives questions and no suggested priority. Counts and vulnerability are displayed for human ordering within a tier.
+**FR-REQ-05 advisory policy, agreed 2026-12-21.** Response evaluates the first matching tier of `tiered-v2` separately for quoted model facts and deterministic facts. During transition it keeps the most urgent of those results and frozen `tiered-keyword-v1`. A safety phrase clears a danger only when it covers everyone (`safety-scope.ts`). A report with likely misspellings is read a second time with them corrected (`spelling.ts`); that reading can only raise the suggestion to P1–P3. The declaration of life danger imposes a P2 floor on the suggestion alone. With no match the coordinator receives questions and no suggested priority. Counts and vulnerability are displayed for human ordering within a tier.
 
 | Tier | Rescue evidence | Relief evidence |
 |---|---|---|

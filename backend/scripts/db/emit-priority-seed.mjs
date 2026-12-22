@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const docs = new URL('../../../docs/', import.meta.url);
 const report = JSON.parse(readFileSync(new URL('evaluation/results/2026-12-22-results.json', docs)));
 const target = new URL('backend/seed/seed-priority-evaluation-response.sql', docs);
-const run = ['20261222-0000-4000-8000-000000000001', report.generated_at];
+// The table is append-only: give a corrected result a new run id, and Grafana shows the latest run.
+const run = ['20261222-0000-4000-8000-000000000002', report.generated_at];
 const rows = report.methods.map(({ method, split, metrics: m, ci, confusion }) => [
   ...run, method, method === 'M1' ? report.m1.policy_version : method === 'M3' ? 'gemini+tiered-v2' : method === 'M0' ? 'rules-v3+relief-v1' : 'fast-track-no-ai',
   split, report.rater_kind, m.n_cases, m.coverage, m.kappa, ...ci.kappa, m.exact_agreement, m.p1_undertriage,

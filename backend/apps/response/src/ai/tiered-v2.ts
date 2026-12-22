@@ -1,6 +1,8 @@
+import { classifyScoped, safetyScope, WHO_IS_SAFE_QUESTION } from './safety-scope';
 import { classifyByKeywords, foldVietnamese, TRIAGE_RULES, type TriageCase, type TriagePriority } from './triage-policy';
 import { reliefRules, reliefInput, isRelief } from './relief-priority';
-import { sanitizeAiDescription, type RiskFacts } from './ai-risk';
+import { correctSpelling, locateQuote } from './spelling';
+import type { RiskFacts } from './ai-risk';
 
 export const TRIAGE_POLICY_VERSION = 'tiered-v2';
 const supplies = ['WATER', 'MEDICINE', 'INFANT_FOOD', 'FOOD', 'SHELTER', 'HYGIENE', 'HOUSEHOLD'];
@@ -57,6 +59,7 @@ export const responseSchema = {
   },
 };
 const fold = (s: string) => foldVietnamese(s).text;
+const respell = (s: string) => correctSpelling(s)?.text ?? s;
 const negated = /(?:^| )(?:khong|chua|chang|khong con) (?:(?:co|ai|nguoi|nao|bi|mac|he) )*$/u;
 const factKeys = Object.keys(responseSchema.properties.facts.items.properties);
 /** Only a non-object output or a missing fact list rejects the whole result; a single bad fact is dropped. */
@@ -65,8 +68,13 @@ export function validatedFacts(value: unknown, input: TriageCase): Fact[] | null
   const list = (value as { facts?: unknown }).facts;
   if (!Array.isArray(list)) return null;
   const sources = [input.description ?? '', input.relief_items_text ?? ''];
-  const containsEvidence = (quote: unknown): quote is string =>
-    typeof quote === 'string' && quote.trim().length >= 2 && quote.length <= 400 && sources.some((s) => s.includes(quote));
+  // Always the reporter's own words, even when the model corrected the spelling while quoting.
+  const evidence = (quote: unknown): string | undefined => {
+    if (typeof quote !== 'string' || quote.trim().length < 2 || quote.length > 400) return undefined;
+    return sources.find((s) => s.includes(quote)) !== undefined
+      ? quote
+      : sources.map((s) => locateQuote(s, quote)).find((found) => found !== null) ?? undefined;
+  };
   const facts: Fact[] = [];
   for (const item of list.slice(0, 24) as Fact[]) {
     if (
@@ -79,25 +87,27 @@ export function validatedFacts(value: unknown, input: TriageCase): Fact[] | null
       (item.access !== undefined && !accesses.includes(item.access))
     )
       continue;
-    const { concept, quote } = item;
-    if (!containsEvidence(quote)) continue;
+    const { concept } = item;
+    const quote = evidence(item.quote);
+    if (quote === undefined) continue;
     const source = sources.find((s) => s.includes(quote))!;
     if (
       !['NO_THREAT', 'CORRECTION', 'PEOPLE_SAFE'].includes(concept) &&
-      (negated.test(fold(source.slice(0, source.lastIndexOf(quote))).trimEnd() + ' ') ||
+      (negated.test(fold(respell(source.slice(0, source.lastIndexOf(quote)))).trimEnd() + ' ') ||
         /^(?:khong|chua) (?:co )?(?:ai |nguoi )?(?:bi |mac )?(?:ket|bat tinh|chay mau|kho tho|bi thuong|co lap|het)\b/u.test(
-          fold(quote),
+          fold(respell(quote)),
         ))
     )
       continue;
     const attribute = item.attribute ?? 'UNKNOWN';
-    const access = containsEvidence(item.access_quote) ? (item.access ?? 'UNKNOWN') : 'UNKNOWN';
+    const accessQuote = evidence(item.access_quote);
+    const access = accessQuote !== undefined ? (item.access ?? 'UNKNOWN') : 'UNKNOWN';
     facts.push({
       concept,
       quote,
       attribute,
       access,
-      ...(access && access !== 'UNKNOWN' ? { access_quote: item.access_quote! } : {}),
+      ...(access && access !== 'UNKNOWN' ? { access_quote: accessQuote! } : {}),
     });
   }
   return facts;
@@ -148,13 +158,15 @@ export function advisorySchema(hasWeather: boolean) {
 }
 
 const patterns: Record<string, RegExp> = {
+  // Keyword only: a longer concept enum must first be tested against Gemini ("too many states").
+  DROWNING: /\b(?:(?:nguoi|be|chau|con|me|bo|ba|ong|vo|chong) (?:\w+ ){0,2}chim(?! trong)|(?:thuyen|ghe|xuong|do) (?:bi )?(?:lat|chim)|lat (?:thuyen|ghe|xuong|do))\b/gu,
   MINOR_BLEEDING: /\b(?:chay mau it|chay it mau)\b/gu,
-  TRAPPED: /\b(?:khong (?:the )?ra ngoai|chua ra duoc|mac ket|bi ket|ket trong|ket tren|ket duoi)\b/gu,
+  TRAPPED: /\b(?:khong (?:the )?ra ngoai|chua ra duoc|mac ket|bi ket|ket trong|ket tren|ket duoi|(?:con|van|dang) (?:bi )?ket(?! (?:xe|noi|qua|hop)))\b/gu,
   UNRESPONSIVE: /\b(?:bat tinh|bat dong|goi khong tinh|me man|lo mo|hon me)\b/gu,
   BREATHING_DIFFICULTY: /\b(?:kho tho|ngat khoi|sac khoi|hit phai khoi|khong tho duoc|thieu ox[iy])\b/gu,
   STRUCTURE_COLLAPSE: /\b(?:nha sap|sap nha|do nat|sap tuong)\b/gu,
   FIRE_SMOKE: /\b(?:chay nha|lua chay|khoi day|khoi dac|boc chay|hoa hoan)\b/gu,
-  RISING_WATER: /\bnuoc (?:lu )?(?:dang |van )?(?:len|dang|tran)\b/gu,
+  RISING_WATER: /\bnuoc (?:lu )?(?:lai )?(?:dang |van )?(?:len|dang|tran)\b/gu,
   OCCUPIED: /\b(?:trong nha co nguoi|co nguoi trong nha|ca nha|nha toi)\b/gu,
   PENETRATING_INJURY: /\bxuyen (?:qua |vao )?(?:nguoi|dau|co|nguc|bung|lung|tay|chan|dui)\b/gu,
   EVACUATION: /\b(?:can cuu ho|so tan|di doi)\b/gu,
@@ -225,7 +237,11 @@ type Rule = { id: string; tier: TriagePriority; source: string | null; label: st
 export function decide(input: TriageCase, raw: Fact[]) {
   const text = input.description ?? '';
   const position = (f: Fact) => text.lastIndexOf(f.quote);
-  const resolved = Math.max(-1, ...raw.filter((f) => ['PEOPLE_SAFE', 'CORRECTION'].includes(f.concept)).map(position));
+  // Someone else being safe never clears a danger; only a phrase that covers everyone does.
+  const isSafety = (f: Fact) => ['PEOPLE_SAFE', 'CORRECTION'].includes(f.concept);
+  const clears = (f: Fact) => position(f) < 0 || safetyScope(text, position(f), f.quote.length) === 'ALL';
+  const partialSafety = raw.some((f) => isSafety(f) && position(f) >= 0 && safetyScope(text, position(f), f.quote.length) === 'SOME');
+  const resolved = Math.max(-1, ...raw.filter((f) => isSafety(f) && clears(f)).map(position));
   const relief = input.needs_relief_supplies && !input.needs_rescue;
   const facts = raw.filter((f) => {
     if (supplies.includes(f.concept)) return !raw.some((next) => next.concept === f.concept && position(next) > position(f));
@@ -255,6 +271,7 @@ export function decide(input: TriageCase, raw: Fact[]) {
     'Điện giật kèm rối loạn ý thức',
     facts.find((f) => f.concept === 'ELECTROCUTION' && f.attribute === 'ALTERED'),
   );
+  rule('P1', 'DROWNING', null, 'Có người chìm hoặc thuyền bị lật', get('DROWNING'));
   rule('P1', 'CONSCIOUSNESS', cdc, 'Có dấu hiệu mất ý thức', get('UNRESPONSIVE'));
   rule('P1', 'BREATHING', cdc, 'Có dấu hiệu khó thở', get('BREATHING_DIFFICULTY'));
   rule(
@@ -309,8 +326,8 @@ export function decide(input: TriageCase, raw: Fact[]) {
   );
   if (items.length && items.every((f) => ['HYGIENE', 'HOUSEHOLD'].includes(f.concept) || f.attribute === 'RESERVE'))
     rule('P4', 'RESERVE', sphere, 'Hàng vệ sinh, gia dụng hoặc dự phòng', items[0]);
-  rule('P4', 'SAFE', null, 'Chưa ghi nhận nguy hiểm hiện tại', get('PEOPLE_SAFE', 'CORRECTION', 'NO_THREAT'));
-  const questions: string[] = [];
+  if (!hazard && !partialSafety) rule('P4', 'SAFE', null, 'Chưa ghi nhận nguy hiểm hiện tại', get('PEOPLE_SAFE', 'CORRECTION', 'NO_THREAT'));
+  const questions: string[] = partialSafety ? [WHO_IS_SAFE_QUESTION] : [];
   if ((wound || injury) && !get('UNRESPONSIVE')) questions.push('Người bị thương còn tỉnh không?');
   if ((wound || injury) && !get('SEVERE_BLEEDING')) questions.push('Có chảy máu nhiều không?');
   if (get('UNRESPONSIVE')) questions.push('Người bị nạn còn thở bình thường không?');
@@ -327,11 +344,42 @@ export function decide(input: TriageCase, raw: Fact[]) {
   const incompleteSupply =
     relief &&
     (!items.length || items.some((f) => !f.attribute || f.attribute === 'UNKNOWN' || !f.access || f.access === 'UNKNOWN'));
-  return { winner, questions, incompleteSupply, unknownOccupancy };
+  return { winner, questions, incompleteSupply, unknownOccupancy, partialSafety, hazard: !!hazard };
 }
+/**
+ * Rates the report as written, then reads it again with likely misspellings corrected. The second reading can only
+ * raise the suggestion to P1-P3; it never lowers one and never declares a report safe.
+ */
 export function assess(input: TriageCase, model: Fact[] = []) {
+  const written = assessText(input, model);
+  const corrected = correctSpelling(input.description ?? '');
+  if (!corrected) return written;
+  const reread = assessText({ ...input, description: corrected.text, reporter_declared_danger: false });
+  const tier = reread.suggested_priority;
+  if (!tier || tier === 'P4' || reread.insufficient) return written;
+  const current = written.suggested_priority;
+  if (current && (current < tier || (current === tier && !written.insufficient))) return written;
+  const restore = <T extends { quote: string; access_quote?: string }>(fact: T): T => ({
+    ...fact,
+    quote: corrected.original(fact.quote),
+    ...(fact.access_quote ? { access_quote: corrected.original(fact.access_quote) } : {}),
+  });
+  const reasons = reread.priority_reasons.map((reason) =>
+    reason.replace(/«([^»]*)»/gu, (_match, quote: string) => `«${corrected.original(quote)}»`));
+  return {
+    ...reread,
+    model_priority: written.model_priority,
+    matched_rules: [...new Set([...reread.matched_rules, ...written.matched_rules])],
+    facts: model,
+    keyword_facts: reread.keyword_facts.map(restore),
+    keyword_hits: reread.keyword_hits.map(restore),
+    priority_reasons: reasons,
+    summary: reasons[0] ?? reread.summary,
+  };
+}
+function assessText(input: TriageCase, model: Fact[] = []) {
   // The transition guard must not use structured counts as evidence.
-  const legacy = classifyByKeywords({ ...input, children_count: null, elderly_count: null });
+  const { legacy, partialSafety } = classifyScoped({ ...input, children_count: null, elderly_count: null });
   const keywords = keywordFacts(input, legacy);
   const baseline = decide(input, keywords);
   const correction = keywords.filter((f) => f.concept === 'PEOPLE_SAFE');
@@ -375,12 +423,15 @@ export function assess(input: TriageCase, model: Fact[] = []) {
     : undefined;
   const matches = [extracted.winner, baseline.winner, old, danger]
     .filter((r): r is Rule => !!r)
+    // A hazard that is still active outranks "already safe", whichever path said it.
+    .filter((r) => !(baseline.hazard && ['SAFE', 'R00_CORRECTION_RESOLVED', 'R20_INFORMATIONAL'].includes(r.id)))
     .sort((a, b) => a.tier.localeCompare(b.tier));
   const best = matches[0];
   const quotes = [...new Set(best?.match.flatMap((f) => [f.quote, f.access_quote].filter(Boolean)) ?? [])];
   const reasons = best ? [best.label + quotes.map((q) => ' «' + q + '»').join('')] : [];
   const questions = [
     ...new Set([
+      ...(partialSafety ? [WHO_IS_SAFE_QUESTION] : []),
       ...(model.length ? extracted.questions : []),
       ...(!extracted.winner || baseline.winner ? baseline.questions : []),
       ...(best === old && old ? legacy.questions : []),
@@ -394,6 +445,7 @@ export function assess(input: TriageCase, model: Fact[] = []) {
     model_priority: model.length ? (extracted.winner?.tier ?? null) : null,
     insufficient:
       !best ||
+      ((partialSafety || extracted.partialSafety) && best.tier !== 'P1') ||
       (baseline.unknownOccupancy && !extracted.winner && best.tier !== 'P1') ||
       (best === danger && !old && !baseline.winner && !extracted.winner) ||
       Boolean(baseline.incompleteSupply && extracted.incompleteSupply),
@@ -415,8 +467,9 @@ export function assess(input: TriageCase, model: Fact[] = []) {
 }
 export function caseFor(f: RiskFacts): TriageCase {
   return {
-    description: sanitizeAiDescription(f.description ?? ''),
-    relief_items_text: isRelief(f) ? sanitizeAiDescription(f.reliefItemsText ?? '') : '',
+    // Rules run on our own server, so they read the original text; only provider input is masked.
+    description: f.description ?? '',
+    relief_items_text: isRelief(f) ? f.reliefItemsText ?? '' : '',
     needs_rescue: !!f.needsRescue,
     needs_relief_supplies: !!f.needsReliefSupplies,
     reporter_declared_danger: !!f.reporterDeclaredDanger,

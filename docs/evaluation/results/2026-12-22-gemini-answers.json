@@ -1019,7 +1019,7 @@
    "case_id": "C-038",
    "prompt_version": "v33",
    "suggested_priority": "P1",
-   "model_priority": "P4",
+   "model_priority": null,
    "rule_id": "R04_TRAPPED_LIVE",
    "insufficient": false,
    "error": null,
@@ -1499,10 +1499,10 @@
   {
    "case_id": "C-062",
    "prompt_version": "v33",
-   "suggested_priority": "P4",
+   "suggested_priority": null,
    "model_priority": null,
-   "rule_id": "SAFE",
-   "insufficient": false,
+   "rule_id": null,
+   "insufficient": true,
    "error": null,
    "latency_ms": 3174,
    "raw": {

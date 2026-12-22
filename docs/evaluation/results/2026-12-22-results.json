@@ -1,6 +1,6 @@
 {
   "run_date": "2026-12-22",
-  "generated_at": "2026-12-22T04:44:14.428Z",
+  "generated_at": "2026-12-22T06:03:58.771Z",
   "rater_kind": "HUMAN",
   "raters": [
     {
@@ -697,26 +697,26 @@
         "n_cases": 80,
         "n_evaluable": 80,
         "n_ref_insufficient": 0,
-        "n_covered": 73,
-        "coverage": 0.9125,
-        "abstention": 0.0875,
-        "kappa": 0.8837871805613742,
-        "exact_agreement": 0.7125,
-        "exact_agreement_covered": 0.7808219178082192,
+        "n_covered": 72,
+        "coverage": 0.9,
+        "abstention": 0.1,
+        "kappa": 0.8793650793650793,
+        "exact_agreement": 0.7,
+        "exact_agreement_covered": 0.7777777777777778,
         "n_ref_p1": 20,
         "p1_undertriage": 0.15,
         "p1_undertriage_count": 3,
         "overtriage": 0.1,
-        "undertriage_any": 0.1875
+        "undertriage_any": 0.2
       },
       "ci": {
         "kappa": [
-          0.794610573686262,
-          0.9417326563456909
+          0.7893201056360964,
+          0.9401622907675046
         ],
         "exact_agreement": [
-          0.6024999999999999,
-          0.8125
+          0.5897435897435898,
+          0.8023291702555269
         ],
         "p1_undertriage": [
           0,
@@ -727,8 +727,8 @@
           0.17721518987341772
         ],
         "coverage": [
-          0.8461038961038961,
-          0.972972972972973
+          0.8289473684210527,
+          0.9625
         ]
       },
       "confusion": {
@@ -757,8 +757,8 @@
           "P1": 0,
           "P2": 0,
           "P3": 1,
-          "P4": 10,
-          "ABSTAIN": 4
+          "P4": 9,
+          "ABSTAIN": 5
         },
         "INSUFFICIENT": {
           "P1": 0,
@@ -1017,26 +1017,26 @@
         "n_cases": 120,
         "n_evaluable": 120,
         "n_ref_insufficient": 0,
-        "n_covered": 113,
-        "coverage": 0.9416666666666667,
-        "abstention": 0.058333333333333334,
-        "kappa": 0.9181906890364822,
-        "exact_agreement": 0.775,
-        "exact_agreement_covered": 0.8230088495575221,
+        "n_covered": 112,
+        "coverage": 0.9333333333333333,
+        "abstention": 0.06666666666666667,
+        "kappa": 0.9166127152660883,
+        "exact_agreement": 0.7666666666666667,
+        "exact_agreement_covered": 0.8214285714285714,
         "n_ref_p1": 30,
         "p1_undertriage": 0.1,
         "p1_undertriage_count": 3,
         "overtriage": 0.1,
-        "undertriage_any": 0.125
+        "undertriage_any": 0.13333333333333333
       },
       "ci": {
         "kappa": [
-          0.8712620215069465,
-          0.955068178357514
+          0.8676470020908386,
+          0.9535048889789387
         ],
         "exact_agreement": [
-          0.6929807293825114,
-          0.8492063492063492
+          0.6837606837606838,
+          0.8403361344537815
         ],
         "p1_undertriage": [
           0,
@@ -1047,8 +1047,8 @@
           0.1579057017543859
         ],
         "coverage": [
-          0.8937962425649209,
-          0.9765715144230769
+          0.8823529411764706,
+          0.975
         ]
       },
       "confusion": {
@@ -1077,8 +1077,8 @@
           "P1": 0,
           "P2": 0,
           "P3": 3,
-          "P4": 22,
-          "ABSTAIN": 4
+          "P4": 21,
+          "ABSTAIN": 5
         },
         "INSUFFICIENT": {
           "P1": 0,
@@ -1130,12 +1130,12 @@
     },
     "M1_vs_M3_exact": {
       "n": 80,
-      "M1_only_correct": 2,
+      "M1_only_correct": 3,
       "M3_only_correct": 13,
-      "both_correct": 44,
+      "both_correct": 43,
       "neither_correct": 21,
-      "exact_binomial_p": 0.007385253906250002,
-      "chi2_continuity": 6.666666666666667
+      "exact_binomial_p": 0.021270751953125003,
+      "chi2_continuity": 5.0625
     },
     "M1_vs_M3_p1": {
       "n": 20,
@@ -1174,7 +1174,7 @@
     },
     {
       "method": "M3",
-      "kappa": 0.8837871805613742,
+      "kappa": 0.8793650793650793,
       "kappa_pass": true,
       "p1_undertriage": 0.15,
       "p1_pass": false,

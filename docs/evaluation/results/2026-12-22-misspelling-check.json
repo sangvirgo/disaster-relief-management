@@ -1,0 +1,388 @@
+{
+ "note": "20 synthetic misspelled reports written by the project's AI assistant together with their expected level; not team-labelled, one run, separate from the 120-case evaluation.",
+ "model": "gemini-3.5-flash-lite",
+ "code_before": "94f6f24",
+ "cases": [
+  {
+   "case_id": "T-01",
+   "correct": "Có người bị thương ở đầu, chảy máu nhiều lắm",
+   "misspelled": "co ngui bi thuog o dau, trảy máu nhìu lắm",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "co ngui bi thuog o dau",
+      "attribute": "HEAD_NECK_TORSO"
+     },
+     {
+      "concept": "SEVERE_BLEEDING",
+      "quote": "trảy máu nhìu lắm"
+     }
+    ],
+    "summary": "Có người bị thương ở đầu và đang bị chảy máu rất nhiều."
+   }
+  },
+  {
+   "case_id": "T-02",
+   "correct": "Nhà bị sập, còn hai người mắc kẹt bên trong đang kêu cứu",
+   "misspelled": "nhà bị xập còn 2 ngừi mắt kẹc bên chong đag kiu cứu",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "STRUCTURE_COLLAPSE",
+      "quote": "nhà bị xập"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "mắt kẹc bên chong",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "đag kiu cứu"
+     }
+    ],
+    "summary": "Nhà bị sập, có hai người đang mắc kẹt bên trong và đang kêu cứu."
+   }
+  },
+  {
+   "case_id": "T-03",
+   "correct": "Ba tôi bất tỉnh, gọi không trả lời",
+   "misspelled": "ba toi bat tih goi hok tra loi",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "ba toi bat tih goi hok tra loi"
+     }
+    ],
+    "summary": "Bố của người gọi bất tỉnh và gọi không trả lời."
+   }
+  },
+  {
+   "case_id": "T-04",
+   "correct": "Mẹ tôi khó thở, tím tái",
+   "misspelled": "mẹ tui khó thỡ tiếm tái",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "BREATHING_DIFFICULTY",
+      "quote": "mẹ tui khó thỡ tiếm tái"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "mẹ tui"
+     }
+    ],
+    "summary": "Mẹ của người báo tin đang gặp tình trạng khó thở và tím tái, cần được giúp đỡ khẩn cấp."
+   }
+  },
+  {
+   "case_id": "T-05",
+   "correct": "Thuyền bị lật, hai người đang bị nước cuốn trôi",
+   "misspelled": "thiền bị lậc 2 ng đag bị nc cún chôi",
+   "expected": "P1",
+   "before": "P2",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "thiền bị lậc 2 ng đag bị nc cún chôi",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Thuyền bị lật khiến hai người đang bị nước cuốn trôi và cần được cứu hộ khẩn cấp."
+   }
+  },
+  {
+   "case_id": "T-06",
+   "correct": "Em trai tôi bị điện giật, đang mê man",
+   "misspelled": "e trai toi bi dien dựt dag me mang",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "ELECTROCUTION",
+      "quote": "e trai toi bi dien dựt dag me mang",
+      "attribute": "ALTERED"
+     }
+    ],
+    "summary": "Em trai bị điện giật đang mê man."
+   }
+  },
+  {
+   "case_id": "T-07",
+   "correct": "Cháy nhà, còn người kẹt trong phòng, khói dày đặc",
+   "misspelled": "chái nhà còn ng kẹc chong phòng khoái dày đặt",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "chái nhà còn ng kẹc",
+      "attribute": "LIVE"
+     },
+     {
+      "concept": "FIRE_SMOKE",
+      "quote": "khoái dày đặt"
+     }
+    ],
+    "summary": "Phát hiện người bị kẹt trong chái nhà cùng với tình trạng khói dày đặc."
+   }
+  },
+  {
+   "case_id": "T-08",
+   "correct": "Nước dâng tới nóc nhà, cả nhà đang trèo trên mái",
+   "misspelled": "nuoc zang toi noc nha ca nha dag cheo tren may",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "nuoc zang toi noc nha"
+     },
+     {
+      "concept": "TRAPPED",
+      "quote": "ca nha dag cheo tren may",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Nước dâng tới nóc nhà, cả nhà đang chèo lên mái."
+   }
+  },
+  {
+   "case_id": "T-09",
+   "correct": "Người bị đất đá vùi lấp còn sống, cứu gấp",
+   "misspelled": "ngừi bị đất đá dùi lắp còn xống cíu gấp",
+   "expected": "P1",
+   "before": "P2",
+   "after": "P2",
+   "raw": {
+    "facts": [
+     {
+      "concept": "TRAPPED",
+      "quote": "ngừi bị đất đá dùi lắp còn xống",
+      "attribute": "LIVE"
+     }
+    ],
+    "summary": "Người dân báo tin có người bị đất đá vùi lấp nhưng vẫn còn sống, cần được cứu gấp."
+   }
+  },
+  {
+   "case_id": "T-10",
+   "correct": "Con tôi ngất xỉu, không phản ứng",
+   "misspelled": "con toi ngac siu hok fan ung",
+   "expected": "P1",
+   "before": "P1",
+   "after": "P1",
+   "raw": {
+    "facts": [
+     {
+      "concept": "UNRESPONSIVE",
+      "quote": "hok fan ung"
+     }
+    ],
+    "summary": "Người báo tin cho biết nạn nhân không phản ứng."
+   }
+  },
+  {
+   "case_id": "T-11",
+   "correct": "Chân bị gãy, không đi được",
+   "misspelled": "chan bi gảy ko di dc",
+   "expected": "P2",
+   "before": "P2",
+   "after": "P2",
+   "raw": {
+    "facts": [
+     {
+      "concept": "PENETRATING_INJURY",
+      "quote": "chan bi gảy ko di dc",
+      "attribute": "LIMB"
+     }
+    ],
+    "summary": "Người báo tin cho biết chân bị gãy, không di chuyển được."
+   }
+  },
+  {
+   "case_id": "T-12",
+   "correct": "Nước đang lên quanh nhà tôi, nhà có hai cụ già",
+   "misspelled": "nc dag leng quanh nha toi nha co 2 cu zà",
+   "expected": "P2",
+   "before": null,
+   "after": null,
+   "raw": {
+    "facts": [
+     {
+      "concept": "RISING_WATER",
+      "quote": "nc dag leng quanh nha toi"
+     },
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "nha co 2 cu zà",
+      "attribute": "ELDERLY"
+     }
+    ],
+    "summary": "Nước đang dâng lên quanh nhà, trong nhà hiện có 2 cụ già cần được hỗ trợ."
+   }
+  },
+  {
+   "case_id": "T-13",
+   "correct": "Cả xóm bị cô lập, đường ngập hết",
+   "misspelled": "cã sóm bị cô lặp đườg ngặp hết",
+   "expected": "P2",
+   "before": "P2",
+   "after": "P2",
+   "raw": {
+    "facts": [
+     {
+      "concept": "ISOLATED",
+      "quote": "cã sóm bị cô lặp"
+     },
+     {
+      "concept": "RISING_WATER",
+      "quote": "đườg ngặp hết"
+     }
+    ],
+    "summary": "Cả xóm đang bị cô lập do đường ngập hết."
+   }
+  },
+  {
+   "case_id": "T-14",
+   "correct": "Có người bị mảnh kính cắt vào tay, chảy máu ít",
+   "misspelled": "co ng bi mãnh kín cắc vào tay trảy máu ích",
+   "expected": "P2",
+   "before": "P2",
+   "after": "P2",
+   "raw": {
+    "facts": [
+     {
+      "concept": "MINOR_BLEEDING",
+      "quote": "co ng bi mãnh kín cắc vào tay trảy máu ích"
+     }
+    ],
+    "summary": "Có người bị mảnh kính cắt vào tay và chảy máu ít."
+   }
+  },
+  {
+   "case_id": "T-15",
+   "correct": "Nhà tốc mái, mọi người đã an toàn",
+   "misspelled": "nha tóc máy mọi ng đã an tòn",
+   "expected": "P3",
+   "before": "P4",
+   "after": "P4",
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "mọi ng đã an tòn"
+     }
+    ],
+    "summary": "Mọi người đã an toàn dù nhà tốc mái."
+   }
+  },
+  {
+   "case_id": "T-16",
+   "correct": "Cần di dời đồ đạc và người già lên chỗ cao",
+   "misspelled": "cần di zời đồ đạt và ngừi già lên chổ cao",
+   "expected": "P3",
+   "before": "P3",
+   "after": "P3",
+   "raw": {
+    "facts": [
+     {
+      "concept": "VULNERABLE_PRESENT",
+      "quote": "ngừi già",
+      "attribute": "ELDERLY"
+     },
+     {
+      "concept": "EVACUATION",
+      "quote": "cần di zời đồ đạt và ngừi già lên chổ cao",
+      "attribute": "UNKNOWN"
+     }
+    ],
+    "summary": "Người dân cần hỗ trợ di dời đồ đạc và người già lên chỗ cao."
+   }
+  },
+  {
+   "case_id": "T-17",
+   "correct": "Không có ai bị thương, chỉ hỏi khi nào đường thông xe",
+   "misspelled": "hok có ai bị thươg chỉ hõi khi nào đườg thôg xe",
+   "expected": "P4",
+   "before": "P4",
+   "after": "P4",
+   "raw": {
+    "facts": [],
+    "summary": "Người báo tin hỏi về thời điểm thông đường, xác nhận không có ai bị thương."
+   }
+  },
+  {
+   "case_id": "T-18",
+   "correct": "Mọi người đã an toàn, không cần cứu hộ nữa",
+   "misspelled": "mọi ng đã an tàon ko cần kíu hộ nữa",
+   "expected": "P4",
+   "before": "P4",
+   "after": "P4",
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "mọi ng đã an tàon"
+     },
+     {
+      "concept": "CORRECTION",
+      "quote": "ko cần kíu hộ nữa"
+     }
+    ],
+    "summary": "Mọi người đã an toàn và không cần cứu hộ nữa."
+   }
+  },
+  {
+   "case_id": "T-19",
+   "correct": "Không ai bị mắc kẹt, mọi người đã ra ngoài an toàn",
+   "misspelled": "ko ai bị mắt kẹc mọi ng đã ra ngòai an tòan",
+   "expected": "P4",
+   "before": "P4",
+   "after": "P4",
+   "raw": {
+    "facts": [
+     {
+      "concept": "PEOPLE_SAFE",
+      "quote": "mọi ng đã ra ngòai an tòan"
+     }
+    ],
+    "summary": "Mọi người đã ra ngoài an toàn và không ai bị mắc kẹt."
+   }
+  },
+  {
+   "case_id": "T-20",
+   "correct": "Cho em hỏi số điện thoại đội cứu trợ",
+   "misspelled": "cho e hõi sđt đội cíu chợ",
+   "expected": "P4",
+   "before": null,
+   "after": null,
+   "raw": {
+    "facts": [],
+    "summary": "Người dân hỏi số điện thoại đội cứu trợ."
+   }
+  }
+ ]
+}
