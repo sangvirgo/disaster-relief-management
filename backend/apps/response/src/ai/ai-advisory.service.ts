@@ -3,8 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DataSource } from 'typeorm';
-import { aiInputHash, buildAiAssessmentInput } from './ai-risk';
-import { ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
+import { aiInputHash, buildAiAssessmentInput, type AiAssessmentFacts } from './ai-risk';
+import { ADVISORY_PROMPT_VERSION, advisoryPromptVersion, aiAssessmentHash, enqueueAiAdvisory, isAiAdvisoryFresh, loadAssessmentFacts } from './ai-advisory-input';
 import {
   geminiOutcomeForStatus, recordAiAdvisoryResult, recordGeminiAttempt, setAiFallbackConfigured, setGeminiCooldown, type AiAdvisorySource,
 } from '@c48/technical';
@@ -42,6 +42,16 @@ interface AdvisoryJob {
   recentFactUpdate: boolean;
 }
 
+/** An open request with its latest advisory (null columns when it has none). */
+interface OpenRequestRow extends AiAssessmentFacts {
+  open_request_id: string;
+  workCycle: number;
+  advisory_id: string | null;
+  status: string | null;
+  prompt_version: string | null;
+  retry_due: boolean | null;
+}
+
 type ComparisonModel = { provider: AiProvider; model: string };
 type ComparisonSource = 'manual' | 'shadow' | 'benchmark' | 'warmup';
 type Observation = { candidate: ComparisonModel; latencyMs: number; value: Record<string, unknown>; timing?: OllamaTiming };
@@ -53,6 +63,7 @@ type ComparisonInput = { requestId: string; advisoryHash: string; text: string }
 const GEMINI_ADVISORY_OUTPUT_TOKENS = 2048;
 const OLLAMA_COMPARISON_TIMEOUT_MS = 240_000;
 const MAX_QUEUED_COMPARISONS = 500;
+const BACKFILL_BATCH = 10;
 
 function advisoryPrompt(text: string): string {
   return `Dữ kiện SOS:\n${text}`;
@@ -228,35 +239,53 @@ export class AiAdvisoryService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Queue an advisory for every open request without a usable one: never queued (imports, seed data) or only skipped,
-   * a few at a time. Advisory only: a coordinator still reviews every result.
+   * Leaves no open request without an assessment. Every minute, up to ten requests whose latest advisory is missing,
+   * outdated, skipped or failed are queued again. A failed one waits as long as it has already been failing (at least
+   * one minute, at most one hour), so an outage or a bad answer never blocks an SOS for good and never floods the
+   * provider. Advisory only: a coordinator still reviews every result.
    */
   private async backfillOpenRequests(): Promise<void> {
     if (!(await this.providerConfigured())) return;
     try {
       const rows = await this.dataSource.query(
-        `SELECT r.id FROM assistance_request r
-          WHERE r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING') AND r.review_lane='NORMAL'
-            AND NOT EXISTS (
-              SELECT 1 FROM ai_advisory a WHERE a.request_id=r.id AND a.status<>'SKIPPED'
-                AND a.prompt_version=CASE
-                  WHEN r.needs_relief_supplies AND NOT COALESCE(r.needs_rescue,false) THEN $2 ELSE $1
-                END
-            )
-          ORDER BY r.received_at DESC LIMIT 10`, [ADVISORY_PROMPT_VERSION, RELIEF_PROMPT_VERSION],
-      ) as Array<{ id: string }>;
+        `SELECT r.id AS open_request_id,r.work_cycle AS "workCycle",r.incident_category_code AS "incidentCategoryCode",r.description,
+                r.relief_items_text AS "reliefItemsText",r.reporter_declared_danger AS "reporterDeclaredDanger",
+                r.needs_rescue AS "needsRescue",r.needs_relief_supplies AS "needsReliefSupplies",
+                s.people_affected AS "peopleAffected",s.children_count AS "childrenCount",s.elderly_count AS "elderlyCount",
+                a.id AS advisory_id,a.status,a.prompt_version,a.request_version,a.input_hash,
+                a.review_status IS NULL AND COALESCE(a.completed_at,a.created_at)
+                  <= now()-LEAST(interval '1 hour',GREATEST(interval '1 minute',a.completed_at-a.created_at)) AS retry_due
+           FROM assistance_request r JOIN request_subject s ON s.request_id=r.id
+           LEFT JOIN LATERAL (SELECT * FROM ai_advisory WHERE request_id=r.id ORDER BY created_at DESC,id DESC LIMIT 1) a ON true
+          WHERE r.status NOT IN ('RESOLVED','CLOSED','CANCELLED','REJECTED','DUPLICATE','RESOLVING')
+          ORDER BY r.received_at DESC`,
+      ) as OpenRequestRow[];
+      let queued = 0;
       for (const row of rows) {
-        await this.dataSource.transaction(async (manager) => {
-          await enqueueAiAdvisory(manager, row.id);
-          await manager.query(
-            `UPDATE ai_advisory SET status='QUEUED',attempts=0,error_code=NULL,completed_at=NULL,extracted_json=NULL,lease_until=NULL,claim_token=NULL
-              WHERE status='SKIPPED' AND id=(SELECT id FROM ai_advisory WHERE request_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1)`, [row.id],
-          );
-        });
+        if (queued >= BACKFILL_BATCH) break;
+        const current = row.advisory_id !== null && row.prompt_version === advisoryPromptVersion(row)
+          && isAiAdvisoryFresh(row as unknown as Record<string, unknown>, row, row.workCycle);
+        if (current && row.status !== 'SKIPPED' && !(row.status === 'FAILED' && row.retry_due)) continue;
+        try {
+          if (current ? await this.requeue(row.advisory_id!) : await enqueueAiAdvisory(this.dataSource, row.open_request_id)) queued++;
+        } catch {
+          // One bad record must not stop the others.
+          this.logger.warn('AI_ADVISORY_BACKFILL_FAILED', `request:${row.open_request_id}`);
+        }
       }
     } catch {
       this.logger.warn('AI_ADVISORY_BACKFILL_FAILED');
     }
+  }
+
+  private async requeue(advisoryId: string): Promise<boolean> {
+    const rows = await this.dataSource.query(
+      `WITH requeued AS (
+         UPDATE ai_advisory SET status='QUEUED',attempts=0,error_code=NULL,completed_at=NULL,extracted_json=NULL,lease_until=NULL,claim_token=NULL
+          WHERE id=$1 AND status IN ('SKIPPED','FAILED') AND review_status IS NULL RETURNING id
+       ) SELECT id FROM requeued`, [advisoryId],
+    ) as Array<{ id: string }>;
+    return rows.length > 0;
   }
 
   private async providerConfigured(): Promise<boolean> {

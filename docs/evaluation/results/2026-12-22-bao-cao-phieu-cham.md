@@ -2,7 +2,7 @@
 
 ## 1. Kết luận chính
 
-- Trên 80 ca kiểm tra, **chưa phương pháp nào đạt** đồng thời hai ngưỡng đã đăng ký trước: kappa ≥ 0,60 và bỏ sót P1 ≤ 10%.
+- Trên 80 ca kiểm tra, **chưa phương pháp nào đạt** đồng thời hai ngưỡng ghi trong quy trình: kappa ≥ 0,60 và bỏ sót P1 ≤ 10%.
 - M1 (bảng từ khoá theo tầng) tốt nhất trong ba phương pháp chính: kappa 0,82, nhưng vẫn bỏ sót 7/20 ca P1 (35%).
 - M0 và M0-FT (cách cộng điểm cũ) bỏ sót cả 20/20 ca P1.
 - Thay nhãn AI ngày 21/12 bằng nhãn từ ba phiếu **không làm đổi kết luận nào**. Tập ca P1 của hai bộ nhãn giống hệt nhau.
@@ -22,8 +22,36 @@ Người chấm là thành viên nhóm, không phải chuyên gia cấp cứu ho
   - **M0-FT**: gợi ý xử lý nhanh cũ khi không có AI, có mức sàn P2 khi người báo đánh dấu nguy hiểm.
   - **M1**: bảng quyết định theo tầng `tiered-keyword-v1`, bản đã khoá trước khi chấm tập kiểm tra.
   - **M2**: bảng `tiered-v2` chỉ dùng dữ kiện trích bằng từ khoá. Phần này mang tính thăm dò, không nằm trong lần đánh giá chính.
-- Ca phương pháp không trả lời bị tính là sai khi đo khớp mức và là bỏ sót khi đo P1. Kappa chỉ tính trên ca có trả lời, nên phải đọc cùng độ phủ.
-- Khoảng tin cậy (KTC) 95% dùng 2.000 lần lấy mẫu lại theo nhóm tình huống.
+
+### Định nghĩa từng thông số
+
+P1 là khẩn nhất, P4 là nhẹ nhất. "Tham chiếu" là nhãn đa số của ba phiếu.
+
+| Thông số | Cách tính | Mẫu số | Ca không trả lời |
+|---|---|---|---|
+| Độ phủ | Số ca có gợi ý P1–P4 / tổng số ca | 80 | Không được tính là có gợi ý |
+| Bỏ sót P1 | Số ca tham chiếu P1 mà phương pháp không cho P1 / số ca tham chiếu P1 | 20 | **Tính là bỏ sót** |
+| Khớp đúng mức | Số ca gợi ý trùng tham chiếu / tổng số ca | 80 | **Tính là sai** |
+| Xếp cao hơn | Số ca gợi ý khẩn hơn tham chiếu / tổng số ca | 80 | Không tính là xếp cao hơn |
+| Kappa có trọng số | 1 − (bất đồng quan sát / bất đồng dự kiến do ngẫu nhiên), trọng số bằng bình phương số mức lệch | Số ca có trả lời | **Bị loại khỏi phép tính** |
+
+Kappa loại các ca không trả lời, nên kappa cao không đồng nghĩa với an toàn. Phải đọc cùng độ phủ và bỏ sót P1.
+
+**Ngưỡng.** Kappa ≥ 0,60 và bỏ sót P1 ≤ 10%, phải đạt cả hai trên tập kiểm tra. Đây là ngưỡng nhóm tự đặt cho thử nghiệm, không phải tiêu chuẩn của ngành cứu hộ. Độ phủ không có ngưỡng.
+
+**Khoảng tin cậy (KTC) 95%.** Lấy mẫu lại có hoàn lại 2.000 lần theo nhóm tình huống, để các cách diễn đạt của cùng một ca luôn đi cùng nhau, rồi lấy phân vị 2,5% và 97,5%. Khoảng này phản ánh sai số do cỡ mẫu, không phản ánh sai lệch do cách soạn tình huống hay cách chấm.
+
+### Tính tay kappa của M1
+
+M1 trả lời 58/80 ca kiểm tra. Từ bảng đối chiếu ở mục 5:
+
+- Tham chiếu của 58 ca: P1 = 17, P2 = 20, P3 = 14, P4 = 7.
+- M1 gợi ý: P1 = 19, P2 = 15, P3 = 17, P4 = 7.
+- Bất đồng quan sát = tổng (số ca × bình phương số mức lệch) = 2×1 + 2×4 + 5×1 + 2×1 + 1×4 = **21**.
+- Bất đồng dự kiến = tổng (tham chiếu × gợi ý × bình phương số mức lệch) / 58 = 6.870 / 58 = **118,45**.
+- κ = 1 − 21 / 118,45 = **0,823**.
+
+Công thức gốc chia mỗi trọng số cho (4 − 1)² = 9. Hệ số này có ở cả tử và mẫu nên triệt tiêu.
 
 ## 4. Mức đồng thuận giữa ba phiếu
 
@@ -67,6 +95,19 @@ Phiếu 2 chấm khẩn hơn ở 8 ca, phiếu 3 chấm nhẹ hơn ở 4 ca.
 | M0 | 0,239 [−0,02; 0,66] | 20/20 = 100% | 30,0% | 20,0% | 3,8% | Không |
 | M0-FT | 0,521 [0,43; 0,59] | 20/20 = 100% | 87,5% | 31,3% | 15,0% | Không |
 | **M1** | **0,823** [0,64; 0,93] | **7/20 = 35%** [15%; 60%] | 72,5% | 57,5% | 7,5% | Không (trượt P1) |
+
+Số ca tương ứng:
+
+| Phương pháp | Có trả lời | Đúng mức | Xếp cao hơn | Xếp thấp hơn | Không trả lời | Tổng |
+|---|---:|---:|---:|---:|---:|---:|
+| M0 | 24 | 16 | 3 | 5 | 56 | 80 |
+| M0-FT | 70 | 25 | 12 | 33 | 10 | 80 |
+| M1 | 58 | 46 | 6 | 6 | 22 | 80 |
+
+- Tính riêng ca có trả lời, M1 đúng 46/58 (79,3%). Tính cả 80 ca là 57,5%.
+- 7 ca P1 mà M1 bỏ sót gồm 2 ca xếp P2, 2 ca xếp P3 và 3 ca không trả lời. Cận dưới của KTC là 14,8%, vẫn cao hơn ngưỡng 10%.
+- KTC kappa của M0 chứa 0, nên chưa đủ căn cứ để nói M0 tốt hơn ngẫu nhiên.
+- M0 và M0-FT sót 20/20 ca nên cách lấy mẫu lại luôn cho 100%. Điều này không có nghĩa là không có sai số: theo khoảng Clopper–Pearson, nếu coi 20 ca là độc lập, cận dưới là 83,2%.
 
 M1 trên tập kiểm tra (hàng là tham chiếu, cột là gợi ý của M1):
 
@@ -115,7 +156,9 @@ Hai bộ nhãn tham chiếu giống nhau ở 114/120 ca (95%). Sáu ca khác:
 - Người chấm là thành viên nhóm phát triển, không phải chuyên gia. Cần chuyên gia gán nhãn trước khi dùng thật.
 - Tình huống do nhóm tự soạn. Tập kiểm tra chỉ có 20 ca P1, nên một ca làm tỉ lệ bỏ sót đổi 5 điểm phần trăm.
 - Tập kiểm tra đã được dùng ngày 21/12. Lần này chấm lại cùng phương pháp bằng nhãn khác, không phải một lần kiểm tra trên dữ liệu mới.
-- Gemini kết hợp bảng `tiered-v2`, tức luồng AI chính của ứng dụng, **chưa được đo**. Không suy ra độ chính xác của ứng dụng từ báo cáo này.
+- Nhóm ghi ngưỡng và cách tính trong `../priority-protocol.md`. Tệp này và kết quả lượt 21/12 nằm trong cùng một commit (`50923dc`), nên lịch sử git không tự chứng minh ngưỡng có trước kết quả.
+- M1 được viết theo cùng bộ tiêu chí mà người chấm dùng, điều này có lợi cho M1 khi so với M0.
+- Gemini kết hợp bảng `tiered-v2`, tức luồng AI chính của ứng dụng, **chưa được đo** vì script đánh giá chỉ chạy các phương pháp không gọi AI. Không suy ra độ chính xác của ứng dụng từ báo cáo này.
 
 ## 8. Việc tiếp theo
 

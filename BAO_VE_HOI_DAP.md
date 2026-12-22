@@ -134,13 +134,31 @@ Mở SOS Đà Nẵng `NHAPDN0001`. Chỉ vào gợi ý **P2** và căn cứ “C
 
 **Nhãn chuẩn lấy ở đâu?** Trong `backend/apps/response/scripts/eval-priority.ts`, `reference()` lấy đa số của ba người chấm, dùng quy tắc trung vị khi không có đa số. `weightedKappa()` tính κ có trọng số. `fleissKappa()` đo đồng thuận nhiều người không trọng số. `bootstrap()` lấy mẫu có hoàn lại 2.000 lần theo nhóm tình huống để các cách diễn đạt cùng một ca đi cùng nhau, từ đó tính khoảng tin cậy 95%.
 
-**McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. Với M1 và M0, 34 ca chỉ M1 đúng mức và 4 ca chỉ M0 đúng. `mcnemar()` kiểm tra chênh lệch này. Thắng khi so cặp vẫn có thể trượt ngưỡng an toàn.
+**Các số trên Grafana lấy từ đâu?** 120 tình huống tự soạn, ba thành viên nhóm chấm nhãn P1–P4, nhãn đa số làm tham chiếu. Script cho M0, M0-FT, M1 xử lý cùng các ca đó rồi so với tham chiếu. Kết quả chính tính trên 80 ca kiểm tra, trong đó 20 ca là P1. Đây là điểm của luật cũ và bảng từ khóa, **không phải của Gemini**.
 
-**Ai chấm nhãn, vì sao không phải chuyên gia?** Ba thành viên nhóm chấm đủ 120 ca theo tiêu chí P1–P4 trong `priority-protocol.md`. κ có trọng số trung bình theo cặp khoảng 0,97, ba phiếu giống nhau ở 108/120 ca. Đây là thử nghiệm ban đầu nên mức đồng thuận này không thay cho nhãn của chuyên gia cấp cứu hoặc cứu hộ. Lượt thử ngày 21/12 dùng ba AI chấm, được giữ lại để đối chiếu và cho cùng kết luận.
+| 80 ca kiểm tra | M0 | M0-FT | M1 |
+|---|---:|---:|---:|
+| Có trả lời (độ phủ) | 24 (30,0%) | 70 (87,5%) | 58 (72,5%) |
+| Đúng mức / 80 | 16 (20,0%) | 25 (31,3%) | 46 (57,5%) |
+| Bỏ sót P1 / 20 | 20 (100%) | 20 (100%) | 7 (35%) |
+| κ trên ca có trả lời | 0,239 | 0,521 | 0,823 |
+| KTC 95% của κ | −0,02 đến 0,66 | 0,43 đến 0,59 | 0,64 đến 0,93 |
 
-**Vì sao chưa phương pháp nào đạt?** Trên 80 ca kiểm tra, cần đồng thời κ ≥ 0,60 và bỏ sót P1 ≤ 10%. M0 và M0-FT đạt 0,239 và 0,521, đều bỏ sót 20/20 P1. M1 đạt 0,823 nhưng bỏ sót 7/20 (35%). Chỉ một ca đã tương ứng 5 điểm phần trăm.
+**Vì sao M1 có κ 0,823 mà vẫn không đạt?** κ chỉ tính trên 58 ca M1 có trả lời. Bỏ sót P1 tính trên cả 20 ca P1, kể cả ca không trả lời. M1 xếp nhầm 4 ca P1 xuống P2 hoặc P3 và không trả lời 3 ca, nên sót 7/20. κ cao không chứng minh an toàn.
 
-**Có thể suy ra độ chính xác thực tế từ M0 không?** M0 là cách cộng điểm cũ, bỏ sót 20/20 ca P1 tham chiếu trong tập kiểm tra. Kết quả đó không đo phiên bản đang dùng. M1 là bảng từ khóa dự phòng. Chưa đánh giá kết hợp Gemini với bảng mới bằng nhãn chuyên gia.
+**Tính tay κ của M1.** Tham chiếu của 58 ca là 17, 20, 14, 7 (P1 đến P4). M1 gợi ý 19, 15, 17, 7. Tổng bình phương độ lệch quan sát là 2×1 + 2×4 + 5×1 + 2×1 + 1×4 = 21. Giá trị dự kiến do ngẫu nhiên là 6.870/58 ≈ 118,45. κ = 1 − 21/118,45 ≈ 0,823. Hệ số 1/9 của trọng số có ở cả tử và mẫu nên triệt tiêu.
+
+**Ngưỡng 0,60 và 10% từ đâu ra?** Nhóm tự đặt cho thử nghiệm và ghi trong `priority-protocol.md`, không phải tiêu chuẩn của ngành cứu hộ. Phải đạt cả hai. Không nói đây là "chuẩn quốc tế". Quy trình và kết quả lượt đầu nằm cùng một commit, nên nếu bị hỏi thì nói rõ git không tự chứng minh ngưỡng có trước.
+
+**Khoảng tin cậy 95% đọc thế nào?** Đó là khoảng sai số do chỉ có 80 ca. Với M1, bỏ sót P1 là 35%, KTC từ 15% đến 60%. Cận dưới vẫn trên 10%, nên kết luận "chưa đạt" không phụ thuộc vào vài ca may rủi. KTC κ của M0 chứa 0, nên chưa đủ căn cứ để nói M0 tốt hơn ngẫu nhiên.
+
+**McNemar trả lời gì?** Trên cùng các ca, đếm hai hướng chỉ một phương pháp đúng. M1 so với M0: 34 ca chỉ M1 đúng, 4 ca chỉ M0 đúng (p ≈ 6·10⁻⁷). M1 so với M0-FT: 29 và 8 ca (p ≈ 0,0008). M1 tốt hơn luật cũ trên bộ ca này nhưng vẫn trượt ngưỡng an toàn.
+
+**Ai chấm nhãn, vì sao không phải chuyên gia?** Ba thành viên nhóm chấm đủ 120 ca theo tiêu chí P1–P4 trong `priority-protocol.md`. Trên cả 120 ca, κ có trọng số trung bình theo cặp là 0,973, ba phiếu giống nhau ở 108 ca. Riêng 80 ca kiểm tra là 0,967 và 71 ca. Đồng thuận cao chỉ cho thấy ba phiếu hiểu tiêu chí giống nhau, không thay cho nhãn của chuyên gia cấp cứu hoặc cứu hộ. Lượt 21/12 dùng ba AI chấm, được giữ lại để đối chiếu và cho cùng kết luận.
+
+**Vì sao chưa đo Gemini kết hợp bảng luật?** Script đánh giá chỉ chạy các phương pháp không gọi AI để ai chạy lại cũng ra đúng số cũ. Đo Gemini cần gửi các ca này qua API và nên dùng thêm bộ ca mới, vì bộ hiện tại đã được xem khi phân tích lỗi. Không suy ra độ chính xác của ứng dụng từ bảng này. M0 là cách cộng điểm cũ, M1 là bảng từ khóa dự phòng.
+
+**Gemini lỗi thì SOS có bị bỏ quên không?** Không. SOS vào hàng đợi AI ngay khi gửi. Mỗi phút hệ thống quét các SOS đang mở. SOS chưa có đánh giá, có đánh giá đã cũ, bị bỏ qua hoặc bị lỗi được gửi lại, tối đa 10 SOS mỗi phút. Lượt lỗi được thử lại sau khoảng 1 phút, rồi giãn dần đến tối đa 1 giờ một lần, cho tới khi có kết quả hoặc SOS kết thúc. Trong lúc chờ, luật từ khóa vẫn đưa gợi ý và điều phối viên vẫn xác minh được. Khi hết hạn mức gọi trong ngày, SOS nằm chờ sang ngày sau.
 
 **Kiểm tra ở đâu?** Grafana → bảng AI → hàng ⑥ → tập test. Trong `docs/evaluation/`, xem `priority-protocol.md`, `priority-cases.json`, `phieu-cham/`, `labels/human-1.csv`, `human-2.csv`, `human-3.csv`. Mở `results/2026-12-22-bao-cao-phieu-cham.md` và `results/2026-12-22-results.json`. Lượt AI chấm trước đó nằm ở các tệp `results/2026-12-21-*`.
 

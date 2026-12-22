@@ -27,6 +27,37 @@ describe('AI advisory worker lifecycle', () => {
     delete process.env.GEMINI_MAX_RETRIES;
     delete process.env.GEMINI_DAILY_CALL_LIMIT;
   });
+  it('queues every open SOS again unless its latest assessment is usable, running or still waiting to be retried', async () => {
+    process.env.GEMINI_API_KEY = 'unit-test';
+    const facts = { incidentCategoryCode: 'FLOOD', description: 'Có 4 người cần hỗ trợ.' };
+    const row = (id: string, status: string | null, extra: object = {}) => ({ ...facts, open_request_id: id, workCycle: 1,
+      advisory_id: status && `advisory-${id}`, status, prompt_version: 'v33', request_version: 1, input_hash: aiAssessmentHash(facts, 1, 1), retry_due: true, ...extra });
+    const open = [row('done', 'COMPLETED'), row('running', 'PROCESSING'), row('waiting', 'FAILED', { retry_due: false }),
+      row('failed', 'FAILED'), row('skipped', 'SKIPPED'), row('none', null), row('changed', 'COMPLETED', { description: 'Có 5 người.' }),
+      row('broken', null), row('old-prompt', 'FAILED', { prompt_version: 'v32' })];
+    const touched: string[] = [];
+    const query = jest.fn(async (sql: string, parameters: unknown[] = []) => {
+      if (sql.includes('open_request_id')) return open;
+      if (sql.includes('FROM assistance_request r JOIN')) {
+        if (parameters[0] === 'broken') throw new Error('bad record');
+        return [{ ...facts, version: 1, workCycle: 1 }];
+      }
+      touched.push(String(parameters[0]));
+      return [{ id: 'queued' }];
+    });
+    await new AiAdvisoryService({ query } as unknown as DataSource)['backfillOpenRequests']();
+    expect(touched).toEqual(['advisory-failed', 'advisory-skipped', 'none', 'changed', 'old-prompt']);
+    expect(String(query.mock.calls[0]?.[0])).not.toContain('review_lane');
+  });
+  it('does not let SOS that need no new job use up the batch', async () => {
+    process.env.GEMINI_API_KEY = 'unit-test';
+    const open = Array.from({ length: 25 }, (_, index) => ({ open_request_id: `r${index}`, workCycle: 1, advisory_id: null }));
+    let inserts = 0;
+    const query = jest.fn(async (sql: string) => sql.includes('open_request_id') ? open
+      : sql.includes('INSERT') ? (++inserts > 12 ? [{ id: 'new' }] : []) : [{ version: 1, workCycle: 1 }]);
+    await new AiAdvisoryService({ query } as unknown as DataSource)['backfillOpenRequests']();
+    expect(inserts).toBe(22);
+  });
   it('accepts only quoted report fragments and derives the tier locally', async () => {
     process.env.GEMINI_API_KEY = 'unit-test';
     const fetch = jest.spyOn(globalThis,'fetch').mockResolvedValue(Response.json({candidates:[{content:{parts:[{text:JSON.stringify({

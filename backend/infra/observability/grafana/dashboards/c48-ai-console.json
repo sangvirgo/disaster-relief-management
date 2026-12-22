@@ -2286,7 +2286,7 @@
       "id": 41,
       "type": "stat",
       "title": "Bỏ sót P1 · tập test (đạt khi ≤ 10%)",
-      "description": "Tỉ lệ ca tham chiếu P1 mà phương pháp xếp P2–P4 hoặc không đề xuất, lượt mới nhất. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Số ca tham chiếu P1 mà phương pháp xếp P2–P4 hoặc không đề xuất, chia cho 20 ca tham chiếu P1 của tập test. Càng thấp càng tốt. Ngưỡng 10% do nhóm tự đặt. M0, M0-FT và M1 đều không gọi AI; Gemini kết hợp bảng luật chưa được đo. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2350,7 +2350,7 @@
       "id": 42,
       "type": "stat",
       "title": "Kappa có trọng số · tập test (đạt khi ≥ 0,6)",
-      "description": "Kappa bậc hai so với nhãn đa số của người chấm, tính trên các ca có đề xuất. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Mức khớp với nhãn đa số sau khi trừ phần khớp ngẫu nhiên; lệch càng nhiều mức bị phạt càng nặng (bình phương số mức lệch). 1 là khớp hoàn toàn, 0 là ngang ngẫu nhiên. Chỉ tính ca có đề xuất, nên phải đọc cùng độ phủ và bỏ sót P1. Ngưỡng 0,6 do nhóm tự đặt. M0, M0-FT và M1 đều không gọi AI; Gemini kết hợp bảng luật chưa được đo. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2414,7 +2414,7 @@
       "id": 43,
       "type": "stat",
       "title": "Độ phủ · tập test",
-      "description": "Tỉ lệ ca phương pháp đưa ra mức ưu tiên (không từ chối đề xuất). Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Số ca phương pháp đưa ra được mức P1–P4, chia cho 80 ca của tập test. Không có ngưỡng đạt. M0, M0-FT và M1 đều không gọi AI; Gemini kết hợp bảng luật chưa được đo. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"
@@ -2474,7 +2474,7 @@
       "id": 44,
       "type": "table",
       "title": "Đánh giá phân loại ưu tiên · lượt mới nhất (người chấm: thành viên nhóm)",
-      "description": "Mỗi dòng là một phương pháp trên một tập. CI là khoảng tin cậy 95% bootstrap theo nhóm diễn đạt. Cột “Người chấm” cho biết nhãn tham chiếu đến từ AI hay thành viên nhóm. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
+      "description": "Mỗi dòng là một phương pháp trên một tập. CI là khoảng tin cậy 95%, lấy mẫu lại 2.000 lần theo nhóm diễn đạt. Khớp đúng mức, bỏ sót P1 và xếp cao hơn tính trên mọi ca, ca không đề xuất không được coi là đúng; kappa chỉ tính ca có đề xuất. Dòng độ đồng thuận so ba người chấm với nhau, không so với máy. Cột “Người chấm” cho biết nhãn tham chiếu đến từ AI hay thành viên nhóm. Người chấm tham chiếu là 3 thành viên trong nhóm, không phải chuyên gia cứu hộ. Bộ 120 tình huống tự soạn; không dùng để kết luận về thực tế cứu hộ.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "c48-ai-comparisons"

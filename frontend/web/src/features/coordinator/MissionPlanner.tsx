@@ -575,14 +575,15 @@ function QuickSosReview({
   }, [id]);
   const aiStatus = detail?.ai_priority_advisory?.status ?? detail?.ai_advisory?.status;
   const aiPending = aiStatus === 'QUEUED' || aiStatus === 'PROCESSING';
-  // Pick up the result while the assessment is running.
+  // Pick up the result while the assessment is running; the server also resends failed or outdated ones by itself.
+  const aiAwaited = aiPending || aiStatus === 'FAILED' || aiStatus === 'STALE' || aiStatus === 'SKIPPED';
   useEffect(() => {
-    if (!aiPending) return;
+    if (!aiAwaited) return;
     const timer = window.setInterval(() => {
       api<Detail>('response', '/requests/' + id).then(setDetail).catch(() => undefined);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [aiPending, id]);
+  }, [aiAwaited, id]);
   async function requestAi() {
     if (!detail) return;
     setBusy(true);
@@ -679,7 +680,7 @@ function QuickSosReview({
                 <AdvisoryEvidence reasons={ai.reasons} evidence={detail.ai_advisory?.extracted_json} />
                 <p className="muted"><small>AI có thể thiếu hoặc sai chi tiết. Đối chiếu trước khi quyết định.</small></p>
               </> : <>
-                <p className="muted" role="status">{aiPending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.' : 'Chưa có đánh giá AI dùng được cho SOS này.'}</p>
+                <p className="muted" role="status">{aiPending ? 'AI đang đánh giá, kết quả tự cập nhật sau ít phút.' : aiStatus === 'FAILED' ? 'Lượt đánh giá vừa rồi bị lỗi. Hệ thống sẽ tự gửi lại.' : 'Chưa có đánh giá AI dùng được cho SOS này.'}</p>
                 {!aiPending && aiStatus !== 'COMPLETED' && <button type="button" className="button secondary small" disabled={busy} onClick={() => void requestAi()}>
                   {aiStatus === 'FAILED' ? 'Gửi lại cho AI đánh giá' : 'Yêu cầu AI đánh giá'}
                 </button>}
