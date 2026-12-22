@@ -5,7 +5,7 @@ import { LIST_PAGE_SIZE, useCursorNav } from '../../api/useCursorNav';
 import { ListNav } from '../../components/ui/Pager';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable';
 import { timeLabel } from '../../i18n/labels';
-import { formatQuantity } from '../../i18n/quantity';
+import { formatDailyConsumption, formatQuantity } from '../../i18n/quantity';
 import { sourceReasonLabels, type ReplenishmentPlan, type SupplyGap } from './supplyModel';
 
 export type Approval = { gap: SupplyGap; transfer_code: string | null; drive_id: string | null };
@@ -35,7 +35,7 @@ function decimal(units: bigint, scale: number): string {
   return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
-export function ReplenishmentDetails({ gap }: { gap: SupplyGap }) {
+export function ReplenishmentDetails({ gap, unit }: { gap: SupplyGap; unit: string }) {
   const [cursorToken, setCursor, prev, page] = useCursorNav<string>('');
   const cursor = Number(cursorToken);
   const p = gap.plan;
@@ -54,9 +54,21 @@ export function ReplenishmentDetails({ gap }: { gap: SupplyGap }) {
   ];
   const list = p.candidates.slice(cursor, cursor + LIST_PAGE_SIZE);
   const rules = p.parameters;
+  const withUnit = (value: string) => value === '—' ? value : `${value} ${unit || '(chưa rõ đơn vị)'}`;
   return <>
     {p.approved && <p>Đã duyệt {proposalText(p)}</p>}
-    <h3>Bảng 3 bên</h3>
+    <section className="supply-consumption" aria-label="Tiêu thụ và dự trữ tại kho nhận">
+      <dl>
+        <div><dt>Tiêu thụ ròng trong {rules.history_days} ngày</dt><dd>{withUnit(qty(p.amc_total))}</dd></div>
+        <div><dt>Trung bình mỗi ngày</dt><dd>{withUnit(formatDailyConsumption(p.amc_total, rules.history_days))}</dd></div>
+        <div><dt>Tồn tối thiểu ({rules.min_days} ngày)</dt><dd>{withUnit(qty(p.min))}</dd></div>
+        <div><dt>Tồn mục tiêu ({rules.max_days} ngày)</dt><dd>{withUnit(qty(p.max))}</dd></div>
+      </dl>
+      <p>{p.has_history
+        ? 'Tiêu thụ ròng là lượng hàng đã xuất cứu trợ trừ lượng nhận trả trong kỳ. Không tính điều chuyển giữa các kho.'
+        : 'Kho chưa có tiêu thụ ròng dương trong kỳ. Hệ thống áp dụng mức dự trữ tối thiểu mặc định của mặt hàng.'}</p>
+    </section>
+    <h3>Bảng 3 bên{unit && ` (đơn vị tính: ${unit})`}</h3>
     <div className="operations-table-scroll">
       <ResponsiveTable compact={[0, 1, 2, 3]} className="operations-record-table">
         <thead><tr><th>Nội dung</th><th>Kho nhận</th><th>Kho nguồn đề xuất{source ? ` · ${source.name}` : ''}</th><th>Quyên góp</th></tr></thead>
@@ -67,7 +79,7 @@ export function ReplenishmentDetails({ gap }: { gap: SupplyGap }) {
     <dl className="supply-facts">
       <div><dt>Hàng đang về</dt><dd>{qty(p.pledges)} quyên góp + {qty(p.transfers)} điều chuyển = {qty(p.incoming)}</dd></div>
       <div><dt>Vị thế tồn kho</dt><dd>{qty(p.available)} khả dụng + {qty(p.incoming)} đang về = {qty(p.stock_position)}</dd></div>
-      <div><dt>Tiêu thụ ròng</dt><dd>{qty(p.amc_total)} trong {rules.history_days} ngày{p.has_history ? '' : ' · Chưa có lịch sử tiêu thụ'}</dd></div>
+      <div><dt>Cơ sở tính dự trữ mỗi ngày</dt><dd>{qty(p.amc_total)} ÷ {rules.history_days} ngày × {qty(p.factor)} (hệ số mùa)</dd></div>
       <div><dt>Hệ số mùa lũ áp dụng</dt><dd>{qty(p.factor)} · {p.in_season ? 'Đang hoặc sắp vào mùa lũ' : 'Ngoài mùa lũ'} · Tham số {qty(rules.season_factor)}</dd></div>
       <div><dt>Tồn tối thiểu</dt><dd>{qty(p.min)} · Lấy mức cao hơn giữa dự trữ mặc định và nhu cầu {rules.min_days} ngày</dd></div>
       <div><dt>Tồn tối đa</dt><dd>{qty(p.max)} · Nhu cầu {rules.max_days} ngày, ít nhất bằng tồn tối thiểu</dd></div>

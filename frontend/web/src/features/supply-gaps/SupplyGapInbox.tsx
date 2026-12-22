@@ -33,6 +33,9 @@ type Refs = {
 };
 
 const shortId = (id: string) => `…${id.slice(-8)}`;
+const fallbackUnits: Record<string, string> = {
+  CAI: 'cái', CHAI: 'chai', GOI: 'gói', KG: 'kg', LIT: 'lít', THUNG: 'thùng',
+};
 const quantityText = (value: unknown, unit: string) => `${formatQuantity(value)} ${unit || '(chưa rõ đơn vị)'}`;
 
 /** Manager inbox for supply gap suggestions. Accept and dismiss are shown only to OPERATIONS_MANAGER. */
@@ -142,7 +145,8 @@ export function SupplyGapInbox({ user }: { user: Me }) {
     setNotice('');
   }
 
-  const unitFor = (gap: SupplyGap) => refs.unitByItem.get(gap.item_id) || '';
+  const unitFor = (gap: SupplyGap) => refs.unitByItem.get(gap.item_id) ||
+    itemUnitName(gap.item_id, fallbackUnits[gap.unit_code]);
   const campaignName = (id: string) => refs.campaigns.get(id) || `Chiến dịch mã ${shortId(id)}`;
   const dismissSpec = (gap: SupplyGap): CommandSpec => ({
     title: 'Bỏ qua đề xuất',
@@ -214,7 +218,7 @@ export function SupplyGapInbox({ user }: { user: Me }) {
           {detailNotice && <p className="notice" role="status">{detailNotice}</p>}
           {detail && <div className="supply-detail">
             <SeverityBadge severity={detail.severity} />
-            <ReplenishmentDetails key={`${detail.id}:${detail.version}`} gap={detail} />
+            <ReplenishmentDetails key={`${detail.id}:${detail.version}`} gap={detail} unit={unitFor(detail)} />
             {detail.transfer_id && <p><a href={`?workspace=operations&page=transfers${approval?.transfer_code ? `&q=${encodeURIComponent(approval.transfer_code)}` : ''}`}>
               {approval?.transfer_code ? `Phiếu điều chuyển ${approval.transfer_code}` : 'Xem điều chuyển kho'}
             </a></p>}

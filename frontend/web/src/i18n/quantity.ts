@@ -19,6 +19,18 @@ export function formatQuantity(value: unknown): string {
   return negative && formatted !== '0' ? `-${formatted}` : formatted;
 }
 
+/** Display-only daily average. Replenishment thresholds use the unrounded server values. */
+export function formatDailyConsumption(total: string, days: number): string {
+  if (!/^\d+(?:\.\d+)?$/.test(total) || !Number.isSafeInteger(days) || days < 1) return '—';
+  const [whole, fraction = ''] = total.split('.');
+  const numerator = BigInt(whole + fraction) * 1000n;
+  const denominator = BigInt(days) * 10n ** BigInt(fraction.length);
+  if (numerator > 0n && numerator < denominator) return '< 0,001';
+  const rounded = (numerator + denominator / 2n) / denominator;
+  const value = formatQuantity(`${rounded / 1000n}.${String(rounded % 1000n).padStart(3, '0')}`);
+  return numerator % denominator === 0n ? value : `≈ ${value}`;
+}
+
 export function quantityFitsScale(value: string, scale: number): boolean {
   return /^\d+(?:\.\d+)?$/.test(value) && Number.isInteger(scale) && scale >= 0 &&
     (value.split('.')[1]?.replace(/0+$/, '').length || 0) <= scale;

@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatQuantity, quantityInput, quantityFitsScale, remainingQuantity } from '../src/i18n/quantity.ts';
+import { formatDailyConsumption, formatQuantity, quantityInput, quantityFitsScale, remainingQuantity } from '../src/i18n/quantity.ts';
 import { itemUnitName } from '../src/i18n/units.ts';
+
+test('daily consumption preserves API decimals and marks rounded averages', () => {
+  assert.equal(formatDailyConsumption('400.000', 30), '≈ 13,333');
+  assert.equal(formatDailyConsumption('20', 30), '≈ 0,667');
+  assert.equal(formatDailyConsumption('10.500', 7), '1,5');
+  assert.equal(formatDailyConsumption('0.001', 30), '< 0,001');
+  assert.equal(formatDailyConsumption('0.000', 30), '0');
+  assert.equal(formatDailyConsumption('400', 0), '—');
+});
 
 test('API padding does not turn nineteen pieces into nineteen thousand in display or inputs', () => {
   assert.equal(formatQuantity('19.000'), '19');

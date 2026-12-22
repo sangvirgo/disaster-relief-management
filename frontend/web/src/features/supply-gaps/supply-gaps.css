@@ -96,6 +96,38 @@
   color: var(--color-text-secondary);
 }
 
+.supply-consumption {
+  margin: 14px 0 20px;
+  padding: 14px 16px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.supply-consumption dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.supply-consumption dt, .supply-consumption p {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.supply-consumption dd {
+  margin: 4px 0 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.supply-consumption p { margin: 12px 0 0; }
+@media (max-width: 900px) {
+  .supply-consumption dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .supply-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
