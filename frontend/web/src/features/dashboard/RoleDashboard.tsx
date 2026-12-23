@@ -1,4 +1,5 @@
 import { ReportActions } from '../reports/ReportActions';
+import { accountDetails, operationsDetails, responseDetails, weekDetails, withDetails, type Details, type Load } from '../reports/dashboardDetails';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import { label, requestStatusLabel, timeLabel } from '../../i18n/labels';
@@ -110,11 +111,13 @@ function chartRows({ counts, order }: Chart) {
     .filter(([, count]) => order || count > 0);
 }
 
-function ChartReport({ title, updated, charts }: {title:string; updated:string; charts:(Chart & {unit:string})[]}) {
+const loadPage: Load = (service, path) => api(service, path);
+
+function ChartReport({ title, updated, charts, details }: {title:string; updated:string; charts:(Chart & {unit:string})[]; details:() => Promise<Details>}) {
   return <>
-    <ReportActions disabled={!charts.length} build={() => ({
+    <ReportActions disabled={!charts.length} build={async () => ({
       title, subtitle: 'Cập nhật lúc ' + timeLabel(updated),
-      note: 'Số in đậm là tổng của từng nhóm. Không cộng các nhóm với nhau.',
+      ...withDetails('Số in đậm là tổng của từng nhóm. Không cộng các nhóm với nhau.', await details()),
       headers: ['Nhóm chỉ số', 'Phân loại', 'Đơn vị tính', 'Số lượng'],
       grouped: true,
       numericColumns: [3],
@@ -171,8 +174,9 @@ function WeekSummaryPanel() {
   const snapshot = useSnapshot<WeekSummary>('response', `/reports/summary?${weekWindow}`);
   const { data } = snapshot;
   return <Panel title="SOS trong 7 ngày qua" onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-    {data && <ReportActions build={() => ({
+    {data && <ReportActions build={async () => ({
       title: 'Báo cáo SOS trong 7 ngày',
+      ...withDetails('', await weekDetails(loadPage, weekWindow)),
       subtitle: 'Kỳ báo cáo từ ' + ['from', 'to'].map(key => timeLabel(new URLSearchParams(weekWindow).get(key)!)).join(' đến '),
       headers: ['Chỉ số', 'Số lượng'],
       numericColumns: [1],
@@ -198,7 +202,7 @@ function ResponseOverviewPanels({ view, compact = false, systemWide = false }: {
   const { data } = snapshot;
   const missions = sum(data?.missions.active_by_status);
   if (view === 'report') return <><Panel title="Báo cáo ứng cứu" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-    {data && <ChartReport title="Báo cáo ứng cứu" updated={data.generated_at} charts={[
+    {data && <ChartReport title="Báo cáo ứng cứu" updated={data.generated_at} details={() => responseDetails(loadPage, systemWide)} charts={[
       { title: systemWide ? 'SOS mở toàn hệ thống theo trạng thái' : 'SOS mở trong phạm vi được cấp quyền', unit: 'SOS', counts: data.requests.open_by_status, labelFor: requestStatusLabel },
       { title: 'Mức ưu tiên đã quyết định', unit: 'SOS', counts: data.requests.open_by_priority, order: ['P1', 'P2', 'P3', 'P4'] },
       { title: 'Loại sự cố', unit: 'SOS', counts: data.requests.open_by_category },
@@ -235,7 +239,7 @@ function AdminPanels({ view }: { view: 'overview' | 'report' }) {
   const { data } = snapshot;
   if (view === 'report') return <>
     <Panel title="Tài khoản" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-      {data && <ChartReport title="Báo cáo tài khoản" updated={data.generated_at} charts={[
+      {data && <ChartReport title="Báo cáo tài khoản" updated={data.generated_at} details={() => accountDetails(loadPage)} charts={[
         { title: 'Tài khoản theo trạng thái', unit: 'Tài khoản', counts: data.users.by_status },
         { title: 'Người dùng đang hoạt động theo vai trò', unit: 'Lượt vai trò', counts: data.active_users_by_role, labelFor: (code) => roleLabels[code] || label(code) },
       ]} />}
@@ -288,7 +292,8 @@ function OperationsPanels({ view, manages, managesSystem, reviews }: { view: 'ov
   const { data } = snapshot;
   if (view === 'report') return <>
     <Panel title="Báo cáo vận hành" updated={data?.generated_at} onRefresh={snapshot.refresh} loading={snapshot.loading} error={snapshot.error}>
-      {data && <ChartReport title="Báo cáo vận hành" updated={data.generated_at} charts={[
+      {data && <ChartReport title="Báo cáo vận hành" updated={data.generated_at}
+        details={() => operationsDetails(loadPage, { intake: Boolean(data.intake), reviews, lowThreshold: data.stock?.low_threshold_units })} charts={[
         ...(data.intake ? [
           { title: 'Hàng quyên góp theo trạng thái', unit: 'Lượt giao', counts: data.intake.deliveries_by_status, href: reviews ? intakeHref('review') : undefined },
           { title: 'Đợt quyên góp', unit: 'Đợt', counts: data.intake.drives_by_status, href: manages ? '?workspace=operations&page=assets&view=drives' : undefined },

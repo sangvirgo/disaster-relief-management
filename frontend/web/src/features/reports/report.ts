@@ -1,13 +1,22 @@
-export type Report = {
+type Table = {
   title: string;
-  subtitle?: string;
-  issued?: string;
   note?: string;
   headers: string[];
   numericColumns?: number[];
+  /** Index of the centred unit column. Older reports derive it from the table shape. */
+  unitColumn?: number;
   grouped?: boolean;
   rows: (string | number)[][];
 };
+/** A detail table: its own sheet in Excel, a further table in PDF and print. */
+export type ReportSection = Table;
+export type Report = Table & {
+  subtitle?: string;
+  issued?: string;
+  sections?: ReportSection[];
+};
+
+export const emptySection = 'Không có dữ liệu.';
 
 export function quantityCell(value: unknown) {
   if (value == null || value === '') return '—';
@@ -36,7 +45,7 @@ export async function reportRows<T>(load: (cursor?: string) => Promise<Page<T>>)
 // A4 with binding space on the left. PDF uses points and Excel uses inches.
 export const marginsMm = [25, 20, 20, 20] as const;
 
-export function reportLayout({ headers, rows, grouped, numericColumns = [] }: Report) {
+export function reportLayout({ headers, rows, grouped, unitColumn, numericColumns = [] }: Table) {
   const wide = headers.length > 4;
   const labels = grouped ? ['Chỉ tiêu', ...headers.slice(2)] : headers;
   const columns = labels.map((name, index) => {
@@ -68,7 +77,7 @@ export function reportLayout({ headers, rows, grouped, numericColumns = [] }: Re
       : [index + 1, ...row];
     return { total, values };
   });
-  const units = grouped && labels.length === 3 ? 2 : wide ? 2 : -1;
+  const units = unitColumn !== undefined ? unitColumn + 1 : grouped && labels.length === 3 ? 2 : wide ? 2 : -1;
   return { columns, lines, wide, units };
 }
 
@@ -85,8 +94,12 @@ export function printSheet(xml: string, wide: boolean) {
     .replace('</worksheet>', settings + '</worksheet>');
 }
 
-export async function workbook(report: Report) {
-  const { default: write } = await import('write-excel-file/universal-single-thread');
+/** Excel limits sheet names to 31 characters and rejects some punctuation. */
+function sheetName(title: string) {
+  return title.replace(/[\\/?*[\]:']/g, ' ').slice(0, 31).trim();
+}
+
+function sheetFor(report: Report, sheet: string) {
   const { columns, lines, wide, units } = reportLayout(report);
   const bold = 'bold' as const;
   const center = 'center' as const;
@@ -99,8 +112,8 @@ export async function workbook(report: Report) {
   };
   const banner = { height: 25, alignVertical: center, bottomBorderStyle: 'medium' as const };
   const identitySpan = columns.length - 2;
-  return write(
-    [
+  return {
+    data: [
       [
         { ...banner, value: 'RELIVA', fontWeight: bold, fontSize: 11, columnSpan: identitySpan },
         ...Array(identitySpan - 1).fill(null),
@@ -167,6 +180,9 @@ export async function workbook(report: Report) {
             : { ...style, value };
         });
       }),
+      ...(lines.length
+        ? []
+        : [[{ ...cell, value: emptySection, align: center, columnSpan: columns.length, height: 25 }]]),
       ...(report.note
         ? [
             [
@@ -182,12 +198,23 @@ export async function workbook(report: Report) {
           ]
         : []),
     ],
-    {
-      sheet: 'Báo cáo',
-      showGridLines: false,
-      stickyRowsCount: 4,
-      columns: columns.map(({ width }) => ({ width })),
-    },
+    sheet,
+    showGridLines: false,
+    stickyRowsCount: 4,
+    columns: columns.map(({ width }) => ({ width })),
+    wide,
+  };
+}
+
+export async function workbook(report: Report) {
+  const { default: write } = await import('write-excel-file/universal-single-thread');
+  const { sections = [], subtitle, issued } = report;
+  const sheets = [
+    sheetFor(report, sections.length ? 'Tổng hợp' : 'Báo cáo'),
+    ...sections.map((section) => sheetFor({ ...section, subtitle, issued }, sheetName(section.title))),
+  ];
+  return write(
+    sheets.map(({ wide: _wide, ...sheet }) => sheet),
     {
       fontFamily: 'Times New Roman',
       fontSize: 12,
@@ -195,12 +222,18 @@ export async function workbook(report: Report) {
         {
           files: {
             transform: {
-              'xl/worksheets/sheet{id}.xml': { transform: (xml) => printSheet(xml, wide) },
+              'xl/worksheets/sheet{id}.xml': {
+                transform: (xml, _options, { sheetIndex }) => printSheet(xml, sheets[sheetIndex].wide),
+              },
               'xl/workbook.xml': {
                 transform: (xml) =>
                   xml.replace(
                     '<definedNames/>',
-                    `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'Báo cáo'!$4:$4</definedName></definedNames>`
+                    '<definedNames>' +
+                      sheets
+                        .map(({ sheet }, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${sheet}'!$4:$4</definedName>`)
+                        .join('') +
+                      '</definedNames>'
                   ),
               },
             },

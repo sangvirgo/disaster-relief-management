@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { marginsMm, reportLayout, workbook, type Report } from './report';
+import type { Content } from 'pdfmake/interfaces';
+import { emptySection, marginsMm, reportLayout, workbook, type Report, type ReportSection } from './report';
 import { printReport } from './printReport';
 import './reports.css';
 
@@ -9,16 +10,67 @@ async function documentFor(report: Report) {
     import('pdfmake/build/vfs_fonts'),
   ]);
   pdf.addVirtualFileSystem(fonts);
-  const { title, subtitle, grouped, issued, note } = report;
-  const { columns, lines, wide, units } = reportLayout(report);
+  const { title, subtitle, issued, sections = [] } = report;
+  // One orientation for the whole file: landscape as soon as any table needs the width.
+  const wide = [report, ...sections].some((section) => reportLayout(section).wide);
   const [left, top, right, bottom] = marginsMm.map((mm) => (mm * 72) / 25.4);
   const numbers = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 12 });
-  const pad = wide ? 5 : 8;
   const rule = 0.45;
   const contentWidth = (wide ? 841.89 : 595.28) - left - right;
-  const available = contentWidth - 2 * pad * columns.length - rule * (columns.length + 1);
-  const weights = columns.map(({ width },i) => wide && i === 1 ? Math.max(width, 35) : width);
-  const totalWidth = weights.reduce((sum, n) => sum + n, 0);
+  function tableFor(section: ReportSection): Content[] {
+    const { columns, lines, units } = reportLayout(section);
+    const { grouped, note } = section;
+    const dense = columns.length > 8;
+    const pad = dense ? 3 : wide ? 5 : 8;
+    const available = contentWidth - 2 * pad * columns.length - rule * (columns.length + 1);
+    const weights = columns.map(({ width }, i) => (wide && !dense && i === 1 ? Math.max(width, 35) : width));
+    const totalWidth = weights.reduce((sum, n) => sum + n, 0);
+    return [
+      {
+        fontSize: dense ? 8 : wide ? 10 : 11,
+        layout: {
+          hLineWidth: (i, node) =>
+            i === 0 || i === 1 || i === node.table.body.length ? 0.9 : rule,
+          hLineColor: (i) => (i <= 1 ? '#202020' : '#919191'),
+          vLineColor: () => '#919191',
+          vLineWidth: () => rule,
+          paddingLeft: () => pad,
+          paddingRight: () => pad,
+          paddingTop: (i) => (i === 0 ? 8 : 5),
+          paddingBottom: (i) => (i === 0 ? 8 : 5),
+        },
+        table: {
+          headerRows: 1,
+          dontBreakRows: true,
+          widths: weights.map((w) => (available * w) / totalWidth),
+          body: [
+            columns.map(({ name }) => ({
+              text: name,
+              bold: true,
+              fillColor: '#E2E2E2',
+              alignment: 'center' as const,
+            })),
+            ...lines.map(({ total, values }) =>
+              values.map((value, i) => ({
+                text: typeof value === 'number' ? numbers.format(value) : value,
+                alignment:
+                  i === 0 || i === units
+                    ? ('center' as const)
+                    : columns[i].numeric
+                      ? ('right' as const)
+                      : ('left' as const),
+                bold: total,
+                fillColor: total ? '#F2F2F2' : undefined,
+                marginLeft: grouped && !total && i === 1 ? 10 : 0,
+              }))
+            ),
+          ],
+        },
+      },
+      ...(lines.length ? [] : [{ text: emptySection, italics: true, fontSize: 10, marginTop: 6 }]),
+      ...(note ? [{ text: note, italics: true, fontSize: 9, marginTop: 10 }] : []),
+    ];
+  }
   return pdf.createPdf({
     info: { title, author: 'Reliva' },
     pageSize: 'A4',
@@ -62,47 +114,11 @@ async function documentFor(report: Report) {
         fontSize: 10,
         margin: [0, 6, 0, 18],
       },
-      {
-        layout: {
-          hLineWidth: (i, node) =>
-            i === 0 || i === 1 || i === node.table.body.length ? 0.9 : rule,
-          hLineColor: (i) => (i <= 1 ? '#202020' : '#919191'),
-          vLineColor: () => '#919191',
-          vLineWidth: () => rule,
-          paddingLeft: () => pad,
-          paddingRight: () => pad,
-          paddingTop: (i) => (i === 0 ? 8 : 5),
-          paddingBottom: (i) => (i === 0 ? 8 : 5),
-        },
-        table: {
-          headerRows: 1,
-          dontBreakRows: true,
-          widths: weights.map((w) => (available * w) / totalWidth),
-          body: [
-            columns.map(({ name }) => ({
-              text: name,
-              bold: true,
-              fillColor: '#E2E2E2',
-              alignment: 'center' as const,
-            })),
-            ...lines.map(({ total, values }) =>
-              values.map((value, i) => ({
-                text: typeof value === 'number' ? numbers.format(value) : value,
-                alignment:
-                  i === 0 || i === units
-                    ? ('center' as const)
-                    : columns[i].numeric
-                      ? ('right' as const)
-                      : ('left' as const),
-                bold: total,
-                fillColor: total ? '#F2F2F2' : undefined,
-                marginLeft: grouped && !total && i === 1 ? 10 : 0,
-              }))
-            ),
-          ],
-        },
-      },
-      ...(note ? [{ text: note, italics: true, fontSize: 9, marginTop: 10 }] : []),
+      ...tableFor(report),
+      ...sections.flatMap((section) => [
+        { text: section.title, bold: true, fontSize: 13, pageBreak: 'before' as const, marginBottom: 8 },
+        ...tableFor(section),
+      ]),
     ],
   });
 }

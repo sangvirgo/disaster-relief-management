@@ -3,8 +3,13 @@
 The 2026-12-21 extension to FR-RPT-01 and FR-RPT-02 adds XLSX, PDF and print actions. The original CSV proposal and sensitive-export audit requirements remain separate. No new API, permissions or database objects are required.
 
 - Staff Web dashboards offer exports in the Reports tab for accounts, response, the seven-day SOS summary and operations. Charts become tables of totals and categories. The seven-day summary includes the reporting window.
+- Since 2026-12-23 (user request) each dashboard export also carries detail lists, read from the existing list APIs when the user exports. The dashboard pages still show counts only. Excel puts each list on its own sheet after `Tổng hợp`; PDF and print start each list on a new page.
+  - Operations: warehouses (including empty ones), stock per warehouse, stock totals per item, supply gaps, goods handed to teams, transfers, stock adjustments, donation drives, donated goods and, for reviewers, disputes.
+  - Coordinator: open and finished SOS, SOS supply needs, teams and campaigns. The seven-day report lists the SOS received in that window.
+  - Administrator: accounts with roles, and teams. Administrators have no permission to read individual SOS.
+  - Lists follow the permissions and scope of the signed-in user. A list answered with 403 is left out and named in the note; any other failure stops the export.
 - Stock and reconciliation reports read all pages again from the first cursor with the selected filters. These are live reads, so concurrent changes may affect the result. An incomplete cursor chain or failed request prevents file creation.
-- Only aggregate and inventory fields are selected. Exports exclude raw API responses and map coordinates.
+- Fields are selected one by one (`dashboardDetails.ts`). Exports exclude raw API responses, map coordinates, phone numbers and donor names.
 
 ## Document layout
 

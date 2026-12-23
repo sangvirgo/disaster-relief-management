@@ -1,4 +1,4 @@
-import { reportLayout, type Report } from './report';
+import { emptySection, reportLayout, type Report, type ReportSection } from './report';
 
 // Let the print driver supply the page dimensions, including receipt rolls.
 const styles = `
@@ -7,6 +7,10 @@ const styles = `
   header { display:flex; justify-content:space-between; gap:6pt; border-bottom:1pt solid; padding-bottom:5pt; margin-bottom:14pt; }
   header span { font-size:10pt; text-align:right; }
   h1 { margin: 0; font-size: 16pt; text-transform: uppercase; text-align: center; }
+  @page details { size: landscape; margin: 20mm 20mm 20mm 25mm; }
+  section { page: details; break-before: page; }
+  section table { font-size: 9pt; }
+  h2 { margin: 0 0 10pt; font-size: 13pt; }
   p { margin: 6pt 0 18pt; text-align: center; font-style: italic; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   th, td { padding: 5pt; text-align: left; vertical-align: middle; border: .6pt solid black; }
@@ -23,6 +27,9 @@ const styles = `
     header { display:block; text-align:center; margin-bottom:6pt; }
     header span { display:block; text-align:center; font-size:8pt; }
     footer { font-size:8pt; }
+    section { page: auto; break-before: auto; margin-top: 10pt; }
+    h2 { font-size: 10pt; margin-bottom: 4pt; }
+    section table { font-size: 9pt; }
     h1 { font-size: 12pt; color: black; }
     p { font-size: 8pt; margin-bottom: 6pt; }
     thead { display: none; }
@@ -34,25 +41,8 @@ const styles = `
   }
 `;
 
-export function printReport(preview: Window, report: Report) {
-  const { title, subtitle, issued, note } = report;
-  const { columns, lines, units } = reportLayout(report);
-  const doc = preview.document;
-  doc.documentElement.lang = 'vi';
-  doc.title = title;
-  const style = doc.createElement('style');
-  style.textContent = styles;
-  doc.head.append(style);
-  const banner = doc.createElement('header');
-  const brand = doc.createElement('strong');
-  brand.textContent = 'RELIVA';
-  const date = doc.createElement('span');
-  date.textContent = issued || '';
-  banner.append(brand, date);
-  const heading = doc.createElement('h1');
-  heading.textContent = title;
-  const details = doc.createElement('p');
-  details.textContent = subtitle || '';
+function tableFor(doc: Document, section: ReportSection) {
+  const { columns, lines, units } = reportLayout(section);
   const table = doc.createElement('table');
   const widths = doc.createElement('colgroup');
   const sum = columns.reduce((n, col) => n + col.width, 0);
@@ -82,12 +72,42 @@ export function printReport(preview: Window, report: Report) {
       cell.textContent = typeof value === 'number' ? numbers.format(value) : value;
     });
   }
-  doc.body.replaceChildren(banner, heading, details, table);
-  if (note) {
-    const footer = doc.createElement('footer');
-    footer.textContent = note;
-    doc.body.append(footer);
-  }
+  return [table, ...noteFor(doc, lines.length ? '' : emptySection), ...noteFor(doc, section.note)];
+}
+
+function noteFor(doc: Document, note?: string) {
+  if (!note) return [];
+  const footer = doc.createElement('footer');
+  footer.textContent = note;
+  return [footer];
+}
+
+export function printReport(preview: Window, report: Report) {
+  const { title, subtitle, issued } = report;
+  const doc = preview.document;
+  doc.documentElement.lang = 'vi';
+  doc.title = title;
+  const style = doc.createElement('style');
+  style.textContent = styles;
+  doc.head.append(style);
+  const banner = doc.createElement('header');
+  const brand = doc.createElement('strong');
+  brand.textContent = 'RELIVA';
+  const date = doc.createElement('span');
+  date.textContent = issued || '';
+  banner.append(brand, date);
+  const heading = doc.createElement('h1');
+  heading.textContent = title;
+  const details = doc.createElement('p');
+  details.textContent = subtitle || '';
+  const sections = (report.sections ?? []).map((section) => {
+    const block = doc.createElement('section');
+    const name = doc.createElement('h2');
+    name.textContent = section.title;
+    block.append(name, ...tableFor(doc, section));
+    return block;
+  });
+  doc.body.replaceChildren(banner, heading, details, ...tableFor(doc, report), ...sections);
   preview.focus();
   preview.print();
 }
